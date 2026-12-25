@@ -5,10 +5,10 @@ use super::tests::{Fake, click, go_to, has, label_of, open_settings, settings};
 use crate::kit::prelude::*;
 use crate::state;
 use crate::testing;
-use glint_model::store::Theme;
+use glint_model::store::{Settings, Theme};
 use glint_model::style::{
     BarAlign, BarEdge, BarPart, BarShape, BarWords, Color, Corners, Density, GlowFrom, Head, HeadSize, Palette,
-    SidebarAt, Style, TabsAt,
+    SidebarAt, Style, TabsAt, ThemeFile,
 };
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
@@ -63,6 +63,27 @@ fn the_layouts_choices_write_their_settings_and_each_section_resets_its_own(cx: 
         click(&mut visual, &format!("settings-button-{section}-reset"));
     }
     assert_eq!(settings(&mut visual).style, Style::default());
+}
+
+/// Issue #114: the header and the heads can go, whatever the theme, and then there is nothing to choose about them.
+#[gpui_kit::test]
+fn parts_of_the_window_can_be_hidden_and_a_theme_leaves_them_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "hidden-parts");
+    assert!(has(&mut visual, "Header size"));
+    click(&mut visual, "settings-switch-hide-head");
+    click(&mut visual, "settings-switch-hide-column-heads");
+    let kept = settings(&mut visual);
+    assert!(kept.hides.head && kept.hides.column_heads);
+    assert_eq!(kept.style, Style::default(), "it is no part of the look");
+    assert!(!has(&mut visual, "Header size"));
+    visual.update(|_, cx| {
+        state::update(cx, |s| ThemeFile::of(&Settings::default(), "Plain").put_on(s));
+    });
+    assert_eq!(settings(&mut visual).hides, kept.hides);
+    click(&mut visual, "settings-switch-hide-head");
+    assert!(has(&mut visual, "Header size"));
 }
 
 #[gpui_kit::test]

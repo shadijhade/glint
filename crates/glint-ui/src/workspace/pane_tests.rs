@@ -187,6 +187,28 @@ fn a_tab_with_several_folders_has_a_pane_for_each_while_it_is_in_front(cx: &mut 
     assert_eq!(with_views(&visual, &workspace).len(), 2);
 }
 
+/// Issue #114: the header gives its room to the files. One of several panes has a line to carry it by instead.
+#[gpui_kit::test]
+fn a_hidden_header_leaves_a_line_only_where_there_are_several_panes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx);
+    let files = |visual: &mut VisualTestContext| pane_at(visual, "file-row", 0).top();
+    let usual = files(&mut visual);
+    assert!(testing::has_id(&mut visual, "pane-head-title"));
+    visual.update(|_, cx| crate::state::update(cx, |s| s.hides.head = true));
+    visual.run_until_parked();
+    assert!(!testing::has_id(&mut visual, "pane-head-title"));
+    assert!(!testing::has_id(&mut visual, ("pane-line", 0_usize)));
+    assert!(files(&mut visual) < usual - px(32.), "{usual:?}");
+    act(&mut visual, |e, cx| {
+        e.tile_folder(Location::from_path("C:\\Work"), &Spot::Edge(Side::End), cx);
+    });
+    for pane in 0..2 {
+        let line = pane_at(&mut visual, "pane-line", pane);
+        assert!(pane_at(&mut visual, "pane", pane).contains(&line.center()), "{pane}");
+    }
+}
+
 #[gpui_kit::test]
 fn the_heads_buttons_zoom_and_close_a_pane(cx: &mut TestAppContext) {
     let _guard = testing::lock();

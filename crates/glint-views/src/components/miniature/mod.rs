@@ -20,7 +20,7 @@ use crate::state;
 use crate::theme::{self, Outfit};
 use brush::{Brush, Stroke};
 pub use cover::figure_on_stage;
-use glint_model::store::Settings;
+use glint_model::store::{HiddenSettings, Settings};
 use glint_model::style::{Style, ThemeFile};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -64,6 +64,8 @@ pub struct Look {
     name: SharedString,
     /// Whether every other line of a list has a ground.
     stripes: bool,
+    /// What of the window isn't shown.
+    hides: HiddenSettings,
 }
 
 impl Look {
@@ -96,7 +98,14 @@ impl Look {
             outfit: Outfit::new(settings, dark, cx),
             name,
             stripes: settings.list.stripes,
+            hides: settings.hides,
         }
+    }
+
+    /// The same without what is hidden of the window.
+    #[must_use]
+    pub fn hiding(&self, hides: HiddenSettings) -> Self {
+        Self { hides, ..self.clone() }
     }
 
     /// The same with no name, for a stage that is too low for one.

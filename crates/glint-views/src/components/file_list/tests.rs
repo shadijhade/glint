@@ -254,6 +254,31 @@ fn the_header_has_a_button_per_column_that_sorts(cx: &mut TestAppContext) {
     assert_eq!(sort.map(|s| (s.key, s.desc)), Some((SortKey::Name, false)));
 }
 
+/// Issue #114: what is over the columns gives its room to the files.
+#[gpui_kit::test]
+fn without_the_column_heads_the_rows_begin_higher_and_the_columns_can_still_be_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let top = |ui: &mut Ui| {
+        ui.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.find(("file-row", 0usize)).bounds().top()
+        })
+    };
+    let usual = top(&mut ui);
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.hides.column_heads = true));
+    ui.frame();
+    assert!(!testing::has_id(&mut ui.visual, "file-list-header"));
+    assert!(top(&mut ui) <= usual - px(24.), "{:?} of {usual:?}", top(&mut ui));
+    let list = ui.list.clone();
+    ui.visual
+        .update(|window, cx| list.update(cx, |list, cx| list.choose_columns(window, cx)));
+    ui.frame();
+    let is_open = |list: &FileList, _: &App| list.header_menu_view().is_some();
+    assert!(ui.list.read_with(&ui.visual, is_open));
+}
+
 #[gpui_kit::test]
 fn a_click_selects_only_it_ctrl_toggles_shift_extends_and_empty_space_clears(cx: &mut TestAppContext) {
     let _guard = testing::lock();

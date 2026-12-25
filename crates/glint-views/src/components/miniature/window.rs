@@ -671,7 +671,7 @@ fn open_tab(plan: &Plan) -> Option<Area> {
 
 /// The open tab at `tab`, for the line of what is under it and for its feet on that.
 fn standing(brush: &Brush<'_>, tab: Area, look: &Look) -> JoinedTabs {
-    let head = SheetTop::with(look.style(), true, || None, brush.cx);
+    let head = SheetTop::with(look.style(), !look.hides.head, || None, brush.cx);
     let look = TabLook {
         line: brush.thin(head.line),
         ..head.as_tab()
@@ -792,7 +792,7 @@ fn joined_tab(brush: &mut Brush<'_>, tab: Area, look: &Look) {
         top_right: round,
         ..Corners::default()
     };
-    let head = SheetTop::with(look.style(), true, || None, brush.cx);
+    let head = SheetTop::with(look.style(), !look.hides.head, || None, brush.cx);
     // On the window itself it is a part of that.
     if theme::sheet(brush.cx) != SheetShape::Open || head.region != Region::Sheet {
         brush.fill(tab, top, head.fill);

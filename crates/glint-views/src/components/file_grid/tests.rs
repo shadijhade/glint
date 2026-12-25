@@ -335,6 +335,26 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
     assert_eq!(sort(&env).map(|s| s.desc), Some(false));
 }
 
+/// Issue #114: the row over the tiles gives its room to them.
+#[gpui_kit::test]
+fn without_the_column_heads_there_is_no_row_to_sort_by_over_the_tiles(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    let top = |env: &mut Env| {
+        env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.find(("file-grid-tile", 0usize)).bounds().top()
+        })
+    };
+    let usual = top(&mut env);
+    env.visual
+        .update(|_, cx| state::update(cx, |s| s.hides.column_heads = true));
+    env.frame();
+    assert!(!testing::has_id(&mut env.visual, "file-grid-header"));
+    assert!(top(&mut env) <= usual - px(24.), "{:?} of {usual:?}", top(&mut env));
+    assert_eq!(env.tile_names(), ["docs", "a.jpg", "b.txt", "تقرير الربع.pdf"]);
+}
+
 /// A mark lies on the picture, under the word that says how the item differs from the other pane's.
 #[gpui_kit::test]
 fn a_plugins_mark_lies_on_its_items_picture(cx: &mut TestAppContext) {

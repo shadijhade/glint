@@ -238,6 +238,10 @@ impl SettingsView {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        // What is hidden has nothing to choose about it.
+        if slot == "folder-header" && state::settings(cx).hides.head {
+            return None;
+        }
         if let Some(section) = Section::called(slot) {
             let knobs = self.knobs.entry(section.slot);
             let knobs = knobs.or_insert_with(|| cx.new(|cx| Knobs::new(section, false, window, cx)));
@@ -256,6 +260,7 @@ impl SettingsView {
         let s = state::settings(cx).clone();
         Some(match slot {
             "appearance" => Self::appearance(&s, t, cx),
+            "hidden-parts" => Self::hidden_parts(&s, t),
             "touchpad" => Self::touchpad(&s, t),
             "text" => self.text.clone().into_any_element(),
             "themes" => self.themes.clone().into_any_element(),

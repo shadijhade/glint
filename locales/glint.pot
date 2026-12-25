@@ -11474,6 +11474,32 @@ msgid "Touchpad"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the folder header"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The folder's name and facts over its files, whatever the theme. The address "
+"bar has the name too"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the column headers"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Over the list, and Sort by over the grid. The folder's right-click menu and "
+"the command palette sort it too"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "More room for the files"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
 msgstr ""
 

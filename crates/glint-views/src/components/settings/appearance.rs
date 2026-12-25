@@ -1,4 +1,5 @@
-//! Settings → Appearance: the theme, chosen by its picture, the window's colors and material, and the size of it all.
+//! Settings → Appearance: the theme, chosen by its picture, the window's colors and material, and the size of it all. And
+//! what of Settings → Layout is no part of a theme.
 
 use super::widgets::{self, named, setting_row, stacked_row};
 use super::{SettingsView, picture};
@@ -81,6 +82,33 @@ impl SettingsView {
             t,
         )];
         widgets::section("touchpad", t!("Touchpad"), None, rows, t)
+    }
+
+    /// What of the window can be hidden, whatever the theme.
+    pub(super) fn hidden_parts(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![
+            Self::flag(
+                "hide-head",
+                t!("Hide the folder header"),
+                Some(t!(
+                    "The folder's name and facts over its files, whatever the theme. The address bar has the name too"
+                )),
+                s.hides.head,
+                |s, v| s.hides.head = v,
+                t,
+            ),
+            Self::flag(
+                "hide-column-heads",
+                t!("Hide the column headers"),
+                Some(t!(
+                    "Over the list, and Sort by over the grid. The folder's right-click menu and the command palette sort it too"
+                )),
+                s.hides.column_heads,
+                |s, v| s.hides.column_heads = v,
+                t,
+            ),
+        ];
+        widgets::section("hidden-parts", t!("More room for the files"), None, rows, t)
     }
 }
 

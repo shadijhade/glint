@@ -11490,6 +11490,32 @@ msgid "Touchpad"
 msgstr "触控板"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the folder header"
+msgstr "隐藏文件夹页眉"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The folder's name and facts over its files, whatever the theme. The address "
+"bar has the name too"
+msgstr "文件上方的文件夹名称和信息，无论使用哪种主题。地址栏中也有该名称"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the column headers"
+msgstr "隐藏列标题"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Over the list, and Sort by over the grid. The folder's right-click menu and "
+"the command palette sort it too"
+msgstr "列表上方的列标题，以及网格上方的“排序方式”。也可以用文件夹的右键菜单和命令面板排序"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "More room for the files"
+msgstr "给文件更多空间"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
 msgstr "系统"
 

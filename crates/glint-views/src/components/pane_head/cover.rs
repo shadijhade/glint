@@ -77,15 +77,15 @@ impl SheetTop {
 
     /// What pane `pane` has at the head of the sheet. `place` finds the place its folder is in.
     pub(crate) fn of(pane: usize, place: &mut KnownPlace, cx: &App) -> Self {
-        let explorer = explorer::explorer(cx).read(cx);
-        let lies_over = explorer.is_split()
-            && (state::settings(cx).panes.paths || explorer.mosaic().along(pane) == Some(Side::Bottom));
-        let is_headed = !lies_over && super::is_headed(pane, cx);
+        let (explorer, settings) = (explorer::explorer(cx).read(cx), state::settings(cx));
+        let lies_over =
+            explorer.is_split() && (settings.panes.paths || explorer.mosaic().along(pane) == Some(Side::Bottom));
+        let is_headed = !lies_over && !settings.hides.head && super::is_headed(pane, cx);
         let tone = || {
             let tab = explorer.pane_tab(pane)?;
             place.light(&tab.location, explorer.known_folders(), cx)
         };
-        Self::with(&state::settings(cx).style, is_headed, tone, cx)
+        Self::with(&settings.style, is_headed, tone, cx)
     }
 
     /// What a window with the parts of `style` has there, with a head under it or without. `tone` is the color of the place

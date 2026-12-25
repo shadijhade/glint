@@ -70,8 +70,7 @@ struct Head {
 
 /// Draws the head at the top of `room`, whose corners there are `round`. Gives where it ends.
 pub(super) fn head(brush: &mut Brush<'_>, room: Area, round: Corners<Pixels>, look: &Look) -> f32 {
-    let style = look.style().head;
-    if style.size == HeadSize::Hidden {
+    if look.hides.head || look.style().head.size == HeadSize::Hidden {
         return room.y;
     }
     let cover = theme::head_cover(brush.cx);

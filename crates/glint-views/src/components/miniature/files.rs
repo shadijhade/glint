@@ -88,11 +88,14 @@ pub(super) fn list(brush: &mut Brush<'_>, area: Area, look: &Look) {
         timed: said.all(|date| brush.measured(date, &quiet) < columns.of_dates()),
         ..columns
     };
-    heading(brush, area, columns);
+    let over = if look.hides.column_heads { 0. } else { HEADING };
+    if over > 0. {
+        heading(brush, area, columns);
+    }
     let is_cards = theme::rows(brush.cx) == Rows::Cards;
     let (apart, air) = if is_cards { (4., 2.) } else { (0., 1.) };
     let high = row_of(2.) + apart;
-    let rows = Area::new(area.x, area.y + HEADING, area.right, area.bottom);
+    let rows = Area::new(area.x, area.y + over, area.right, area.bottom);
     brush.inside(rows, |brush| {
         for (nth, file) in world.files.iter().enumerate() {
             let top = rows.y + nearest_f32(nth) * high + apart / 2.;

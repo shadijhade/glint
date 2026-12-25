@@ -100,6 +100,7 @@ impl Door {
         self.looks.begin(cx);
         let work = Work::worn(look_now(&self.themes, cx));
         let look = self.looks.of(&work, theme::is_dark(cx), cx);
+        let look = look.hiding(state::settings(cx).hides);
         Miniature::new(&look).of_width(WINDOW).round(ROUND)
     }
 

@@ -11988,6 +11988,35 @@ msgid "Touchpad"
 msgstr "משטח מגע"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the folder header"
+msgstr "הסתר את כותרת התיקייה"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The folder's name and facts over its files, whatever the theme. The address "
+"bar has the name too"
+msgstr ""
+"שם התיקייה ונתוניה מעל הקבצים שלה, בכל ערכת נושא. השם מופיע גם בשורת הכתובת"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the column headers"
+msgstr "הסתר את כותרות העמודות"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Over the list, and Sort by over the grid. The folder's right-click menu and "
+"the command palette sort it too"
+msgstr ""
+"מעל הרשימה, ו„מיין לפי” מעל הרשת. אפשר למיין גם מתפריט הלחיצה הימנית של "
+"התיקייה ומלוח הפקודות"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "More room for the files"
+msgstr "יותר מקום לקבצים"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
 msgstr "מערכת"
 

@@ -13,11 +13,12 @@ use glint_model::marks::Label;
 use glint_model::rank::Visit;
 use glint_model::store::{
     Accent, AppSettings, AppState, Backdrop, CleanupSettings, CloudSettings, ColumnWidths, CompareSettings,
-    FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings, HistoryItem, InterfaceSize,
-    ListSettings, MatchOptions, Mode, OrderedMap, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings,
-    QuickLookSettings, RailSettings, RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane, Settings,
-    SidebarSettings, StartFolder, StartupSettings, StripSettings, TabScroll, TextSearchSettings, TextWeight, Theme,
-    ThisPcSettings, TransferSettings, TraySettings, ViewMode, Workspace, parse_persisted, persisted_json,
+    FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings, HiddenSettings, HistoryItem,
+    InterfaceSize, ListSettings, MatchOptions, Mode, OrderedMap, PanesSettings, PinnedSettings, PreviewPlace,
+    PreviewSettings, QuickLookSettings, RailSettings, RemoteConnection, SavedSearch, SearchOptions, Session,
+    SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TabScroll, TextSearchSettings,
+    TextWeight, Theme, ThisPcSettings, TransferSettings, TraySettings, ViewMode, Workspace, parse_persisted,
+    persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -221,6 +222,7 @@ fn expected() -> AppState {
             // Newer than the file.
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
+            hides: HiddenSettings::default(),
             pinned: PinnedSettings::default(),
             transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {

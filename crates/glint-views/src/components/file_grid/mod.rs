@@ -833,6 +833,8 @@ impl FileGrid {
                         tab.find.is_some(),
                     )
                 });
+        let is_headed = !state::settings(cx).hides.column_heads;
+        let header = is_headed.then(|| self.header(sort, scope, cx).into_any_element());
         let frame = self.frame(pane, &measured, drop_over.as_ref(), window, cx);
         let body = self.body(&frame, empty, &measured, sort.key, window, cx);
         let body = col()
@@ -879,7 +881,7 @@ impl FileGrid {
             .on_drop(cx.listener(|this, drop: &ExternalPaths, window, cx| {
                 this.files_dropped(drop, window.mouse_position(), cx);
             }))
-            .child(self.header(sort, scope, cx))
+            .children(header)
             .child(body)
             .children((drop_over == Some(DropOver::Pane) && !scope.in_search).then(|| {
                 // A dashed accent outline over a faint accent fill.

@@ -76,7 +76,7 @@ pub fn is_headed(pane: usize, cx: &App) -> bool {
 
 /// What of the theme goes out over the top of pane `pane`'s head: to be put after that in the same window.
 pub fn out_of_head(pane: usize, cx: &App) -> Option<AnyElement> {
-    if !is_headed(pane, cx) || theme::head(cx).size == HeadSize::Hidden {
+    if !is_headed(pane, cx) || state::settings(cx).head().size == HeadSize::Hidden {
         return None;
     }
     // In the colors that it has on the head.
@@ -616,7 +616,7 @@ impl Render for PaneHead {
             self.ask(cx);
         }
         self.follow_panels(cx);
-        let style = state::settings(cx).style.head;
+        let style = state::settings(cx).head();
         // One of several panes has a line where it shows no folder's items, and where a head isn't wanted.
         let headed = is_headed(self.pane, cx) && style.size != HeadSize::Hidden;
         let line = if headed { None } else { self.line(cx) };

@@ -12750,6 +12750,36 @@ msgid "Touchpad"
 msgstr "لوحة اللمس"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the folder header"
+msgstr "إخفاء ترويسة المجلد"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The folder's name and facts over its files, whatever the theme. The address "
+"bar has the name too"
+msgstr ""
+"اسم المجلد ومعلوماته فوق ملفاته، أيًّا كانت السمة. ويظهر الاسم في شريط "
+"العناوين أيضًا"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the column headers"
+msgstr "إخفاء رؤوس الأعمدة"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Over the list, and Sort by over the grid. The folder's right-click menu and "
+"the command palette sort it too"
+msgstr ""
+"فوق القائمة، و«فرز حسب» فوق الشبكة. ويمكن الفرز أيضًا من القائمة المختصرة "
+"للمجلد ومن لوحة الأوامر"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "More room for the files"
+msgstr "مساحة أكبر للملفات"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
 msgstr "النظام"
 

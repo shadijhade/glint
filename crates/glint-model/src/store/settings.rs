@@ -11,7 +11,7 @@ use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
 use crate::path_json;
 use crate::plugins::OfPlugin;
-use crate::style::{Style, ThemeFile};
+use crate::style::{Head, HeadSize, Style, ThemeFile};
 use crate::wallpaper::WallpaperSettings;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -342,6 +342,8 @@ pub struct Settings {
     pub clouds: CloudSettings,
     /// The room the sidebar takes.
     pub rail: RailSettings,
+    /// What of the window is hidden, whatever the theme has there.
+    pub hides: HiddenSettings,
     /// The sidebar's pinned folders.
     pub pinned: PinnedSettings,
     /// Copying and deleting.
@@ -503,6 +505,15 @@ pub struct CloudSettings {
 pub struct RailSettings {
     /// Whether it is a strip of icons that opens over the files while the pointer is on it, off by default.
     pub opens_on_hover: bool,
+}
+
+/// What of the window is hidden. A theme that is put on changes nothing of it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HiddenSettings {
+    /// Whether the head over the files is, with the folder's name, off by default.
+    pub head: bool,
+    /// Whether the heads of the list's columns are, and the row over the grid that sorts it, off by default.
+    pub column_heads: bool,
 }
 
 /// The sidebar's Pinned section.
@@ -741,6 +752,7 @@ impl Default for Settings {
             sidebar: SidebarSettings::default(),
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
+            hides: HiddenSettings::default(),
             pinned: PinnedSettings::default(),
             transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {
@@ -795,6 +807,14 @@ where
 }
 
 impl Settings {
+    /// The head over the files as it is drawn: the theme's, or none while it is hidden.
+    #[must_use]
+    pub const fn head(&self) -> Head {
+        let head = self.style.head;
+        let size = if self.hides.head { HeadSize::Hidden } else { head.size };
+        Head { size, ..head }
+    }
+
     /// How many of the settings that a file says nothing of while they are at their default aren't.
     fn chosen(&self) -> usize {
         let chosen = [
@@ -814,6 +834,8 @@ impl Settings {
             is_chosen(&self.sidebar_order),
             self.clouds.in_sidebar,
             self.rail.opens_on_hover,
+            self.hides.head,
+            self.hides.column_heads,
             self.pinned.tiles,
             is_chosen(&self.custom_commands),
             !self.transfers.fast,
@@ -911,6 +933,8 @@ impl Serialize for Settings {
         write_chosen(&mut out, "sidebarOrder", &self.sidebar_order)?;
         write_chosen(&mut out, "sidebarClouds", &self.clouds.in_sidebar)?;
         write_chosen(&mut out, "sidebarOpensOnHover", &self.rail.opens_on_hover)?;
+        write_chosen(&mut out, "hideHead", &self.hides.head)?;
+        write_chosen(&mut out, "hideColumnHeads", &self.hides.column_heads)?;
         write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
@@ -1018,6 +1042,8 @@ lenient_deserialize!(Settings {
     "sidebarOrder" => sidebar_order,
     "sidebarClouds" => clouds.in_sidebar,
     "sidebarOpensOnHover" => rail.opens_on_hover,
+    "hideHead" => hides.head,
+    "hideColumnHeads" => hides.column_heads,
     "pinnedTiles" => pinned.tiles,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,

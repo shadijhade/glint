@@ -5,7 +5,7 @@ use super::{
     IconName, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, NEXT_WIDTH,
     PARENT_WIDTH, ParentElement as _, Path, Range, Role, ScrollableElement as _, SharedString, Spinner, Stateful,
     StatefulInteractiveElement, Styled, TestSupportExt as _, Which, Window, calm, col, div, explorer, faded,
-    format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t, theme, uniform_list,
+    format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, state, t, theme, uniform_list,
 };
 use crate::components::file_list::name_line::name_line;
 use crate::components::held_files::spring_bar;
@@ -346,7 +346,8 @@ impl ColumnsView {
             name if name.is_empty() => path.clone(),
             name => name.into_owned(),
         };
-        let header = Self::header("columns-parent-header", name.clone(), path, cx).test_support();
+        let is_headed = !state::settings(cx).hides.column_heads;
+        let header = is_headed.then(|| Self::header("columns-parent-header", name.clone(), path, cx).test_support());
         let list = self.list(Which::Parent, cx);
         Some(
             Self::frame(
@@ -356,7 +357,7 @@ impl ColumnsView {
                 true,
                 cx,
             )
-            .child(header)
+            .children(header)
             .child(list)
             .test_support()
             .into_any_element(),
@@ -372,11 +373,13 @@ impl ColumnsView {
                 if self.next.raw.is_some() {
                     title = format!("{title} ({})", format_count(self.next.shown.len()));
                 }
+                let is_headed = !state::settings(cx).hides.column_heads;
                 // The tip shows the folder's path as text.
-                let header = Self::header("columns-next-header", title, into_text(entry.path), cx).test_support();
+                let path = into_text(entry.path);
+                let header = is_headed.then(|| Self::header("columns-next-header", title, path, cx).test_support());
                 col()
                     .size_full()
-                    .child(header)
+                    .children(header)
                     .child(self.list(Which::Next, cx))
                     .into_any_element()
             }

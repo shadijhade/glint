@@ -224,6 +224,25 @@ fn the_folder_above_lists_its_items_and_marks_the_open_folder(cx: &mut TestAppCo
     assert_eq!(rig.cursor(Which::Parent), projects);
 }
 
+/// Issue #114: the three columns begin at the same height, with their heads and without them.
+#[gpui_kit::test]
+fn without_the_column_heads_the_columns_at_the_sides_have_no_titles(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    rig.focus_item(REPORTS);
+    let titles = ["columns-parent-header", "columns-next-header"];
+    assert_eq!(titles.map(|id| testing::has_id(&mut rig.visual, id)), [true, true]);
+    rig.visual
+        .update(|_, cx| state::update(cx, |s| s.hides.column_heads = true));
+    settle(&mut rig.visual);
+    assert_eq!(titles.map(|id| testing::has_id(&mut rig.visual, id)), [false, false]);
+    assert_eq!(
+        rig.role("The folder above: me"),
+        Some(Role::Group),
+        "it still says which it is"
+    );
+}
+
 #[gpui_kit::test]
 fn there_is_no_folder_above_at_a_root_or_this_pc(cx: &mut TestAppContext) {
     let _guard = testing::lock();

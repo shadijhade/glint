@@ -209,6 +209,7 @@ impl Page {
             Page::Appearance => &["appearance", "colors", "text-colors", "sign-colors", "text", "touchpad"],
             Page::Layout => &[
                 "layout",
+                "hidden-parts",
                 "folder-header",
                 "toolbar",
                 "corners",
@@ -541,6 +542,16 @@ pub const SEARCH: &[Entry] = &[
         Page::Layout,
         glint_model::english!("Row height"),
         "density compact roomy spacing smaller bigger",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Hide the folder header"),
+        "folder name title heading facts remove off space room",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Hide the column headers"),
+        "header row heads titles columns sort by order bar list grid remove off space room",
     ),
     entry(Page::Layout, glint_model::english!("Corners"), "rounded square radius"),
     entry(

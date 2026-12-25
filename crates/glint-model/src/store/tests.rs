@@ -4,6 +4,7 @@ use crate::entries::SortKey;
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::paths::KnownId;
+use crate::style::HeadSize;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
@@ -303,6 +304,22 @@ fn a_sidebar_that_opens_on_hover_is_off_and_kept_once_it_was_chosen() {
     state.settings.rail.opens_on_hover = true;
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""sidebarOpensOnHover":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
+fn what_is_hidden_of_the_window_is_kept_once_it_was_chosen_and_no_theme_changes_it() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("hide"));
+    assert_eq!(state.settings.head().size, HeadSize::Regular);
+    state.settings.hides = HiddenSettings {
+        head: true,
+        column_heads: true,
+    };
+    state.settings.style.head.size = HeadSize::Poster;
+    assert_eq!(state.settings.head().size, HeadSize::Hidden);
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""hideHead":true,"hideColumnHeads":true,"#), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 

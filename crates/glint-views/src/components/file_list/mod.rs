@@ -1649,7 +1649,8 @@ impl FileList {
         self.frame = frame.clone();
 
         let heading = crate::perf::span("list header and state");
-        let header = self.header_row(&frame, &view, &t, cx);
+        let is_headed = !state::settings(cx).hides.column_heads;
+        let header = is_headed.then(|| self.header_row(&frame, &view, &t, cx));
         let state = Self::state_view(&view, &t, cx);
         drop(heading);
 
@@ -1678,7 +1679,9 @@ impl FileList {
                 MouseButton::Left,
                 cx.listener(|this, _: &MouseUpEvent, window, cx| this.release(window, cx)),
             )
-            .child(header)
+            // With nothing over them, the rows begin clear of the sheet's round corner.
+            .when(!is_headed, |this| this.pt(space(1.)))
+            .children(header)
             .child(area)
             .children(self.header_menu_layer())
             // The folder shown takes the files: a dashed outline round the list.

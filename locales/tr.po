@@ -11887,6 +11887,36 @@ msgid "Touchpad"
 msgstr "Dokunmatik yüzey"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the folder header"
+msgstr "Klasör başlığını gizle"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The folder's name and facts over its files, whatever the theme. The address "
+"bar has the name too"
+msgstr ""
+"Tema ne olursa olsun, klasörün dosyalarının üstündeki adı ve bilgileri. Ad, "
+"adres çubuğunda da görünür"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the column headers"
+msgstr "Sütun başlıklarını gizle"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Over the list, and Sort by over the grid. The folder's right-click menu and "
+"the command palette sort it too"
+msgstr ""
+"Listenin üstündekiler ve ızgaranın üstündeki “Sırala”. Klasör, sağ tıklama "
+"menüsünden ve komut paletinden de sıralanabilir"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "More room for the files"
+msgstr "Dosyalara daha çok yer"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
 msgstr "Sistem"
 
