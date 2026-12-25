@@ -71,7 +71,7 @@ And a command these. `label` and `run` have to be there:
 | `label` | What its row says: up to 80 characters, and no other command of the plugin has the same |
 | `run` | The command line, below |
 | `types` | The extensions it is for, such as `["png", "jpg"]`: what comes after the last dot of a name, so `gz` and not `tar.gz`. A name whose only dot is its first character, such as `.gitignore`, has none. It is in the menu when all the items are files with one of them |
-| `scope` | `items` for the menu of files and folders, `folders` for the menu of a folder itself (its empty space, or its place in the sidebar), `both` for both. Without it, `both`, and `items` for a command with `types` |
+| `scope` | `items` for the menu of files and folders, `folders` for the menu of a folder itself (its empty space, or its place in the sidebar), `both` for both. Without it, `both`, and `items` for a command that is for files: one with `types`, or with `files` for `kinds` |
 | `kinds` | `files`, `folders` or `any`: which items it is for. Without it, `any`. A command with `types` is for files alone unless this says `any`: then it is for folders too |
 | `repeat` | `once` starts the program once for everything selected, `each` once for each item, up to 100. Without it, `once` |
 | `icon` | The name of a sign at [lucide.dev](https://lucide.dev/icons), such as `image` or `wrench`. Without it, `terminal` |

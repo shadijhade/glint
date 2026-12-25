@@ -240,6 +240,7 @@ test("a test chooses a command only for items that Glint offers it for", async (
             await why("Join", csv, folder),
             await why("Compare", csv, tsv, txt),
             await why("Compare", folder, csv),
+            await why("Compare", folder),
             await why("Tidy up", csv),
         ],
         [
@@ -247,6 +248,7 @@ test("a test chooses a command only for items that Glint offers it for", async (
             "files that end in .csv, .tsv, and not for C:\\c.txt",
             "files alone",
             "2 items at most",
+            "files alone",
             "files alone",
             "the empty space in a folder",
         ],

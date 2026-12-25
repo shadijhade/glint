@@ -234,7 +234,7 @@
         },
         "scope": {
           "enum": ["items", "folders", "both"],
-          "description": "Which menus have it: that of files and folders, that of the empty space in a folder, or both. It is \"both\" without this, and \"items\" for a command with `types`."
+          "description": "Which menus have it: that of files and folders, that of the empty space in a folder, or both. It is \"both\" without this, and \"items\" for a command that is for files: one with `types`, or with \"files\" for `kinds`."
         },
         "kinds": {
           "enum": ["any", "files", "folders"],

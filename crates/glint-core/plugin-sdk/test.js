@@ -311,8 +311,9 @@ class Glint {
         if (paths.length < atLeast) complain(`${atLeast} or more items`);
         if (paths.length > atMost) complain(`${atMost} items at most`);
         const isFolder = paths.map((path) => this.#files.isFolder(path));
-        // Of a folder there is also the menu of the empty space in it.
-        if (paths.length === 1 && isFolder[0] && (scope ?? (types ? "items" : "both")) !== "items") return;
+        // Of a folder there is also the menu of the empty space in it, where no command for files is unless it says so.
+        const isOfItems = scope === undefined ? types || kinds === "files" : scope === "items";
+        if (paths.length === 1 && isFolder[0] && !isOfItems) return;
         if (scope === "folders") complain("the empty space in a folder");
         if (kinds !== "any" && isFolder.some((is) => is !== (kinds === "folders"))) complain(`${kinds} alone`);
         const other = paths.find((path, at) => types && !isFolder[at] && !types.includes(typeOf(path)));

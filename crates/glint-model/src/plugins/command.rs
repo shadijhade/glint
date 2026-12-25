@@ -90,11 +90,13 @@ impl Written {
         if count.is_empty() {
             return Err(Problem::NoCount);
         }
-        // The empty space of a folder has no type, and files are what has one.
-        let (scope, kinds) = if is_for_types {
-            (Scope::Items, Kinds::Files)
+        let by_itself = if is_for_types { Kinds::Files } else { Kinds::default() };
+        let kinds = self.kinds.unwrap_or(by_itself);
+        // The empty space of a folder is no file, and has no type.
+        let by_itself = if is_for_types || kinds == Kinds::Files {
+            Scope::Items
         } else {
-            Default::default()
+            Scope::default()
         };
         Ok(PluginCommand {
             command: CustomCommand {
@@ -102,8 +104,8 @@ impl Written {
                 label,
                 program,
                 args,
-                scope: self.scope.unwrap_or(scope),
-                kinds: self.kinds.unwrap_or(kinds),
+                scope: self.scope.unwrap_or(by_itself),
+                kinds,
                 icon: self.icon,
                 repeat: self.repeat,
                 enabled: true,
@@ -238,6 +240,23 @@ mod tests {
         assert_eq!(
             problem(r#""types": ["png"], "kinds": "folders""#),
             Problem::TypesOfFolders
+        );
+    }
+
+    #[test]
+    fn a_command_for_files_is_not_in_the_menu_of_a_folder_itself() {
+        let read = plugin(
+            r#"{"label": "Files", "call": "a", "kinds": "files"},
+               {"label": "Files and this folder", "call": "a", "kinds": "files", "scope": "both"},
+               {"label": "Folders", "call": "a", "kinds": "folders"}"#,
+        );
+        let (file, folder) = (Some("rs"), None);
+        assert_eq!(on(&read, &[file]), ["Files", "Files and this folder"]);
+        assert_eq!(on(&read, &[folder]), ["Folders"]);
+        assert_eq!(on(&read, &[file, folder]), Vec::<&str>::new());
+        assert_eq!(
+            shown(&read, Menu::Folder, &[], &[]),
+            ["Files and this folder", "Folders"]
         );
     }
 
