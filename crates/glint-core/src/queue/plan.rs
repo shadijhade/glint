@@ -7,6 +7,7 @@ use super::{Failure, Job, JobKind, Made, Step};
 use crate::marks::Transfer;
 use crate::marks::carry::{Uncarried, carry};
 use crate::said;
+use crate::shell::same_volume;
 use glint_model::english;
 use glint_model::entries::attr::REPARSE_POINT;
 use glint_model::format::format_size;
@@ -110,6 +111,10 @@ pub(super) fn is_link(path: &Path) -> bool {
 ///
 /// When Windows can't rename it, or give it those rights. It is where it was then.
 pub(crate) fn rename_into(from: &Path, to: &Path, rights: Option<&FolderRights>) -> io::Result<()> {
+    #[cfg(test)]
+    if super::run::TO_ANOTHER_DRIVE.get() {
+        return Err(io::ErrorKind::CrossesDevices.into());
+    }
     // A link is left as it is: asked by its path, Windows answers for what it points at.
     let other_rights = rights.is_some_and(|rights| {
         crate::fsx::stat(from)
@@ -215,6 +220,17 @@ pub(super) fn clones_blocks(sources: &[PathBuf], dest: &Path) -> bool {
             reflink_copy::check_reflink_support(s, dest)
                 .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
         })
+}
+
+/// Whether each of `sources` is on the drive of the folder `dest`.
+pub(super) fn within_drive(sources: &[PathBuf], dest: &Path) -> Vec<bool> {
+    // The items of one folder are on one drive, but for another that is mounted there: a link, which doesn't move.
+    let mut folders: HashMap<&Path, bool> = HashMap::new();
+    let is_within = sources.iter().map(|source| {
+        let ask = |folder: &&Path| same_volume(&exact_path(folder), &exact_path(dest));
+        (source.parent()).is_some_and(|folder| *folders.entry(folder).or_insert_with_key(ask))
+    });
+    is_within.collect()
 }
 
 /// Whether something is where the item `source` goes in `dest`.

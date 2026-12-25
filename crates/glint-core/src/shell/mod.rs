@@ -32,6 +32,7 @@ pub use clipboard::{
     clipboard_paths, clipboard_set_files, clipboard_set_picture,
 };
 pub use error::{Error, WindowsError};
+pub(crate) use file_op::inner::same_volume;
 pub use file_op::{Back, Confirmation, Deleting, Done, FileOp, Mover, Performed, file_op};
 pub(crate) use file_op::{recycle, transfer};
 pub(crate) use imp::find_program;

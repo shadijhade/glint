@@ -238,8 +238,8 @@ pub struct JobView {
     pub checking: (u64, u64),
     /// Files read back and found the same as their originals.
     pub verified: u64,
-    /// The items a move has renamed into place, within a drive. None of their files was copied, so they are in no
-    /// other count.
+    /// The items a move has renamed into place, within a drive, and the files of those that went into a folder of their
+    /// name. None of these files was copied, so they are in no other count.
     pub renamed: u64,
     /// The file being processed, as a path. None when the job isn't at a file.
     pub current: Option<String>,

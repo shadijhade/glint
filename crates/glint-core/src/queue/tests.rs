@@ -3,7 +3,7 @@ use super::add::protected;
 use super::copy::copy_file;
 use super::names::key;
 use super::plan::{clones_blocks, item_root, plan};
-use super::run::{FORCE_WORKERS, ONCE_COPIED, SMALL_FILE, Work};
+use super::run::{FORCE_WORKERS, ONCE_COPIED, SMALL_FILE, TO_ANOTHER_DRIVE, Work};
 use super::verify::same;
 use super::*;
 use crate::testing::icacls;
@@ -1206,7 +1206,7 @@ fn a_cancelled_copy_lists_what_it_made_for_undo() {
             std::fs::create_dir_all(to.join("album")).unwrap();
         }
         let job = job_on(kind, &[&album], &to);
-        run(&job);
+        copy_and_remove(&job);
         let view = job.view().clone();
         let there = [walk_count(&album), walk_count(&to)];
         let _ = std::fs::remove_dir_all(&dir);
@@ -1432,7 +1432,9 @@ fn a_folder_whose_name_ends_in_a_dot_goes_whole() {
 
 /// Runs `job` as one between two drives, where a move can't rename: each file is copied, and then its original goes.
 fn copy_and_remove(job: &Job) {
-    run::copy(job, job.sources.clone(), Vec::new());
+    TO_ANOTHER_DRIVE.set(true);
+    run(job);
+    TO_ANOTHER_DRIVE.set(false);
 }
 
 /// The names in `dir`, sorted.
@@ -1933,6 +1935,101 @@ fn what_left_two_folders_of_one_name_is_listed_file_by_file() {
             left.iter().map(|name| into_text(from.join(name))).collect::<Vec<_>>()
         );
     }
+}
+
+/// Bug: a folder that went into one of its name on its drive was copied file by file, which took its time and its room, and so
+/// were two folders of one name.
+#[test]
+fn a_move_into_a_folder_of_its_name_on_its_drive_only_renames() {
+    let id = |path: PathBuf| {
+        glint_win::files::identity(&std::fs::File::open(path).unwrap())
+            .unwrap()
+            .file_index
+    };
+    let (dir, from, to) = from_and_to("into-its-name");
+    let names = [
+        "a\\album\\song",
+        "a\\album\\sides\\b",
+        "c\\album\\sides\\d",
+        "c\\album\\cover",
+    ];
+    for file in names
+        .map(|name| from.join(name))
+        .into_iter()
+        .chain([to.join("album\\cover")])
+    {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "text").unwrap();
+    }
+    let were = names.map(|name| id(from.join(name)));
+    let albums = [from.join("a\\album"), from.join("c\\album")];
+    let job = job_on(JobKind::Move, &[&albums[0], &albums[1]], &to);
+    *job.always.lock().unwrap() = Some(Answer::Replace);
+    {
+        let (steps, folders) = plan(&job, &job.sources, &to, &mut Vec::new());
+        let mut work = Work::new(&job, job.sources.clone(), steps, folders);
+        let settled = work.ask_names().unwrap();
+        assert_eq!(settled.room(), 0);
+        // What Windows doesn't rename is copied after all, and only the cover goes over another.
+        TO_ANOTHER_DRIVE.set(true);
+        assert_eq!(work.rename_files(settled).room(), 12);
+        TO_ANOTHER_DRIVE.set(false);
+    }
+    run(&job);
+    let are = ["song", "sides\\b", "sides\\d", "cover"].map(|name| id(to.join("album").join(name)));
+    let left = (names_in(&from.join("a")), names_in(&from.join("c")));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        are.map(|id| were.contains(&id)),
+        [true, true, true, false],
+        "only the cover was copied over another"
+    );
+    assert_eq!(left, (Vec::new(), Vec::new()));
+    let view = told(&job);
+    assert_eq!((view.errors.len(), view.outcome()), (0, (JobKind::Move, 2)));
+    assert_eq!((view.renamed, view.files, view.files_done, view.bytes), (3, 1, 1, 4));
+    // The folder there was there before, so Undo leaves it. "sides" was made there, and is of both.
+    assert_eq!(view.made.len(), 4, "{:?}", view.made);
+}
+
+/// What a move has renamed when it is stopped has gone, and Undo can bring it back. What it has copied is all still there.
+#[test]
+fn a_stopped_move_tells_which_files_it_has_renamed() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let (dir, from, to) = from_and_to("stopped-renames");
+    let (album, held) = (from.join("album"), from.join("glint-test-cancel-on-purpose.bin"));
+    for file in [
+        &album.join("song"),
+        &album.join("sides\\b"),
+        &held,
+        &to.join("album\\old"),
+    ] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "text").unwrap();
+    }
+    // FILE_SHARE_READ: it can be copied, and not renamed.
+    let open = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&held)
+        .unwrap();
+    let job = job_on(JobKind::Move, &[&held, &album], &to);
+    run(&job);
+    drop(open);
+    let left = names_in(&from);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(left, ["glint-test-cancel-on-purpose.bin"]);
+    let view = told(&job);
+    assert_eq!(
+        (view.state, view.left_out, view.outcome()),
+        (JobState::Cancelled, 1, (JobKind::Move, 1))
+    );
+    let pair = |name: &str| Made {
+        from: into_text(from.join(name)),
+        to: into_text(to.join(name)),
+    };
+    assert_eq!(view.made, [pair("album\\sides"), pair("album\\song")]);
+    assert_eq!(view.went, [pair("album")]);
 }
 
 /// Bug: Undo of a move of a folder and of one in it carried off what had been in the folder of that name before. And an empty

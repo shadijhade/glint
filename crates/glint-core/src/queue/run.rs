@@ -6,7 +6,7 @@
 
 use super::copy::{copy_failure, copy_file, copy_plain, make_folder, workers};
 use super::names::{ask, clear_read_only, free_name, key};
-use super::plan::{enough_room, is_link, is_taken, item_root, move_within_drive, plan};
+use super::plan::{enough_room, is_link, is_taken, item_root, move_within_drive, plan, rename_into, within_drive};
 use super::verify::same;
 use super::{
     Answer, Failure, FailureKind, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left, tell_soon,
@@ -20,9 +20,11 @@ use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::marks::BESIDE_NAME;
 use glint_model::paths::{base_name, into_text};
+use glint_win::security::inheritance::FolderRights;
 use glint_win::text::exact_path;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -86,6 +88,7 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
     let (steps, folders) = plan(job, &sources, dest, &mut failures);
     if job.stop() {
         tell_left(job, kind, &renamed_left);
+        job.set(|v| v.left_out = sources.len());
         return finish(job, JobState::Cancelled);
     }
     let total: u64 = steps.iter().map(|s| s.size).sum();
@@ -101,15 +104,22 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
         return work.end(true);
     };
     // Only now is it known what is copied. Nothing is made or changed there before.
-    if !enough_room(job, &work.sources, dest, settled.room()) {
+    let room = settled.room();
+    if !enough_room(job, &work.sources, dest, room) {
         return work.end(false);
     }
     work.begun = true;
     work.make_folders();
+    let left = work.rename_files(settled);
+    // What Windows couldn't rename is copied after all.
+    if left.room() > room && !job.stop() && !enough_room(job, &work.sources, dest, left.room()) {
+        work.list_made_and_remove_originals();
+        return work.end(false);
+    }
     // Small files go several at a time (where Windows' own copy goes one by one, a folder of thousands of
     // small files is mostly waiting on each file's opening and closing); big ones one at a time after, at
     // the drive's full speed, with progress inside each.
-    let (small, large): (Vec<ToCopy>, Vec<ToCopy>) = settled
+    let (small, large): (Vec<ToCopy>, Vec<ToCopy>) = left
         .0
         .into_iter()
         .partition(|file| work.steps[file.step].size < SMALL_FILE);
@@ -118,6 +128,9 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
         // what it renamed: putting its copies back would find their names taken.
         if kind == JobKind::Copy {
             work.list_made();
+        } else if work.renamed.iter().any(|files| !files.is_empty()) {
+            work.copied_from.iter_mut().for_each(Vec::clear);
+            work.list_made_and_remove_originals();
         }
         return work.end(true);
     }
@@ -166,6 +179,10 @@ pub(super) struct Work<'a> {
     fresh: Vec<bool>,
     /// Whether no two items go to one name.
     distinct_roots: bool,
+    /// Whether each item of a move is on the drive it goes to: then its files only need a rename.
+    within_drive: Vec<bool>,
+    /// The files of each item that were renamed to where they go.
+    renamed: Vec<Vec<(PathBuf, PathBuf)>>,
     /// The copies made of each item, with their originals.
     created: Vec<Vec<(PathBuf, PathBuf)>>,
     /// Those of them that are whole (and checked): a move's originals to delete.
@@ -203,6 +220,11 @@ impl<'a> Work<'a> {
             verify,
             fresh: sources.iter().map(|source| !is_taken(&dest, source)).collect(),
             distinct_roots,
+            within_drive: match kind {
+                JobKind::Move => within_drive(&sources, &dest),
+                JobKind::Copy => vec![false; sources.len()],
+            },
+            renamed: vec![Vec::new(); sources.len()],
             new_folders: vec![false; folders.len()],
             created: vec![Vec::new(); sources.len()],
             copied_from: sources.iter().map(|_| Vec::new()).collect(),
@@ -329,6 +351,9 @@ impl<'a> Work<'a> {
                 }
             }
             planned.insert(key(&to));
+            if self.within_drive[step.item] && !replace {
+                room = 0;
+            }
             files.push(ToCopy {
                 step: index,
                 to,
@@ -350,6 +375,49 @@ impl<'a> Work<'a> {
             files.reverse();
         }
         Some(Settled(files))
+    }
+
+    /// Renames each file of a move that stays on its drive and goes over no other one, at once. Gives those left to copy: the
+    /// others, and each that Windows can't rename or give the rights of its new folder.
+    pub(super) fn rename_files(&mut self, files: Settled) -> Settled {
+        let mut folders: HashMap<PathBuf, Option<FolderRights>> = HashMap::new();
+        let mut left = Vec::new();
+        // The renamed files whose marks are still to go along, as in `move_within_drive`.
+        let mut moved: Vec<(String, String)> = Vec::new();
+        for file in files.0 {
+            if moved.len() == MARKS_AT_ONCE || self.job.is_interrupted() {
+                let moved = std::mem::take(&mut moved);
+                self.copies.keep_left(carry_files(&moved, Transfer::Move));
+            }
+            let step = &self.steps[file.step];
+            if file.replace || !self.within_drive[step.item] || !self.job.hold() {
+                left.push(file);
+                continue;
+            }
+            let folder = file.to.parent().unwrap_or(&self.dest);
+            let rights = folders.entry(folder.to_path_buf());
+            let rights = rights.or_insert_with_key(|folder| FolderRights::of(folder).ok());
+            if let Err(error) = rename_into(&step.from, &file.to, rights.as_ref()) {
+                if error.kind() == ErrorKind::CrossesDevices {
+                    // Two shares of one drive look like one, and there can be thousands of files to try.
+                    self.within_drive.fill(false);
+                }
+                left.push(file);
+                continue;
+            }
+            self.job.set(|v| {
+                v.renamed += 1;
+                v.files -= 1;
+                v.bytes -= step.size;
+            });
+            moved.push((into_text(&step.from), into_text(&file.to)));
+            self.renamed[step.item].push((step.from.clone(), file.to));
+        }
+        self.copies.keep_left(carry_files(&moved, Transfer::Move));
+        for file in left.iter_mut().filter(|file| !file.replace) {
+            file.room = self.steps[file.step].size;
+        }
+        Settled(left)
     }
 
     /// Copies the small files, several at a time. False when the job was stopped: what was copied by then is noted too.
@@ -671,6 +739,10 @@ impl<'a> Work<'a> {
             } else {
                 files.extend_from_slice(&gone);
             }
+            // What was renamed has its marks there already.
+            left.extend(&self.renamed[i]);
+            let renamed = self.renamed[i].iter();
+            gone.extend(renamed.map(|(from, to)| (into_text(from), into_text(to))));
             // One of whose files none went stays as it was, with the empty folders in it: it was copied, not moved.
             let is_going = !gone.is_empty() || !has_files[i];
             if is_folder && is_going {
@@ -993,6 +1065,8 @@ thread_local! {
     /// Tests: how many workers the small files get (0: as usual), as a test can't hand it to the run. It is the thread's, for
     /// the jobs of the tests beside it.
     pub(super) static FORCE_WORKERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Tests: whether a move is as one to another drive, where nothing can be renamed.
+    pub(super) static TO_ANOTHER_DRIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Tests: what somebody does once a move has copied everything, before the originals go.
     pub(super) static ONCE_COPIED: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
 }

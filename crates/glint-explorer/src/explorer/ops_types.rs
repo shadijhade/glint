@@ -327,13 +327,16 @@ pub enum OpNotice {
         /// The step that takes the copies back.
         undo: UndoId,
     },
-    /// The same of a copy that was stopped, `Stopped copying {what} to “{dest name}”`: Undo takes back what it had made.
-    CopyStopped {
-        /// How many items were to be copied.
+    /// The same of a queued copy or move that was stopped, `Stopped copying {what} to “{dest name}”`: Undo takes back what it
+    /// had made or moved.
+    Stopped {
+        /// What was stopped.
+        kind: JobKind,
+        /// How many items were to go.
         count: usize,
-        /// The folder they were copied into.
+        /// The folder they were to go into.
         dest: PathBuf,
-        /// The step that takes the copies back.
+        /// The step that takes back what went.
         undo: UndoId,
     },
     /// The same of a queued copy or move that didn't go for some of the items, `Copied {done} of {total} items to

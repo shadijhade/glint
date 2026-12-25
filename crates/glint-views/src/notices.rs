@@ -126,13 +126,13 @@ fn other_pane(why: OtherPane) -> SharedString {
     }
 }
 
-/// What is said of a queued copy of `count` items that was stopped.
-fn stopped_copying(count: usize, dest: &Path) -> SharedString {
-    t!(
-        "Stopped copying {what} to “{dest}”",
-        what = items(count),
-        dest = name_of(dest)
-    )
+/// What is said of a queued copy or move of `count` items that was stopped.
+fn stopped(kind: JobKind, count: usize, dest: &Path) -> SharedString {
+    let (what, dest) = (items(count), name_of(dest));
+    match kind {
+        JobKind::Copy => t!("Stopped copying {what} to “{dest}”", what = what, dest = dest),
+        JobKind::Move => t!("Stopped moving {what} to “{dest}”", what = what, dest = dest),
+    }
 }
 
 /// What a paste into several folders at once made.
@@ -158,9 +158,12 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             let message = t!("Copied {what} to “{dest}”", what = items(*count), dest = name_of(dest));
             undo_offer(message, *undo)
         }
-        OpNotice::CopyStopped { count, dest, undo } => {
-            undo_offer(stopped_copying(*count, dest), *undo).with_type(NotificationType::Info)
-        }
+        OpNotice::Stopped {
+            kind,
+            count,
+            dest,
+            undo,
+        } => undo_offer(stopped(*kind, *count, dest), *undo).with_type(NotificationType::Info),
         OpNotice::Partly { did, of, dest, undo } => {
             undo_offer(some_of(*did, *of, &name_of(dest)), *undo).with_type(NotificationType::Info)
         }

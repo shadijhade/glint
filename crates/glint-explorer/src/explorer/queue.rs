@@ -79,12 +79,7 @@ impl Explorer {
             // The queue reports its jobs' paths as text.
             let dest = PathBuf::from(&job.dest);
             let total = job.sources.len();
-            // Of a move that was stopped, what is made are the items that went, whatever it has counted.
-            let (kind, done) = if moving && job.state == JobState::Cancelled {
-                (JobKind::Move, count)
-            } else {
-                job.outcome()
-            };
+            let (kind, done) = job.outcome();
             // A move that nothing went of has copied, if anything.
             let undo = if kind == JobKind::Move && done > 0 {
                 let back = |m: &Made| MoveItem::back(Path::new(&m.from), PathBuf::from(&m.to));
@@ -98,7 +93,8 @@ impl Explorer {
             // The whole folder is what was made of one that was stopped half way, or of whose files none could be copied: it
             // isn't said to be copied.
             let notice = match (job.state, kind) {
-                (JobState::Cancelled, JobKind::Copy) => Some(OpNotice::CopyStopped {
+                (JobState::Cancelled, _) => Some(OpNotice::Stopped {
+                    kind: job.kind,
                     count: total,
                     dest,
                     undo,
@@ -211,49 +207,53 @@ mod tests {
             _ => None,
         });
         assert!(
-            matches!(said, Some(OpNotice::CopyStopped { count: 1, dest, .. }) if dest == "C:\\b"),
+            matches!(said, Some(OpNotice::Stopped { kind: JobKind::Copy, count: 1, dest, .. }) if dest == "C:\\b"),
             "{said:?}"
         );
     }
 
     /// Bug: of a move that was stopped at a question, after two of its three items had gone, "Stopped copying 3 items" was
-    /// said, as if all of them were still where they had been.
+    /// said. Undo puts back what had gone.
     #[gpui_kit::test]
-    fn a_move_that_was_stopped_says_what_had_gone(cx: &mut TestAppContext) {
+    fn a_move_that_was_stopped_is_said_to_be_stopped(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        // One that was stopped while it planned has counted nothing.
-        for left_out in [1, 0] {
-            let (explorer, _disk, events) = explorer_on_disk(cx);
-            let made = |name: &str| Made {
-                from: format!("C:\\a\\{name}"),
-                to: format!("C:\\b\\{name}"),
-            };
-            let job = JobView {
-                id: 1,
-                kind: JobKind::Move,
-                sources: ["one.txt", "sub", "taken.txt"]
-                    .map(|name| format!("C:\\a\\{name}"))
-                    .into(),
-                dest: "C:\\b".into(),
-                state: JobState::Cancelled,
-                left_out,
-                made: vec![made("one.txt"), made("sub")],
-                ..JobView::default()
-            };
-            explorer.update(cx, |e, cx| e.job_finished(&job, cx));
-            let events = events.borrow();
-            let said = events.iter().find_map(|event| match event {
-                ExplorerEvent::Operation(notice) => Some(notice),
-                _ => None,
-            });
-            let did = (JobKind::Move, 2);
-            assert!(
-                matches!(said, Some(OpNotice::Partly { did: went, of: 3, .. }) if *went == did),
-                "{said:?}"
-            );
-            let undo = explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone()));
-            assert_eq!(undo, Some(UndoWhat::Move(2)));
-        }
+        let (explorer, _disk, events) = explorer_on_disk(cx);
+        let made = |name: &str| Made {
+            from: format!("C:\\a\\{name}"),
+            to: format!("C:\\b\\{name}"),
+        };
+        let job = JobView {
+            id: 1,
+            kind: JobKind::Move,
+            sources: ["one.txt", "sub", "taken.txt"]
+                .map(|name| format!("C:\\a\\{name}"))
+                .into(),
+            dest: "C:\\b".into(),
+            state: JobState::Cancelled,
+            left_out: 1,
+            // What was in "sub" went into a folder of that name.
+            made: ["one.txt", "sub\\a", "sub\\b"].map(made).into(),
+            ..JobView::default()
+        };
+        explorer.update(cx, |e, cx| e.job_finished(&job, cx));
+        let events = events.borrow();
+        let said = events.iter().find_map(|event| match event {
+            ExplorerEvent::Operation(notice) => Some(notice),
+            _ => None,
+        });
+        assert!(
+            matches!(
+                said,
+                Some(OpNotice::Stopped {
+                    kind: JobKind::Move,
+                    count: 3,
+                    ..
+                })
+            ),
+            "{said:?}"
+        );
+        let undo = explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone()));
+        assert_eq!(undo, Some(UndoWhat::Move(2)));
     }
 
     /// Bug: of a folder whose one file was in use, and which was made all the same, "Copied 1 item" was said.

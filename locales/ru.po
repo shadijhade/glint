@@ -7366,6 +7366,7 @@ msgid "Copied {what} to “{dest}”"
 msgstr "Скопировано в «{dest}»: {what}"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/notices.rs
 msgid "Stopped moving {what} to “{dest}”"
 msgstr "Перемещение в «{dest}» остановлено: {what}"
 
