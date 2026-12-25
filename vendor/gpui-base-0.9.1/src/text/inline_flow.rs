@@ -670,6 +670,7 @@ impl Element for InlineFlow {
                         ),
                     )
                     .link(link.clone(), self.link_click_handler.clone())
+                    .reads_from_right(mirrored)
                     .into_any_element();
                     element.prepaint_as_root(
                         bounds.origin + *origin,
@@ -768,6 +769,7 @@ impl Element for InlineFlow {
                             .map(|(key, _)| (*key, item_starts[*item_ix] + source_range.start)),
                     );
                     let mut element = element
+                        .reads_from_right(mirrored)
                         .selection_bounds(Bounds::new(
                             point(bounds.left(), bounds.top() + selection_bounds.top()),
                             size(bounds.size.width, selection_bounds.size.height),

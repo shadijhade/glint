@@ -8,7 +8,7 @@ use gpui::{
     AnyElement, App, AvailableSpace, Bounds, CursorStyle, Element, ElementId, GlobalElementId,
     Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent,
     ParentElement, Pixels, Refineable as _, Role, SharedString, Size, Styled, StyledText,
-    TextStyle, Window, div, px, size,
+    TextStyle, Window, div, point, px, size,
 };
 
 use super::{
@@ -151,6 +151,7 @@ impl MeasuredInlineObject {
 pub(super) struct InlineObjectSelectionProjection {
     selected: std::sync::Weak<Mutex<bool>>,
     bounds: Bounds<Pixels>,
+    reads_from_right: bool,
 }
 
 impl InlineObjectSelectionProjection {
@@ -158,7 +159,7 @@ impl InlineObjectSelectionProjection {
         if let Some(selected) = self.selected.upgrade()
             && let Ok(mut selected) = selected.lock()
         {
-            *selected = object_in_selection(self.bounds, start, end);
+            *selected = object_in_selection(self.bounds, self.reads_from_right, start, end);
         }
     }
 
@@ -173,14 +174,18 @@ impl InlineObjectSelectionProjection {
 
 fn object_in_selection(
     bounds: Bounds<Pixels>,
+    reads_from_right: bool,
     start: gpui::Point<Pixels>,
     end: gpui::Point<Pixels>,
 ) -> bool {
+    // Glint: a row that is read from the right is one that is read from the left, seen in a mirror.
+    let mirrored = |x: Pixels| if reads_from_right { -x } else { x };
+    let left = mirrored(bounds.left()).min(mirrored(bounds.right()));
     point_in_text_selection(
-        bounds.origin,
+        point(left, bounds.top()),
         bounds.size.width,
-        start,
-        end,
+        point(mirrored(start.x), start.y),
+        point(mirrored(end.x), end.y),
         bounds.size.height,
     )
 }
@@ -198,9 +203,16 @@ pub(super) struct InlineObject {
     content_measured: bool,
     link: Option<super::node::LinkMark>,
     link_click_handler: Option<Arc<super::text_view::LinkClickHandlerFn>>,
+    /// Glint: whether the paragraph it is in is read from the right.
+    reads_from_right: bool,
 }
 
 impl InlineObject {
+    pub fn reads_from_right(mut self, reads_from_right: bool) -> Self {
+        self.reads_from_right = reads_from_right;
+        self
+    }
+
     pub fn link(
         mut self,
         link: Option<super::node::LinkMark>,
@@ -233,6 +245,7 @@ impl InlineObject {
             content_measured,
             link: None,
             link_click_handler: None,
+            reads_from_right: false,
         }
     }
 }
@@ -353,7 +366,12 @@ impl Element for InlineObject {
                     || state
                         .painted_selection_points(cx)
                         .is_some_and(|(start, end)| {
-                            object_in_selection(self.selection_bounds, start, end)
+                            object_in_selection(
+                                self.selection_bounds,
+                                self.reads_from_right,
+                                start,
+                                end,
+                            )
                         }))
         });
         if let Ok(mut value) = self.selected.lock() {
@@ -402,6 +420,7 @@ impl Element for InlineObject {
                         InlineObjectSelectionProjection {
                             selected: Arc::downgrade(&self.selected),
                             bounds: self.selection_bounds,
+                            reads_from_right: self.reads_from_right,
                         },
                     ),
                     cx,

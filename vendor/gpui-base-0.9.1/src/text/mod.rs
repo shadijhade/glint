@@ -25,6 +25,7 @@ pub(crate) mod utils;
 
 use gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 pub use image_content::MissingImage;
+pub use inline::DraggedText;
 pub use inline_element::*;
 pub use markdown_ext::*;
 pub use node::{CODE_BLOCK_GROUP, CodeBlock, TABLE_GROUP, TableData};

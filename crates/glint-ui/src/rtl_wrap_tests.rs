@@ -14,14 +14,19 @@
 //! A paragraph of a Markdown file with code or a picture in it is broken into rows by `LineWrapper`, from pieces of its
 //! text that are as wide as they are shaped (`wrap_pieces`; vendor/gpui-base-0.9.1, `text/inline_flow.rs`): such rows
 //! are as full as those of a paragraph without.
+//!
+//! A drag over such text selects what is read from where it begins to where it ends (vendor/gpui-base-0.9.1,
+//! `text/inline/drag.rs`).
 
 use glint_model::cut::Cut as _;
 use glint_model::num::nearest_f32;
+use gpui_kit::base::text::DraggedText;
 use gpui_kit::{
-    Font, FontWeight, Hsla, IndentAdjustment, LineFragment, SharedString, TextRun, WindowTextSystem, WrappedLine,
-    point, px,
+    Font, FontWeight, Hsla, IndentAdjustment, LineFragment, Pixels, Point, SharedString, TextAlign, TextRun,
+    WindowTextSystem, WrappedLine, WrappedLineLayout, point, px,
 };
-use std::sync::OnceLock;
+use std::ops::Range;
+use std::sync::{Arc, OnceLock};
 
 const LINE_HEIGHT: f32 = 20.;
 const FONT_SIZE: f32 = 16.;
@@ -91,6 +96,9 @@ const NAME_AFTER_LATIN: &str = "The best of عمرو دياب 2019 أم كلثو
 
 /// A narrow letter with two marks, which take no room of their own.
 const MARKED: &str = "\u{0644}\u{0651}\u{0650}";
+
+/// The end of an Arabic sentence with the name of a file in it.
+const FILE_NAME: &str = "سطرا، وحفظته باسم report.docx في";
 
 /// One glyph of a row: the text index it shows, and where it is on the (concatenated) line.
 #[derive(Clone, Debug)]
@@ -414,7 +422,7 @@ fn wrap(system: &WindowTextSystem, text: &'static str, wrap_width: f32, shaped: 
         .collect();
     ends.push(text.len());
 
-    let width = |range: std::ops::Range<usize>| -> f32 {
+    let width = |range: Range<usize>| -> f32 {
         pieces
             .iter()
             .filter(|piece| range.contains(&piece.range.start))
@@ -492,6 +500,107 @@ fn part(system: &WindowTextSystem, text: &'static str, reads_from_right: bool) -
     }
 }
 
+/// A paragraph to drag over.
+struct Page {
+    text: &'static str,
+    line: Arc<WrappedLineLayout>,
+    rows: Vec<Row>,
+    width: f32,
+    align: TextAlign,
+    from_right: bool,
+}
+
+/// A letter with a glyph of its own.
+#[derive(Debug)]
+struct Letter {
+    text: Range<usize>,
+    row: usize,
+    left: f32,
+    right: f32,
+    from_right: bool,
+}
+
+impl Letter {
+    /// A point on the half of the letter that is read first, or on the other one.
+    fn on_half(&self, first: bool) -> Point<Pixels> {
+        let part = if first == self.from_right { 0.75 } else { 0.25 };
+        let y = (nearest_f32(self.row) + 0.5) * LINE_HEIGHT;
+        point(px(self.left + (self.right - self.left) * part), px(y))
+    }
+}
+
+impl Page {
+    fn new(system: &WindowTextSystem, text: &'static str, wrap_width: f32, align: TextAlign) -> Self {
+        let runs = text_runs(text, false);
+        let wrap = Some(px(wrap_width));
+        let lines = system
+            .shape_text(SharedString::from(text), px(FONT_SIZE), &runs, wrap, None)
+            .expect("the paragraph shapes");
+        Self {
+            text,
+            rows: shaped_rows(&lines[0], text.len()),
+            line: Arc::clone(&lines[0]),
+            width: wrap_width,
+            align,
+            from_right: text.starts_with(is_arabic),
+        }
+    }
+
+    /// Where `text`, which is on `row`, is drawn.
+    fn places(&self, row: usize, text: Range<usize>) -> Vec<(f32, f32)> {
+        let left = f32::from(self.line.row_left(row, self.align, px(self.width))) - self.rows[row].left;
+        let places = self.line.unwrapped_layout.x_ranges_for_index_range(text);
+        places
+            .iter()
+            .map(|place| (f32::from(place.start) + left, f32::from(place.end) + left))
+            .collect()
+    }
+
+    fn letters(&self) -> Vec<Letter> {
+        let glyphs: Vec<usize> = self
+            .rows
+            .iter()
+            .flat_map(|row| &row.glyphs)
+            .map(|glyph| glyph.index)
+            .collect();
+        let has_glyph = |ix: usize| ix == self.text.len() || glyphs.contains(&ix);
+        self.text
+            .char_indices()
+            .filter(|(_, c)| c.is_alphanumeric())
+            .map(|(ix, c)| (ix..ix + c.len_utf8(), c))
+            .filter(|(text, _)| has_glyph(text.start) && has_glyph(text.end))
+            .map(|(text, c)| {
+                let row = self.rows.iter().rposition(|row| row.start <= text.start).unwrap();
+                let (left, right) = self.places(row, text.clone())[0];
+                Letter {
+                    text,
+                    row,
+                    left,
+                    right,
+                    from_right: is_arabic(c),
+                }
+            })
+            .collect()
+    }
+
+    /// What a drag selects.
+    fn drag(&self, from: Point<Pixels>, to: Point<Pixels>) -> &'static str {
+        let dragged = DraggedText {
+            text: self.text,
+            lines: std::slice::from_ref(&self.line),
+            row_height: px(LINE_HEIGHT),
+            align: self.align,
+            width: px(self.width),
+            reads_from_right: None,
+        };
+        dragged.range(from, to).map_or("", |range| self.text.cut(range))
+    }
+}
+
+fn is_arabic(c: char) -> bool {
+    matches!(c, '\u{0600}'..='\u{06FF}')
+}
+
 struct Paragraphs {
     arabic: Shaped,
     arabic_bold: Shaped,
@@ -527,13 +636,17 @@ struct Paragraphs {
     latin_only: Part,
     comma: Part,
     arabic_first: Part,
+    /// An Arabic sentence with the name of a file in it, on one row.
+    file_name: Page,
+    /// Paragraphs of several rows, each at the left, in the middle and at the right.
+    pages: Vec<Page>,
 }
 
 /// Starts the real platform once, shapes every paragraph, and shuts it down again.
 fn paragraphs() -> &'static Paragraphs {
     static PARAGRAPHS: OnceLock<Paragraphs> = OnceLock::new();
     PARAGRAPHS.get_or_init(|| {
-        let result = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let result = Arc::new(std::sync::Mutex::new(None));
         let slot = result.clone();
         gpui_kit::application().run(move |cx| {
             let system = WindowTextSystem::new(cx.text_system().clone());
@@ -574,6 +687,14 @@ fn paragraphs() -> &'static Paragraphs {
                 latin_only: part(&system, "Visual ", true),
                 comma: part(&system, "، ", true),
                 arabic_first: part(&system, "طويلة in the ", false),
+                file_name: Page::new(&system, FILE_NAME, 2000., TextAlign::Left),
+                pages: [ARABIC, MIXED, ENGLISH_WITH_ARABIC, ENGLISH]
+                    .into_iter()
+                    .flat_map(|text| {
+                        [TextAlign::Left, TextAlign::Center, TextAlign::Right]
+                            .map(|align| Page::new(&system, text, 220., align))
+                    })
+                    .collect(),
             });
             cx.quit();
         });
@@ -924,6 +1045,103 @@ fn a_click_on_a_part_of_a_paragraph_finds_its_character() {
         &shaped.arabic_first,
     ] {
         assert_eq!(part.clicked, part.text.chars().collect::<Vec<_>>(), "{part:?}");
+    }
+}
+
+#[test]
+fn a_drag_over_part_of_a_latin_word_in_arabic_selects_that_part() {
+    let page = &paragraphs().file_name;
+    let letters = page.letters();
+    let letter = |c: char| {
+        letters
+            .iter()
+            .find(|letter| page.text.cut(letter.text.clone()).starts_with(c))
+    };
+    let (p, t) = (letter('p').unwrap(), letter('t').unwrap());
+    assert_eq!(page.drag(p.on_half(true), t.on_half(false)), "port");
+    assert_eq!(page.drag(t.on_half(false), p.on_half(true)), "port");
+}
+
+/// What is dragged over is what is read from the first letter to the last one, however the letters are read, whichever
+/// rows they are on and wherever these are set.
+#[test]
+fn a_drag_selects_from_its_first_letter_to_its_last() {
+    let shaped = paragraphs();
+    for page in shaped.pages.iter().chain([&shaped.file_name]) {
+        let letters = page.letters();
+        assert!(letters.len() > 20, "{:?}", page.text);
+        for (ix, first) in letters.iter().enumerate() {
+            for last in &letters[ix..] {
+                let (from, to) = (first.on_half(true), last.on_half(false));
+                let expected = page.text.cut(first.text.start..last.text.end);
+                assert_eq!(page.drag(from, to), expected, "{first:?} to {last:?}");
+                assert_eq!(page.drag(to, from), expected, "{last:?} to {first:?}");
+            }
+        }
+    }
+}
+
+/// A drag that goes on in another row takes its own row to the end, and that is at the left in Arabic.
+#[test]
+fn a_drag_over_rows_takes_each_to_the_side_where_it_is_read_on() {
+    for page in &paragraphs().pages {
+        let last = page.rows.len() - 1;
+        let row_middle = |row: usize| {
+            let places = page.places(row, page.rows[row].start..page.rows[row].end);
+            let left = places.first().unwrap().0;
+            let right = places.last().unwrap().1;
+            f32::midpoint(left, right)
+        };
+        let at = |row: usize, x: f32| point(px(x), px((nearest_f32(row) + 0.5) * LINE_HEIGHT));
+        // Beside a row is before it or after it.
+        let (before, after) = if page.from_right {
+            (1000., -1000.)
+        } else {
+            (-1000., 1000.)
+        };
+        let second = page.rows[1].start;
+        assert_eq!(page.drag(at(0, before), at(last, after)), page.text);
+        assert_eq!(page.drag(at(0, after), at(last, after)), page.text.cut(second..));
+        assert_eq!(page.drag(at(0, before), at(1, before)), page.text.cut(..second));
+        assert_eq!(page.drag(at(0, after), at(1, before)), "");
+        // Above and below the text.
+        let (above, below) = (point(px(5.), px(-5.)), point(px(5.), px(5000.)));
+        assert_eq!(page.drag(above, at(1, before)), page.text.cut(..second));
+        assert_eq!(page.drag(below, at(0, after)), page.text.cut(second..));
+        // In the middle of the first row, down to the row below.
+        let selected = page.drag(at(0, row_middle(0)), at(1, before));
+        assert!(page.text.cut(..second).ends_with(selected), "{selected:?}");
+        assert!(
+            selected.len() > second / 5 && selected.len() < second * 4 / 5,
+            "{selected:?}"
+        );
+    }
+}
+
+/// The carets around a word are what a drag that began with a double click on it goes on from. Only Latin words are
+/// selected that way (`text_boundary.rs` in gpui-base).
+#[test]
+fn from_caret_to_caret_a_word_is_selected() {
+    let shaped = paragraphs();
+    for page in shaped.pages.iter().chain([&shaped.file_name]) {
+        let mut start = 0;
+        for word in page.text.split(' ') {
+            let end = start + word.len();
+            let caret = |ix: usize| {
+                let mut at = page.line.position_for_index(ix, px(LINE_HEIGHT)).unwrap();
+                let row = page.rows.iter().rposition(|row| row.start <= ix).unwrap();
+                at.x += page.line.row_left(row, page.align, px(page.width));
+                at
+            };
+            // At the edge of its row a word of the other direction has both carets at one side.
+            let (from, to) = (caret(start), caret(end));
+            if word.is_ascii() && (from.x - to.x).abs() > px(1.) {
+                // After a Latin word in Arabic, a space alone has its caret behind it, so it is selected too.
+                assert_eq!(page.drag(from, to).trim_end(), word, "{from:?} to {to:?}");
+                assert_eq!(page.drag(to, from).trim_end(), word, "{to:?} to {from:?}");
+            }
+            start = end + 1;
+        }
     }
 }
 

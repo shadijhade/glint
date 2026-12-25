@@ -1,3 +1,4 @@
+mod drag;
 mod selection_paint;
 
 #[cfg(target_family = "wasm")]
@@ -35,8 +36,11 @@ use crate::{
     text::selection::word_range_at,
     text::state::LineSpan,
     text::text_view::{LinkClickHandlerFn, handle_link_click},
+    text::utils::has_rtl_text,
     text_selection::text_rows_extent,
 };
+
+pub use drag::DraggedText;
 
 /// The style applied to one range of inline text.
 ///
@@ -371,6 +375,8 @@ pub(super) struct Inline {
     text_style: Option<TextStyle>,
     paint_origin: Option<Point<Pixels>>,
     selection_bounds: Option<Bounds<Pixels>>,
+    /// Glint: the direction of the paragraph that this is a part of.
+    reads_from_right: Option<bool>,
     selection_source: Option<(Arc<Mutex<InlineState>>, Range<usize>)>,
     /// Range highlight backgrounds, painted behind the text.
     range_backgrounds: Vec<(Range<usize>, Hsla)>,
@@ -641,6 +647,7 @@ pub(super) struct InlineSelectionProjection {
     text: SharedString,
     layout: PaintedSelectionLayout,
     selection_bounds: Option<Bounds<Pixels>>,
+    reads_from_right: Option<bool>,
 }
 
 impl InlineSelectionProjection {
@@ -656,8 +663,15 @@ impl InlineSelectionProjection {
         let Some(source) = self.source.upgrade() else {
             return;
         };
-        let selection =
-            project_selection(&self.text, &self.layout, self.selection_bounds, start, end);
+        let selection = project_selection(
+            &self.text,
+            &self.layout,
+            self.layout.align,
+            self.selection_bounds,
+            self.reads_from_right,
+            start,
+            end,
+        );
         if let Some(selection) = selection
             && let Ok(mut source) = source.lock()
         {
@@ -768,6 +782,7 @@ impl Inline {
             text_style: None,
             paint_origin: None,
             selection_bounds: None,
+            reads_from_right: None,
             selection_source: None,
             range_backgrounds: Vec::new(),
             reveal: None,
@@ -801,6 +816,13 @@ impl Inline {
 
     pub(super) fn selection_bounds(mut self, bounds: Bounds<Pixels>) -> Self {
         self.selection_bounds = Some(bounds);
+        self
+    }
+
+    /// Glint: whether the paragraph that this is a part of is read from the right. A drag that goes on in
+    /// another row selects what is read after it began, or before it ends.
+    pub(super) fn reads_from_right(mut self, reads_from_right: bool) -> Self {
+        self.reads_from_right = Some(reads_from_right);
         self
     }
 
@@ -976,6 +998,7 @@ impl Inline {
     fn layout_selections(
         &self,
         text_layout: &TextLayout,
+        align: TextAlign,
         bounds: &Bounds<Pixels>,
         cx: &mut App,
     ) -> (bool, bool, Option<Selection>) {
@@ -1046,7 +1069,9 @@ impl Inline {
             project_selection(
                 &self.text,
                 text_layout,
+                align,
                 self.selection_bounds,
+                self.reads_from_right,
                 selection_start,
                 selection_end,
             ),
@@ -1277,7 +1302,7 @@ impl Element for Inline {
 
         // layout selections
         let (is_selectable, is_selection, selection) =
-            self.layout_selections(&text_layout, &bounds, cx);
+            self.layout_selections(&text_layout, window.text_style().text_align, &bounds, cx);
 
         let Ok(mut state) = self.state.lock() else {
             _ = text_layout.paint_foreground(window, cx);
@@ -1401,6 +1426,7 @@ impl Element for Inline {
                         text: self.text.clone(),
                         layout: copy_layout,
                         selection_bounds: self.selection_bounds,
+                        reads_from_right: self.reads_from_right,
                     }),
                     cx,
                 );
@@ -1582,10 +1608,19 @@ struct GlyphBox {
 /// Glyphs are read in the order they paint, so right-to-left text, whose
 /// glyphs paint in the reverse order of its text, is placed as it shows.
 fn glyph_boxes(text_layout: &TextLayout, align: TextAlign, align_width: Pixels) -> Vec<GlyphBox> {
+    boxes_of_lines(text_layout.line_layouts(), align, align_width)
+}
+
+/// Glint: [`glyph_boxes`] of these lines.
+fn boxes_of_lines(
+    lines: impl IntoIterator<Item = Arc<gpui::WrappedLineLayout>>,
+    align: TextAlign,
+    align_width: Pixels,
+) -> Vec<GlyphBox> {
     let mut boxes = Vec::new();
     let mut row = 0;
     let mut line_start = 0;
-    for line in text_layout.line_layouts() {
+    for line in lines {
         let layout = &line.unwrapped_layout;
         let glyphs = layout
             .runs
@@ -1749,6 +1784,8 @@ trait SelectionGeometry {
     fn line_height(&self) -> Pixels;
     fn rows_extent(&self) -> (Pixels, Pixels);
     fn position_for_index(&self, index: usize) -> Option<Point<Pixels>>;
+    fn bounds(&self) -> Bounds<Pixels>;
+    fn lines(&self) -> smallvec::SmallVec<[Arc<gpui::WrappedLineLayout>; 1]>;
 }
 
 impl SelectionGeometry for TextLayout {
@@ -1763,6 +1800,12 @@ impl SelectionGeometry for TextLayout {
     }
     fn position_for_index(&self, index: usize) -> Option<Point<Pixels>> {
         TextLayout::position_for_index(self, index)
+    }
+    fn bounds(&self) -> Bounds<Pixels> {
+        TextLayout::bounds(self)
+    }
+    fn lines(&self) -> smallvec::SmallVec<[Arc<gpui::WrappedLineLayout>; 1]> {
+        self.line_layouts()
     }
 }
 
@@ -1779,6 +1822,12 @@ impl SelectionGeometry for PaintedSelectionLayout {
     fn position_for_index(&self, index: usize) -> Option<Point<Pixels>> {
         self.position_for_index(index)
     }
+    fn bounds(&self) -> Bounds<Pixels> {
+        self.bounds
+    }
+    fn lines(&self) -> smallvec::SmallVec<[Arc<gpui::WrappedLineLayout>; 1]> {
+        self.lines.clone()
+    }
 }
 
 /// Shared by paint and Copy: project the current gesture onto the same shaped
@@ -1786,7 +1835,9 @@ impl SelectionGeometry for PaintedSelectionLayout {
 fn project_selection(
     text: &str,
     text_layout: &impl SelectionGeometry,
+    align: TextAlign,
     selection_bounds: Option<Bounds<Pixels>>,
+    reads_from_right: Option<bool>,
     selection_start: Point<Pixels>,
     selection_end: Point<Pixels>,
 ) -> Option<Selection> {
@@ -1805,6 +1856,23 @@ fn project_selection(
     }
     if band_top < rows_top && band_bottom >= rows_bottom && text_layout.len() >= text.len() {
         return Some((0..text.len()).into());
+    }
+
+    // Glint: letters that are read from the right, and rows that are.
+    if reads_from_right == Some(true) || has_rtl_text(text) {
+        let bounds = text_layout.bounds();
+        let origin = point(bounds.left(), rows_top);
+        let dragged = DraggedText {
+            text,
+            lines: &text_layout.lines(),
+            row_height: selection_bounds.map_or(line_height, |bounds| bounds.size.height),
+            align,
+            width: bounds.size.width,
+            reads_from_right,
+        };
+        return dragged
+            .range(selection_start - origin, selection_end - origin)
+            .map(Selection::from);
     }
 
     let mut selection: Option<Selection> = None;

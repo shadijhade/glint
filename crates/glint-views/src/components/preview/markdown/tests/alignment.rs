@@ -399,7 +399,7 @@ fn a_list_in_an_element_has_its_markers_at_the_side(cx: &mut TestAppContext) {
 }
 
 /// Presses the left button at `from`, moves to `to` and lets it go.
-fn drag(visual: &mut VisualTestContext, from: Point<Pixels>, to: Point<Pixels>) {
+pub(super) fn drag(visual: &mut VisualTestContext, from: Point<Pixels>, to: Point<Pixels>) {
     let (button, keys) = (MouseButton::Left, Modifiers::none());
     visual.simulate_mouse_move(from, None, keys);
     visual.simulate_mouse_down(from, button, keys);
@@ -412,7 +412,7 @@ fn drag(visual: &mut VisualTestContext, from: Point<Pixels>, to: Point<Pixels>) 
 }
 
 /// What is selected of `view`.
-fn selected(view: &Entity<MarkdownPreview>, visual: &VisualTestContext) -> String {
+pub(super) fn selected(view: &Entity<MarkdownPreview>, visual: &VisualTestContext) -> String {
     view.read_with(visual, |view, cx| view.shown.selected_text(cx))
 }
 

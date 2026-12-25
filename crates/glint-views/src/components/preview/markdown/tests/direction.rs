@@ -2,6 +2,7 @@
 //! lays out, so its boxes are the glyphs' own, row by row, aligned as they are painted), and the list markers and code
 //! are underlined by the document's style.
 
+use super::alignment::{drag, selected};
 use super::*;
 use gpui_kit::base::ScrollbarMode;
 use gpui_kit::base::text::{RangeHighlight, TextViewDefaults, TextViewStyle};
@@ -290,6 +291,39 @@ fn a_cell_with_code_in_it_is_read_from_the_right_in_any_column(cx: &mut TestAppC
                 english_first.right() < english_last.left(),
                 "{side}, mirrored: {rtl}, {words:?}"
             );
+        }
+    }
+}
+
+/// A paragraph with code in it is laid out in parts, which are at the left of one another in Arabic. The parts that are
+/// read after the one where a drag begins are selected, and in the last row those before the one where it ends.
+#[gpui_kit::test]
+fn a_drag_over_rows_of_parts_selects_what_is_read_between_its_ends(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for (word, from_the_right) in [("كلمات", true), ("words", false)] {
+        for side in ["", "left", "center", "right"] {
+            let words = [word; 8].join(" ");
+            let long = [word; 40].join(" ");
+            let (open, close) = if side.is_empty() {
+                (String::new(), "")
+            } else {
+                (format!("<div align=\"{side}\">\n\n"), "\n\n</div>")
+            };
+            let (begin, end) = ("[begin](https://example.com)", "[end](https://example.com)");
+            let text = format!("{open}{word} {begin} {words} `code` {long} {end} {words}{close}\n");
+            let (view, mut visual) = show(cx, &text, false);
+            let links = underlined(&mut visual);
+            assert_eq!(links.len(), 2, "{links:?}");
+            assert!(links[1].top() > links[0].bottom(), "{links:?}");
+            // All of the link that the drag begins in, and all of the link that it ends in.
+            let at = |link: Bounds<Pixels>, part: f32| point(link.left() + link.size.width * part, link.center().y);
+            let (from, to) = (at(links[0], 0.05), at(links[1], 0.95));
+            for (from, to) in [(from, to), (to, from)] {
+                drag(&mut visual, from, to);
+                let selected = selected(&view, &visual);
+                let expected = format!("begin {words} code {long} end");
+                assert_eq!(selected.trim(), expected, "{side:?}, from the right: {from_the_right}");
+            }
         }
     }
 }
