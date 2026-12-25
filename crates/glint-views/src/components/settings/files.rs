@@ -337,14 +337,7 @@ impl SettingsView {
                     .py(space(1.5))
                     .text_size(theme::size::SM)
                     .child(Glyph::Folder.picture(across, false, cx))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_start()
-                            .child(isolate(folder.clone())),
-                    )
+                    .child(widgets::path_line(folder.clone().into()))
                     .child(
                         Button::new(widgets::id(&["settings-gallery-remove", &i.to_string()]))
                             .ghost()

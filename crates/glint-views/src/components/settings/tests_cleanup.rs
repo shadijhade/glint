@@ -107,6 +107,23 @@ fn ignored_paths_are_listed_and_removed_one_by_one_or_all_at_once(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn an_ignored_path_that_is_cut_is_whole_in_its_tooltip(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let long = format!("C:\\{}", ["A folder with a long name"; 6].join("\\"));
+    visual.update(|_, cx| state::update(cx, |s| s.cleanup.keep = vec![long, "C:\\Work".into()]));
+    go_to(&mut visual, "cleanup");
+    for (row, is_cut) in [("settings-cleanup-keep-0", true), ("settings-cleanup-keep-1", false)] {
+        reveal(&mut visual, &view, row);
+        let bounds = testing::by_id(&mut visual, row).bounds();
+        // On the first letters, behind the sign.
+        let at = point(bounds.left() + px(60.), bounds.center().y);
+        assert_eq!(testing::has_a_tip(&mut visual, at), is_cut, "{row}");
+    }
+}
+
+#[gpui_kit::test]
 fn an_arabic_ignored_name_mirrors_and_reads_whole(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

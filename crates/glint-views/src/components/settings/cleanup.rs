@@ -5,7 +5,7 @@
 //! opens, and writes the ignored paths and the Big files size as they change there.
 
 use super::SettingsView;
-use super::widgets::{self, named, setting_row};
+use super::widgets::{self, named, path_line, setting_row};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::{format_count, format_size};
@@ -132,14 +132,7 @@ fn kept_row(i: usize, kept: &str, t: &theme::Tokens) -> AnyElement {
                 .flex_none()
                 .text_color(t.muted_foreground),
         )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_start()
-                .child(isolate(shown.clone())),
-        )
+        .child(path_line(shown.clone()))
         .child(
             Button::new(widgets::id(&["settings-cleanup-keep-remove", &i.to_string()]))
                 .ghost()

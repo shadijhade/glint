@@ -69,14 +69,7 @@ impl SettingsView {
                     .flex_none()
                     .text_color(t.muted_foreground),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_start()
-                    .child(isolate(program.to_owned())),
-            )
+            .child(widgets::path_line(program.to_owned().into()))
             .child(
                 Button::new(widgets::id(&["settings-left-to-windows-remove", &i.to_string()]))
                     .ghost()

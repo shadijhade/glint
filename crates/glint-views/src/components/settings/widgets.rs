@@ -6,7 +6,7 @@
 
 use crate::components::segments::{self, Segment};
 use crate::kit::prelude::*;
-use crate::kit::{NotificationType, breaks_at_folders};
+use crate::kit::{NotificationType, breaks_at_folders, one_line};
 use crate::theme;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -376,6 +376,16 @@ pub fn icon_button(slot: &str, sign: IconName, name: SharedString) -> Button {
         .icon(sign)
         .tooltip(name.clone())
         .accessibility_label(name)
+}
+
+/// The path or name in a row of a list, on one line that takes the row's room. A tooltip has all of one that is cut.
+#[must_use]
+pub fn path_line(path: SharedString) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .text_start()
+        .child(one_line("path", isolate(path)))
 }
 
 /// Why what is typed in a box can't be kept, under it.

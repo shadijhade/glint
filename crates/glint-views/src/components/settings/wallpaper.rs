@@ -352,7 +352,7 @@ impl WallpaperPanel {
                     .py(space(1.5))
                     .text_size(theme::size::SM)
                     .child(sign.size_4().flex_none())
-                    .child(div().flex_1().min_w_0().truncate().text_start().child(isolate(text)))
+                    .child(widgets::path_line(text.into()))
                     .child(
                         Button::new(widgets::id(&["settings-wallpaper-remove", &nth.to_string()]))
                             .ghost()
