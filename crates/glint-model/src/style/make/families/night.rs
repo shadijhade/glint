@@ -131,7 +131,7 @@ pub(super) const GLASS: Family = Family {
         files(Icons::Glass, Tones::Kinds, Strokes::Regular),
         files(Icons::Glass, Tones::Two, Strokes::Thin).named(Names::Folders),
         files(Icons::Line, Tones::Two, Strokes::Thin),
-        files(Icons::Glint, Tones::Kinds, Strokes::Regular).laid(Rows::Plain, Tiles::Card),
+        files(Icons::Glint, Tones::Kinds, Strokes::Windows).laid(Rows::Plain, Tiles::Card),
         files(Icons::Neon, Tones::Two, Strokes::Thin),
     ],
     headers: &[

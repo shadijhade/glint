@@ -913,6 +913,8 @@ choice! {
         Thick "thick" english!("Thick"),
         /// With corners instead of round ends.
         Sharp "sharp" english!("Sharp"),
+        /// Those that Windows has in a font of its own, and Glint's with thin lines where it has none.
+        Windows "windows" english!("Like Windows"),
     } default Regular
 }
 

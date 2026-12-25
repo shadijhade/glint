@@ -1,5 +1,5 @@
-//! The signs on buttons and in menus with thinner, thicker or sharper lines than they are drawn with, as the person chose
-//! ([`Strokes`]).
+//! The signs on buttons and in menus with thinner, thicker or sharper lines than they are drawn with, or as Windows has them,
+//! as the person chose ([`Strokes`]).
 //!
 //! Every sign is a drawing of Lucide's: lines two units wide with round ends, all said once at the head of its file. GPUI
 //! keeps what it drew of a file by the file's path, so lines of another width need another path: the file's own with what is
@@ -12,6 +12,8 @@ use gpui_kit::assets::AllAssets;
 use gpui_kit::{App, AssetSource, SharedString};
 use std::borrow::Cow;
 
+mod windows;
+
 /// How the lines are said in the files that are embedded: how wide they are, how they end and how they meet.
 const DRAWN: [&str; 3] = [
     r#"stroke-width="2""#,
@@ -19,7 +21,7 @@ const DRAWN: [&str; 3] = [
     r#"stroke-linejoin="round""#,
 ];
 
-/// Everything that is embedded, with the lines of a sign as its path asks for them.
+/// Everything that is embedded, with a sign as its path asks for it.
 pub struct Assets;
 
 impl AssetSource for Assets {
@@ -28,10 +30,13 @@ impl AssetSource for Assets {
             return AllAssets.load(path);
         };
         let drawn = AllAssets.load(file)?;
-        let strokes = Strokes::ALL.iter().find(|&&strokes| asked(strokes) == Some(lines));
-        Ok(match (drawn, strokes) {
-            (Some(drawn), Some(&strokes)) => Some(with_lines(drawn, strokes)),
-            (drawn, _) => drawn,
+        let Some(&strokes) = Strokes::ALL.iter().find(|&&strokes| asked(strokes) == Some(lines)) else {
+            return Ok(drawn);
+        };
+        let windows = (strokes == Strokes::Windows).then(|| windows::drawn(file)).flatten();
+        Ok(match windows {
+            Some(drawn) => Some(drawn.into_bytes().into()),
+            None => drawn.map(|drawn| with_lines(drawn, strokes)),
         })
     }
 
@@ -54,6 +59,7 @@ fn asked(strokes: Strokes) -> Option<&'static str> {
         Strokes::Thin => Some("thin"),
         Strokes::Thick => Some("thick"),
         Strokes::Sharp => Some("sharp"),
+        Strokes::Windows => Some("windows"),
     }
 }
 
@@ -65,6 +71,8 @@ fn with_lines(drawn: Cow<'static, [u8]>, strokes: Strokes) -> Cow<'static, [u8]>
         Strokes::Thin => [r#"stroke-width="1.25""#, end, meet],
         Strokes::Thick => [r#"stroke-width="2.75""#, end, meet],
         Strokes::Sharp => [wide, r#"stroke-linecap="square""#, r#"stroke-linejoin="miter""#],
+        // One pixel at the usual size, as those of Windows have, beside which they stand.
+        Strokes::Windows => [r#"stroke-width="1.5""#, end, meet],
     };
     let Ok(text) = std::str::from_utf8(&drawn) else {
         return drawn;

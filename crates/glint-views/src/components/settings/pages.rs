@@ -655,7 +655,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Layout,
         glint_model::english!("Lines of the signs"),
-        "thin thick stroke icons buttons",
+        "thin thick stroke icons buttons windows fluent",
     ),
     entry(
         Page::Layout,

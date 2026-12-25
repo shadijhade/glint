@@ -376,7 +376,7 @@ pub(super) const PORCELAIN: Family = Family {
     files: &[
         files(Icons::Line, Tones::Two, Strokes::Thin).named(Names::Folders),
         files(Icons::Flat, Tones::One, Strokes::Thin),
-        files(Icons::Flat, Tones::Two, Strokes::Thin).laid(Rows::Ruled, Tiles::Shelf),
+        files(Icons::Flat, Tones::Two, Strokes::Windows).laid(Rows::Ruled, Tiles::Shelf),
         files(Icons::Sketch, Tones::One, Strokes::Thin).laid(Rows::Plain, Tiles::Card),
         files(Icons::Glass, Tones::One, Strokes::Thin),
     ],

@@ -191,6 +191,8 @@
             "GdiFlush",
             "GetDIBits",
             "GetObjectW",
+            "GetGlyphIndicesW",
+            "GetGlyphOutlineW",
             "GetTextFaceW",
             "SelectObject",
             "SetBkMode",
