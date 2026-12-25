@@ -1169,6 +1169,14 @@ fn photos_in_quick_look(cx: &mut TestAppContext, names: &[&str], kind: DriveKind
     let photo = png(40, 20, |_, _| [200, 10, 10, 255]);
     let files = Vec::from_iter(names.iter().map(|name| (*name, photo.as_slice())));
     env.open_files("pictures", &files);
+    on_a_drive(&mut env, kind);
+    env.select(names[0]);
+    env.look();
+    env
+}
+
+/// Has the drive that the folder is on be one of this kind.
+fn on_a_drive(env: &mut Env, kind: DriveKind) {
     let root = env.folder.get(..3).expect("a folder on a drive").to_owned();
     env.disk.set_drives(vec![Drive {
         path: root,
@@ -1180,9 +1188,13 @@ fn photos_in_quick_look(cx: &mut TestAppContext, names: &[&str], kind: DriveKind
     }]);
     let reading = env.explorer.update(&mut env.visual, Explorer::refresh_drives);
     env.visual.foreground_executor().block_test(reading);
-    env.select(names[0]);
-    env.look();
-    env
+}
+
+/// Where the picture in Quick Look is drawn, once it is there.
+fn placed(env: &mut Env) -> Bounds<Pixels> {
+    env.settle();
+    let picture = env.looked_as::<PictureView>();
+    picture.read_with(&env.visual, |picture, _| picture.placed().expect("it is shown"))
 }
 
 /// The next picture is there before it is gone on to, so it shows even once its file is gone.
@@ -1233,11 +1245,6 @@ fn the_next_photo_of_the_same_size_shows_the_part_that_was_looked_at(cx: &mut Te
     );
     env.select("a.png");
     env.look();
-    let placed = |env: &mut Env| {
-        env.settle();
-        let picture = env.looked_as::<PictureView>();
-        picture.read_with(&env.visual, |picture, _| picture.placed().expect("it is shown"))
-    };
     let whole = placed(&mut env);
     for _ in 0..12 {
         env.press("=");
@@ -1292,6 +1299,31 @@ fn the_next_photo_of_the_same_size_shows_the_part_that_was_looked_at(cx: &mut Te
     env.settle();
     env.look();
     assert_eq!(placed(&mut env), whole);
+}
+
+/// Bug: in a photo that was still being read when it came, a part near an edge was out of sight. Until its size is known
+/// the box is as wide as there is room for, and in that the edge can't be gone to.
+#[gpui_kit::test]
+fn the_part_that_was_looked_at_is_kept_while_the_next_photo_is_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let tall = png(300, 400, |x, _| [x.to_le_bytes()[0], 10, 10, 255]);
+    env.open_files("pictures", &[("a.png", &tall), ("b.png", &tall)]);
+    // None is read ahead there.
+    on_a_drive(&mut env, DriveKind::Network);
+    env.select("a.png");
+    env.look();
+    let whole = placed(&mut env).center();
+    for _ in 0..12 {
+        env.press("=");
+    }
+    env.visual
+        .update(|window, cx| window.drag(whole, whole + point(px(300.), px(0.)), cx));
+    let part = placed(&mut env);
+    assert_eq!(part.center(), whole + point(px(300.), px(0.)));
+    env.press("right");
+    assert_eq!(env.looked_at().as_deref(), Some("b.png"));
+    assert_eq!(placed(&mut env), part);
 }
 
 #[gpui_kit::test]

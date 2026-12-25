@@ -54,8 +54,9 @@ impl PictureView {
         fitted(move |bounds, window, cx| {
             let id = view.entity_id();
             view.update(cx, |view, cx| {
-                if view.space.replace(bounds) != bounds {
-                    view.follow_space(window);
+                let before = (view.space.replace(bounds), view.zoom, view.pan);
+                view.follow_space(window);
+                if before != (bounds, view.zoom, view.pan) {
                     // What is around it, such as how far it is zoomed, is told by the frame after this one. (GPUI drops
                     // a redraw asked for during a draw.)
                     window.on_next_frame(move |_, cx| cx.notify(id));
@@ -186,7 +187,7 @@ fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement + Styled
 impl Render for PictureView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         release_retired(window);
-        self.follow_space(window);
+        self.measure(window);
         self.keep_sharp(window, cx);
         self.sync_playback(window, cx);
         let tools = match &self.load {

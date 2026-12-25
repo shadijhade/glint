@@ -672,17 +672,25 @@ impl PictureView {
         Some(placed)
     }
 
-    /// Takes in how much room there is by now, which is another once the pane or the window was resized.
-    fn follow_space(&mut self, window: &Window) {
+    /// Takes in how the picture is in the space that was measured last. The frame being made may have another for it, so
+    /// what is moved stays where it is until then.
+    fn measure(&mut self, window: &Window) {
         let Load::Ready(ready) = &self.load else { return };
         let viewport = self.viewport_of(ready.own, window);
-        if self.place == Place::QuickLook && !self.space.get().size.is_zero() {
-            (self.zoom, self.pan) = ahead::looked_into(&self.entry.path, ready.own, self.zoom, self.pan);
-        }
-        self.pan = viewport.held(self.pan, viewport.times(self.zoom));
         if let Load::Ready(ready) = &mut self.load {
             ready.viewport = viewport;
         }
+    }
+
+    /// Takes in the space that this frame has for the picture, which is another once the pane or the window was resized,
+    /// or once Quick Look's box has taken the picture's shape.
+    fn follow_space(&mut self, window: &Window) {
+        self.measure(window);
+        let Load::Ready(ready) = &self.load else { return };
+        if self.place == Place::QuickLook && !self.space.get().size.is_zero() {
+            (self.zoom, self.pan) = ahead::looked_into(&self.entry.path, ready.own, self.zoom, self.pan);
+        }
+        self.pan = ready.viewport.held(self.pan, ready.viewport.times(self.zoom));
     }
 
     /// How many of the picture's pixels there is a use for: as many as it is drawn on, and all of them while the colors
