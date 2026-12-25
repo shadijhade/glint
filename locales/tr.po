@@ -1566,6 +1566,17 @@ msgstr "Numaralı adların hepsi de alınmış, bu yüzden kopyalanmadı"
 msgid "A copying thread failed unexpectedly"
 msgstr "Kopyalama iş parçacığı beklenmedik bir şekilde başarısız oldu"
 
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "It was changed after it was copied, so it stays"
+msgstr "Kopyalandıktan sonra değiştirildi, bu yüzden yerinde kalıyor"
+
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "Its copy isn't there any more or was changed, so it stays"
+msgstr ""
+"Kopyası artık orada değil veya değiştirilmiş, bu yüzden yerinde kalıyor"
+
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
 msgstr "Kopyalandı, ancak aslı silinemedi: {error}"

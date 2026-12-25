@@ -1676,6 +1676,16 @@ msgstr "كل الأسماء المرقّمة مستخدمة أيضًا، لذا 
 msgid "A copying thread failed unexpectedly"
 msgstr "فشل أحد خيوط النسخ على نحو غير متوقع"
 
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "It was changed after it was copied, so it stays"
+msgstr "تغيّر بعد نسخه، لذا يبقى في مكانه"
+
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "Its copy isn't there any more or was changed, so it stays"
+msgstr "لم تعد نسخته موجودة أو تغيّرت، لذا يبقى في مكانه"
+
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
 msgstr "تم النسخ، لكن تعذرت إزالة الأصل: {error}"

@@ -3,7 +3,7 @@ use super::add::protected;
 use super::copy::copy_file;
 use super::names::key;
 use super::plan::{clones_blocks, item_root, plan};
-use super::run::{FORCE_WORKERS, SMALL_FILE, Work};
+use super::run::{FORCE_WORKERS, ONCE_COPIED, SMALL_FILE, Work};
 use super::verify::same;
 use super::*;
 use crate::testing::icacls;
@@ -1562,6 +1562,56 @@ fn a_move_leaves_out_what_is_still_where_it_was() {
     // With both of them, Undo asked whether the copy should replace its own original.
     let made: Vec<&str> = view.made.iter().map(|made| made.to.as_str()).collect();
     assert_eq!(made, [into_text(to.join("free.txt"))]);
+}
+
+/// Bug: a move deleted each original of a copy, also one that was written to after it had been copied, or whose copy somebody
+/// had taken away again.
+#[test]
+fn a_move_keeps_an_original_that_is_newer_than_its_copy_or_has_none() {
+    // With so many copies their folders are listed.
+    for others in [0, 200] {
+        let (dir, from, to) = from_and_to("newer");
+        let (album, note) = (from.join("album"), from.join("note.txt"));
+        std::fs::create_dir_all(album.join("more")).unwrap();
+        let names = ["changed", "cut", "lost", "whole"].map(|name| album.join(name));
+        let others = (0..others).map(|n| album.join("more").join(n.to_string()));
+        for file in names.into_iter().chain(others).chain([note.clone()]) {
+            std::fs::write(file, "as it was").unwrap();
+        }
+        let (changed, there) = (album.join("changed"), to.clone());
+        ONCE_COPIED.set(Some(Box::new(move || {
+            std::fs::write(changed, "and written to").unwrap();
+            std::fs::write(there.join("album\\cut"), "as").unwrap();
+            std::fs::remove_file(there.join("album\\lost")).unwrap();
+            std::fs::remove_file(there.join("note.txt")).unwrap();
+        })));
+        let job = job_on(JobKind::Move, &[&album, &note], &to);
+        copy_and_remove(&job);
+        let (left, changed) = (names_in(&album), std::fs::read_to_string(album.join("changed")));
+        let is_noted = note.is_file();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(left, ["changed", "cut", "lost"]);
+        assert_eq!((changed.unwrap().as_str(), is_noted), ("and written to", true));
+        let view = told(&job);
+        let failed: Vec<(&str, &str)> = (view.errors.iter())
+            .map(|failure| (base_name(&failure.path), failure.error.as_str()))
+            .collect();
+        let no_copy = "Its copy isn't there any more or was changed, so it stays";
+        assert_eq!(
+            failed,
+            [
+                ("changed", "It was changed after it was copied, so it stays"),
+                ("cut", no_copy),
+                ("lost", no_copy),
+                ("note.txt", no_copy),
+            ]
+        );
+        assert_eq!(
+            (view.outcome(), view.left_out),
+            ((JobKind::Move, 1), 1),
+            "most of the album went"
+        );
+    }
 }
 
 /// Bug: the one folder that two folders of one name were copied into was listed for each of them, so Undo took it back and

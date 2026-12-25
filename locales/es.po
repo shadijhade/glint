@@ -1607,6 +1607,16 @@ msgstr ""
 msgid "A copying thread failed unexpectedly"
 msgstr "Un subproceso de copia falló inesperadamente"
 
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "It was changed after it was copied, so it stays"
+msgstr "Se modificó después de copiarlo, así que se queda donde está"
+
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "Its copy isn't there any more or was changed, so it stays"
+msgstr "Su copia ya no está ahí o se modificó, así que se queda donde está"
+
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
 msgstr "Se copió, pero no se pudo eliminar el original: {error}"

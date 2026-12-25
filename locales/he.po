@@ -1566,6 +1566,16 @@ msgstr "גם כל השמות הממוספרים תפוסים, לכן הקובץ 
 msgid "A copying thread failed unexpectedly"
 msgstr "תהליך ההעתקה נכשל באופן בלתי צפוי"
 
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "It was changed after it was copied, so it stays"
+msgstr "הוא השתנה לאחר ההעתקה, לכן הוא נשאר במקומו"
+
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "Its copy isn't there any more or was changed, so it stays"
+msgstr "העותק שלו אינו שם יותר או השתנה, לכן הוא נשאר במקומו"
+
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
 msgstr "הועתק, אך המקור לא הוסר: {error}"

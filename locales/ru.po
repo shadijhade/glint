@@ -1641,6 +1641,16 @@ msgstr "Все нумерованные имена тоже заняты, поэ
 msgid "A copying thread failed unexpectedly"
 msgstr "Поток копирования неожиданно завершился ошибкой"
 
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "It was changed after it was copied, so it stays"
+msgstr "После копирования он был изменён, поэтому остаётся на месте"
+
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "Its copy isn't there any more or was changed, so it stays"
+msgstr "Его копии больше нет или она изменена, поэтому он остаётся на месте"
+
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
 msgstr "Скопировано, но оригинал не удалось убрать: {error}"

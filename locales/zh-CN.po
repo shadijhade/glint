@@ -1483,6 +1483,16 @@ msgstr "带编号的名称也都已被占用，因此未复制"
 msgid "A copying thread failed unexpectedly"
 msgstr "复制线程意外失败"
 
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "It was changed after it was copied, so it stays"
+msgstr "它在复制后被更改过，因此保留在原处"
+
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "Its copy isn't there any more or was changed, so it stays"
+msgstr "它的副本已不存在或被更改过，因此保留在原处"
+
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
 msgstr "已复制，但无法移除原件：{error}"

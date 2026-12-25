@@ -1567,6 +1567,17 @@ msgstr "Não foi possível copiar o item. Até os nomes numerados já estão em 
 msgid "A copying thread failed unexpectedly"
 msgstr "Uma das tarefas de cópia falhou inesperadamente"
 
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "It was changed after it was copied, so it stays"
+msgstr "O item foi alterado depois de copiado, por isso continua onde está"
+
+#. after the name of a file that was to be moved.
+#: crates/glint-core/src/queue/run.rs
+msgid "Its copy isn't there any more or was changed, so it stays"
+msgstr ""
+"A cópia não está mais lá ou foi alterada, por isso o item continua onde está"
+
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
 msgstr ""
