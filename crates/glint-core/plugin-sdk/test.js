@@ -110,8 +110,9 @@ class Glint {
         );
     }
 
-    async starts({ language = "en", isRightToLeft = language === "ar", region = "en-US", decimal = ".", group = "," }) {
-        const about = { language, isRightToLeft, region, decimal, group };
+    async starts({ language = "en", isRightToLeft = /^(ar|he)\b/.test(language), region = "en-US", ...set }) {
+        const { decimal = ".", group = ",", hourCycle, calendar } = set;
+        const about = { language, isRightToLeft, region, decimal, group, hourCycle, calendar };
         await this.#talk.ask("start", { protocol: 1, glint: "0.0.0", ...about });
     }
 

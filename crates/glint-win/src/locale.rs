@@ -9,10 +9,10 @@ use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
     COMPARE_STRING_FLAGS, CP_OEMCP, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_LONGDATE,
     ENUM_DATE_FORMATS_FLAGS, GetACP, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetOEMCP, GetTimeFormatEx,
-    GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SDECIMAL, LOCALE_SGROUPING,
-    LOCALE_SLONGDATE, LOCALE_SNAME, LOCALE_STHOUSAND, MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS,
-    MultiByteToWideChar, NORM_FORM, NUMBERFMTW, NormalizationD, NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS,
-    TIME_FORMAT_FLAGS, TIME_NOSECONDS,
+    GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_ICALENDARTYPE,
+    LOCALE_SDECIMAL, LOCALE_SGROUPING, LOCALE_SLONGDATE, LOCALE_SNAME, LOCALE_STHOUSAND, LOCALE_STIMEFORMAT,
+    MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NORM_FORM, NUMBERFMTW, NormalizationD,
+    NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -64,6 +64,10 @@ pub enum Setting {
     DecimalMark,
     /// The picture of the long date, as "dddd, MMMM d, yyyy" (`LOCALE_SLONGDATE`).
     LongDatePicture,
+    /// The picture of a time of day, as "h:mm:ss tt" or "HH:mm:ss" (`LOCALE_STIMEFORMAT`).
+    TimePicture,
+    /// The number of its calendar, as "1" for the one that most have (`LOCALE_ICALENDARTYPE`).
+    Calendar,
     /// Its own name, as "en-US" (`LOCALE_SNAME`).
     Name,
 }
@@ -150,6 +154,8 @@ impl Locale {
             Setting::DigitSeparator => LOCALE_STHOUSAND,
             Setting::DecimalMark => LOCALE_SDECIMAL,
             Setting::LongDatePicture => LOCALE_SLONGDATE,
+            Setting::TimePicture => LOCALE_STIMEFORMAT,
+            Setting::Calendar => LOCALE_ICALENDARTYPE,
             Setting::Name => LOCALE_SNAME,
         };
         read_text("GetLocaleInfoEx", |buffer| {
@@ -626,6 +632,11 @@ mod tests {
         assert!(shown.contains(":15:09"), "{shown:?}");
         assert_eq!(us.setting(Setting::DigitSeparator).ok().as_deref(), Some(","));
         assert_eq!(us.setting(Setting::DecimalMark).ok().as_deref(), Some("."));
+        assert_eq!(us.setting(Setting::Calendar).ok().as_deref(), Some("1"));
+        assert!(
+            us.setting(Setting::TimePicture)
+                .is_ok_and(|picture| picture.contains(":mm:ss"))
+        );
         assert_eq!(us.group_digits("1234567", ",", 3).ok().as_deref(), Some("1,234,567"));
     }
 

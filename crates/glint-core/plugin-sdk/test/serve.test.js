@@ -757,10 +757,11 @@ test("what is kept is there the next time", async () => {
 });
 
 test("a plugin knows the language it speaks", async () => {
-    await pageOf(() => {}, { language: "ar", region: "ar-SA" });
+    await pageOf(() => {}, { language: "ar", region: "ar-SA", hourCycle: "h23" });
     assert.deepEqual([app.language, app.region, app.isRightToLeft, app.version], ["ar", "ar-SA", true, "0.0.0"]);
+    assert.equal(app.locale, "ar-SA-u-hc-h23-nu-latn");
     await pageOf(() => {});
-    assert.deepEqual([app.language, app.isRightToLeft], ["en", false]);
+    assert.deepEqual([app.language, app.locale, app.isRightToLeft], ["en", "en-US-u-nu-latn", false]);
 });
 
 test("a preview shows a file, and a place a page of the plugin's own", async () => {

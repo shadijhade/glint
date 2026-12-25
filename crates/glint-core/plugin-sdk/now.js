@@ -15,10 +15,26 @@ export const app = {
     isRightToLeft: false,
     /** Windows' region, whose dates and numbers Glint writes: "de-DE". */
     region: "en-US",
+    /** The same for `Intl`, with the calendar and the clock that the person has set: {@link localeOf}. */
+    locale: "en-US-u-nu-latn",
     /** What that writes before the decimals of a number, and between its groups of digits. */
     decimal: ".",
     group: ",",
 };
+
+/**
+ * What `Intl` has to be given to write as the rest of Glint does: the person's `region`, the `calendar` and the
+ * `hourCycle` that they have set in Windows, and the digits that Glint has everywhere.
+ */
+export function localeOf({ region, calendar, hourCycle }) {
+    const own = { calendar, hourCycle, numberingSystem: "latn" };
+    try {
+        return new Intl.Locale(region, own).toString();
+    } catch {
+        // Windows can have regions that somebody has made, by any name.
+        return new Intl.Locale("en-US", own).toString();
+    }
+}
 
 /**
  * The call of Glint's that the code which runs is for. It follows through each `await`.

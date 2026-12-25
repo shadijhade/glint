@@ -40,6 +40,7 @@ mod of;
 pub mod page;
 pub mod permission;
 pub mod picture;
+pub mod region;
 pub mod signs;
 #[cfg(test)]
 mod tests;

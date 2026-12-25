@@ -3,10 +3,12 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { app, format, words } from "../glint.js";
+import { localeOf } from "../now.js";
 
 const ENGLISH = { ...app };
-const GERMAN = { language: "de", region: "de-DE", decimal: ",", group: "." };
-const ARABIC = { language: "ar", region: "ar-SA", isRightToLeft: true };
+const of = (region) => ({ region, locale: localeOf({ region }) });
+const GERMAN = { language: "de", ...of("de-DE"), decimal: ",", group: "." };
+const ARABIC = { language: "ar", ...of("ar-SA"), isRightToLeft: true };
 
 afterEach(() => Object.assign(app, ENGLISH));
 
@@ -73,13 +75,35 @@ test("what is known of one thing stands without an and, and what isn't known is 
     assert.equal(format.list([]), "");
 });
 
+/** `date` as it is written, with the usual space for each kind of it. */
+const dated = (date, options) => format.date(date, options).replace(/\s/g, " ");
+
 test("a date is as the region has it", () => {
     const date = new Date(2026, 11, 23, 4, 5);
-    assert.match(format.date(date), /Dec 23, 2026.*4:05/);
-    assert.match(format.date(date, { seconds: true }), /Dec 23, 2026.*4:05:00/);
-    assert.equal(format.date(date, { time: false }), "Dec 23, 2026");
+    assert.equal(dated(date), "Dec 23, 2026 4:05 AM");
+    assert.equal(dated(date, { seconds: true }), "Dec 23, 2026 4:05:00 AM");
+    assert.equal(dated(date, { time: false }), "Dec 23, 2026");
     Object.assign(app, GERMAN);
-    assert.match(format.date(date), /23\.12\.2026.*04:05/);
+    assert.equal(dated(date), "23. Dez. 2026 04:05");
+});
+
+test("a date can be that of a clock elsewhere", () => {
+    const midnight = Date.UTC(2026, 11, 24);
+    const there = ["UTC", "America/New_York", "Asia/Tokyo"].map((timeZone) => dated(midnight, { timeZone }));
+    assert.deepEqual(there, ["Dec 24, 2026 12:00 AM", "Dec 23, 2026 7:00 PM", "Dec 24, 2026 9:00 AM"]);
+    assert.equal(dated(midnight, { time: false, timeZone: "America/New_York" }), "Dec 23, 2026");
+});
+
+test("a date has the clock and the calendar that are set in Windows", () => {
+    const written = (region, set) => {
+        Object.assign(app, { locale: localeOf({ region, ...set }) });
+        return dated(new Date(2026, 1, 25, 21, 13));
+    };
+    assert.equal(written("en-US", { hourCycle: "h23", calendar: "gregory" }), "Feb 25, 2026 21:13");
+    assert.equal(written("de-DE", { hourCycle: "h12" }), "25. Feb. 2026 9:13 PM");
+    assert.equal(written("ar-SA", { calendar: "gregory" }), "25 فبراير 2026 9:13 م");
+    assert.match(written("ar-SA", { calendar: "islamic-umalqura" }), /^8 رمضان 1447 .*9:13 م$/);
+    assert.equal(written("A region of my own"), "Feb 25, 2026 9:13 PM");
 });
 
 test("a sentence is said in the interface's language, or as it is", () => {

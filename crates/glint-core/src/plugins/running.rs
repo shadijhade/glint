@@ -29,6 +29,7 @@ use glint_model::i18n;
 use glint_model::plugins::ask::Item;
 use glint_model::plugins::page::{Block, Page, Progress, What};
 use glint_model::plugins::picture::{Picture, Written};
+use glint_model::plugins::region::{calendar_called, hour_cycle_of};
 use glint_model::plugins::value::Tone;
 use glint_model::plugins::wire::{Failure, PROTOCOL, Press, Spot, Start};
 use glint_model::plugins::{Grant, Permission, Version};
@@ -770,16 +771,19 @@ impl Drop for Call {
 /// What the code has to know of Glint and of this PC.
 fn start() -> Start {
     let language = i18n::current();
-    let region = Locale::default().setting(Setting::Name).unwrap_or_default();
+    let set = |setting| Locale::default().setting(setting).unwrap_or_default();
+    let name = set(Setting::Name);
     // Windows can say with it how text is sorted, as in `de-DE_phoneb`.
-    let region = region.split('_').next().filter(|name| !name.is_empty());
+    let name = name.split('_').next().filter(|name| !name.is_empty());
     let mark_of = |number: String| number.replace(|c: char| c.is_ascii_digit(), "");
     Start {
         protocol: PROTOCOL,
         glint: Version::of_glint().to_string(),
         language: language.code().to_owned(),
         is_right_to_left: i18n::is_rtl(language),
-        region: region.unwrap_or("en-US").to_owned(),
+        region: name.unwrap_or("en-US").to_owned(),
+        calendar: calendar_called(&set(Setting::Calendar)),
+        hour_cycle: hour_cycle_of(&set(Setting::TimePicture)),
         decimal: mark_of(format_number(0.5)),
         group: mark_of(format_count(1_000)),
     }

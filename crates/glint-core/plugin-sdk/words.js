@@ -13,8 +13,8 @@ const COMMAS = { ar: "، ", zh: "，" };
 const writers = new Map();
 
 function writer(Kind, options) {
-    const key = JSON.stringify([app.region, options]);
-    if (!writers.has(key)) writers.set(key, new Kind(app.region, { numberingSystem: "latn", ...options }));
+    const key = JSON.stringify([app.locale, options]);
+    if (!writers.has(key)) writers.set(key, new Kind(app.locale, options));
     return writers.get(key);
 }
 
@@ -36,10 +36,11 @@ export const format = {
         const number = isExact ? format.number(Math.round(bytes)) : tenths(bytes);
         return `${number} ${(app.language === "ru" ? RUSSIAN_UNITS : UNITS)[unit]}`;
     },
-    date(date, { time = true, seconds = false } = {}) {
-        const timeStyle = seconds ? "medium" : "short";
-        const styles = { dateStyle: "medium", timeStyle: time ? timeStyle : undefined };
-        return writer(Intl.DateTimeFormat, styles).format(date);
+    date(date, { time = true, seconds = false, timeZone } = {}) {
+        const part = (style) => writer(Intl.DateTimeFormat, { ...style, timeZone }).format(date);
+        const day = part({ year: "numeric", month: "short", day: "numeric" });
+        // With a mere space between them, as Glint has it in all languages.
+        return time ? `${day} ${part({ timeStyle: seconds ? "medium" : "short" })}` : day;
     },
     duration(seconds, digits = 0) {
         const parts = 10 ** digits;

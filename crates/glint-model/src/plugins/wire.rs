@@ -319,6 +319,12 @@ pub struct Start {
     pub is_right_to_left: bool,
     /// The region whose dates and numbers Glint writes: "de-DE".
     pub region: String,
+    /// The calendar that the person has there, if JavaScript knows it too: [`super::region::calendar_called`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<&'static str>,
+    /// Whether their clock goes on after noon with 13 or with 1: [`super::region::hour_cycle_of`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hour_cycle: Option<&'static str>,
     /// What stands before the decimals of a number there.
     pub decimal: String,
     /// What stands between its groups of digits, if anything does.

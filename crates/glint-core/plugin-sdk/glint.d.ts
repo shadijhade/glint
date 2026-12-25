@@ -1271,8 +1271,11 @@ export const format: {
     number(number: number, digits?: number): string;
     /** `1.5 KB`. */
     size(bytes: number): string;
-    /** `Oct 3, 2026, 9:31 PM`. With `seconds` that is `9:31:07 PM`, and without `time` only the day. */
-    date(date: Date | number, options?: { time?: boolean; seconds?: boolean }): string;
+    /**
+     * `Oct 3, 2026 9:31 PM`. With `seconds` that is `9:31:07 PM`, and without `time` only the day. With a `timeZone`, such
+     * as "UTC" or "Europe/Oslo", it is what a clock shows there.
+     */
+    date(date: Date | number, options?: { time?: boolean; seconds?: boolean; timeZone?: string }): string;
     /** `1:30` for 90 seconds, and `1:30.25` with two `digits` for the parts of one. */
     duration(seconds: number, digits?: number): string;
     /** `a, b, and c`, in the language of Glint's windows. What is empty or `false` is left out. */
@@ -1316,6 +1319,11 @@ export const app: {
     readonly isRightToLeft: boolean;
     /** The region that Windows writes numbers and dates for: "de-DE". */
     readonly region: string;
+    /**
+     * The same for `Intl`, which writes dates with it as Glint does: with the calendar and the clock that the person has
+     * set in Windows. It is something like "de-DE-u-ca-gregory-hc-h23-nu-latn".
+     */
+    readonly locale: string;
     /** What stands before the decimals of a number there, and between its groups of digits. */
     readonly decimal: string;
     readonly group: string;

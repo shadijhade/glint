@@ -100,6 +100,9 @@ export function startGlint(options: {
     region?: string;
     decimal?: string;
     group?: string;
+    /** The clock and the calendar that are set in Windows, as `Intl` calls them. By itself they are those of the region. */
+    hourCycle?: "h12" | "h23";
+    calendar?: string;
 }): Promise<Glint>;
 
 /** What the person is asked: whether they agree to a plan, to a server, or to open a web address. */

@@ -3,7 +3,7 @@
 import * as timers from "node:timers/promises";
 import { use } from "./agents.js";
 import { Item } from "./files.js";
-import { TIDIES, app, calls, connect } from "./now.js";
+import { TIDIES, app, calls, connect, localeOf } from "./now.js";
 import { Shown, cell, howFar } from "./page.js";
 import { pictureOf } from "./picture.js";
 import { Talk } from "./talk.js";
@@ -141,8 +141,9 @@ export class Served {
         }
     }
 
-    async #starts({ glint, ...others }) {
-        Object.assign(app, others, { version: glint });
+    async #starts({ glint, calendar, hourCycle, ...others }) {
+        const locale = localeOf({ region: others.region, calendar, hourCycle });
+        Object.assign(app, others, { version: glint, locale });
         const { default: plugin } = await this.#load();
         if (Object(plugin) !== plugin) {
             throw new TypeError("The file that `main` names has no `export default plugin({ … })`");
