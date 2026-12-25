@@ -660,8 +660,10 @@ Section Uninstall
     DeleteRegKey /ifempty HKCU "${MANUKEY}"
 
     SetShellVarContext current
-    RmDir /r "$APPDATA\${BUNDLEID}"
-    RmDir /r "$LOCALAPPDATA\${BUNDLEID}"
+    Push "$APPDATA\${BUNDLEID}"
+    Call un.GlintDeleteFolder
+    Push "$LOCALAPPDATA\${BUNDLEID}"
+    Call un.GlintDeleteFolder
   ${EndIf}
 
   !ifmacrodef NSIS_HOOK_POSTUNINSTALL
@@ -674,6 +676,39 @@ Section Uninstall
     SetAutoClose true
   ${EndIf}
 SectionEnd
+
+; Glint: deletes the folder on top of the stack, and of each link in it only the link. RmDir /r goes on into the folder
+; that a link leads to and empties it: the one that a plugin is written in, when Glint's plugins folder has a link to it
+; (docs/plugins.md), or what links in a plugin's own folder lead to. No register changes.
+Function un.GlintDeleteFolder
+  Exch $0 ; the folder
+  Push $1 ; the search in it
+  Push $2 ; the name of a folder in it
+  Push $3 ; whether that is a link
+  Delete "$0\*"
+  ClearErrors
+  FindFirst $1 $2 "$0\*"
+  ${DoUntil} ${Errors} ; and not at an empty name: for NSIS, a folder called "₿" has one
+    ${If} $2 != "."
+    ${AndIf} $2 != ".."
+      ${GetFileAttributes} "$0\$2" "REPARSE_POINT" $3
+      ${If} $3 == 0
+        Push "$0\$2"
+        Call un.GlintDeleteFolder
+      ${Else} ; a link, or something that can't be looked at
+        RMDir "$0\$2"
+      ${EndIf}
+    ${EndIf}
+    ClearErrors
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+  RMDir $0
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
 
 Function RestorePreviousInstallLocation
   ReadRegStr $4 SHCTX "${MANUPRODUCTKEY}" ""

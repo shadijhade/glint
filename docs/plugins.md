@@ -113,7 +113,7 @@ For whoever writes one, that means:
 -   **Write nothing into the plugin's folder.** A log or a cache there has Glint ask each time. Python puts a `__pycache__` beside the modules a script imports: start it with `-B`.
 -   **Keep it small.** A folder with more than 2,000 files and folders or 512 MB in it doesn't run. A Node tool is best made into one file, without its `node_modules`.
 -   **It can be a repository.** The `.git` in the plugin's folder isn't read. A folder in the plugins folder whose name starts with a dot is no plugin.
--   **It can be a link** to the folder you write it in. Take the link away before you uninstall Glint with **Delete the application data** ticked: that empties the folder it leads to.
+-   **It can be a link** to the folder you write it in. Uninstalling Glint with **Delete the application data** ticked takes only the link away.
 
 What you allowed is kept on this PC, or in the folder of a portable Glint, which takes it along to another PC. It isn't in the settings you export. In a window from **Open in new window** it holds until that window closes. Plugins don't run while Glint runs as administrator, since what they start would be one too.
 

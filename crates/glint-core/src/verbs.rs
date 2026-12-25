@@ -1087,6 +1087,90 @@ mod imp {
                 .find(|path| path.is_file())
         }
 
+        /// A program in `dir` that does nothing but what `script` says, built by `makensis`.
+        fn built(makensis: &Path, dir: &Path, script: &str) -> PathBuf {
+            let (source, program) = (dir.join("uninstall.nsi"), dir.join("uninstall.exe"));
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(
+                &source,
+                format!(
+                    "Unicode true\n!include LogicLib.nsh\n!include FileFunc.nsh\nName \"Test\"\nOutFile \"{}\"\n\
+                     RequestExecutionLevel user\nSilentInstall silent\n{script}",
+                    program.display()
+                ),
+            )
+            .unwrap();
+            let built = std::process::Command::new(makensis)
+                .arg("/V2")
+                .arg(&source)
+                .output()
+                .unwrap();
+            assert!(built.status.success(), "{built:?}");
+            program
+        }
+
+        /// The setup's uninstaller (installer/installer.nsi) deletes Glint's data by a function of its own, as
+        /// `RmDir /r` of NSIS empties what a link leads to. Where makensis isn't installed, this tests nothing.
+        #[test]
+        fn setup_uninstall_deletes_the_links_in_the_data_and_not_what_they_lead_to() {
+            let Some(makensis) = makensis() else {
+                eprintln!("makensis wasn't found: the setup's uninstaller isn't tested");
+                return;
+            };
+            let setup = std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                r"\..\glint\installer\installer.nsi"
+            ))
+            .unwrap();
+            assert!(
+                !setup.to_lowercase().contains("rmdir /r \""),
+                "nothing is deleted the other way"
+            );
+            let head = "Function un.GlintDeleteFolder";
+            let (_, rest) = setup.split_once(head).unwrap();
+            let (body, _) = rest.split_once("FunctionEnd").unwrap();
+            // Only an uninstaller can call what is named "un.".
+            let function = format!("{head}{body}FunctionEnd").replace("un.GlintDeleteFolder", "GlintDeleteFolder");
+
+            let dir = TempDir(std::env::temp_dir().join(format!("GlintTests-{}-setup-data", std::process::id())));
+            let (data, mine) = (dir.0.join("data"), dir.0.join("mine"));
+            for folder in [
+                data.join(r"plugins\copied\node_modules"),
+                data.join(r"cache\thumbs"),
+                // To NSIS, as to Windows' own comparison, this name is the same as none.
+                data.join("plugins\\₿"),
+                data.join("plugins\\中文"),
+                mine.join("src"),
+            ] {
+                std::fs::create_dir_all(folder).unwrap();
+            }
+            let (own, others) = (
+                [
+                    data.join("state.json"),
+                    data.join(r"cache\thumbs\1.png"),
+                    data.join("plugins\\₿\\plugin.json"),
+                    data.join("plugins\\中文\\plugin.json"),
+                ],
+                [mine.join("plugin.json"), mine.join(r"src\main.ts")],
+            );
+            for file in own.iter().chain(&others) {
+                std::fs::write(file, "text").unwrap();
+            }
+            for link in [r"plugins\mine", r"plugins\copied\node_modules\mine"] {
+                glint_win::files::make_junction(&data.join(link), &mine).unwrap();
+            }
+            let script = format!(
+                "{function}\nSection\n  Push \"{}\"\n  Call GlintDeleteFolder\nSectionEnd\n",
+                data.display()
+            );
+            let run = std::process::Command::new(built(&makensis, &dir.0, &script))
+                .status()
+                .unwrap();
+            assert!(run.success(), "{run:?}");
+            assert!(!data.exists());
+            assert!(others.iter().all(|file| file.is_file()));
+        }
+
         /// The setup's uninstaller (installer/hooks.nsh): its macro for these keys, built by makensis into a program
         /// that runs nothing else. Where makensis isn't installed, this tests nothing.
         #[test]
@@ -1112,25 +1196,12 @@ mod imp {
             let macros = format!("{first}{first_body}{second}{second_body}!macroend")
                 .replace(r#""Software\Classes\"#, &format!(r#""{}\"#, verbs.classes));
             let dir = TempDir(std::env::temp_dir().join(format!("GlintTests-{}-setup", std::process::id())));
-            std::fs::create_dir_all(&dir.0).unwrap();
-            let (script, program) = (dir.0.join("uninstall.nsi"), dir.0.join("uninstall.exe"));
-            std::fs::write(
-                &script,
-                format!(
-                    "Unicode true\n!include LogicLib.nsh\n!define PRODUCTNAME \"{}\"\n!define MAINBINARYNAME \"Glint\"\n\
-                     Name \"Test\"\nOutFile \"{}\"\nRequestExecutionLevel user\nSilentInstall silent\n{macros}\n\
-                     Section\n  !insertmacro GLINT_REMOVE_EXPLORER_VERBS\nSectionEnd\n",
-                    verbs.name,
-                    program.display()
-                ),
-            )
-            .unwrap();
-            let built = std::process::Command::new(makensis)
-                .arg("/V2")
-                .arg(&script)
-                .output()
-                .unwrap();
-            assert!(built.status.success(), "{built:?}");
+            let script = format!(
+                "!define PRODUCTNAME \"{}\"\n!define MAINBINARYNAME \"Glint\"\n{macros}\n\
+                 Section\n  !insertmacro GLINT_REMOVE_EXPLORER_VERBS\nSectionEnd\n",
+                verbs.name
+            );
+            let program = built(&makensis, &dir.0, &script);
             // /D= takes the rest of the command line as it is, so the folder isn't quoted.
             let uninstall = || {
                 let run = std::process::Command::new(&program)
