@@ -4,7 +4,7 @@ import Icon from "./Icon.astro";
 import Logo from "./Logo.astro";
 import StoreButton from "./StoreButton.astro";
 
-const nav = CHAPTERS.filter((c) => ["open", "size", "find", "more", "get"].includes(c.id));
+const nav = CHAPTERS.filter((c) => ["open", "size", "find", "themes", "more", "get"].includes(c.id));
 ---
 
 <header class="header" data-header>
@@ -133,6 +133,7 @@ const nav = CHAPTERS.filter((c) => ["open", "size", "find", "more", "get"].inclu
     color: var(--mist);
     font-size: 14.5px;
     font-weight: 400;
+    white-space: nowrap;
     transition: color 0.3s;
   }
 
@@ -261,7 +262,7 @@ const nav = CHAPTERS.filter((c) => ["open", "size", "find", "more", "get"].inclu
     display: none;
   }
 
-  @media (max-width: 1080px) {
+  @media (max-width: 1120px) {
     .nav {
       display: none;
     }

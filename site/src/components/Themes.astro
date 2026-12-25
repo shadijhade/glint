@@ -1,0 +1,158 @@
+---
+/*
+  04 Themes & plugins: what a theme changes and what a plugin adds, each a card that leads to its gallery. The pictures
+  are the galleries' own: nine windows of 640 x 400 px, three by three, 24 px apart. A card shows four of them, which
+  are then large enough to tell what is in them.
+*/
+import { Picture } from "astro:assets";
+import plugins from "../../../screenshots/plugins.webp";
+import themes from "../../../screenshots/themes.webp";
+import { THEMES } from "../content/site";
+import Icon from "./Icon.astro";
+import Label from "./Label.astro";
+import Lines from "./Lines.astro";
+
+/** Each picture, and the column of windows a card begins with. */
+const sheets = { themes: { src: themes, column: 0 }, plugins: { src: plugins, column: 1 } };
+---
+
+<section class="chapter themes" id="themes" data-chapter="themes" data-scene="4">
+  <div class="wrap">
+    <Label index={4} text={THEMES.label} />
+    <Lines lines={THEMES.lines} />
+
+    <ul class="cards">
+      {
+        THEMES.cards.map((c, i) => (
+          <li class="card glass" data-reveal style={`--d:${i * 120}ms`}>
+            <div class="windows" style={`--column:${sheets[c.sheet].column}`}>
+              <Picture
+                src={sheets[c.sheet].src}
+                formats={["avif", "webp"]}
+                fallbackFormat="webp"
+                widths={[640, 920, 1400, 1968]}
+                sizes="(max-width: 720px) 124vw, min(62vw, 920px)"
+                alt={c.alt}
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <h3>{c.title}</h3>
+            <p>{c.text}</p>
+            <a href={c.href}>
+              <span>{c.link}</span>
+              <Icon name="external" />
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  /* Where a line of the heading has to break on a phone, it breaks in the middle. */
+  .themes :global(.line-inner) {
+    text-wrap: balance;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(18px, 2vw, 28px);
+    margin-top: clamp(36px, 5vw, 64px);
+  }
+
+  .card {
+    position: relative;
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 8px;
+    padding: 18px 18px 24px;
+  }
+
+  :global(.motion-ok) .card:global(.is-in) {
+    transition-delay: var(--d);
+  }
+
+  /* Two by two windows of the picture. The mask gives them all the same round corners. */
+  .windows {
+    --round: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1304 827'%3E%3Crect width='640' height='400' rx='16'/%3E%3Crect x='664' width='640' height='400' rx='16'/%3E%3Crect y='427' width='640' height='400' rx='16'/%3E%3Crect x='664' y='427' width='640' height='400' rx='16'/%3E%3C/svg%3E");
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1304 / 827;
+    margin-bottom: 14px;
+    overflow: hidden;
+    -webkit-mask: var(--round) 0 0 / 100% 100% no-repeat;
+    mask: var(--round) 0 0 / 100% 100% no-repeat;
+  }
+
+  .windows :global(img) {
+    position: absolute;
+    top: 0;
+    left: calc(var(--column) * -100% * 664 / 1304);
+    width: calc(100% * 1968 / 1304);
+    max-width: none;
+  }
+
+  .card h3,
+  .card p,
+  .card a {
+    margin-inline: 6px;
+  }
+
+  .card h3 {
+    font: 600 1.35rem/1.3 var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  .card p {
+    color: var(--mist);
+    font-size: 16px;
+  }
+
+  .card a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    color: var(--pink);
+    font-size: 15px;
+  }
+
+  /* The whole card is the link. */
+  .card a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+  }
+
+  .card a :global(.icon) {
+    width: 15px;
+    height: 15px;
+  }
+
+  @media (hover: hover) {
+    .card:hover {
+      border-color: rgba(255, 143, 208, 0.5);
+    }
+
+    .card:hover a span {
+      text-decoration: underline;
+      text-decoration-color: rgba(255, 143, 208, 0.45);
+      text-underline-offset: 3px;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card {
+      padding: 12px 12px 20px;
+    }
+  }
+</style>

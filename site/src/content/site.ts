@@ -26,6 +26,9 @@ export const SITE = {
   benchmarks: `${REPO}#benchmarks`,
   features: `${REPO}#features`,
   source: `${REPO}#build-from-source`,
+  /** The galleries of what can be added to Glint, each the page of a repository of its own. */
+  themes: "https://shadijhade.github.io/glint-themes/",
+  plugins: "https://shadijhade.github.io/glint-plugins/",
   rafd: "https://rafd.tech/en/",
   scoop: ["scoop bucket add shadijhade https://github.com/shadijhade/scoop-bucket", "scoop install shadijhade/glint"],
   winget: "winget install 9NQLRJ3HF1C9 --source msstore",
@@ -37,6 +40,7 @@ export const CHAPTERS = [
   { id: "open", label: "Open", scene: 1 },
   { id: "size", label: "Size", scene: 2 },
   { id: "find", label: "Find", scene: 3 },
+  { id: "themes", label: "Themes & plugins", scene: 4 },
   { id: "more", label: "More", scene: 4 },
   { id: "get", label: "Get Glint", scene: 5 },
 ] as const;
@@ -109,6 +113,30 @@ export const FIND = {
   ],
 };
 
+export const THEMES = {
+  label: "Themes & plugins",
+  lines: ["Change how it looks.", "And what it does."],
+  /** The counts are those of the day 1.0 came out: "to begin with" stays true as the galleries grow. */
+  cards: [
+    {
+      sheet: "themes",
+      title: "92 themes to begin with",
+      text: "A theme changes colors, icons, shapes, fonts and what is behind it all, with snow, rain and fireflies that move. Try one on your own window, and keep all of it or only the parts you like.",
+      alt: "Glint's window in four themes: a pixel adventure, a coast road at night, a greenhouse of potted plants, and the northern lights",
+      link: "See the themes",
+      href: SITE.themes,
+    },
+    {
+      sheet: "plugins",
+      title: "13 plugins to begin with",
+      text: "Plugins add what Glint doesn't have: Git, tools for photos, videos, PDFs and mail, 3D models as thumbnails, files on servers. Glint says what a plugin may do before you install it.",
+      alt: "Four plugins at work in Glint: a commit in Git, a video being cut, a 3D model in the preview, and the pages of a PDF being put in order",
+      link: "See the plugins",
+      href: SITE.plugins,
+    },
+  ] as const,
+};
+
 export const MORE = {
   label: "More",
   lines: ["What File Explorer", "leaves out."],
@@ -152,7 +180,7 @@ export const GET = {
     { q: "Is Glint free?", a: "Yes. It's open source under the MIT license, with no ads and no account." },
     { q: "The Microsoft Store or the installer?", a: "Either: it's the same Glint. Microsoft signs the Store's copy, so Windows installs it without a warning, and the Store keeps it up to date. The installer's copy updates itself from GitHub, and it can also add Open in Glint to File Explorer's menu, open folders in Glint by default and make Win+E open Glint, which Windows doesn't let Store apps do." },
     { q: "Why does Windows say it protected my PC?", a: "Glint's installer isn't code-signed yet, and Windows warns about programs it hasn't seen many people run. Choose More info, then Run anyway. All of Glint's code is on GitHub, every update is signed and checked before it installs, and each download's SHA-256 is on its release page. On a PC with Smart App Control on, Windows doesn't run unsigned programs at all: get Glint from the Microsoft Store there, which Microsoft signs." },
-    { q: "Does it collect any data?", a: "No. There's no telemetry and no analytics: on its own, Glint only asks GitHub whether there's a new version." },
+    { q: "Does it collect any data?", a: "No. There's no telemetry and no analytics: on its own, Glint only asks GitHub whether there's a new version of itself or of a plugin you installed." },
     { q: "Does it replace File Explorer?", a: "No, it runs next to it, and copying and drag and drop work between the two. Instant search, the index behind the fastest searches, is off until you turn it on. To remove Glint, uninstall it from Settings → Apps." },
   ],
 };
