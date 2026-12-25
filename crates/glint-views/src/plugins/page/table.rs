@@ -766,7 +766,7 @@ impl TableDelegate for Grid {
         row_start()
             .id(("plugin-sort", ix))
             .role(Role::Button)
-            .aria_label(spoken(t!("Sort by {name}", name = column.title.to_lowercase())))
+            .aria_label(spoken(t!("Sort by {name}", name = column.title.clone())))
             .when_some(way.clone(), |head, (_, way)| head.aria_description(way))
             .test_support()
             .size_full()

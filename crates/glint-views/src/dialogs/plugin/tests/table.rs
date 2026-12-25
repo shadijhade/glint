@@ -63,7 +63,7 @@ fn a_press_on_a_columns_name_sorts_by_it_with_nothing_last(cx: &mut TestAppConte
         "as the plugin has them"
     );
     let sorts = by_id(&mut visual, ("plugin-sort", 1_usize));
-    assert_eq!((sorts.label(), sorts.description()), (Some("Sort by size"), None));
+    assert_eq!((sorts.label(), sorts.description()), (Some("Sort by Size"), None));
     sort_by(&mut visual, "Size");
     assert_eq!(names(&mut visual), ["b.txt", "a.txt", "c.txt"], "the largest first");
     let sorts = by_id(&mut visual, ("plugin-sort", 1_usize));
@@ -99,7 +99,7 @@ fn the_columns_fill_the_table_from_where_a_line_begins(cx: &mut TestAppContext) 
             r#"[["b.txt", 2048], ["a much longer name.txt", 1]]"#,
         ] {
             let table = by_id(&mut visual, "plugin-block-files").bounds();
-            let heads = ["Sort by name", "Sort by size"];
+            let heads = ["Sort by Name", "Sort by Size"];
             let [name, size] = heads.map(|head| element(&mut visual, head).expect("it is there").bounds());
             let (left, right) = if is_rtl { (size, name) } else { (name, size) };
             assert!(left.right() < right.left());
@@ -135,7 +135,7 @@ fn a_table_without_room_for_all_shows_more_than_its_first_column(cx: &mut TestAp
     visual.simulate_resize(size(px(420.), px(700.)));
     frames(&mut visual);
     let table = by_id(&mut visual, "plugin-block-files").bounds();
-    let two = element(&mut visual, "Sort by two").expect("it is there").bounds();
+    let two = element(&mut visual, "Sort by Two").expect("it is there").bounds();
     assert!(two.left() < table.center().x + px(8.), "{two:?} in {table:?}");
 }
 
@@ -153,7 +153,7 @@ fn long_texts_make_room_for_the_columns_beside_them(cx: &mut TestAppContext) {
     let (mut visual, _) = page(cx, mail);
     let table = by_id(&mut visual, "plugin-block-mail").bounds();
     let mut head = |head| element(&mut visual, head).expect("it is there").bounds();
-    let (subject, labels) = (head("Sort by subject"), head("Sort by labels"));
+    let (subject, labels) = (head("Sort by Subject"), head("Sort by Labels"));
     assert!(labels.right() <= table.right(), "{labels:?} in {table:?}");
     assert!(subject.size.width >= px(148.), "{subject:?} still says something");
 }
@@ -169,7 +169,7 @@ fn columns_come_to_be_wider_with_what_is_in_them_but_not_narrower(cx: &mut TestA
     };
     let (mut visual, code) = page(cx, &table("Now"));
     let width = |cx: &mut VisualTestContext| {
-        let head = element(cx, "Sort by sent").expect("it is there");
+        let head = element(cx, "Sort by Sent").expect("it is there");
         head.bounds().size.width
     };
     let short = width(&mut visual);
@@ -190,7 +190,7 @@ fn what_room_is_left_is_for_the_longest_texts(cx: &mut TestAppContext) {
     );
     let (mut visual, _) = page(cx, &rows);
     let width = |cx: &mut VisualTestContext, head| element(cx, head).expect("it is there").bounds().size.width;
-    let [name, about] = ["Sort by name", "Sort by about"].map(|head| width(&mut visual, head));
+    let [name, about] = ["Sort by Name", "Sort by About"].map(|head| width(&mut visual, head));
     assert!(about > name * 4., "{about:?} beside {name:?}");
 }
 
@@ -211,7 +211,7 @@ fn a_column_has_room_for_what_is_in_it(cx: &mut TestAppContext) {
             r#"[{{"id": "with {letters}", "table": {{"columns": ["Name", "Is"], "rows": [["a.txt", {value}]]}}}}]"#
         );
         code.shows(&rows, &mut visual);
-        let room = element(&mut visual, "Sort by is")
+        let room = element(&mut visual, "Sort by Is")
             .expect("it is there")
             .bounds()
             .size
