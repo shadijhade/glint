@@ -7,7 +7,7 @@ use glint_core::data_lens::ColumnKind;
 use glint_model::store::FontSize;
 use gpui_kit::test::{ElementSnapshot, TestQueryExt, TestWindowExt};
 use gpui_kit::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 use std::time::Duration;
 
 /// A selection: its rows and its columns.
@@ -151,6 +151,21 @@ impl Opened {
         self.grid().read_with(&self.visual, TableState::selected_range)
     }
 
+    /// Shows what a search found in row `row` of the sheet: `words` at `first` in its line.
+    fn show_found(&mut self, row: u32, first: Range<usize>, words: &str) {
+        let found = SheetRow {
+            sheet: "Sales".into(),
+            row,
+            first: Some(first),
+            words: words.into(),
+        };
+        let table = self.table.clone();
+        self.visual.update(|window, cx| {
+            table.update(cx, |table, cx| table.show_found(Some(&found), window, cx));
+        });
+        frames(&mut self.visual);
+    }
+
     /// What is on the clipboard after Ctrl+C.
     fn copied(&mut self) -> Option<String> {
         press(&mut self.visual, "ctrl-c");
@@ -196,6 +211,80 @@ fn cells_rows_and_columns_are_copied_as_a_spreadsheet_reads_them(cx: &mut TestAp
     fruit.shift_click(last);
     assert_eq!(fruit.selected(), Some((2..=3, 1..=2)));
     assert_eq!(fruit.copied().as_deref(), Some("300\t\r\n4\t\"a\tb\""));
+}
+
+/// A sheet of a hundred rows under its names, which are in its fourth row.
+fn sheet() -> TablePreview {
+    TablePreview {
+        first: 5,
+        ..numbered(100)
+    }
+}
+
+#[gpui_kit::test]
+fn what_a_search_found_is_selected_in_the_row_that_has_its_number(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut table = open(cx, sheet());
+    let numbers = table.visual.update(|window, _| {
+        let heads = window.find_all_by_role(Role::RowHeader);
+        let numbers = heads.iter().filter_map(|head| head.label().map(str::to_owned));
+        numbers.take(2).collect::<Vec<_>>()
+    });
+    assert_eq!(numbers, ["5", "6"]);
+
+    // Row 65 is the sixty-first one: "60  row 60".
+    table.show_found(65, 8..10, "60");
+    assert_eq!(table.selected(), Some((60..=60, 1..=1)));
+    assert!(table.shows_whole(60) && table.shows_whole(56) && table.shows_whole(64));
+    let stands = table.row(60);
+    table.show_found(67, 0..2, "62");
+    assert_eq!(table.selected(), Some((62..=62, 0..=0)));
+    assert_eq!(table.row(60), stands, "nothing moves for a row that is in view");
+
+    // What is there has changed since.
+    table.show_found(65, 8..10, "61");
+    assert_eq!(table.selected(), Some((60..=60, 0..=1)));
+    // A column's name, over the first row.
+    table.show_found(4, 4..8, "name");
+    assert_eq!(table.selected(), Some((0..=99, 1..=1)));
+    // Of a row that isn't read nothing is selected, nor what was found before.
+    for row in [1, 3, 105, 9000] {
+        table.show_found(67, 0..2, "62");
+        table.show_found(row, 0..1, "9");
+        assert_eq!(table.selected(), None, "{row}");
+    }
+}
+
+#[gpui_kit::test]
+fn a_filter_that_hides_what_a_search_found_is_taken_away(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut table = open(cx, sheet());
+    let view = table.table.clone();
+    table.visual.update(|window, cx| {
+        view.update(cx, |table, cx| {
+            table
+                .filter
+                .update(cx, |filter, cx| filter.change_value("9", window, cx));
+            table.apply_filter(cx);
+        });
+    });
+    frames(&mut table.visual);
+    let filter = |table: &Opened| {
+        table
+            .table
+            .read_with(&table.visual, |table, cx| table.filter().read(cx).value().to_string())
+    };
+    // Of the rows with a 9 in them this is the second one, "19  row 19".
+    table.show_found(24, 0..2, "19");
+    assert_eq!((table.selected(), filter(&table)), (Some((1..=1, 0..=0)), "9".into()));
+    table.show_found(85, 0..2, "80");
+    assert_eq!(
+        (table.selected(), filter(&table)),
+        (Some((80..=80, 0..=0)), String::new())
+    );
+    assert!(table.shows_whole(80));
 }
 
 /// Only its beginning is drawn, and said.

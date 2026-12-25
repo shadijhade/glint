@@ -52,6 +52,8 @@ pub struct TablePreview {
     pub named: bool,
     /// The rows shown, the first ones there are, each with a cell per column.
     pub rows: Vec<Vec<String>>,
+    /// The number of the first of them: a sheet's rows have the numbers that they have there.
+    pub first: u32,
     /// How many rows there are, as far as they were counted.
     pub total_rows: u64,
     /// How many columns there are.
@@ -279,6 +281,7 @@ fn table_of(
         columns: columns.collect(),
         named: has_header,
         rows,
+        first: 1,
         total_rows,
         total_columns: total_columns as u64,
         goes_on: false,

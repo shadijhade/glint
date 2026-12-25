@@ -312,7 +312,9 @@ impl AnyPreviewer {
             Body::Tree(format) => cx.new(|cx| DataTree::new(entry, format, window, cx)).into(),
             Body::Table => cx.new(|cx| DelimitedPreview::new(entry, window, cx)).into(),
             Body::Hex => cx.new(|cx| HexPreview::new(entry, window, cx)).into(),
-            Body::Sheet => cx.new(|cx| SheetPreview::new(entry, window, cx)).into(),
+            Body::Sheet => cx
+                .new(|cx| SheetPreview::new(entry, window, cx).at(place, window, cx))
+                .into(),
             Body::Player(kind) => cx
                 .new(|cx| PlayerView::new(entry.clone(), kind, window, cx).at(place, cx))
                 .into(),

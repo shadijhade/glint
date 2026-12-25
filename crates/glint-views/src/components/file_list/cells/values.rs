@@ -7,11 +7,11 @@ use super::{
     format_date_shared, format_full_date, format_size, i18n, icon, isolate, label_and_value, nearest_f32, plural,
     relative, rems, row_start, space, t, theme, tooltip_if_cut, tooltip_under,
 };
-use crate::components::preview::{FoundAt, Passage};
+use crate::components::preview::{FoundAt, Passage, SheetRow};
 use crate::explorer::Hit;
 use crate::i18n::Separator;
 use crate::plugins::draw::{is_at_its_end, on_a_line};
-use glint_core::doctext::page_in;
+use glint_core::doctext::{page_in, row_in};
 use glint_model::num::usize_from_u64;
 
 /// The date's title: the full date and time ("Deleted …" in the Recycle Bin).
@@ -69,19 +69,28 @@ pub(super) fn hit_parts(
     )
 }
 
-/// Where `hit` is, for a preview to go there: a line of a text, or one on a page of a PDF. None in any other document,
-/// whose lines only the search counts.
+/// Where `hit` is, for a preview to go there: a line of a text, one on a page of a PDF or a row of a workbook. None in
+/// any other document, whose lines only the search counts.
 pub(super) fn found_at(hit: &Hit) -> Option<FoundAt> {
-    let line = hit.line?;
+    let (line, first) = (hit.line?, hit.first.clone());
     let Some(label) = &hit.label else {
-        let first = hit.first.clone();
         return Some(FoundAt::Line { line, first });
     };
+    let words = hit.parts.iter().find(|part| part.hit)?.text.clone();
+    if let Some((sheet, row)) = row_in(label) {
+        return Some(FoundAt::Row(SheetRow {
+            sheet: sheet.to_owned(),
+            row,
+            // A very long row has several lines, and only the first of them begins where the row does.
+            first: first.filter(|_| line == 1),
+            words,
+        }));
+    }
     Some(FoundAt::Page(Passage {
         page: page_in(label)?,
         line,
-        first: hit.first.clone()?,
-        words: hit.parts.iter().find(|part| part.hit)?.text.clone(),
+        first: first?,
+        words,
     }))
 }
 

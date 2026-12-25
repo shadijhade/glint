@@ -3,11 +3,13 @@
 
 use super::{draw, rows};
 use crate::components::letters::{letters, name_rems};
+use crate::components::preview::SheetRow;
 use crate::kit::prelude::*;
 use crate::kit::{self, one_line};
 use crate::theme::{Tailwind, Tone};
 use crate::{t, theme};
 use glint_core::data_lens::{ColumnKind, TablePreview, cut};
+use glint_core::doctext::cell_in;
 use glint_model::format::plural_sentence;
 use glint_model::num::nearest_f32;
 use glint_model::text;
@@ -146,11 +148,30 @@ impl Grid {
         self.heights = None;
     }
 
-    /// The number of a row shown in the table, from 1.
+    /// The number of a row shown in its file.
     fn number(&self, row: usize) -> String {
         self.shown
             .get(row)
-            .map_or_else(String::new, |row| (row + 1).to_string())
+            .map_or_else(String::new, |&row| self.number_of(row).to_string())
+    }
+
+    /// The number of the table's `row`.
+    fn number_of(&self, row: usize) -> usize {
+        self.table.first as usize + row
+    }
+
+    /// Where `found` is: in this row of the table, or in the names of its columns when there is none, and in this column,
+    /// where that can be told. None when its row wasn't read.
+    pub(super) fn place_of(&self, found: &SheetRow) -> Option<(Option<usize>, Option<usize>)> {
+        let Some(row) = found.row.checked_sub(self.table.first) else {
+            // The names are the row above the first one.
+            let is_in_names = self.table.named && found.row + 1 == self.table.first;
+            let names = self.table.columns.iter().map(|column| column.name.as_str());
+            return is_in_names.then(|| (None, column_of(&Vec::from_iter(names), found)));
+        };
+        let row = row as usize;
+        let cells = self.table.rows.get(row)?.iter().map(String::as_str);
+        Some((Some(row), column_of(&Vec::from_iter(cells), found)))
     }
 
     /// A cell of a row shown, as the table has it: what is copied. [`cut`] makes what is drawn of it.
@@ -158,6 +179,12 @@ impl Grid {
         let cells = self.shown.get(row).and_then(|&row| self.table.rows.get(row));
         cells.and_then(|cells| cells.get(column)).map_or("", String::as_str)
     }
+}
+
+/// The column in which `found` is, whose row has these `cells`. None when something else is written there by now.
+fn column_of(cells: &[&str], found: &SheetRow) -> Option<usize> {
+    let (column, place) = cell_in(cells.iter().copied(), found.first.as_ref()?)?;
+    (cells[column].get(place) == Some(found.words.as_str())).then_some(column)
 }
 
 /// How many lines tall each row is, up to [`MOST_LINES`], and how many letters wide the widest line of each column is,
@@ -327,9 +354,10 @@ impl TableDelegate for Grid {
             .child(one_line("name", isolate(name)))
     }
 
-    /// Room for the number of the last row that is read.
+    /// Room for the number of the last row that is read, and for four digits at least.
     fn row_header_width(&self, cx: &App) -> Pixels {
-        theme::rem_size(cx) * 2.75
+        let digits = self.number_of(self.table.rows.len()).to_string().len();
+        theme::rem_size(cx) * (nearest_f32(digits.max(4)) * 0.42 + 1.07)
     }
 
     fn render_row_header(

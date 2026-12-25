@@ -3,8 +3,9 @@
 //! glint-core reads one sheet at a time, its first 1,000 rows and 200 columns (an .xlsx or .xlsb sheet is streamed, so
 //! a big one isn't read whole). Picking another sheet reads it while the one before stays on screen, and starts the
 //! filter and the sort over. When it can't be read, the others are still there to pick. A workbook that was written
-//! since has its sheet read again, which then stays filtered and sorted as it was. The sheet can be saved as a CSV file
-//! (`save.rs`), for which glint-core reads all of it.
+//! since has its sheet read again, which then stays filtered and sorted as it was. A row that the list's search found is
+//! shown in its sheet, whichever that is. The sheet can be saved as a CSV file (`save.rs`), for which glint-core reads
+//! all of it.
 
 mod save;
 
@@ -17,10 +18,13 @@ use super::sources::{ArchiveError, sources};
 use super::states::{Waiting, empty, middle};
 use super::table::{Table, bar, bar_end};
 use super::trouble::{Told, Trouble, cant_show};
+use super::{FoundAt, Place, SheetRow, Spot};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::sheet::{self, SheetPreview as Sheet};
 use glint_model::entries::{FileEntry, is_archived};
+use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::future::Future;
 use std::mem::take;
@@ -98,6 +102,10 @@ pub struct SheetPreview {
     reading: Option<Task<()>>,
     /// The workbook was written since that read began.
     again: bool,
+    /// What the list's search found, until its sheet is there to see.
+    wanted: Option<SheetRow>,
+    /// Hears of the lines pressed in the list.
+    pressed: Keep<Subscription>,
 }
 
 impl SheetPreview {
@@ -120,9 +128,59 @@ impl SheetPreview {
             sheets: None,
             reading: None,
             again: false,
+            wanted: None,
+            pressed: Keep::default(),
         };
         this.read(None, window, cx);
         this
+    }
+
+    /// Shows what the list's search found in this workbook, now and whenever one of its lines is pressed there: once in
+    /// `place`. The keyboard stays where it is, in the list.
+    #[must_use]
+    pub(super) fn at(mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        self.pressed
+            .hold(cx.observe_global_in::<Spot>(window, move |this, window, cx| this.want(place, window, cx)));
+        self.want(place, window, cx);
+        self
+    }
+
+    fn want(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        let path = into_text(self.entry.path.clone());
+        let row = Spot::take(&path, place, cx, |found| match found {
+            FoundAt::Row(row) => Some(row.clone()),
+            _ => None,
+        });
+        if row.is_some() {
+            self.wanted = row;
+            // What is being read may be its sheet.
+            if self.reading.is_none() {
+                self.show_wanted(window, cx);
+            }
+        }
+    }
+
+    /// Selects what is wanted in the sheet that is shown, or reads the one that it is in.
+    fn show_wanted(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(sheets) = &self.sheets else { return };
+        if let Some(index) = self.wanted_elsewhere(&sheets.names, sheets.at) {
+            self.read(Some(index), window, cx);
+        } else if matches!(self.load, Load::Ready | Load::Empty)
+            && let Some(wanted) = self.wanted.take()
+        {
+            // Its sheet may have another name since.
+            let found = (sheets.name() == Some(&wanted.sheet)).then_some(&wanted);
+            self.table.update(cx, |table, cx| table.show_found(found, window, cx));
+        }
+    }
+
+    /// Where among the sheets with these `names` the one is that has what is wanted, unless it is the one at `at`.
+    fn wanted_elsewhere(&self, names: &[String], at: usize) -> Option<usize> {
+        let wanted = self.wanted.as_ref()?;
+        names
+            .iter()
+            .position(|name| *name == wanted.sheet)
+            .filter(|&index| index != at)
     }
 
     /// What shows until a sheet was read for the first time.
@@ -158,6 +216,13 @@ impl SheetPreview {
         cx: &mut Context<Self>,
     ) {
         self.reading = None;
+        if let Ok(sheet) = &read
+            && let Some(index) = self.wanted_elsewhere(&sheet.sheets, sheet.sheet)
+        {
+            // Not this one, which isn't shown even for a moment.
+            self.read(Some(index), window, cx);
+            return;
+        }
         self.load = match read {
             Ok(sheet) => self.show(sheet, window, cx),
             Err(error) => {
@@ -169,6 +234,8 @@ impl SheetPreview {
         };
         if take(&mut self.again) {
             self.read_anew(window, cx);
+        } else {
+            self.show_wanted(window, cx);
         }
         cx.notify();
     }
@@ -209,6 +276,7 @@ impl SheetPreview {
     /// The sheet's tab was pressed. The one still shown is read again when another was asked for since, which is called
     /// off so.
     fn pick(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.wanted = None;
         let is_shown = self.sheets.as_ref().is_some_and(|sheets| sheets.at == index);
         if !is_shown || self.reading.is_some() || matches!(self.load, Load::Failed(_)) {
             self.read(Some(index), window, cx);

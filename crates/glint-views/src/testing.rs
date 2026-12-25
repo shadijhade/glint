@@ -121,6 +121,7 @@ pub fn table_of(format: &'static str, columns: &[(&str, ColumnKind)], rows: &[&[
             .iter()
             .map(|row| row.iter().map(|&cell| cell.to_owned()).collect())
             .collect(),
+        first: 1,
         total_rows: rows.len() as u64,
         total_columns: columns.len() as u64,
         goes_on: false,

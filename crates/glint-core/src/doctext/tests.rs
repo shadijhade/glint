@@ -196,6 +196,9 @@ fn matches_as_ripgrep_would() {
     assert_eq!(found.text.as_deref().unwrap().cut(5..7), "é");
     assert_eq!(found.label.as_deref().and_then(page_in), Some(2));
     assert_eq!(["slide 2", "p. 2, row 7", ""].map(page_in), [None; 3]);
+    assert_eq!(row_in("Sales, row 7"), Some(("Sales", 7)));
+    assert_eq!(row_in("Q1, row 2, row 40"), Some(("Q1, row 2", 40)));
+    assert_eq!(["p. 2", "slide 2", "Sales, row x"].map(row_in), [None; 3]);
     let lines = pairs(&[("p. 1", "a"), ("p. 1", "b"), ("p. 2", "c"), ("p. 2", "")]);
     let counted = [(1, "p. 1", "a"), (2, "p. 1", "b"), (1, "p. 2", "c"), (2, "p. 2", "")];
     assert_eq!(counted_by_place(&lines).collect::<Vec<_>>(), counted);
@@ -203,6 +206,21 @@ fn matches_as_ripgrep_would() {
     let plain = text_match(Path::new(r"C:\d\a.txt"), 3, "", "the needle", &[(4, 10)]);
     assert_eq!((plain.label, plain.line_number), (None, Some(3)));
     assert_eq!(plain.first, Some(4..10));
+}
+
+/// A sheet's row is searched as one line, without its empty cells.
+#[test]
+fn a_place_in_the_line_of_a_sheets_row_is_in_one_of_its_cells() {
+    let cells = ["pen", "", "é 10", "red"];
+    let found = |place: std::ops::Range<usize>| cell_in(cells, &place);
+    assert_eq!(found(0..3), Some((0, 0..3)));
+    assert_eq!(found(5..7), Some((2, 0..2)));
+    assert_eq!(found(8..10), Some((2, 3..5)));
+    assert_eq!(found(12..15), Some((3, 0..3)));
+    assert_eq!(found(3..5), None, "what is between two cells is in none");
+    assert_eq!(found(15..16), None);
+    // One that goes on into the next cell ends past its own.
+    assert_eq!(found(1..7), Some((0, 1..7)));
 }
 
 #[test]

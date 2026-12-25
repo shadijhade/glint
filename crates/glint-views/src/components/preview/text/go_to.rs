@@ -104,13 +104,16 @@ impl TextPreview {
     /// Goes to what a search found in a line, when it is one of this file and hasn't been shown in `place` yet. The
     /// keyboard stays where it is, in the list.
     pub(super) fn show_spot(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(FoundAt::Line { line, first }) = Spot::waiting(&self.path(), place, cx).cloned() else {
-            return;
-        };
-        // Marked first: marking it tells every previewer again, and this one must not answer twice.
-        cx.global_mut::<Spot>().shown.push(place);
-        let line = usize::try_from(line).unwrap_or(usize::MAX);
-        self.go_on_to(Goal { line, part: first }, window, cx);
+        let goal = Spot::take(&self.path(), place, cx, |found| match found {
+            FoundAt::Line { line, first } => Some(Goal {
+                line: usize::try_from(*line).unwrap_or(usize::MAX),
+                part: first.clone(),
+            }),
+            _ => None,
+        });
+        if let Some(goal) = goal {
+            self.go_on_to(goal, window, cx);
+        }
     }
 
     /// Scrolls to `goal` and selects it.

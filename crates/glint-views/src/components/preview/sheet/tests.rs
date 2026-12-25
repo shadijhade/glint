@@ -1,5 +1,6 @@
 use super::*;
 use crate::components::preview::sources::{Sources, init_with};
+use crate::components::preview::{Found, spot};
 use crate::platform::pickers::{self, Kind};
 use crate::testing::{self, Scratch, entry_of, frames, has, has_id, table_of};
 use glint_core::archive::{Damage, Failure};
@@ -90,7 +91,7 @@ fn open_entry(
         }),
     };
     let (visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| SheetPreview::with_workbooks(&entry, workbooks, window, cx))
+        cx.new(|cx| SheetPreview::with_workbooks(&entry, workbooks, window, cx).at(Place::Pane, window, cx))
     });
     let mut opened = Opened {
         view,
@@ -272,6 +273,56 @@ fn picking_a_sheet_reads_it_and_starts_the_filter_over(cx: &mut TestAppContext) 
     // The sheet that is showing isn't read for a press on its tab.
     book.pick(1);
     assert_eq!(book.asked().len(), 2);
+}
+
+/// Row `row` of the sheet called `sheet`, with `words` at the start of its line.
+fn found(sheet: &str, row: u32, words: &str) -> Found {
+    Found {
+        path: r"C:\data\book.xlsx".into(),
+        at: FoundAt::Row(SheetRow {
+            sheet: sheet.into(),
+            row,
+            first: Some(0..words.len()),
+            words: words.into(),
+        }),
+    }
+}
+
+impl Opened {
+    /// A search's line pressed in the list.
+    fn press_found(&mut self, found: Found) {
+        self.visual.update(|_, cx| spot(cx, found));
+        self.settle();
+    }
+
+    /// The first row and the first column that are selected.
+    fn selected(&self) -> Option<(usize, usize)> {
+        let table = self.view.read_with(&self.visual, |view, _| view.table.clone());
+        let selected = table.read_with(&self.visual, Table::selected)?;
+        Some((*selected.0.start(), *selected.1.start()))
+    }
+}
+
+#[gpui_kit::test]
+fn what_a_search_found_is_shown_in_its_own_sheet(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    cx.update(testing::init);
+    cx.update(|cx| spot(cx, found(SHEETS[1], 2, "حقيبة")));
+    let mut book = open_entry(cx, sized(entry_of(r"C:\data\book.xlsx")), |at| Ok(sheet_at(at)));
+    assert_eq!(book.asked(), [None, Some(1)]);
+    assert_eq!((book.items().len(), book.selected()), (2, Some((1, 0))));
+
+    book.press_found(found(SHEETS[0], 3, "قلم"));
+    assert_eq!((book.items().len(), book.selected()), (3, Some((2, 0))));
+    assert_eq!(book.asked(), [None, Some(1), Some(0)]);
+    // In the sheet that is shown nothing has to be read.
+    book.press_found(found(SHEETS[0], 1, "pen"));
+    assert_eq!(book.selected(), Some((0, 0)));
+    // One that has been renamed or hidden since.
+    book.press_found(found("Costs", 2, "book"));
+    assert_eq!(book.selected(), None);
+    assert_eq!(book.asked().len(), 3);
 }
 
 #[gpui_kit::test]

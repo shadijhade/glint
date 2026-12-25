@@ -68,6 +68,8 @@ pub enum FoundAt {
     Line { line: u64, first: Option<Range<usize>> },
     /// On a page of a PDF.
     Page(Passage),
+    /// In a sheet of a workbook.
+    Row(SheetRow),
 }
 
 /// What was found on a page of a PDF.
@@ -79,6 +81,19 @@ pub struct Passage {
     pub line: u64,
     /// What was found first in the line, in bytes, and as it was written.
     pub first: Range<usize>,
+    pub words: String,
+}
+
+/// What was found in a row of a workbook.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SheetRow {
+    /// The name of the row's sheet.
+    pub sheet: String,
+    /// Its number there, from 1.
+    pub row: u32,
+    /// What was found first in the row's line ([`glint_core::doctext::cell_in`]), in bytes, where that is known, and as
+    /// it was written.
+    pub first: Option<Range<usize>>,
     pub words: String,
 }
 
@@ -94,7 +109,8 @@ impl Found {
 }
 
 /// What to show of a file in its preview: a search's matching line that was pressed in the list. The preview of that file
-/// turns to its text, or to a PDF's pages ([`frame`]), and the previewer scrolls to what was found and selects it, once.
+/// turns to its text, a PDF's pages or a workbook's sheets ([`frame`]), and the previewer scrolls to what was found and
+/// selects it, once.
 pub struct Spot {
     pub found: Found,
     /// Where a previewer has shown it: the pane and Quick Look each do so once.
@@ -110,6 +126,15 @@ impl Spot {
     fn waiting<'a>(path: &str, place: Place, cx: &'a gpui_kit::App) -> Option<&'a FoundAt> {
         let spot = cx.try_global::<Spot>()?;
         (!spot.shown.contains(&place) && same_path(&spot.found.path, path)).then_some(&spot.found.at)
+    }
+
+    /// Takes what is to be shown in `place` of the file at `path`, when it is something that `of` gives: no previewer has
+    /// to show it there any more.
+    fn take<T>(path: &str, place: Place, cx: &mut gpui_kit::App, of: impl FnOnce(&FoundAt) -> Option<T>) -> Option<T> {
+        let found = Self::waiting(path, place, cx).and_then(of)?;
+        // This tells every previewer again, also the one that has just asked.
+        cx.global_mut::<Self>().shown.push(place);
+        Some(found)
     }
 }
 

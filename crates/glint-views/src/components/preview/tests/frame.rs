@@ -2,7 +2,7 @@
 //! "…" menu, and the details under it.
 
 use super::*;
-use crate::components::preview::{Found, FoundAt, Passage, quick_look, spot};
+use crate::components::preview::{Found, FoundAt, Passage, SheetRow, quick_look, spot};
 use crate::explorer::{FileOp, MoveItem, Taken};
 use glint_model::file_types::DataFormat;
 
@@ -90,26 +90,34 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
 
 /// The bytes chosen for every file give way to it, as they do to the text for a line of that.
 #[gpui_kit::test]
-fn what_a_search_found_on_a_page_is_shown_on_the_pages(cx: &mut TestAppContext) {
+fn what_a_search_found_on_a_page_or_in_a_sheet_is_shown_there(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
-    env.open_files("paper", &[("a.pdf", b"%PDF"), ("b.pdf", b"%PDF")]);
+    env.open_files("paper", &[("a.pdf", b"%PDF"), ("b.pdf", b"%PDF"), ("c.xlsx", b"PK")]);
     env.show_as(View::Hex);
-    env.select("a.pdf");
-    assert_eq!(env.body(), Some(Body::Hex));
     let passage = Passage {
         page: 1,
         line: 1,
         first: 0..1,
         words: "a".into(),
     };
-    let found = Found {
-        path: env.path("a.pdf"),
-        at: FoundAt::Page(passage),
+    let row = SheetRow {
+        sheet: "Sales".into(),
+        row: 1,
+        first: Some(0..1),
+        words: "a".into(),
     };
-    env.visual.update(|_, cx| spot(cx, found));
-    env.settle();
-    assert_eq!(env.body(), Some(Body::Pdf));
+    for (name, at, body) in [
+        ("a.pdf", FoundAt::Page(passage), Body::Pdf),
+        ("c.xlsx", FoundAt::Row(row), Body::Sheet),
+    ] {
+        env.select(name);
+        assert_eq!(env.body(), Some(Body::Hex));
+        let path = env.path(name);
+        env.visual.update(|_, cx| spot(cx, Found { path, at }));
+        env.settle();
+        assert_eq!(env.body(), Some(body));
+    }
     env.select("b.pdf");
     assert_eq!(env.body(), Some(Body::Hex));
     let view = env.visual.update(|_, cx| chosen(cx));

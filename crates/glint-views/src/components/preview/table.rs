@@ -14,12 +14,14 @@ mod tests;
 
 pub(super) use draw::{bar, bar_end};
 
+use super::SheetRow;
 use super::find::Searched;
 use super::previewer::{Copyable, Previewer, copy_text};
 use crate::kit::prelude::*;
 use crate::kit::{TableEvent, TableSelection, page_scroll};
 use crate::{t, theme};
 use glint_core::data_lens::TablePreview;
+use gpui_kit::ScrollStrategy;
 use grid::Grid;
 #[cfg(test)]
 use std::ops::RangeInclusive;
@@ -101,6 +103,43 @@ impl Table {
             });
         }
         cx.notify();
+    }
+
+    /// Selects the cell in which something was `found`, or the whole row when its cell can't be told, and brings it into
+    /// view. A filter that hides the row is taken away. Nothing is selected when the row wasn't read, or is of none of the
+    /// sheets there are.
+    pub(super) fn show_found(&mut self, found: Option<&SheetRow>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(grid) = self.grid.clone() else { return };
+        let place = found.and_then(|found| grid.read(cx).delegate().place_of(found));
+        let Some((row, column)) = place else {
+            grid.update(cx, TableState::clear_selection);
+            return;
+        };
+        let shown_at = |cx: &App| {
+            let shown = grid.read(cx).delegate().shown();
+            row.and_then(|row| shown.iter().position(|&shown| shown == row))
+        };
+        let is_hidden = row.is_some() && shown_at(cx).is_none();
+        if is_hidden {
+            self.filter.update(cx, |filter, cx| filter.set_value("", window, cx));
+            self.apply_filter(cx);
+        }
+        let at = shown_at(cx);
+        grid.update(cx, |grid, cx| {
+            let is_in_view = !is_hidden && at.is_some_and(|at| grid.visible_range().rows().contains(&at));
+            grid.set_selection(
+                match (at, column) {
+                    (Some(at), Some(column)) => TableSelection::Cell(at, column),
+                    (Some(at), None) => TableSelection::Row(at),
+                    (None, Some(column)) => TableSelection::Column(column),
+                    (None, None) => TableSelection::None,
+                },
+                cx,
+            );
+            if let (Some(at), false) = (at, is_in_view) {
+                grid.vertical_scroll_handle.scroll_to_item(at, ScrollStrategy::Center);
+            }
+        });
     }
 
     /// Copies what is selected, or selects it all.

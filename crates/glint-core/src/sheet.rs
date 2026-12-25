@@ -425,6 +425,7 @@ impl Grid {
     /// what was read counts.
     fn table(self, format: &'static str, (said_rows, said_columns): (u64, u64)) -> TablePreview {
         let (read_rows, read_columns, goes_on) = (self.rows.len() as u64, self.columns as u64, self.goes_on);
+        let start = self.start.0;
         let (names, rows, header) = self.split();
         let columns = names
             .into_iter()
@@ -440,6 +441,7 @@ impl Grid {
             columns,
             named: header,
             rows: rows.iter().map(|r| r.iter().map(Cell::display).collect()).collect(),
+            first: first_row(start, header),
             total_rows: said_rows.max(read_rows),
             total_columns: said_columns.max(read_columns),
             goes_on: goes_on && said_rows <= read_rows,
@@ -1076,6 +1078,7 @@ mod tests {
         }
         let table = grid.table("Excel", (3, 2));
         assert_eq!(table.total_rows, 2, "the rows of data, without the header");
+        assert_eq!(table.first, 2, "the header is the sheet's first row");
         assert_eq!(
             table
                 .columns
@@ -1091,6 +1094,7 @@ mod tests {
         grid.put((5, 3), Value::Bool(true));
         let table = grid.table("Excel", (900, 2));
         assert_eq!((table.total_rows, table.goes_on), (900, false));
+        assert_eq!(table.first, 5);
         assert_eq!(
             table.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
             ["C", "D"],

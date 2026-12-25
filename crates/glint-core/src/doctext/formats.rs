@@ -7,17 +7,40 @@ use glint_model::num::usize_from_u64;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Read;
+use std::ops::Range;
 use std::path::Path;
 
 /// A part of a document (an XML file in its zip) bigger than this isn't read.
 pub(super) const MAX_PART: u64 = 64 << 20;
 /// A sheet's rows past this are left out.
 const MAX_SHEET_ROWS: usize = 100_000;
+/// What stands between the cells of a sheet's row in its line.
+const BETWEEN_CELLS: &str = "  ";
 
 /// The page, from 1, that the label of a PDF's line names.
 #[must_use]
 pub fn page_in(label: &str) -> Option<usize> {
     label.strip_prefix("p. ")?.parse().ok()
+}
+
+/// The sheet and the number of the row there that the label of a workbook's line names.
+#[must_use]
+pub fn row_in(label: &str) -> Option<(&str, u32)> {
+    let (sheet, row) = label.rsplit_once(", row ")?;
+    Some((sheet, row.parse().ok()?))
+}
+
+/// The one of a sheet's row of `cells` that has what is at `place` in the row's line, and the place in that cell.
+pub fn cell_in<'a>(cells: impl IntoIterator<Item = &'a str>, place: &Range<usize>) -> Option<(usize, Range<usize>)> {
+    let mut start = 0;
+    for (column, cell) in cells.into_iter().enumerate().filter(|(_, cell)| !cell.is_empty()) {
+        let begins = place.start.checked_sub(start)?;
+        if begins < cell.len() {
+            return Some((column, begins..place.end - start));
+        }
+        start += cell.len() + BETWEEN_CELLS.len();
+    }
+    None
 }
 
 /// Reads a PDF's pages as lines.
@@ -244,7 +267,7 @@ pub(super) fn sheets(path: &Path) -> Result<Lines, Error> {
     for table in crate::sheet::load_workbook(path, MAX_SHEET_ROWS)? {
         let label = |row: u32| format!("{}, row {row}", table.name);
         if table.header {
-            lines.push((label(table.first - 1), table.columns.join("  ")));
+            lines.push((label(table.first - 1), table.columns.join(BETWEEN_CELLS)));
         }
         for (row, number) in table.rows.iter().zip(table.first..) {
             let text = row
@@ -252,7 +275,7 @@ pub(super) fn sheets(path: &Path) -> Result<Lines, Error> {
                 .map(crate::sheet::Cell::display)
                 .filter(|t| !t.is_empty())
                 .collect::<Vec<_>>()
-                .join("  ");
+                .join(BETWEEN_CELLS);
             if !text.is_empty() {
                 lines.push((label(number), text));
             }

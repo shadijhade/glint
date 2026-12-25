@@ -37,11 +37,11 @@ impl PdfView {
 
     fn want_passage(&mut self, place: Place, cx: &mut Context<Self>) {
         let path = into_text(self.entry.path.clone());
-        let Some(FoundAt::Page(passage)) = preview::Spot::waiting(&path, place, cx).cloned() else {
-            return;
-        };
-        // Marked first: marking it tells every previewer again, and this one must not answer twice.
-        cx.global_mut::<preview::Spot>().shown.push(place);
+        let passage = preview::Spot::take(&path, place, cx, |found| match found {
+            FoundAt::Page(passage) => Some(passage.clone()),
+            _ => None,
+        });
+        let Some(passage) = passage else { return };
         self.wanted = Some(Wanted {
             passage,
             is_there: false,
