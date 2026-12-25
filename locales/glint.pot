@@ -306,19 +306,11 @@ msgid "its data doesn't match its checksum"
 msgstr ""
 
 #: crates/glint-core/src/archive/damage.rs
-msgid "it isn't a RAR archive UnRAR can read"
-msgstr ""
-
-#: crates/glint-core/src/archive/damage.rs
-msgid "UnRAR error {code}"
+msgid "it isn't a RAR archive"
 msgstr ""
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it ends before this file"
-msgstr ""
-
-#: crates/glint-core/src/archive/damage.rs
-msgid "UnRAR stopped while reading it"
 msgstr ""
 
 #: crates/glint-core/src/archive/damage.rs
@@ -499,12 +491,6 @@ msgstr ""
 
 #: crates/glint-core/src/archive/mod.rs
 msgid ""
-"Glint can't read it: it's a symbolic link from an older RAR, whose target "
-"UnRAR doesn't pass on."
-msgstr ""
-
-#: crates/glint-core/src/archive/mod.rs
-msgid ""
 "Glint can't read it: it's a Windows Installer patch, which holds changes to "
 "a package rather than its files."
 msgstr ""
@@ -543,10 +529,6 @@ msgstr ""
 
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: 7-Zip couldn't extract it."
-msgstr ""
-
-#: crates/glint-core/src/archive/mod.rs
-msgid "Glint can't read it: UnRAR couldn't open or read the file."
 msgstr ""
 
 #: crates/glint-core/src/archive/mod.rs

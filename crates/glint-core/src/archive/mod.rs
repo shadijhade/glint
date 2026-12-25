@@ -251,8 +251,6 @@ pub enum Unreadable {
     NextVolumeMissing(String),
     /// A RAR entry that begins in the volume before, which isn't there.
     VolumeBeforeMissing,
-    /// A symbolic link from an older RAR, whose target UnRAR doesn't pass on.
-    OldRarLink,
     /// A Windows Installer patch.
     InstallerPatch,
     /// A Windows Installer transform.
@@ -270,8 +268,6 @@ pub enum Unreadable {
     SevenZipCantOpen,
     /// An entry 7-Zip couldn't extract.
     SevenZipCantExtract,
-    /// A RAR that UnRAR couldn't open or read from its disk: locked, gone, or on a disk that failed.
-    UnrarCantRead,
     /// An entry whose name leads outside the archive.
     LeadsOutside,
 }
@@ -314,12 +310,6 @@ impl fmt::Display for Unreadable {
                 english!("Glint can't read it: it begins in the volume before this one, which isn't there."),
                 &[],
             ),
-            Unreadable::OldRarLink => said(
-                english!(
-                    "Glint can't read it: it's a symbolic link from an older RAR, whose target UnRAR doesn't pass on."
-                ),
-                &[],
-            ),
             Unreadable::InstallerPatch => said(
                 english!(
                     "Glint can't read it: it's a Windows Installer patch, which holds changes to a package rather than its files."
@@ -356,10 +346,6 @@ impl fmt::Display for Unreadable {
                 said(english!("Glint can't read it: 7-Zip doesn't read what's in it."), &[])
             }
             Unreadable::SevenZipCantExtract => said(english!("Glint can't read it: 7-Zip couldn't extract it."), &[]),
-            Unreadable::UnrarCantRead => said(
-                english!("Glint can't read it: UnRAR couldn't open or read the file."),
-                &[],
-            ),
             Unreadable::LeadsOutside => said(
                 english!("Glint can't read it: its name leads outside the archive."),
                 &[],

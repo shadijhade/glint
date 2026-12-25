@@ -316,20 +316,12 @@ msgid "its data doesn't match its checksum"
 msgstr "a soma de verificação dos dados não confere"
 
 #: crates/glint-core/src/archive/damage.rs
-msgid "it isn't a RAR archive UnRAR can read"
-msgstr "o UnRAR não reconheceu o arquivo como um RAR compatível"
-
-#: crates/glint-core/src/archive/damage.rs
-msgid "UnRAR error {code}"
-msgstr "erro {code} do UnRAR"
+msgid "it isn't a RAR archive"
+msgstr "o arquivo não está no formato RAR"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it ends before this file"
 msgstr "o pacote termina antes deste arquivo"
-
-#: crates/glint-core/src/archive/damage.rs
-msgid "UnRAR stopped while reading it"
-msgstr "o UnRAR parou durante a leitura"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "a tar entry reaches past what any disk holds"
@@ -518,14 +510,6 @@ msgstr "A leitura exige o volume anterior, que não foi encontrado."
 
 #: crates/glint-core/src/archive/mod.rs
 msgid ""
-"Glint can't read it: it's a symbolic link from an older RAR, whose target "
-"UnRAR doesn't pass on."
-msgstr ""
-"O UnRAR não informa o destino deste link simbólico de uma versão antiga do "
-"RAR. O Glint não consegue abri-lo."
-
-#: crates/glint-core/src/archive/mod.rs
-msgid ""
 "Glint can't read it: it's a Windows Installer patch, which holds changes to "
 "a package rather than its files."
 msgstr ""
@@ -572,10 +556,6 @@ msgstr "O 7-Zip não conseguiu ler o conteúdo do pacote."
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: 7-Zip couldn't extract it."
 msgstr "O 7-Zip não conseguiu extrair o arquivo."
-
-#: crates/glint-core/src/archive/mod.rs
-msgid "Glint can't read it: UnRAR couldn't open or read the file."
-msgstr "O UnRAR não conseguiu abrir ou ler o arquivo."
 
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: its name leads outside the archive."
@@ -21855,6 +21835,25 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid "it isn't a RAR archive UnRAR can read"
+#~ msgstr "o UnRAR não reconheceu o arquivo como um RAR compatível"
+
+#~ msgid "UnRAR error {code}"
+#~ msgstr "erro {code} do UnRAR"
+
+#~ msgid "UnRAR stopped while reading it"
+#~ msgstr "o UnRAR parou durante a leitura"
+
+#~ msgid ""
+#~ "Glint can't read it: it's a symbolic link from an older RAR, whose target "
+#~ "UnRAR doesn't pass on."
+#~ msgstr ""
+#~ "O UnRAR não informa o destino deste link simbólico de uma versão antiga "
+#~ "do RAR. O Glint não consegue abri-lo."
+
+#~ msgid "Glint can't read it: UnRAR couldn't open or read the file."
+#~ msgstr "O UnRAR não conseguiu abrir ou ler o arquivo."
 
 #~ msgid ""
 #~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "

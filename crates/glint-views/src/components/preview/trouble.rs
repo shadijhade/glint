@@ -138,8 +138,7 @@ impl From<&Failure> for Trouble {
                 Unreadable::NextVolumeMissing(_)
                 | Unreadable::VolumeBeforeMissing
                 | Unreadable::CabinetNotBeside(_)
-                | Unreadable::SourceMissing(_)
-                | Unreadable::UnrarCantRead,
+                | Unreadable::SourceMissing(_),
             ) => Self::new(failure.to_string()).passing(),
             _ => Self::new(failure.to_string()),
         }

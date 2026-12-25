@@ -88,7 +88,7 @@ const STARTS: &[&[u8]] = &[
 ];
 
 proptest! {
-    // Each case writes an archive, lists it and copies out what it lists (a RAR through UnRAR's worker).
+    // Each case writes an archive, lists it and copies out what it lists (a RAR through its worker process).
     #[test]
     fn an_archive_damaged_anywhere_is_read_or_refused(
         pick in any::<Index>(),

@@ -1,9 +1,8 @@
-//! RAR archives (RAR 4 and 5, volumes followed), read with UnRAR, RARLAB's own C++ library, in a process of its own
-//! (worker.rs; unrar.rs is UnRAR's side of it). Each list of entries and each pass through an archive is one
-//! worker's, and what it says of them is made sense of here.
+//! RAR archives (RAR 4 and 5, volumes followed), read in a process of their own (worker.rs; reader.rs is what reads
+//! them there). Each list of entries and each pass through an archive is one worker's, and what it says of them is made
+//! sense of here.
 
-#[expect(unsafe_code, reason = "UnRAR's C interface, which only the worker process calls")]
-mod unrar;
+mod reader;
 mod worker;
 
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
@@ -14,23 +13,22 @@ use std::ffi::OsString;
 use std::io::{self, Read};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
-use unrar_sys as codes;
 pub(crate) use worker::worker;
-use worker::{Ask, Frame, Header, Say, Trouble, What, Worker, stopped};
+use worker::{Ask, Frame, Header, Link, Say, Trouble, What, Worker, stopped};
 
 /// How a file's bytes come out.
 #[derive(Debug, Clone)]
 enum Data {
-    /// UnRAR decompresses it (a file, or nothing for a folder).
-    Unrar,
-    /// A symlink or junction: a small file holding where it points, as zips' and tars' links are.
+    /// The worker unpacks it.
+    Packed,
+    /// A symlink or junction: a small file holding where it points, as zips' and tars' links are. Nothing for a folder.
     Inline(Box<[u8]>),
     /// A hard link or a file copy: its target's bytes, by the target's index.
     LinkTo(usize),
 }
 
 pub(crate) struct RarSource {
-    /// The archive's first volume, which UnRAR reads the others from.
+    /// The archive's first volume, from which the worker finds the others.
     first: PathBuf,
     data: Vec<Data>,
     problems: Vec<Option<Failure>>,
@@ -39,16 +37,16 @@ pub(crate) struct RarSource {
     before: Vec<u64>,
     packed: u64,
     unpacked: u64,
-    /// Which entries are password-protected, and what UnRAR is given when it asks for the password.
+    /// Which entries are password-protected, and the password they're read with.
     encrypted: Vec<bool>,
     password: Option<String>,
 }
 
-/// What an UnRAR error means for something read with a password: that it's the wrong one, when the
-/// error says so, or for bad data (a wrong password decrypts RAR 4's to noise, with no check of its own).
+/// What a trouble means for something read with a password: that it's the wrong one, when the trouble says so, or for
+/// bad data (a wrong password decrypts RAR 4's to noise, with no check of its own).
 fn failure_with(why: &Trouble, password: bool) -> Failure {
-    match why.code {
-        codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD | codes::ERAR_BAD_DATA if password => {
+    match why {
+        Trouble::NoPassword | Trouble::WrongPassword | Trouble::Checksum if password => {
             Failure::WrongPassword(String::new())
         }
         _ => failure(why),
@@ -57,22 +55,23 @@ fn failure_with(why: &Trouble, password: bool) -> Failure {
 
 /// Why an archive didn't open, with or without a password.
 fn not_opened(why: &Trouble, password: bool) -> Failure {
-    match why.code {
-        codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD if !password => Failure::EncryptedList(String::new()),
+    match why {
+        Trouble::NoPassword | Trouble::WrongPassword if !password => Failure::EncryptedList(String::new()),
         _ => failure_with(why, password),
     }
 }
 
-/// What an UnRAR error means.
+/// What a trouble means.
 fn failure(why: &Trouble) -> Failure {
-    match (why.code, &why.missing) {
-        (codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD, _) => Failure::Encrypted,
-        (codes::ERAR_EOPEN, Some(volume)) => Failure::Unreadable(Unreadable::NextVolumeMissing(volume.clone())),
-        (codes::ERAR_BAD_DATA, _) => Failure::Damaged(Damage::RarChecksum),
-        (codes::ERAR_BAD_ARCHIVE | codes::ERAR_UNKNOWN_FORMAT, _) => Failure::Damaged(Damage::NotRar),
-        (codes::ERAR_NO_MEMORY, _) => Failure::Bomb(Bomb::NoMemory),
-        (codes::ERAR_EOPEN | codes::ERAR_EREAD, _) => Failure::Unreadable(Unreadable::UnrarCantRead),
-        (other, _) => Failure::Damaged(Damage::Unrar(other)),
+    match why {
+        Trouble::NoPassword | Trouble::WrongPassword => Failure::Encrypted,
+        Trouble::Checksum => Failure::Damaged(Damage::RarChecksum),
+        Trouble::NotRar => Failure::Damaged(Damage::NotRar),
+        Trouble::NoVolume(volume) => Failure::Unreadable(Unreadable::NextVolumeMissing(volume.clone())),
+        Trouble::NoMemory => Failure::Bomb(Bomb::NoMemory),
+        Trouble::TooMany(entries) => Failure::TooManyEntries(*entries),
+        Trouble::Windows(code) => Failure::from(io::Error::from_raw_os_error(*code)),
+        Trouble::Damaged(what) => Failure::Damaged(Damage::Rar(what.clone())),
     }
 }
 
@@ -140,40 +139,27 @@ struct Listing {
 impl Listing {
     /// Adds the entry `header` describes; `has_password` says whether a password was given.
     fn push(&mut self, header: Header, has_password: bool) {
-        let flags = header.flags;
         self.packed = self.packed.saturating_add(header.packed);
-        let modified = glint_win::time::unix_ms(header.filetime).unwrap_or(0);
-        // Windows' attributes from Windows; from elsewhere, only whether nobody may write it.
-        let attrs = if header.host_os == 3 {
-            u32::from(header.attrs & 0o222 == 0)
-        } else {
-            header.attrs & 0x27
-        };
         let mut item = Item {
             path: header.name,
-            dir: flags & codes::RHDF_DIRECTORY != 0,
+            dir: header.dir,
             size: header.size,
-            modified,
-            attrs,
+            modified: header.modified,
+            attrs: header.attrs,
         };
-        let target = header.target;
-        let (entry, problem) = match header.redir_type {
-            1..=3 if !target.is_empty() => {
+        let (entry, problem) = match header.link {
+            Some(Link::To(target)) => {
                 item.size = target.len() as u64;
                 (Data::Inline(target.into_bytes().into_boxed_slice()), None)
             }
-            4 | 5 => {
-                self.targets.push((self.items.len(), target.replace('/', "\\")));
+            Some(Link::Same(target)) => {
+                self.targets.push((self.items.len(), target));
                 (Data::LinkTo(usize::MAX), None)
             }
-            // An older RAR's Unix symlink keeps its target as its data, which UnRAR reads only to
-            // make the link, never to hand it on.
-            1..=3 => (Data::Unrar, Some(Failure::Unreadable(Unreadable::OldRarLink))),
-            _ if flags & codes::RHDF_ENCRYPTED != 0 => (Data::Unrar, (!has_password).then_some(Failure::Encrypted)),
-            _ if flags & codes::RHDF_SPLITBEFORE != 0 => {
-                (Data::Unrar, Some(Failure::Unreadable(Unreadable::VolumeBeforeMissing)))
-            }
-            _ => (Data::Unrar, None),
+            None if header.dir => (Data::Inline(Box::default()), None),
+            None if header.encrypted => (Data::Packed, (!has_password).then_some(Failure::Encrypted)),
+            None if header.begins_before => (Data::Packed, Some(Failure::Unreadable(Unreadable::VolumeBeforeMissing))),
+            None => (Data::Packed, None),
         };
         if problem.is_some() {
             item.attrs |= if matches!(problem, Some(Failure::Encrypted)) {
@@ -185,7 +171,7 @@ impl Listing {
         self.items.push(item);
         self.data.push(entry);
         self.problems.push(problem);
-        self.encrypted.push(flags & codes::RHDF_ENCRYPTED != 0);
+        self.encrypted.push(header.encrypted);
     }
 
     /// Points each hard link and copy at its target: the last file before it with that name.
@@ -204,7 +190,7 @@ impl Listing {
         for (link, target) in std::mem::take(&mut self.targets) {
             if let Some(&t) = by_name
                 .get(&target.to_lowercase())
-                .filter(|&&t| t != link && matches!(self.data[t], Data::Unrar) && self.problems[t].is_none())
+                .filter(|&&t| t != link && matches!(self.data[t], Data::Packed) && self.problems[t].is_none())
             {
                 self.data[link] = Data::LinkTo(t);
                 self.items[link].size = self.items[t].size;
@@ -232,21 +218,13 @@ pub(crate) fn open(path: &Path, max_entries: usize, password: Option<&str>) -> R
         _ => return Err(stopped()),
     };
     let mut listing = Listing::default();
-    // Whether the last file read goes on into the next volume.
-    let mut goes_on = false;
     loop {
         let header = match worker.next() {
             Ok(Frame::Say(Say::Header(header))) => header,
             Ok(Frame::Say(Say::Done(None))) => break,
-            // The last file goes on in a volume that isn't there, which ends the list.
+            // The last file goes on in a volume that isn't there or can't be read, which ends the list.
             Ok(Frame::Say(Say::End(Some(why)))) if !listing.items.is_empty() => {
                 unreadable(&mut listing.items, &mut listing.problems, failure(&why));
-                break;
-            }
-            Ok(Frame::Say(Say::Done(Some(why)))) if why.code == codes::ERAR_EOPEN && why.missing.is_some() => {
-                if goes_on {
-                    unreadable(&mut listing.items, &mut listing.problems, failure(&why));
-                }
                 break;
             }
             Ok(Frame::Say(Say::Done(Some(why)))) if listing.items.is_empty() => {
@@ -254,10 +232,9 @@ pub(crate) fn open(path: &Path, max_entries: usize, password: Option<&str>) -> R
             }
             Err(why) if listing.items.is_empty() => return Err(why),
             Ok(_) if listing.items.is_empty() => return Err(stopped()),
-            // Damage past the first files: what was read so far lists.
+            // Damage past the first files: what was read lists.
             _ => break,
         };
-        goes_on = header.flags & codes::RHDF_SPLITAFTER != 0;
         if listing.items.len() >= max_entries {
             return Err(Failure::TooManyEntries(listing.items.len() + 1));
         }
@@ -334,7 +311,7 @@ impl RarSource {
                     }
                 }
                 (None, Some(&Data::LinkTo(target))) => wanted.push((target, item)),
-                (None, Some(Data::Unrar)) => wanted.push((item, item)),
+                (None, Some(Data::Packed)) => wanted.push((item, item)),
                 (None, None) => failed.push((item, Failure::NotFound)),
             }
         }
@@ -419,13 +396,13 @@ impl RarSource {
     }
 }
 
-/// The error an entry's bytes end with when UnRAR stopped on `why`: what that means, carried for whoever reads them
+/// The error an entry's bytes end with when the worker stopped on `why`: what that means, for whoever reads them
 /// ([`Failure::into_io`]).
 fn ended(why: &Trouble, locked: bool) -> io::Error {
     failure_with(why, locked).into_io()
 }
 
-/// An entry's bytes as the worker sends them, failing at the end if UnRAR found it damaged.
+/// An entry's bytes as the worker sends them, failing at the end if it's damaged.
 struct Entry<'a> {
     worker: &'a mut Worker,
     /// Whether a wrong password would fail it.
@@ -453,7 +430,7 @@ impl Read for Entry<'_> {
                 }
                 _ => {
                     self.ended = true;
-                    return Err(Failure::Damaged(Damage::UnrarStopped).into_io());
+                    return Err(stopped().into_io());
                 }
             }
         }
@@ -469,46 +446,20 @@ mod tests {
     use super::*;
     use std::os::windows::ffi::OsStringExt;
 
-    /// What UnRAR stopped an entry on reaches whoever extracts it as what it is: a missing next volume is one Glint
-    /// can't read, and a wrong password asks for another, rather than both reading as damage.
+    /// What the worker stopped an entry on reaches whoever extracts it as what it is: a missing next volume can't be
+    /// read, and a wrong password asks for another, rather than both reading as damage.
     #[test]
-    fn an_entry_ends_with_what_unrar_stopped_on() {
+    fn an_entry_ends_with_what_the_worker_stopped_on() {
         use super::super::extract::read_failure;
-        let missing = Trouble {
-            code: codes::ERAR_EOPEN,
-            missing: Some("set.part2.rar".into()),
-        };
+        let missing = Trouble::NoVolume("set.part2.rar".into());
         let failure = read_failure(ended(&missing, false));
         assert!(
             matches!(&failure, Failure::Unreadable(Unreadable::NextVolumeMissing(volume)) if volume == "set.part2.rar"),
             "{failure:?}"
         );
-        let bad = Trouble {
-            code: codes::ERAR_BAD_DATA,
-            missing: None,
-        };
+        let bad = Trouble::Checksum;
         assert!(matches!(read_failure(ended(&bad, true)), Failure::WrongPassword(at) if at.is_empty()));
         assert!(matches!(read_failure(ended(&bad, false)), Failure::Damaged(_)));
-    }
-
-    /// UnRAR's open and read errors are said in the interface's language, as a sentence: they were the English
-    /// fragment "the archive can't be read", shown as it was.
-    #[test]
-    fn unrars_open_and_read_errors_are_said_in_the_interfaces_language() {
-        use glint_model::i18n::{Language, speaking};
-        for code in [codes::ERAR_EOPEN, codes::ERAR_EREAD] {
-            let why = Trouble { code, missing: None };
-            let failure = failure(&why);
-            let english = failure.to_string();
-            let pseudo = speaking(Language::Pseudo, || failure.to_string());
-            assert_ne!(pseudo, english);
-            assert!(pseudo.starts_with('['), "{pseudo}");
-            assert!(english.ends_with('.'), "{english}");
-            assert!(
-                matches!(failure, Failure::Unreadable(Unreadable::UnrarCantRead)),
-                "{failure:?}"
-            );
-        }
     }
 
     #[test]

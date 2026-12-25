@@ -1,15 +1,16 @@
-//! The process that runs UnRAR: Glint itself, started with `--rar-worker`. It reads one [`Ask`] from its standard
-//! input, answers it in frames on its standard output and exits, before anything of the app starts (main.rs).
+//! The process that reads RAR archives: Glint itself, started with `--rar-worker`. It reads one [`Ask`] from its
+//! standard input, answers it in frames on its standard output and exits, before anything of the app starts (main.rs).
 //!
-//! UnRAR is C++, so a crash in it can't be caught: here it ends the worker, and Glint reports that archive as damaged.
-//! Before it reads an archive, the worker gives up the right to change the person's files ([`lower_integrity`]). Its
-//! job ends it with Glint, lets it start no other program and caps its memory ([`MEMORY`]).
+//! An archive can ask for gigabytes of memory, or hold what makes the reader (reader.rs) fail: here that ends the
+//! worker, and Glint reports that archive as damaged. Before it reads an archive, the worker gives up the right to
+//! change the person's files ([`lower_integrity`]). Its job ends it with Glint, lets it start no other program and caps
+//! its memory ([`MEMORY`]).
 //!
 //! Glint doesn't trust what the worker says either. Each frame has a size limit, and anything unexpected ends the read
 //! as if the worker had stopped.
 
 use super::super::{Damage, Failure};
-use super::unrar;
+use super::reader;
 use crate::said;
 use glint_model::english;
 use glint_win::job_objects::Job;
@@ -21,10 +22,10 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
 const WORKER_ARG: &str = "--rar-worker";
-/// Room for the largest dictionary UnRAR uses without asking (4 GB), and for what it needs beside it.
+/// Room for the largest dictionary the reader uses (4 GB), and for what it needs beside it.
 const MEMORY: usize = 5 << 30;
 /// The most a frame holds: of an entry's data, or of anything else, as JSON (a header with the longest name and link
-/// target UnRAR gives is well under it).
+/// target the reader gives is well under it).
 const MAX_FRAME: usize = 1 << 20;
 /// A frame's first byte: what it holds.
 const DATA: u8 = 0;
@@ -67,25 +68,53 @@ pub(super) enum Say {
     Done(Option<Trouble>),
 }
 
-/// An UnRAR error, and the volume UnRAR asked for that isn't there.
-#[derive(Serialize, Deserialize, Debug, PartialEq)]
-pub(super) struct Trouble {
-    pub code: i32,
-    pub missing: Option<String>,
+/// Why an archive, or a file in it, can't be read.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub(super) enum Trouble {
+    /// It has a password, and none was given.
+    NoPassword,
+    /// It has another password than the one given.
+    WrongPassword,
+    /// What came out isn't what went in, by its checksum.
+    Checksum,
+    NotRar,
+    /// The volume it goes on in isn't there: that volume's name.
+    NoVolume(String),
+    /// It takes more memory than there is.
+    NoMemory,
+    /// It has more headers than are read: how many are.
+    TooMany(usize),
+    /// Windows can't read the archive: its error.
+    Windows(i32),
+    /// It's damaged, or packed in a way the reader doesn't know: the reader's words.
+    Damaged(String),
 }
 
-/// A header as UnRAR reads it.
+/// A file or folder of the archive, by its header.
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub(super) struct Header {
+    /// Its path, with Windows' separators.
     pub name: String,
-    pub target: String,
-    pub flags: u32,
+    pub dir: bool,
     pub size: u64,
     pub packed: u64,
-    pub host_os: u32,
+    /// When it was changed, in milliseconds since 1970 (0 when the archive doesn't say).
+    pub modified: i64,
+    /// Windows' attributes. Of one from elsewhere, only whether nobody may write it.
     pub attrs: u32,
-    pub redir_type: u32,
-    pub filetime: u64,
+    pub encrypted: bool,
+    /// Whether it begins in a volume before the first one there is.
+    pub begins_before: bool,
+    pub link: Option<Link>,
+}
+
+/// What an entry points at instead of having data of its own (RAR 5).
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+pub(super) enum Link {
+    /// A symlink or junction, and its target as the archive has it.
+    To(String),
+    /// A hard link to another entry, or a copy of it: that entry's name.
+    Same(String),
 }
 
 /// Writes a frame. Headers come by the thousand and wait for the buffer to fill; the rest goes at once.
@@ -157,7 +186,7 @@ fn read_frame(from: &mut impl Read) -> io::Result<Frame> {
 
 /// What a worker that stopped, or said something it shouldn't have, means for what was being read.
 pub(super) fn stopped() -> Failure {
-    Failure::Damaged(Damage::UnrarStopped)
+    Failure::Damaged(Damage::Senseless)
 }
 
 /// A worker, answering. Dropping it ends it and waits until it's gone, so the archive can then be moved or deleted.
@@ -239,8 +268,8 @@ impl Worker {
     /// When the pipe to it can't be made.
     #[cfg(test)]
     fn thread(ask: Ask) -> io::Result<Worker> {
-        let (from, mut to) = io::pipe()?;
-        let thread = std::thread::spawn(move || drop(unrar::answer(&ask, &mut to)));
+        let (from, to) = io::pipe()?;
+        let thread = std::thread::spawn(move || drop(reader::answer(&ask, to)));
         Ok(Worker::reading(from, Run::Thread(Some(thread))))
     }
 
@@ -312,8 +341,8 @@ fn run() -> i32 {
     let Ok(ask) = ask else {
         return 2;
     };
-    let mut out = io::BufWriter::with_capacity(64 << 10, io::stdout().lock());
-    match unrar::answer(&ask, &mut out) {
+    let out = io::BufWriter::with_capacity(64 << 10, io::stdout());
+    match reader::answer(&ask, out) {
         Ok(()) => 0,
         Err(_) => 1,
     }
@@ -445,10 +474,7 @@ pub(super) mod tests {
     fn frames_come_back_as_they_went() {
         let mut out = Vec::new();
         let unpacked: Vec<u8> = (0..MAX_FRAME + 3).map(|n| n.to_le_bytes()[0]).collect();
-        let done = Say::Done(Some(Trouble {
-            code: 15,
-            missing: Some("a.part2.rar".into()),
-        }));
+        let done = Say::Done(Some(Trouble::NoVolume("a.part2.rar".into())));
         data(&mut out, &unpacked).unwrap();
         say(&mut out, &done).unwrap();
         let mut from = out.as_slice();

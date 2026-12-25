@@ -622,7 +622,7 @@ fn line(id: &'static str, text: impl Into<SharedString>) -> impl IntoElement {
 }
 
 /// A file in an archive that can't be read: password-protected, or why not as the archive says (a method, a volume or
-/// cabinet that isn't there, a link UnRAR doesn't pass on…), asked of the backend, which knows.
+/// cabinet that isn't there…), asked of the backend, which knows.
 pub struct LockedCard {
     entry: FileEntry,
     lock: Lock,

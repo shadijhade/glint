@@ -69,7 +69,7 @@ C_PREFIXES = (
     ("gcm_", "ring"), ("sha256_block", "ring"), ("sha512_block", "ring"), ("LIMBS_", "ring"), ("p256_", "ring"),
     ("p384_", "ring"), ("CRYPTO_", "ring"), ("OPENSSL_", "ring"), ("L$", "ring"),
     ("blake3_", "blake3"),
-    ("?", "c++ (unrar, runtime)"),
+    ("?", "c++ (runtime)"),
     ("__rust", "std"), ("rust_", "std"),
 )
 V0_CRATE = re.compile(rb"C(?:s[0-9A-Za-z]*_)(\d+)")

@@ -31,7 +31,6 @@ doc-valid-idents = [
     "ReFS",
     "RustCrypto",
     "UniGetUI",
-    "UnRAR",
     "WebDAV",
     "WezTerm",
     "WinDirStat",

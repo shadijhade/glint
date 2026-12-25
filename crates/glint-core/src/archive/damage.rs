@@ -123,14 +123,12 @@ pub enum Damage {
     NotInItsCabinet,
     /// A RAR's data doesn't match its checksum.
     RarChecksum,
-    /// It isn't a RAR archive UnRAR can read.
+    /// It isn't a RAR archive.
     NotRar,
-    /// An error UnRAR gives only as its number.
-    Unrar(i32),
+    /// What the RAR reader says is wrong, as it says it.
+    Rar(String),
     /// A RAR ends before an entry.
     EndsBeforeEntry,
-    /// UnRAR stopped while reading it.
-    UnrarStopped,
     /// A tar entry reaches past what any disk holds.
     TarPastAnyDisk,
     /// A tar entry's PAX header has no size.
@@ -176,7 +174,9 @@ impl fmt::Display for Damage {
                 ),
                 &[],
             ),
-            Damage::Zip(why) | Damage::SevenZip(why) | Damage::SevenZipSays(why) => return f.write_str(why),
+            Damage::Zip(why) | Damage::SevenZip(why) | Damage::SevenZipSays(why) | Damage::Rar(why) => {
+                return f.write_str(why);
+            }
             Damage::Overlapping => said(english!("its entries overlap each other or its list of files"), &[]),
             Damage::NotSevenZip => said(english!("it isn't a 7z archive"), &[]),
             Damage::EndsBeforeList => said(english!("it ends before its list of files (is it complete?)"), &[]),
@@ -227,10 +227,8 @@ impl fmt::Display for Damage {
             ),
             Damage::NotInItsCabinet => said(english!("it isn't in the cabinet the package says holds it"), &[]),
             Damage::RarChecksum => said(english!("its data doesn't match its checksum"), &[]),
-            Damage::NotRar => said(english!("it isn't a RAR archive UnRAR can read"), &[]),
-            Damage::Unrar(code) => said(english!("UnRAR error {code}"), &[("code", &code.to_string())]),
+            Damage::NotRar => said(english!("it isn't a RAR archive"), &[]),
             Damage::EndsBeforeEntry => said(english!("it ends before this file"), &[]),
-            Damage::UnrarStopped => said(english!("UnRAR stopped while reading it"), &[]),
             Damage::TarPastAnyDisk => said(english!("a tar entry reaches past what any disk holds"), &[]),
             Damage::PaxNoSize => said(english!("a tar entry's PAX header has no size"), &[]),
             Damage::TarChecksum => said(english!("a tar header's checksum doesn't match"), &[]),
@@ -264,7 +262,7 @@ pub enum Bomb {
         /// The most Glint allows, in MB.
         most: u64,
     },
-    /// It needs more memory to unpack than there is (UnRAR).
+    /// It needs more memory to unpack than there is (RAR).
     NoMemory,
     /// It needs more memory to unpack than allowed (7z).
     TooMuchMemory,

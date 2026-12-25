@@ -307,20 +307,12 @@ msgid "its data doesn't match its checksum"
 msgstr "其数据与其校验和不匹配"
 
 #: crates/glint-core/src/archive/damage.rs
-msgid "it isn't a RAR archive UnRAR can read"
-msgstr "它不是 UnRAR 可读取的 RAR 压缩包"
-
-#: crates/glint-core/src/archive/damage.rs
-msgid "UnRAR error {code}"
-msgstr "UnRAR 错误 {code}"
+msgid "it isn't a RAR archive"
+msgstr "它不是 RAR 压缩包"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it ends before this file"
 msgstr "它在此文件之前就结束了"
-
-#: crates/glint-core/src/archive/damage.rs
-msgid "UnRAR stopped while reading it"
-msgstr "UnRAR 在读取时停止"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "a tar entry reaches past what any disk holds"
@@ -500,12 +492,6 @@ msgstr "Glint 无法读取它：它从上一个分卷开始，但该分卷不存
 
 #: crates/glint-core/src/archive/mod.rs
 msgid ""
-"Glint can't read it: it's a symbolic link from an older RAR, whose target "
-"UnRAR doesn't pass on."
-msgstr "Glint 无法读取它：它是旧版 RAR 中的符号链接，UnRAR 不会传递其目标。"
-
-#: crates/glint-core/src/archive/mod.rs
-msgid ""
 "Glint can't read it: it's a Windows Installer patch, which holds changes to "
 "a package rather than its files."
 msgstr "Glint 无法读取它：它是 Windows Installer 补丁，包含的是对安装包的更改，而不是其文件。"
@@ -545,10 +531,6 @@ msgstr "Glint 无法读取它：7-Zip 无法读取其中的内容。"
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: 7-Zip couldn't extract it."
 msgstr "Glint 无法读取它：7-Zip 无法解压它。"
-
-#: crates/glint-core/src/archive/mod.rs
-msgid "Glint can't read it: UnRAR couldn't open or read the file."
-msgstr "Glint 无法读取它：UnRAR 无法打开或读取该文件。"
 
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: its name leads outside the archive."
@@ -21052,6 +21034,23 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "it isn't a RAR archive UnRAR can read"
+#~ msgstr "它不是 UnRAR 可读取的 RAR 压缩包"
+
+#~ msgid "UnRAR error {code}"
+#~ msgstr "UnRAR 错误 {code}"
+
+#~ msgid "UnRAR stopped while reading it"
+#~ msgstr "UnRAR 在读取时停止"
+
+#~ msgid ""
+#~ "Glint can't read it: it's a symbolic link from an older RAR, whose target "
+#~ "UnRAR doesn't pass on."
+#~ msgstr "Glint 无法读取它：它是旧版 RAR 中的符号链接，UnRAR 不会传递其目标。"
+
+#~ msgid "Glint can't read it: UnRAR couldn't open or read the file."
+#~ msgstr "Glint 无法读取它：UnRAR 无法打开或读取该文件。"
 
 #~ msgid ""
 #~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "
