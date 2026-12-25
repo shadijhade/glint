@@ -11,7 +11,7 @@ use crate::theme::{self, Region, Tokens};
 use crate::{explorer, state};
 use glint_model::mosaic::Side;
 use glint_model::num::nearest_f32;
-use glint_model::style::{BarEdge, BarShape, HeadCover, HeadSize, SheetShape, StickOn, Style, TabsAt};
+use glint_model::style::{BarAt, BarShape, HeadCover, HeadSize, SheetShape, StickOn, Style, TabsAt};
 use gpui_kit::{linear_color_stop, linear_gradient};
 use std::cell::Cell;
 
@@ -85,14 +85,20 @@ impl SheetTop {
             let tab = explorer.pane_tab(pane)?;
             place.light(&tab.location, explorer.known_folders(), cx)
         };
-        Self::with(&settings.style, is_headed, tone, cx)
+        Self::with(&settings.style, settings.bar_at(), is_headed, tone, cx)
     }
 
-    /// What a window with the parts of `style` has there, with a head under it or without. `tone` is the color of the place
-    /// that is open, where it has one.
-    pub(crate) fn with(style: &Style, is_headed: bool, tone: impl FnOnce() -> Option<Hsla>, cx: &App) -> Self {
+    /// What a window with the parts of `style` has there, with the toolbar at `bar` and a head under it or without. `tone` is
+    /// the color of the place that is open, where it has one.
+    pub(crate) fn with(
+        style: &Style,
+        bar: Option<BarAt>,
+        is_headed: bool,
+        tone: impl FnOnce() -> Option<Hsla>,
+        cx: &App,
+    ) -> Self {
         if style.tabs == TabsAt::Title {
-            return Self::under_title(style, cx);
+            return Self::under_title(style, bar, cx);
         }
         let sheet = Self {
             region: Region::Sheet,
@@ -106,7 +112,7 @@ impl SheetTop {
             ..sheet
         };
         // The toolbar can be there, over everything else on the sheet.
-        if style.bar.edge == BarEdge::Top && style.sheet != SheetShape::Islands {
+        if bar == Some(BarAt::OverFiles) && style.sheet != SheetShape::Islands {
             return match style.bar.shape {
                 BarShape::Strip => Self {
                     region: Region::of_bar(style, cx),
@@ -138,27 +144,27 @@ impl SheetTop {
     }
 
     /// What the rows under the title bar have where the tabs are in it: the one with the address, and that with the toolbar.
-    fn under_title(style: &Style, cx: &App) -> Self {
-        let region = rows_region(style, cx);
+    fn under_title(style: &Style, bar: Option<BarAt>, cx: &App) -> Self {
+        let region = rows_region(style, bar, cx);
         region.within(|| Self {
             region,
-            fill: rows_fill(has_strip(style), cx).top(),
+            fill: rows_fill(has_strip(style, bar), cx).top(),
             line: theme::tokens(cx).stroke,
             wash: None,
         })
     }
 }
 
-/// Whether a toolbar that is a strip is in the rows under a title bar with tabs in it.
+/// Whether a toolbar that is a strip is in the rows under a title bar with tabs in it, where the toolbar is at `bar`.
 #[must_use]
-pub fn has_strip(style: &Style) -> bool {
-    style.bar_is_under_address() && style.bar.shape == BarShape::Strip
+pub fn has_strip(style: &Style, bar: Option<BarAt>) -> bool {
+    bar == Some(BarAt::Rows) && style.bar.shape == BarShape::Strip
 }
 
 /// The part of the window whose colors those rows have: the toolbar's, where that is a strip of them.
 #[must_use]
-pub fn rows_region(style: &Style, cx: &App) -> Region {
-    if has_strip(style) {
+pub fn rows_region(style: &Style, bar: Option<BarAt>, cx: &App) -> Region {
+    if has_strip(style, bar) {
         Region::of_bar(style, cx)
     } else {
         Region::Sheet

@@ -21,7 +21,7 @@ use crate::theme::{self, Outfit};
 use brush::{Brush, Stroke};
 pub use cover::figure_on_stage;
 use glint_model::store::{HiddenSettings, Settings};
-use glint_model::style::{Style, ThemeFile};
+use glint_model::style::{BarAt, Style, ThemeFile};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -134,6 +134,11 @@ impl Look {
 
     fn style(&self) -> &Style {
         self.outfit.style()
+    }
+
+    /// Where the toolbar is in it, or `None` while that is hidden.
+    fn bar_at(&self) -> Option<BarAt> {
+        (!self.hides.toolbar).then(|| self.style().bar_at())
     }
 }
 
@@ -294,7 +299,7 @@ fn within<R>(
 /// All that is in the window, in the order it is painted in.
 fn drawn(look: &Look, files: Files, round: Pixels, window: &mut Window, cx: &mut App) -> Vec<Stroke> {
     let mut brush = Brush::new(&look.outfit, window, cx);
-    let plan = window::Plan::of(look.style(), &brush, round);
+    let plan = window::Plan::of(look.style(), look.bar_at(), &brush, round);
     if let Some(format) = cover::Format::of(files) {
         cover::cover(&mut brush, round, look, format);
         return brush.strokes();

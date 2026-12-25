@@ -12,7 +12,7 @@ use crate::kit::prelude::*;
 use crate::state;
 use crate::theme::{self, Region, region};
 use crate::workspace::{TITLE_BAR_HEIGHT, Workspace};
-use glint_model::style::{SheetShape, TabsAt};
+use glint_model::style::{BarAt, SheetShape, TabsAt};
 
 /// The room over the tabs, which moves the window.
 const OVER_TABS: Pixels = px(10.);
@@ -45,7 +45,7 @@ impl Workspace {
     /// How high the rows under it are, without what is between them and the rest where they are a card.
     fn rows_high(cx: &App) -> Pixels {
         let address = space(8.5).to_pixels(theme::rem_size(cx)) + ROUND_ADDRESS;
-        if state::settings(cx).style.bar_is_under_address() {
+        if state::settings(cx).bar_at() == Some(BarAt::Rows) {
             address + FLAT_BAR_HEIGHT
         } else {
             address
@@ -106,14 +106,15 @@ impl Workspace {
         if !self.has_tabs_in_title(cx) {
             return None;
         }
-        let style = &state::settings(cx).style;
+        let settings = state::settings(cx);
+        let (style, at) = (&settings.style, settings.bar_at());
         let address = row_start()
             .flex_1()
             .min_h_0()
             .w_full()
             .px(space(2.))
             .child(self.address.clone());
-        let bar = style.bar_is_under_address().then(|| {
+        let bar = (at == Some(BarAt::Rows)).then(|| {
             region::on(Region::of_bar(style, cx), || {
                 div()
                     .id("bar-under-address")
@@ -126,7 +127,7 @@ impl Workspace {
             })
         });
         let (sheet, gap) = (self.sheet(cx), self.under_rows(cx));
-        let rows = region::on(pane_head::rows_region(style, cx), || {
+        let rows = region::on(pane_head::rows_region(style, at, cx), || {
             let rows = col()
                 .id("rows-under-title")
                 .test_support()
@@ -137,7 +138,7 @@ impl Workspace {
                 .children(bar);
             match self.tabs.read(cx).joined(cx) {
                 Some(tabs) => {
-                    let fill = rows_fill(pane_head::has_strip(style), cx);
+                    let fill = rows_fill(pane_head::has_strip(style, at), cx);
                     sheet.rows(rows, fill, tabs, cx).into_any_element()
                 }
                 None => rows.into_any_element(),

@@ -54,7 +54,7 @@ pub fn marked_at() -> Option<Bounds<Pixels>> {
     MARKED_AT.with(Cell::get)
 }
 
-fn marked(label: &str) -> bool {
+pub(super) fn marked(label: &str) -> bool {
     MARKED.with(|marked| marked.borrow().as_deref() == Some(label))
 }
 

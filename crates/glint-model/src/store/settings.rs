@@ -11,7 +11,7 @@ use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
 use crate::path_json;
 use crate::plugins::OfPlugin;
-use crate::style::{Head, HeadSize, Style, ThemeFile};
+use crate::style::{BarAt, Head, HeadSize, Style, ThemeFile};
 use crate::wallpaper::WallpaperSettings;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -514,6 +514,8 @@ pub struct HiddenSettings {
     pub head: bool,
     /// Whether the heads of the list's columns are, and the row over the grid that sorts it, off by default.
     pub column_heads: bool,
+    /// Whether the toolbar is, off by default.
+    pub toolbar: bool,
 }
 
 /// The sidebar's Pinned section.
@@ -815,6 +817,16 @@ impl Settings {
         Head { size, ..head }
     }
 
+    /// Where the toolbar is, or `None` while it is hidden.
+    #[must_use]
+    pub const fn bar_at(&self) -> Option<BarAt> {
+        if self.hides.toolbar {
+            None
+        } else {
+            Some(self.style.bar_at())
+        }
+    }
+
     /// How many of the settings that a file says nothing of while they are at their default aren't.
     fn chosen(&self) -> usize {
         let chosen = [
@@ -836,6 +848,7 @@ impl Settings {
             self.rail.opens_on_hover,
             self.hides.head,
             self.hides.column_heads,
+            self.hides.toolbar,
             self.pinned.tiles,
             is_chosen(&self.custom_commands),
             !self.transfers.fast,
@@ -935,6 +948,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "sidebarOpensOnHover", &self.rail.opens_on_hover)?;
         write_chosen(&mut out, "hideHead", &self.hides.head)?;
         write_chosen(&mut out, "hideColumnHeads", &self.hides.column_heads)?;
+        write_chosen(&mut out, "hideToolbar", &self.hides.toolbar)?;
         write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
@@ -1044,6 +1058,7 @@ lenient_deserialize!(Settings {
     "sidebarOpensOnHover" => rail.opens_on_hover,
     "hideHead" => hides.head,
     "hideColumnHeads" => hides.column_heads,
+    "hideToolbar" => hides.toolbar,
     "pinnedTiles" => pinned.tiles,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,

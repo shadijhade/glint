@@ -233,6 +233,62 @@ fn under_a_toolbar_over_all_of_the_window_the_words_at_the_foot_have_the_files_r
     assert!(under > files.top(), "{under:?} from the top, over {files:?}");
 }
 
+/// Issue #115: wherever a theme has its toolbar, nothing is left of a hidden one, and the files have its room.
+#[gpui_kit::test]
+fn a_hidden_toolbar_gives_its_room_to_the_files_in_every_shape(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx);
+    visual.simulate_resize(size(px(1280.), px(800.)));
+    let mut files_of = |style: &Style, hides: bool| {
+        visual.update(|_, cx| state::update(cx, |s| s.hides.toolbar = hides));
+        wear(&mut visual, style.clone());
+        let parts = parts_of(&mut visual);
+        assert_eq!(
+            parts.contains_key(&Part::Toolbar),
+            !hides,
+            "{:?} {:?}",
+            style.tabs,
+            style.bar
+        );
+        if hides {
+            // The words at the foot have the dock to themselves but for its margins, and it is as low as they are.
+            let dock = bounds_of(&mut visual, "dock").size;
+            let beside = workspace.read_with(&visual, |workspace, cx| workspace.status.read(cx).beside().get());
+            assert_eq!(dock.height, px(36.));
+            assert!(
+                px(beside * 2.) > dock.width - px(50.),
+                "{beside} at each end of {dock:?}"
+            );
+        }
+        parts[&Part::Files].size.height
+    };
+    let edges = [BarEdge::Top, BarEdge::Bottom];
+    for &tabs in TabsAt::ALL {
+        for (edge, &shape) in edges
+            .into_iter()
+            .flat_map(|edge| BarShape::ALL.iter().map(move |shape| (edge, shape)))
+        {
+            let mut style = Style {
+                tabs,
+                ..Style::default()
+            };
+            (style.bar.edge, style.bar.shape) = (edge, shape);
+            let (with, without) = (files_of(&style, false), files_of(&style, true));
+            assert!(without > with, "{tabs:?} {edge:?} {shape:?}: {without:?} for {with:?}");
+        }
+    }
+    // The basket's pill comes with something in it, and the dock is as high as it is with the toolbar.
+    assert!(!has_id(&mut visual, "basket"));
+    let explorer = visual.update(|_, cx| explorer::explorer(cx));
+    explorer.update(&mut visual, |e, cx| e.add_to_basket(vec!["C:\\Work\\a.txt".into()], cx));
+    testing::settle(&mut visual, "the pill", |visual| has_id(visual, "basket"));
+    let (pill, dock) = (bounds_of(&mut visual, "basket"), bounds_of(&mut visual, "dock"));
+    assert!(
+        dock.contains(&pill.center()) && dock.size.height == px(52.),
+        "{pill:?} in {dock:?}"
+    );
+}
+
 /// Windows' material is seen through what a theme leaves of the window's fill, and through nothing that is under it.
 #[gpui_kit::test]
 fn nothing_is_painted_under_the_windows_own_fill(cx: &mut TestAppContext) {

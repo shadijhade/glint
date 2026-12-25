@@ -10,7 +10,7 @@ use crate::t;
 use crate::theme::glass::Pane;
 use crate::theme::{self, Ground, Region, size};
 use glint_model::num::nearest_f32;
-use glint_model::style::{Bar, BarAlign, BarEdge, BarPart, BarShape, BarWords, SheetShape};
+use glint_model::style::{Bar, BarAlign, BarAt, BarEdge, BarPart, BarShape, BarWords, SheetShape};
 
 /// The room at either end of the toolbar, between two buttons, and between two groups of them.
 const PAD: f32 = 7.;
@@ -172,13 +172,17 @@ fn across(buttons: &[Shown]) -> f32 {
     wide
 }
 
-/// The toolbar, which says that `files` are shown so, and the words beside it or at the foot.
+/// The toolbar, which says that `files` are shown so, and the words beside it or at the foot. While it is hidden there are
+/// only the words.
 pub(super) fn toolbar(brush: &mut Brush<'_>, plan: &Plan, look: &Look, files: Files) {
     let (bar, dock) = (look.style().bar, plan.bar);
     let is_apart = theme::sheet(brush.cx) == SheetShape::Islands;
     // Between islands it is on the window itself.
     let around = if is_apart { Region::Window } else { Region::Sheet };
-    let under_address = look.style().bar_is_under_address();
+    let Some(at) = look.bar_at() else {
+        return around.within(|| foot(brush, (plan.sheet.x, plan.sheet.right), 0., plan.foot));
+    };
+    let under_address = at == BarAt::Rows;
     let own = Region::of_bar(look.style(), brush.cx);
     // At the foot of a wide window the words there keep their room beside it.
     let kept = if bar.edge == BarEdge::Top {

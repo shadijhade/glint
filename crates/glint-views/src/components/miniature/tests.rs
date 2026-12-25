@@ -155,13 +155,14 @@ fn the_parts_of_a_window_of_any_shape_stand_beside_each_other(cx: &mut TestAppCo
             let look = look(&style, false, cx);
             within(&look, small, &mut Pictures::default(), window, cx, |window, cx| {
                 let brush = Brush::new(&look.outfit, window, cx);
-                (window::Plan::of(&style, &brush, px(8.)), brush.all(), style)
+                let plan = |at| window::Plan::of(&style, at, &brush, px(8.));
+                (plan(Some(style.bar_at())), plan(None), brush.all(), style)
             })
         };
         let of = |wide: f32| shapes().into_iter().map(move |style| (style, wide));
         of(WIDE).chain(of(440.)).map(planned).collect::<Vec<_>>()
     });
-    for (plan, all, style) in plans {
+    for (plan, bare, all, style) in plans {
         let said = format!("{:?} {:?} {:?} {:?}", style.sidebar, style.sheet, style.tabs, style.bar);
         let rail = Area::at((plan.rail, plan.over), plan.rail_wide, all.high() - plan.over);
         assert!(holds(all, rail) && holds(all, plan.bar), "{said}");
@@ -175,6 +176,10 @@ fn the_parts_of_a_window_of_any_shape_stand_beside_each_other(cx: &mut TestAppCo
         let least = if all.wide() < 500. { 0.3 } else { 0.6 };
         assert!(plan.files.high() > all.high() * least, "{said}");
         assert!(plan.files.wide() > all.wide() * 0.6, "{said}");
+        // Without its toolbar they have more of it.
+        assert!(holds(all, bare.sheet) && holds(bare.sheet, bare.files), "{said}");
+        assert!(bare.files.high() > plan.files.high(), "{said}");
+        assert!(bare.foot > bare.files.bottom && bare.foot < all.bottom, "{said}");
     }
 }
 

@@ -1084,6 +1084,17 @@ impl<'de> Deserialize<'de> for BarParts {
     }
 }
 
+/// Where the toolbar is in the window, as its edge, its shape and the place of the tabs have it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarAt {
+    /// In the rows over all of the window, under the address.
+    Rows,
+    /// Over the files.
+    OverFiles,
+    /// Under them, at the window's foot.
+    UnderFiles,
+}
+
 /// The toolbar.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Bar {
@@ -1380,6 +1391,16 @@ impl Style {
             && matches!(self.bar.edge, BarEdge::Top)
             && !matches!(self.bar.shape, BarShape::Floating)
             && !self.sheet_is_glass()
+    }
+
+    /// Where the toolbar is in the window.
+    #[must_use]
+    pub const fn bar_at(&self) -> BarAt {
+        match self.bar.edge {
+            BarEdge::Top if self.bar_is_under_address() => BarAt::Rows,
+            BarEdge::Top => BarAt::OverFiles,
+            BarEdge::Bottom => BarAt::UnderFiles,
+        }
     }
 
     /// The colors in the `dark` or in the light beside Windows' accent, once that is known: without one of their own where it

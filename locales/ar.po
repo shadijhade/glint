@@ -7067,13 +7067,13 @@ msgid "The basket is empty"
 msgstr "السلة فارغة"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
+msgid "Add to the basket"
+msgstr "إضافة إلى السلة"
+
+#: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Commands"
 msgstr "الأوامر"
-
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Add to the basket"
-msgstr "إضافة إلى السلة"
 
 #. files that were copied in Outlook or in a Remote Desktop window. How many isn't known.
 #: crates/glint-views/src/components/command_bar/paste.rs
@@ -12774,6 +12774,19 @@ msgid ""
 msgstr ""
 "فوق القائمة، و«فرز حسب» فوق الشبكة. ويمكن الفرز أيضًا من القائمة المختصرة "
 "للمجلد ومن لوحة الأوامر"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the toolbar"
+msgstr "إخفاء شريط الأدوات"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Its commands are in the right-click menus and the command palette (Ctrl+K) "
+"too. The basket still shows once something is in it"
+msgstr ""
+"أوامره موجودة أيضًا في القوائم المختصرة وفي لوحة الأوامر (Ctrl+K). وتظل "
+"السلة تظهر حين يكون فيها شيء"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"

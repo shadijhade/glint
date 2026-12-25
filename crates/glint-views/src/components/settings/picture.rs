@@ -230,7 +230,7 @@ impl Picture<'_> {
         if self.style.tabs != TabsAt::Title {
             return None;
         }
-        let of_bar = has_strip(self.style) && self.dress.has(Region::Bar);
+        let of_bar = has_strip(self.style, Some(self.style.bar_at())) && self.dress.has(Region::Bar);
         let t = self.of(if of_bar { Region::Bar } else { Region::Sheet });
         let address = row_start().flex_none().w_full().h(self.px(ADDRESS)).px(self.px(4.));
         let rows = col()
@@ -256,7 +256,10 @@ impl Picture<'_> {
     /// What the rows under a title bar with tabs in it are filled with, and so the tab that is a part of them.
     fn fill_of_rows(&self) -> Background {
         let sheet = self.of(Region::Sheet);
-        match (has_strip(self.style), self.dress.has(Region::Bar)) {
+        match (
+            has_strip(self.style, Some(self.style.bar_at())),
+            self.dress.has(Region::Bar),
+        ) {
             (true, true) => self.of(Region::Bar).ground.paint(),
             (true, false) => sheet.popover.into(),
             (false, _) => sheet.background.into(),

@@ -610,8 +610,11 @@ impl SettingsView {
     /// Opens what search found: its page, the search put away, its row marked and scrolled into view.
     pub(crate) fn open_found(&mut self, found: &pages::Entry, window: &mut Window, cx: &mut Context<Self>) {
         self.show_page(found.page, window, cx);
-        // A row is drawn with its name in the interface's language.
-        widgets::mark(Some(crate::i18n::translate(found.label)));
+        // A row is drawn with its name in the interface's language. In the place of one that is about a hidden part of the
+        // window there is the switch that hides it.
+        let name = crate::i18n::translate(found.label);
+        let switch = appearance::hiding(&name, state::settings(cx).hides);
+        widgets::mark(Some(switch.unwrap_or(name)));
         self.marked_until = Some(Instant::now() + MARKED_FOR);
         self.reveal_mark = true;
         // A frame when the mark starts to go out (the page draws the rest of them), and one when it has gone.

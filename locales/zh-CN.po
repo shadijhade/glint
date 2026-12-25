@@ -6661,13 +6661,13 @@ msgid "The basket is empty"
 msgstr "收集篮为空"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
+msgid "Add to the basket"
+msgstr "加入收集篮"
+
+#: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Commands"
 msgstr "命令"
-
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Add to the basket"
-msgstr "加入收集篮"
 
 #. files that were copied in Outlook or in a Remote Desktop window. How many isn't known.
 #: crates/glint-views/src/components/command_bar/paste.rs
@@ -11510,6 +11510,17 @@ msgid ""
 "Over the list, and Sort by over the grid. The folder's right-click menu and "
 "the command palette sort it too"
 msgstr "列表上方的列标题，以及网格上方的“排序方式”。也可以用文件夹的右键菜单和命令面板排序"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the toolbar"
+msgstr "隐藏工具栏"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Its commands are in the right-click menus and the command palette (Ctrl+K) "
+"too. The basket still shows once something is in it"
+msgstr "其命令也在右键菜单和命令面板（Ctrl+K）中。收集篮中有内容时仍会显示"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"

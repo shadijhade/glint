@@ -2032,6 +2032,34 @@ fn pressing_the_pill_opens_a_drawer_with_a_named_row_for_each_item_and_escape_cl
     assert!(!rig.drawer_open(), "a second press closes it again");
 }
 
+/// Issue #115: a toolbar that Settings hides has nothing to press, but for the basket while something is in it.
+#[gpui_kit::test]
+fn a_hidden_toolbar_leaves_only_the_basket_that_holds_something(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    let usual = rig.buttons();
+    let hide = |rig: &mut Rig, hides: bool| {
+        rig.cx.update(|_, cx| state::update(cx, |s| s.hides.toolbar = hides));
+        rig.cx.run_until_parked();
+        rig.settle();
+    };
+    let island = |rig: &Rig| rig.bar.read_with(&rig.cx, |bar, _| bar.widths(16.).1);
+    hide(&mut rig, true);
+    assert_eq!(rig.buttons(), Vec::<String>::new());
+    assert_eq!(island(&rig), 0., "the words have the whole dock");
+    rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\notes.txt".into()], cx));
+    assert_eq!(rig.buttons(), ["Basket 1 · 120 B"]);
+    assert!(island(&rig) > 0., "the words keep off it");
+    rig.click("basket");
+    assert!(rig.drawer_open());
+    rig.press("escape");
+    rig.act(Explorer::empty_basket);
+    assert_eq!(rig.buttons(), Vec::<String>::new());
+    hide(&mut rig, false);
+    assert_eq!(rig.buttons(), usual);
+}
+
 #[gpui_kit::test]
 fn the_command_opens_and_closes_the_drawer_and_an_empty_basket_has_none(cx: &mut TestAppContext) {
     let _guard = testing::lock();

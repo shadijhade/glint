@@ -260,6 +260,7 @@ fn a_toolbar_that_does_not_float_is_under_the_address_where_the_tabs_are_in_the_
         ..Style::default()
     };
     assert!(style.tabs_are_joined() && !style.bar_is_under_address(), "at the foot");
+    assert_eq!(style.bar_at(), BarAt::UnderFiles);
     style.bar.edge = BarEdge::Top;
     let under = |style: &Style| -> Vec<BarShape> {
         let is_under = |shape: &BarShape| {
@@ -270,6 +271,9 @@ fn a_toolbar_that_does_not_float_is_under_the_address_where_the_tabs_are_in_the_
         BarShape::ALL.iter().copied().filter(is_under).collect()
     };
     assert_eq!(under(&style), [BarShape::Flat, BarShape::Strip]);
+    assert_eq!(style.bar_at(), BarAt::OverFiles, "it floats");
+    style.bar.shape = BarShape::Strip;
+    assert_eq!(style.bar_at(), BarAt::Rows);
     // In a window of glass nothing goes on into another part.
     style.glass.on = GlassOn::All;
     assert!(!style.tabs_are_joined());

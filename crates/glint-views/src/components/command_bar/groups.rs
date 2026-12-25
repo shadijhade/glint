@@ -422,7 +422,7 @@ impl CommandBar {
 
     /// The basket's pill, while it holds anything: "Basket 3", which opens what can be done with it. With nothing in
     /// the basket there is no pill, and nothing of the basket is drawn, timed or watched.
-    fn basket_button(&self, fold: Fold, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn basket_button(&self, fold: Fold, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.basket == 0 {
             return None;
         }

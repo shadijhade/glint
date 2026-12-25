@@ -4,11 +4,11 @@
 use super::widgets::{self, named, setting_row, stacked_row};
 use super::{SettingsView, picture};
 use crate::components::segments::{self, Segment};
-use crate::components::style::keep;
+use crate::components::style::{keep, knobs::Section};
 use crate::kit::prelude::*;
 use crate::theme;
 use crate::{state, t};
-use glint_model::store::{Accent, Backdrop, InterfaceSize, Settings, Theme};
+use glint_model::store::{Accent, Backdrop, HiddenSettings, InterfaceSize, Settings, Theme};
 
 impl SettingsView {
     /// The theme and its colors.
@@ -107,9 +107,34 @@ impl SettingsView {
                 |s, v| s.hides.column_heads = v,
                 t,
             ),
+            Self::flag(
+                "hide-toolbar",
+                t!("Hide the toolbar"),
+                Some(t!(
+                    "Its commands are in the right-click menus and the command palette (Ctrl+K) too. The basket still shows once something is in it"
+                )),
+                s.hides.toolbar,
+                |s, v| s.hides.toolbar = v,
+                t,
+            ),
         ];
         widgets::section("hidden-parts", t!("More room for the files"), None, rows, t)
     }
+}
+
+/// The switch that hides what the section `slot` is about, while it is on: there is nothing to choose about it then.
+pub(super) fn hidden_by(slot: &str, hides: HiddenSettings) -> Option<SharedString> {
+    match slot {
+        "folder-header" if hides.head => Some(t!("Hide the folder header")),
+        "toolbar" if hides.toolbar => Some(t!("Hide the toolbar")),
+        _ => None,
+    }
+}
+
+/// The same for the setting called `name`, which has no row while what it is about is hidden.
+pub(super) fn hiding(name: &str, hides: HiddenSettings) -> Option<SharedString> {
+    let has_it = |section: &&&Section| section.knobs.iter().any(|knob| knob.name() == name);
+    hidden_by(Section::ALL.iter().find(has_it)?.slot, hides)
 }
 
 /// The three themes, each a picture of Glint's window in it with its name under it.

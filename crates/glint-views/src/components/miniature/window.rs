@@ -14,7 +14,7 @@ use crate::{art, i18n, t};
 use glint_model::num::nearest_f32;
 use glint_model::paths::KnownId;
 use glint_model::style::{
-    Address, BarEdge, BarShape, Color, Lines, SheetShape, SidebarAt, StickOn, Sticker, Style, TabsAt,
+    Address, BarAt, BarShape, Color, Lines, SheetShape, SidebarAt, StickOn, Sticker, Style, TabsAt,
 };
 
 /// The title bar, the sidebar, and the room round a card, as Glint's own window has them.
@@ -24,7 +24,7 @@ const GAP: f32 = 8.;
 /// What the toolbar is in, and how high it is where it goes from side to side, or is flat and over the files.
 const DOCK: f32 = 52.;
 const FLAT: f32 = 44.;
-/// The foot of the window while the toolbar is over the files, and only words are in it.
+/// The foot of the window while only words are in it, as the toolbar is over the files or hidden.
 const FOOT: f32 = 36.;
 /// How much room Windows' three buttons take at the end of the title bar.
 const BUTTONS: f32 = 101.;
@@ -65,7 +65,7 @@ struct Top {
 }
 
 impl Top {
-    fn of(style: &Style, wide: f32) -> Self {
+    fn of(style: &Style, bar: Option<BarAt>, wide: f32) -> Self {
         if style.tabs != TabsAt::Title {
             return Self {
                 title: TITLE,
@@ -77,7 +77,7 @@ impl Top {
         let is_card = matches!(style.sheet, SheetShape::Card | SheetShape::Islands) && style.tabs_are_joined();
         let gap = if is_card { GAP } else { 0. };
         let title = row_of(TABS) + OVER_TABS;
-        let high = ADDRESS + if style.bar_is_under_address() { FLAT } else { 0. };
+        let high = ADDRESS + if bar == Some(BarAt::Rows) { FLAT } else { 0. };
         Self {
             title,
             rows: Some(Area::new(gap, title, wide - gap, title + high)),
@@ -111,12 +111,13 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    pub(super) fn of(style: &Style, brush: &Brush<'_>, outer: Pixels) -> Self {
+    /// Where they are in a window of this `style`, with the toolbar at `at` or without one.
+    pub(super) fn of(style: &Style, at: Option<BarAt>, brush: &Brush<'_>, outer: Pixels) -> Self {
         let (wide, high) = (brush.wide, brush.high);
-        let (shape, edge) = (style.bar.shape, style.bar.edge);
+        let shape = style.bar.shape;
         let (rail_wide, rail_first) = (rail_of(wide), style.sidebar == SidebarAt::Start);
         let apart = style.sheet == SheetShape::Islands;
-        let top = edge == BarEdge::Top;
+        let is_under = at == Some(BarAt::UnderFiles);
         let (near, far) = match style.sheet {
             SheetShape::Islands => (GAP / 2., GAP),
             SheetShape::Card => (0., GAP),
@@ -130,14 +131,13 @@ impl Plan {
         let air = if apart && shape == BarShape::Strip { GAP } else { 0. };
         let tall = match shape {
             BarShape::Strip => FLAT,
-            BarShape::Flat if top => FLAT,
+            BarShape::Flat if !is_under => FLAT,
             BarShape::Flat | BarShape::Floating => DOCK,
         };
-        let in_rows = style.bar_is_under_address();
-        let over = if top && !in_rows { tall + air } else { 0. };
-        let under = if top { FOOT } else { tall + air * 2. };
+        let over = if at == Some(BarAt::OverFiles) { tall + air } else { 0. };
+        let under = if is_under { tall + air * 2. } else { FOOT };
         let tabs = style.tabs_at();
-        let head = Top::of(style, wide);
+        let head = Top::of(style, at, wide);
         let row = match tabs {
             TabsAt::Sidebar | TabsAt::Title => 0.,
             TabsAt::Top => row_of(TABS) + 4.,
@@ -149,14 +149,14 @@ impl Plan {
         let of_island = |more: f32| if apart { more } else { 0. };
         let on_sheet = |more: f32| if apart { 0. } else { more };
         let sheet = Area::new(x, head.end + row + of_island(over), right, foot - of_island(under));
-        let bar_at = if top {
-            head.end + if bar_first { 0. } else { row }
-        } else {
+        let bar_y = if is_under {
             foot - under + air
+        } else {
+            head.end + if bar_first { 0. } else { row }
         };
-        let bar = match head.rows.filter(|_| in_rows) {
+        let bar = match head.rows.filter(|_| at == Some(BarAt::Rows)) {
             Some(rows) => Area::new(rows.x, rows.bottom - tall, rows.right, rows.bottom),
-            None => Area::at((x, bar_at), right - x, tall),
+            None => Area::at((x, bar_y), right - x, tall),
         };
         Self {
             rail: if rail_first { 0. } else { wide - rail_wide },
@@ -179,7 +179,7 @@ impl Plan {
             has_joined_tabs: style.tabs_are_joined(),
             bar,
             files: Area::new(x, sheet.y + on_sheet(over), right, sheet.bottom - on_sheet(under)),
-            foot: if top { foot - FOOT / 2. } else { bar_at + tall / 2. },
+            foot: if is_under { bar_y + tall / 2. } else { foot - FOOT / 2. },
         }
     }
 
@@ -385,8 +385,8 @@ pub(super) fn title_bar(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
 /// address.
 pub(super) fn rows(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     let Some(rows) = plan.rows else { return };
-    let style = look.style();
-    rows_region(style, brush.cx).within(|| {
+    let (style, bar) = (look.style(), look.bar_at());
+    rows_region(style, bar, brush.cx).within(|| {
         if plan.has_rows() {
             let round = round_rows(brush);
             if is_on_cards(brush) {
@@ -394,7 +394,7 @@ pub(super) fn rows(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
                 let shadow = round_card(round, tabs, brush.cx);
                 brush.put(rows, shadow);
             }
-            let fill = rows_fill(has_strip(style), brush.cx);
+            let fill = rows_fill(has_strip(style, bar), brush.cx);
             brush.fill(rows, round, fill.paint());
         }
         ways_and_address(brush, (rows.x + 24., rows.right - 8.), rows.y + ADDRESS / 2., look);
@@ -639,7 +639,7 @@ pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
             }
         };
         let round = Corners::all(round_rows(brush));
-        rows_region(look.style(), brush.cx).within(|| {
+        rows_region(look.style(), look.bar_at(), brush.cx).within(|| {
             let tab = tab.map(|tab| standing(brush, tab, look));
             outlined(brush, rows, widths, round, tab);
         });
@@ -671,7 +671,7 @@ fn open_tab(plan: &Plan) -> Option<Area> {
 
 /// The open tab at `tab`, for the line of what is under it and for its feet on that.
 fn standing(brush: &Brush<'_>, tab: Area, look: &Look) -> JoinedTabs {
-    let head = SheetTop::with(look.style(), !look.hides.head, || None, brush.cx);
+    let head = SheetTop::with(look.style(), look.bar_at(), !look.hides.head, || None, brush.cx);
     let look = TabLook {
         line: brush.thin(head.line),
         ..head.as_tab()
@@ -792,7 +792,7 @@ fn joined_tab(brush: &mut Brush<'_>, tab: Area, look: &Look) {
         top_right: round,
         ..Corners::default()
     };
-    let head = SheetTop::with(look.style(), !look.hides.head, || None, brush.cx);
+    let head = SheetTop::with(look.style(), look.bar_at(), !look.hides.head, || None, brush.cx);
     // On the window itself it is a part of that.
     if theme::sheet(brush.cx) != SheetShape::Open || head.region != Region::Sheet {
         brush.fill(tab, top, head.fill);

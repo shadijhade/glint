@@ -553,6 +553,11 @@ pub const SEARCH: &[Entry] = &[
         glint_model::english!("Hide the column headers"),
         "header row heads titles columns sort by order bar list grid remove off space room",
     ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Hide the toolbar"),
+        "command bar buttons bottom island dock remove off space room",
+    ),
     entry(Page::Layout, glint_model::english!("Corners"), "rounded square radius"),
     entry(
         Page::Layout,

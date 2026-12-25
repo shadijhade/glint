@@ -19,12 +19,12 @@ use crate::workspace::{
     Workspace,
 };
 use glint_model::mosaic::{Mosaic, Rect, Room, Side};
-use glint_model::style::{BarAlign, BarEdge, BarShape, SheetShape, SidebarAt, StickOn, TabsAt};
+use glint_model::style::{BarAlign, BarAt, BarShape, SheetShape, SidebarAt, StickOn, TabsAt};
 
 /// The copy queue's panel stands 40 px above the foot of what holds it: the window, over the dock. In a window that
 /// answers a dialog the files hold it, in room that reaches this far below them, so that it ends 8 px above the strip.
 const QUEUE_OVER_DOCK: Rems = Rems(2.);
-/// The dock's height while the commands are over the files, and only the status bar's words are in it.
+/// The dock's height while the commands are over the files or hidden, and only the status bar's words are in it.
 const WORDS_HEIGHT: Pixels = px(36.);
 /// The height of the commands over the files where they are a part of the window and no island.
 pub(super) const FLAT_BAR_HEIGHT: Pixels = px(44.);
@@ -155,8 +155,7 @@ impl Workspace {
         const WHOLE: f32 = 1000.;
         let sheet = self.sheet(cx);
         let islands = sheet.shape == SheetShape::Islands;
-        let style = &state::settings(cx).style;
-        let barred = style.bar.edge == BarEdge::Top && !style.bar_is_under_address() && self.dialog.is_none();
+        let barred = state::settings(cx).bar_at() == Some(BarAt::OverFiles) && self.dialog.is_none();
         if barred && !islands {
             return Corners::default();
         }
@@ -425,8 +424,8 @@ impl Workspace {
 
     /// The commands over the files, when Settings puts them there.
     fn bar_over_files(&self, sheet: Sheet, cx: &App) -> Option<AnyElement> {
-        let style = &state::settings(cx).style;
-        let over = style.bar.edge == BarEdge::Top && !style.bar_is_under_address();
+        let settings = state::settings(cx);
+        let (style, over) = (&settings.style, settings.bar_at() == Some(BarAt::OverFiles));
         (over && self.dialog.is_none()).then(|| {
             region::on(Region::of_bar(style, cx), || {
                 let over = div()
@@ -837,28 +836,29 @@ impl Workspace {
     /// the dock), so pressing them never moves the window.
     ///
     /// With the island at one end of the dock the words are beside it, and with it over the files they have the dock
-    /// to themselves, which is then as low as they are. Where the toolbar is a strip, the dock is that strip.
+    /// to themselves, which is then as low as they are. So they do while the toolbar is hidden, until something is in the
+    /// basket: its pill is what is left of the toolbar. Where that is a strip, the dock is the strip.
     fn dock(&self, sheet: Sheet, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let rem = f32::from(theme::rem_size(cx));
         let (bar_width, island) = self.command_bar.read(cx).widths(rem);
-        let style = &state::settings(cx).style;
+        let settings = state::settings(cx);
+        let (bar, at) = (settings.style.bar, settings.bar_at());
         // The toolbar under the address is as wide as the window, and the dock as the files are.
-        let dock_width = if style.bar_is_under_address() {
+        let dock_width = if at == Some(BarAt::Rows) {
             self.room_of_files(window)
         } else {
             bar_width
         };
-        let bar = style.bar;
-        let docked = bar.edge == BarEdge::Bottom;
+        let docked = matches!(at, Some(BarAt::UnderFiles) | None);
         // What of the dock the words don't have.
-        let taken = if !docked {
+        let taken = if !docked || island <= 0. {
             0.
         } else if bar.align == BarAlign::Center {
             island
         } else {
             island + f32::from(ISLAND_EDGE)
         };
-        let beside = if dock_width > 0. && island > 0. {
+        let beside = if dock_width > 0. && (island > 0. || at.is_none()) {
             ((dock_width - taken) / 2. - rem * 1.5).max(1.)
         } else {
             0.
@@ -872,14 +872,16 @@ impl Workspace {
             BarAlign::Start | BarAlign::End if at_left => words.left(px(taken)),
             BarAlign::Start | BarAlign::End => words.right(px(taken)),
         };
-        let strip = docked && bar.shape == BarShape::Strip;
-        let bars = Region::of_bar(style, cx);
+        let strip = at == Some(BarAt::UnderFiles) && bar.shape == BarShape::Strip;
+        let bars = Region::of_bar(&settings.style, cx);
         // On the sheet, on the window between its cards, or on the strip.
         let on = match sheet.shape {
             _ if strip => bars,
             SheetShape::Islands => Region::Window,
             SheetShape::Joined | SheetShape::Card | SheetShape::Open => Region::Sheet,
         };
+        // The pill that is left of a hidden toolbar is on what the words are on.
+        let bars = if at.is_none() { on } else { bars };
         region::on(on, || {
             let dock = div()
                 .id("dock")
@@ -894,10 +896,12 @@ impl Workspace {
                     let bar = region::on(bars, || self.command_bar.clone());
                     dock.child(div().absolute().inset_0().child(bar))
                 });
-            match docked {
-                _ if strip => sheet.strip(dock.h(FLAT_BAR_HEIGHT), false, cx),
-                true => dock.h(DOCK_HEIGHT),
-                false => dock.h(WORDS_HEIGHT),
+            match at {
+                Some(BarAt::UnderFiles) if strip => sheet.strip(dock.h(FLAT_BAR_HEIGHT), false, cx),
+                Some(BarAt::UnderFiles) => dock.h(DOCK_HEIGHT),
+                // The words beside the pill can take two lines.
+                None if island > 0. => dock.h(DOCK_HEIGHT),
+                Some(BarAt::Rows | BarAt::OverFiles) | None => dock.h(WORDS_HEIGHT),
             }
         })
         .into_any_element()

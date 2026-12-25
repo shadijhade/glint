@@ -3,6 +3,7 @@
 //! History. Each control reads `state::settings` and writes through `state::update`.
 
 use super::SettingsView;
+use super::appearance::hidden_by;
 use super::integration::needs_installing;
 use super::labels;
 use super::shortcut;
@@ -238,8 +239,7 @@ impl SettingsView {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        // What is hidden has nothing to choose about it.
-        if slot == "folder-header" && state::settings(cx).hides.head {
+        if hidden_by(slot, state::settings(cx).hides).is_some() {
             return None;
         }
         if let Some(section) = Section::called(slot) {

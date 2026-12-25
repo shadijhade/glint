@@ -5,7 +5,8 @@
 //! Buttons act through the workspace's actions, through explorer methods, or, for what the window owns, through a
 //! [`CommandBarEvent`]. As its place narrows buttons move into menus, and then words go (see [`Fold`]).
 //! Make one per window, subscribe to its events, place it over the dock, and tell it the room each side keeps with
-//! [`CommandBar::set_side_room`]. docs/architecture/ui.md says how the widths are measured.
+//! [`CommandBar::set_side_room`]. docs/architecture/ui.md says how the widths are measured. While Settings hides the
+//! toolbar, only the basket's pill is there, once something is in the basket.
 
 mod facts;
 mod groups;
@@ -304,12 +305,10 @@ impl CommandBar {
     #[must_use]
     pub fn widths(&self, rem: f32) -> (f32, f32) {
         let m = &self.measured;
-        // The group at its start can have nothing in it: its buttons can all be left out.
-        let island = if m.right.get() > 0. {
-            m.left.get() + m.right.get() + rem * ISLAND_PAD
-        } else {
-            0.
-        };
+        // Either group can have nothing in it: the buttons at its start can all be left out, and of a hidden toolbar
+        // there is the basket's pill at most.
+        let groups = m.left.get() + m.right.get();
+        let island = if groups > 0. { groups + rem * ISLAND_PAD } else { 0. };
         (m.bar.get(), island)
     }
 
@@ -324,7 +323,12 @@ impl CommandBar {
     /// Makes the facts again.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         self.dirty = false;
-        self.style = state::settings(cx).style.bar;
+        let settings = state::settings(cx);
+        self.style = settings.style.bar;
+        if settings.hides.toolbar {
+            // What there is of it is at the foot of the window, whatever its edge is.
+            self.style.edge = BarEdge::Bottom;
+        }
         let facts = {
             let explorer = self.explorer.read(cx);
             Facts::read(explorer, cover(explorer.active_tab_id(), cx), state::settings(cx))
@@ -985,6 +989,67 @@ impl CommandBar {
             BarShape::Flat | BarShape::Strip => island,
         }
     }
+
+    /// `island`, taking the files that are dragged onto it into the basket (the drag's words say so): nothing moves or copies.
+    fn takes_files<E: InteractiveElement>(island: E, cx: &mut Context<Self>) -> E {
+        island
+            .on_drag_move(cx.listener(|_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
+                if crate::drops::are_over(event, cx) {
+                    crate::drops::answer(
+                        cx,
+                        Answer::Accept(Under {
+                            copy: t!("Add to the basket").to_string(),
+                            moves: t!("Add to the basket").to_string(),
+                            ..Under::default()
+                        }),
+                    );
+                }
+            }))
+            .on_drop(cx.listener(|this, drop: &ExternalPaths, _, cx| {
+                // The basket holds its items as text.
+                let paths = drop.paths().iter().map(into_text).collect();
+                this.explorer.update(cx, |e, cx| e.add_to_basket(paths, cx));
+            }))
+    }
+
+    /// The dock, whose whole width is measured, with `island` in its middle or at one of its ends. Nothing here takes the
+    /// mouse but the island: the status bar under the rest stays live.
+    fn in_dock(&self, island: impl IntoElement, cx: &Context<Self>) -> Div {
+        row_start()
+            .relative()
+            .size_full()
+            .px(ISLAND_EDGE)
+            .map(|dock| match self.style.align {
+                BarAlign::Start if i18n::is_rtl() => dock.justify_end(),
+                BarAlign::Start => dock.justify_start(),
+                BarAlign::Center => dock.justify_center(),
+                BarAlign::End => dock.pack_end(),
+            })
+            .child(island)
+            .child(width_probe(&self.measured, Width::Bar, cx.entity_id()))
+    }
+
+    /// What there is of a hidden toolbar: the basket's pill, once something is in the basket, and what opens from it. The
+    /// keyboard can be here without it, for what is run from here ([`Self::dispatch`]).
+    fn hidden(&self, t: &Tokens, window: &Window, cx: &mut Context<Self>) -> Div {
+        self.measured.right.set(0.);
+        let rest = div()
+            .id("basket-alone")
+            .key_context("CommandBar")
+            .track_focus(&self.focus)
+            .relative()
+            .flex_none()
+            .child(width_probe(&self.measured, Width::Left, cx.entity_id()));
+        let rest = match self.basket_button(Fold::Open, t, cx) {
+            Some(pill) => Self::takes_files(rest, cx)
+                .occlude()
+                .child(pill)
+                .children(self.menu_popup())
+                .children(self.drawer_popup(window, cx)),
+            None => rest,
+        };
+        self.in_dock(rest, cx)
+    }
 }
 
 impl Render for CommandBar {
@@ -994,6 +1059,9 @@ impl Render for CommandBar {
             self.refresh(cx);
         }
         let t = theme::tokens(cx).clone();
+        if state::settings(cx).hides.toolbar {
+            return self.hidden(&t, window, cx);
+        }
         let rem = f32::from(window.rem_size());
         // What the island may take of the dock: all but the room the status bar's words keep at each side.
         let dock = self.measured.bar.get();
@@ -1073,40 +1141,8 @@ impl Render for CommandBar {
             .child(probe(Part::Toolbar))
             .child(self.grip(&t, cx))
             .children(menu)
-            .children(drawer)
-            // Files dragged onto the dock go into the basket (the drag's words say so); nothing moves or copies.
-            .on_drag_move(cx.listener(|_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                if crate::drops::are_over(event, cx) {
-                    crate::drops::answer(
-                        cx,
-                        Answer::Accept(Under {
-                            copy: t!("Add to the basket").to_string(),
-                            moves: t!("Add to the basket").to_string(),
-                            ..Under::default()
-                        }),
-                    );
-                }
-            }))
-            .on_drop(cx.listener(|this, drop: &ExternalPaths, _, cx| {
-                // The basket holds its items as text.
-                let paths = drop.paths().iter().map(into_text).collect();
-                this.explorer.update(cx, |e, cx| e.add_to_basket(paths, cx));
-            }));
-        let island = Self::with_place_menu(island, cx);
-        // The dock's whole width is measured, and the island sits in its middle or at one of its ends. Nothing here
-        // takes the mouse but the island: the status bar under the rest stays live.
-        row_start()
-            .relative()
-            .size_full()
-            .px(ISLAND_EDGE)
-            .map(|dock| match self.style.align {
-                BarAlign::Start if i18n::is_rtl() => dock.justify_end(),
-                BarAlign::Start => dock.justify_start(),
-                BarAlign::Center => dock.justify_center(),
-                BarAlign::End => dock.pack_end(),
-            })
-            .child(island)
-            .child(self.grip_probe(cx))
-            .child(width_probe(&self.measured, Width::Bar, id))
+            .children(drawer);
+        let island = Self::takes_files(Self::with_place_menu(island, cx), cx);
+        self.in_dock(island, cx).child(self.grip_probe(cx))
     }
 }

@@ -6854,13 +6854,13 @@ msgid "The basket is empty"
 msgstr "סל האיסוף ריק"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
+msgid "Add to the basket"
+msgstr "הוסף לסל האיסוף"
+
+#: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Commands"
 msgstr "פקודות"
-
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Add to the basket"
-msgstr "הוסף לסל האיסוף"
 
 #. files that were copied in Outlook or in a Remote Desktop window. How many isn't known.
 #: crates/glint-views/src/components/command_bar/paste.rs
@@ -12011,6 +12011,19 @@ msgid ""
 msgstr ""
 "מעל הרשימה, ו„מיין לפי” מעל הרשת. אפשר למיין גם מתפריט הלחיצה הימנית של "
 "התיקייה ומלוח הפקודות"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the toolbar"
+msgstr "הסתר את סרגל הכלים"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Its commands are in the right-click menus and the command palette (Ctrl+K) "
+"too. The basket still shows once something is in it"
+msgstr ""
+"הפקודות שלו נמצאות גם בתפריטי הלחיצה הימנית ובלוח הפקודות (Ctrl+K). סל "
+"האיסוף עדיין מופיע כשיש בו משהו"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"

@@ -6975,13 +6975,13 @@ msgid "The basket is empty"
 msgstr "La cesta está vacía"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
+msgid "Add to the basket"
+msgstr "Agregar a la cesta"
+
+#: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Commands"
 msgstr "Comandos"
-
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Add to the basket"
-msgstr "Agregar a la cesta"
 
 #. files that were copied in Outlook or in a Remote Desktop window. How many isn't known.
 #: crates/glint-views/src/components/command_bar/paste.rs
@@ -11996,6 +11996,19 @@ msgid ""
 msgstr ""
 "Sobre la lista, y «Ordenar por» sobre la cuadrícula. El menú contextual de "
 "la carpeta y la paleta de comandos también la ordenan"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the toolbar"
+msgstr "Ocultar la barra de herramientas"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"Its commands are in the right-click menus and the command palette (Ctrl+K) "
+"too. The basket still shows once something is in it"
+msgstr ""
+"Sus comandos también están en los menús contextuales y en la paleta de "
+"comandos (Ctrl+K). La cesta sigue apareciendo cuando hay algo en ella"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"

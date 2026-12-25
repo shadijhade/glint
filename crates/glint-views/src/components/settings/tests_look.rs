@@ -1,7 +1,7 @@
 //! Tests of the pages a look is made on: Themes, the colors and the light of Appearance, and Layout.
 
-use super::Page;
 use super::tests::{Fake, click, go_to, has, label_of, open_settings, settings};
+use super::{Page, pages, widgets};
 use crate::kit::prelude::*;
 use crate::state;
 use crate::testing;
@@ -71,19 +71,39 @@ fn parts_of_the_window_can_be_hidden_and_a_theme_leaves_them_so(cx: &mut TestApp
     let _guard = testing::lock();
     let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
     go_to(&mut visual, "hidden-parts");
-    assert!(has(&mut visual, "Header size"));
-    click(&mut visual, "settings-switch-hide-head");
-    click(&mut visual, "settings-switch-hide-column-heads");
+    let about_them = |visual: &mut VisualTestContext| ["Header size", "Toolbar position"].map(|name| has(visual, name));
+    assert_eq!(about_them(&mut visual), [true; 2]);
+    for switch in ["hide-head", "hide-column-heads", "hide-toolbar"] {
+        click(&mut visual, &format!("settings-switch-{switch}"));
+    }
     let kept = settings(&mut visual);
-    assert!(kept.hides.head && kept.hides.column_heads);
+    assert!(kept.hides.head && kept.hides.column_heads && kept.hides.toolbar);
     assert_eq!(kept.style, Style::default(), "it is no part of the look");
-    assert!(!has(&mut visual, "Header size"));
+    assert_eq!(about_them(&mut visual), [false; 2]);
     visual.update(|_, cx| {
         state::update(cx, |s| ThemeFile::of(&Settings::default(), "Plain").put_on(s));
     });
     assert_eq!(settings(&mut visual).hides, kept.hides);
     click(&mut visual, "settings-switch-hide-head");
-    assert!(has(&mut visual, "Header size"));
+    assert_eq!(about_them(&mut visual), [true, false]);
+}
+
+/// Search still finds what there is to choose about a hidden part, which has no row then.
+#[gpui_kit::test]
+fn search_marks_the_switch_that_hides_what_it_found(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view) = open_settings(cx, &Arc::new(Fake::new()), None);
+    let position = pages::SEARCH.iter().find(|found| found.label == "Toolbar position");
+    let position = position.expect("it can be found");
+    for (hides, marked) in [(false, "Toolbar position"), (true, "Hide the toolbar")] {
+        visual.update(|window, cx| {
+            state::update(cx, |s| s.hides.toolbar = hides);
+            view.update(cx, |view, cx| view.open_found(position, window, cx));
+        });
+        visual.run_until_parked();
+        assert!(has(&mut visual, marked));
+        assert!(widgets::marked(marked) && widgets::marked_at().is_some(), "{marked}");
+    }
 }
 
 #[gpui_kit::test]

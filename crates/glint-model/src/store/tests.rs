@@ -4,7 +4,7 @@ use crate::entries::SortKey;
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::paths::KnownId;
-use crate::style::HeadSize;
+use crate::style::{BarAt, HeadSize};
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
@@ -312,14 +312,18 @@ fn what_is_hidden_of_the_window_is_kept_once_it_was_chosen_and_no_theme_changes_
     let mut state = AppState::default();
     assert!(!persisted_json(&state).unwrap().contains("hide"));
     assert_eq!(state.settings.head().size, HeadSize::Regular);
+    assert_eq!(state.settings.bar_at(), Some(BarAt::UnderFiles));
     state.settings.hides = HiddenSettings {
         head: true,
         column_heads: true,
+        toolbar: true,
     };
     state.settings.style.head.size = HeadSize::Poster;
     assert_eq!(state.settings.head().size, HeadSize::Hidden);
+    assert_eq!(state.settings.bar_at(), None);
     let json = persisted_json(&state).unwrap();
-    assert!(json.contains(r#""hideHead":true,"hideColumnHeads":true,"#), "{json}");
+    let kept = r#""hideHead":true,"hideColumnHeads":true,"hideToolbar":true,"#;
+    assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 
