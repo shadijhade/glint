@@ -213,8 +213,8 @@ impl Explorer {
     }
 
     /// Paste with the copy queue: what's on the clipboard copied (or, cut, moved) into `dest` in turn, with Pause
-    /// and Resume, and checked after copying (Settings → Copying and deleting). A copy beside its original is pasted as
-    /// ever (`any_in_place`).
+    /// and Resume, and checked after copying (Settings → Copying and deleting). What is in `dest` already is pasted as ever
+    /// (`any_in_place`).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
@@ -238,7 +238,7 @@ impl Explorer {
                 ClipboardMode::Cut => JobKind::Move,
                 ClipboardMode::Copy => JobKind::Copy,
             };
-            if kind == JobKind::Copy && any_in_place(&files.paths, &dest) {
+            if any_in_place(&files.paths, &dest) {
                 return paste_files(&this, cx, files, dest, tab).await;
             }
             match queue_take(&this, cx, kind, files.paths, dest).await {

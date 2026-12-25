@@ -1633,6 +1633,12 @@ msgstr "Prüfung fehlgeschlagen: {error}"
 msgid "“{path}” isn't a folder"
 msgstr "„{path}“ ist kein Ordner"
 
+#: crates/glint-core/src/queue.rs crates/glint-core/src/shell/error.rs
+#: crates/glint-explorer/src/explorer/errors.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "“{name}” is there already."
+msgstr "„{name}“ ist bereits vorhanden."
+
 #: crates/glint-core/src/queue.rs
 msgid ""
 "This account may not change “{path}” (Windows' own copy asks for the rights "
@@ -1932,12 +1938,6 @@ msgstr "{name} konnte nicht kopiert werden: {error}"
 #: crates/glint-core/src/shell/error.rs crates/glint-views/src/notices.rs
 msgid "Too big for the Recycle Bin"
 msgstr "Zu groß für den Papierkorb"
-
-#: crates/glint-core/src/shell/error.rs
-#: crates/glint-explorer/src/explorer/errors.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "“{name}” is there already."
-msgstr "„{name}“ ist bereits vorhanden."
 
 #: crates/glint-core/src/sizes.rs
 msgid "Glint can't find its own program to measure with: {error}"
@@ -13653,11 +13653,6 @@ msgstr "Durch die Dateien sehen"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "See the desktop"
-msgstr "Den Desktop sehen"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Szene"
 
@@ -15633,6 +15628,10 @@ msgstr "Bei „Keine“ ist das Fenster einfarbig"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Wie viel von dem, was dahinter liegt, unter den Dateien zu sehen ist"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Den Desktop sehen"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of its color shows through the window's own"

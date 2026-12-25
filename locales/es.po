@@ -1626,6 +1626,12 @@ msgstr "No se pudo comprobar: {error}"
 msgid "“{path}” isn't a folder"
 msgstr "“{path}” no es una carpeta"
 
+#: crates/glint-core/src/queue.rs crates/glint-core/src/shell/error.rs
+#: crates/glint-explorer/src/explorer/errors.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "“{name}” is there already."
+msgstr "“{name}” ya está ahí."
+
 #: crates/glint-core/src/queue.rs
 msgid ""
 "This account may not change “{path}” (Windows' own copy asks for the rights "
@@ -1917,12 +1923,6 @@ msgstr "No se pudo copiar {name}: {error}"
 #: crates/glint-core/src/shell/error.rs crates/glint-views/src/notices.rs
 msgid "Too big for the Recycle Bin"
 msgstr "Demasiado grande para la papelera de reciclaje"
-
-#: crates/glint-core/src/shell/error.rs
-#: crates/glint-explorer/src/explorer/errors.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "“{name}” is there already."
-msgstr "“{name}” ya está ahí."
 
 #: crates/glint-core/src/sizes.rs
 msgid "Glint can't find its own program to measure with: {error}"
@@ -13596,11 +13596,6 @@ msgstr "Transparencia de los archivos"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "See the desktop"
-msgstr "Ver el escritorio"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Escena"
 
@@ -15565,6 +15560,10 @@ msgstr "Sin intensidad, la ventana es de un solo color uniforme"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Cuánto de lo que hay detrás se ve bajo los archivos"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Ver el escritorio"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of its color shows through the window's own"

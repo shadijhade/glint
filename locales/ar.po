@@ -1693,6 +1693,12 @@ msgstr "تعذر التحقق منه: {error}"
 msgid "“{path}” isn't a folder"
 msgstr "«{path}» ليس مجلدًا"
 
+#: crates/glint-core/src/queue.rs crates/glint-core/src/shell/error.rs
+#: crates/glint-explorer/src/explorer/errors.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "“{name}” is there already."
+msgstr "«{name}» موجود بالفعل."
+
 #: crates/glint-core/src/queue.rs
 msgid ""
 "This account may not change “{path}” (Windows' own copy asks for the rights "
@@ -1974,12 +1980,6 @@ msgstr "تعذر نسخ {name}: {error}"
 #: crates/glint-core/src/shell/error.rs crates/glint-views/src/notices.rs
 msgid "Too big for the Recycle Bin"
 msgstr "أكبر من أن تتسع له سلة المحذوفات"
-
-#: crates/glint-core/src/shell/error.rs
-#: crates/glint-explorer/src/explorer/errors.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "“{name}” is there already."
-msgstr "«{name}» موجود بالفعل."
 
 #: crates/glint-core/src/sizes.rs
 msgid "Glint can't find its own program to measure with: {error}"
@@ -14384,11 +14384,6 @@ msgstr "شفافية الملفات"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "See the desktop"
-msgstr "إظهار سطح المكتب"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "المشهد"
 
@@ -16634,6 +16629,10 @@ msgstr "عند الصفر تكون النافذة بلون واحد موحد"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "مقدار ما يظهر من الخلفية تحت الملفات"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "إظهار سطح المكتب"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of its color shows through the window's own"

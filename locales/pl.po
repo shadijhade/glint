@@ -1652,6 +1652,12 @@ msgstr "Nie udało się sprawdzić: {error}"
 msgid "“{path}” isn't a folder"
 msgstr "„{path}” nie jest folderem"
 
+#: crates/glint-core/src/queue.rs crates/glint-core/src/shell/error.rs
+#: crates/glint-explorer/src/explorer/errors.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "“{name}” is there already."
+msgstr "„{name}” już tam jest."
+
 #: crates/glint-core/src/queue.rs
 msgid ""
 "This account may not change “{path}” (Windows' own copy asks for the rights "
@@ -1946,12 +1952,6 @@ msgstr "Nie udało się skopiować {name}: {error}"
 #: crates/glint-core/src/shell/error.rs crates/glint-views/src/notices.rs
 msgid "Too big for the Recycle Bin"
 msgstr "Za duży dla Kosza"
-
-#: crates/glint-core/src/shell/error.rs
-#: crates/glint-explorer/src/explorer/errors.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "“{name}” is there already."
-msgstr "„{name}” już tam jest."
 
 #: crates/glint-core/src/sizes.rs
 msgid "Glint can't find its own program to measure with: {error}"
@@ -13875,11 +13875,6 @@ msgstr "Prześwit przez pliki"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "See the desktop"
-msgstr "Prześwit pulpitu"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Scena"
 
@@ -15928,6 +15923,10 @@ msgstr "Bez niczego okno ma jeden, jednolity kolor"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Ile z tego, co jest za oknem, prześwituje pod plikami"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Prześwit pulpitu"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of its color shows through the window's own"

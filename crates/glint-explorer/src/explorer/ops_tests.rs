@@ -913,6 +913,12 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     assert_eq!(h.disk.queued().len(), 2);
     assert_eq!(h.selected(cx), ["b1 - Copy.txt"]);
 
+    // Bug: a cut one went to the queue all the same, which deleted an empty folder there.
+    h.disk.set_clipboard(&["C:\\b\\b1.txt"], ClipboardMode::Cut);
+    h.task(cx, |e, cx| e.paste_queued(None, cx));
+    assert_eq!(h.disk.queued().len(), 2);
+    assert!(h.disk.exists("C:\\b\\b1.txt"));
+
     // Settings → verify copies is passed on.
     cx.update(|cx| crate::state::update(cx, |s| s.file_ops.verify_copies = false));
     h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);

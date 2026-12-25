@@ -43,6 +43,9 @@ pub enum Error {
     /// A source is a folder that the destination is in or is.
     #[error("{}", crate::said(english!("“{path}” can't go into itself"), &[("path", .0.as_str())]))]
     IntoItself(String),
+    /// A source is in the destination already, maybe by another path that leads there. Holds its name.
+    #[error("{}", crate::said(english!("“{name}” is there already."), &[("name", .0.as_str())]))]
+    InPlace(String),
     /// Windows' own copy asks for an administrator's rights there; the queue has no way to.
     #[error(
         "{}",

@@ -1584,6 +1584,12 @@ msgstr "Kontrol edilemedi: {error}"
 msgid "“{path}” isn't a folder"
 msgstr "“{path}” bir klasör değil"
 
+#: crates/glint-core/src/queue.rs crates/glint-core/src/shell/error.rs
+#: crates/glint-explorer/src/explorer/errors.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "“{name}” is there already."
+msgstr "“{name}” zaten orada."
+
 #: crates/glint-core/src/queue.rs
 msgid ""
 "This account may not change “{path}” (Windows' own copy asks for the rights "
@@ -1872,12 +1878,6 @@ msgstr "{name} kopyalanamadı: {error}"
 #: crates/glint-core/src/shell/error.rs crates/glint-views/src/notices.rs
 msgid "Too big for the Recycle Bin"
 msgstr "Geri Dönüşüm Kutusu için çok büyük"
-
-#: crates/glint-core/src/shell/error.rs
-#: crates/glint-explorer/src/explorer/errors.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "“{name}” is there already."
-msgstr "“{name}” zaten orada."
 
 #: crates/glint-core/src/sizes.rs
 msgid "Glint can't find its own program to measure with: {error}"
@@ -13496,11 +13496,6 @@ msgstr "Dosyalardan görünsün"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "See the desktop"
-msgstr "Masaüstü görünsün"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Sahne"
 
@@ -15453,6 +15448,10 @@ msgstr "Sıfırda pencere tek düz renktir"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Arkadakilerin ne kadarı dosyaların altında görünsün"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Masaüstü görünsün"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of its color shows through the window's own"

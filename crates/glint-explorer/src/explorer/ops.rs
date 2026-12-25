@@ -124,14 +124,14 @@ pub(super) async fn run_op_busy(
     result
 }
 
-/// Whether one of `sources` is in `dest` already. A copy of it there is Windows' own, which names it "… - Copy": the queue
-/// would ask about every name, each taken by the item itself.
+/// Whether one of `sources` is in `dest` already. A copy of it there is Windows' own, which names it "… - Copy", and so is a
+/// move, which leaves it alone: the queue would ask about every name, each taken by the item itself.
 pub(super) fn any_in_place(sources: &[PathBuf], dest: &Path) -> bool {
     sources.iter().any(|source| in_folder(source, dest))
 }
 
 /// The copy or move of `op` that the copy queue does: one into another folder. With an item already in `dest` it is
-/// Windows' own ([`any_in_place`]), and a move there has nothing to do.
+/// Windows' own ([`any_in_place`]).
 fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<PathBuf>, PathBuf)> {
     let (kind, sources, dest) = match op {
         FileOp::Copy { sources, dest } => (JobKind::Copy, sources, dest),

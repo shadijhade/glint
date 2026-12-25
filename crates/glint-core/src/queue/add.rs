@@ -3,8 +3,9 @@
 use super::{Error, Job, JobKind, JobState, JobView, queue, tell, work};
 use crate::host::AppHandle;
 use crate::host::async_runtime::spawn_blocking;
-use glint_model::paths::into_text;
+use glint_model::paths::{base_name, into_text};
 use glint_win::text::exact_path;
+use std::collections::HashSet;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -32,8 +33,8 @@ pub async fn queue_add(
 /// # Errors
 ///
 /// When a source or the destination can't be reached, `dest` isn't a folder or is a server's list of shares, a folder
-/// would be copied into itself, a share would itself be moved, or this account may not change `dest` or what a move takes
-/// away.
+/// would be copied into itself, an item is in `dest` already, a share would itself be moved, or this account may not change
+/// `dest` or what a move takes away.
 fn add(app: AppHandle, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Result<u64, Error> {
     // A Windows share Glint has a connection for is signed in to first (remote/smb.rs). It reads the share from the
     // path as text, which a name with an unpaired surrogate below the share doesn't change.
@@ -50,13 +51,7 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, veri
     if !exact_path(&dest).is_dir() {
         return Err(Error::NotAFolder(into_text(dest)));
     }
-    // The destination is resolved once for every source, not once per source.
-    let resolved_dest = std::fs::canonicalize(exact_path(&dest)).ok();
-    for source in &sources {
-        if under(&dest, source, resolved_dest.as_deref()) {
-            return Err(Error::IntoItself(into_text(source)));
-        }
-    }
+    goes(&sources, &dest)?;
     if let Some(kept) = protected(kind, &sources, &dest) {
         return Err(Error::Protected(kept));
     }
@@ -87,6 +82,33 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, veri
     Ok(start.1)
 }
 
+/// Checks that `sources` can go into the folder `dest`.
+///
+/// # Errors
+///
+/// When a folder would go into itself, or an item is there already, by whatever path: the job would ask whether to replace
+/// the item with itself, and a move would take an empty folder away for good.
+fn goes(sources: &[PathBuf], dest: &Path) -> Result<(), Error> {
+    let resolve = |path: &Path| std::fs::canonicalize(exact_path(path)).ok();
+    // The destination is resolved once for every source, not once per source.
+    let resolved_dest = resolve(dest);
+    // The items of one folder are all there, or none.
+    let mut folders = HashSet::new();
+    for source in sources {
+        if under(dest, source, resolved_dest.as_deref()) {
+            return Err(Error::IntoItself(into_text(source)));
+        }
+        if let Some(folder) = source.parent()
+            && folders.insert(folder)
+            && under(dest, folder, resolved_dest.as_deref())
+            && under(folder, dest, resolve(folder).as_deref())
+        {
+            return Err(Error::InPlace(base_name(&into_text(source)).to_owned()));
+        }
+    }
+    Ok(())
+}
+
 /// How many of a move's folders are asked whether their items may be taken away: a long list from many folders (a
 /// search's results) isn't opened one by one before the job is even added.
 const FOLDERS_ASKED: usize = 16;
@@ -106,7 +128,7 @@ pub(super) fn protected(kind: JobKind, sources: &[PathBuf], dest: &Path) -> Opti
     }
     // One item stands for its folder's: they mostly share what the folder allows. A link is asked about itself, as
     // it's the link that moves.
-    let mut folders = std::collections::HashSet::new();
+    let mut folders = HashSet::new();
     sources
         .iter()
         .filter(|&source| folders.insert(source.parent()))
@@ -171,6 +193,7 @@ fn within(path: &[Component<'_>], root: &[Component<'_>]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::{Error, goes};
     use glint_model::paths::into_text;
     use std::path::{Path, PathBuf};
 
@@ -209,7 +232,16 @@ mod tests {
             .is_ok_and(|out| out.status.success());
         assert!(made, "the junction couldn't be made");
         assert!(under(&link.join("sub"), &data));
+        // Bug: an empty folder that was moved to where it is, by another path there, was removed.
+        let sub = [data.join("sub")];
+        let refused = [goes(&sub, &link), goes(&sub, &data), goes(&sub, &link.join("sub"))];
+        let (into_other, into_parent) = (goes(&sub, &other).is_ok(), goes(&sub, &dir).is_ok());
         std::fs::remove_dir(&link).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            matches!(&refused, [Err(Error::InPlace(a)), Err(Error::InPlace(b)), Err(Error::IntoItself(_))] if a == "sub" && b == "sub"),
+            "{refused:?}"
+        );
+        assert!(into_other && into_parent);
     }
 }

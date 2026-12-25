@@ -826,6 +826,7 @@ fn what_the_queue_couldnt_do_is_said_in_the_interfaces_language() {
         let errors = [
             Error::NotAFolder(r"C:\a.txt".into()),
             Error::IntoItself(r"C:\a".into()),
+            Error::InPlace("a".into()),
             Error::Protected(r"C:\Windows".into()),
             Error::OnlyOnServer("nas".into()),
             Error::NoJob,

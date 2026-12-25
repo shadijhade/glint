@@ -1497,6 +1497,12 @@ msgstr ""
 msgid "“{path}” isn't a folder"
 msgstr ""
 
+#: crates/glint-core/src/queue.rs crates/glint-core/src/shell/error.rs
+#: crates/glint-explorer/src/explorer/errors.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "“{name}” is there already."
+msgstr ""
+
 #: crates/glint-core/src/queue.rs
 msgid ""
 "This account may not change “{path}” (Windows' own copy asks for the rights "
@@ -1752,12 +1758,6 @@ msgstr ""
 
 #: crates/glint-core/src/shell/error.rs crates/glint-views/src/notices.rs
 msgid "Too big for the Recycle Bin"
-msgstr ""
-
-#: crates/glint-core/src/shell/error.rs
-#: crates/glint-explorer/src/explorer/errors.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "“{name}” is there already."
 msgstr ""
 
 #: crates/glint-core/src/sizes.rs
@@ -12940,11 +12940,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "See the desktop"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr ""
 
@@ -14831,6 +14826,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
+msgstr ""
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
 msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs
