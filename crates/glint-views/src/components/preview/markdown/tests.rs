@@ -2,6 +2,7 @@ mod alignment;
 mod blocks;
 mod direction;
 mod nesting;
+mod references;
 mod spoken;
 mod trail;
 

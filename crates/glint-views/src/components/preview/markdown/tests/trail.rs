@@ -172,6 +172,29 @@ fn a_link_leads_to_the_heading_it_names_and_back_to_where_it_was_left(cx: &mut T
 }
 
 #[gpui_kit::test]
+fn a_link_by_reference_leads_to_a_heading_and_to_a_document_beside_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let guide = format!(
+        "[Seventh][7]\n\n[Go on]\n\n{}\n[7]: #section-7\n[go on]: next.md#section-20\n",
+        sections()
+    );
+    let mut docs = Docs::open(cx, &[("guide.md", &guide), ("next.md", &sections())]);
+    let press = |docs: &mut Docs, words: &str| {
+        let link = docs.env.element(words).bounds();
+        let at = point(link.left() + px(4.), link.center().y);
+        docs.env.visual.simulate_click(at, Modifiers::none());
+        docs.env.visual.run_until_parked();
+    };
+    press(&mut docs, "Go on");
+    docs.until_shown("next.md");
+    assert_eq!(docs.top_block(), 39);
+    docs.go_back();
+    assert_eq!((docs.shown().as_str(), docs.top_block()), ("guide.md", 0));
+    press(&mut docs, "Seventh");
+    assert_eq!(docs.top_block(), 15);
+}
+
+#[gpui_kit::test]
 fn the_way_back_goes_through_each_document_but_not_without_end(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut docs = Docs::open(cx, &[("a.md", "A\n"), ("b.md", "B\n"), ("c.md", "C\n")]);

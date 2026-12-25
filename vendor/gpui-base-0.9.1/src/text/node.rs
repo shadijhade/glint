@@ -2869,6 +2869,9 @@ pub(crate) struct NodeContext {
     /// The byte offset of the node in the original markdown text.
     /// Used for incremental updates.
     pub(crate) offset: usize,
+    /// Glint: once a text is parsed, the definitions before its last block,
+    /// with which appended text is parsed. A link by reference is given its
+    /// address when it is parsed, so drawing needs none of them.
     pub(crate) link_refs: HashMap<SharedString, LinkMark>,
     pub(crate) style: Arc<TextViewStyle>,
     pub(crate) code_block_actions: Option<Arc<CodeBlockActionsFn>>,
@@ -2929,7 +2932,9 @@ impl NodeContext {
     }
 
     pub(super) fn add_ref(&mut self, identifier: SharedString, link: LinkMark) {
-        self.link_refs.insert(identifier, link);
+        // Glint: the first definition of a name counts, also when more text
+        // is appended.
+        self.link_refs.entry(identifier).or_insert(link);
     }
 
     /// The fade ranges of the text leaf `key`, in its rendered byte space.

@@ -57,7 +57,10 @@ fn sides_of(cx: &mut TestAppContext, text: &str) -> String {
 }
 
 /// The document `text`, with pictures of 200 x 100 (`logo.bmp`) and 90 x 20 (`badge.bmp`) beside it that have been read.
-fn show_with_pictures(cx: &mut TestAppContext, text: &str) -> (Scratch, Entity<MarkdownPreview>, VisualTestContext) {
+pub(super) fn show_with_pictures(
+    cx: &mut TestAppContext,
+    text: &str,
+) -> (Scratch, Entity<MarkdownPreview>, VisualTestContext) {
     let dir = Scratch::new("alignment");
     std::fs::write(dir.join("logo.bmp"), bmp(200, 100, [0, 0, 255])).expect("the picture is written");
     std::fs::write(dir.join("badge.bmp"), bmp(90, 20, [0, 128, 0])).expect("the picture is written");
@@ -71,7 +74,7 @@ fn show_with_pictures(cx: &mut TestAppContext, text: &str) -> (Scratch, Entity<M
 }
 
 /// The pictures on screen as they are told of: what each is, its words, and its place.
-fn pictures(visual: &mut VisualTestContext) -> Vec<(Role, String, Bounds<Pixels>)> {
+pub(super) fn pictures(visual: &mut VisualTestContext) -> Vec<(Role, String, Bounds<Pixels>)> {
     visual.update(|window, cx| {
         window.render_frame(cx);
         let elements = window.elements().into_iter();
@@ -82,7 +85,7 @@ fn pictures(visual: &mut VisualTestContext) -> Vec<(Role, String, Bounds<Pixels>
 }
 
 /// The place of the picture with the words `words`.
-fn picture(visual: &mut VisualTestContext, words: &str) -> Bounds<Pixels> {
+pub(super) fn picture(visual: &mut VisualTestContext, words: &str) -> Bounds<Pixels> {
     let pictures = pictures(visual);
     let found = pictures.iter().find(|(_, label, _)| label == words);
     found.unwrap_or_else(|| panic!("{words} in {pictures:?}")).2

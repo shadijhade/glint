@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, ops::Range, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    ops::Range,
+    sync::Arc,
+};
 
 use gpui::SharedString;
 use markdown::{
@@ -24,14 +28,93 @@ pub(crate) fn parse(source: &str, cx: &mut NodeContext) -> Result<ParsedDocument
         return Ok(ast_to_document(source, nesting::as_written(source), cx));
     }
     let options = cx.markdown_extensions.parse_options();
-    let mut root =
-        markdown::to_mdast(source, &options).map_err(|e| SharedString::from(e.to_string()))?;
+    let mut root = to_mdast_with(source, &options, &cx.link_refs)
+        .map_err(|e| SharedString::from(e.to_string()))?;
     nesting::limit_markdown(&mut root, source);
+    let before_last = take_definitions(&root, cx);
     let mut prose = options;
     prose.constructs.math_text = false;
     prose.constructs.math_flow = false;
     flatten_unclaimed_math(&mut root, source, &prose, cx);
-    Ok(ast_to_document(source, root, cx))
+    let document = ast_to_document(source, root, cx);
+    cx.link_refs = before_last;
+    Ok(document)
+}
+
+/// Glint: the tree of `source`, in which references to the `known` definitions
+/// are ones too. The parser takes `[text][name]` for a reference only where
+/// the text it is given defines the name.
+fn to_mdast_with(
+    source: &str,
+    options: &ParseOptions,
+    known: &HashMap<SharedString, LinkMark>,
+) -> Result<Node, markdown::message::Message> {
+    let names = names_in(source, known);
+    if names.is_empty() {
+        return markdown::to_mdast(source, options);
+    }
+    // They stand before the text, so that nothing in it can be open around
+    // them, and are taken out again. Their addresses don't matter, as a
+    // reference is looked up by its name.
+    let mut head: String = names.iter().map(|name| format!("[{name}]: #\n")).collect();
+    head.push('\n');
+    let mut root = markdown::to_mdast(&format!("{head}{source}"), options)?;
+    if let Some(children) = root.children_mut() {
+        children.retain(|child| {
+            child
+                .position()
+                .is_none_or(|position| position.start.offset >= head.len())
+        });
+    }
+    let lines = names.len() + 1;
+    let mut open = vec![&mut root];
+    while let Some(node) = open.pop() {
+        if let Some(position) = node.position_mut() {
+            for point in [&mut position.start, &mut position.end] {
+                point.offset = point.offset.saturating_sub(head.len());
+                point.line = point.line.saturating_sub(lines).max(1);
+            }
+        }
+        if let Some(children) = node.children_mut() {
+            open.extend(children);
+        }
+    }
+    Ok(root)
+}
+
+/// Glint: the names of the `known` definitions that stand in brackets in
+/// `source`.
+fn names_in(source: &str, known: &HashMap<SharedString, LinkMark>) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    if known.is_empty() {
+        return names;
+    }
+    let mut from = None;
+    let mut escaped = false;
+    for (ix, byte) in source.bytes().enumerate() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' => escaped = true,
+            b'[' => from = Some(ix + 1),
+            b']' => {
+                let name = from.take().and_then(|from| source.get(from..ix));
+                names.extend(
+                    name.map(normalized)
+                        .filter(|name| known.contains_key(name.as_str())),
+                );
+            }
+            _ => {}
+        }
+    }
+    names
+}
+
+/// Glint: `name` as the parser writes it in an `identifier`.
+fn normalized(name: &str) -> String {
+    let words = name.split([' ', '\t', '\n', '\r']);
+    let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
+    let name = words.join(" ");
+    name.to_lowercase().to_uppercase().to_lowercase()
 }
 
 /// Math parsing is on by default, so prose that merely contains two dollar
@@ -59,7 +142,7 @@ fn flatten_unclaimed_math(node: &mut Node, source: &str, options: &ParseOptions,
                 {
                     None
                 } else {
-                    reparse_as_prose(&children[ix], source, options)
+                    reparse_as_prose(&children[ix], source, options, &cx.link_refs)
                 }
             }
             _ => None,
@@ -75,13 +158,18 @@ fn flatten_unclaimed_math(node: &mut Node, source: &str, options: &ParseOptions,
     }
 }
 
-fn reparse_as_prose(node: &Node, source: &str, options: &ParseOptions) -> Option<Vec<Node>> {
+fn reparse_as_prose(
+    node: &Node,
+    source: &str,
+    options: &ParseOptions,
+    known: &HashMap<SharedString, LinkMark>,
+) -> Option<Vec<Node>> {
     let position = node.position()?.clone();
     let literal = source.get(position.start.offset..position.end.offset)?;
     if !may_hold_inline_markup(literal) {
         return None;
     }
-    let mut root = markdown::to_mdast(literal, options).ok()?;
+    let mut root = to_mdast_with(literal, options, known).ok()?;
     nesting::limit_markdown(&mut root, literal);
     let [Node::Paragraph(paragraph)] = root.children_mut()?.as_mut_slice() else {
         return None;
@@ -938,10 +1026,16 @@ fn parse_paragraph(
             )]));
         }
         Node::LinkReference(link) => {
-            let link_mark = LinkMark {
-                url: "".into(),
-                title: link.label.clone().map(Into::into),
-                identifier: Some(link.identifier.clone().into()),
+            // Glint: it has the address and the title of its definition from
+            // here on, for all that reads a link's: the pictures in it, and
+            // what is copied as Markdown.
+            let link_mark = match cx.link_refs.get(link.identifier.as_str()) {
+                Some(definition) => definition.clone(),
+                None => LinkMark {
+                    url: "".into(),
+                    title: link.label.clone().map(Into::into),
+                    identifier: Some(link.identifier.clone().into()),
+                },
             };
 
             text = merge_children_with_mark(
@@ -984,13 +1078,28 @@ fn collect_definitions(node: &Node, definitions: &mut BTreeMap<String, LinkMark>
     }
 }
 
-fn ast_to_document(source: &str, root: mdast::Node, cx: &mut NodeContext) -> ParsedDocument {
-    let mut definitions = BTreeMap::new();
-    collect_definitions(&root, &mut definitions);
-    for (identifier, definition) in definitions {
-        cx.add_ref(identifier.into(), definition);
-    }
+/// Glint: adds the definitions in `root` to those that `cx` has from the text
+/// before it, and gives the ones that stand before the last block, which is
+/// read again with text that is appended.
+fn take_definitions(root: &Node, cx: &mut NodeContext) -> HashMap<SharedString, LinkMark> {
+    let mut take = |blocks: &[Node]| {
+        let mut definitions = BTreeMap::new();
+        for block in blocks {
+            collect_definitions(block, &mut definitions);
+        }
+        for (identifier, definition) in definitions {
+            cx.add_ref(identifier.into(), definition);
+        }
+        cx.link_refs.clone()
+    };
+    let blocks = root.children().map_or(&[][..], Vec::as_slice);
+    let (before, last) = blocks.split_at(blocks.len().saturating_sub(1));
+    let before_last = take(before);
+    take(last);
+    before_last
+}
 
+fn ast_to_document(source: &str, root: mdast::Node, cx: &mut NodeContext) -> ParsedDocument {
     let root = match root {
         Node::Root(r) => r,
         _ => panic!("expected root node"),

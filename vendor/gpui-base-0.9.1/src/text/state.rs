@@ -1239,7 +1239,8 @@ impl Render for TextViewState {
         // Built every frame, so everything in it is shared, not copied.
         let node_cx = NodeContext {
             offset: self.parsed_content.node_cx.offset,
-            link_refs: self.parsed_content.node_cx.link_refs.clone(),
+            // Glint: links by reference have their addresses already.
+            link_refs: Default::default(),
             style: self.text_view_style.clone(),
             code_block_actions: self.code_block_actions.clone(),
             code_block_highlighter: self.code_block_highlighter.clone(),
@@ -1472,6 +1473,8 @@ fn parse_content(
     };
     if options.append {
         node_cx.open_elements = content.node_cx.open_elements.clone();
+        // Glint: appended text may refer to what was defined before it.
+        node_cx.link_refs = content.node_cx.link_refs.clone();
     }
 
     // Re-parse the last block together with the appended text, so a block the
@@ -1509,6 +1512,7 @@ fn parse_content(
     }?;
 
     content.node_cx.open_elements = node_cx.open_elements;
+    content.node_cx.link_refs = node_cx.link_refs;
     if options.append {
         content.document.source =
             format!("{}{}", content.document.source, options.pending_text).into();
