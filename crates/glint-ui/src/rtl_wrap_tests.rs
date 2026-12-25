@@ -434,6 +434,64 @@ fn wrap(system: &WindowTextSystem, text: &'static str, wrap_width: f32, shaped: 
     Wrapped { wrap_width, rows }
 }
 
+/// A part of a paragraph on one row, set in the direction of the paragraph.
+#[derive(Debug)]
+struct Part {
+    text: &'static str,
+    /// Where each character is, as its left and right edge.
+    letters: Vec<(char, f32, f32)>,
+    /// The characters that the middle of each of them is said to be.
+    clicked: Vec<char>,
+    width: f32,
+}
+
+impl Part {
+    /// Where the first `letter` of the text is.
+    fn left_of(&self, letter: char) -> f32 {
+        self.letters.iter().find(|(c, ..)| *c == letter).unwrap().1
+    }
+}
+
+/// Lays `text` out as part of a paragraph that reads from the right, or from the left.
+fn part(system: &WindowTextSystem, text: &'static str, reads_from_right: bool) -> Part {
+    let runs = text_runs(text, false);
+    let lines = system
+        .shape_text_reading(
+            SharedString::from(text),
+            px(FONT_SIZE),
+            &runs,
+            None,
+            None,
+            Some(reads_from_right),
+        )
+        .expect("the part shapes");
+    let line = &lines[0];
+    let letters: Vec<(char, f32, f32)> = text
+        .char_indices()
+        .map(|(ix, c)| {
+            let places = line.unwrapped_layout.x_ranges_for_index_range(ix..ix + c.len_utf8());
+            let place = places.first().expect("each character has a place");
+            (c, f32::from(place.start), f32::from(place.end))
+        })
+        .collect();
+    let clicked = letters
+        .iter()
+        .map(|(_, left, right)| {
+            let middle = point(px(f32::midpoint(*left, *right)), px(1.));
+            let index = line
+                .index_for_position(middle, px(LINE_HEIGHT))
+                .expect("it is on the text");
+            text.cut(index..).chars().next().unwrap()
+        })
+        .collect();
+    Part {
+        text,
+        letters,
+        clicked,
+        width: f32::from(line.width()),
+    }
+}
+
 struct Paragraphs {
     arabic: Shaped,
     arabic_bold: Shaped,
@@ -464,6 +522,11 @@ struct Paragraphs {
     /// The Arabic paragraphs broken by their shaped pieces at a few widths, and the first by its letters.
     wrapped: Vec<Wrapped>,
     wrapped_by_letters: Wrapped,
+    /// Parts of an Arabic paragraph with code in it, and one of an English paragraph.
+    latin_first: Part,
+    latin_only: Part,
+    comma: Part,
+    arabic_first: Part,
 }
 
 /// Starts the real platform once, shapes every paragraph, and shuts it down again.
@@ -507,6 +570,10 @@ fn paragraphs() -> &'static Paragraphs {
                     .flat_map(|text| [200., 220., 300., 420.].map(|width| wrap(&system, text, width, true)))
                     .collect(),
                 wrapped_by_letters: wrap(&system, ARABIC, 200., false),
+                latin_first: part(&system, "Visual ثم كتبت ", true),
+                latin_only: part(&system, "Visual ", true),
+                comma: part(&system, "، ", true),
+                arabic_first: part(&system, "طويلة in the ", false),
             });
             cx.quit();
         });
@@ -821,6 +888,43 @@ fn rows_broken_by_shaped_pieces_are_full_and_end_between_words() {
             .any(|(_, width, next_word)| *next_word > 0. && width + next_word < by_letters.wrap_width - 5.),
         "{by_letters:?}"
     );
+}
+
+/// A row of a paragraph with code in it is laid out in parts, and each has the paragraph's direction.
+#[test]
+fn a_part_of_a_paragraph_is_read_the_way_the_paragraph_is() {
+    let shaped = paragraphs();
+    let Part { letters, width, .. } = &shaped.latin_first;
+    assert!(
+        shaped.latin_first.left_of('V') > shaped.latin_first.left_of('ث'),
+        "{letters:?}"
+    );
+    assert!(
+        (letters[5].2 - width).abs() < 0.5,
+        "the Latin word is at the right end: {letters:?}"
+    );
+    // The space is behind the last word, which is at its left.
+    for part in [&shaped.latin_first, &shaped.latin_only, &shaped.comma] {
+        let (space, left, right) = *part.letters.last().unwrap();
+        assert!(space == ' ' && left.abs() < 0.5 && right > 1., "{part:?}");
+    }
+    let english = &shaped.arabic_first;
+    assert!(english.left_of('ط') < english.left_of('i'), "{english:?}");
+    let (space, _, right) = *english.letters.last().unwrap();
+    assert!(space == ' ' && (right - english.width).abs() < 0.5, "{english:?}");
+}
+
+#[test]
+fn a_click_on_a_part_of_a_paragraph_finds_its_character() {
+    let shaped = paragraphs();
+    for part in [
+        &shaped.latin_first,
+        &shaped.latin_only,
+        &shaped.comma,
+        &shaped.arabic_first,
+    ] {
+        assert_eq!(part.clicked, part.text.chars().collect::<Vec<_>>(), "{part:?}");
+    }
 }
 
 #[test]

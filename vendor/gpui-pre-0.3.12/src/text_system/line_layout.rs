@@ -205,10 +205,18 @@ impl LineLayout {
     }
 
     /// Whether some run lays its text out right to left: its glyphs, left to right, go down in index.
+    ///
+    /// Glint: or whether a run is at the left of one that is read before it, as the space after a Latin word
+    /// is in a row that reads from the right.
     fn has_rtl(&self) -> bool {
         self.runs
             .iter()
             .any(|run| run.glyphs.windows(2).any(|pair| pair[1].index < pair[0].index))
+            || !self
+                .runs
+                .iter()
+                .filter_map(|run| run.glyphs.first().map(|glyph| glyph.index))
+                .is_sorted()
     }
 
     /// The line's clusters (glyphs that share a text index: a character, a ligature, a base with its
@@ -970,6 +978,7 @@ impl LineLayoutCache {
         runs: &[FontRun],
         wrap_width: Option<Pixels>,
         max_lines: Option<usize>,
+        reads_from_right: Option<bool>,
     ) -> Arc<WrappedLineLayout>
     where
         Text: AsRef<str>,
@@ -982,6 +991,7 @@ impl LineLayoutCache {
             runs,
             wrap_width,
             force_width: None,
+            reads_from_right,
         } as &dyn AsCacheKeyRef;
 
         {
@@ -1000,8 +1010,10 @@ impl LineLayoutCache {
         // Text that never wraps has its direction too: it is one row, however wide, and needs no second
         // embedding when it is in one. In an isolate it does: DirectWrite knows none.
         let is_embedded = || text.starts_with('\u{202B}') && is_one_part(&text);
-        let rtl_base =
-            paragraph_reads_right_to_left(&text) && (wrap_width.is_some() || !is_embedded());
+        // Glint: part of a text (what is before a code span, say) has the direction of the whole.
+        let rtl_base = reads_from_right.unwrap_or_else(|| {
+            paragraph_reads_right_to_left(&text) && (wrap_width.is_some() || !is_embedded())
+        });
         let mut rows = None;
         let mut unwrapped_layout = None;
         if rtl_base {
@@ -1051,6 +1063,7 @@ impl LineLayoutCache {
             runs: SmallVec::from(runs),
             wrap_width,
             force_width: None,
+            reads_from_right,
         });
 
         let mut state = self.state.borrow_mut();
@@ -1077,6 +1090,7 @@ impl LineLayoutCache {
             runs,
             wrap_width: None,
             force_width,
+            reads_from_right: None,
         } as &dyn AsCacheKeyRef;
 
         {
@@ -1103,6 +1117,7 @@ impl LineLayoutCache {
             runs: SmallVec::from(runs),
             wrap_width: None,
             force_width,
+            reads_from_right: None,
         });
         let layout = Arc::new(layout);
         let mut state = self.state.borrow_mut();
@@ -1732,6 +1747,7 @@ struct CacheKey {
     runs: SmallVec<[FontRun; 1]>,
     wrap_width: Option<Pixels>,
     force_width: Option<Pixels>,
+    reads_from_right: Option<bool>,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]
@@ -1741,6 +1757,7 @@ struct CacheKeyRef<'a> {
     runs: &'a [FontRun],
     wrap_width: Option<Pixels>,
     force_width: Option<Pixels>,
+    reads_from_right: Option<bool>,
 }
 
 impl PartialEq for dyn AsCacheKeyRef + '_ {
@@ -1765,6 +1782,7 @@ impl AsCacheKeyRef for CacheKey {
             runs: self.runs.as_slice(),
             wrap_width: self.wrap_width,
             force_width: self.force_width,
+            reads_from_right: self.reads_from_right,
         }
     }
 }
@@ -2084,6 +2102,7 @@ mod tests {
                 runs: SmallVec::new(),
                 wrap_width: None,
                 force_width: None,
+                reads_from_right: None,
             })
         };
 

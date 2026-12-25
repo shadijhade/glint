@@ -41,7 +41,7 @@ pub(super) struct InlineFlow {
     /// The block editor leaf this flow renders (design D3): its fragments
     /// and atoms are reported to the editor sink as pieces.
     editor_key: Option<u64>,
-    /// Glint: whether its rows are read from the right, where their alignment doesn't say that.
+    /// Glint: whether its rows are read from the right, where that is known. Else their alignment says it.
     mirrored: Option<bool>,
 }
 
@@ -736,6 +736,12 @@ impl Element for InlineFlow {
                     fragment_style.line_height =
                         (fragment_size.height - insets.top - insets.bottom).into();
                     fragment_style.white_space = WhiteSpace::Nowrap;
+                    // Glint: a fragment is read the way its paragraph is, whatever letter it begins with: a
+                    // Latin word that begins a row of Arabic is at its right end. Code is a text of its own.
+                    let is_code = highlights
+                        .iter()
+                        .any(|(_, highlight)| highlight.font_size_scale.is_some());
+                    fragment_style.reads_from_right = self.mirrored.filter(|_| !is_code);
                     let element = Inline::new(
                         state,
                         links.clone(),

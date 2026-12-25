@@ -3202,15 +3202,16 @@ impl Paragraph {
         let backgrounds = node_cx.range_backgrounds(fade_key);
 
         if self.should_render_inline_flow() {
+            let own = node_cx.block_rtl(self.first_strong_rtl());
             return InlineFlow::new(
                 self.element_id(fade_key),
                 self.inline_flow_items(fade_key, fades, backgrounds, node_cx, cx),
                 node_cx.link_click_handler.clone(),
             )
             .editor_key(self.leaf_key())
-            // Where an element sets the paragraph doesn't say which way it reads.
-            .when(self.align.is_some(), |flow| {
-                flow.mirrored(node_cx.block_rtl(self.first_strong_rtl()) == Some(true))
+            // Where an element or a table's column sets the paragraph doesn't say which way it reads.
+            .when(self.align.is_some() || own.is_some(), |flow| {
+                flow.mirrored(own == Some(true))
             })
             .into_any_element();
         }

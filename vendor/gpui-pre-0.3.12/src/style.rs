@@ -541,6 +541,10 @@ pub struct TextStyle {
 
     /// The number of lines to display before truncating the text
     pub line_clamp: Option<usize>,
+
+    /// Glint: whether the text is part of one that reads from the right (`true`) or from the left. Text
+    /// that is all there is says that itself, with its first letter.
+    pub reads_from_right: Option<bool>,
 }
 
 impl Default for TextStyle {
@@ -562,6 +566,7 @@ impl Default for TextStyle {
             text_overflow: None,
             text_align: TextAlign::default(),
             line_clamp: None,
+            reads_from_right: None,
         }
     }
 }

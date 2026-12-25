@@ -770,6 +770,20 @@ impl WindowTextSystem {
         wrap_width: Option<Pixels>,
         line_clamp: Option<usize>,
     ) -> Result<SmallVec<[WrappedLine; 1]>> {
+        self.shape_text_reading(text, font_size, runs, wrap_width, line_clamp, None)
+    }
+
+    /// Glint: [`Self::shape_text`] for text that is part of one that reads from the right (`Some(true)`) or
+    /// from the left. With `None` each of its lines has the direction of its own first letter.
+    pub fn shape_text_reading(
+        &self,
+        text: SharedString,
+        font_size: Pixels,
+        runs: &[TextRun],
+        wrap_width: Option<Pixels>,
+        line_clamp: Option<usize>,
+        reads_from_right: Option<bool>,
+    ) -> Result<SmallVec<[WrappedLine; 1]>> {
         let mut runs = runs.iter().filter(|run| run.len > 0).cloned().peekable();
         let mut font_runs = self.font_runs_buffer.take();
 
@@ -836,6 +850,7 @@ impl WindowTextSystem {
                 &font_runs,
                 wrap_width,
                 max_wrap_lines.map(|max| max.saturating_sub(wrapped_lines)),
+                reads_from_right,
             );
             wrapped_lines += layout.wrap_boundaries.len();
 

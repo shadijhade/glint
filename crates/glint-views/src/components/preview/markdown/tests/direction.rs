@@ -271,6 +271,29 @@ fn a_paragraph_with_code_in_it_is_set_from_the_right_too(cx: &mut TestAppContext
     assert!(ends_at_right(rows[2], area), "{:?} in {area:?}", rows[2]);
 }
 
+/// The side of a table's column says where its cells are set, not which way they are read.
+#[gpui_kit::test]
+fn a_cell_with_code_in_it_is_read_from_the_right_in_any_column(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        for side in [":--", ":-:", "--:"] {
+            let text = format!("| A |\n| {side} |\n| كلمة `code` كلمة |\n| Word `code` word |\n");
+            let (_view, mut visual) = show(cx, &text, rtl);
+            // The two words of each cell, in the order of the text; what else is painted is narrower.
+            let mut words = painted_in(&mut visual, red());
+            words.retain(|part| part.size.width > px(40.));
+            let [first, last, english_first, english_last] = words[..] else {
+                panic!("{words:?}");
+            };
+            assert!(first.left() > last.right(), "{side}, mirrored: {rtl}, {words:?}");
+            assert!(
+                english_first.right() < english_last.left(),
+                "{side}, mirrored: {rtl}, {words:?}"
+            );
+        }
+    }
+}
+
 /// The space at which a row was broken was underlined with it.
 #[gpui_kit::test]
 fn the_line_under_a_link_ends_with_the_last_word_of_each_row(cx: &mut TestAppContext) {
