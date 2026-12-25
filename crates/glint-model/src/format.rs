@@ -857,6 +857,10 @@ fn short_picture(long: &str) -> String {
         }
         if after < chars.len() {
             chars.drain(start..after);
+            // Between two texts, as in Thai, it leaves their quotation marks side by side, and those say that there is one.
+            if start > 0 && chars[start - 1] == '\'' && chars[start] == '\'' {
+                chars.drain(start - 1..=start);
+            }
         } else {
             // The weekday ends the picture: drop the separator before it instead.
             let mut before = start;

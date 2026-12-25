@@ -167,6 +167,8 @@ fn short_pictures_drop_the_weekday_and_shorten_the_month() {
     assert_eq!(short_picture("d MMMM yyyy, dddd"), "d MMM yyyy");
     // Quoted text is literal: a quoted "dddd" and "MMMM" stay.
     assert_eq!(short_picture("'dddd' MMMM d"), "'dddd' MMM d");
+    // Thai has a text before the weekday and one after it, which are one word without it.
+    assert_eq!(short_picture("'วัน'dddd'ที่' d MMMM yyyy"), "'วันที่' d MMM yyyy");
     assert_eq!(short_picture("yyyy MMM d"), "yyyy MMM d");
     assert_eq!(short_picture(""), "");
 }
