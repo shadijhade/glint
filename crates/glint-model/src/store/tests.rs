@@ -328,6 +328,33 @@ fn what_is_hidden_of_the_window_is_kept_once_it_was_chosen_and_no_theme_changes_
 }
 
 #[test]
+fn the_types_with_windows_icons_are_kept_once_they_were_chosen() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("windowsIcon"));
+    let icons = &mut state.settings.windows_icons;
+    assert!(!icons.has("docx"), "no type has one until they are switched on");
+    icons.on = true;
+    assert!(icons.has("docx") && icons.has("zip"));
+    // Programs and shortcuts have icons of their own, and a name without an extension is of no type.
+    for none in ["exe", "scr", "lnk", "url", ""] {
+        assert!(!icons.has(none), "{none:?}");
+    }
+    let written = |text: &str| WindowsIcons::written(text).collect::<Vec<_>>();
+    // With the commas of Arabic and Chinese too.
+    assert_eq!(
+        written("docx، xlsx；zip、rar，7z"),
+        ["docx", "xlsx", "zip", "rar", "7z"]
+    );
+    icons.types = written(".docx, *.XLSX;zip  report.tar.gz,?,*.*, *");
+    assert_eq!(icons.types, ["docx", "xlsx", "zip", "gz"]);
+    assert!(icons.has("zip") && !icons.has("rar"));
+    let json = persisted_json(&state).unwrap();
+    let kept = r#""windowsIcons":true,"windowsIconTypes":["docx","xlsx","zip","gz"],"#;
+    assert!(json.contains(kept), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn hiding_the_tray_icon_is_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     assert!(!persisted_json(&state).unwrap().contains("hideTrayIcon"));

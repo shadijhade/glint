@@ -92,7 +92,7 @@ fn a_file_with_no_answers_says_its_type_and_size_and_when_it_changed() {
     );
     assert_eq!(head.badges, Vec::<Badge>::new());
     assert!(head.changed.as_deref().is_some_and(|c| c.starts_with("Changed ")));
-    assert!(matches!(head.picture, HeadPicture::Kind(_)));
+    assert_eq!(head.picture, HeadPicture::File);
     let undated = head_of(&[text("a.txt")], None, &Extras::default());
     assert_eq!(undated.changed, None);
     // The Gallery has the day it was taken, which is not when it changed.

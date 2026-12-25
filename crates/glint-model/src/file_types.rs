@@ -669,7 +669,12 @@ pub fn is_picture_or_video(entry: &FileEntry) -> bool {
 /// Programs and shortcuts, which can have an icon of their own: what tells them apart better than their type's.
 #[must_use]
 pub fn has_own_icon(entry: &FileEntry) -> bool {
-    !entry.dir && matches!(entry.ext(), "exe" | "scr" | "lnk" | "url")
+    !entry.dir && brings_an_icon(entry.ext())
+}
+
+/// [`has_own_icon`] for a file with this `extension`, in lower case and without its dot.
+pub(crate) fn brings_an_icon(extension: &str) -> bool {
+    matches!(extension, "exe" | "scr" | "lnk" | "url")
 }
 
 /// What a row draws another picture for than Glint's own of its type: pictures and videos, as they are, programs and

@@ -6,11 +6,12 @@ use crate::columns::ColumnId;
 use crate::custom::{CustomCommand, read_commands};
 use crate::entries::{Sort, SortKey};
 use crate::file_dialog::FileDialogSettings;
+use crate::file_types::brings_an_icon;
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
 use crate::path_json;
-use crate::plugins::OfPlugin;
+use crate::plugins::{OfPlugin, extension};
 use crate::style::{BarAt, Head, HeadSize, Style, ThemeFile};
 use crate::wallpaper::WallpaperSettings;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -344,6 +345,8 @@ pub struct Settings {
     pub rail: RailSettings,
     /// What of the window is hidden, whatever the theme has there.
     pub hides: HiddenSettings,
+    /// Which files are shown by Windows' icons.
+    pub windows_icons: WindowsIcons,
     /// The sidebar's pinned folders.
     pub pinned: PinnedSettings,
     /// Copying and deleting.
@@ -516,6 +519,36 @@ pub struct HiddenSettings {
     pub column_heads: bool,
     /// Whether the toolbar is, off by default.
     pub toolbar: bool,
+}
+
+/// Which files are shown by the icon that Windows has for their type, as File Explorer shows them, in the place of Glint's
+/// own picture of it. Folders never are.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WindowsIcons {
+    /// Whether any are, off by default.
+    pub on: bool,
+    /// The extensions of those that are, in lower case and without the dot. All are while there is none.
+    pub types: Vec<String>,
+}
+
+impl WindowsIcons {
+    /// Whether the files with this `extension` are, in lower case and without its dot. Programs and shortcuts have icons of
+    /// their own, which they are shown by anyway.
+    #[must_use]
+    pub fn has(&self, extension: &str) -> bool {
+        self.on
+            && !extension.is_empty()
+            && !brings_an_icon(extension)
+            && (self.types.is_empty() || self.types.iter().any(|of| of == extension))
+    }
+
+    /// The extensions that someone wrote as `text`, such as "docx, *.xlsx": a space, or a comma or a semicolon of any
+    /// language, is between two of them. What no name ends like is left out.
+    pub fn written(text: &str) -> impl Iterator<Item = String> {
+        let ending = |of: &str| of.rsplit_once('.').map_or(of, |(_, ending)| ending).to_owned();
+        text.split(|c: char| c.is_whitespace() || ",;،؛，；、".contains(c))
+            .filter_map(move |of| extension(&ending(of)).ok())
+    }
 }
 
 /// The sidebar's Pinned section.
@@ -755,6 +788,7 @@ impl Default for Settings {
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
             hides: HiddenSettings::default(),
+            windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
             transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {
@@ -849,6 +883,8 @@ impl Settings {
             self.hides.head,
             self.hides.column_heads,
             self.hides.toolbar,
+            self.windows_icons.on,
+            is_chosen(&self.windows_icons.types),
             self.pinned.tiles,
             is_chosen(&self.custom_commands),
             !self.transfers.fast,
@@ -949,6 +985,8 @@ impl Serialize for Settings {
         write_chosen(&mut out, "hideHead", &self.hides.head)?;
         write_chosen(&mut out, "hideColumnHeads", &self.hides.column_heads)?;
         write_chosen(&mut out, "hideToolbar", &self.hides.toolbar)?;
+        write_chosen(&mut out, "windowsIcons", &self.windows_icons.on)?;
+        write_chosen(&mut out, "windowsIconTypes", &self.windows_icons.types)?;
         write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
@@ -1059,6 +1097,8 @@ lenient_deserialize!(Settings {
     "hideHead" => hides.head,
     "hideColumnHeads" => hides.column_heads,
     "hideToolbar" => hides.toolbar,
+    "windowsIcons" => windows_icons.on,
+    "windowsIconTypes" => windows_icons.types,
     "pinnedTiles" => pinned.tiles,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,

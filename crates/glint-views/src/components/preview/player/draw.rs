@@ -7,6 +7,7 @@ use super::{
     VolumeRight, VolumeUp, wave,
 };
 use crate::components::command_bar::keyed;
+use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::preview::look::ends_a_drag;
 use crate::components::preview::picture::{measuring, release_retired};
 use crate::components::preview::previewer::{Framed, Previewer};
@@ -243,8 +244,7 @@ impl PlayerView {
                 .into_any_element()
         } else if self.loaded && !self.facts.has_video {
             // A "video" with no picture in it: its kind's icon.
-            let kind = kind_of(&self.entry);
-            crate::art::kind(kind, px(88.), cx).into_any_element()
+            picture_of(&self.entry, px(88.), cx).into_any_element()
         } else {
             self.waiting_card.clone().into_any_element()
         };

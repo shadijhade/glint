@@ -1,7 +1,8 @@
 use super::*;
-use crate::explorer::fake::{FakeDisk, file};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing::pictures::gzip;
 use crate::testing::{self, Host, Scratch};
+use glint_model::store::WindowsIcons;
 use glint_model::style::{Color, Drawing, Drawings, Style};
 use std::cell::RefCell;
 
@@ -254,6 +255,47 @@ fn room(folder: bool, square: f32, cx: &App) -> (f32, f32, f32) {
     (around + across * crate::art::beside(folder, cx), under, across)
 }
 
+/// Issue #117.
+#[gpui_kit::test]
+fn a_file_has_windows_icon_where_its_type_was_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    // Windows has one for every type but this one.
+    crate::art::read_types_with(|extension, size| {
+        let pixels = usize::try_from(size * size).ok()?;
+        (extension != "xyz").then(|| glint_core::thumbs::Pixels {
+            width: size,
+            height: size,
+            bgra: [0, 0, 255, 255].repeat(pixels),
+        })
+    });
+    let entries = [
+        file("C:\\x", "a.docx", 1, 1),
+        file("C:\\x", "b.ZIP", 1, 1),
+        file("C:\\x", "c.xyz", 1, 1),
+        file("C:\\x", "setup.exe", 1, 1),
+        folder("C:\\x", "d.docx"),
+    ];
+    let with_icons = |on: bool, types: &[&str]| {
+        let types = types.iter().map(ToString::to_string).collect();
+        cx.update(|cx| crate::state::update(cx, |s| s.windows_icons = WindowsIcons { on, types }));
+        let has = |entry: &&FileEntry, cx: &App| Face::of(entry, px(48.), cx).is_of_windows();
+        let names = |cx: &App| -> Vec<String> {
+            let with = entries.iter().filter(|entry| has(entry, cx));
+            with.map(|entry| entry.name.clone()).collect()
+        };
+        // They are read when they are asked for the first time.
+        cx.read(names);
+        cx.run_until_parked();
+        cx.read(names)
+    };
+    assert_eq!(with_icons(false, &[]), Vec::<String>::new());
+    assert_eq!(with_icons(true, &[]), ["a.docx", "b.ZIP"]);
+    assert_eq!(with_icons(true, &["zip"]), ["b.ZIP"]);
+    let by_its_name = |name: &str| cx.read(|cx| Face::named(name, px(48.), cx).is_of_windows());
+    assert!(by_its_name("Another one.Zip") && !by_its_name("a.docx") && !by_its_name("zip"));
+}
+
 #[gpui_kit::test]
 fn a_folder_in_a_large_tile_is_as_wide_as_a_photo(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -335,7 +377,7 @@ fn a_themes_own_folder_stays_in_its_tiles_square(cx: &mut TestAppContext) {
 #[test]
 fn only_files_windows_can_make_thumbnails_of_are_asked_for() {
     assert!(Want::for_entry(&file("C:\\x", "a.jpg", 5, 1), 96.0, 1.0).is_some());
-    let folder = explorer::fake::folder("C:\\x", "dir");
+    let folder = folder("C:\\x", "dir");
     assert!(Want::for_entry(&folder, 96.0, 1.0).is_none());
     let asked = Want::for_entry(&file("C:\\x", "a.jpg", 5, 7), 96.0, 1.25).expect("a file");
     assert_eq!((asked.step, asked.modified, asked.bytes), (120, 7, 5));

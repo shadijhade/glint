@@ -12385,6 +12385,28 @@ msgstr "Izgara"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for files"
+msgstr "Dosyalar için Windows simgeleri"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, from the programs that open the files. Folders "
+"keep Glint's, and so do the types that have only a blank page in Windows"
+msgstr ""
+"Dosya Gezgini’nin gösterdikleri; dosyaları açan programlardan gelir. "
+"Klasörler ve Windows’ta yalnızca boş bir sayfası olan türler Glint’in "
+"simgeleriyle kalır"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Only for these types of files"
+msgstr "Yalnızca bu dosya türleri için"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "File icons"
+msgstr "Dosya simgeleri"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "Üzerine gelindiğinde kenar çubuğunu genişlet"
 
@@ -13337,6 +13359,10 @@ msgid "Add a pattern: folder, *.log, or file name"
 msgstr "Bir desen ekleyin: klasör, *.log veya dosya adı"
 
 #: crates/glint-views/src/components/settings/mod.rs
+msgid "Add types, e.g. docx, xlsx, zip"
+msgstr "Tür ekleyin, ör. docx, xlsx, zip"
+
+#: crates/glint-views/src/components/settings/mod.rs
 msgid "A program's name or path"
 msgstr "Bir programın adı veya yolu"
 
@@ -14038,12 +14064,20 @@ msgid "Add a quick folder"
 msgstr "Hızlı klasör ekle"
 
 #: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add types of files"
+msgstr "Dosya türleri ekle"
+
+#: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by name searches"
 msgstr "Ad aramalarında atlanır"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by text searches"
 msgstr "Metin aramalarında atlanır"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Types with Windows' icons"
+msgstr "Windows simgeli türler"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Nothing is excluded."
@@ -14056,6 +14090,10 @@ msgstr "Yok: öğe menüsünde “Şu adla yeniden adlandır” görünmez."
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "None: New has no quick folders."
 msgstr "Yok: Yeni menüsünde hızlı klasör yok."
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "None: every type has Windows' icon."
+msgstr "Yok: her türün Windows simgesi var."
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Stop excluding {name}"

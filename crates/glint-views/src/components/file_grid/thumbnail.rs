@@ -36,7 +36,7 @@ mod lru;
 mod source;
 
 use look::{ARRIVE, is_sheet};
-pub use look::{Corners, Drawn, Look, corners, fit, icon_across, kind_icon_filled, lowered, thumbnail_square};
+pub use look::{Corners, Drawn, Face, Look, corners, fit, icon_across, lowered, picture_of, thumbnail_square};
 pub(crate) use lru::Lru;
 #[cfg(test)]
 pub(crate) use source::Fut;

@@ -11,7 +11,7 @@ use crate::t;
 use glint_model::aware::{Inside, Probed, Signer, Verdict};
 use glint_model::disguise::disguise;
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
-use glint_model::file_types::{kind_of, type_label};
+use glint_model::file_types::type_label;
 use glint_model::format::{Dated, dated, format_dimensions, format_size, plural};
 use glint_model::location::Location;
 use glint_model::num::usize_from_u64;
@@ -96,7 +96,7 @@ fn one(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Head {
         picture: if entry.dir {
             HeadPicture::Folder(None)
         } else {
-            HeadPicture::Kind(kind_of(entry))
+            HeadPicture::File
         },
         facts: if entry.dir {
             folder_facts(probed)

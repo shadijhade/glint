@@ -3,7 +3,7 @@
 
 use super::covers::{FolderCovers, PrintSize};
 use super::labeled_folder;
-use super::thumbnail::{Corners, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
+use super::thumbnail::{Corners, Face, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
 use crate::art::Print;
 use crate::components::file_list::gone::Painted;
 use crate::components::file_list::name_click::NameClick;
@@ -642,7 +642,6 @@ fn picture_square(
     if look.arriving() {
         frame.arriving.set(true);
     }
-    let kind = kind_of(entry);
     let icon_px = icon_across(entry.dir, thumb, cx);
     let corners = corners(&look, entry.dir, thumb, icon_px, cx);
     let known = entry
@@ -677,7 +676,7 @@ fn picture_square(
         (None, []) if entry.dir => framed(labeled_folder(label, &[], px(icon_px), cx)),
         // A frame of the video stands in the picture's place while the pointer is on it: one of the two, never both.
         (None, []) if frame.scrubs(entry, cx) => framed(div()),
-        (None, []) => thumbnail_square(&look, kind, thumb, icon_px, true, cx),
+        (None, []) => thumbnail_square(&look, &Face::of(entry, px(thumb), cx), thumb, icon_px, true, cx),
     };
     // How it differs from the other pane, over the thumbnail.
     let status = frame.diffs.as_ref().and_then(|diffs| diffs.status(entry));

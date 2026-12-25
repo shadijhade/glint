@@ -6,7 +6,7 @@
 
 use super::order::Movable;
 use super::{Sidebar, pins};
-use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
+use crate::components::file_grid::thumbnail::{self, Face, Look, Thumbnails, Want};
 use crate::components::file_list::lego;
 use crate::components::menus::{Entry, Node};
 use crate::components::row_facts::on_network;
@@ -17,7 +17,7 @@ use crate::platform::dragdrop::are_promised;
 use crate::{notices, state, t, theme};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_lego::{LegoAction, program_name};
-use glint_model::file_types::{has_row_picture, kind_of, kind_of_name};
+use glint_model::file_types::has_row_picture;
 use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
 use glint_model::store::PinKind;
@@ -218,13 +218,14 @@ impl Sidebar {
     /// The picture of a pinned file: its own, as in a list, or that of its type.
     pub(super) fn file_art(&self, file: &Location, across: Pixels, cx: &App) -> Div {
         let Some(entry) = self.files.entry(file) else {
-            return crate::art::kind(kind_of_name(&file.base_name()), across, cx);
+            return Face::named(&file.base_name(), across, cx).drawn(across, false, cx);
         };
+        let face = Face::of(entry, across, cx);
         match self.files.look(entry, cx) {
-            Look::Icon => crate::art::kind(kind_of(entry), across, cx),
+            Look::Icon => face.drawn(across, false, cx),
             look => {
                 let across = f32::from(across);
-                thumbnail::thumbnail_square(&look, kind_of(entry), across, across, false, cx)
+                thumbnail::thumbnail_square(&look, &face, across, across, false, cx)
             }
         }
     }

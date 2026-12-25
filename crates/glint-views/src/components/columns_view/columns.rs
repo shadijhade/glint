@@ -7,11 +7,13 @@ use super::{
     StatefulInteractiveElement, Styled, TestSupportExt as _, Which, Window, calm, col, div, explorer, faded,
     format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, state, t, theme, uniform_list,
 };
+use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::file_list::name_line::name_line;
 use crate::components::held_files::spring_bar;
 use crate::components::menus::tooltip_under;
 use crate::kit::{LineAt, ReadOut as _, edge_line};
 use crate::theme::{Region, region};
+use glint_model::file_types::kind_of;
 
 /// What sets a row apart from the others.
 struct Marks {
@@ -89,8 +91,7 @@ impl ColumnsView {
             Which::Parent => ("columns-parent-row", index),
             Which::Next => ("columns-next-row", index),
         };
-        let kind = glint_model::file_types::kind_of(entry);
-        let glyph = crate::art::kind(kind, art_px, cx);
+        let glyph = picture_of(entry, art_px, cx);
         let here = theme::selected_mark(false, cx);
         let view = cx.entity();
         let (accent, ring, primary, muted) = (t.accent, t.ring, t.primary, t.muted_foreground);
@@ -130,7 +131,7 @@ impl ColumnsView {
             .when(current && !under_cursor, |row| row.border_color(here.edge))
             .when(lit, |row| row.bg(primary.opacity(0.3)).border_color(primary))
             .when(!entry.dir, |row| row.text_color(muted))
-            .when_some(theme::name_tone(kind, cx), Styled::text_color)
+            .when_some(theme::name_tone(kind_of(entry), cx), Styled::text_color)
             .when_some(faint, Styled::opacity)
             .when(opening, |row| row.child(spring_bar("columns-spring", primary)))
             .child(glyph)

@@ -6,22 +6,25 @@ use super::answering::{Replaces, Step};
 use super::naming::Note;
 use super::{AnswerBar, AnswerBarEvent, Done, GiveUp, ToFiles};
 use crate::components::command_bar::{Word, keyed, tool, word};
+use crate::components::file_grid::thumbnail::Face;
 use crate::components::menus::{Entry, MenuViewEvent, Node, Opens};
 use crate::components::preview::pane;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::kit::{isolate_name, one_line, rtl_line, spoken};
-use crate::{actions, art, state, t, theme};
+use crate::{actions, state, t, theme};
 use glint_core::file_dialog::Asked;
 use glint_core::fsx::NewItem;
 use glint_model::file_dialog::Wants;
-use glint_model::file_types::{folder_kind, kind_of, kind_of_name};
+use glint_model::file_types::{folder_kind, kind_of_name};
 use glint_model::format::{format_date, format_size};
 use glint_model::paths::into_text;
 use glint_model::store::ViewMode;
 
 /// The least a button that ends the dialog is wide, so that Cancel is no smaller a target than the other.
 const END_WIDTH: f32 = 22.;
+/// How wide the picture of the file is that would be replaced.
+const REPLACED: Pixels = px(40.);
 
 /// What the menu under the three dots does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -279,7 +282,10 @@ impl AnswerBar {
                 .unwrap_or_default(),
         ];
         let facts = rtl_line(i18n::join(&facts, Separator::Dot));
-        let kind = file.map_or_else(|| kind_of_name(&name), kind_of);
+        let face = match file {
+            Some(file) => Face::of(file, REPLACED, cx),
+            None => Face::named(&name, REPLACED, cx),
+        };
         row_start()
             .id("answer-question")
             .role(Role::AlertDialog)
@@ -288,7 +294,7 @@ impl AnswerBar {
             .test_support()
             .h(self.height.get())
             .gap(space(3.))
-            .child(div().flex_none().child(art::kind(kind, px(40.), cx)))
+            .child(face.drawn(REPLACED, false, cx))
             .child(
                 col()
                     .flex_1()

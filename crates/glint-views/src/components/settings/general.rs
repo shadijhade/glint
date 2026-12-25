@@ -268,6 +268,7 @@ impl SettingsView {
             "files" => Self::starting(&s, t, cx),
             "listing" => Self::listing(&s, t),
             "grid" => Self::grid(&s, t, cx),
+            "file-icons" => self.file_icons(&s, t),
             "sidebar" => Self::sidebar(&s, t),
             "panes" => Self::panes(&s, t),
             "this-pc" => Self::this_pc(&s, t),

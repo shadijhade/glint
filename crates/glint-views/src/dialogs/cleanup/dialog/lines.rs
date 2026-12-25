@@ -2,13 +2,13 @@
 
 use super::frame::{Frame, Mark, Snap, box_mark};
 use super::{CleanupDialog, ROW, THUMB};
-use crate::components::file_grid::thumbnail::{self, Look};
+use crate::components::file_grid::thumbnail::{self, Face, Look};
 use crate::dialogs::cleanup::DAY;
 use crate::dialogs::cleanup::model::Outcome;
 use crate::dialogs::cleanup::rules::{Group, Kind, Line, Ready, entry_of, in_root};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
-use glint_model::file_types::{is_picture_or_video, kind_of};
+use glint_model::file_types::is_picture_or_video;
 use glint_model::format::{format_count, format_date, format_size, now_ms, plural};
 use glint_model::num::nearest_f32;
 use glint_model::paths::base_name;
@@ -172,8 +172,7 @@ impl CleanupDialog {
         let on = frame.chosen.contains(&found.path);
         let shown_path = in_root(&frame.root, &found.path);
         let entry = entry_of(frame.kind, found);
-        let kind = kind_of(&entry);
-        let mark = self.item_mark(&entry, kind, window, cx);
+        let mark = self.item_mark(&entry, window, cx);
         let buttons = self.line_buttons(ix, &found.path, frame, cx);
         let date_text = (found.date > 0).then(|| format_date(found.date, None, i18n::language()));
         let date = date_text
@@ -346,7 +345,6 @@ impl CleanupDialog {
     fn item_mark(
         &self,
         entry: &glint_model::entries::FileEntry,
-        kind: &glint_model::file_types::Kind,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -358,10 +356,17 @@ impl CleanupDialog {
                 .size(px(THUMB))
                 .overflow_hidden()
                 .rounded(theme::size::RADIUS_SM)
-                .child(thumbnail::thumbnail_square(&look, kind, THUMB, 18., false, cx))
+                .child(thumbnail::thumbnail_square(
+                    &look,
+                    &Face::of(entry, px(THUMB), cx),
+                    THUMB,
+                    18.,
+                    false,
+                    cx,
+                ))
                 .into_any_element()
         } else {
-            crate::art::kind(kind, (theme::rem_size(cx) * 1.25).round(), cx).into_any_element()
+            thumbnail::picture_of(entry, (theme::rem_size(cx) * 1.25).round(), cx).into_any_element()
         }
     }
 

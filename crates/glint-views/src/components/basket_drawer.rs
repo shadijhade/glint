@@ -6,7 +6,7 @@
 //! so the menu, the palette and the drawer can never drift apart. Dragging a row drags the whole basket out of the
 //! window as a group, through the same drag-out the file list uses.
 
-use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
+use crate::components::file_grid::thumbnail::{self, Face, Look, Thumbnails, Want};
 use crate::components::file_grid::{SmallFolders, labeled_folder};
 use crate::components::file_list::pointer::start_drag;
 use crate::components::menus::MenuEvent;
@@ -19,7 +19,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, Offer};
 use crate::{i18n, t, theme};
 use glint_model::entries::{FileEntry, older_first};
-use glint_model::file_types::{has_row_picture, kind_of};
+use glint_model::file_types::has_row_picture;
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::location::Location;
 use glint_model::num::nearest_f32;
@@ -460,17 +460,17 @@ impl BasketDrawer {
         let Some(entry) = self.entries.get(path) else {
             return div().size(across).flex_none().into_any_element();
         };
-        let kind = kind_of(entry);
+        let face = Face::of(entry, across, cx);
         if has_row_picture(entry) {
             let look = self.thumbs.read(cx).look(entry, PICTURE, window.scale_factor());
             if !matches!(look, Look::Icon) {
-                return thumbnail::thumbnail_square(&look, kind, PICTURE, PICTURE * 0.8, false, cx).into_any_element();
+                return thumbnail::thumbnail_square(&look, &face, PICTURE, PICTURE * 0.8, false, cx).into_any_element();
             }
         }
         let of_label = entry.dir.then(|| self.folders.label_of(&Location::from_path(path), cx));
         let art = match of_label.flatten() {
             Some(color) => labeled_folder(Some(color), &[], across * 0.9, cx),
-            None => crate::art::kind(kind, across * 0.9, cx),
+            None => face.drawn(across * 0.9, false, cx),
         };
         div()
             .size(across)

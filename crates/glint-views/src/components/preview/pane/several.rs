@@ -4,7 +4,7 @@
 use super::PreviewPane;
 use super::model::Many;
 use crate::clipboard;
-use crate::components::file_grid::thumbnail;
+use crate::components::file_grid::thumbnail::{self, Face};
 use crate::components::menus::{Command, Entry, Node, OpenMenu, Opens};
 use crate::components::preview::more;
 use crate::components::preview::states::column;
@@ -16,7 +16,6 @@ use crate::kit::prelude::*;
 use crate::kit::spoken;
 use crate::{actions, notices, t, theme};
 use glint_model::entries::FileEntry;
-use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_date, format_size, plural, plural_sentence};
 use glint_model::paths::into_text;
 use std::path::PathBuf;
@@ -243,7 +242,7 @@ impl PreviewPane {
                 .shadow(theme::elevation::raised(cx))
                 .child(thumbnail::thumbnail_square(
                     &look,
-                    kind_of(entry),
+                    &Face::of(entry, px(side), cx),
                     side,
                     icon,
                     false,

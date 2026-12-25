@@ -2,7 +2,8 @@
 //! they are: nothing of them is loaded, and none of their code runs.
 //!
 //! An icon is several pictures of one thing, each drawn for a size. An icon file (`.ico`) lists them at its start. A
-//! program has them among its resources, which are in a tree: by type, by name, then by language.
+//! program has them among its resources, which are in a tree: by type, by name, then by language. An app from the Store has
+//! each in a file of its own, a PNG.
 
 use super::picture::decoded;
 use crate::thumbs::{Pixels, smaller};
@@ -59,7 +60,7 @@ impl From<i32> for Which {
     }
 }
 
-/// Icon `which` of the program, library or icon file `file`, at most `size` pixels on its long side. It is never made
+/// Icon `which` of the program, library, icon file or PNG `file`, at most `size` pixels on its long side. It is never made
 /// larger than it is. `None` when the file has no such icon.
 ///
 /// # Errors
@@ -86,6 +87,12 @@ pub(super) fn read(mut file: impl Read + Seek, which: Which, size: u32) -> Resul
                 let len = number(&picture[8..12]).min(MOST_IN_PICTURE);
                 bytes(&mut file, number(&picture[12..]).into(), len).map(Some)
             })
+        }
+        [0x89, b'P', b'N', b'G', ..] => {
+            let mut picture = Vec::new();
+            file.seek(SeekFrom::Start(0))?;
+            file.take(MOST_IN_PICTURE.into()).read_to_end(&mut picture)?;
+            Ok(decoded(&picture).map(|pixels| smaller(pixels, size)))
         }
         _ => Ok(None),
     }
@@ -449,6 +456,18 @@ mod tests {
         assert_eq!(pixels.width, pixels.height);
         let [blue, green, red, alpha] = pixels.bgra.as_chunks::<4>().0[0];
         Some((pixels.width, [red, green, blue, alpha]))
+    }
+
+    #[test]
+    fn a_picture_is_the_one_icon_of_its_file() {
+        let file = png(256, RED);
+        assert_eq!(look(&file, 0.into(), 48), Some((48, RED)));
+        assert_eq!(
+            look(&png(32, GREEN), 0.into(), 48),
+            Some((32, GREEN)),
+            "it is never made larger"
+        );
+        assert_eq!(look(&file[..40], 0.into(), 48), None, "it ends too soon");
     }
 
     #[test]

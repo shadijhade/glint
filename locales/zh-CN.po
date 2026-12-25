@@ -11945,6 +11945,25 @@ msgstr "网格"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for files"
+msgstr "文件使用 Windows 图标"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, from the programs that open the files. Folders "
+"keep Glint's, and so do the types that have only a blank page in Windows"
+msgstr "与文件资源管理器中显示的相同，来自打开这些文件的程序。文件夹保留 Glint 的图标，在 Windows 中只有空白页图标的类型也一样"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Only for these types of files"
+msgstr "仅用于以下文件类型"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "File icons"
+msgstr "文件图标"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "指针悬停时展开侧边栏"
 
@@ -12812,6 +12831,10 @@ msgid "Add a pattern: folder, *.log, or file name"
 msgstr "添加模式：文件夹、*.log 或文件名"
 
 #: crates/glint-views/src/components/settings/mod.rs
+msgid "Add types, e.g. docx, xlsx, zip"
+msgstr "添加类型，例如 docx、xlsx、zip"
+
+#: crates/glint-views/src/components/settings/mod.rs
 msgid "A program's name or path"
 msgstr "程序名称或路径"
 
@@ -13504,12 +13527,20 @@ msgid "Add a quick folder"
 msgstr "添加快速文件夹"
 
 #: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add types of files"
+msgstr "添加文件类型"
+
+#: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by name searches"
 msgstr "被名称搜索跳过"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by text searches"
 msgstr "被文本搜索跳过"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Types with Windows' icons"
+msgstr "使用 Windows 图标的类型"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Nothing is excluded."
@@ -13522,6 +13553,10 @@ msgstr "无：项目菜单中没有“重命名为”。"
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "None: New has no quick folders."
 msgstr "无：“新建”中没有快速文件夹。"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "None: every type has Windows' icon."
+msgstr "无：所有类型都使用 Windows 图标。"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Stop excluding {name}"

@@ -5,7 +5,7 @@ use super::layout::Dates;
 use super::name_line::name_line;
 use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::labeled_folder;
-use crate::components::file_grid::thumbnail::thumbnail_square;
+use crate::components::file_grid::thumbnail::{Face, picture_of, thumbnail_square};
 use crate::components::held_files::spring_bar;
 use crate::components::menus::{on_disk, tooltip_if_cut, tooltip_under};
 use crate::components::preview::Found;
@@ -606,21 +606,24 @@ impl FileList {
     /// then the name, or the box it is renamed in, and what is said of the item after it.
     fn name_cell(&self, row: &RowCtx, read: &mut RowRead, cx: &mut Context<Self>) -> Stateful<Div> {
         let RowCtx { frame, entry, i, t, .. } = *row;
-        let kind = kind_of(entry);
         let renaming = frame.renaming.as_deref() == Some(entry.path.as_path());
         let known = entry
             .dir
             .then(|| self.explorer.read(cx).known_id_of(&entry.path))
             .flatten();
+        let across = px(frame.box_px);
         let mark = match (self.look_of(frame, entry, cx), known) {
-            (Some(look), _) => thumbnail_square(&look, kind, frame.box_px, frame.box_px, false, cx),
-            (None, Some(known)) => crate::art::known_folder(known, px(frame.box_px), cx),
+            (Some(look), _) => {
+                let face = Face::of(entry, across, cx);
+                thumbnail_square(&look, &face, frame.box_px, frame.box_px, false, cx)
+            }
+            (None, Some(known)) => crate::art::known_folder(known, across, cx),
             // A folder is in the color of its label.
             (None, None) if entry.dir => {
                 let label = read.marked.as_ref().and_then(|marked| marked.label.as_ref());
-                labeled_folder(label.map(|label| label.tone), &[], px(frame.box_px), cx)
+                labeled_folder(label.map(|label| label.tone), &[], across, cx)
             }
-            (None, None) => crate::art::kind(kind, px(frame.box_px), cx),
+            (None, None) => picture_of(entry, across, cx),
         }
         .into_any_element();
         // The grid has just given way to the list: the picture is on its way from its tile.
@@ -642,7 +645,7 @@ impl FileList {
                 Some(rows.get(i.checked_add_signed(away)?)?.name.as_str())
             });
             let name = name
-                .when_some(theme::name_tone(kind, cx), Styled::text_color)
+                .when_some(theme::name_tone(kind_of(entry), cx), Styled::text_color)
                 .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name));
             name_cell.tooltip(tip).child(Self::held_by(mark, name, cx))
         };

@@ -1,9 +1,9 @@
 //! The last column, for a file: its picture, what is known about it and the keys.
 
 use super::{
-    AnyElement, ColumnsView, Context, Extras, FileEntry, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    Role, StatefulInteractiveElement, Styled, THUMB, Tab, TestSupportExt, Tone, Window, aware, col, div, explorer,
-    head_of, icon, isolate, kind_of, px, row_start, space, t, theme, thumbnail,
+    AnyElement, ColumnsView, Context, Extras, Face, FileEntry, FontWeight, InteractiveElement, IntoElement,
+    ParentElement, Role, StatefulInteractiveElement, Styled, THUMB, Tab, TestSupportExt, Tone, Window, aware, col, div,
+    explorer, head_of, icon, isolate, px, row_start, space, t, theme, thumbnail,
 };
 use crate::components::menus::tooltip_under;
 
@@ -54,7 +54,8 @@ impl ColumnsView {
                 None => pill,
             }
         });
-        let picture = thumbnail::thumbnail_square(&look, kind_of(entry), THUMB, 56., false, cx);
+        let face = Face::of(entry, px(THUMB), cx);
+        let picture = thumbnail::thumbnail_square(&look, &face, THUMB, 56., false, cx);
         let name = isolate(entry.name.clone());
         col()
             .id("columns-file")

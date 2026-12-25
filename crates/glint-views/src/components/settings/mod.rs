@@ -186,6 +186,7 @@ pub struct SettingsView {
     pub(crate) exclusions: Entity<pattern::PatternEditor>,
     pub(crate) quick_renames: Entity<pattern::PatternEditor>,
     pub(crate) quick_folders: Entity<pattern::PatternEditor>,
+    pub(crate) icon_types: Entity<pattern::PatternEditor>,
     pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
     pub(crate) text: Entity<text::TextPanel>,
     /// The sections about Glint's look that were on screen, by their names.
@@ -273,6 +274,12 @@ impl SettingsView {
         let folders = cx
             .new(|cx| pattern::PatternEditor::new(pattern::Which::QuickFolders, "{now:yyyy-MM-dd}".into(), window, cx));
         (renames, folders)
+    }
+
+    /// The editor of the types of files that have Windows' icons.
+    fn icon_types_editor(window: &mut Window, cx: &mut Context<Self>) -> Entity<pattern::PatternEditor> {
+        let example = t!("Add types, e.g. docx, xlsx, zip");
+        cx.new(|cx| pattern::PatternEditor::new(pattern::Which::IconTypes, example, window, cx))
     }
 
     /// The settings' parts that are views of their own: instant search, the tools, File Explorer's rows and About.
@@ -383,13 +390,12 @@ impl SettingsView {
         subscriptions.shrink_to_fit();
         widgets::mark(None);
 
-        let page = section.and_then(Page::of_section).unwrap_or(Page::Overview);
         let mut this = Self {
             backend,
             scroll: scroll.clone(),
             focus: cx.focus_handle(),
             pages: cx.focus_handle().tab_stop(true),
-            page,
+            page: section.and_then(Page::of_section).unwrap_or(Page::Overview),
             side_scroll: ScrollHandle::new(),
             reveal_page: true,
             order: Vec::new(),
@@ -406,6 +412,7 @@ impl SettingsView {
             exclusions,
             quick_renames,
             quick_folders,
+            icon_types: Self::icon_types_editor(window, cx),
             custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll, window, cx)),
             text,
             knobs: HashMap::new(),

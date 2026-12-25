@@ -1,11 +1,12 @@
-//! What a tile draws in its square: a picture, a stand-in from another size, or the kind's icon, and how big it is
-//! drawn.
+//! What a tile draws in its square: a picture, a stand-in from another size, or what a file of its type is shown by
+//! ([`Face`]), and how big it is drawn.
 
 use super::{
-    App, Arc, Div, FluentBuilder, IconName, IntoElement, Kind, ParentElement, Pixels, RenderImage, Styled, div, img,
-    pixels_of, px, size, theme,
+    App, Arc, Div, FileEntry, FluentBuilder, IconName, IntoElement, Kind, ParentElement, Pixels, RenderImage, Size,
+    Styled, div, img, pixels_of, px, size, theme,
 };
-use glint_model::file_types::{Icon as KindIcon, folder_kind};
+use crate::art::TypeIcon;
+use glint_model::file_types::{Icon as KindIcon, folder_kind, kind_of, kind_of_name};
 use glint_model::style::Tiles;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::ops::Range;
@@ -45,8 +46,8 @@ pub(super) const ARRIVE: std::time::Duration = std::time::Duration::from_millis(
 /// What a tile draws in its square.
 #[derive(Clone)]
 pub enum Look {
-    /// The icon of the file's kind: no thumbnail yet, or none at all. It stays until the picture is in, so a tile
-    /// never blinks out first.
+    /// What a file of its type is shown by ([`Face`]): no thumbnail yet, or none at all. It stays until the picture is in,
+    /// so a tile never blinks out first.
     Icon,
     /// This size's picture, or the icon that the file or its type has for it.
     Picture(Drawn),
@@ -159,25 +160,68 @@ pub fn corners(look: &Look, folder: bool, box_px: f32, icon_px: f32, cx: &App) -
     }
 }
 
-/// A kind's picture, `icon_px` square: Glint's folder, or the kind's page ([`crate::art`]).
-pub fn kind_icon_filled(kind: &Kind, icon_px: Pixels, cx: &App) -> Div {
-    crate::art::kind(kind, icon_px, cx)
+/// What a file is shown by where there is no picture of what is in it: the icon that Windows has for its type, if the
+/// person would rather have that ([`WindowsIcons`](glint_model::store::WindowsIcons)), or Glint's own picture of its kind.
+/// A folder always has Glint's.
+pub struct Face {
+    kind: &'static Kind,
+    windows: Option<TypeIcon>,
 }
 
-/// A file's own icon, in the square its kind's picture would have, `across` wide: in the middle of it or, with
-/// `bottom`, on the foot a page has there. One that is too small for the square stands on the kind's page, in the place
-/// of its sign: alone it would be lost, and made larger a blur.
-fn own_icon(drawn: &Drawn, kind: &Kind, across: Pixels, bottom: bool, cx: &App) -> Div {
-    let size = size(px(drawn.width), px(drawn.height));
+impl Face {
+    /// That of `entry`, in the place of a thumbnail `square` wide.
+    pub fn of(entry: &FileEntry, square: Pixels, cx: &App) -> Self {
+        Self::with(kind_of(entry), entry.ext(), square, cx)
+    }
+
+    /// [`Face::of`] for a file called `name` that wasn't read.
+    pub fn named(name: &str, square: Pixels, cx: &App) -> Self {
+        let name = name.to_lowercase();
+        let extension = name.rsplit_once('.').map_or("", |(_, extension)| extension);
+        Self::with(kind_of_name(&name), extension, square, cx)
+    }
+
+    fn with(kind: &'static Kind, extension: &str, square: Pixels, cx: &App) -> Self {
+        let windows = crate::state::settings(cx).windows_icons.has(extension);
+        let windows = windows.then(|| crate::art::of_type(extension, square, cx)).flatten();
+        Self { kind, windows }
+    }
+
+    /// Whether it is Windows' icon.
+    #[cfg(test)]
+    #[must_use]
+    pub fn is_of_windows(&self) -> bool {
+        self.windows.is_some()
+    }
+
+    /// It, in a square `across` wide: Windows' icon in the middle of it or, with `bottom`, on the foot a page has there.
+    pub fn drawn(&self, across: Pixels, bottom: bool, cx: &App) -> Div {
+        match &self.windows {
+            Some(icon) => own_icon((&icon.picture, icon.size), self.kind, across, bottom, cx),
+            None => crate::art::kind(self.kind, across, cx),
+        }
+    }
+}
+
+/// The picture of a file or a folder, `across` wide, where none of what is in it is shown ([`Face`]).
+pub fn picture_of(entry: &FileEntry, across: Pixels, cx: &App) -> Div {
+    Face::of(entry, across, cx).drawn(across, false, cx)
+}
+
+/// The `icon` of a file or of its type, and how large it is shown, in the square its kind's picture would have, `across`
+/// wide: in the middle of it or, with `bottom`, on the foot a page has there. One that is too small for the square stands
+/// on the kind's page, in the place of its sign: alone it would be lost, and made larger a blur.
+fn own_icon(icon: (&Arc<RenderImage>, Size<Pixels>), kind: &Kind, across: Pixels, bottom: bool, cx: &App) -> Div {
+    let (icon, size) = icon;
     if size.width.max(size.height) * 2. <= across {
-        return crate::art::page_with(across, theme::kind_tone(kind, cx).color, drawn.image.clone(), size, cx);
+        return crate::art::page_with(across, theme::kind_tone(kind, cx).color, icon.clone(), size, cx);
     }
     let under = if bottom {
         across * crate::art::under(false, cx)
     } else {
         (across - size.height) / 2.
     };
-    let icon = img(drawn.image.clone())
+    let icon = img(icon.clone())
         .absolute()
         .left((across - size.width) / 2.)
         .bottom(under)
@@ -204,11 +248,11 @@ fn print(drawn: &Drawn, bottom: bool, cx: &App) -> impl IntoElement + use<> {
     }
 }
 
-/// A tile's thumbnail square: the kind's icon, `icon_px` square, until the picture is in; then the picture, centred and
+/// A tile's thumbnail square: the file's `face`, `icon_px` square, until the picture is in; then the picture, centred and
 /// (with `bottom`) sitting on the bottom of its square as in File Explorer, so names line up under pictures of any
-/// shape ([`lowered`] for the icon). A file's own icon stands where the kind's did (`own_icon`), and so does the
-/// folder a shortcut leads to, with the sign of a link on it.
-pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bottom: bool, cx: &App) -> Div {
+/// shape ([`lowered`] for the face). A file's own icon stands where that did (`own_icon`), and so does the folder a
+/// shortcut leads to, with the sign of a link on it.
+pub fn thumbnail_square(look: &Look, face: &Face, box_px: f32, icon_px: f32, bottom: bool, cx: &App) -> Div {
     // Where Glint's own picture of a folder or a file stands, `across` wide.
     let stood = |picture: Div, folder: bool, across: f32| {
         if bottom {
@@ -218,8 +262,8 @@ pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bot
         }
     };
     let icon = || {
-        let icon = kind_icon_filled(kind, px(icon_px), cx);
-        stood(icon, kind.icon == KindIcon::Folder, icon_px)
+        let icon = face.drawn(px(icon_px), bottom, cx);
+        stood(icon, face.kind.icon == KindIcon::Folder, icon_px)
     };
     let square = div()
         .relative()
@@ -238,7 +282,8 @@ pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bot
             (*shown, layer.child(stood(folder, true, across)))
         }
         Look::Picture(drawn) | Look::StandIn(drawn) if drawn.icon => {
-            let icon = own_icon(drawn, kind, px(icon_px), bottom, cx);
+            let size = size(px(drawn.width), px(drawn.height));
+            let icon = own_icon((&drawn.image, size), face.kind, px(icon_px), bottom, cx);
             (drawn.shown, layer.child(stood(icon, false, icon_px)))
         }
         Look::Picture(drawn) | Look::StandIn(drawn) => {

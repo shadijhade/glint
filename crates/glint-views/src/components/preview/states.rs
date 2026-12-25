@@ -1,9 +1,10 @@
 //! The preview's states, as every kind of preview shows them: what is in the middle of the pane.
 
+use crate::components::file_grid::thumbnail::picture_of;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::FileEntry;
-use glint_model::file_types::{Kind, kind_of, type_label};
+use glint_model::file_types::type_label;
 use std::time::Duration;
 
 /// A spinner shows only for what takes a moment.
@@ -116,7 +117,7 @@ pub fn only_the_start(cx: &App) -> impl IntoElement + use<> {
 
 /// The file's kind, drawn large where the file itself isn't shown.
 pub fn kind_picture(entry: &FileEntry, cx: &App) -> impl IntoElement + use<> {
-    crate::art::kind(kind_of(entry), ART, cx)
+    picture_of(entry, ART, cx)
 }
 
 /// The file's kind in the middle of the pane, and nothing else.
@@ -133,15 +134,16 @@ pub fn icon_and_text(id: &'static str, name: IconName, color: Hsla, text: Shared
 
 /// What a [`Waiting`] shows: the kind and the name, and once it is `late` a spinner beside `what` is being done. Their
 /// line has its place from the start, so nothing moves when they come.
-fn loading(kind: &Kind, name: SharedString, what: Option<SharedString>, late: bool, cx: &App) -> Middle {
+fn loading(entry: &FileEntry, what: Option<SharedString>, late: bool, cx: &App) -> Middle {
     let color = theme::tokens(cx).primary;
+    let name = SharedString::from(entry.name.clone());
     middle(
         "preview-waiting",
         Role::Status,
         t!("Loading {name}", name = name.clone()),
         cx,
     )
-    .child(crate::art::kind(kind, ART, cx))
+    .child(kind_picture(entry, cx))
     .child(sentence(isolate(name)).truncate())
     .child(
         row_start()
@@ -156,13 +158,12 @@ fn loading(kind: &Kind, name: SharedString, what: Option<SharedString>, late: bo
 
 /// What a [`Waiting`] shows before its spinner, for a file whose turn hasn't come yet.
 pub fn before_waiting(entry: &FileEntry, cx: &App) -> Middle {
-    loading(kind_of(entry), entry.name.clone().into(), None, false, cx)
+    loading(entry, None, false, cx)
 }
 
 /// A file still being read: its kind and its name at once, and a spinner once it takes a moment.
 pub struct Waiting {
-    kind: &'static Kind,
-    name: SharedString,
+    entry: FileEntry,
     /// What is being done, when it is more than reading the file ("Extracting from the archive…").
     what: Option<SharedString>,
     late: bool,
@@ -181,8 +182,7 @@ impl Waiting {
             .ok();
         });
         Waiting {
-            kind: kind_of(entry),
-            name: entry.name.clone().into(),
+            entry: entry.clone(),
             what,
             late: false,
             _later: later,
@@ -199,6 +199,6 @@ impl Waiting {
 
 impl Render for Waiting {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        loading(self.kind, self.name.clone(), self.what.clone(), self.late, cx)
+        loading(&self.entry, self.what.clone(), self.late, cx)
     }
 }

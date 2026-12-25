@@ -1,10 +1,11 @@
-//! An add-a-pattern box with removable chips, for the folders and patterns searches skip and for the quick renames and
-//! folders. It edits one of those lists in the settings and keeps only the text being typed.
+//! An add-a-pattern box with removable chips, for the folders and patterns searches skip, for the quick renames and
+//! folders, and for the types of files that have Windows' icons. It edits one of those lists in the settings and keeps only
+//! the text being typed.
 
 use super::widgets::{self, chip};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_model::store::Settings;
+use glint_model::store::{Settings, WindowsIcons};
 
 /// Which list of the settings an editor edits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,6 +18,8 @@ pub enum Which {
     QuickRenames,
     /// The names New's quick folders get (`quickFolders`).
     QuickFolders,
+    /// The types of files that have Windows' icons (`windowsIconTypes`).
+    IconTypes,
 }
 
 impl Which {
@@ -26,6 +29,7 @@ impl Which {
             Which::TextExclusions => &settings.exclusions,
             Which::QuickRenames => &settings.quick_renames,
             Which::QuickFolders => &settings.quick_folders,
+            Which::IconTypes => &settings.windows_icons.types,
         }
     }
 
@@ -35,6 +39,17 @@ impl Which {
             Which::TextExclusions => &mut settings.exclusions,
             Which::QuickRenames => &mut settings.quick_renames,
             Which::QuickFolders => &mut settings.quick_folders,
+            Which::IconTypes => &mut settings.windows_icons.types,
+        }
+    }
+
+    /// What of the list is `typed`: one pattern, or as many types as are written there.
+    fn written(self, typed: &str) -> Vec<String> {
+        match self {
+            Which::FindExclusions | Which::TextExclusions | Which::QuickRenames | Which::QuickFolders => {
+                vec![typed.to_owned()]
+            }
+            Which::IconTypes => WindowsIcons::written(typed).collect(),
         }
     }
 
@@ -44,6 +59,7 @@ impl Which {
             Which::TextExclusions => "exclusions",
             Which::QuickRenames => "quick-renames",
             Which::QuickFolders => "quick-folders",
+            Which::IconTypes => "icon-types",
         }
     }
 
@@ -54,6 +70,7 @@ impl Which {
             Which::TextExclusions => t!("Add a pattern"),
             Which::QuickRenames => t!("Add a quick rename"),
             Which::QuickFolders => t!("Add a quick folder"),
+            Which::IconTypes => t!("Add types of files"),
         }
     }
 
@@ -64,6 +81,7 @@ impl Which {
             Which::TextExclusions => t!("Skipped by text searches"),
             Which::QuickRenames => t!("Quick renames"),
             Which::QuickFolders => t!("Quick folders"),
+            Which::IconTypes => t!("Types with Windows' icons"),
         }
     }
 
@@ -73,6 +91,7 @@ impl Which {
             Which::FindExclusions | Which::TextExclusions => t!("Nothing is excluded."),
             Which::QuickRenames => t!("None: the item menu has no Rename as."),
             Which::QuickFolders => t!("None: New has no quick folders."),
+            Which::IconTypes => t!("None: every type has Windows' icon."),
         }
     }
 
@@ -80,7 +99,7 @@ impl Which {
     fn remove_label(self, name: &str) -> SharedString {
         match self {
             Which::FindExclusions | Which::TextExclusions => t!("Stop excluding {name}", name = name),
-            Which::QuickRenames | Which::QuickFolders => t!("Remove {name}", name = name),
+            Which::QuickRenames | Which::QuickFolders | Which::IconTypes => t!("Remove {name}", name = name),
         }
     }
 }
@@ -147,8 +166,10 @@ impl PatternEditor {
     pub fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = self.typed(cx);
         let which = self.which;
-        if let Some(next) = with_pattern(which.list(state::settings(cx)), &typed) {
-            state::update(cx, |settings| *which.list_mut(settings) = next);
+        for pattern in which.written(&typed) {
+            if let Some(next) = with_pattern(which.list(state::settings(cx)), &pattern) {
+                state::update(cx, |settings| *which.list_mut(settings) = next);
+            }
         }
         self.input.update(cx, |input, cx| input.set_value("", window, cx));
         cx.notify();

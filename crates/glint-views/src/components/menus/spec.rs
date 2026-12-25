@@ -13,7 +13,6 @@ use crate::actions::{self, BINDINGS};
 use crate::components::file_grid::label_read;
 use crate::i18n;
 use crate::kit::prelude::*;
-use glint_model::file_types::Kind;
 use glint_model::location::Location;
 use glint_model::mosaic::Arrangement;
 use std::any::Any;
@@ -110,26 +109,14 @@ impl Head {
 }
 
 /// The picture in a menu's head.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum HeadPicture {
-    /// A file of this kind (`art::kind`).
-    Kind(&'static Kind),
+    /// The file that is called as the head's title says.
+    File,
     /// A folder, in the color of its label if it has one.
     Folder(Option<Hsla>),
     /// Several items.
     Several,
-}
-
-impl PartialEq for HeadPicture {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            // A kind is one of the table's entries: the same entry is the same kind.
-            (HeadPicture::Kind(a), HeadPicture::Kind(b)) => std::ptr::eq(*a, *b),
-            (HeadPicture::Folder(a), HeadPicture::Folder(b)) => a == b,
-            (HeadPicture::Several, HeadPicture::Several) => true,
-            _ => false,
-        }
-    }
 }
 
 /// One thing worth pointing out in a menu's head: "In use by Word", "From github.com".

@@ -5,8 +5,9 @@
 //!
 //! [`folder`], [`page()`], [`page_with`] (a page with a picture on it), [`emblem()`] (the rail, tabs, This PC, the
 //! address bar and the preview pane) and [`kind`] (a folder or a page by file kind) are Glint's own drawings, or those of
-//! another look the person chose ([`Icons`](glint_model::style::Icons)), or drawings of their own ([`Drawings`]). [`Light`],
-//! [`scene()`], [`pattern()`], [`weather()`], [`stickers()`] and [`film()`] are what is behind the window, on it and over it.
+//! another look the person chose ([`Icons`](glint_model::style::Icons)), or drawings of their own ([`Drawings`]). [`of_type()`]
+//! is the icon that Windows has for a type of files. [`Light`], [`scene()`], [`pattern()`], [`weather()`], [`stickers()`] and
+//! [`film()`] are what is behind the window, on it and over it.
 
 mod emblem;
 mod film;
@@ -14,6 +15,7 @@ mod focus;
 mod light;
 mod looks;
 mod motif;
+mod of_type;
 mod own;
 mod page;
 mod pattern;
@@ -29,6 +31,9 @@ pub use film::film;
 pub use light::Light;
 pub use looks::dressed;
 pub use motif::{motif, motif_on_folders, name_of_sign, sign_named, signs, signs_like, sticker_names, turns, wide};
+#[cfg(any(test, feature = "test-support"))]
+pub use of_type::read_types_with;
+pub use of_type::{TypeIcon, of_type};
 pub use own::{Pose, fitted};
 pub use pattern::pattern;
 pub use scene::{Lettering, Part, banner, has_banner, has_head_drawing, poster, scene, scene_is_in_head, scene_swatch};
@@ -288,6 +293,7 @@ pub fn take_evicted() -> Vec<Arc<RenderImage>> {
         film::begin_frame(&mut evicted);
         scene::begin_frame(&mut evicted);
         own::begin_frame(&mut evicted);
+        of_type::begin_frame(&mut evicted);
         std::mem::take(&mut *evicted)
     })
 }

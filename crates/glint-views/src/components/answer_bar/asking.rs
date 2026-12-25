@@ -3,7 +3,7 @@
 //! the window, as the rest of the bar's start does.
 
 use super::title_of;
-use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
+use crate::components::file_grid::thumbnail::{self, Face, Look, Thumbnails, Want};
 use crate::core_bridge;
 use crate::kit::isolate;
 use crate::kit::prelude::*;
@@ -75,7 +75,8 @@ impl Asking {
         if matches!(look, Look::Icon) {
             crate::art::kind(kind_of(entry), px(ICON), cx).into_any_element()
         } else {
-            thumbnail::thumbnail_square(&look, kind_of(entry), ICON, ICON, false, cx).into_any_element()
+            let face = Face::of(entry, px(ICON), cx);
+            thumbnail::thumbnail_square(&look, &face, ICON, ICON, false, cx).into_any_element()
         }
     }
 }

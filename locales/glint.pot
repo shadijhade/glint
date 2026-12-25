@@ -11922,6 +11922,25 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for files"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, from the programs that open the files. Folders "
+"keep Glint's, and so do the types that have only a blank page in Windows"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Only for these types of files"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "File icons"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr ""
 
@@ -12775,6 +12794,10 @@ msgid "Add a pattern: folder, *.log, or file name"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/mod.rs
+msgid "Add types, e.g. docx, xlsx, zip"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/mod.rs
 msgid "A program's name or path"
 msgstr ""
 
@@ -13467,11 +13490,19 @@ msgid "Add a quick folder"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add types of files"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by name searches"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by text searches"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Types with Windows' icons"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pattern.rs
@@ -13484,6 +13515,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "None: New has no quick folders."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "None: every type has Windows' icon."
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pattern.rs

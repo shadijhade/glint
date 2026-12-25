@@ -1,6 +1,7 @@
 //! What is in a folder, listed under its card: a look into it without going there.
 
 use super::quick_look;
+use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::file_list::name_line::name_line;
 use crate::explorer::{self, NavOptions};
 use crate::kit::prelude::*;
@@ -156,7 +157,7 @@ impl Inside {
                 .into_any_element();
         };
         let (kind, over) = (kind_of(item), t.accent);
-        let picture = crate::art::kind(kind, (theme::rem_size(cx) * 1.125).round(), cx);
+        let picture = picture_of(item, (theme::rem_size(cx) * 1.125).round(), cx);
         let small = |text: SharedString, wide: f32| {
             div()
                 .w(rems(wide))

@@ -314,6 +314,31 @@ fn patterns_are_added_trimmed_once_and_taken_out_with_their_cross(cx: &mut TestA
     assert!(has(&mut visual, "Stop excluding مجلد_قديم"));
 }
 
+/// Issue #117.
+#[gpui_kit::test]
+fn the_types_with_windows_icons_are_there_with_their_switch_and_can_be_typed_in_one_go(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "file-icons");
+    let every_type = "None: every type has Windows' icon.";
+    assert!(!settings(&mut visual).windows_icons.on && !has(&mut visual, every_type));
+    click(&mut visual, "settings-switch-windows-icons");
+    assert!(settings(&mut visual).windows_icons.on && has(&mut visual, every_type));
+    let editor = visual.update(|_, cx| view.read(cx).icon_types.clone());
+    let input = visual.update(|_, cx| editor.read(cx).input().clone());
+    type_into(&mut visual, &input, " .DOCX, *.xlsx; zip docx ");
+    click(&mut visual, "settings-button-icon-types-add");
+    assert_eq!(settings(&mut visual).windows_icons.types, ["docx", "xlsx", "zip"]);
+    assert!(has(&mut visual, "Remove xlsx"));
+    click(&mut visual, "settings-chip-icon-types-1");
+    assert_eq!(settings(&mut visual).windows_icons.types, ["docx", "zip"]);
+    // They are kept while the switch is off.
+    click(&mut visual, "settings-switch-windows-icons");
+    assert!(!has(&mut visual, "Remove zip"));
+    assert_eq!(settings(&mut visual).windows_icons.types, ["docx", "zip"]);
+}
+
 #[gpui_kit::test]
 fn the_text_search_presets_toggle_their_patterns_and_remove_all_empties_the_list(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -6,15 +6,14 @@ use super::previewer::Previewer;
 use super::sources::{ArchiveFacts, Counts, sources};
 use super::states::{Middle, Waiting, icon_and_text, middle};
 use super::trouble::{Told, Trouble, no_preview};
-use crate::art;
 use crate::components::file_grid::FolderPicture;
+use crate::components::file_grid::thumbnail::picture_of;
 use crate::dialogs::password::PasswordForm;
 use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions, NoAccess};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::{FileEntry, attr};
-use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
 use glint_model::location::Location;
 use glint_model::store::ViewMode;
@@ -563,7 +562,7 @@ impl Render for ArchiveCard {
                 explorer::explorer(cx).update(cx, |explorer, cx| explorer.navigate(archive, NavOptions::default(), cx));
             });
         let across = PAGE.to_pixels(window.rem_size()).round();
-        let page = art::kind(kind_of(&self.entry), across, cx);
+        let page = picture_of(&self.entry, across, cx);
         let card = middle("preview-archive", Role::Group, self.entry.name.clone(), cx).child(page);
         match &self.facts {
             None => card.child(open),

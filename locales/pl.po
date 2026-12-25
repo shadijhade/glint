@@ -12747,6 +12747,28 @@ msgstr "Siatka"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for files"
+msgstr "Ikony Windows dla plików"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, from the programs that open the files. Folders "
+"keep Glint's, and so do the types that have only a blank page in Windows"
+msgstr ""
+"Te, które pokazuje Eksplorator plików, z programów otwierających te pliki. "
+"Foldery zachowują ikony Glint, podobnie jak typy, które w Windows mają tylko "
+"pustą kartkę"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Only for these types of files"
+msgstr "Tylko dla tych typów plików"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "File icons"
+msgstr "Ikony plików"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "Rozwijaj pasek boczny po najechaniu kursorem"
 
@@ -13709,6 +13731,10 @@ msgid "Add a pattern: folder, *.log, or file name"
 msgstr "Dodaj wzorzec: folder, *.log lub nazwę pliku"
 
 #: crates/glint-views/src/components/settings/mod.rs
+msgid "Add types, e.g. docx, xlsx, zip"
+msgstr "Dodaj typy, np. docx, xlsx, zip"
+
+#: crates/glint-views/src/components/settings/mod.rs
 msgid "A program's name or path"
 msgstr "Nazwa programu lub ścieżka do niego"
 
@@ -14416,12 +14442,20 @@ msgid "Add a quick folder"
 msgstr "Dodaj szybki folder"
 
 #: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add types of files"
+msgstr "Dodaj typy plików"
+
+#: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by name searches"
 msgstr "Pomijane przy wyszukiwaniu po nazwie"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by text searches"
 msgstr "Pomijane przy wyszukiwaniu w treści"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Types with Windows' icons"
+msgstr "Typy z ikonami Windows"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Nothing is excluded."
@@ -14434,6 +14468,10 @@ msgstr "Brak: menu elementu nie zawiera opcji Zmień nazwę na."
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "None: New has no quick folders."
 msgstr "Brak: menu Nowy nie zawiera szybkich folderów."
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "None: every type has Windows' icon."
+msgstr "Brak: każdy typ ma ikonę Windows."
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Stop excluding {name}"

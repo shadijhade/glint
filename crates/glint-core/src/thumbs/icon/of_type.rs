@@ -1,6 +1,7 @@
 //! The icon that Windows has for a type of file, as the program that the type belongs to brought it. Glint has pictures
-//! of its own for the types it knows. All files of any other, such as a game's or a seldom seen program's, are shown by
-//! their type's icon, unless Windows makes thumbnails of them.
+//! of its own for the types it knows, but a person can have Windows' icons for those too ([`icon_of_type`]). All files of
+//! any other, such as a game's or a seldom seen program's, are shown by their type's icon, unless Windows makes thumbnails
+//! of them.
 
 use super::file::Which;
 use super::{Outcome, Pixels, named};
@@ -8,7 +9,7 @@ use crate::thumbs::win::makes_thumbnails;
 use glint_model::file_types::is_known_name;
 use glint_model::grid::icon_size;
 use glint_model::num::nearest_f32;
-use glint_win::shell::associations;
+use glint_win::shell::{associations, indirect_string};
 use glint_win::volumes::NoDiskDialogs;
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -66,6 +67,17 @@ impl Icon {
     }
 }
 
+/// The icon that Windows has for the files with this `extension`, in lower case and without its dot, at most `size` pixels on
+/// its long side. `None` where it has no more than a plain page for them. Nothing of it is kept, and reading it takes a while:
+/// call it off the UI thread.
+#[must_use]
+pub fn icon_of_type(extension: &str, size: u32) -> Option<Pixels> {
+    let _quiet = NoDiskDialogs::on_this_thread();
+    let place = associations::default_icon(OsStr::new(&format!(".{extension}")))?;
+    let (file, which) = place_of(&place)?;
+    named(file.as_ref(), which, size).ok().flatten()
+}
+
 /// Whether the file at `path` is shown by the icon of its type, for which nothing of the file itself is needed.
 pub(in crate::thumbs) fn is_shown_by(path: &Path) -> bool {
     extension_of(path).is_some_and(|extension| matches!(look_up(&mut types(), extension), Shown::Icon(_)))
@@ -111,9 +123,13 @@ fn extension_of(path: &Path) -> Option<String> {
 }
 
 /// Where an icon is that Windows says as `text`: the path of a file, in quotes or not, and after a comma its place in
-/// there, or below 0 its ID. `None` for the plain page, which is what a type has that no program has claimed, and where
-/// each file has an icon of its own in it (`%1`).
+/// there, or below 0 its ID; or the name of a picture that an app from the Store has (`@{Package?ms-resource://…}`).
+/// `None` for the plain page, which is what a type has that no program has claimed, and where each file has an icon of its
+/// own in it (`%1`).
 fn place_of(text: &str) -> Option<(String, Which)> {
+    if text.starts_with("@{") {
+        return Some((indirect_string(text).ok()?, Which::Place(0)));
+    }
     let place = text
         .rsplit_once(',')
         .and_then(|(file, index)| Some((file, index.trim().parse::<i32>().ok()?)));
@@ -165,6 +181,10 @@ mod tests {
             ("shell32.dll", None),
             ("", None),
             (r"C:\Apps\", None),
+            (
+                "@{No.Such.App_8wekyb3d8bbwe?ms-resource://No.Such.App/Files/Page.png}",
+                None,
+            ),
         ] {
             let place = place.map(|(file, which)| (file.to_owned(), which));
             assert_eq!(place_of(text), place, "{text}");
@@ -213,6 +233,18 @@ mod tests {
         };
         assert_eq!(color(from_a_file.at(48)), Some((48, vec![0, 0, 255, 255])));
         assert_eq!(color(Icon::default().at(48)), None, "a type no program has claimed");
+    }
+
+    #[test]
+    fn windows_has_an_icon_for_a_type_that_glint_knows_too() {
+        for size in [16, 48] {
+            let icon = icon_of_type("dll", size).expect("every Windows has one for its libraries");
+            assert_eq!((icon.width, icon.height), (size, size));
+        }
+        assert!(
+            icon_of_type("glint-test-type", 48).is_none(),
+            "the plain page is no type's own"
+        );
     }
 
     #[test]

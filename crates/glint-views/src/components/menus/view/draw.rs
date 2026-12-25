@@ -6,6 +6,7 @@ use super::{
     forward_chevron,
 };
 use crate::components::file_grid::labeled_folder;
+use crate::components::file_grid::thumbnail::Face;
 use crate::components::menus::spec::{Badge, Entry, Glyph, Head, HeadPicture, Node, Run, Tone};
 use crate::components::mosaic::miniature;
 use crate::kit::prelude::*;
@@ -426,7 +427,7 @@ impl MenuView {
         let rem = window.rem_size();
         let room = room - space(2. * fit::ROW_PAD).to_pixels(rem);
         let picture = match &head.picture {
-            HeadPicture::Kind(kind) => art::kind(kind, fit::PICTURE, cx),
+            HeadPicture::File => Face::named(&head.title, fit::PICTURE, cx).drawn(fit::PICTURE, false, cx),
             HeadPicture::Folder(label) => labeled_folder(*label, &[], fit::PICTURE, cx),
             HeadPicture::Several => art::page(fit::PICTURE, t.muted_foreground, Some(IconName::Files), cx),
         };

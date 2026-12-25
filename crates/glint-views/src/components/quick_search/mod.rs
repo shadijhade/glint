@@ -8,13 +8,12 @@
 //! Start-up calls [`init`], then [`warm`]; the shortcut and tray call [`toggle`]. Its keys are bound in the context
 //! `QuickSearch > Input`, not in `actions::BINDINGS`.
 
-use crate::components::file_grid::thumbnail::kind_icon_filled;
+use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::read_as;
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{clipboard, core_bridge, persistence, state, t, theme};
 use glint_model::entries::FileEntry;
-use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
 use glint_model::keyboard::readings;
 use glint_model::location::Location;
@@ -757,7 +756,6 @@ impl QuickSearch {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let kind = kind_of(entry);
         let name = isolate(entry.name.clone());
         // The isolate puts a mark before the name (and one after it): the marked range moves past the first.
         let shift = if name.len() == entry.name.len() {
@@ -819,7 +817,7 @@ impl QuickSearch {
                 cx.listener(move |this, event: &ClickEvent, _, cx| this.open(path.clone(), event.modifiers().alt, cx)),
             )
             // As tall as the two lines beside it let it be.
-            .child(kind_icon_filled(kind, (theme::rem_size(cx) * 1.5).round(), cx))
+            .child(picture_of(entry, (theme::rem_size(cx) * 1.5).round(), cx))
             .child(
                 col()
                     .flex_1()

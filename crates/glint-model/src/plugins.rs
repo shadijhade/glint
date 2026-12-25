@@ -599,7 +599,7 @@ pub fn extensions(written: &[String]) -> Result<Vec<String>, Problem> {
 /// # Errors
 ///
 /// When no file's name can end like it.
-fn extension(written: &str) -> Result<String, custom::Problem> {
+pub(crate) fn extension(written: &str) -> Result<String, custom::Problem> {
     let of = written.trim().trim_start_matches(['*', '.']).to_lowercase();
     // What comes after the last dot of a name has none, and a name has none of the others.
     if of.is_empty() || of.contains(['.', '*', '?', '/', '\\', ':', '|', '<', '>', '"', ',', ';', ' ']) {
