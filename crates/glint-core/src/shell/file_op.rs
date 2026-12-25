@@ -13,6 +13,7 @@ use crate::{archive, fsx};
 use glint_model::paths::into_text;
 use glint_win::security::inheritance::FolderRights;
 use glint_win::text::{exact_path, is_misread};
+use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -311,21 +312,40 @@ fn rename_exact(path: PathBuf, to: PathBuf) -> Result<Performed, Error> {
     })
 }
 
-/// Moves `items` back when some have a path that Windows' copy engine reads as another's. Each of those is renamed, in its
-/// turn, as what is in a folder has to leave before the folder does.
+/// Whether Windows' copy engine can't move `items` back at once: it reads the path of some as another's, or some go into a
+/// folder that comes back with them.
+fn need_turns(items: &[Back]) -> bool {
+    let mut places = HashSet::new();
+    items.iter().any(|item| {
+        let waits = is_loose(item) || goes_into(item, &places);
+        places.insert(item.place());
+        waits
+    })
+}
+
+/// Whether `item` goes into one of the folders at `places`.
+fn goes_into(item: &Back, places: &HashSet<PathBuf>) -> bool {
+    item.folder.ancestors().any(|above| places.contains(above))
+}
+
+/// Moves `items` back that need turns ([`need_turns`]). Those whose path Windows' copy engine reads as another's are
+/// renamed, each in its turn, as what is in a folder has to leave before the folder does. The others go in runs: before one
+/// begins, the folders that its items go into are made, and one that comes back itself would find its name taken.
 ///
 /// # Errors
 ///
 /// The first error, with what is done. One item that can't go back doesn't keep the others from it.
-fn move_back_exact(owner: isize, items: Vec<Back>, mover: Mover) -> Result<Performed, Error> {
+fn move_back_in_turns(owner: isize, items: Vec<Back>, mover: Mover) -> Result<Performed, Error> {
     let (mut done, mut uncarried, mut failed) = (Vec::new(), Vec::new(), None);
     let mut items = items.into_iter().peekable();
     while let Some(item) = items.next() {
         let performed = if is_loose(&item) {
             make_folder(&item.folder).and_then(|()| rename_exact(item.path.clone(), item.place()))
         } else {
+            let mut places = HashSet::from([item.place()]);
             let mut others = vec![item];
-            while let Some(other) = items.next_if(|item| !is_loose(item)) {
+            while let Some(other) = items.next_if(|item| !is_loose(item) && !goes_into(item, &places)) {
+                places.insert(other.place());
                 others.push(other);
             }
             transfer(owner, FileOp::MoveBack { items: others }, mover)
@@ -396,7 +416,7 @@ fn is_taken(path: &Path, name: &OsStr) -> bool {
 /// Any error from the engine, with what is done.
 pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Performed, Error> {
     let Begun { done, uncarried, rest } = match (mover, op) {
-        (_, FileOp::MoveBack { items }) if items.iter().any(is_loose) => return move_back_exact(owner, items, mover),
+        (_, FileOp::MoveBack { items }) if need_turns(&items) => return move_back_in_turns(owner, items, mover),
         (Mover::Glint, FileOp::Copy { sources, dest }) => copy_into(sources, dest),
         (Mover::Glint, FileOp::Move { sources, dest }) => move_into(sources, dest),
         (Mover::Glint, FileOp::MoveBack { items }) => move_back(items),
@@ -452,7 +472,8 @@ pub(super) fn do_rest(owner: isize, done: Vec<Done>, rest: Option<FileOp>) -> Re
     };
     match imp::file_op(owner, op) {
         Ok(mut performed) => {
-            performed.items.extend(done);
+            // In the order in which they went: Undo begins with the last.
+            performed.items.splice(0..0, done);
             Ok(performed)
         }
         Err(error) => Err(Error::incomplete(done, error)),

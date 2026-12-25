@@ -11758,7 +11758,8 @@ msgstr "Fundo"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "Mica needs Windows 11 22H2: the window stays solid here"
-msgstr "O efeito Mica exige o Windows 11 22H2. Aqui, a janela terá fundo sólido"
+msgstr ""
+"O efeito Mica exige o Windows 11 22H2. Aqui, a janela terá fundo sólido"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid ""

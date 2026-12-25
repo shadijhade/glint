@@ -3401,6 +3401,16 @@ fn every_operation_that_left_its_items_somewhere_can_be_taken_back() {
     assert_eq!(takes_back(&copied, &went), Some(UndoAction::Recycle(paths(&[there]))));
     let moved = FileOp::Move { sources, dest };
     assert_eq!(takes_back(&moved, &went), Some(UndoAction::MoveBack(back)));
+    // Bug: of two folders of one name the first one went back with what had come into it from the second.
+    let (first, second) = (
+        ("C:\\a\\sub", "D:\\b\\sub"),
+        ("C:\\c\\sub\\one.txt", "D:\\b\\sub\\one.txt"),
+    );
+    let back = vec![item(second.1, "C:\\c\\sub", "one.txt"), item(first.1, "C:\\a", "sub")];
+    assert_eq!(
+        takes_back(&moved, &ended(&[(first.0, Some(first.1)), (second.0, Some(second.1))])),
+        Some(UndoAction::MoveBack(back))
+    );
     // What an undo moved back goes there again: a folder before what came into it after it.
     let inner = ("D:\\b\\sub\\one.txt", "C:\\c\\sub\\one.txt");
     let sub = ("D:\\b\\sub", "C:\\a\\sub");

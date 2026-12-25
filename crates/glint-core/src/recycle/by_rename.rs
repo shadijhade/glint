@@ -69,8 +69,10 @@ fn rename_into(
     // Cloud files are known by their placeholders, which Windows hides from a thread that doesn't ask.
     let _exposed = ExposedPlaceholders::on_this_thread();
     let mut recycled = Recycled::default();
-    // What is in a folder to recycle goes with it, and comes back with it.
-    let asked: HashSet<PathBuf> = paths.iter().cloned().collect();
+    // What is in a folder to recycle goes with it, and comes back with it. The copies of two folders of one name are one
+    // folder, which Undo names twice.
+    let mut asked = HashSet::new();
+    paths.retain(|path| asked.insert(path.clone()));
     paths.retain(|path| !path.ancestors().skip(1).any(|above| asked.contains(above)));
     // Nothing goes when an item is missing: the engine then says which.
     let Some(found) = paths.iter().map(|path| fsx::stat(path)).collect::<Option<Vec<Entry>>>() else {
@@ -465,8 +467,12 @@ mod tests {
         let scratch = Scratch::new("inside");
         let (file, other) = (scratch.file(r"folder\in\file", 1), scratch.file("folder 2", 1));
         let folder = scratch.0.join("folder");
-        let recycled = scratch.recycle(&[&file, &folder, &other], 10);
-        assert_eq!(gone(&recycled), [folder.as_path(), &other]);
+        // Bug: the copies of two folders of one name are one folder, which Undo named twice. The second time it was missing.
+        let recycled = scratch.recycle(&[&file, &folder, &other, &folder], 10);
+        assert_eq!(
+            (gone(&recycled), recycled.left.len()),
+            (vec![folder.as_path(), &other], 0)
+        );
         assert_eq!(scratch.in_bin(), 4);
     }
 

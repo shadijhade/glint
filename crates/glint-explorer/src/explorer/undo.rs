@@ -502,11 +502,15 @@ impl Needs {
                 _ => {}
             }
         }
+        // A folder can come along with the others, before what goes into it.
+        made.extend(needs.places.iter().map(|place| key(place)));
         // One whose name changes only its case has its place itself, and a sequence recycles what stands where the next
         // item goes.
         let left: HashSet<String> = needs.items.iter().map(|item| key(item)).collect();
         needs.places.retain(|place| !left.contains(&key(place)));
-        needs.folders.retain(|folder| !made.contains(&key(folder)));
+        needs
+            .folders
+            .retain(|folder| !folder.ancestors().any(|above| made.contains(&key(above))));
         needs
     }
 
@@ -2378,6 +2382,31 @@ mod tests {
             assert!(disk.exists("C:\\a\\sub\\deep"));
             (0..3).for_each(|_| redo_now(cx, &explorer));
             assert!(disk.exists("D:\\photos\\summer"), "{told:?}");
+        }
+    }
+
+    /// Bug: the first of two folders of one name went back with what had come into it from the second.
+    #[gpui_kit::test]
+    fn two_folders_of_one_name_go_back_and_come_again(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, _runner) = explorer_with_b(cx);
+        let told = told_by(cx, &explorer);
+        disk.folder("C:\\", ["a", "b", "c"].map(|name| folder("C:\\", name)).into())
+            .folder("C:\\c", vec![folder("C:\\c", "sub")])
+            .folder("C:\\c\\sub", vec![file("C:\\c\\sub", "more.txt", 1, 1)]);
+        let both = FileOp::Move {
+            sources: vec!["C:\\a\\sub".into(), "C:\\c\\sub".into()],
+            dest: "C:\\b".into(),
+        };
+        let moving = explorer.update(cx, |_, cx| Explorer::file_op(both, cx));
+        cx.foreground_executor().block_test(moving).unwrap();
+        cx.run_until_parked();
+        for _ in 0..2 {
+            assert_eq!(disk.names("C:\\b\\sub"), ["deep.txt", "more.txt"], "{told:?}");
+            undo_now(cx, &explorer, None);
+            let back = ["C:\\a\\sub", "C:\\c\\sub"].map(|folder| disk.names(folder));
+            assert_eq!(back, [["deep.txt"], ["more.txt"]], "{told:?}");
+            redo_now(cx, &explorer);
         }
     }
 

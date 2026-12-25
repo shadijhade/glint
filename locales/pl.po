@@ -12097,7 +12097,8 @@ msgstr "Tło okna"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "Mica needs Windows 11 22H2: the window stays solid here"
-msgstr "Efekt Mica wymaga systemu Windows 11 22H2 — tutaj okno pozostaje jednolite"
+msgstr ""
+"Efekt Mica wymaga systemu Windows 11 22H2 — tutaj okno pozostaje jednolite"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid ""

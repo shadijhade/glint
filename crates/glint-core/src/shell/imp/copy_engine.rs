@@ -15,7 +15,7 @@ use glint_win::shell::recycle_bin;
 use glint_win::text::is_misread;
 use glint_win::window::{self, Hwnd};
 use std::collections::{HashMap, HashSet};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -120,9 +120,12 @@ fn parent_is(path: &Path, dir: &Path) -> bool {
 #[derive(Debug, Default)]
 struct Asked {
     items: HashMap<Vec<u8>, PathBuf>,
-    /// The folders that go into one of their name that is there already, each with that one, by the paths the shell has for
-    /// them: those asked for, and those inside them.
-    merging: HashSet<(Vec<u8>, String)>,
+    /// The folders that go into one of their name, each with that one, by the paths the shell has for them: those asked for,
+    /// and those inside them. When that one isn't there yet, one of the folders before it in `going` brings it, and here is how
+    /// many those are; else 0.
+    merging: HashMap<(Vec<u8>, String), usize>,
+    /// The folders that a move has, in its order, by where they go.
+    going: HashMap<String, Vec<PathBuf>>,
 }
 
 impl Asked {
@@ -147,19 +150,52 @@ impl Asked {
         Ok(made)
     }
 
-    /// The shell item for `path`, which goes into `folder` as `name`.
+    /// The shell item for `path`, which is copied or moved into `folder` as `name`.
     ///
     /// # Errors
     ///
     /// `Error::Item` when Windows can't make an item of `path`.
-    fn item_into(&mut self, path: &Path, folder: &ShellItem, name: Option<&OsStr>) -> Result<ShellItem, Error> {
+    fn item_into(
+        &mut self,
+        path: &Path,
+        folder: &ShellItem,
+        name: Option<&OsStr>,
+        kind: Transfer,
+    ) -> Result<ShellItem, Error> {
         let made = self.item(path)?;
-        if let (Some(from), Some(folder), Some(name)) = (made.file_system_path(), folder.file_system_path(), name) {
-            let merging = merging(from, folder.join(name));
-            self.merging
-                .extend(merging.iter().map(|(from, to)| Self::pair(from, to)));
+        if let (Some(from), Some(folder), Some(name)) = (made.file_system_path(), folder.file_system_path(), name)
+            && is_folder(&from)
+        {
+            self.note_merging(from, folder.join(name), kind);
         }
         Ok(made)
+    }
+
+    /// Notes the folder `from` if there is a folder at `to`, where it goes, or an earlier one of a move brings one there, and
+    /// each folder inside it for which there is one too: Windows makes one of the two, without asking. The copies of folders
+    /// of one name are one folder, which Undo takes away whole, but what was moved goes back to where each was.
+    fn note_merging(&mut self, from: PathBuf, to: PathBuf, kind: Transfer) {
+        let mut left = vec![(from, to)];
+        while let Some((from, to)) = left.pop() {
+            let is_there = to.is_dir();
+            let pair = Self::pair(&from, &to);
+            let going = self.going.entry(pair.1.clone()).or_default();
+            let before = going.len();
+            if kind == Transfer::Move {
+                going.push(from.clone());
+            }
+            if !is_there && before == 0 {
+                continue;
+            }
+            let mut look_into =
+                |folder: &Path| left.extend(folders_in(folder).map(|name| (folder.join(&name), to.join(&name))));
+            look_into(&from);
+            if !is_there && before == 1 {
+                // The first one hasn't been looked into yet. What is in it goes before what is in this one.
+                look_into(&going[0]);
+            }
+            self.merging.insert(pair, if is_there { 0 } else { before });
+        }
     }
 
     /// Notes `path` as asked for, by `shell`, the path the shell has for it, or by `path` itself when it has none.
@@ -181,46 +217,57 @@ impl Asked {
             .collect()
     }
 
-    /// [`Asked::reported`] with what went into folders that were there already, one by one, in place of the folders that
-    /// it came in. `None` when there was no such folder.
-    fn one_by_one(&self, done: &[copy_engine::Done]) -> Option<Vec<Done>> {
+    /// What the engine `did`, in its order, as [`Asked::reported`] has it, but with what went into a folder that was there
+    /// already, one by one, in place of the folder that it came in. `None` when there was no such folder.
+    fn one_by_one(&self, did: &[copy_engine::Done]) -> Option<Vec<Done>> {
         if self.merging.is_empty() {
             return None;
         }
-        // One folder can go into several, and only some have one of its name. A skipped one went nowhere.
-        let merged = |from: &Path, to: Option<&Path>| match to {
-            Some(to) => self.merging.contains(&Self::pair(from, to)),
-            None => self.merging.iter().any(|(folder, _)| *folder == Self::key(from)),
-        };
-        let folder = |path: &copy_engine::Done| path.to.as_deref().and_then(Path::parent).map(Path::to_path_buf);
-        let (inside, others): (Vec<_>, Vec<_>) = done
-            .iter()
-            .filter(|d| !merged(&d.from, d.to.as_deref()))
-            .cloned()
-            .partition(|d| d.from.parent().is_some_and(|from| merged(from, folder(d).as_deref())));
-        let inside = inside.into_iter().map(|d| Done { from: d.from, to: d.to });
-        Some(inside.chain(self.reported(others)).collect())
+        let mut items = Vec::new();
+        let folders: HashSet<&Vec<u8>> = self.merging.keys().map(|(folder, _)| folder).collect();
+        // What has gone with all that is in it.
+        let mut whole: HashSet<Vec<u8>> = HashSet::new();
+        for done in did {
+            let has_gone = |folder: &PathBuf| folder.ancestors().any(|above| whole.contains(&Self::key(above)));
+            // One folder can go into several, and only some have one of its name. A skipped one went nowhere.
+            let merged = |from: &Path, to: Option<&Path>| {
+                let Some(to) = to else {
+                    return folders.contains(&Self::key(from));
+                };
+                let pair = Self::pair(from, to);
+                let going = || self.going.get(&pair.1).into_iter().flatten();
+                (self.merging.get(&pair)).is_some_and(|&before| before == 0 || going().take(before).any(has_gone))
+            };
+            if merged(&done.from, done.to.as_deref()) {
+                continue;
+            }
+            let folder = done.to.as_deref().and_then(Path::parent);
+            if done.from.parent().is_some_and(|from| merged(from, folder)) {
+                items.push(Done {
+                    from: done.from.clone(),
+                    to: done.to.clone(),
+                });
+            } else {
+                items.extend(self.reported(vec![done.clone()]));
+            }
+            if done.to.is_some() {
+                whole.insert(Self::key(&done.from));
+            }
+        }
+        Some(items)
     }
 }
 
-/// The folder `from` when there is a folder at `to`, where it goes, and each folder inside it for which there is one
-/// too, with where they go: Windows makes one of the two, without asking. A link to a folder goes as the link.
-fn merging(from: PathBuf, to: PathBuf) -> Vec<(PathBuf, PathBuf)> {
-    let mut found = Vec::new();
-    if !from.symlink_metadata().is_ok_and(|item| item.is_dir()) {
-        return found;
-    }
-    let mut left = vec![(from, to)];
-    while let Some((from, to)) = left.pop() {
-        if !to.is_dir() {
-            continue;
-        }
-        let inside = std::fs::read_dir(&from).into_iter().flatten().flatten();
-        let folders = inside.filter(|item| item.file_type().is_ok_and(|kind| kind.is_dir()));
-        left.extend(folders.map(|item| (item.path(), to.join(item.file_name()))));
-        found.push((from, to));
-    }
-    found
+/// Whether `path` is a folder itself. A link to one goes as the link.
+fn is_folder(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|item| item.is_dir())
+}
+
+/// The names of the folders in the folder `path`, without the links to one.
+fn folders_in(path: &Path) -> impl Iterator<Item = OsString> {
+    let items = std::fs::read_dir(path).into_iter().flatten().flatten();
+    let folders = items.filter(|item| item.file_type().is_ok_and(|kind| kind.is_dir()));
+    folders.map(|folder| folder.file_name())
 }
 
 /// Does the operation `op` with Windows' copy engine on a thread of its own, and carries the marks kept apart from the
@@ -393,7 +440,7 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
             engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
             for each in &items {
                 let folder = item(&each.folder)?;
-                let found = asked.item_into(&each.path, &folder, Some(&each.name))?;
+                let found = asked.item_into(&each.path, &folder, Some(&each.name), Transfer::Copy)?;
                 engine.copy_item(&found, &folder, Some(&each.name))?;
             }
         }
@@ -411,7 +458,7 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
                 let found = if duplicate {
                     asked.item(source)?
                 } else {
-                    asked.item_into(source, &folder, name_there(source))?
+                    asked.item_into(source, &folder, name_there(source), Transfer::Copy)?
                 };
                 // By itself, Windows would call a share's copy "photos (nas)".
                 engine.copy_item(&found, &folder, share_name(source))?;
@@ -425,7 +472,8 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
             engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
             let folder = item(&dest)?;
             for source in &sources {
-                engine.move_item(&asked.item_into(source, &folder, name_there(source))?, &folder, None)?;
+                let found = asked.item_into(source, &folder, name_there(source), Transfer::Move)?;
+                engine.move_item(&found, &folder, None)?;
             }
         }
         FileOp::Delete { paths, how, confirm } => {
@@ -514,6 +562,31 @@ mod tests {
             assert!(is_misread(Path::new(path)), "{path}");
             assert_eq!(loose_name(Path::new(path)), name);
         }
+    }
+
+    /// Of the folders before it, only one that has a folder of the name in it brings that one: when it stays, the folder in
+    /// this one goes whole.
+    #[test]
+    fn a_folder_goes_into_one_that_an_earlier_folder_brings() {
+        let scratch = crate::testing::Scratch::new("brought");
+        let at = |name: &str| scratch.path().join(name);
+        for folder in ["a\\sub", "b\\sub\\Über", "c\\sub\\über", "to"] {
+            std::fs::create_dir_all(at(folder)).unwrap();
+        }
+        let mut asked = Asked::default();
+        for from in ["a", "b", "c"] {
+            asked.note_merging(at(from).join("sub"), at("to\\sub"), Transfer::Move);
+        }
+        let expected = [
+            ("b\\sub", "sub", 1),
+            ("c\\sub", "sub", 2),
+            ("c\\sub\\über", "sub\\über", 1),
+        ];
+        let expected = expected.map(|(from, to, before)| (Asked::pair(&at(from), &at("to").join(to)), before));
+        assert_eq!(asked.merging, HashMap::from(expected));
+        // Each by its own name on the disk, as Windows tells of it.
+        let deep = path_key(&into_text(at("to\\sub\\über")));
+        assert_eq!(asked.going[&deep], [at("b\\sub\\Über"), at("c\\sub\\über")]);
     }
 
     /// The engine's report that an item went to `D:\copies`.

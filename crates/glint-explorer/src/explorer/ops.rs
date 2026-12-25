@@ -256,9 +256,8 @@ pub(super) fn takes_back(op: &FileOp, performed: &Performed) -> Option<UndoActio
     };
     Some(match op {
         FileOp::Copy { .. } | FileOp::CopyInto { .. } => recycle(&went),
-        FileOp::Move { .. } => UndoAction::MoveBack(back(&went)),
-        FileOp::MoveBack { .. } => {
-            // What an undo took out of a folder before the folder itself went goes into it once that is there again.
+        FileOp::Move { .. } | FileOp::MoveBack { .. } => {
+            // The last one first: what came into a folder after that had moved leaves it before the folder goes back.
             let mut again = back(&went);
             again.reverse();
             UndoAction::MoveBack(again)
