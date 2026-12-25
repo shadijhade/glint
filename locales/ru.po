@@ -1566,11 +1566,11 @@ msgstr "Плагины не работают, когда Glint запущен о
 
 #: crates/glint-core/src/plugins.rs
 msgid ""
-"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"Glint can't use its {file} as it is now. Plugin marketplace → Installed says "
 "why."
 msgstr ""
 "Glint не может использовать {file} плагина в нынешнем виде. Причина указана "
-"в Настройки → Контекстное меню."
+"в Магазин плагинов → Установлено."
 
 #: crates/glint-core/src/plugins.rs
 msgid "The plugin doesn't have this command anymore."
@@ -23530,6 +23530,13 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid ""
+#~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "
+#~ "why."
+#~ msgstr ""
+#~ "Glint не может использовать {file} плагина в нынешнем виде. Причина "
+#~ "указана в Настройки → Контекстное меню."
 
 #~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 #~ msgstr ""

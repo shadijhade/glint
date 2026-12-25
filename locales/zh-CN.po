@@ -1413,9 +1413,9 @@ msgstr "Glint 以管理员身份运行时，插件不运行。"
 
 #: crates/glint-core/src/plugins.rs
 msgid ""
-"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"Glint can't use its {file} as it is now. Plugin marketplace → Installed says "
 "why."
-msgstr "Glint 无法使用该插件目前的 {file}。原因见 设置 → 右键菜单。"
+msgstr "Glint 无法使用该插件目前的 {file}。原因见 插件市场 → 已安装。"
 
 #: crates/glint-core/src/plugins.rs
 msgid "The plugin doesn't have this command anymore."
@@ -20980,6 +20980,11 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid ""
+#~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "
+#~ "why."
+#~ msgstr "Glint 无法使用该插件目前的 {file}。原因见 设置 → 右键菜单。"
 
 #~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 #~ msgstr "修改上方的查找/替换、模式或大小写以预览更改"

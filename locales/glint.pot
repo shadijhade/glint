@@ -1410,7 +1410,7 @@ msgstr ""
 
 #: crates/glint-core/src/plugins.rs
 msgid ""
-"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"Glint can't use its {file} as it is now. Plugin marketplace → Installed says "
 "why."
 msgstr ""
 

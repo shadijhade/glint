@@ -1492,11 +1492,11 @@ msgstr "תוספים אינם פועלים כאשר Glint פועל כמנהל מ
 
 #: crates/glint-core/src/plugins.rs
 msgid ""
-"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"Glint can't use its {file} as it is now. Plugin marketplace → Installed says "
 "why."
 msgstr ""
 "Glint אינו יכול להשתמש בקובץ ה-{file} של התוסף במצבו הנוכחי. הסיבה מופיעה "
-"בהגדרות ← תפריט לחיצה ימנית."
+"בחנות התוספים ← מותקן."
 
 #: crates/glint-core/src/plugins.rs
 msgid "The plugin doesn't have this command anymore."
@@ -22382,6 +22382,13 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid ""
+#~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "
+#~ "why."
+#~ msgstr ""
+#~ "Glint אינו יכול להשתמש בקובץ ה-{file} של התוסף במצבו הנוכחי. הסיבה מופיעה "
+#~ "בהגדרות ← תפריט לחיצה ימנית."
 
 #~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 #~ msgstr "שנה את החיפוש/החלפה, התבנית או הרישיות למעלה כדי לראות תצוגה מקדימה"

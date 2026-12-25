@@ -103,7 +103,7 @@ pub enum Error {
     #[error("{}", said(english!("Plugins don't run while Glint runs as administrator."), &[]))]
     Administrator,
     /// The plugin's manifest is gone, or something is wrong in it. [`list`] says what.
-    #[error("{}", said(english!("Glint can't use its {file} as it is now. Settings → Right-click menu says why."), &[("file", MANIFEST)]))]
+    #[error("{}", said(english!("Glint can't use its {file} as it is now. Plugin marketplace → Installed says why."), &[("file", MANIFEST)]))]
     NotRead,
     /// The plugin doesn't have this part any more, since the menu was made that it was in.
     #[error("{}", said(english!("The plugin doesn't have this command anymore."), &[]))]

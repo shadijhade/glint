@@ -1489,11 +1489,11 @@ msgstr ""
 
 #: crates/glint-core/src/plugins.rs
 msgid ""
-"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"Glint can't use its {file} as it is now. Plugin marketplace → Installed says "
 "why."
 msgstr ""
 "O Glint não pode usar o {file} do plugin como está agora. Veja o motivo em "
-"Configurações → Menu do botão direito."
+"Loja de plugins → Instalado."
 
 #: crates/glint-core/src/plugins.rs
 msgid "The plugin doesn't have this command anymore."
@@ -21774,6 +21774,13 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid ""
+#~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "
+#~ "why."
+#~ msgstr ""
+#~ "O Glint não pode usar o {file} do plugin como está agora. Veja o motivo "
+#~ "em Configurações → Menu do botão direito."
 
 #~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 #~ msgstr ""

@@ -1537,11 +1537,11 @@ msgstr "Plugins laufen nicht, solange Glint als Administrator läuft."
 
 #: crates/glint-core/src/plugins.rs
 msgid ""
-"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"Glint can't use its {file} as it is now. Plugin marketplace → Installed says "
 "why."
 msgstr ""
 "Glint kann die {file} des Plugins so nicht verwenden. Warum, steht unter "
-"Einstellungen → Kontextmenü."
+"Plugin-Marktplatz → Installiert."
 
 #: crates/glint-core/src/plugins.rs
 msgid "The plugin doesn't have this command anymore."
@@ -21974,6 +21974,13 @@ msgstr "Zulassen…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Das Plugin „{name}“ braucht {engine}, das seinen Code ausführt."
+
+#~ msgid ""
+#~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "
+#~ "why."
+#~ msgstr ""
+#~ "Glint kann die {file} des Plugins so nicht verwenden. Warum, steht unter "
+#~ "Einstellungen → Kontextmenü."
 
 #~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 #~ msgstr ""

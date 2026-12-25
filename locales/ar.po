@@ -1600,11 +1600,11 @@ msgstr "لا تعمل المكونات الإضافية أثناء تشغيل Gl
 
 #: crates/glint-core/src/plugins.rs
 msgid ""
-"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"Glint can't use its {file} as it is now. Plugin marketplace → Installed says "
 "why."
 msgstr ""
 "لا يستطيع Glint استخدام {file} الخاص بالمكون الإضافي بحالته الحالية. السبب "
-"مذكور في الإعدادات ← القائمة المختصرة."
+"مذكور في متجر المكونات الإضافية ← مثبّت."
 
 #: crates/glint-core/src/plugins.rs
 msgid "The plugin doesn't have this command anymore."
@@ -24945,6 +24945,13 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid ""
+#~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "
+#~ "why."
+#~ msgstr ""
+#~ "لا يستطيع Glint استخدام {file} الخاص بالمكون الإضافي بحالته الحالية. "
+#~ "السبب مذكور في الإعدادات ← القائمة المختصرة."
 
 #~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 #~ msgstr ""

@@ -1490,11 +1490,11 @@ msgstr "Glint yönetici olarak çalışırken eklentiler çalışmaz."
 
 #: crates/glint-core/src/plugins.rs
 msgid ""
-"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"Glint can't use its {file} as it is now. Plugin marketplace → Installed says "
 "why."
 msgstr ""
 "Glint, eklentinin {file} dosyasını şu anki haliyle kullanamıyor. Nedeni "
-"Ayarlar → Sağ tıklama menüsü bölümünde yazıyor."
+"Eklenti mağazası → Yüklü bölümünde yazıyor."
 
 #: crates/glint-core/src/plugins.rs
 msgid "The plugin doesn't have this command anymore."
@@ -21747,6 +21747,13 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid ""
+#~ "Glint can't use its {file} as it is now. Settings → Right-click menu says "
+#~ "why."
+#~ msgstr ""
+#~ "Glint, eklentinin {file} dosyasını şu anki haliyle kullanamıyor. Nedeni "
+#~ "Ayarlar → Sağ tıklama menüsü bölümünde yazıyor."
 
 #~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 #~ msgstr ""
