@@ -60,7 +60,9 @@ pub fn has_a_tip(visual: &mut VisualTestContext, at: Point<Pixels>) -> bool {
         let wide = quads.iter().filter(|quad| quad.bounds.size.width > px(6.).scale(1.));
         wide.count()
     };
-    for at in [point(px(1.), px(1.)), at] {
+    // From the far corner, where nothing stands that is looked at in tests.
+    let corner = visual.update(|window, _| window.viewport_size());
+    for at in [point(corner.width - px(1.), corner.height - px(1.)), at] {
         visual.simulate_mouse_move(at, None, Modifiers::none());
         visual.run_until_parked();
         visual.update(TestWindowExt::render_frame);

@@ -521,11 +521,12 @@ impl AddressBar {
         let given: Vec<Suggestion> = seen.crumbs.iter().take(folded).map(flyout::crumb_item).collect();
         let label = t!("Folders above");
         let menu = self.flyout_menu(flyout::At::Folded, cx);
+        let open = self.flyout.as_ref().is_some_and(|f| f.at == flyout::At::Folded);
         let button = div()
             .id("address-folded")
             .role(Role::Button)
             .aria_label(label.clone())
-            .aria_expanded(self.flyout.as_ref().is_some_and(|f| f.at == flyout::At::Folded))
+            .aria_expanded(open)
             .test_support()
             .tab_index(0)
             .flex()
@@ -541,7 +542,8 @@ impl AddressBar {
             .hover(|s| s.bg(t.accent).text_color(t.foreground))
             .active(|s| s.bg(t.pressed))
             .focus_visible(|s| s.border_color(t.ring))
-            .tooltip(tip(label))
+            // It would lie over the open menu.
+            .when(!open, |b| b.tooltip(tip(label)))
             .on_click(cx.listener(move |this, click, window, cx| {
                 if this.has_shut(flyout::At::Folded, click) {
                     return;

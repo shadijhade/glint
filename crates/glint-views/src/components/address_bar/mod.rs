@@ -647,12 +647,15 @@ impl Render for AddressBar {
         let sm = viewport >= rem * 40.;
         let md = viewport >= rem * 48.;
 
-        let button = |id: &'static str, glyph: IconName, label: SharedString| {
+        // While its menu is open a button has no tooltip, which would lie over it.
+        let at = self.flyout.as_ref().map(|flyout| flyout.at);
+        let button = |id: &'static str, glyph: IconName, label: SharedString, menu: Option<flyout::At>| {
+            let is_open = menu.is_some() && menu == at;
             Button::new(id)
                 .ghost()
                 .icon(glyph)
                 .accessibility_label(label.clone())
-                .tooltip(label)
+                .when(!is_open, |button| button.tooltip(label))
         };
         // Each says where it goes and reads that folder ahead while the pointer is on it; right-click lists the places
         // it can go to.
@@ -660,6 +663,7 @@ impl Render for AddressBar {
             "address-back",
             back_icon(),
             self.history_tip(seen.back.as_ref(), true, cx),
+            Some(flyout::At::History(true)),
         )
         .disabled(seen.back.is_none())
         .on_click(cx.listener(|this, _, _, cx| this.go_back(cx)))
@@ -674,6 +678,7 @@ impl Render for AddressBar {
                 "address-forward",
                 forward_icon(),
                 self.history_tip(seen.forward.as_ref(), false, cx),
+                Some(flyout::At::History(false)),
             )
             .disabled(seen.forward.is_none())
             .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx)))
@@ -683,7 +688,7 @@ impl Render for AddressBar {
             );
             self.history_button(forward, false, cx)
         });
-        let up = button("address-up", IconName::ArrowUp, t!("Up (Alt+Up, Ctrl+Backspace)"))
+        let up = button("address-up", IconName::ArrowUp, t!("Up (Alt+Up, Ctrl+Backspace)"), None)
             .disabled(seen.location.is_this_pc())
             .on_click(cx.listener(|this, _, _, cx| this.go_up(cx)));
         // The spinner stands in for the arrow while the folder loads (a loading button would stop answering).

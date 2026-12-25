@@ -2340,6 +2340,48 @@ fn a_flyout_in_a_short_window_stays_within_the_menu_cap_and_scrolls(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn an_arrow_has_no_tooltip_while_its_menu_is_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me\\Documents");
+    for arrow in [0_usize, 1] {
+        let id = ("address-chevron", arrow);
+        let at = testing::by_id(&mut rig.visual, id).bounds().center();
+        assert!(testing::has_a_tip(&mut rig.visual, at), "arrow {arrow}");
+        rig.click(id);
+        assert!(
+            !testing::has_a_tip(&mut rig.visual, at),
+            "arrow {arrow}: it would lie over the menu"
+        );
+        rig.press("escape");
+        assert!(testing::has_a_tip(&mut rig.visual, at), "arrow {arrow}");
+    }
+}
+
+#[gpui_kit::test]
+fn back_and_forward_have_no_tooltip_while_their_menu_is_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    rig.go("C:\\Users\\me");
+    rig.go("C:\\Users\\me\\Documents");
+    rig.click("address-back");
+    for button in ["address-back", "address-forward"] {
+        let at = testing::by_id(&mut rig.visual, button).bounds().center();
+        assert!(testing::has_a_tip(&mut rig.visual, at), "{button}");
+        rig.visual.update(|window, cx| {
+            window.pointer_down(at, MouseButton::Right, cx);
+            window.pointer_up(at, MouseButton::Right, cx);
+        });
+        rig.settle();
+        assert_eq!(rig.roles(Role::Menu).len(), 1, "{button}");
+        assert!(
+            !testing::has_a_tip(&mut rig.visual, at),
+            "{button}: it would lie over the menu"
+        );
+        rig.press("escape");
+    }
+}
+
+#[gpui_kit::test]
 fn the_folders_come_out_of_stay_after_the_one_shown_and_lead_back_down(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     for rtl in [false, true] {

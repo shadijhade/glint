@@ -527,9 +527,10 @@ impl AddressBar {
         } = chevron;
         let open = self.flyout.as_ref().is_some_and(|f| f.at == at);
         let menu = self.flyout_menu(at, cx);
-        // The arrow after a parent folder shows the same card as the folder's crumb, with what pressing it does.
+        // The arrow after a parent folder shows the same card as the folder's crumb, with what pressing it does. Neither
+        // that nor a tooltip comes while its menu is open, which it would lie over.
         let peek = match at {
-            At::Crumb(i) if i + 1 < self.seen.crumbs.len() => self
+            At::Crumb(i) if !open && i + 1 < self.seen.crumbs.len() => self
                 .seen
                 .crumbs
                 .get(i)
@@ -564,7 +565,7 @@ impl AddressBar {
                     .hover(|s| s.bg(t.accent).text_color(t.foreground))
                     .active(|s| s.bg(t.pressed))
                     .focus_visible(|s| s.border_color(t.ring))
-                    .when(peek.is_none(), |b| b.tooltip(tip(label)))
+                    .when(!open && peek.is_none(), |b| b.tooltip(tip(label)))
                     .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
                     .on_click(cx.listener(move |this, click, window, cx| {
                         if this.has_shut(at, click) {
