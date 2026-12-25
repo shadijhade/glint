@@ -63,6 +63,8 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 > [!NOTE]
 > The installer isn't code-signed yet, so Windows may say *Windows protected your PC*: choose **More info**, then **Run anyway** ([why](SECURITY.md#code-signing-and-privacy-policy)). If your browser holds the download back, choose **Keep**. With Smart App Control on, Windows doesn't run it at all: get Glint from the Microsoft Store there.
 
+**[Code signing policy](SECURITY.md#code-signing-and-privacy-policy):** Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Glint is applying for this; releases up to 1.0.0 aren't signed yet.
+
 ## What's new
 
 **1.0.0** (December 25, 2026) is the biggest update so far: themes that change the whole window, plugins with a marketplace of their own, and shorter ways through everyday work.

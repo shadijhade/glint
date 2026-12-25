@@ -22,6 +22,9 @@ export const SITE = {
   issues: `${REPO}/issues/new/choose`,
   privacy: `${REPO}/blob/master/SECURITY.md#code-signing-and-privacy-policy`,
   license: `${REPO}/blob/master/LICENSE`,
+  /** Who signs the installer for free. The page has to say so, and link both. */
+  signpath: "https://about.signpath.io",
+  signpathFoundation: "https://signpath.org",
   instantSearch: `${REPO}/blob/master/docs/instant-search.md`,
   benchmarks: `${REPO}#benchmarks`,
   features: `${REPO}#features`,

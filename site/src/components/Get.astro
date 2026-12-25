@@ -37,6 +37,10 @@ import StoreButton from "./StoreButton.astro";
         }
       </ul>
       <p class="smartscreen" data-reveal>{GET.smartscreen}</p>
+      <p class="smartscreen" data-reveal>
+        <a href={SITE.privacy}>Code signing policy</a>: Free code signing provided by <a href={SITE.signpath}>SignPath.io</a>, certificate by
+        <a href={SITE.signpathFoundation}>SignPath Foundation</a>. Glint is applying for this; releases up to 1.0.0 aren't signed yet.
+      </p>
     </div>
 
     <div class="get-more" data-scene="4">
@@ -177,6 +181,14 @@ import StoreButton from "./StoreButton.astro";
     margin-top: 18px;
     color: var(--fog);
     font-size: 13.5px;
+    text-wrap: balance;
+  }
+
+  .smartscreen a {
+    color: var(--pink);
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 143, 208, 0.4);
+    text-underline-offset: 3px;
   }
 
   .ways {
