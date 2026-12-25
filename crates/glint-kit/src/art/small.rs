@@ -57,6 +57,15 @@ pub(super) fn clock() -> Option<Clock> {
     CLOCK.get()
 }
 
+/// Runs `draw` as what is in a window in small is drawn.
+#[cfg(test)]
+pub(super) fn drawn<R>(draw: impl FnOnce() -> R) -> R {
+    let before = CLOCK.replace(Some(Clock::default()));
+    let drawn = draw();
+    CLOCK.set(before);
+    drawn
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

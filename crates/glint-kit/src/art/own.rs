@@ -232,8 +232,10 @@ fn picture_now(drawing: &Drawing, asked: Asked, cx: &App) -> Option<Arc<RenderIm
 
 /// The picture of `drawing` that is `asked` for, where one can come a little later, and how it is set: a large one is made off
 /// the UI thread, and until it is there the last one of the drawing is shown, which can have another size and be set otherwise.
+/// So is every one in a window in small: many of those are drawn in one frame, and a drawing with much in it takes
+/// milliseconds at any size.
 pub(super) fn picture_soon(drawing: &Drawing, asked: Asked, cx: &App) -> Option<(Arc<RenderImage>, Pose)> {
-    if asked.bytes() <= AT_ONCE {
+    if asked.bytes() <= AT_ONCE && super::small::clock().is_none() {
         return Some((picture_now(drawing, asked, cx)?, asked.pose));
     }
     match PICTURES.with(|pictures| pictures.borrow_mut().get(asked)) {
@@ -382,5 +384,23 @@ mod tests {
         assert_eq!(shown(1400., Pose::UPRIGHT, true), Some(Pose::UPRIGHT));
         assert_eq!(shown(1400., turned, false), Some(Pose::UPRIGHT));
         assert_eq!(shown(1400., turned, true), Some(turned));
+    }
+
+    #[gpui_kit::test]
+    fn in_a_window_in_small_a_small_picture_comes_a_little_later_too(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 30 20\"><path fill=\"#7e0a3c\" d=\"M0 0h30v20H0z\"/></svg>";
+        let drawing = Drawing::read(svg).expect("it reads");
+        let shown = |cx: &mut gpui_kit::TestAppContext| {
+            cx.update(|cx| {
+                let sides = (gpui_kit::px(30.), gpui_kit::px(20.));
+                let asked = Asked::of(&drawing, sides, gpui_kit::white(), None, Pose::UPRIGHT, cx);
+                crate::art::small::drawn(|| picture_soon(&drawing, asked, cx).is_some())
+            })
+        };
+        assert!(!shown(cx), "nothing is made on the UI thread");
+        cx.run_until_parked();
+        assert!(shown(cx));
     }
 }
