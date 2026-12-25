@@ -57,7 +57,7 @@ A hidden file in the folder, JSON Lines, UTF-8, `\n` between lines, sorted by na
 - What comes from outside is data: at most 4 MB and 100,000 lines are read, a line that isn't JSON or is cut off is left out, and **a name with `\`, `/` or `..` in it is refused**, so a `.glint-marks` can only speak of its own folder. Nothing in it is run.
 - A line Glint leaves out is kept all the same: written back as it was, ahead of Glint's own lines, so another tool's line or a hand edit with a slip in it isn't lost. Glint changes the file only when it reads it whole: one past those caps, one that can't be read and one that isn't UTF-8 text are left as they are, and a change to their folder's marks is refused, with words.
 
-Glint's *Move* and *Rename* keep the lines with the names. Moving a folder takes its `.glint-marks` with it, as a file.
+Glint's *Move* and *Rename* keep the lines with the names. Moving a folder takes its `.glint-marks` with it, as a file. The copy queue takes each item's line instead: where a folder goes into one of its name, that one and what is in it keep theirs, and so does an item that stays behind. A file that replaces another has its own marks or none.
 
 ### The ledger
 

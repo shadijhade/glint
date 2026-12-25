@@ -101,6 +101,9 @@ enum Items {
     Any,
     /// Files only, as the queue's are, so no destination is looked at.
     Files,
+    /// Folders that went into ones that were there: such a one keeps the marks that it has. What is in it is carried by
+    /// itself.
+    Merged,
 }
 
 /// Carries the marks of each `(source, destination)` pair that Glint copied, moved or renamed, as `transfer` says. A
@@ -115,6 +118,18 @@ pub fn carry(pairs: &[(String, String)], transfer: Transfer) -> Vec<Uncarried> {
 #[must_use = "the person is to be told of marks that didn't come along"]
 pub fn carry_files(pairs: &[(String, String)], transfer: Transfer) -> Vec<Uncarried> {
     real(|w| carry_in(pairs, transfer, Items::Files, w))
+}
+
+/// [`carry`] for copies of folders that went into ones that were there already. Those keep the marks that they have.
+#[must_use = "the person is to be told of marks that didn't come along"]
+pub fn carry_merged(pairs: &[(String, String)]) -> Vec<Uncarried> {
+    real(|w| carry_in(pairs, Transfer::Copy, Items::Merged, w))
+}
+
+/// Takes away what `sources` have beside them and on this PC: they have moved, and their marks with them.
+pub fn take_lines(sources: Vec<String>) {
+    let after: Vec<_> = sources.into_iter().map(|source| (String::new(), source)).collect();
+    real(|w| take_sources(&after, &HashSet::new(), &Sidecars::default(), w));
 }
 
 /// One pair (`carry` of a list of one).
@@ -171,8 +186,8 @@ fn carry_in(pairs: &[(String, String)], transfer: Transfer, items: Items, w: &Wo
     // Folder pairs: the ledger's lines under the source go under the destination, whatever the drives keep.
     let mut dirs: Vec<(&str, &str)> = Vec::new();
     for (source, dest) in pairs {
-        let dest_dir = items == Items::Any && Path::new(dest).is_dir();
-        if dest_dir && source.to_lowercase() != dest.to_lowercase() {
+        let dest_dir = items == Items::Merged || (items == Items::Any && Path::new(dest).is_dir());
+        if dest_dir && items == Items::Any && source.to_lowercase() != dest.to_lowercase() {
             dirs.push((source, dest));
         }
         if !seen.insert(dest.as_str()) || source.to_lowercase() == dest.to_lowercase() {
@@ -192,7 +207,8 @@ fn carry_in(pairs: &[(String, String)], transfer: Transfer, items: Items, w: &Wo
             continue;
         }
         // Marks the destination's streams hold came with the file, and they are read before any home apart from it.
-        let written = streams::read(Path::new(dest)).is_some();
+        let written = streams::read(Path::new(dest)).is_some()
+            || (items == Items::Merged && !find_apart(dest, w, &sidecars).marks.is_empty());
         // The source's marks may be on a line of a `.glint-marks` that can't be read, so none are carried and its lines
         // stay where they are.
         if let Some(error) = found.unread {

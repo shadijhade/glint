@@ -392,11 +392,16 @@ impl Job {
         self.wake.notify_all();
     }
 
+    /// Whether it's paused or cancelled by now.
+    fn is_interrupted(&self) -> bool {
+        self.interrupted.load(Ordering::SeqCst)
+    }
+
     /// Waits while it's paused, and says that it is (false once it's cancelled).
     fn hold(&self) -> bool {
         // Neither paused nor cancelled, nearly always: no lock to take. A pause or a cancel that lands after this look
         // is seen at the next one. Only a look under the lock leads to a wait, so no wake-up is missed.
-        if !self.interrupted.load(Ordering::SeqCst) {
+        if !self.is_interrupted() {
             return true;
         }
         let was = {

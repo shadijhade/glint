@@ -1495,6 +1495,154 @@ fn from_and_to(test: &str) -> (PathBuf, PathBuf, PathBuf) {
     (dir, from, to)
 }
 
+/// Gives the items of these names in `folder` a `label` that is kept beside them, as on a stick.
+fn label_beside(folder: &Path, names: &[&str], label: &str) {
+    let marks = crate::marks::Marks {
+        label: Some(label.into()),
+        ..Default::default()
+    };
+    let changes: Vec<_> = names.iter().map(|&name| (name.to_owned(), marks.clone())).collect();
+    crate::marks::beside::change(folder, &changes, 1).unwrap();
+}
+
+/// Makes files of these names in `folder`, each with a `label` beside it.
+fn labeled_files(folder: &Path, names: &[&str], label: &str) {
+    std::fs::create_dir_all(folder).unwrap();
+    for file in names.iter().map(|name| folder.join(name)) {
+        std::fs::write(&file, "text").unwrap();
+        // A read-only file can't have its marks in itself.
+        glint_win::files::set_attributes(&file, glint_model::entries::attr::READONLY).unwrap();
+    }
+    label_beside(folder, names, label);
+}
+
+/// The labels that are kept beside the items of `folder`, each behind the item's name.
+fn labels_beside(folder: &Path) -> Vec<String> {
+    let lines = crate::marks::beside::read(folder).map(|beside| beside.lines);
+    let labels = lines.unwrap_or_default().into_iter();
+    let mut labels: Vec<String> = labels
+        .map(|line| format!("{} {}", line.name, line.marks.label.unwrap()))
+        .collect();
+    labels.sort_unstable();
+    labels
+}
+
+/// Bug: the file that has the marks of those beside it, as on a stick, was copied like any other. Where one was there, it was
+/// asked about, and "Replace" took the labels of what was there. What stayed behind lost its own.
+#[test]
+fn the_marks_beside_the_files_go_along_each_with_its_file() {
+    // Where "b" and "d" are in the folder there, "b" is skipped.
+    let moved = |way: fn(&Job), names: [&str; 2]| {
+        let (dir, from, to) = from_and_to("marks-beside");
+        let (album, there) = (from.join("album"), to.join("album"));
+        labeled_files(&album, &names, "Red");
+        labeled_files(&there, &["b", "d"], "Blue");
+        let job = job_on(JobKind::Move, &[&album], &to);
+        *job.always.lock().unwrap() = Some(Answer::Skip);
+        way(&job);
+        let found = (labels_beside(&album), labels_beside(&there), album.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+        let view = told(&job);
+        assert_eq!(
+            (view.files + view.renamed, view.errors.len()),
+            (2, 0),
+            "{:?}",
+            view.errors
+        );
+        found
+    };
+    for way in [run as fn(&Job), copy_and_remove] {
+        let [a, b, c, d] = ["a Red", "b Blue", "c Red", "d Blue"].map(String::from);
+        let arrived = vec![a.clone(), b.clone(), d.clone()];
+        assert_eq!(moved(way, ["a", "b"]), (vec!["b Red".into()], arrived, true));
+        assert_eq!(moved(way, ["a", "c"]), (Vec::new(), vec![a, b, c, d], false));
+    }
+}
+
+/// Bug: where marks are kept beside the files, one without any that replaced another had the label, the tags and the comment of
+/// that one.
+#[test]
+fn a_file_that_replaces_another_doesnt_have_the_marks_of_that_one() {
+    let (dir, from, to) = from_and_to("marks-replaced");
+    std::fs::write(from.join("a"), "new").unwrap();
+    labeled_files(&to, &["a", "b"], "Blue");
+    let job = job_on(JobKind::Copy, &[&from.join("a")], &to);
+    *job.always.lock().unwrap() = Some(Answer::Replace);
+    run(&job);
+    let found = (std::fs::read_to_string(to.join("a")).unwrap(), labels_beside(&to));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(found, ("new".into(), vec!["b Blue".into()]));
+}
+
+/// Bug: a change of marks in a folder drops the lines of what has gone from it. Those of files that a move had just taken away
+/// were still to go along.
+#[test]
+fn a_label_that_is_set_while_files_leave_a_folder_doesnt_cost_theirs() {
+    let (dir, from, to) = from_and_to("marks-meanwhile");
+    labeled_files(&from, &["a", "b"], "Red");
+    let there = from.clone();
+    ONCE_COPIED.set(Some(Box::new(move || {
+        std::fs::remove_file(there.join("a")).unwrap();
+        label_beside(&there, &["b"], "Blue");
+        assert_eq!(labels_beside(&there), ["a Red", "b Blue"]);
+    })));
+    copy_and_remove(&job_on(JobKind::Move, &[&from.join("a"), &from.join("b")], &to));
+    let arrived = labels_beside(&to);
+    // Once the job has ended, they are dropped as ever.
+    labeled_files(&from, &["c"], "Green");
+    let left = labels_beside(&from);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (arrived, left),
+        (vec!["a Red".into(), "b Blue".into()], vec!["c Green".into()])
+    );
+}
+
+/// Bug: with marks that are kept beside the items, as on a stick, a folder that went into one of its name gave that one its own
+/// label, tags and comment, and left them behind for the next folder of its name.
+#[test]
+fn items_that_meet_ones_of_their_names_take_their_own_marks_along_and_no_more() {
+    for way in [run as fn(&Job), copy_and_remove] {
+        let (dir, from, to) = from_and_to("marks-of-their-own");
+        for (folder, label) in [(&from, "Red"), (&to, "Blue")] {
+            std::fs::create_dir(folder.join("album")).unwrap();
+            labeled_files(folder, &["a", "b"], label);
+            label_beside(folder, &["album"], label);
+        }
+        let [a, album, b] = ["a", "album", "b"].map(|name| from.join(name));
+        let job = job_on(JobKind::Move, &[&a, &album, &b], &to);
+        *job.always.lock().unwrap() = Some(Answer::Both);
+        way(&job);
+        let album = crate::marks::read(&into_text(to.join("album"))).label;
+        let found = (labels_beside(&from), labels_beside(&to), names_in(&from));
+        let _ = std::fs::remove_dir_all(&dir);
+        let there = ["a (2) Red", "a Blue", "album Blue", "b (2) Red", "b Blue"].map(String::from);
+        assert_eq!(found, (Vec::new(), there.to_vec(), Vec::new()));
+        assert_eq!((album.as_deref(), told(&job).errors.len()), (Some("Blue"), 0));
+    }
+}
+
+/// Bug: a folder that had gone but for the marks of what had been in it stayed without a word when those of another item of
+/// the job couldn't be read.
+#[test]
+fn marks_that_stay_keep_only_the_folder_they_are_in() {
+    let (dir, from, to) = from_and_to("marks-that-stay");
+    let (closed, trip) = (from.join("closed"), from.join("trip"));
+    labeled_files(&closed, &["a"], "Red");
+    labeled_files(&trip.join("day"), &["b"], "Red");
+    label_beside(&trip, &["day"], "Red");
+    let marks = closed.join(".glint-marks");
+    icacls(&marks, &["/deny", "*S-1-1-0:(RD)"]);
+    let job = job_on(JobKind::Move, &[&closed, &trip], &to);
+    copy_and_remove(&job);
+    icacls(&marks, &["/remove:d", "*S-1-1-0"]);
+    let day = crate::marks::read(&into_text(to.join("trip").join("day"))).label;
+    let found = (labels_beside(&closed), trip.exists(), day.as_deref() == Some("Red"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(found, (vec!["a Red".into()], false, true));
+    assert_eq!(told(&job).failures(FailureKind::MarksLeft), 1);
+}
+
 /// A move within a drive copies no file, so the items it renamed are a count of their own. With one of them a job is
 /// done, though another item had gone: it was said to have failed, as no file had been copied.
 #[test]

@@ -2,13 +2,15 @@
 //! checks that the destination has room for them.
 
 use super::names::key;
+use super::run::MARKS_AT_ONCE;
 use super::{Failure, Job, JobKind, Made, Step};
 use crate::marks::Transfer;
-use crate::marks::carry::Uncarried;
+use crate::marks::carry::{Uncarried, carry};
 use crate::said;
 use glint_model::english;
 use glint_model::entries::attr::REPARSE_POINT;
 use glint_model::format::format_size;
+use glint_model::marks::BESIDE_NAME;
 use glint_model::paths::{into_text, name_there};
 use glint_win::files::move_no_replace;
 use glint_win::security::inheritance::{FolderRights, inherit};
@@ -65,7 +67,9 @@ pub(super) fn plan(
                                 } else if e.dir {
                                     folders.push((a.clone(), b.clone()));
                                     stack.push((a, b));
-                                } else {
+                                } else if !e.name.eq_ignore_ascii_case(BESIDE_NAME) {
+                                    // The marks beside the files go line by line, each with its item (marks::carry), so
+                                    // those of what is there, and of what stays here, stay.
                                     steps.push(Step {
                                         from: a,
                                         to: b,
@@ -127,6 +131,8 @@ pub(crate) fn rename_into(from: &Path, to: &Path, rights: Option<&FolderRights>)
 /// or that share it) and the items whose marks didn't come along, for the job to tell when it has ended.
 pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -> (Vec<PathBuf>, Vec<Uncarried>) {
     let (mut left, mut uncarried) = (Vec::new(), Vec::new());
+    // The renamed items whose marks are still to go along.
+    let mut moved: Vec<(String, String)> = Vec::new();
     // Items of one name are all copied. With one of them renamed, the others would go into it or over it, and Undo would
     // take them along to where it was.
     let mut names: HashMap<String, usize> = HashMap::with_capacity(sources.len());
@@ -136,6 +142,11 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
     let rights = FolderRights::of(dest).ok();
     let _unwatched = crate::watch::let_go_below(&sources.iter().map(into_text).collect::<Vec<_>>());
     for source in sources {
+        // One by one, a folder's `.glint-marks` would be written again for every file that leaves it. But what has gone shows
+        // its marks while the job is paused.
+        if moved.len() == MARKS_AT_ONCE || job.is_interrupted() {
+            uncarried.extend(carry(&std::mem::take(&mut moved), Transfer::Move));
+        }
         if !job.hold() {
             left.push(source);
             continue;
@@ -153,15 +164,11 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
         match rename_into(&source, &to, rights.as_ref()) {
             Ok(()) => {
                 // Undo's list and marks both take a path as text.
-                uncarried.extend(crate::marks::carry::carry_one(
-                    &into_text(&source),
-                    &into_text(&to),
-                    Transfer::Move,
-                ));
                 let made = Made {
                     from: into_text(&source),
                     to: into_text(to),
                 };
+                moved.push((made.from.clone(), made.to.clone()));
                 job.set(|v| {
                     v.renamed += 1;
                     v.went.push(made.clone());
@@ -174,6 +181,7 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
             Err(_) => left.push(source),
         }
     }
+    uncarried.extend(carry(&moved, Transfer::Move));
     (left, uncarried)
 }
 

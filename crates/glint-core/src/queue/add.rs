@@ -3,6 +3,7 @@
 use super::{Error, Job, JobKind, JobState, JobView, queue, tell, work};
 use crate::host::AppHandle;
 use crate::host::async_runtime::spawn_blocking;
+use glint_model::marks::BESIDE_NAME;
 use glint_model::paths::{base_name, into_text};
 use glint_win::text::exact_path;
 use std::collections::HashSet;
@@ -35,7 +36,8 @@ pub async fn queue_add(
 /// When a source or the destination can't be reached, `dest` isn't a folder or is a server's list of shares, a folder
 /// would be copied into itself, an item is in `dest` already, a share would itself be moved, or this account may not change
 /// `dest` or what a move takes away.
-fn add(app: AppHandle, kind: JobKind, mut sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Result<u64, Error> {
+fn add(app: AppHandle, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Result<u64, Error> {
+    let mut sources = without_marks(sources);
     if kind == JobKind::Move {
         sources = crate::fsx::outermost(sources);
     }
@@ -83,6 +85,24 @@ fn add(app: AppHandle, kind: JobKind, mut sources: Vec<PathBuf>, dest: PathBuf, 
     }
     tell(true);
     Ok(start.1)
+}
+
+/// Leaves out of `sources` each `.glint-marks` that others of its folder go with. Each of them takes its own marks along
+/// (`marks::carry`), and the file would go over the one there, which has those of what is there.
+fn without_marks(mut sources: Vec<PathBuf>) -> Vec<PathBuf> {
+    let has_marks = |path: &Path| {
+        path.file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case(BESIDE_NAME))
+            && exact_path(path).is_file()
+    };
+    let files: HashSet<PathBuf> = sources.iter().filter(|path| has_marks(path)).cloned().collect();
+    if !files.is_empty() {
+        let others = sources.iter().filter(|path| !files.contains(*path));
+        let folders: HashSet<PathBuf> = others.filter_map(|path| Some(path.parent()?.to_path_buf())).collect();
+        let goes_along = |path: &Path| path.parent().is_some_and(|folder| folders.contains(folder));
+        sources.retain(|path| !(files.contains(path) && goes_along(path)));
+    }
+    sources
 }
 
 /// Checks that `sources` can go into the folder `dest`.
@@ -196,13 +216,29 @@ fn within(path: &[Component<'_>], root: &[Component<'_>]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Error, goes};
+    use super::{Error, goes, without_marks};
     use glint_model::paths::into_text;
     use std::path::{Path, PathBuf};
 
     /// `under` as the queue calls it: the path resolved once, the root per call.
     fn under(path: &Path, root: &Path) -> bool {
         super::under(path, root, std::fs::canonicalize(path).ok().as_deref())
+    }
+
+    /// Bug: the file with the marks of a folder's items, selected along with them, went over the one there and took the labels
+    /// of what was there.
+    #[test]
+    fn the_file_with_the_marks_of_other_items_doesnt_go_with_them() {
+        let dir = crate::testing::Scratch::new("without-marks");
+        let [a, b] = ["a", "b"].map(|name| dir.path().join(name));
+        for folder in [&a, &b] {
+            std::fs::create_dir(folder).unwrap();
+            std::fs::write(folder.join(".glint-marks"), "").unwrap();
+        }
+        let (marks, note) = (a.join(".glint-marks"), a.join("note.txt"));
+        let left = without_marks(vec![marks.clone(), note.clone(), b.join(".Glint-Marks")]);
+        assert_eq!(left, [note, b.join(".Glint-Marks")]);
+        assert_eq!(without_marks(vec![marks.clone()]), [marks]);
     }
 
     #[test]

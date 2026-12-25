@@ -11,8 +11,8 @@ use glint_model::marks::{BESIDE_NAME, Beside, Line, Marks, read_beside, write_be
 use glint_model::paths::into_text;
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read};
-use std::path::Path;
-use std::sync::{Mutex, PoisonError};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -37,8 +37,32 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// Writes of one process don't interleave: held from the read to the write.
-static WRITING: Mutex<()> = Mutex::new(());
+/// Writes of one process don't interleave: held from the read to the write. It has the folders of each [`Leaving`].
+static WRITING: Mutex<Vec<Arc<HashSet<PathBuf>>>> = Mutex::new(Vec::new());
+
+/// While it is held, a folder that items are moved out of, or one in it, keeps the lines of those that have gone. The marks of
+/// many go along at once, and a change of marks there meanwhile would drop them.
+pub(crate) struct Leaving(Arc<HashSet<PathBuf>>);
+
+impl Leaving {
+    /// For a move of `items`.
+    pub(crate) fn of(items: &[PathBuf]) -> Self {
+        let folders = items.iter().filter_map(|item| item.parent());
+        let folders = Arc::new(folders.map(Path::to_path_buf).collect());
+        WRITING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(Arc::clone(&folders));
+        Leaving(folders)
+    }
+}
+
+impl Drop for Leaving {
+    fn drop(&mut self) {
+        let mut leaving = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+        leaving.retain(|folders| !Arc::ptr_eq(folders, &self.0));
+    }
+}
 
 /// A parsed `.glint-marks` indexed by lowercase name for O(1) per-item lookup in large folders.
 #[derive(Debug)]
@@ -150,7 +174,8 @@ pub fn line<'a>(beside: &'a Beside, name: &str) -> Option<&'a Line> {
 }
 
 /// Gives each named item of `folder` these marks, in one read and one write: empty marks take the line away. The lines
-/// it can't read are written back as they were, and the line of an item that is gone is dropped on the way.
+/// it can't read are written back as they were, and the line of an item that is gone is dropped on the way, but not while
+/// items are `Leaving`.
 ///
 /// # Errors
 ///
@@ -161,7 +186,7 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
     if !folder.is_dir() {
         return Err(Error::NotAFolder);
     }
-    let _held = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let leaving = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let was = read_whole(folder)?.unwrap_or_default();
     let mut now = was.clone();
     if changes.len().saturating_mul(now.lines.len()) > 256 {
@@ -219,16 +244,8 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
             }
         }
     }
-    if now.lines.len() > 32 {
-        if let Ok(entries) = crate::fsx::read_dir(folder) {
-            // A sidecar names its items as text, so a listed name is matched by its text.
-            let present: HashSet<String> = entries.into_iter().map(|e| into_text(e.name).to_lowercase()).collect();
-            now.lines.retain(|l| present.contains(&l.name.to_lowercase()));
-        } else {
-            now.lines.retain(|l| !gone(folder, &l.name));
-        }
-    } else {
-        now.lines.retain(|l| !gone(folder, &l.name));
+    if !(leaving.iter()).any(|folders| folder.ancestors().any(|above| folders.contains(above))) {
+        drop_gone(folder, &mut now.lines);
     }
     if now == was {
         return Ok(());
@@ -249,6 +266,19 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
         move_over(temp, &path)
     })?;
     Ok(())
+}
+
+/// Drops the lines of the items that are gone from `folder`.
+fn drop_gone(folder: &Path, lines: &mut Vec<Line>) {
+    if lines.len() > 32
+        && let Ok(entries) = crate::fsx::read_dir(folder)
+    {
+        // A sidecar names its items as text, so a listed name is matched by its text.
+        let present: HashSet<String> = entries.into_iter().map(|e| into_text(e.name).to_lowercase()).collect();
+        lines.retain(|l| present.contains(&l.name.to_lowercase()));
+    } else {
+        lines.retain(|l| !gone(folder, &l.name));
+    }
 }
 
 /// Whether the item named `name` is known to be gone from `folder`: it isn't there, or no item can have the name. One
@@ -341,7 +371,7 @@ mod tests {
     use glint_model::marks::lines::BESIDE_MAX_LINES;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    fn folder() -> std::path::PathBuf {
+    fn folder() -> PathBuf {
         // Process-wide, as tests run at once on threads of this process.
         static N: AtomicUsize = AtomicUsize::new(0);
         let d = std::env::temp_dir().join(format!(
@@ -362,7 +392,7 @@ mod tests {
         }
     }
 
-    fn path(dir: &Path, name: &str) -> std::path::PathBuf {
+    fn path(dir: &Path, name: &str) -> PathBuf {
         dir.join(name)
     }
 
