@@ -10,10 +10,17 @@
 //! so it is as wide as its words and no wider than the wrap width; the row's first word is on its right; and the hit
 //! testing (`index_for_position`, `closest_index_for_position`, `position_for_index`) agrees with what is drawn. A name
 //! that has no room is cut where its last row is full, and its "…" is at the end of it (`truncate_rtl_text`).
+//!
+//! A paragraph of a Markdown file with code or a picture in it is broken into rows by `LineWrapper`, from pieces of its
+//! text that are as wide as they are shaped (`wrap_pieces`; vendor/gpui-base-0.9.1, `text/inline_flow.rs`): such rows
+//! are as full as those of a paragraph without.
 
 use glint_model::cut::Cut as _;
 use glint_model::num::nearest_f32;
-use gpui_kit::{Font, FontWeight, Hsla, SharedString, TextRun, WindowTextSystem, WrappedLine, point, px};
+use gpui_kit::{
+    Font, FontWeight, Hsla, IndentAdjustment, LineFragment, SharedString, TextRun, WindowTextSystem, WrappedLine,
+    point, px,
+};
 use std::sync::OnceLock;
 
 const LINE_HEIGHT: f32 = 20.;
@@ -372,6 +379,61 @@ fn cut_names(system: &WindowTextSystem) -> Vec<Shaped> {
     cut_names
 }
 
+/// A paragraph in the rows that `LineWrapper` breaks it into.
+#[derive(Debug)]
+struct Wrapped {
+    wrap_width: f32,
+    /// The rows, each with its width and that of the word after it.
+    rows: Vec<(&'static str, f32, f32)>,
+}
+
+/// Breaks `text` into rows by its shaped pieces, or by the widths of its letters.
+fn wrap(system: &WindowTextSystem, text: &'static str, wrap_width: f32, shaped: bool) -> Wrapped {
+    let runs = text_runs(text, true);
+    let line = system.shape_line(SharedString::from(text), px(FONT_SIZE), &runs, None);
+    let pieces = line.wrap_pieces(text);
+    let fragments: Vec<LineFragment> = if shaped {
+        pieces
+            .iter()
+            .map(|piece| {
+                let (text, width) = (text.cut(piece.range.clone()), piece.width);
+                if piece.space {
+                    LineFragment::text(text)
+                } else {
+                    LineFragment::Shaped { text, width }
+                }
+            })
+            .collect()
+    } else {
+        vec![LineFragment::text(text)]
+    };
+    let mut wrapper = system.line_wrapper(run(FontWeight::NORMAL, 0).font, px(FONT_SIZE));
+    let mut ends: Vec<usize> = wrapper
+        .wrap_line(&fragments, px(wrap_width), IndentAdjustment::NoIndent)
+        .map(|boundary| boundary.ix)
+        .collect();
+    ends.push(text.len());
+
+    let width = |range: std::ops::Range<usize>| -> f32 {
+        pieces
+            .iter()
+            .filter(|piece| range.contains(&piece.range.start))
+            .map(|piece| f32::from(piece.width))
+            .sum()
+    };
+    let mut start = 0;
+    let rows = ends
+        .into_iter()
+        .map(|end| {
+            let next_word = text.cut(end..).find(' ').map_or(text.len(), |space| end + space + 1);
+            let row = (text.cut(start..end), width(start..end), width(end..next_word));
+            start = end;
+            row
+        })
+        .collect();
+    Wrapped { wrap_width, rows }
+}
+
 struct Paragraphs {
     arabic: Shaped,
     arabic_bold: Shaped,
@@ -399,6 +461,9 @@ struct Paragraphs {
     cut_arabic: String,
     cut_long: String,
     cut_marked: String,
+    /// The Arabic paragraphs broken by their shaped pieces at a few widths, and the first by its letters.
+    wrapped: Vec<Wrapped>,
+    wrapped_by_letters: Wrapped,
 }
 
 /// Starts the real platform once, shapes every paragraph, and shuts it down again.
@@ -437,6 +502,11 @@ fn paragraphs() -> &'static Paragraphs {
                 cut_arabic: cut(&system, ARABIC, 2, 200., false),
                 cut_long: cut(&system, &ARABIC.repeat(20), 2, 200., false),
                 cut_marked: cut(&system, &MARKED.repeat(60), 1, 340., false),
+                wrapped: [ARABIC, MIXED, ENGLISH_WITH_ARABIC]
+                    .into_iter()
+                    .flat_map(|text| [200., 220., 300., 420.].map(|width| wrap(&system, text, width, true)))
+                    .collect(),
+                wrapped_by_letters: wrap(&system, ARABIC, 200., false),
             });
             cx.quit();
         });
@@ -725,6 +795,32 @@ fn a_row_with_a_number_between_arabic_words_begins_at_its_left_edge() {
     assert_rows_cover_text(shaped);
     assert_rows_fit(shaped);
     assert_rows_are_left_to_right(shaped);
+}
+
+#[test]
+fn rows_broken_by_shaped_pieces_are_full_and_end_between_words() {
+    for wrapped in &paragraphs().wrapped {
+        let (last, rows) = wrapped.rows.split_last().unwrap();
+        assert!(!rows.is_empty(), "{wrapped:?}");
+        assert!(last.1 <= wrapped.wrap_width + 0.5, "{wrapped:?}");
+        for (row, width, next_word) in rows {
+            assert!(row.ends_with([' ', '-']), "{row:?} ends inside a word in {wrapped:?}");
+            assert!(*width <= wrapped.wrap_width + 0.5, "{row:?} has no room in {wrapped:?}");
+            assert!(
+                width + next_word > wrapped.wrap_width - 0.5,
+                "the word after {row:?} has room in {wrapped:?}"
+            );
+        }
+    }
+    // The widths of single letters say that a row is full long before it is.
+    let by_letters = &paragraphs().wrapped_by_letters;
+    assert!(
+        by_letters
+            .rows
+            .iter()
+            .any(|(_, width, next_word)| *next_word > 0. && width + next_word < by_letters.wrap_width - 5.),
+        "{by_letters:?}"
+    );
 }
 
 #[test]

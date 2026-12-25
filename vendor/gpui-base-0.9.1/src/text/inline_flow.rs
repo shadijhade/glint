@@ -11,8 +11,8 @@ use gpui::{
     GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
     LineFragment as WrapLineFragment, ObjectFit, Pixels, Refineable as _, Role, ShapedLine,
     SharedString, Size, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledImage as _,
-    TextAlign, TextRun, TextStyle, WhiteSpace, Window, point, prelude::FluentBuilder as _, px,
-    relative, size,
+    TextAlign, TextRun, TextStyle, WhiteSpace, Window, WrapPiece, point,
+    prelude::FluentBuilder as _, px, relative, size,
 };
 
 use crate::text::text_view::{LinkClickHandlerFn, handle_link_click};
@@ -27,6 +27,7 @@ use super::{
     node::LinkMark,
     range_highlight::RevealAt,
     spoken::is_heard,
+    utils::has_rtl_text,
 };
 use crate::TestSupportExt as _;
 
@@ -1602,6 +1603,7 @@ fn line_ranges(
         // Check each line against the shaped spans and re-wrap it tighter when
         // it overflows, so the painted line never exceeds `wrap_width`.
         let spans = shaped_spans(items, image_sizes, objects, text_style, &hard_line, window);
+        let wrap_fragments = with_shaped_widths(wrap_fragments, &spans, hard_line.start);
         let mut start = hard_line.start;
         while start < hard_line.end {
             let rest = fragments_from(&wrap_fragments, start - hard_line.start);
@@ -1644,6 +1646,74 @@ fn line_ranges(
     ranges
 }
 
+/// Glint: `fragments` (which start at byte `start`) with the text of spans that have right-to-left letters
+/// in its pieces, each as wide as it is shaped. The wrapper would add up the widths of single letters, and
+/// joined ones are narrower: a row ended although the next word had room. All other text stays as it is.
+fn with_shaped_widths<'a>(
+    fragments: Vec<WrapLineFragment<'a>>,
+    spans: &[ShapedSpan],
+    start: usize,
+) -> Vec<WrapLineFragment<'a>> {
+    let mut pieces = spans
+        .iter()
+        .flat_map(|span| match span {
+            ShapedSpan::Text { range, pieces, .. } => {
+                pieces.iter().map(|(_, piece)| (range.start, piece)).collect()
+            }
+            ShapedSpan::Fixed { .. } => Vec::new(),
+        })
+        // The wrapper has to see which characters are spaces.
+        .filter(|(_, piece)| !piece.space)
+        .map(|(offset, piece)| {
+            let range = offset + piece.range.start..offset + piece.range.end;
+            (range, piece.width)
+        })
+        .peekable();
+    if pieces.peek().is_none() {
+        return fragments;
+    }
+
+    let mut out = Vec::with_capacity(fragments.len());
+    let mut fragment_start = start;
+    for fragment in fragments {
+        let text = match fragment {
+            WrapLineFragment::Text { text } => text,
+            WrapLineFragment::Element { len_utf8, .. } => {
+                fragment_start += len_utf8;
+                out.push(fragment);
+                continue;
+            }
+            WrapLineFragment::Shaped { text, .. } => {
+                fragment_start += text.len();
+                out.push(fragment);
+                continue;
+            }
+        };
+        let fragment_end = fragment_start + text.len();
+        let mut done = fragment_start;
+        while let Some((range, width)) = pieces.next_if(|(range, _)| range.end <= fragment_end) {
+            // One of code, which has been measured already.
+            if range.start < done {
+                continue;
+            }
+            if done < range.start {
+                let between = done - fragment_start..range.start - fragment_start;
+                out.push(WrapLineFragment::text(&text[between]));
+            }
+            done = range.end;
+            out.push(WrapLineFragment::Shaped {
+                text: &text[range.start - fragment_start..range.end - fragment_start],
+                width,
+            });
+        }
+        if done < fragment_end {
+            out.push(WrapLineFragment::text(&text[done - fragment_start..]));
+        }
+        fragment_start = fragment_end;
+    }
+    out
+}
+
 /// Where the first line of `fragments` (which start at byte `start`) wraps at
 /// `wrap_width`; `end` when it all fits.
 fn next_wrap(
@@ -1671,6 +1741,7 @@ fn fragments_from<'a>(
         let len = match fragment {
             WrapLineFragment::Text { text } => text.len(),
             WrapLineFragment::Element { len_utf8, .. } => *len_utf8,
+            WrapLineFragment::Shaped { text, .. } => text.len(),
         };
         if offset + len <= skip {
             offset += len;
@@ -1683,6 +1754,11 @@ fn fragments_from<'a>(
             WrapLineFragment::Element { width, len_utf8 } => {
                 WrapLineFragment::element(*width, *len_utf8)
             }
+            // A row never ends inside of one.
+            WrapLineFragment::Shaped { text, width } => WrapLineFragment::Shaped {
+                text: *text,
+                width: *width,
+            },
         });
         offset += len;
     }
@@ -1696,6 +1772,9 @@ enum ShapedSpan {
         range: Range<usize>,
         line: Box<ShapedLine>,
         padding: Pixels,
+        /// Glint: where the text has right-to-left letters, its pieces in reading order, each with the
+        /// width of those before it. Its ranges are offsets into the span.
+        pieces: Vec<(Pixels, WrapPiece)>,
     },
     Fixed {
         range: Range<usize>,
@@ -1743,10 +1822,20 @@ fn shaped_spans(
                         ));
                         let insets = code_insets(&highlights, font_size * scale, window.rem_size());
                         let padding = insets.left + insets.right;
+                        let mut pieces = Vec::new();
+                        if has_rtl_text(&line.text) {
+                            let mut before = Pixels::ZERO;
+                            for piece in line.wrap_pieces(&line.text) {
+                                let width = piece.width;
+                                pieces.push((before, piece));
+                                before += width;
+                            }
+                        }
                         spans.push(ShapedSpan::Text {
                             range: item_start + start..item_start + end,
                             line,
                             padding,
+                            pieces,
                         });
                     }
                 }
@@ -1779,6 +1868,7 @@ fn spans_width(spans: &[ShapedSpan], range: Range<usize>) -> Pixels {
                 range: span_range,
                 line,
                 padding,
+                pieces,
             } => {
                 let start = range.start.max(span_range.start);
                 let end = range.end.min(span_range.end);
@@ -1788,6 +1878,10 @@ fn spans_width(spans: &[ShapedSpan], range: Range<usize>) -> Pixels {
                 // Glint: the width of what is seen of the range. Text that is read from the right ends at
                 // the left of where it begins.
                 let range = start - span_range.start..end - span_range.start;
+                if !pieces.is_empty() {
+                    return width_before(pieces, range.end) - width_before(pieces, range.start)
+                        + *padding;
+                }
                 line.x_ranges_for_index_range(range)
                     .iter()
                     .fold(*padding, |width, seen| width + (seen.end - seen.start))
@@ -1804,6 +1898,20 @@ fn spans_width(spans: &[ShapedSpan], range: Range<usize>) -> Pixels {
             }
         })
         .sum()
+}
+
+/// Glint: how wide the text before `index` is, which `pieces` are of.
+fn width_before(pieces: &[(Pixels, WrapPiece)], index: usize) -> Pixels {
+    let next = pieces.partition_point(|(_, piece)| piece.range.end <= index);
+    match (pieces.get(next), pieces.last()) {
+        // Letters that share a glyph share its width.
+        (Some((before, piece)), _) => {
+            let part = index.saturating_sub(piece.range.start) as f32 / piece.range.len() as f32;
+            *before + piece.width * part
+        }
+        (None, Some((before, piece))) => *before + piece.width,
+        (None, None) => Pixels::ZERO,
+    }
 }
 
 /// Appends the wrap fragments for `range` of `text`. The line wrapper

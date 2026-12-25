@@ -104,6 +104,10 @@ impl LineWrapper {
                 LineFragment::Element { len_utf8, .. } => {
                     text.extend(iter::repeat_n('a', *len_utf8));
                 }
+                LineFragment::Shaped {
+                    text: fragment_text,
+                    ..
+                } => text.push_str(fragment_text),
             }
         }
         let mut break_indices = Self::break_indices(text).peekable();
@@ -128,6 +132,8 @@ impl LineWrapper {
                     .next_if(|position| *position < ix)
                     .is_some()
                 {}
+                // Glint: a shaped piece may hold several characters, so a break inside of one is passed over.
+                while break_indices.next_if(|position| *position < ix).is_some() {}
                 let is_grapheme_boundary = grapheme_indices.next_if_eq(&ix).is_some();
                 if is_grapheme_boundary {
                     grapheme_index = ix;
@@ -695,6 +701,14 @@ pub enum LineFragment<'a> {
         /// The UTF-8 encoded length of the element.
         len_utf8: usize,
     },
+    /// Glint: a piece of text that no row ends inside of, as wide as it is where it was shaped. Rows end
+    /// before it or behind it where they do in the text.
+    Shaped {
+        /// The text of the piece.
+        text: &'a str,
+        /// Its width in the shaped line.
+        width: Pixels,
+    },
 }
 
 impl<'a> LineFragment<'a> {
@@ -711,17 +725,18 @@ impl<'a> LineFragment<'a> {
     fn wrap_boundary_candidates(&self) -> impl Iterator<Item = WrapBoundaryCandidate> {
         let text = match self {
             LineFragment::Text { text } => text,
-            LineFragment::Element { .. } => "\0",
+            LineFragment::Element { .. } | LineFragment::Shaped { .. } => "\0",
         };
-        text.chars().map(move |character| {
-            if let LineFragment::Element { width, len_utf8 } = self {
-                WrapBoundaryCandidate::Element {
-                    width: *width,
-                    len_utf8: *len_utf8,
-                }
-            } else {
-                WrapBoundaryCandidate::Char { character }
-            }
+        text.chars().map(move |character| match self {
+            LineFragment::Element { width, len_utf8 } => WrapBoundaryCandidate::Element {
+                width: *width,
+                len_utf8: *len_utf8,
+            },
+            LineFragment::Shaped { text, width } => WrapBoundaryCandidate::Element {
+                width: *width,
+                len_utf8: text.len(),
+            },
+            LineFragment::Text { .. } => WrapBoundaryCandidate::Char { character },
         })
     }
 }

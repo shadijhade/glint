@@ -187,6 +187,23 @@ impl LineLayout {
         stretches
     }
 
+    /// Glint: `text`, which this is the layout of, in the pieces that a row may begin with, in reading
+    /// order: each has whole characters and whole glyphs, and the width of these. An Arabic letter that
+    /// joins the one beside it is narrower than it is alone, which is how `LineWrapper` measures it.
+    pub fn wrap_pieces(&self, text: &str) -> Vec<WrapPiece> {
+        let units = break_units(text, self);
+        let ends = units.iter().skip(1).map(|unit| unit.start).chain([text.len()]);
+        units
+            .iter()
+            .zip(ends)
+            .map(|(unit, end)| WrapPiece {
+                range: unit.start..end,
+                width: unit.width,
+                space: unit.space,
+            })
+            .collect()
+    }
+
     /// Whether some run lays its text out right to left: its glyphs, left to right, go down in index.
     fn has_rtl(&self) -> bool {
         self.runs
@@ -1529,6 +1546,17 @@ fn is_one_part(text: &str) -> bool {
         }
     }
     true
+}
+
+/// Glint: one of [`LineLayout::wrap_pieces`].
+#[derive(Clone, Debug)]
+pub struct WrapPiece {
+    /// The text it covers, in utf-8 bytes.
+    pub range: Range<usize>,
+    /// How much of the line it takes.
+    pub width: Pixels,
+    /// Whether it has only spaces.
+    pub space: bool,
 }
 
 /// A stretch of text that wrapping may start a row at: a shaping cluster (or several, where a grapheme
