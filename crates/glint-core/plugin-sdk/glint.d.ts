@@ -1,6 +1,10 @@
 // The module `glint`: all that the code of a plugin has beside the language itself. Glint carries it, so a plugin
 // imports it by its name and has nothing to install.
 
+import type { Sign } from "./signs.d.ts";
+
+export type { Sign };
+
 /**
  * What the file exports that `main` names in plugin.json: `export default plugin({ … })`. Each part has functions, by
  * the names that `"call"` has in plugin.json.
@@ -962,7 +966,7 @@ export const ui: {
      */
     tabs<const Of extends string>(
         open: NoInfer<Of>,
-        of: readonly { value: Of; label: string; icon?: string }[],
+        of: readonly { value: Of; label: string; icon?: Sign }[],
         change: (value: Of, filled: Filled) => unknown,
     ): Block;
     /**
@@ -1096,7 +1100,7 @@ export interface MenuEntry<Of> {
     /** What is called with the one that the person clicked. The others that are picked are in `filled.picked`. */
     press(one: Of, filled: Filled): unknown;
     /** The sign before its label, by the name it has at https://lucide.dev/icons. */
-    icon?: string;
+    icon?: Sign;
     /** Whether something can be lost by it. */
     danger?: boolean;
     /** Whether it is there for this one. Without this, it is there for each of them. */
@@ -1201,7 +1205,7 @@ export interface ButtonOptions {
     /** Whether it can't be pressed now. */
     off?: boolean;
     /** The sign before its label, by the name it has at https://lucide.dev/icons. */
-    icon?: string;
+    icon?: Sign;
     /** Whether only its sign is seen. The label is shown when somebody points at it, and is read out. */
     small?: boolean;
     /** The keys that press it while the person is on the page: "Ctrl+Z", or "Escape" for one that leads back. */

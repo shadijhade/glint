@@ -381,6 +381,26 @@ test("somebody does with a row or a tile what the plugin has in its menu", async
     assert.throws(() => bare.menu(0), /There is nothing with a menu on the page/);
 });
 
+test("a page with a sign that isn't there fails", async () => {
+    const shows = (block) => pageOf(() => block);
+    const press = () => {};
+    const none = /^Error: There is no sign "trash-can" at https:\/\/lucide\.dev\/icons\. Did you mean "trash"/;
+    const menu = [{ label: "Away", icon: "trash-can", press }];
+    for (const block of [
+        ui.columns([ui.button("Away", press, { icon: "trash-can" })], []),
+        ui.tabs("a", [{ value: "a", label: "Away", icon: "trash-can" }], press),
+        ui.table(["Name"], [["a"]], { menu }),
+        ui.tiles(["a"], { title: String, menu }),
+    ]) {
+        await assert.rejects(shows(block), none);
+    }
+    // One that was called something else once is there.
+    let icon = "trash-2";
+    const page = await shows(() => ui.button("Go", () => void (icon = "trash-can"), { icon }));
+    assert.deepEqual(page.buttons, ["Go"]);
+    await assert.rejects(page.press("Go"), none);
+});
+
 test("a change is told once, and before the button that is pressed after it", async () => {
     const heard = [];
     let name = "old";

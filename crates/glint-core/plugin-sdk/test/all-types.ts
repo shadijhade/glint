@@ -22,7 +22,7 @@ import {
     ui,
     words,
 } from "glint";
-import type { Agent, AgentTool, Door, Item, LookOption, Marks, Pixels, Said, Theme, Value } from "glint";
+import type { Agent, AgentTool, Door, Item, LookOption, Marks, Pixels, Said, Sign, Theme, Value } from "glint";
 import { startGlint } from "glint/test";
 
 const say = words({
@@ -137,6 +137,11 @@ export default plugin({
             ui.table([{ title: "Name", value: "nome" }], [{ name: "a" }]);
             // @ts-expect-error: there is no such tone
             ui.note("a", "loud");
+            // Lucide called it "trash-2" once.
+            const signs: Sign[] = ["trash", "trash-2"];
+            signs.map((icon) => ui.button("a", () => {}, { icon }));
+            // @ts-expect-error: there is no such sign
+            ui.button("a", () => {}, { icon: "trash-can" });
             // @ts-expect-error: blocks are made by `ui`
             const block: import("glint").Block = { note: "a" };
             return block;

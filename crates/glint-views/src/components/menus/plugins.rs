@@ -3,9 +3,12 @@
 use super::custom::ICONS;
 use super::event::MenuEvent;
 use super::spec::{Entry, Glyph, Node};
+use crate::i18n;
 use crate::kit::prelude::*;
+use glint_core::plugins::signs;
 use glint_model::custom::{Menu, Target};
 use glint_model::entries::FileEntry;
+use glint_model::plugins::signs::turned;
 use glint_model::plugins::{MenuOf, Plugin, PluginCommand, in_menu};
 use std::collections::{HashMap, HashSet};
 use std::iter;
@@ -33,8 +36,10 @@ pub(crate) fn in_folder_menu(around: &HashSet<String>) -> impl Fn(&PluginCommand
     in_menu(of, iter::empty)
 }
 
-/// The icon a plugin calls `name`: one of those Settings offers for a command, or one of Lucide's, by the name it has there.
+/// The icon a plugin calls `name`: one of those Settings offers for a command, or one of Lucide's, by the name it has there
+/// or had once. Where the interface is read from the right, an arrow or a chevron points to the other side.
 pub(crate) fn icon_named(name: &str) -> Option<IconName> {
+    static BEFORE: LazyLock<HashMap<String, String>> = LazyLock::new(|| signs().before);
     static LUCIDE: LazyLock<HashMap<String, IconName>> = LazyLock::new(|| {
         let named = IconName::ALL.iter().filter_map(|&icon| {
             let path = icon.path();
@@ -43,8 +48,15 @@ pub(crate) fn icon_named(name: &str) -> Option<IconName> {
         });
         named.collect()
     });
-    let offered = ICONS.iter().find(|icon| icon.key == name);
-    offered.map(|icon| icon.icon).or_else(|| LUCIDE.get(name).copied())
+    if let Some(offered) = ICONS.iter().find(|icon| icon.key == name) {
+        return Some(offered.icon);
+    }
+    let name = BEFORE.get(name).map_or(name, String::as_str);
+    let other = i18n::is_rtl().then(|| turned(name)).flatten();
+    other
+        .and_then(|other| LUCIDE.get(&other))
+        .or_else(|| LUCIDE.get(name))
+        .copied()
 }
 
 /// The icon of `command`: the one it names, or that of a terminal.

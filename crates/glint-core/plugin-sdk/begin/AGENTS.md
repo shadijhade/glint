@@ -8,6 +8,7 @@ is nothing to build and nothing to install.
 
 - `.glint/glint.d.ts` has all that the code can do, with examples. Read it before you write code.
 - `.glint/plugin.schema.json` has each key of `plugin.json` and says what it is for.
+- `.glint/signs.d.ts` has the names of all signs that an `icon` can name. Search it for a word.
 - `.glint/test.d.ts` has what tests can do.
 
 Glint writes the folder `.glint` anew, so change nothing in it.

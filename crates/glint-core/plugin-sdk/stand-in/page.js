@@ -1,5 +1,6 @@
 // The page of a command, a preview or a place in a test, and the person in front of it.
 
+import { isSign, perhaps } from "../check/signs.js";
 import { Refused } from "../talk.js";
 import { List } from "./list.js";
 
@@ -68,6 +69,8 @@ export class Page {
     #changed = new Map();
     /** Its tables and tiles, by their ids. */
     #lists = new Map();
+    /** The name of a sign that it has shown and that no sign has. */
+    #unknown;
 
     constructor(talk, number, { gives, closes, fails }) {
         this.#talk = talk;
@@ -309,6 +312,7 @@ export class Page {
         this.title = shown.title;
         this.blocks = shown.blocks;
         this.pictures = bytes;
+        this.#unknown ??= this.#signs().find((name) => !isSign(name));
         const untold = this.#untold();
         const fields = this.#fields();
         for (const { id, value, of } of fields) {
@@ -357,6 +361,11 @@ export class Page {
         this.#running.set(id, press);
         try {
             await this.#talk.ask(method, params, { id });
+            // Glint shows none then, or a common one, and nobody would notice.
+            if (this.#unknown !== undefined) {
+                const what = `no sign "${this.#unknown}" at https://lucide.dev/icons`;
+                throw new Error(`There is ${what}${perhaps(this.#unknown)}`);
+            }
         } catch (error) {
             this.#fails(id);
             // It was stopped, and whoever did that knows it.
@@ -399,6 +408,14 @@ export class Page {
 
     #buttons() {
         return this.#each().flatMap(({ buttons }) => buttons ?? []);
+    }
+
+    /** The names of the signs on it, and of those in the menus of its rows. */
+    #signs() {
+        const lists = this.#each().flatMap(({ table, tiles }) => table ?? tiles ?? []);
+        const entries = lists.flatMap(({ menu }) => menu ?? []);
+        const tabs = this.#each().flatMap(({ tabs }) => tabs?.each ?? []);
+        return [...this.#buttons(), ...tabs, ...entries].flatMap(({ icon }) => icon ?? []);
     }
 }
 

@@ -40,8 +40,9 @@ static BEGINS: &[(&str, &str)] = begins![
 ];
 
 /// What there is of the module for who writes a plugin: the file's name in [`FOR_MAKER`], and its path in the module.
-const KNOWN: [(&str, &str); 4] = [
+const KNOWN: [(&str, &str); 5] = [
     ("glint.d.ts", "glint.d.ts"),
+    ("signs.d.ts", "signs.d.ts"),
     ("test.d.ts", "test.d.ts"),
     ("node.d.ts", "check/node.d.ts"),
     ("plugin.schema.json", "plugin.schema.json"),

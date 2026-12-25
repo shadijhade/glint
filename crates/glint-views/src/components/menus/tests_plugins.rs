@@ -7,12 +7,13 @@ use crate::explorer::fake::folder;
 use crate::plugins::fake::{Asked, Fake, fake};
 use crate::plugins::look_again;
 use crate::testing;
+use glint_core::plugins::{Signs, signs};
 use glint_model::custom::{CustomCommand, Target};
 use glint_model::entries::attr;
 use glint_model::location::Place;
 use glint_model::plugins::Plugin;
 use gpui_kit::TestAppContext;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -79,6 +80,69 @@ fn a_plugins_icon_is_one_that_settings_offers_or_one_of_lucides() {
     assert_eq!(plugins::icon_named("code"), Some(IconName::CodeXml));
     assert_eq!(plugins::icon_named("file-pen"), Some(IconName::FilePen));
     assert_eq!(plugins::icon_named("no-such-icon"), None);
+    // Lucide called it so once.
+    assert_eq!(plugins::icon_named("trash-2"), Some(IconName::Trash));
+}
+
+/// The check of a plugin knows them from `signs.json`, and Glint from the crate that has them.
+#[test]
+fn each_sign_that_a_plugin_can_name_is_there() {
+    // What GPUI Kit has beside Lucide's.
+    const KITS: [&str; 12] = [
+        "close",
+        "dash",
+        "github",
+        "inspector",
+        "resize-corner",
+        "sort-ascending",
+        "sort-descending",
+        "star-fill",
+        "window-close",
+        "window-maximize",
+        "window-minimize",
+        "window-restore",
+    ];
+    let icons = IconName::ALL.iter().filter_map(|icon| {
+        icon.path()
+            .strip_prefix("icons/")?
+            .strip_suffix(".svg")
+            .map(str::to_owned)
+    });
+    let lucides: BTreeSet<String> = icons.filter(|name| !KITS.contains(&name.as_str())).collect();
+    let Signs { names, before } = signs();
+    let names: BTreeSet<String> = names.into_keys().collect();
+    assert_eq!(names, lucides, "run `node scripts/signs.mjs`");
+    for (older, name) in before {
+        assert!(names.contains(&name) && !names.contains(&older), "{older}: {name}");
+    }
+}
+
+#[test]
+fn a_plugins_arrow_points_the_other_way_where_one_reads_from_the_right() {
+    let _guard = english();
+    let both = [
+        ("arrow-left", IconName::ArrowLeft, IconName::ArrowRight),
+        ("chevron-right", IconName::ChevronRight, IconName::ChevronLeft),
+        // "arrow-left-circle" is its older name.
+        (
+            "arrow-left-circle",
+            IconName::CircleArrowLeft,
+            IconName::CircleArrowRight,
+        ),
+        ("undo-2", IconName::Undo2, IconName::Undo2),
+        // There is no other for this one.
+        (
+            "square-arrow-right-enter",
+            IconName::SquareArrowRightEnter,
+            IconName::SquareArrowRightEnter,
+        ),
+    ];
+    for (name, from_left, from_right) in both {
+        assert_eq!(plugins::icon_named(name), Some(from_left), "{name}");
+        testing::set_rtl(true);
+        assert_eq!(plugins::icon_named(name), Some(from_right), "{name}");
+        testing::set_rtl(false);
+    }
 }
 
 #[test]

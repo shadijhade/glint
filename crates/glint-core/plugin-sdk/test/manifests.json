@@ -266,6 +266,18 @@
       "set": { "places": [{ "label": "All tables", "call": "all", "icon": "Table!" }] }
     },
     {
+      "name": "a place with a sign that isn't there",
+      "glint": true,
+      "market": false,
+      "set": { "places": [{ "label": "All tables", "call": "all", "icon": "trash-can" }] }
+    },
+    {
+      "name": "a place with a sign that has another name today",
+      "glint": true,
+      "market": true,
+      "set": { "places": [{ "label": "All tables", "call": "all", "icon": "trash-2" }] }
+    },
+    {
       "name": "pages beside the files",
       "glint": true,
       "market": true,

@@ -69,6 +69,21 @@ test("a right that is asked for twice is one too many", () => {
     );
 });
 
+test("a sign that isn't there is said with those that were perhaps meant", () => {
+    const saysOf = (icon) => faultsWith({ places: [{ label: "All", call: "all", icon }] }).map(({ text }) => text);
+    const isnt = (icon) => `\`places[0].icon\` is the name of a sign at https://lucide.dev/icons, and not ${icon}`;
+    assert.deepEqual(saysOf("file-text"), []);
+    for (const icon of ["FileText", "file_text", "file-txt"]) {
+        assert.deepEqual(saysOf(icon), [`${isnt(`"${icon}"`)}. Did you mean "file-text"?`]);
+    }
+    // These are words for what it shows.
+    assert.match(saysOf("garbage")[0], /and not "garbage"\. Did you mean "trash"/);
+    assert.match(saysOf("magnifying-glass")[0], /and not "magnifying-glass"\. Did you mean "search"/);
+    for (const icon of ["", "zzz", 5, null, ["file-text"], "a".repeat(1_000_000)]) {
+        assert.deepEqual(saysOf(icon), [isnt(JSON.stringify(icon))]);
+    }
+});
+
 test("versions stand in the order of their numbers", () => {
     const versions = ["1.10.0", "1.2.0", "0.9.12", "2.0.0", "1.2.10"];
     assert.deepEqual(versions.sort(compareVersions), ["0.9.12", "1.2.0", "1.2.10", "1.10.0", "2.0.0"]);

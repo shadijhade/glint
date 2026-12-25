@@ -74,7 +74,7 @@ And a command these. `label` and `run` have to be there:
 | `scope` | `items` for the menu of files and folders, `folders` for the menu of a folder itself (its empty space, or its place in the sidebar), `both` for both. Without it, `both`, and `items` for a command that is for files: one with `types`, or with `files` for `kinds` |
 | `kinds` | `files`, `folders` or `any`: which items it is for. Without it, `any`. A command with `types` is for files alone unless this says `any`: then it is for folders too |
 | `repeat` | `once` starts the program once for everything selected, `each` once for each item, up to 100. Without it, `once` |
-| `icon` | The name of a sign at [lucide.dev](https://lucide.dev/icons), such as `image` or `wrench`. Without it, `terminal` |
+| `icon` | The name of a sign at [lucide.dev](https://lucide.dev/icons), such as `image` or `wrench`. One that the sign had there before works too. Without it, `terminal` |
 
 Glint passes over keys it doesn't know. All others are in [the reference](https://github.com/shadijhade/glint-plugins/blob/master/REFERENCE.md#pluginjson).
 

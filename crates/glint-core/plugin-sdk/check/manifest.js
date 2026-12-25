@@ -3,6 +3,7 @@
 //
 // `test/manifests.json` has what both have to agree on.
 
+import { isSign, perhaps } from "./signs.js";
 import { hiddenIn, inOneLine, linesOf, readJson } from "./text.js";
 
 export const CATEGORIES = ["pictures", "documents", "media", "developer", "places", "order", "looks"];
@@ -398,8 +399,9 @@ class Reader {
             this.fault(`\`${where}\` is for folders, and only files have \`types\``);
         }
         this.place(part, where);
-        if (icon !== undefined && !(isText(icon) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(icon))) {
-            this.fault(`\`${where}.icon\` is the name of a sign at https://lucide.dev/icons, and not ${quoted(icon)}`);
+        if (icon !== undefined && !isSign(icon)) {
+            const what = `the name of a sign at https://lucide.dev/icons, and not ${quoted(icon)}`;
+            this.fault(`\`${where}.icon\` is ${what}${perhaps(icon)}`);
         }
         if (beside !== undefined && typeof beside !== "boolean") {
             this.fault(`\`${where}.beside\` is true for a page beside the files, and not ${quoted(beside)}`);

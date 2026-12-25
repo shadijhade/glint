@@ -212,7 +212,7 @@
     "icon": {
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "The name of a sign at https://lucide.dev/icons, such as \"file-stack\"."
+      "description": "The name of a sign at https://lucide.dev/icons, such as \"file-stack\". The file signs.d.ts beside this one has them all."
     },
     "beside": {
       "type": "boolean",
