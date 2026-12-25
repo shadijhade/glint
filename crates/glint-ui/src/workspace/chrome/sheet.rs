@@ -95,6 +95,7 @@ impl Sheet {
             SheetShape::Card | SheetShape::Islands => return laid(sheet, content, tabs, Some(StickOn::Files), cx),
             SheetShape::Open => {
                 // The window itself, which tabs stand on.
+                let feet = tabs.as_ref().map(JoinedTabs::feet);
                 let edge = tabs.map(|tabs| Outline {
                     widths: Edges {
                         top: LINE,
@@ -108,7 +109,11 @@ impl Sheet {
                     None => sheet,
                 };
                 let stuck = stuck(StickOn::Files, Corners::default(), cx);
-                return div().size_full().child(sheet.children(stuck).child(content));
+                return div()
+                    .relative()
+                    .size_full()
+                    .child(sheet.children(stuck).child(content))
+                    .children(feet);
             }
         };
         let glass = is_glass(Pane::Sheet, cx).then(|| joined_glass(left, cx));
@@ -138,6 +143,7 @@ impl Sheet {
             )
         };
         let line = |there: bool| if there && glass.is_none() { LINE } else { px(0.) };
+        let feet = tabs.as_ref().map(JoinedTabs::feet);
         let edge = Outline {
             widths: Edges {
                 // The rows over it have a line at their foot.
@@ -157,6 +163,7 @@ impl Sheet {
             .size_full()
             .children(glass)
             .child(edge.round(sheet, grounds, cx).child(content))
+            .children(feet)
     }
 
     /// The rows over all of a window that has its tabs in the title bar, with `content` in them and filled with `fill`: a strip
@@ -178,6 +185,7 @@ impl Sheet {
             round: Corners::all(round),
             tabs: Some(tabs.clone()),
         };
+        let feet = tabs.feet();
         // Nothing that is drawn on the window is drawn here again: the address is to be read.
         let blurred = (Region::now() == Region::Sheet).then(|| wallpaper::pane(cx)).flatten();
         let rows = div().relative().size_full().overflow_hidden().rounded(round).bg(fill);
@@ -186,6 +194,7 @@ impl Sheet {
             .size_full()
             .when(is_card, |card| card.child(round_card(round, Some(tabs), cx)))
             .child(edge.round(rows, blurred, cx).child(content))
+            .child(feet)
     }
 }
 
@@ -276,6 +285,7 @@ where
     let plain = is_glass(pane, cx) || part != Region::Sheet && theme::stands_apart(part, cx);
     let grounds = (!plain).then(|| grounds(Corners::all(round), cx)).into_iter().flatten();
     let grounds = grounds.chain(on.and_then(|on| stuck(on, Corners::all(round), cx)));
+    let feet = tabs.as_ref().map(JoinedTabs::feet);
     div()
         .relative()
         .size_full()
@@ -285,6 +295,7 @@ where
                 .pane(pane, part_fill(cx), cx)
                 .child(content),
         )
+        .children(feet)
 }
 
 /// `content` on a card of its own, which `tabs` may be a part of, with what is stuck `on` it: the files', the sidebar's or

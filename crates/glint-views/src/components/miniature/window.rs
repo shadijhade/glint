@@ -6,7 +6,7 @@ use super::brush::{Area, Brush, Words};
 use super::rail::ROOMY;
 use super::world::World;
 use crate::components::pane_head::{SheetTop, has_strip, rows_region};
-use crate::kit::joined::{JoinedTabs, part_fill, round_card, rows_fill, sheet_fill};
+use crate::kit::joined::{JoinedTabs, TabLook, part_fill, round_card, rows_fill, sheet_fill, tab_line};
 use crate::kit::prelude::*;
 use crate::theme::glass::{Pane, is_glass};
 use crate::theme::{self, Region, Tokens};
@@ -390,7 +390,7 @@ pub(super) fn rows(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
         if plan.has_rows() {
             let round = round_rows(brush);
             if is_on_cards(brush) {
-                let tabs = open_tab(brush, plan).map(|tab| JoinedTabs::of([brush.place(tab)]));
+                let tabs = open_tab(brush, plan).map(|tab| JoinedTabs::of(brush.place(tab), None));
                 let shadow = round_card(round, tabs, brush.cx);
                 brush.put(rows, shadow);
             }
@@ -624,6 +624,7 @@ pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     };
     // Glass has an edge of its own.
     if let Some(widths) = widths.filter(|_| !is_glass(Pane::Sheet, brush.cx)) {
+        let tab = tab.map(|tab| standing(brush, tab, look));
         outlined(brush, plan.sheet, widths, round, tab);
     }
     let tab = open_tab(brush, plan);
@@ -638,7 +639,10 @@ pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
             }
         };
         let round = Corners::all(round_rows(brush));
-        rows_region(look.style(), brush.cx).within(|| outlined(brush, rows, widths, round, tab));
+        rows_region(look.style(), brush.cx).within(|| {
+            let tab = tab.map(|tab| standing(brush, tab, look));
+            outlined(brush, rows, widths, round, tab);
+        });
     }
     if let Some(row) = plan.tabs {
         let on = if plan.rows.is_some() {
@@ -668,13 +672,28 @@ fn open_tab(brush: &Brush<'_>, plan: &Plan) -> Option<Area> {
     Some(Area::at((start, row.y), tab_of(row.right - start), row.high()))
 }
 
+/// The open tab at `tab`, for the line of what is under it and for its feet on that.
+fn standing(brush: &Brush<'_>, tab: Area, look: &Look) -> JoinedTabs {
+    let head = SheetTop::with(look.style(), true, || None, brush.cx);
+    let look = TabLook {
+        line: brush.thin(head.line),
+        ..head.as_tab()
+    };
+    JoinedTabs::of(brush.place(tab), Some(look))
+}
+
 /// The line round a sheet, open where a tab is that is a part of it.
-fn outlined(brush: &mut Brush<'_>, sheet: Area, widths: Edges<Pixels>, round: Corners<Pixels>, tab: Option<Area>) {
+fn outlined(
+    brush: &mut Brush<'_>,
+    sheet: Area,
+    widths: Edges<Pixels>,
+    round: Corners<Pixels>,
+    tab: Option<JoinedTabs>,
+) {
     let line = brush.tokens().stroke;
-    let Some(tab) = tab else {
+    let Some(tabs) = tab else {
         return brush.edged(sheet, round, line.opacity(0.), widths, line);
     };
-    let tabs = JoinedTabs::of([brush.place(tab)]);
     let line = tabs.line(brush.turned_edges(widths), brush.turned(round), brush.thin(line));
     brush.put(sheet, line);
 }
@@ -691,7 +710,7 @@ pub(super) fn card(brush: &mut Brush<'_>, area: Area, tab: Option<Area>) {
     if brush.glass(area, round, pane, fill.middle()) {
         return;
     }
-    let tabs = tab.map(|tab| JoinedTabs::of([brush.place(tab)]));
+    let tabs = tab.map(|tab| JoinedTabs::of(brush.place(tab), None));
     let shadow = round_card(round, tabs, brush.cx);
     brush.put(area, shadow);
     brush.fill(area, round, fill.paint());
@@ -784,11 +803,10 @@ fn joined_tab(brush: &mut Brush<'_>, tab: Area, look: &Look) {
     if let Some(wash) = head.wash {
         brush.fill(tab, top, wash);
     }
-    let sides = Edges {
-        bottom: px(0.),
-        ..Edges::all(px(1.))
-    };
-    brush.edged(tab, top, head.line.opacity(0.), sides, head.line);
+    let line = tab_line(round, brush.thin(head.line)).inset_0();
+    brush.put(tab, line);
+    let feet = standing(brush, tab, look).feet();
+    brush.put(Area::new(tab.x, tab.bottom, tab.right, tab.bottom + 1.), feet);
     head.region.within(|| {
         let mark = theme::tab_mark(brush.cx);
         if let Some(line) = mark.line {

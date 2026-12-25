@@ -12,31 +12,42 @@ use crate::components::pane_head::SheetTop;
 use crate::components::peek_card;
 use crate::components::slim::{self, Along};
 use crate::explorer::TabId;
+use crate::kit::joined::tab_line;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
 use crate::theme::glass::{OnPane as _, Pane, is_glass};
 use crate::theme::{self, Ground, Region, Tokens, region};
-use crate::{drops, i18n, t};
+use crate::{drops, i18n, state, t};
 use glint_model::mosaic::Side;
+use glint_model::style::TabsAt;
 use gpui_kit::base::Scrollbar;
 
 /// The room under a tab that is not a part of the sheet, where the one shown is.
 const OFF_THE_SHEET: Pixels = px(4.);
+/// How thick the line round a tab is.
+const EDGE: Pixels = px(1.);
 
 /// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round that.
 fn on_the_sheet(fill: Stateful<Div>, current: bool, under: SheetTop, cx: &App) -> Stateful<Div> {
     let mark = theme::tab_mark(cx).line.filter(|_| current);
-    let round = theme::size::RADIUS_TAB_JOINED;
+    let round = theme::size::RADIUS_TAB_JOINED.now();
+    // Its line is drawn on its edge, where the room for it is.
+    let edge = tab_line(round, under.line)
+        .top(-EDGE)
+        .left(-EDGE)
+        .right(-EDGE)
+        .bottom_0();
     let wash = under
         .wash
         .map(|wash| div().absolute().inset_0().rounded_t(round).bg(wash));
     fill.rounded_none()
         .rounded_t(round)
         .border_b_0()
-        .border_color(under.line)
+        .border_color(under.line.opacity(0.))
         .bg(under.fill)
         .when(current, |fill| fill.font_weight(FontWeight::MEDIUM))
         .children(wash)
+        .child(edge)
         .children(mark.map(|line| edge_line(line, LineAt::Head)))
 }
 
@@ -221,7 +232,7 @@ impl TabStrip {
         })
     }
 
-    fn tab(&self, seat: &Seat, d: &TabData, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn tab(&self, seat: &Seat, d: &TabData, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement + ParentElement {
         let Seat {
             list, index, selected, ..
         } = *seat;
@@ -239,9 +250,9 @@ impl TabStrip {
         };
         // A tab that is a part of the sheet has the colors of what it goes on with there, and one that is marked with a
         // whole color those that go with that.
-        let joined = self.under.get(list).filter(|_| selected).map(|under| under.region);
+        let under = self.under.get(list).filter(|_| selected);
         let on_mark = (seat.current && theme::tabs_are_solid(cx)).then_some(Region::Mark);
-        let fill = match joined.or(on_mark) {
+        let fill = match under.map(|under| under.region).or(on_mark) {
             Some(part) => region::on(part, || {
                 let t = theme::tokens(cx).clone();
                 self.tab_fill(seat, d, &t, cx)
@@ -267,10 +278,10 @@ impl TabStrip {
                 if across {
                     // In a row they give up room together, down to where a name still says something.
                     let tab = tab.w(TAB_WIDTH).flex_shrink(1.).min_w(TAB_WIDTH_LEAST);
-                    match (folders, selected) {
-                        (true, true) => tab.child(self.joined.noted()),
-                        (true, false) => tab.px(px(1.)).pb(OFF_THE_SHEET),
-                        (false, _) => tab.px(px(1.)),
+                    match under {
+                        Some(under) => tab.child(self.joined.noted(under.as_tab())),
+                        None if folders => tab.px(px(1.)).pb(OFF_THE_SHEET),
+                        None => tab.px(px(1.)),
                     }
                 } else {
                     // A row of the rail: as wide as it, a pixel of air above and below its fill.
@@ -615,6 +626,9 @@ impl TabStrip {
     ) -> Vec<AnyElement> {
         let count = data.tabs.len();
         let can_close = count > 1 || dual;
+        // As in the title bars of Windows 11.
+        let has_dividers = is_joined(cx) && state::settings(cx).style.tabs == TabsAt::Title;
+        let is_shown = |at: usize| data.tabs.get(at).is_some_and(|d| d.id == data.active);
         data.tabs
             .iter()
             .enumerate()
@@ -631,9 +645,27 @@ impl TabStrip {
                     off,
                     under,
                 };
-                self.tab(&seat, d, t, cx).into_any_element()
+                let is_divided = has_dividers && i > 0 && !is_shown(i) && !is_shown(i - 1);
+                self.tab(&seat, d, t, cx)
+                    .when(is_divided, |tab| tab.child(Self::divider(d.id, t.border)))
+                    .into_any_element()
             })
             .collect()
+    }
+
+    /// A thin line between tab `id` and the one before it, neither of which is shown. It goes while the pointer is on the
+    /// tab, which has a fill then.
+    fn divider(id: TabId, color: Hsla) -> Div {
+        let line = div().w(px(1.)).h(space(4.)).bg(color);
+        let place = div().absolute().top_0().bottom(OFF_THE_SHEET).flex().items_center();
+        let place = if i18n::is_rtl() {
+            place.right_0()
+        } else {
+            place.left_0()
+        };
+        place
+            .group_hover(SharedString::from(format!("tab-group-{}", id.0)), |s| s.opacity(0.))
+            .child(line)
     }
 
     /// What a screen reader calls the list: by the side its panes are at, when there are two.

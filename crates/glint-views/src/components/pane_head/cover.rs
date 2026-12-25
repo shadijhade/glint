@@ -5,7 +5,7 @@ use super::PaneHead;
 use super::head::Head;
 use crate::art::{Lettering, Lines};
 use crate::components::places::KnownPlace;
-use crate::kit::joined::{bar_fill, rows_fill, sheet_fill};
+use crate::kit::joined::{TabLook, bar_fill, rows_fill, sheet_fill};
 use crate::kit::prelude::*;
 use crate::theme::{self, Region, Tokens};
 use crate::{explorer, state};
@@ -66,6 +66,15 @@ pub(crate) struct SheetTop {
 }
 
 impl SheetTop {
+    /// How a tab looks that is a part of it.
+    pub(crate) fn as_tab(&self) -> TabLook {
+        TabLook {
+            fill: self.fill,
+            wash: self.wash,
+            line: self.line,
+        }
+    }
+
     /// What pane `pane` has at the head of the sheet. `place` finds the place its folder is in.
     pub(crate) fn of(pane: usize, place: &mut KnownPlace, cx: &App) -> Self {
         let explorer = explorer::explorer(cx).read(cx);
