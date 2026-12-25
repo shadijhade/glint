@@ -5,7 +5,7 @@
 
 use super::errors::FileOpError;
 use super::fake::*;
-use super::ops::{placed, takes_back};
+use super::ops::{gone_along, placed, takes_back};
 use super::*;
 use crate::testing;
 use glint_core::shell::Mover;
@@ -217,6 +217,22 @@ fn an_original_that_wasnt_copied_isnt_taken_for_its_copy() {
         placed(&stopped, &sources, Path::new("C:\\b")),
         [copy, "C:\\b\\two.txt".into()]
     );
+    // One that went in its folder isn't the item of its name that is there.
+    let (sub, deep) = (PathBuf::from("C:\\a\\sub"), PathBuf::from("C:\\a\\sub\\deep.txt"));
+    let moved = Performed {
+        completed: true,
+        items: vec![ItemResult {
+            from: sub.clone(),
+            to: Some("C:\\b\\sub".into()),
+        }],
+        uncarried: Vec::new(),
+    };
+    let sources = [deep.clone(), sub];
+    assert_eq!(placed(&moved, &sources, Path::new("C:\\b")), [Path::new("C:\\b\\sub")]);
+    // Nothing goes along with a folder that can't go into itself.
+    let sources = [PathBuf::from("C:\\a"), deep.clone()];
+    let along = |dest: &str| gone_along(&sources, Path::new(dest))(&deep);
+    assert_eq!(["C:\\b", "C:\\a", "C:\\a\\to"].map(along), [true, false, false]);
 }
 
 #[gpui_kit::test]
@@ -665,6 +681,26 @@ fn a_moved_item_leaves_the_basket_once_the_queue_says_it_arrived(cx: &mut TestAp
         Harness::queue_says(cx, again);
     }
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), [two]);
+
+    // What the basket holds of a folder goes with it. It is done with when the basket had the folder too.
+    let (sub, deep) = ("C:\\a\\sub", "C:\\a\\sub\\deep.txt");
+    for (id, held, left) in [
+        (3, vec![deep, sub], vec![]),
+        (4, vec![deep], vec!["C:\\c\\sub\\deep.txt"]),
+    ] {
+        h.run(cx, |e, cx| {
+            e.empty_basket(cx);
+            e.add_to_basket(held.into_iter().map(String::from).collect(), cx);
+        });
+        let mut went = job(JobState::Copying, Vec::new());
+        went[0].id = id;
+        went[0].went = vec![Made {
+            from: sub.into(),
+            to: "C:\\c\\sub".into(),
+        }];
+        Harness::queue_says(cx, went);
+        assert_eq!(h.read(cx, |e| e.basket().to_vec()), left);
+    }
 }
 
 /// The queue doesn't say what it skipped, so what it was given is looked for on disk.

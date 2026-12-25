@@ -407,6 +407,18 @@ fn is_taken(path: &Path, name: &OsStr) -> bool {
     !is_its_own && path.with_file_name(name).symlink_metadata().is_ok()
 }
 
+/// Which of `sources` are to be moved into `dest`. What is in a folder goes with it, and Windows would then look for it where it
+/// was. A folder that is in `dest` already goes nowhere, and so do `dest` itself and the folders it is in: those are asked for
+/// last, for Windows to say so.
+pub(super) fn that_move(mut sources: Vec<PathBuf>, dest: &Path) -> Vec<PathBuf> {
+    sources.retain(|source| !imp::parent_is(source, dest));
+    let has_dest = |source: &PathBuf| dest.ancestors().any(|above| imp::is_the_path(source, above));
+    let (stuck, going): (Vec<_>, Vec<_>) = sources.into_iter().partition(has_dest);
+    let mut sources = fsx::outermost(going);
+    sources.extend(stuck);
+    sources
+}
+
 /// Does `op` with Windows' copy engine, after Glint did what it can of a copy or a move itself if `mover` is Glint. A
 /// rename the engine would do to another item is Glint's too, and one to a name that is taken is an error: the engine
 /// would open a window about "an unexpected error" (0x80070057).
@@ -415,6 +427,13 @@ fn is_taken(path: &Path, name: &OsStr) -> bool {
 ///
 /// Any error from the engine, with what is done.
 pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Performed, Error> {
+    let op = match op {
+        FileOp::Move { sources, dest } => FileOp::Move {
+            sources: that_move(sources, &dest),
+            dest,
+        },
+        op => op,
+    };
     let Begun { done, uncarried, rest } = match (mover, op) {
         (_, FileOp::MoveBack { items }) if need_turns(&items) => return move_back_in_turns(owner, items, mover),
         (Mover::Glint, FileOp::Copy { sources, dest }) => copy_into(sources, dest),

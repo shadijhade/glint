@@ -28,6 +28,7 @@ use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, is_recycle_bin, name_there, server_alone, share_root};
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
+use std::cell::LazyCell;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
@@ -209,14 +210,25 @@ pub(super) async fn run_op(
     Ok(Some(performed))
 }
 
+/// Tells which of `sources` went to `dest` in a folder among them, of those that nothing is told of. One that was in `dest`
+/// already takes nothing along, nor does `dest` itself or a folder it is in.
+pub(super) fn gone_along(sources: &[PathBuf], dest: &Path) -> impl Fn(&Path) -> bool {
+    let going = LazyCell::new(move || {
+        let going = sources.iter().filter(|source| droppable(source, dest));
+        going.map(PathBuf::as_path).collect::<HashSet<_>>()
+    });
+    move |source| source.ancestors().skip(1).any(|folder| going.contains(folder))
+}
+
 /// Where `sources` are in `dest` once a copy or a move has `done` what it could. Windows gives another name to a copy beside
 /// its original, and of a folder that went into one of its name it tells only what went in. An item of `dest` itself that
-/// wasn't copied is left out: at its name there is the original.
+/// wasn't copied is left out: at its name there is the original. So is one that went in its folder.
 pub(super) fn placed(done: &Performed, sources: &[PathBuf], dest: &Path) -> Vec<PathBuf> {
     let went: HashMap<&Path, &Path> = done.went().into_iter().collect();
+    let along = gone_along(sources, dest);
     let there = |from: &PathBuf| match went.get(from.as_path()) {
         Some(to) => Some(to.to_path_buf()),
-        None if in_folder(from, dest) => None,
+        None if in_folder(from, dest) || along(from) => None,
         None => Some(child_path(dest, name_there(from).unwrap_or_default())),
     };
     sources.iter().filter_map(there).collect()

@@ -12,8 +12,9 @@ use super::ops::{CopyInto, any_in_place, copy_into, notify_failed};
 use super::ops_types::{Failing, JobKind, OpNotice};
 use super::queue::queue_take;
 use super::types::ExplorerEvent;
-use glint_model::paths::{in_archive_path, is_recycle_bin, parent_path, same_path};
+use glint_model::paths::{in_archive_path, into_text, is_recycle_bin, parent_path, path_key, same_path};
 use gpui_kit::{Context, Task};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 impl Explorer {
@@ -55,14 +56,18 @@ impl Explorer {
         }
     }
 
-    /// Takes out of the basket the items a queued move took where it went: `moved` are where they were.
+    /// Takes out of the basket the items a queued move took where it went: `moved` are where they were. What the basket held
+    /// of a folder in it went along with that one.
     pub(super) fn basket_moved<'a>(&mut self, moved: impl IntoIterator<Item = &'a str>, cx: &mut Context<Self>) {
-        let moved: Vec<&str> = moved.into_iter().collect();
-        let before = self.ops.basket.len();
-        self.ops.basket.retain(|held| !moved.iter().any(|m| same_path(m, held)));
-        if self.ops.basket.len() != before {
-            cx.notify();
+        let moved: HashSet<String> = moved.into_iter().map(path_key).collect();
+        let held = self.ops.basket.iter().map(|held| path_key(held));
+        let gone: HashSet<String> = held.filter(|held| moved.contains(held)).collect();
+        if gone.is_empty() {
+            return;
         }
+        let is_gone = |path: &Path| gone.contains(&path_key(&into_text(path)));
+        (self.ops.basket).retain(|held| !Path::new(held).ancestors().any(is_gone));
+        cx.notify();
     }
 
     /// Takes one item out of the basket.

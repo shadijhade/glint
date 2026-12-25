@@ -222,8 +222,9 @@ fn a_folder_that_became_one_with_another_is_followed_once_nothing_is_left_of_it(
     assert!(h.go(cx, A));
     let mut goes = |in_use: &str| {
         h.disk.set_in_use(in_use);
+        // What is in it goes with it, also when it was asked for too.
         let op = FileOp::Move {
-            sources: vec!["C:\\a\\sub".into()],
+            sources: vec!["C:\\a\\sub".into(), "C:\\a\\sub\\inner".into()],
             dest: "C:\\b".into(),
         };
         h.task(cx, |_, cx| Explorer::file_op(op, cx))

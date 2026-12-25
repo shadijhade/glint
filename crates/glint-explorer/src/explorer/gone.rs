@@ -10,6 +10,7 @@ use super::history::checkable;
 use super::in_comments;
 use super::model::{Explorer, ROWS_IN_BACKGROUND, let_go};
 use super::nav::same_item;
+use super::ops::gone_along;
 use super::ops_types::{FileOp, ItemResult, MoveItem, Performed};
 use super::tab::{PathSet, Selection, Tab};
 use super::types::{ExplorerEvent, FindRun, Inside, TabId};
@@ -171,7 +172,10 @@ impl Explorer {
             return;
         };
         let told: HashSet<&Path> = performed.items.iter().map(|item| item.from.as_path()).collect();
-        let untold = sources.iter().filter(|from| !told.contains(from.as_path()));
+        let along = gone_along(sources, dest);
+        let untold = sources
+            .iter()
+            .filter(|from| !told.contains(from.as_path()) && !along(from));
         let into = |from: &PathBuf| Some((from.clone(), dest.join(name_there(from)?)));
         let merged: HashMap<PathBuf, PathBuf> = untold.filter_map(into).collect();
         if merged.is_empty() {

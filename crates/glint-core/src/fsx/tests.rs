@@ -7,7 +7,7 @@ use super::paths::normalize_path;
 use super::sort::natural_cmp;
 use super::text_preview::decode_text;
 use super::*;
-use crate::testing::{name_with, surrogate_names};
+use crate::testing::{Scratch, name_with, surrogate_names};
 use glint_model::natural::natural_key_into;
 use glint_model::num::usize_from_u64;
 use glint_win::volumes::{DriveType, drive_type};
@@ -458,6 +458,26 @@ fn what_is_on_a_drive_that_isnt_there_isnt_gone() {
     let paths = vec![there, deleted.clone(), no_drive.join("a.txt"), no_drive];
     assert_eq!(gone(paths), [deleted]);
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn what_is_in_a_folder_among_the_paths_goes_along_with_it() {
+    let scratch = Scratch::new("outermost");
+    let paths = |names: &[&str]| -> Vec<PathBuf> { names.iter().map(|name| scratch.path().join(name)).collect() };
+    let some = [r"docs\2025\a.txt", "Docs", r"docs\b.txt", "docs 2", r"other\c.txt"];
+    assert_eq!(outermost(paths(&some)), paths(&["Docs", "docs 2", r"other\c.txt"]));
+    // A drive itself doesn't go, and a link goes without what is where it points.
+    let drive = scratch.path().ancestors().last().expect("a drive").to_path_buf();
+    let on_it = vec![drive.join("a"), drive];
+    assert_eq!(outermost(on_it.clone()), on_it);
+    for folder in ["real", "docs"] {
+        std::fs::create_dir(scratch.path().join(folder)).unwrap();
+    }
+    for link in ["link", r"docs\link"] {
+        glint_win::files::make_junction(&scratch.path().join(link), &scratch.path().join("real")).unwrap();
+    }
+    let through = paths(&["link", r"link\in it", "docs", r"docs\link\in it"]);
+    assert_eq!(outermost(through.clone()), through);
 }
 
 #[test]

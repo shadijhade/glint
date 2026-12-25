@@ -8,7 +8,7 @@ use crate::host::async_runtime::spawn_blocking;
 use glint_model::paths::{into_text, server_alone};
 use glint_win::text::{absolute, exact_path};
 use glint_win::volumes::NoDiskDialogs;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -208,6 +208,30 @@ pub(super) fn normalize_path(path: &Path) -> io::Result<PathBuf> {
         *letter = u16::from(byte.to_ascii_uppercase());
     }
     Ok(OsString::from_wide(&units).into())
+}
+
+/// `paths` without those that are in a folder among them, which takes them along. What is reached through a link to a folder
+/// is somewhere else, and a drive itself doesn't go.
+pub(crate) fn outermost(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    let among: HashSet<OsString> = paths.iter().map(|path| lowercase(path.as_os_str())).collect();
+    let is_among = |folder: &Path| folder.parent().is_some() && among.contains(&lowercase(folder.as_os_str()));
+    let is_link = |folder: &Path| {
+        let found = exact_path(folder).symlink_metadata();
+        found.is_ok_and(|found| found.file_type().is_symlink())
+    };
+    // The items of one folder all go along, or none.
+    let mut folders: HashMap<PathBuf, bool> = HashMap::new();
+    paths.retain(|path| {
+        let Some(folder) = path.parent() else { return true };
+        let goes_along = (folders.get(folder).copied()).unwrap_or_else(|| {
+            let nearest = folder.ancestors().position(is_among);
+            let goes_along = nearest.is_some_and(|nearest| !folder.ancestors().take(nearest + 1).any(is_link));
+            folders.insert(folder.to_path_buf(), goes_along);
+            goes_along
+        });
+        !goes_along
+    });
+    paths
 }
 
 /// `path` in lower case as `str::to_lowercase` makes text, with every unpaired surrogate kept: a key under which two

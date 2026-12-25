@@ -1,5 +1,5 @@
 use super::clipboard::*;
-use super::file_op::transfer;
+use super::file_op::{that_move, transfer};
 use super::*;
 
 /// A 2 by 2 DIB: red and green on top, blue and white below, as a 40-byte header (or a V5 one with
@@ -605,6 +605,47 @@ fn two_folders_of_one_name_go_into_one_and_each_back_to_where_it_was() {
             assert_eq!(Named::names_of(&top.0.join(folder)), names, "{folder}");
         }
     }
+}
+
+/// Bug: a folder was moved together with something in it, as search results have them, and Windows then asked about that, as it
+/// wasn't there any more.
+#[test]
+fn what_is_in_a_folder_moves_along_with_it() {
+    for mover in [Mover::Glint, Mover::Windows] {
+        let top = Named::new("along", &["a\\sub\\in", "to"]);
+        let op = FileOp::Move {
+            sources: ["a\\sub\\in", "a\\sub"].map(|name| top.0.join(name)).into(),
+            dest: top.0.join("to"),
+        };
+        let done = transfer(0, op, mover).unwrap();
+        assert_eq!((done.completed, done.items.len()), (true, 1));
+        assert_eq!(Named::names_of(&top.0.join("to")), ["sub"]);
+        assert_eq!(Named::names_of(&top.0.join("to\\sub")), ["in"]);
+        // Into the folder that it is in, it doesn't go, but what is in it comes out.
+        let op = FileOp::Move {
+            sources: ["to\\sub", "to\\sub\\in"].map(|name| top.0.join(name)).into(),
+            dest: top.0.join("to"),
+        };
+        let done = transfer(0, op, mover).unwrap();
+        assert_eq!((done.completed, done.items.len()), (true, 1));
+        assert_eq!(Named::names_of(&top.0.join("to")), ["in", "sub"]);
+    }
+    // A folder that would go into itself doesn't, so what is in it is asked for by itself, and before it: Windows asks what
+    // to do about the folder.
+    let asked = |sources: &[&str], dest: &str| that_move(sources.iter().map(PathBuf::from).collect(), Path::new(dest));
+    let sources = ["C:\\A", "C:\\a\\f", "C:\\a\\b", "C:\\a\\b\\f"];
+    assert_eq!(
+        asked(&sources, "C:\\a\\to"),
+        ["C:\\a\\f", "C:\\a\\b", "C:\\A"].map(PathBuf::from)
+    );
+    assert_eq!(
+        asked(&["C:\\a", "C:\\a\\b\\f", "C:\\a\\f"], "C:\\a"),
+        ["C:\\a\\b\\f", "C:\\a"].map(PathBuf::from)
+    );
+    assert_eq!(
+        asked(&["C:\\Über", "C:\\Über\\f"], "C:\\über\\to"),
+        ["C:\\Über\\f", "C:\\Über"].map(PathBuf::from)
+    );
 }
 
 /// Bug: what Glint did before Windows' engine did the rest was told after it. Of two files of one name, of which the second

@@ -35,7 +35,10 @@ pub async fn queue_add(
 /// When a source or the destination can't be reached, `dest` isn't a folder or is a server's list of shares, a folder
 /// would be copied into itself, an item is in `dest` already, a share would itself be moved, or this account may not change
 /// `dest` or what a move takes away.
-fn add(app: AppHandle, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Result<u64, Error> {
+fn add(app: AppHandle, kind: JobKind, mut sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Result<u64, Error> {
+    if kind == JobKind::Move {
+        sources = crate::fsx::outermost(sources);
+    }
     // A Windows share Glint has a connection for is signed in to first (remote/smb.rs). It reads the share from the
     // path as text, which a name with an unpaired surrogate below the share doesn't change.
     let texts: Vec<String> = sources.iter().map(into_text).chain([into_text(&dest)]).collect();

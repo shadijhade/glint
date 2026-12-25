@@ -8,7 +8,7 @@ use crate::marks::carry::Uncarried;
 use crate::recycle::in_bin;
 use crate::shell::file_op::carry_to_copies;
 use glint_model::marks::Marks;
-use glint_model::paths::{into_text, name_there, path_key, share_name};
+use glint_model::paths::{into_text, name_there, path_key, same_path, share_name};
 use glint_win::shell::ShellItem;
 use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
 use glint_win::shell::recycle_bin;
@@ -108,10 +108,17 @@ fn trimmed(path: &Path) -> &[u8] {
     bytes
 }
 
-/// Whether `path` is in `dir`, with the folder's name in any ASCII case.
-fn parent_is(path: &Path, dir: &Path) -> bool {
-    path.parent()
-        .is_some_and(|parent| trimmed(parent).eq_ignore_ascii_case(trimmed(dir)))
+/// Whether `path` is in `dir`, with the folder's name in any case.
+pub(in crate::shell) fn parent_is(path: &Path, dir: &Path) -> bool {
+    path.parent().is_some_and(|parent| is_the_path(parent, dir))
+}
+
+/// Whether `path` and `other` are one path, in any case.
+pub(in crate::shell) fn is_the_path(path: &Path, other: &Path) -> bool {
+    match (path.to_str(), other.to_str()) {
+        (Some(path), Some(other)) => same_path(path, other),
+        _ => path == other,
+    }
 }
 
 /// The items an operation asks for, each by the path the shell has for it and as the caller gave it. The engine reports

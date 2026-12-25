@@ -2,7 +2,7 @@
 
 use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
 use crate::explorer::nav::same_item;
-use crate::explorer::ops::in_folder;
+use crate::explorer::ops::{gone_along, in_folder};
 use crate::explorer::ops_types::{
     ClipboardFiles, ClipboardMode, Confirmation, CopyingInto, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem,
     NewKind, Performed, Taken,
@@ -326,7 +326,12 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
     }
     let items = match op {
         FileOp::Copy { sources, dest } => transfer(state, sources, dest, JobKind::Copy)?,
-        FileOp::Move { sources, dest } => transfer(state, sources, dest, JobKind::Move)?,
+        FileOp::Move { sources, dest } => {
+            // What is in a folder goes with it, as core has it.
+            let along = gone_along(sources, dest);
+            let going: Vec<PathBuf> = sources.iter().filter(|source| !along(source)).cloned().collect();
+            transfer(state, &going, dest, JobKind::Move)?
+        }
         FileOp::Delete { paths, how, .. } => delete(state, paths, *how)?,
         FileOp::Rename { path, name } => rename(state, path, name)?,
         FileOp::MoveBack { items } => place_back(state, items, Placing::Move)?,
