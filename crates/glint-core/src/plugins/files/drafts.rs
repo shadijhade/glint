@@ -113,8 +113,15 @@ impl Draft {
             if self.downloaded || is_run(&name) {
                 mark_downloaded(&self.temp)?;
             }
-            // The last of all: to mark it is to change it.
-            self.modified.map_or(Ok(()), |modified| file.set_modified(modified))
+            // The last of all: to mark it is to change it. FAT and exFAT have no date before 1980: the file has today's
+            // there, which is better than no file.
+            if let Some(modified) = self.modified
+                && let Err(error) = file.set_modified(modified)
+            {
+                let at = self.path.display();
+                crate::crash::note(format_args!("couldn't set the date of {at}: {error}"));
+            }
+            Ok(())
         });
         let path = verbatim(&self.path);
         if ready.is_ok() && self.replaces && path.exists() {
