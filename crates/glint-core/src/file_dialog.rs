@@ -1,5 +1,6 @@
-//! Glint's dialog in place of Windows' Open, Save As and folder dialogs, for every program on the PC, and of the Browse For
-//! Folder dialog that Windows had before those, which older programs and installers still ask for.
+//! Glint's dialog in place of Windows' Open, Save As and folder dialogs, for every program on the PC, and of the ones
+//! that Windows had before those and still shows: the Open and Save As dialogs of a program that listens in on its
+//! dialog or has controls of its own in it, and the Browse For Folder dialog of older programs and installers.
 //!
 //! Nothing is loaded into the other program and nothing is changed in Windows. The dialog the program asked for stays the
 //! real one: the main Glint hears it come to the front (`noticed`), makes it invisible where it is and starts another
@@ -32,6 +33,7 @@ use std::time::{Duration, Instant};
 mod answer;
 mod asked;
 mod follow;
+mod old;
 mod said;
 #[cfg(test)]
 mod tests;
@@ -135,12 +137,11 @@ impl Drop for InHand {
 /// box to show what it is, which takes one a moment after it came to the front.
 fn wanted(window: Hwnd) -> Option<(String, CommandLine)> {
     let since = Instant::now();
-    let has_tree = loop {
+    let told = loop {
         match look(window) {
-            Look::FileDialog => break false,
-            Look::TreeDialog => break true,
             Look::Untold if since.elapsed() < TOLD_WITHIN => std::thread::sleep(LOOK_EVERY),
             Look::Other | Look::Untold => return None,
+            told => break told,
         }
     };
     let program = program_name(&asking_program(window)?);
@@ -151,7 +152,12 @@ fn wanted(window: Hwnd) -> Option<(String, CommandLine)> {
         (watch.settings.opens_for(&program) && !ours).then_some(*command_line)?
     };
     // Asked last, and of none that is left to Windows anyway: it takes the longest.
-    (!has_tree || tree::takes_paths(window)).then_some((program, command_line))
+    let answered = match told {
+        Look::TreeDialog => tree::takes_paths(window),
+        Look::OldDialog => old::is_told(window),
+        Look::FileDialog | Look::Other | Look::Untold => true,
+    };
+    answered.then_some((program, command_line))
 }
 
 /// The program that asks with `dialog`: the one whose window the dialog belongs to. A browser and a Store app have a

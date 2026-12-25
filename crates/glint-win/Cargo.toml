@@ -13,8 +13,9 @@ workspace = true
 [features]
 # For the tests of the crates above: a previewer and a menu of the shell's that they play (`preview::stage`,
 # `shell::menu_stage`), and a clipboard and a screen that aren't the user's (`clipboard::testing`,
-# `desktop::leave_the_screen`), which take a window station and a desktop. The app is built without them.
-test-support = ["windows/Win32_System_StationsAndDesktops"]
+# `desktop::leave_the_screen`), which take a window station and a desktop, and an Open dialog of the look from before
+# Vista (`file_dialog::testing`), which takes the call a program asks for one with. The app is built without them.
+test-support = ["windows/Win32_System_StationsAndDesktops", "windows/Win32_UI_Controls_Dialogs"]
 
 [dependencies]
 # Structure sizes as the u32 Windows reads them (size_u32).
@@ -106,5 +107,6 @@ windows-core = "0.101"
 windows-registry.workspace = true
 
 [dev-dependencies]
-# The window station of `clipboard::testing` and the desktops of `desktop`, for this crate's own tests.
-windows = { workspace = true, features = ["Win32_System_StationsAndDesktops"] }
+# The window station of `clipboard::testing`, the desktops of `desktop` and the older dialogs of
+# `file_dialog::testing`, for this crate's own tests.
+windows = { workspace = true, features = ["Win32_System_StationsAndDesktops", "Win32_UI_Controls_Dialogs"] }

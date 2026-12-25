@@ -3,8 +3,8 @@
 use super::*;
 use glint_model::file_dialog::{Answer, Asks, FileKind, Label, Refused, SaveAs, Typed, Wants};
 use glint_win::dialogs::{FileType, Pick};
-use glint_win::file_dialog::ControlKind;
-use glint_win::file_dialog::testing::{Browse, Folder, From, answered, shown_by, wait};
+use glint_win::file_dialog::testing::{Browse, Folder, From, Old, answered, shown_by, wait};
+use glint_win::file_dialog::{ControlKind, Group};
 use std::ffi::OsStr;
 use std::os::windows::process::CommandExt as _;
 use std::sync::Arc;
@@ -396,4 +396,142 @@ fn a_tree_that_begins_at_a_folder_is_left_to_windows() {
     });
     assert_eq!(chosen, None);
     assert!(!tree::takes_paths(Hwnd::from_raw(0)));
+}
+
+#[test]
+fn an_old_dialog_is_read_and_given_a_file() {
+    let at = Folder::new("old");
+    let elsewhere = Folder::new("old-elsewhere");
+    let wanted = elsewhere.0.join("two, too.txt");
+    let got = Old::default().answered(&at.0, |dialog| {
+        let window = dialog.window();
+        assert!(old::is_told(window));
+        let asked = Asked::read(window).expect("the dialog is laid out");
+        assert_eq!((asked.window, asked.wants), (window, Wants::Open { several: false }));
+        assert_eq!(
+            (asked.title.as_str(), asked.name.as_str(), asked.folder.as_deref()),
+            ("A test of Glint", "", None)
+        );
+        assert_ne!(asked.button, Label::default());
+        assert!(!asked.button.text.contains('&'), "{:?}", asked.button);
+        let kinds: Vec<&str> = asked.kinds.iter().map(|kind| kind.name.as_str()).collect();
+        assert_eq!((kinds, asked.kind), (vec!["Text", "Pictures", "All"], Some(0)));
+        assert_eq!(asked.program, std::env::current_exe().ok());
+        assert_eq!(asked.controls, []);
+        assert_eq!(asked.dialog.stands(), Some(Stands::default()));
+        // It asks for no folder.
+        assert_eq!(
+            asked.dialog.give(&Answer::Folder(at.0.clone())).unwrap(),
+            Outcome::Stays
+        );
+        // A file of another folder than the one it shows.
+        let file = Answer::Files(vec![wanted.clone()]);
+        assert_eq!(asked.dialog.give(&file).unwrap(), Outcome::Closed);
+    });
+    assert_eq!(got.files, [wanted]);
+    assert!(!old::is_told(Hwnd::from_raw(0)));
+}
+
+#[test]
+fn many_files_go_to_an_old_dialog_by_their_names() {
+    let at = Folder::new("old-many");
+    let mut many: Vec<PathBuf> = (10..35).map(|n| at.0.join(format!("file {n}.txt"))).collect();
+    for file in &many {
+        std::fs::write(file, "").expect("a file of the test's");
+    }
+    let several = Old {
+        several: true,
+        ..Old::default()
+    };
+    // From a folder inside theirs.
+    let inside = at.0.join("in it");
+    let mut got = several.answered(&inside, |dialog| {
+        let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
+        assert_eq!(asked.wants, Wants::Open { several: true });
+        assert_eq!(
+            asked.dialog.give(&Answer::Files(many.clone())).unwrap(),
+            Outcome::Closed
+        );
+    });
+    got.files.sort();
+    many.sort();
+    assert_eq!(got.files, many);
+    several.answered(&inside, |dialog| {
+        assert!(old::goes_to(&dialog, &at.0).unwrap());
+        assert_eq!(Some(dialog.place().as_os_str()), at.0.file_name());
+        // What is no folder leaves it where it was, and it takes whole paths all the same.
+        assert!(!old::goes_to(&dialog, &at.0.join("gone")).unwrap());
+        assert_eq!(Some(dialog.place().as_os_str()), at.0.file_name());
+        Dialog::cancel(&dialog);
+        assert!(!dialog.window().is_visible());
+    });
+}
+
+#[test]
+fn an_old_dialog_asks_through_glint_before_a_file_is_replaced() {
+    let at = Folder::new("old-save");
+    let taken = at.0.join("one.txt");
+    let save = Old {
+        save: true,
+        name: "new.txt",
+        extension: Some("txt"),
+        ..Old::default()
+    };
+    let got = save.answered(&at.0, |dialog| {
+        let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
+        assert_eq!((asked.wants, asked.name.as_str()), (Wants::Save, "new.txt"));
+        // Another kind gives the name its extension, where the program has the dialog add one.
+        assert_eq!(asked.dialog.choose_kind(1, "new.txt").unwrap(), "new.png");
+        assert_eq!(asked.dialog.choose_kind(0, "new.png").unwrap(), "new.txt");
+        // Over a file that is there, named without its extension: Windows asks, nobody sees its box, and No leaves the
+        // dialog as it was.
+        let over = save_at(at.0.join("one"), Some(taken.clone()));
+        assert_eq!(asked.dialog.give(&over).unwrap(), Outcome::Replaces);
+        assert_eq!(asked.dialog.replace(false).unwrap(), Outcome::Stays);
+        assert_eq!(asked.dialog.stands().map(|stands| stands.folder), Some(None));
+        assert_eq!(asked.dialog.give(&over).unwrap(), Outcome::Replaces);
+        assert_eq!(asked.dialog.replace(true).unwrap(), Outcome::Closed);
+    });
+    assert_eq!(got.files, [taken]);
+}
+
+#[test]
+fn what_a_program_put_in_an_old_dialog_is_used_from_glint() {
+    let at = Folder::new("old-controls");
+    let asked_for = Old {
+        with_controls: true,
+        read_only_box: true,
+        ..Old::default()
+    };
+    let got = asked_for.answered(&at.0, |dialog| {
+        let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
+        let kinds = |groups: &[Group]| -> Vec<ControlKind> {
+            groups
+                .iter()
+                .flat_map(|group| &group.controls)
+                .map(|control| control.kind.clone())
+                .collect()
+        };
+        let at_first = kinds(&asked.controls);
+        assert_eq!(at_first.len(), 7, "{at_first:?}");
+        assert_eq!(at_first[2], ControlKind::Field { text: "typed".into() });
+        let window = |index: usize| asked.controls[index].controls[0].window;
+        assert_eq!(asked.dialog.uses(&Use::Press(window(0)), None).unwrap(), "");
+        asked.dialog.uses(&Use::Choose(window(1), 1), None).unwrap();
+        asked
+            .dialog
+            .uses(&Use::Write(window(2), "my own".into()), None)
+            .unwrap();
+        asked.dialog.uses(&Use::Press(window(6)), None).unwrap();
+        let ticked = |kind: &ControlKind| matches!(kind, ControlKind::Check { on: true, .. });
+        let now = wait("the boxes", || {
+            let now = kinds(&asked.dialog.controls());
+            (ticked(&now[0]) && ticked(&now[6])).then_some(now)
+        });
+        assert!(matches!(now[1], ControlKind::List { chosen: Some(1), .. }), "{now:?}");
+        assert_eq!(now[2], ControlKind::Field { text: "my own".into() });
+        let file = Answer::Files(vec![at.0.join("one.txt")]);
+        assert_eq!(asked.dialog.give(&file).unwrap(), Outcome::Closed);
+    });
+    assert_eq!((got.files, got.read_only), (vec![at.0.join("one.txt")], true));
 }

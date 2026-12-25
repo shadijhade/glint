@@ -4,7 +4,7 @@ use super::{Dialog, LOOK_EVERY, asking_program};
 use glint_model::file_dialog::{FileKind, Label, Named, Wants, address};
 use glint_model::paths::into_text;
 use glint_win::CallError;
-use glint_win::file_dialog::{Asks, FileDialog, Group, TreeDialog};
+use glint_win::file_dialog::{Asks, FileDialog, Group, OldDialog, TreeDialog};
 use glint_win::shell::associations::program_title;
 use glint_win::shell::{KnownFolder, ShellItem};
 use glint_win::window::Hwnd;
@@ -19,6 +19,9 @@ const LAID_OUT_WITHIN: Duration = Duration::from_secs(3);
 const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
 /// How long it has to show its folder, once it is laid out.
 const IN_FOLDER_WITHIN: Duration = Duration::from_millis(250);
+/// How long a dialog of the older look has to list its files, once it is seen. The list says whether more than one of
+/// them can be chosen.
+const LISTS_WITHIN: Duration = Duration::from_millis(500);
 
 /// What a program asks for in a dialog of Windows'.
 #[derive(Clone)]
@@ -61,7 +64,12 @@ impl Asked {
                 return Some(None);
             }
             let with_tree = || TreeDialog::at(window).map(Self::with_tree);
-            FileDialog::at(window).map(Self::of).or_else(with_tree).map(Some)
+            let old = || OldDialog::at(window).map(Self::of_old);
+            FileDialog::at(window)
+                .map(Self::of)
+                .or_else(with_tree)
+                .or_else(old)
+                .map(Some)
         })??;
         Some(dialog)
     }
@@ -70,12 +78,12 @@ impl Asked {
     fn of(dialog: FileDialog) -> Self {
         let window = dialog.window();
         let since = Instant::now();
-        let name = answer(&dialog, since, FileDialog::name).unwrap_or_default();
-        let kinds = answer(&dialog, since, FileDialog::kinds).unwrap_or_default();
-        let kind = answer(&dialog, since, FileDialog::kind).flatten();
+        let name = answer(window, since, || dialog.name()).unwrap_or_default();
+        let kinds = answer(window, since, || dialog.kinds()).unwrap_or_default();
+        let kind = answer(window, since, || dialog.kind()).flatten();
         let wants = match dialog.asks() {
             Asks::Open => Wants::Open {
-                several: answer(&dialog, since, FileDialog::takes_several).unwrap_or(false),
+                several: answer(window, since, || dialog.takes_several()).unwrap_or(false),
             },
             Asks::Folder => Wants::Folder,
             Asks::Save => Wants::Save,
@@ -94,6 +102,36 @@ impl Asked {
             program_title: program.as_deref().map(title_of).unwrap_or_default(),
             program,
             controls: dialog.controls().unwrap_or_default(),
+        }
+    }
+
+    /// What an Open or Save As `dialog` of the older look asks for. Where the folder it shows is, it doesn't say.
+    fn of_old(dialog: OldDialog) -> Self {
+        let window = dialog.window();
+        let since = Instant::now();
+        let name = answer(window, since, || dialog.name()).unwrap_or_default();
+        let kinds = answer(window, since, || dialog.kinds()).unwrap_or_default();
+        let kind = answer(window, since, || dialog.kind()).flatten();
+        let wants = match dialog.asks() {
+            Asks::Save => Wants::Save,
+            Asks::Open | Asks::Folder => Wants::Open {
+                several: wait(LISTS_WITHIN, || dialog.takes_several()).unwrap_or(false),
+            },
+        };
+        let program = asking_program(window);
+        Self {
+            window,
+            wants,
+            title: into_text(dialog.title()),
+            button: Label::read(&into_text(dialog.button())),
+            name: into_text(name),
+            kinds: kinds.into_iter().map(|kind| FileKind::read(&into_text(kind))).collect(),
+            kind,
+            folder: None,
+            program_title: program.as_deref().map(title_of).unwrap_or_default(),
+            program,
+            controls: dialog.controls(),
+            dialog: Arc::new(dialog),
         }
     }
 
@@ -124,15 +162,13 @@ fn title_of(program: &Path) -> String {
     program_title(program).unwrap_or_else(|| program.file_stem().map(into_text).unwrap_or_default())
 }
 
-/// Asks `dialog` again until its program answers, for as long as it has since `since`. `None` when it doesn't, or the
-/// dialog has gone.
-fn answer<T>(dialog: &FileDialog, since: Instant, question: impl Fn(&FileDialog) -> Result<T, CallError>) -> Option<T> {
-    wait(ANSWERS_WITHIN.saturating_sub(since.elapsed()), || {
-        match question(dialog) {
-            Ok(answer) => Some(Some(answer)),
-            Err(_) if dialog.window().is_window() => None,
-            Err(_) => Some(None),
-        }
+/// Asks the dialog at `window` again until its program answers `question`, for as long as it has since `since`. `None`
+/// when it doesn't, or the dialog has gone.
+fn answer<T>(window: Hwnd, since: Instant, question: impl Fn() -> Result<T, CallError>) -> Option<T> {
+    wait(ANSWERS_WITHIN.saturating_sub(since.elapsed()), || match question() {
+        Ok(answer) => Some(Some(answer)),
+        Err(_) if window.is_window() => None,
+        Err(_) => Some(None),
     })
     .flatten()
 }
