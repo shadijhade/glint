@@ -258,6 +258,10 @@ impl Render for Workspace {
         // stayed until the next preview was drawn.
         preview::picture::release_retired(window);
         release_images(window, crate::art::take_evicted());
+        // What a closed gallery drew goes two frames after it, and a window that rests draws none by itself.
+        if crate::art::lets_go() {
+            window.request_animation_frame();
+        }
         // Pixels in a rem follow the text-size setting; rem-based sizes (the type scale, `space`) scale with it.
         let rem = theme::rem_size(cx);
         if window.rem_size() != rem {

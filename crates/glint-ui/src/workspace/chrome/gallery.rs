@@ -2,6 +2,7 @@
 //! window is there as ever, with a bar under it.
 
 use crate::actions;
+use crate::art;
 use crate::components::settings;
 use crate::components::shown::show_files;
 use crate::components::theme_gallery::{self, Gallery, GalleryEvent, Presses, Trial, TrialEvent};
@@ -20,7 +21,16 @@ const SECTION: &str = "themes";
 pub(in crate::workspace) struct Open {
     view: Entity<Gallery>,
     trial: Option<Tried>,
+    /// When it opened: the pictures drawn since are its own.
+    since: art::Moment,
     _heard: Subscription,
+}
+
+impl Drop for Open {
+    /// The pictures of a hundred themes are tens of megabytes, which the files have no use for.
+    fn drop(&mut self) {
+        art::let_go_since(self.since);
+    }
 }
 
 /// A theme that is tried on.
@@ -62,6 +72,7 @@ impl Workspace {
         self.gallery = Some(Open {
             view,
             trial: None,
+            since: art::now(),
             _heard: heard,
         });
         cx.notify();

@@ -30,8 +30,8 @@ thread_local! {
 }
 
 /// Starts a frame for the lights, as [`super::take_evicted`] does for the other pictures.
-pub(super) fn begin_frame(evicted: &mut Vec<Arc<RenderImage>>) {
-    LIGHTS.with(|lights| lights.borrow_mut().begin_frame(evicted));
+pub(super) fn begin_frame(back: Option<u64>, evicted: &mut Vec<Arc<RenderImage>>) {
+    LIGHTS.with(|lights| lights.borrow_mut().begin_frame(back, evicted));
 }
 
 /// The light behind a window.

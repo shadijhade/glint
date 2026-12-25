@@ -166,6 +166,28 @@ fn the_gallery_has_all_of_the_window_and_gives_it_back(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn what_the_gallery_drew_is_let_go_of_once_it_is_closed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut shown = open(cx, community());
+    shown.tells(actions::OpenThemes);
+    assert!(!crate::art::lets_go());
+    let workspace = shown.workspace.clone();
+    let waits = shown.visual.update(|window, cx| {
+        workspace.update(cx, |workspace, cx| workspace.uncover_files(window, cx));
+        crate::art::lets_go()
+    });
+    assert!(waits, "its pictures may be on the screen yet");
+    // The window asks for the frames by itself: nobody moves anything.
+    shown.visual.run_until_parked();
+    for _ in 0..2 {
+        shown.visual.update(Window::simulate_next_frame);
+        shown.visual.run_until_parked();
+    }
+    assert!(!crate::art::lets_go());
+    assert!(!shown.has_id(GALLERY));
+}
+
+#[gpui_kit::test]
 fn a_theme_that_is_tried_on_is_on_the_window_over_a_bar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut shown = open(cx, community());

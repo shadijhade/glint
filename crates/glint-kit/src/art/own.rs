@@ -103,8 +103,8 @@ impl From<&Sticker> for Pose {
 }
 
 /// Starts a frame for these pictures, as [`super::take_evicted`] does for the others.
-pub(super) fn begin_frame(evicted: &mut Vec<Arc<RenderImage>>) {
-    PICTURES.with(|pictures| pictures.borrow_mut().begin_frame(evicted));
+pub(super) fn begin_frame(back: Option<u64>, evicted: &mut Vec<Arc<RenderImage>>) {
+    PICTURES.with(|pictures| pictures.borrow_mut().begin_frame(back, evicted));
 }
 
 /// A drawing as it is asked for.

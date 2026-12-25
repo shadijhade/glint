@@ -213,13 +213,28 @@ impl<K: Named> MadeCache<K> {
 
     /// Starts a frame: lets go of the pictures neither it nor the one before it used, least recently used
     /// first, until the store is within its byte and entry budgets. One that somebody holds ([`holding`]) stays.
-    fn begin_frame(&mut self, evicted: &mut Vec<Arc<RenderImage>>) {
+    ///
+    /// With `back`, those go too that were last used in a frame after the one that many before this, however few the
+    /// store holds: what drew them is gone ([`let_go_since`]).
+    fn begin_frame(&mut self, back: Option<u64>, evicted: &mut Vec<Arc<RenderImage>>) {
         self.frame += 1;
+        // A picture used in the frame that just ended, or the one before, may still be on screen.
+        let pinned = self.frame - 1;
+        if let Some(back) = back {
+            let since = self.frame.saturating_sub(back);
+            let bytes = &mut self.bytes;
+            self.entries.retain(|_, kept| {
+                let goes = since < kept.frame && kept.frame < pinned && !kept.is_held();
+                if goes {
+                    *bytes -= kept.bytes;
+                    evicted.extend(kept.image.take());
+                }
+                !goes
+            });
+        }
         if self.fits() {
             return;
         }
-        // A picture used in the frame that just ended, or the one before, may still be on screen.
-        let pinned = self.frame - 1;
         let mut order: Vec<(u64, K)> = self
             .entries
             .iter()
@@ -252,6 +267,37 @@ thread_local! {
     static GLYPHS: RefCell<HashMap<IconName, Option<Arc<str>>>> = RefCell::new(HashMap::new());
     /// The pictures that were asked for since somebody began to hold them. `None` while nobody does.
     static NOTED: RefCell<Option<Pictures>> = const { RefCell::new(None) };
+    /// How many frames were started ([`take_evicted`]).
+    static FRAMES: Cell<u64> = const { Cell::new(0) };
+    /// The frame since which the pictures were drawn that wait to be let go of, and the frame in which that was asked
+    /// ([`let_go_since`]).
+    static LETS_GO: Cell<Option<(u64, u64)>> = const { Cell::new(None) };
+}
+
+/// A frame of the window, for [`let_go_since`].
+#[derive(Clone, Copy, Debug)]
+pub struct Moment(u64);
+
+/// The frame that was drawn last.
+#[must_use]
+pub fn now() -> Moment {
+    Moment(FRAMES.get())
+}
+
+/// Has the stores let go of the pictures that were drawn since `moment` and aren't any more, however few they hold. For
+/// something that drew many pictures and is gone, such as the gallery of themes: they would stay until as many others
+/// were drawn. They go once two frames were drawn without them, since none can be on the screen then. Until then
+/// [`lets_go`] says that they wait.
+pub fn let_go_since(moment: Moment) {
+    let since = LETS_GO.get().map_or(moment.0, |(since, _)| since.min(moment.0));
+    LETS_GO.set(Some((since, FRAMES.get())));
+}
+
+/// Whether pictures wait for a frame to be let go of ([`let_go_since`]). A window that draws nothing by itself asks
+/// for one then.
+#[must_use]
+pub fn lets_go() -> bool {
+    LETS_GO.get().is_some()
 }
 
 /// Pictures that are drawn. The stores let go of none of them while this is there.
@@ -285,15 +331,23 @@ pub fn holding<R>(held: &mut Pictures, draw: impl FnOnce() -> R) -> R {
 /// starts the frame, which is when pictures nothing draws any more may go.
 #[must_use]
 pub fn take_evicted() -> Vec<Arc<RenderImage>> {
+    let frame = FRAMES.get() + 1;
+    FRAMES.set(frame);
+    // What waits to be let go of may be on the screen until two frames were drawn since.
+    let due = LETS_GO.get().filter(|&(_, asked)| frame >= asked + 2);
+    if due.is_some() {
+        LETS_GO.set(None);
+    }
+    let back = due.map(|(since, _)| frame - since);
     EVICTED.with(|evicted| {
         let mut evicted = evicted.borrow_mut();
-        MADE.with(|made| made.borrow_mut().begin_frame(&mut evicted));
-        light::begin_frame(&mut evicted);
-        pattern::begin_frame(&mut evicted);
-        film::begin_frame(&mut evicted);
-        scene::begin_frame(&mut evicted);
-        own::begin_frame(&mut evicted);
-        of_type::begin_frame(&mut evicted);
+        MADE.with(|made| made.borrow_mut().begin_frame(back, &mut evicted));
+        light::begin_frame(back, &mut evicted);
+        pattern::begin_frame(back, &mut evicted);
+        film::begin_frame(back, &mut evicted);
+        scene::begin_frame(back, &mut evicted);
+        own::begin_frame(back, &mut evicted);
+        of_type::begin_frame(back, &mut evicted);
         std::mem::take(&mut *evicted)
     })
 }
@@ -908,7 +962,7 @@ mod tests {
             for i in 0..10u32 {
                 cache.insert(key(512, round * 10 + i), Some(drawn()), &mut evicted);
             }
-            cache.begin_frame(&mut evicted);
+            cache.begin_frame(None, &mut evicted);
             assert!(cache.bytes <= BYTES_KEPT, "round {round}: {} bytes", cache.bytes);
             let kept: usize = cache.entries.values().map(|kept| kept.bytes).sum();
             assert_eq!(kept, cache.bytes, "round {round}");
@@ -924,11 +978,11 @@ mod tests {
         for i in 0..20u32 {
             cache.insert(key(1024, i), Some(drawn()), &mut evicted);
         }
-        cache.begin_frame(&mut evicted);
+        cache.begin_frame(None, &mut evicted);
         assert_eq!(cache.entries.len(), 20);
         assert_eq!(evicted.len(), 0);
         // The frame after still keeps them: they were drawn in the frame before it.
-        cache.begin_frame(&mut evicted);
+        cache.begin_frame(None, &mut evicted);
         assert!(cache.bytes <= BYTES_KEPT);
         assert_ne!(evicted.len(), 0);
     }
@@ -942,14 +996,14 @@ mod tests {
             cache.insert(key(1024, i), Some(drawn()), &mut evicted);
         }
         for _ in 0..3 {
-            cache.begin_frame(&mut evicted);
+            cache.begin_frame(None, &mut evicted);
         }
         assert_eq!(evicted.len(), 0);
         assert_eq!(cache.entries.len(), 16);
         // One more is over, and only the excess goes.
         let newest = key(1024, 16);
         cache.insert(newest, Some(drawn()), &mut evicted);
-        cache.begin_frame(&mut evicted);
+        cache.begin_frame(None, &mut evicted);
         assert_eq!(evicted.len(), 1);
         assert_eq!(cache.bytes, BYTES_KEPT);
         assert_eq!(cache.entries.len(), 16);
@@ -967,13 +1021,78 @@ mod tests {
             }
         });
         for _ in 0..3 {
-            cache.begin_frame(&mut evicted);
+            cache.begin_frame(None, &mut evicted);
         }
         assert_eq!((cache.entries.len(), evicted.len()), (20, 0));
         drop(held);
-        cache.begin_frame(&mut evicted);
+        cache.begin_frame(None, &mut evicted);
         assert!(cache.bytes <= BYTES_KEPT);
         assert_ne!(evicted.len(), 0);
+    }
+
+    #[test]
+    fn what_was_drawn_since_a_moment_goes_once_two_frames_were_drawn_without_it() {
+        let mut cache = MadeCache::new();
+        let (mut evicted, mut held) = (Vec::new(), Pictures::default());
+        // What the window had before, which was not drawn since.
+        cache.insert(key(8, 0), Some(drawn()), &mut evicted);
+        cache.begin_frame(None, &mut evicted);
+        // Three frames of something else: its pictures, one that somebody holds, and one that is drawn to the end.
+        for _ in 0..3 {
+            cache.begin_frame(None, &mut evicted);
+            cache.insert(key(8, 1), Some(drawn()), &mut evicted);
+            cache.insert(key(8, 2), None, &mut evicted);
+            holding(&mut held, || cache.insert(key(8, 3), Some(drawn()), &mut evicted));
+            cache.insert(key(8, 4), Some(drawn()), &mut evicted);
+        }
+        // It is gone, and the window draws two frames without it.
+        cache.begin_frame(None, &mut evicted);
+        cache.get(key(8, 4));
+        assert_eq!(
+            (cache.entries.len(), evicted.len()),
+            (5, 6),
+            "nothing went but what was drawn anew"
+        );
+        evicted.clear();
+        // The frame it began in is five back from this one.
+        cache.begin_frame(Some(5), &mut evicted);
+        let left = |cache: &MadeCache| [0, 1, 2, 3, 4].map(|nth| cache.entries.contains_key(&key(8, nth)));
+        assert_eq!(left(&cache), [true, false, false, true, true]);
+        assert_eq!(evicted.len(), 1, "one that couldn't be drawn has no picture");
+        let kept: usize = cache.entries.values().map(|kept| kept.bytes).sum();
+        assert_eq!(kept, cache.bytes);
+        drop(held);
+    }
+
+    #[test]
+    fn pictures_wait_two_frames_to_be_let_go_of() {
+        let before = now();
+        let _released = take_evicted();
+        assert!(!lets_go());
+        let since = now();
+        let _released = take_evicted();
+        let key = key(8, 0);
+        let draw = || MADE.with(|made| made.borrow_mut().insert(key, Some(drawn()), &mut Vec::new()));
+        let has = || MADE.with(|made| made.borrow().entries.contains_key(&key));
+        draw();
+        let_go_since(since);
+        // The earliest that anybody asked for counts.
+        let_go_since(since);
+        assert!(lets_go() && has());
+        assert_eq!(take_evicted().len(), 0);
+        assert!(lets_go() && has(), "it may be on the screen yet");
+        assert_eq!(take_evicted().len(), 1);
+        assert!(!lets_go() && !has());
+        // What was drawn before that moment stays.
+        draw();
+        let after = now();
+        let _released = [take_evicted(), take_evicted()];
+        let_go_since(after);
+        let _released = [take_evicted(), take_evicted()];
+        assert!(!lets_go() && has());
+        let_go_since(before);
+        let _released = [take_evicted(), take_evicted()];
+        assert!(!has());
     }
 
     #[test]
@@ -1011,8 +1130,8 @@ mod tests {
         }
         let (entries_before, bytes_before) = (cache.entries.len(), cache.bytes);
         // The new cache lets go at a frame boundary, of what neither the frame nor the one before it used.
-        cache.begin_frame(&mut evicted);
-        cache.begin_frame(&mut evicted);
+        cache.begin_frame(None, &mut evicted);
+        cache.begin_frame(None, &mut evicted);
         println!(
             "art cache: {entries_before} entries, {bytes_before} bytes -> {} entries, {} bytes",
             cache.entries.len(),
@@ -1028,8 +1147,8 @@ mod tests {
         for i in 0..=most {
             cache.insert(key(8, i), Some(drawn()), &mut evicted);
         }
-        cache.begin_frame(&mut evicted);
-        cache.begin_frame(&mut evicted);
+        cache.begin_frame(None, &mut evicted);
+        cache.begin_frame(None, &mut evicted);
         assert_eq!(cache.entries.len(), MOST_KEPT);
     }
 

@@ -30,8 +30,8 @@ thread_local! {
 }
 
 /// Starts a frame for the tiles, as [`super::take_evicted`] does for the other pictures.
-pub(super) fn begin_frame(evicted: &mut Vec<Arc<RenderImage>>) {
-    TILES.with(|tiles| tiles.borrow_mut().begin_frame(evicted));
+pub(super) fn begin_frame(back: Option<u64>, evicted: &mut Vec<Arc<RenderImage>>) {
+    TILES.with(|tiles| tiles.borrow_mut().begin_frame(back, evicted));
 }
 
 /// How a pattern is drawn.

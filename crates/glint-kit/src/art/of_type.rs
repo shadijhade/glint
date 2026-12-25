@@ -26,8 +26,8 @@ thread_local! {
 }
 
 /// Starts a frame for the icons, as [`super::take_evicted`] does for the other pictures.
-pub(super) fn begin_frame(evicted: &mut Vec<Arc<RenderImage>>) {
-    ICONS.with(|icons| icons.borrow_mut().begin_frame(evicted));
+pub(super) fn begin_frame(back: Option<u64>, evicted: &mut Vec<Arc<RenderImage>>) {
+    ICONS.with(|icons| icons.borrow_mut().begin_frame(back, evicted));
 }
 
 /// Reads icons with `reader` from now on, for a test.
