@@ -54,32 +54,49 @@ pub use pane::{PreviewPane, can_move, is_in_sidebar, move_pane, should_show, tog
 pub use shell::unblocked;
 pub(crate) use toolbar::ZoomCommand;
 
-/// A line of a file that a search found.
+/// What a search found in a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FoundLine {
+pub struct Found {
     pub path: String,
-    /// The line, from 1.
+    pub at: FoundAt,
+}
+
+/// Where in a file something was found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FoundAt {
+    /// In a line of its text, from 1, and what was found first in it, in bytes.
+    Line { line: u64, first: Option<Range<usize>> },
+    /// On a page of a PDF.
+    Page(Passage),
+}
+
+/// What was found on a page of a PDF.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Passage {
+    /// The page, from 1.
+    pub page: usize,
+    /// The line of its text, from 1.
     pub line: u64,
-    /// What was found first in it, in bytes.
-    pub first: Option<Range<usize>>,
+    /// What was found first in the line, in bytes, and as it was written.
+    pub first: Range<usize>,
+    pub words: String,
 }
 
 #[cfg(test)]
-impl FoundLine {
+impl Found {
     /// All of line `line` of the file at `path`.
-    pub(crate) fn whole(path: &str, line: u64) -> Self {
+    pub(crate) fn line(path: &str, line: u64) -> Self {
         Self {
             path: path.to_owned(),
-            line,
-            first: None,
+            at: FoundAt::Line { line, first: None },
         }
     }
 }
 
-/// A line of a file to show in its preview: a search's matching line that was pressed in the list. The preview of that
-/// file turns to its text ([`frame`]), and the text previewer scrolls to what was found in the line and selects it, once.
+/// What to show of a file in its preview: a search's matching line that was pressed in the list. The preview of that file
+/// turns to its text, or to a PDF's pages ([`frame`]), and the previewer scrolls to what was found and selects it, once.
 pub struct Spot {
-    pub found: FoundLine,
+    pub found: Found,
     /// Where a previewer has shown it: the pane and Quick Look each do so once.
     shown: Vec<Place>,
     /// Drops it once its file isn't selected any more: a preview of that much later is the usual one.
@@ -89,16 +106,16 @@ pub struct Spot {
 impl gpui_kit::Global for Spot {}
 
 impl Spot {
-    /// The line of the file at `path` that is to be shown in `place`, and that no previewer has shown there yet.
-    fn waiting<'a>(path: &str, place: Place, cx: &'a gpui_kit::App) -> Option<&'a FoundLine> {
+    /// What is to be shown in `place` of the file at `path`, and what no previewer has shown there yet.
+    fn waiting<'a>(path: &str, place: Place, cx: &'a gpui_kit::App) -> Option<&'a FoundAt> {
         let spot = cx.try_global::<Spot>()?;
-        (!spot.shown.contains(&place) && same_path(&spot.found.path, path)).then_some(&spot.found)
+        (!spot.shown.contains(&place) && same_path(&spot.found.path, path)).then_some(&spot.found.at)
     }
 }
 
-/// Asks the preview of the file to show the line found in it: the pane's, if it is open now or when it opens on that file
+/// Asks the preview of the file to show what was found in it: the pane's, if it is open now or when it opens on that file
 /// while it is still selected.
-pub fn spot(cx: &mut gpui_kit::App, found: FoundLine) {
+pub fn spot(cx: &mut gpui_kit::App, found: Found) {
     let left = explorer::try_explorer(cx).map(|explorer| {
         cx.subscribe(&explorer, |explorer, event, cx| {
             let ExplorerEvent::SelectionChanged(changed) = event else {

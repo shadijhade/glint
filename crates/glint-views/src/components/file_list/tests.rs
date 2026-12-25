@@ -2,6 +2,7 @@
 //! presses and keys change the explorer, an Arabic name, and the Arabic interface.
 
 use super::*;
+use crate::components::preview::{Found, FoundAt, Passage, Spot};
 use crate::components::shortened::drawn_instead;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
 use crate::explorer::{Choosing, ClipboardMode, ExplorerEvent, LaunchTarget, NavOptions, OpenHow, Request, ViewMode};
@@ -3290,7 +3291,7 @@ fn a_line_is_shown_only_while_its_file_is_selected(cx: &mut TestAppContext) {
             window.click_with_modifiers(("file-hit", 3usize), modifiers, cx);
         });
         ui.frame();
-        ui.visual.read(App::has_global::<crate::components::preview::Spot>)
+        ui.visual.read(App::has_global::<Spot>)
     };
     assert!(waits(Modifiers::default()));
     assert!(!waits(ctrl()));
@@ -3374,14 +3375,15 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
         window.click(("file-hit", 3usize), cx);
     });
     ui.frame();
-    let spot = ui.visual.update(|_, cx| {
-        cx.try_global::<crate::components::preview::Spot>()
-            .map(|spot| spot.found.clone())
-    });
-    let found = crate::components::preview::FoundLine {
+    let spot = ui
+        .visual
+        .update(|_, cx| cx.try_global::<Spot>().map(|spot| spot.found.clone()));
+    let found = Found {
         path: "C:\\x\\big.rs".into(),
-        line: 9,
-        first: Some(0..6),
+        at: FoundAt::Line {
+            line: 9,
+            first: Some(0..6),
+        },
     };
     assert_eq!(spot, Some(found));
     assert_eq!(disk.opened(), Vec::<(PathBuf, OpenHow)>::new());
@@ -3407,7 +3409,9 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
 
 /// Bug: the editor for code was given the PDF, at a line that it hasn't.
 #[gpui_kit::test]
-fn a_document_opens_in_its_own_app_when_a_passage_of_it_is_double_pressed(cx: &mut TestAppContext) {
+fn a_passage_of_a_pdf_shows_in_the_preview_when_pressed_and_opens_the_pdf_in_its_own_app_when_double_pressed(
+    cx: &mut TestAppContext,
+) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();
     disk.folder("C:\\x", vec![file("C:\\x", "report.pdf", 100, 0)]);
@@ -3426,17 +3430,42 @@ fn a_document_opens_in_its_own_app_when_a_passage_of_it_is_double_pressed(cx: &m
     ui.frame();
     let searches = disk.inside_searches();
     let id = &searches.last().expect("it is looked into").1.id;
-    let passage = glint_core::TextMatch {
-        first: None,
-        label: Some("p. 3".into()),
-        ..inside_match("C:\\x\\report.pdf", "a needle here\n", 40, 2, 8)
+    let found = |label: &str| glint_core::TextMatch {
+        label: Some(label.into()),
+        ..inside_match("C:\\x\\report.pdf", "  a needle here\n", 4, 4, 10)
     };
-    let event = inside_event(id, glint_core::TextSaid::Matches(vec![passage]));
+    let found = vec![found("p. 3"), found("slide 3")];
+    let event = inside_event(id, glint_core::TextSaid::Matches(found));
     explorer.update(&mut ui.visual, |e, cx| e.inside_heard(&event, cx));
     ui.settle();
     ui.visual.update(|window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find(("file-hit", 2usize)).label(), Some("p. 3: a needle here"));
+    });
+    let mut asked = |line: usize| {
+        ui.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.click(("file-hit", line), cx);
+        });
+        ui.frame();
+        ui.visual
+            .update(|_, cx| cx.has_global::<Spot>().then(|| cx.remove_global::<Spot>().found))
+    };
+    let passage = Passage {
+        page: 3,
+        line: 4,
+        first: 4..10,
+        words: "needle".into(),
+    };
+    let found = Found {
+        path: "C:\\x\\report.pdf".into(),
+        at: FoundAt::Page(passage),
+    };
+    assert_eq!(asked(2), Some(found));
+    assert_eq!(asked(3), None, "a slide has no page to go to");
+    assert_eq!(ui.path(), "C:\\x");
+    ui.visual.update(|window, cx| {
+        window.render_frame(cx);
         window.double_click(("file-hit", 2usize), cx);
     });
     ui.frame();

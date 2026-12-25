@@ -14,7 +14,6 @@
 mod find;
 mod menu;
 
-use super::Spot;
 use super::choose::{Body, View, ViewChoice, choose, effective_view, views};
 use super::details::{DetailsCard, DetailsLine, Reading, brief, has_details, rows};
 use super::look::{self, Shape};
@@ -25,6 +24,7 @@ use super::picture::release_retired;
 use super::previewer::AnyPreviewer;
 use super::sources::{Media, sources};
 use super::toolbar::ZoomCommand;
+use super::{FoundAt, Spot};
 use crate::components::command_bar::{Facts, Pair};
 #[cfg(test)]
 use crate::components::menus::Node;
@@ -157,8 +157,8 @@ struct Deciding {
     chosen: Entity<Chosen>,
     unlocks: Entity<Unlocks>,
     known: Entity<Known>,
-    /// A line of its text is shown, which a search found.
-    for_line: bool,
+    /// What shows the thing that a search found in the item, if that is why it is shown.
+    for_found: Option<Body>,
 }
 
 impl Deciding {
@@ -167,13 +167,13 @@ impl Deciding {
         views(entry, self.known.read(cx))
     }
 
-    /// What `entry` calls for now, in the view chosen if it has it, or as text for a line of that.
+    /// What `entry` calls for now, in the view chosen if it has it, or in the one that shows what was found.
     fn key(&self, entry: &FileEntry, cx: &App) -> Key {
         let views = self.views(entry, cx);
-        let is_text = |view: &View| choose(entry, *view) == Body::Text;
-        let mut of_line = views.iter().map(|choice| choice.view).filter(|_| self.for_line);
-        let view = of_line
-            .find(is_text)
+        let shows_found = |view: &View| self.for_found == Some(choose(entry, *view));
+        let mut there = views.iter().map(|choice| choice.view);
+        let view = there
+            .find(shows_found)
             .unwrap_or_else(|| effective_view(&views, self.chosen.read(cx).view));
         Key {
             body: choose(entry, view),
@@ -183,9 +183,13 @@ impl Deciding {
     }
 }
 
-/// Whether a line that a search found in `entry` is to be shown in `place`.
-fn has_line_waiting(entry: &FileEntry, place: Place, cx: &App) -> bool {
-    Spot::waiting(&into_text(entry.path.clone()), place, cx).is_some()
+/// What shows the thing that a search found in `entry`, if there is one to be shown in `place`.
+fn body_for_found(entry: &FileEntry, place: Place, cx: &App) -> Option<Body> {
+    let found = Spot::waiting(&into_text(entry.path.clone()), place, cx)?;
+    Some(match found {
+        FoundAt::Line { .. } => Body::Text,
+        FoundAt::Page(_) => Body::Pdf,
+    })
 }
 
 /// What a previewer was built for: another is built when any of it changes.
@@ -257,7 +261,7 @@ impl EntryView {
             chosen: chosen(cx),
             unlocks: unlocks(cx),
             known: plugins::known(cx),
-            for_line: has_line_waiting(&entry, place, cx),
+            for_found: body_for_found(&entry, place, cx),
         };
         let sources = sources(cx);
         let explorer = explorer::explorer(cx);
@@ -266,7 +270,7 @@ impl EntryView {
             .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
         let mut subscriptions = vec![
             cx.observe_in(&deciding.chosen, window, |this, _, window, cx| {
-                this.deciding.for_line = false;
+                this.deciding.for_found = None;
                 // Another view was asked for, which the other place shows too.
                 if cx.has_global::<Spot>() {
                     cx.remove_global::<Spot>();
@@ -274,8 +278,8 @@ impl EntryView {
                 this.rebuild(window, cx);
             }),
             cx.observe_global_in::<Spot>(window, |this, window, cx| {
-                if has_line_waiting(&this.entry, this.place, cx) {
-                    this.deciding.for_line = true;
+                if let Some(body) = body_for_found(&this.entry, this.place, cx) {
+                    this.deciding.for_found = Some(body);
                     this.rebuild(window, cx);
                 }
             }),

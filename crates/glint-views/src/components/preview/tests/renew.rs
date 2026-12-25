@@ -62,7 +62,7 @@ fn a_text_saved_while_it_is_previewed_stays_where_it_is(cx: &mut TestAppContext)
     let view = env.entry_view().expect("the file is previewed");
     let (text, path) = (env.text_in(&view), env.path("a.txt"));
     env.visual
-        .update(|_, cx| super::super::spot(cx, super::super::FoundLine::whole(&path, 450)));
+        .update(|_, cx| super::super::spot(cx, super::super::Found::line(&path, 450)));
     env.settle();
     assert_eq!(env.selected_in(&view), "line 450");
 

@@ -8,7 +8,7 @@ use crate::components::file_grid::labeled_folder;
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::held_files::spring_bar;
 use crate::components::menus::{on_disk, tooltip_if_cut, tooltip_under};
-use crate::components::preview::FoundLine;
+use crate::components::preview::Found;
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
@@ -41,7 +41,7 @@ use marks::{RowMarks, comment_cell, label_cell, note_mark, tags_cell};
 pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
 pub(super) use values::header_count;
-use values::{added_cell, date_cell, hit_parts, said_cell, size_cell, taken_cell, text_cell};
+use values::{added_cell, date_cell, found_at, hit_parts, said_cell, size_cell, taken_cell, text_cell};
 
 /// The height of a line, 2 rem (32 px at the usual size): a 30 px highlight with a pixel of air above and below, so rows
 /// selected together read as rows, not as one slab. A line that is a card is higher, by the gap to the next.
@@ -201,12 +201,11 @@ impl FileList {
         let mono = theme::mono_font(cx);
         // Pressed, the line is what the preview of its file shows; double-pressed, it is where the editor opens.
         // A "more" line is for opening the rest of the lines instead. The search inside files names files by
-        // their paths as text, and so do these. The number of a document's line is one that only the search knows.
-        let is_line = at.more == 0 && hit.label.is_none();
-        let spot = hit.line.filter(|_| is_line).map(|line| FoundLine {
+        // their paths as text, and so do these.
+        let found = (at.more == 0).then_some(hit).and_then(found_at);
+        let spot = found.map(|at| Found {
             path: into_text(entry.path.clone()),
-            line,
-            first: hit.first.clone(),
+            at,
         });
         let expands = (at.more > 0).then(|| into_text(entry.path.clone()));
         // Under the name: past the row's inset, its padding, the icon and the gap after it.

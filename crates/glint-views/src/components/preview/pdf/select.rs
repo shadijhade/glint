@@ -123,6 +123,7 @@ impl PdfView {
     /// anywhere else it takes hold of the pages.
     pub(super) fn pointer_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
+        self.wanted = None;
         let begun = self.selection.take().filter(|_| event.modifiers.shift);
         if let Some(mut begun) = begun {
             if let Some(to) = self.around(event.position, begun.grain) {

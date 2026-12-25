@@ -1,6 +1,6 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::formats::unescape_url;
-use super::search::text_match;
+use super::search::{counted_by_place, text_match};
 use super::walk::{glob, is_document, walk};
 use super::*;
 use glint_model::cut::Cut;
@@ -189,11 +189,16 @@ fn matches_as_ripgrep_would() {
             text: Some("find é here\n".into()),
             line_number: Some(7),
             hits: vec![(5, 7)],
-            first: None,
+            first: Some(5..7),
             label: Some("p. 2".into())
         }
     );
     assert_eq!(found.text.as_deref().unwrap().cut(5..7), "é");
+    assert_eq!(found.label.as_deref().and_then(page_in), Some(2));
+    assert_eq!(["slide 2", "p. 2, row 7", ""].map(page_in), [None; 3]);
+    let lines = pairs(&[("p. 1", "a"), ("p. 1", "b"), ("p. 2", "c"), ("p. 2", "")]);
+    let counted = [(1, "p. 1", "a"), (2, "p. 1", "b"), (1, "p. 2", "c"), (2, "p. 2", "")];
+    assert_eq!(counted_by_place(&lines).collect::<Vec<_>>(), counted);
     // A text file's line has no label: the window shows its number.
     let plain = text_match(Path::new(r"C:\d\a.txt"), 3, "", "the needle", &[(4, 10)]);
     assert_eq!((plain.label, plain.line_number), (None, Some(3)));

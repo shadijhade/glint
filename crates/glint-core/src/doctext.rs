@@ -23,6 +23,7 @@ mod worker;
 use crate::host::async_runtime::JoinError;
 use crate::said;
 use crate::sheet::extension;
+pub use formats::page_in;
 use formats::{epub, numbered, odf_slides, paragraphs, part, pdf, sheets, slides};
 use glint_model::english;
 use glint_model::file_types::NOTES;

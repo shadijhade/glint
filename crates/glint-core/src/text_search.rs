@@ -23,11 +23,11 @@ pub struct TextMatch {
     pub path: String,
     /// The line's text with its line end, or None when it can't be read as text.
     pub text: Option<String>,
-    /// The line's number, from 1.
+    /// The line's number, from 1: in the file, or among the lines at the place that `label` names.
     pub line_number: Option<u64>,
     /// The hits in the line: UTF-8 byte ranges of `text`.
     pub hits: Vec<(usize, usize)>,
-    /// The first hit's place in the line itself, of which `text` may be a part. None in a document.
+    /// The first hit's place in the line itself, of which `text` may be a part.
     pub first: Option<Range<usize>>,
     /// A Documents search's match: where it is in the document ("p. 3", "slide 2", "Sales, row 7"). None shows
     /// the line by its number.

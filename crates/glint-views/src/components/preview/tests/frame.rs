@@ -2,7 +2,7 @@
 //! "…" menu, and the details under it.
 
 use super::*;
-use crate::components::preview::{FoundLine, quick_look, spot};
+use crate::components::preview::{Found, FoundAt, Passage, quick_look, spot};
 use crate::explorer::{FileOp, MoveItem, Taken};
 use glint_model::file_types::DataFormat;
 
@@ -88,6 +88,34 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
     view.update(&mut env.visual, |c, _| c.view = None);
 }
 
+/// The bytes chosen for every file give way to it, as they do to the text for a line of that.
+#[gpui_kit::test]
+fn what_a_search_found_on_a_page_is_shown_on_the_pages(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files("paper", &[("a.pdf", b"%PDF"), ("b.pdf", b"%PDF")]);
+    env.show_as(View::Hex);
+    env.select("a.pdf");
+    assert_eq!(env.body(), Some(Body::Hex));
+    let passage = Passage {
+        page: 1,
+        line: 1,
+        first: 0..1,
+        words: "a".into(),
+    };
+    let found = Found {
+        path: env.path("a.pdf"),
+        at: FoundAt::Page(passage),
+    };
+    env.visual.update(|_, cx| spot(cx, found));
+    env.settle();
+    assert_eq!(env.body(), Some(Body::Pdf));
+    env.select("b.pdf");
+    assert_eq!(env.body(), Some(Body::Hex));
+    let view = env.visual.update(|_, cx| chosen(cx));
+    view.update(&mut env.visual, |c, _| c.view = None);
+}
+
 /// Bug: a search's line pressed in the list opened these files as a tree, a page or bytes, at their top.
 #[gpui_kit::test]
 fn a_line_that_a_search_found_is_shown_in_the_files_text(cx: &mut TestAppContext) {
@@ -103,7 +131,7 @@ fn a_line_that_a_search_found_is_shown_in_the_files_text(cx: &mut TestAppContext
     }
     let press_line = |env: &mut Env, name: &str, line| {
         let path = env.path(name);
-        env.visual.update(|_, cx| spot(cx, FoundLine::whole(&path, line)));
+        env.visual.update(|_, cx| spot(cx, Found::line(&path, line)));
         env.settle();
     };
     let tree = Some(Body::Tree(DataFormat::Json));

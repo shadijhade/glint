@@ -316,7 +316,9 @@ impl AnyPreviewer {
             Body::Player(kind) => cx
                 .new(|cx| PlayerView::new(entry.clone(), kind, window, cx).at(place, cx))
                 .into(),
-            Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx).at(place)).into(),
+            Body::Pdf => cx
+                .new(|cx| PdfView::new(entry.clone(), window, cx).at(place, cx))
+                .into(),
             Body::Shell => cx.new(|cx| ShellHost::new(entry, place, None, cx)).into(),
             Body::Plugin(of) => cx.new(|cx| PluginPreview::new(entry.clone(), of, window, cx)).into(),
         }

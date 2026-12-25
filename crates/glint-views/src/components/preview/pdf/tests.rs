@@ -2,6 +2,7 @@
 
 mod copying;
 mod finding;
+mod passage;
 mod selecting;
 
 use super::texts::PageReader;

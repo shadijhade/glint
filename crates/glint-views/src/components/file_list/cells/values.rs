@@ -7,8 +7,11 @@ use super::{
     format_date_shared, format_full_date, format_size, i18n, icon, isolate, label_and_value, nearest_f32, plural,
     relative, rems, row_start, space, t, theme, tooltip_if_cut, tooltip_under,
 };
+use crate::components::preview::{FoundAt, Passage};
+use crate::explorer::Hit;
 use crate::i18n::Separator;
 use crate::plugins::draw::{is_at_its_end, on_a_line};
+use glint_core::doctext::page_in;
 use glint_model::num::usize_from_u64;
 
 /// The date's title: the full date and time ("Deleted …" in the Recycle Bin).
@@ -23,7 +26,7 @@ pub(super) fn full_date_title(modified: i64, recycled: bool) -> SharedString {
 /// A hit line's number or label, its text, and what a screen reader says of it. A "more" line (`more` above zero)
 /// has the count of the matching lines that aren't shown instead.
 pub(super) fn hit_parts(
-    hit: &crate::explorer::Hit,
+    hit: &Hit,
     more: u32,
     mono: &SharedString,
     t: &Tokens,
@@ -66,9 +69,25 @@ pub(super) fn hit_parts(
     )
 }
 
+/// Where `hit` is, for a preview to go there: a line of a text, or one on a page of a PDF. None in any other document,
+/// whose lines only the search counts.
+pub(super) fn found_at(hit: &Hit) -> Option<FoundAt> {
+    let line = hit.line?;
+    let Some(label) = &hit.label else {
+        let first = hit.first.clone();
+        return Some(FoundAt::Line { line, first });
+    };
+    Some(FoundAt::Page(Passage {
+        page: page_in(label)?,
+        line,
+        first: hit.first.clone()?,
+        words: hit.parts.iter().find(|part| part.hit)?.text.clone(),
+    }))
+}
+
 /// A line that matched a search, with the matches marked. The matches' places are byte offsets into the text
 /// that is drawn; a line that starts right to left is isolated first, which moves them past the mark.
-pub(super) fn hit_text(hit: &crate::explorer::Hit, t: &Tokens) -> StyledText {
+pub(super) fn hit_text(hit: &Hit, t: &Tokens) -> StyledText {
     let mut joined = String::new();
     let mut ranges: Vec<(std::ops::Range<usize>, HighlightStyle)> = Vec::new();
     for part in &hit.parts {

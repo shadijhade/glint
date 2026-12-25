@@ -327,7 +327,7 @@ pub enum InsideFailure {
 /// One line that matched inside a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hit {
-    /// The line's number, from 1 (a document's passage has none).
+    /// The line's number, from 1: in the file, or among the lines at the place that `label` names.
     pub line: Option<u64>,
     /// A document's match: where it is ("p. 3", "slide 2").
     pub label: Option<String>,

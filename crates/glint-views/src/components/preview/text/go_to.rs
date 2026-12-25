@@ -3,7 +3,7 @@
 
 use super::{TextPreview, end_of};
 use crate::components::preview::previewer::type_over;
-use crate::components::preview::{FoundLine, Place, Spot};
+use crate::components::preview::{FoundAt, Place, Spot};
 use crate::kit::prelude::*;
 use crate::kit::{EditorState, RopeExt as _};
 use crate::t;
@@ -104,7 +104,7 @@ impl TextPreview {
     /// Goes to what a search found in a line, when it is one of this file and hasn't been shown in `place` yet. The
     /// keyboard stays where it is, in the list.
     pub(super) fn show_spot(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(FoundLine { line, first, .. }) = Spot::waiting(&self.path(), place, cx).cloned() else {
+        let Some(FoundAt::Line { line, first }) = Spot::waiting(&self.path(), place, cx).cloned() else {
             return;
         };
         // Marked first: marking it tells every previewer again, and this one must not answer twice.

@@ -1,7 +1,7 @@
 //! Going to a line.
 
 use super::*;
-use crate::components::preview::{FoundLine, spot};
+use crate::components::preview::{Found, FoundAt, spot};
 use std::time::Duration;
 
 /// Types `text` with the keyboard.
@@ -165,11 +165,11 @@ fn the_line_a_search_found_is_shown_while_the_keyboard_stays_in_the_list(cx: &mu
         list
     });
     // Another file's line is not this one's.
-    visual.update(|_, cx| spot(cx, FoundLine::whole("C:\\src\\other.rs", 2)));
+    visual.update(|_, cx| spot(cx, Found::line("C:\\src\\other.rs", 2)));
     visual.run_until_parked();
     assert_eq!(selected(&visual, &view), "");
     for line in [300, 4321] {
-        visual.update(|_, cx| spot(cx, FoundLine::whole("C:\\src\\main.rs", line)));
+        visual.update(|_, cx| spot(cx, Found::line("C:\\src\\main.rs", line)));
         visual.run_until_parked();
         assert_eq!(selected(&visual, &view), format!("line {line}"));
         let row = usize::try_from(line - 1).expect("a line of the text");
@@ -184,9 +184,10 @@ fn the_line_a_search_found_is_shown_while_the_keyboard_stays_in_the_list(cx: &mu
 
 /// A pressed line of `C:\src\main.rs`, in which `first` was found, once the text stands still.
 fn press_found(visual: &mut VisualTestContext, line: u64, first: Range<usize>) {
-    let found = FoundLine {
-        first: Some(first),
-        ..FoundLine::whole("C:\\src\\main.rs", line)
+    let first = Some(first);
+    let found = Found {
+        path: "C:\\src\\main.rs".into(),
+        at: FoundAt::Line { line, first },
     };
     visual.update(|_, cx| spot(cx, found));
     stand_still(visual);

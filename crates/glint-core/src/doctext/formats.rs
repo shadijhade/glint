@@ -14,6 +14,12 @@ pub(super) const MAX_PART: u64 = 64 << 20;
 /// A sheet's rows past this are left out.
 const MAX_SHEET_ROWS: usize = 100_000;
 
+/// The page, from 1, that the label of a PDF's line names.
+#[must_use]
+pub fn page_in(label: &str) -> Option<usize> {
+    label.strip_prefix("p. ")?.parse().ok()
+}
+
 /// Reads a PDF's pages as lines.
 ///
 /// # Errors

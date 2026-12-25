@@ -1,7 +1,7 @@
 //! A press on a row or on the empty part and what it opens or selects, and resting the pointer on a row.
 
 use super::{FileList, FileListEvent};
-use crate::components::preview::{self, FoundLine};
+use crate::components::preview::{self, Found, FoundAt};
 use crate::explorer::{Explorer, OpenHow, Selection};
 use crate::kit::prelude::*;
 use crate::{actions, state};
@@ -63,13 +63,13 @@ impl FileList {
 
     /// A press on a line under a file's row (a line of it that matched the search): the file's row is pressed, and
     /// the file's preview shows what was found in it (`spot`). Pressed twice, the line opens in the editor Settings
-    /// names, at that line. The "more matching lines" line (`expands`: the file) lists the rest of
-    /// them under the row instead.
+    /// names, at that line, and a document as its row does. The "more matching lines" line (`expands`: the file) lists
+    /// the rest of them under the row instead.
     pub(super) fn hit_down(
         &mut self,
         row: usize,
         event: &MouseDownEvent,
-        spot: Option<&FoundLine>,
+        spot: Option<&Found>,
         expands: Option<&str>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -77,13 +77,14 @@ impl FileList {
         let after_expanding = self
             .expanded_at
             .is_some_and(|at| at.elapsed() < Duration::from_millis(600));
-        if let (MouseButton::Left, false, Some(found)) = (event.button, after_expanding, spot)
-            && !in_archive_path(&found.path)
-            && window.clicks_on(found.path.clone(), event.click_count) == 2
+        if let (MouseButton::Left, false, Some(Found { path, at })) = (event.button, after_expanding, spot)
+            && let FoundAt::Line { line, .. } = *at
+            && !in_archive_path(path)
+            && window.clicks_on(path.clone(), event.click_count) == 2
         {
             cx.stop_propagation();
             self.take_focus(window, cx);
-            self.open_at_line(&found.path, found.line, cx);
+            self.open_at_line(path, line, cx);
             return;
         }
         self.row_down(row, event, window, cx);
