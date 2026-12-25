@@ -6,7 +6,7 @@
 
 use super::{folder, running};
 use crate::fsx::{tidy, write_whole};
-use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::host::async_runtime::{JoinError, spawn, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::host::{self, PathResolver};
 use crate::{said, shell};
@@ -41,6 +41,12 @@ const MOST_OF_FILE: u64 = 4 << 20;
 const INDEX: &str = "index.json";
 const COUNTS: &str = "counts.json";
 const KEPT: &str = "list.json";
+
+/// How long the list waits for the numbers, which are asked for beside it.
+const COUNTS_WAIT: Duration = Duration::from_secs(10);
+
+/// Stops nothing.
+static NEVER: AtomicBool = AtomicBool::new(false);
 
 /// Why something of the marketplace couldn't be had, installed or removed. The window shows the text.
 #[derive(Debug, thiserror::Error)]
@@ -255,18 +261,24 @@ impl Shop {
         let mut kept = spawn_blocking(|| self.kept_list()).await?.unwrap_or_default();
         let how = How {
             most: MOST_OF_LIST,
-            tag: kept.tag.as_deref(),
-            stop: &AtomicBool::new(false),
+            tag: None,
+            packed: false,
+            stop: &NEVER,
             heard: &|_| {},
         };
-        let index = self.home.get(INDEX, how).await?;
         // Without the numbers there is a list all the same.
-        let counts = self.home.get(COUNTS, How { tag: None, ..how }).await;
+        let counts = spawn(tokio::time::timeout(COUNTS_WAIT, self.home.get(COUNTS, how)));
+        let listed = How {
+            tag: kept.tag.as_deref(),
+            packed: true,
+            ..how
+        };
+        let index = self.home.get(INDEX, listed).await?;
         if let Got::New { bytes, tag } = index {
             kept.index = String::from_utf8(bytes).map_err(|error| Error::NoList(error.to_string()))?;
             kept.tag = tag;
         }
-        if let Ok(Got::New { bytes, .. }) = counts {
+        if let Ok(Ok(Ok(Got::New { bytes, .. }))) = counts.await {
             kept.counts = String::from_utf8(bytes).unwrap_or_default();
         }
         kept.from = self.home.address().to_owned();

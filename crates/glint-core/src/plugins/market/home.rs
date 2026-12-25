@@ -2,7 +2,7 @@
 
 use super::Error;
 use crate::checksums::hex;
-use crate::tools::{client_builder, until_stopped};
+use crate::tools::{Body, PACKED, client_builder, until_stopped};
 use glint_model::plugins::market::Hosted;
 use reqwest::{Client, StatusCode, header};
 use sha2::{Digest as _, Sha256};
@@ -47,6 +47,8 @@ pub(super) struct How<'a> {
     pub(super) most: u64,
     /// What the server called the state of it that is there already.
     pub(super) tag: Option<&'a str>,
+    /// Whether the server may pack it, which is worth it for text.
+    pub(super) packed: bool,
     /// Ends it when it is set.
     pub(super) stop: &'a AtomicBool,
     /// Hears how many bytes have come.
@@ -134,6 +136,7 @@ impl Home {
         let how = How {
             most: hosted.size.min(most),
             tag: None,
+            packed: true,
             stop: &AtomicBool::new(false),
             heard: &|_| {},
         };
@@ -159,6 +162,9 @@ async fn get_with(client: &Client, address: Url, how: How<'_>) -> Result<Got, Er
     if let Some(tag) = how.tag {
         request = request.header(header::IF_NONE_MATCH, tag);
     }
+    if how.packed {
+        request = request.header(header::ACCEPT_ENCODING, PACKED);
+    }
     let stopped = Error::Cancelled;
     let answer = until_stopped(how.stop, request.send()).await.ok_or(stopped)?;
     let mut answer = answer.map_err(Error::Unreachable)?;
@@ -167,22 +173,21 @@ async fn get_with(client: &Client, address: Url, how: How<'_>) -> Result<Got, Er
         status if !status.is_success() => return Err(Error::Refused(status)),
         _ => {}
     }
-    let length = answer.content_length().unwrap_or_default();
-    if length > how.most {
+    let mut body = Body::of(&answer, usize::try_from(how.most).unwrap_or(usize::MAX));
+    if !body.is_packed() && answer.content_length().unwrap_or_default() > how.most {
         return Err(Error::NotAsListed);
     }
     let tag = answer.headers().get(header::ETAG);
     let tag = tag.and_then(|tag| tag.to_str().ok()).map(str::to_owned);
-    let mut bytes = Vec::with_capacity(usize::try_from(length).unwrap_or_default());
+    let mut came = 0;
     loop {
         let part = until_stopped(how.stop, answer.chunk()).await.ok_or(Error::Cancelled)?;
         let Some(part) = part.map_err(Error::Unreachable)? else {
+            let bytes = body.end().map_err(|_| Error::NotAsListed)?;
             return Ok(Got::New { bytes, tag });
         };
-        bytes.extend_from_slice(&part);
-        if bytes.len() as u64 > how.most {
-            return Err(Error::NotAsListed);
-        }
-        (how.heard)(bytes.len() as u64);
+        body.add(&part).map_err(|_| Error::NotAsListed)?;
+        came += part.len() as u64;
+        (how.heard)(came);
     }
 }

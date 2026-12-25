@@ -1,6 +1,8 @@
 use super::*;
 use crate::host::async_runtime::block_on;
 use crate::testing::Scratch;
+use flate2::Compression;
+use flate2::write::GzEncoder;
 use glint_model::plugins::Version;
 use serde_json::{Value as Json, json};
 use sha2::{Digest as _, Sha256};
@@ -56,6 +58,8 @@ struct Site {
     files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     /// What was asked for, and whether by the tag of what was there.
     asked: Arc<Mutex<Vec<(String, bool)>>>,
+    /// What was sent packed, which is all that may be.
+    packed: Arc<Mutex<Vec<String>>>,
 }
 
 impl Site {
@@ -65,23 +69,33 @@ impl Site {
             address: Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap(),
             files: Arc::default(),
             asked: Arc::default(),
+            packed: Arc::default(),
         };
-        let (files, asked) = (site.files.clone(), site.asked.clone());
+        let (files, asked, packed) = (site.files.clone(), site.asked.clone(), site.packed.clone());
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                answer(stream, &files, &asked);
+                answer(stream, &files, &asked, &packed);
             }
         });
         site
+    }
+
+    /// What was sent packed since the last time, by name.
+    fn packed(&self) -> Vec<String> {
+        let mut packed = std::mem::take(&mut *self.packed.lock().unwrap());
+        packed.sort();
+        packed
     }
 
     fn has(&self, at: &str, bytes: impl Into<Vec<u8>>) {
         self.files.lock().unwrap().insert(at.into(), bytes.into());
     }
 
-    /// What was asked for since the last time.
+    /// What was asked for since the last time, by name: the list and its numbers are asked for at once.
     fn asked(&self) -> Vec<(String, bool)> {
-        std::mem::take(&mut *self.asked.lock().unwrap())
+        let mut asked = std::mem::take(&mut *self.asked.lock().unwrap());
+        asked.sort();
+        asked
     }
 
     /// The marketplace that it is, which has its folders in `scratch`.
@@ -94,8 +108,13 @@ impl Site {
     }
 }
 
-/// Answers the one request that comes on `stream`.
-fn answer(mut stream: TcpStream, files: &Mutex<HashMap<String, Vec<u8>>>, asked: &Mutex<Vec<(String, bool)>>) {
+/// Answers the one request that comes on `stream`. What may come packed does, as from GitHub's pages.
+fn answer(
+    mut stream: TcpStream,
+    files: &Mutex<HashMap<String, Vec<u8>>>,
+    asked: &Mutex<Vec<(String, bool)>>,
+    packed: &Mutex<Vec<String>>,
+) {
     let mut request = Vec::new();
     let mut part = [0; 1024];
     while !request.windows(4).any(|end| end == b"\r\n\r\n") {
@@ -113,14 +132,24 @@ fn answer(mut stream: TcpStream, files: &Mutex<HashMap<String, Vec<u8>>>, asked:
             .to_lowercase()
             .contains(&format!("if-none-match: {}", tag(bytes)))
     });
-    asked.lock().unwrap().push((at, is_same));
+    asked.lock().unwrap().push((at.clone(), is_same));
     let _ = match bytes {
         None => stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
         Some(_) if is_same => stream.write_all(b"HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n"),
         Some(bytes) => {
-            let (length, tag) = (bytes.len(), tag(&bytes));
-            let head =
-                format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nETag: {tag}\r\nConnection: close\r\n\r\n");
+            let tag = tag(&bytes);
+            let (bytes, packing) = if request.to_lowercase().contains("accept-encoding: gzip") {
+                packed.lock().unwrap().push(at);
+                let mut packs = GzEncoder::new(Vec::new(), Compression::default());
+                packs.write_all(&bytes).unwrap();
+                (packs.finish().unwrap(), "Content-Encoding: gzip\r\n")
+            } else {
+                (bytes, "")
+            };
+            let length = bytes.len();
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nETag: {tag}\r\n{packing}Connection: close\r\n\r\n"
+            );
             stream.write_all(&[head.as_bytes(), &bytes].concat())
         }
     };
@@ -141,11 +170,13 @@ fn the_list_is_kept_and_only_fetched_again_when_it_changed() {
     assert_eq!(first.index.offers[0].name(), "Desk");
     // The numbers aren't there yet.
     assert_eq!(first.counts.of("desk"), 0);
-    assert_eq!(site.asked(), [once(INDEX), once(COUNTS)]);
+    assert_eq!(site.asked(), [once(COUNTS), once(INDEX)]);
+    // The list is text that packs well, and the numbers are few.
+    assert_eq!(site.packed(), [INDEX]);
 
     site.has(COUNTS, r#"{"desk": 7}"#);
     let second = block_on(shop.fetch()).unwrap();
-    assert_eq!(site.asked(), [(INDEX.into(), true), once(COUNTS)]);
+    assert_eq!(site.asked(), [once(COUNTS), (INDEX.into(), true)]);
     assert_eq!(second.index, first.index);
     assert_eq!(second.counts.of("desk"), 7);
     assert!(second.at >= first.at);
@@ -194,6 +225,7 @@ fn a_file_is_fetched_once_and_is_the_one_in_the_list() {
     assert_eq!(block_on(shop.file(a.clone())).unwrap(), b"<svg/>");
     assert_eq!(block_on(shop.file(a.clone())).unwrap(), b"<svg/>");
     assert_eq!(site.asked(), [once("a.svg")]);
+    assert_eq!(site.packed(), ["a.svg"]);
     // A copy that somebody changed is none.
     fs::write(shop.files().join(&a.sha256), "changed").unwrap();
     assert_eq!(block_on(shop.file(a)).unwrap(), b"<svg/>");
@@ -226,6 +258,7 @@ fn nothing_comes_from_where_somebody_on_the_way_can_change_it() {
         let how = How {
             most: 1,
             tag: None,
+            packed: false,
             // It ends before it is asked for.
             stop: &AtomicBool::new(true),
             heard: &|_| {},
@@ -263,6 +296,8 @@ fn a_plugin_is_installed_and_then_updated_from_the_other_address() {
     assert_eq!(agreed.may.len(), 1);
     assert!(*heard.lock().unwrap() > 0);
     assert_eq!(site.asked(), [once("install.zip")]);
+    // A zip is packed already.
+    assert_eq!(site.packed(), [] as [&str; 0]);
     let main = shop.plugins.join("desk").join("main.js");
     assert_eq!(fs::read_to_string(&main).unwrap(), "1.0.0");
 

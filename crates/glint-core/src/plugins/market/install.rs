@@ -170,6 +170,7 @@ impl Shop {
         let how = How {
             most: release.file.size,
             tag: None,
+            packed: false,
             stop,
             heard,
         };
