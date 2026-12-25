@@ -8,13 +8,15 @@ use crate::checksums::hex;
 use crate::fsx::tidy;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
+use flate2::write::GzDecoder;
+use reqwest::header;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::future::Future;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 /// The most a tool's download may be: anything bigger isn't what was pinned.
@@ -207,6 +209,116 @@ pub fn install_tls_provider() {
 /// When the HTTP client can't be built.
 pub(crate) fn client(ipv4: bool) -> reqwest::Result<reqwest::Client> {
     client_builder(ipv4).build()
+}
+
+/// An HTTP client that is there for as long as Glint runs, as [`client`] makes one. What is asked for through it goes
+/// over a connection that is open already, and one that has to be opened anew goes on from the last: Windows checks a
+/// server's certificate once then, and not for each file, which waits for the certificate's issuer where that is slow.
+///
+/// # Errors
+///
+/// When the HTTP client can't be built.
+pub(crate) fn kept_client(ipv4: bool) -> reqwest::Result<reqwest::Client> {
+    static KEPT: [OnceLock<reqwest::Client>; 2] = [const { OnceLock::new() }; 2];
+    let kept = &KEPT[usize::from(ipv4)];
+    if let Some(client) = kept.get() {
+        return Ok(client.clone());
+    }
+    let client = client(ipv4)?;
+    Ok(kept.get_or_init(|| client).clone())
+}
+
+/// What a request says it takes a body packed as, in `Accept-Encoding`. A list of GitHub's pages is a fifth of its
+/// bytes that way.
+pub(crate) const PACKED: &str = "gzip";
+
+/// The body of an answer as its parts come, unpacked where the server packed it ([`PACKED`]).
+pub(crate) enum Body {
+    Plain(Capped),
+    Packed {
+        unpacks: Box<GzDecoder<Capped>>,
+        /// How many bytes may still come. Packing what doesn't pack adds a little.
+        left: usize,
+    },
+}
+
+/// Bytes that are no more than they may be.
+pub(crate) struct Capped {
+    bytes: Vec<u8>,
+    most: usize,
+}
+
+impl Write for Capped {
+    fn write(&mut self, part: &[u8]) -> io::Result<usize> {
+        if part.len() > self.most - self.bytes.len() {
+            return Err(io::ErrorKind::FileTooLarge.into());
+        }
+        self.bytes.extend_from_slice(part);
+        Ok(part.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Body {
+    /// For the body of `answer`, which is no more than `most` bytes, and no more once it is unpacked.
+    pub(crate) fn of(answer: &reqwest::Response, most: usize) -> Self {
+        let packing = answer.headers().get(header::CONTENT_ENCODING);
+        let is_packed = packing.is_some_and(|packing| packing.as_bytes().eq_ignore_ascii_case(PACKED.as_bytes()));
+        // What is unpacked is longer than the server says.
+        let length = if is_packed {
+            0
+        } else {
+            answer.content_length().unwrap_or_default()
+        };
+        let bytes = Capped {
+            bytes: Vec::with_capacity(usize::try_from(length).unwrap_or_default().min(most)),
+            most,
+        };
+        if is_packed {
+            Self::Packed {
+                unpacks: Box::new(GzDecoder::new(bytes)),
+                left: most.saturating_add(most / 8 + 4096),
+            }
+        } else {
+            Self::Plain(bytes)
+        }
+    }
+
+    /// Whether the server packed it: what it says of its length is of the packed bytes then.
+    pub(crate) const fn is_packed(&self) -> bool {
+        matches!(self, Self::Packed { .. })
+    }
+
+    /// Takes the next part.
+    ///
+    /// # Errors
+    ///
+    /// [`io::ErrorKind::FileTooLarge`] when it is longer than it may be, and another when it isn't packed as the server
+    /// said.
+    pub(crate) fn add(&mut self, part: &[u8]) -> io::Result<()> {
+        match self {
+            Self::Plain(bytes) => bytes.write_all(part),
+            Self::Packed { unpacks, left } => {
+                *left = left.checked_sub(part.len()).ok_or(io::ErrorKind::FileTooLarge)?;
+                unpacks.write_all(part)
+            }
+        }
+    }
+
+    /// All of it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::add`], and when what was packed has no end.
+    pub(crate) fn end(self) -> io::Result<Vec<u8>> {
+        match self {
+            Self::Plain(bytes) => Ok(bytes.bytes),
+            Self::Packed { unpacks, .. } => Ok(unpacks.finish()?.bytes),
+        }
+    }
 }
 
 /// How an HTTP client of Glint's is made: with the TLS the updater uses, and the PC's proxy. With `ipv4`, it

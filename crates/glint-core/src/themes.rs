@@ -6,18 +6,26 @@
 //! from strangers: what it may say is what a [`ThemeFile`] can hold, which is looks alone, and what doesn't read is
 //! left out.
 //!
-//! The last list is kept in Glint's folder ([`kept`]), so the gallery opens at once and without a connection.
+//! The last list is kept in Glint's folder ([`kept`]), so the gallery opens at once and without a connection. It is
+//! asked for by what the server called it, and one that didn't change isn't sent again. The themes it leaves parts of
+//! are kept there whole as well, and asked for again only once the list is another or a day has gone by.
 //!
 //! A theme that is kept is downloaded as the file it is ([`theme`]). GitHub counts those downloads, and the list says how
 //! many there were: that is all anyone learns of it.
 
+use crate::checksums::hex;
 use crate::host::async_runtime::{self, JoinError};
+use crate::tools::{Body, PACKED, kept_client};
 use crate::{crash, fsx, said};
 use glint_model::english;
 use glint_model::style::{Listed, MOST_BYTES as MOST_OF_A_THEME, ThemeFile, ThemeFileError};
+use reqwest::{StatusCode, header};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, SystemTime};
 
 /// The folder the list is in.
 const LIST: &str = "https://shadijhade.github.io/glint-themes";
@@ -35,6 +43,23 @@ const ELSEWHERE: &str = "GLINT_THEMES";
 const MOST_OF_A_LIST: usize = 4 << 20;
 /// The file the last list is kept in, in Glint's own folder.
 const KEPT: &str = "themes.json";
+/// The file beside it that says which list that is ([`Named`]).
+const NAMED: &str = "themes.tag";
+/// The folder beside it for the themes that the list leaves parts of, each kept whole ([`Whole`]).
+const WHOLE: &str = "themes-whole";
+/// The most bytes of the line that a theme kept whole begins with ([`Head`]).
+const MOST_OF_A_HEAD: usize = 4096;
+/// How long a theme that is kept whole is taken for what the server has, while the list is the one it came with.
+const WHOLE_FOR: Duration = Duration::from_hours(24);
+
+/// The SHA-256 of the list that was handed out last, by [`kept`] or by [`community`]: the one whose themes are looked
+/// at.
+static LOOKED_AT: Mutex<Option<String>> = Mutex::new(None);
+
+/// Notes that the list with this SHA-256 is the one that is looked at from now on.
+fn looked_at(sum: String) {
+    *LOOKED_AT.lock().unwrap_or_else(PoisonError::into_inner) = Some(sum);
+}
 
 /// Why the community's themes couldn't be had.
 #[derive(Debug, thiserror::Error)]
@@ -65,8 +90,48 @@ fn address(usual: &str, path: &str) -> String {
 ///
 /// When the list can't be reached, is too big, or isn't one.
 pub async fn community() -> Result<Vec<Listed>, Error> {
-    let list = text_at(&address(LIST, "index.json"), MOST_OF_A_LIST).await?;
-    async_runtime::spawn_blocking(move || taken(&list, kept_file().as_deref())).await?
+    let address = address(LIST, "index.json");
+    let file = kept_file();
+    let known = {
+        let (file, address) = (file.clone(), address.clone());
+        async_runtime::spawn_blocking(move || Known::of(file.as_deref()?, &address)).await?
+    };
+    let name = known.as_ref().map(|known| known.name.as_str());
+    let answer = answer_at(&address, MOST_OF_A_LIST, name).await?;
+    async_runtime::spawn_blocking(move || {
+        let (themes, sum) = match answer {
+            Answer::New { text, name } => {
+                let themes = taken(&text, file.as_deref())?;
+                let sum = sum(&text);
+                if let Some(file) = &file {
+                    Named::keep(file, &address, name.as_deref(), &sum);
+                    Whole::keep_only(&file.with_file_name(WHOLE), &themes);
+                }
+                (themes, sum)
+            }
+            // Only a list that is here is asked for by its name.
+            Answer::Same => {
+                let known = known.unwrap_or_default();
+                (read(&known.list)?, known.sum)
+            }
+        };
+        looked_at(sum);
+        Ok(themes)
+    })
+    .await?
+}
+
+/// The themes of `list`.
+///
+/// # Errors
+///
+/// When it is no list, is one for a newer Glint, or has no theme that reads.
+fn read(list: &str) -> Result<Vec<Listed>, Error> {
+    let themes = ThemeFile::parse_list(list)?;
+    if themes.is_empty() {
+        return Err(ThemeFileError::NotTheme.into());
+    }
+    Ok(themes)
 }
 
 /// The themes of the `list` that was sent, which takes the place of the last one in `file`. One in which nothing reads
@@ -74,12 +139,9 @@ pub async fn community() -> Result<Vec<Listed>, Error> {
 ///
 /// # Errors
 ///
-/// When it is no list, is one for a newer Glint, or has no theme that reads.
+/// As [`read`].
 fn taken(list: &str, file: Option<&Path>) -> Result<Vec<Listed>, Error> {
-    let themes = ThemeFile::parse_list(list)?;
-    if themes.is_empty() {
-        return Err(ThemeFileError::NotTheme.into());
-    }
+    let themes = read(list)?;
     if let Some(file) = file
         && let Err(error) = keep(file, list)
     {
@@ -88,12 +150,146 @@ fn taken(list: &str, file: Option<&Path>) -> Result<Vec<Listed>, Error> {
     Ok(themes)
 }
 
+/// Which list is kept, as the file beside it says.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Named {
+    /// The address it is from.
+    from: String,
+    /// What the server called it.
+    name: String,
+    /// The SHA-256 of its text. The name is of no other.
+    sha256: String,
+}
+
+impl Named {
+    /// Notes beside `file` that the list in it, whose SHA-256 is `sum`, is what the server at `address` calls `name`.
+    /// One without a name is asked for whole the next time.
+    fn keep(file: &Path, address: &str, name: Option<&str>, sum: &str) {
+        let beside = file.with_file_name(NAMED);
+        let Some(name) = name else {
+            fsx::tidy(std::fs::remove_file(beside));
+            return;
+        };
+        let named = Self {
+            from: address.to_owned(),
+            name: name.to_owned(),
+            sha256: sum.to_owned(),
+        };
+        let written = serde_json::to_vec(&named)
+            .map_err(io::Error::from)
+            .and_then(|text| fsx::write_whole(&beside, &text));
+        if let Err(error) = written {
+            crash::note(format_args!("couldn't keep which list of themes is here: {error}"));
+        }
+    }
+}
+
+/// The SHA-256 of `list`, in hex.
+fn sum(list: &str) -> String {
+    hex(&Sha256::digest(list.as_bytes()))
+}
+
+/// The list that is kept, with what the server called it.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Known {
+    list: String,
+    name: String,
+    /// The list's SHA-256.
+    sum: String,
+}
+
+impl Known {
+    /// The list in `file`, where that is the one from `address` that the file beside it names.
+    fn of(file: &Path, address: &str) -> Option<Self> {
+        let named = std::fs::read(file.with_file_name(NAMED)).ok()?;
+        let named: Named = serde_json::from_slice(&named).ok()?;
+        let (list, _) = text_in(file, MOST_OF_A_LIST)?;
+        let sum = sum(&list);
+        let Named { from, name, sha256 } = named;
+        (from == address && sha256 == sum).then_some(Self { list, name, sum })
+    }
+}
+
+/// What the first line of a theme that is kept whole says of it ([`Whole`]).
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Head {
+    /// The address it is from.
+    from: String,
+    /// What the server called it. None from a server that names nothing.
+    name: Option<String>,
+    /// The SHA-256 of the list that was looked at when the server last had this theme.
+    list: String,
+}
+
+/// A theme that the list leaves parts of, kept whole in a file of its own: a line that says which it is, then its text
+/// as it came.
+#[derive(Debug, PartialEq, Eq)]
+struct Whole {
+    head: Head,
+    text: String,
+    theme: ThemeFile,
+    /// When the file was written, which is when the server last had this theme.
+    at: Option<SystemTime>,
+}
+
+impl Whole {
+    /// The file in `folder` for the theme that the list has in `file`. No name of that form is one that Windows keeps
+    /// for a device.
+    fn file(folder: &Path, file: &str) -> PathBuf {
+        folder.join(format!("theme-{file}"))
+    }
+
+    /// The theme kept in `file`, where that is the one from `address` and it reads.
+    fn of(file: &Path, address: &str) -> Option<Self> {
+        let (kept, at) = text_in(file, MOST_OF_A_HEAD + MOST_OF_A_THEME)?;
+        let (head, text) = kept.split_once('\n')?;
+        let head: Head = serde_json::from_str(head).ok()?;
+        let theme = ThemeFile::parse(text).ok()?;
+        let text = text.to_owned();
+        (head.from == address).then_some(Self { head, text, theme, at })
+    }
+
+    /// Whether it is what the server has, as far as can be told without asking: it came with `list`, which is the one
+    /// that is looked at, and not long ago.
+    fn is_current(&self, list: Option<&str>) -> bool {
+        let since = self.at.and_then(|at| at.elapsed().ok());
+        list == Some(self.head.list.as_str()) && since.is_some_and(|since| since < WHOLE_FOR)
+    }
+
+    /// Writes the theme with this `text` to `file`, under `head`. One that can't be kept is asked for the next time.
+    fn keep(file: &Path, head: &Head, text: &str) {
+        let written = serde_json::to_string(head)
+            .map_err(io::Error::from)
+            .and_then(|head| keep(file, &format!("{head}\n{text}")));
+        if let Err(error) = written {
+            crash::note(format_args!("couldn't keep a theme whole: {error}"));
+        }
+    }
+
+    /// Lets go of the themes kept in `folder` that the list doesn't leave parts of any more: `themes` is all of it.
+    fn keep_only(folder: &Path, themes: &[Listed]) {
+        let Ok(kept) = std::fs::read_dir(folder) else {
+            return;
+        };
+        for kept in kept.flatten() {
+            let name = kept.file_name();
+            // Nothing else in the folder is a theme: a file that is being written has another name.
+            let Some(file) = name.to_str().and_then(|name| name.strip_prefix("theme-")) else {
+                continue;
+            };
+            if !themes.iter().any(|listed| listed.partial && listed.file == file) {
+                fsx::tidy(std::fs::remove_file(kept.path()));
+            }
+        }
+    }
+}
+
 /// The community's themes as they were the last time somebody asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Kept {
     /// The themes, in the order the repository listed them. None before anybody asked.
     pub themes: Vec<Listed>,
-    /// When that was.
+    /// When that list came.
     pub at: Option<SystemTime>,
 }
 
@@ -103,8 +299,12 @@ pub struct Kept {
 ///
 /// When what reads it was stopped.
 pub async fn kept() -> Result<Kept, Error> {
-    let read = || kept_file().and_then(|file| read_kept(&file)).unwrap_or_default();
-    Ok(async_runtime::spawn_blocking(read).await?)
+    let read = || {
+        let (kept, sum) = read_kept(&kept_file()?)?;
+        looked_at(sum);
+        Some(kept)
+    };
+    Ok(async_runtime::spawn_blocking(read).await?.unwrap_or_default())
 }
 
 /// Where the last list is kept.
@@ -112,33 +312,39 @@ fn kept_file() -> Option<PathBuf> {
     crate::tools::data_dir().map(|folder| folder.join(KEPT))
 }
 
-/// Writes `list` to `file`.
+/// Writes `text` to `file`, in a folder that may not be there yet.
 ///
 /// # Errors
 ///
 /// When it can't be written.
-fn keep(file: &Path, list: &str) -> io::Result<()> {
+fn keep(file: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    fsx::write_whole(file, list.as_bytes())
+    fsx::write_whole(file, text.as_bytes())
 }
 
-/// The list in `file`. None where there is none, or none that reads: a new one takes its place.
-fn read_kept(file: &Path) -> Option<Kept> {
+/// The list in `file`, and its SHA-256. None where there is none, or none that reads: a new one takes its place.
+fn read_kept(file: &Path) -> Option<(Kept, String)> {
+    let (list, at) = text_in(file, MOST_OF_A_LIST)?;
+    let themes = ThemeFile::parse_list(&list).ok()?;
+    Some((Kept { themes, at }, sum(&list)))
+}
+
+/// The first `most` bytes of the text in `file`, which has no more, and when it was written.
+fn text_in(file: &Path, most: usize) -> Option<(String, Option<SystemTime>)> {
     let open = std::fs::File::open(file).ok()?;
     let at = open.metadata().and_then(|about| about.modified()).ok();
-    let mut list = String::new();
-    let most = u64::try_from(MOST_OF_A_LIST).unwrap_or(u64::MAX);
-    open.take(most).read_to_string(&mut list).ok()?;
-    Some(Kept {
-        themes: ThemeFile::parse_list(&list).ok()?,
-        at,
-    })
+    let mut text = String::new();
+    let most = u64::try_from(most).unwrap_or(u64::MAX);
+    open.take(most).read_to_string(&mut text).ok()?;
+    Some((text, at))
 }
 
 /// All of the theme that `listed` lists without its drawings, to look at it. It is had from beside the list, where nobody
-/// counts it: only one that is kept is a download.
+/// counts it: only one that is kept is a download. Once it was had it is in Glint's folder, and is asked for again only
+/// when the list is another one or a day has gone by; then one that didn't change isn't sent again, and without a
+/// connection the one that is here does.
 ///
 /// # Errors
 ///
@@ -147,7 +353,56 @@ pub async fn whole(listed: &Listed) -> Result<ThemeFile, Error> {
     if !listed.partial {
         return Ok(listed.theme.clone());
     }
-    of_file(LIST, &format!("whole/{}", listed.file), listed).await
+    let folder = kept_file().map(|file| file.with_file_name(WHOLE));
+    let list = LOOKED_AT.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    whole_from(LIST, listed, folder, list).await
+}
+
+/// [`whole`] of a theme that is listed in part, from beside the list at `usual`. It is kept in `folder` with the
+/// SHA-256 of the `list` that is looked at.
+///
+/// # Errors
+///
+/// As [`theme`].
+async fn whole_from(
+    usual: &str,
+    listed: &Listed,
+    folder: Option<PathBuf>,
+    list: Option<String>,
+) -> Result<ThemeFile, Error> {
+    if listed.file.is_empty() {
+        return Err(ThemeFileError::NotTheme.into());
+    }
+    let address = address(usual, &format!("whole/{}", listed.file));
+    let file = folder.map(|folder| Whole::file(&folder, &listed.file));
+    let kept = {
+        let (file, address) = (file.clone(), address.clone());
+        async_runtime::spawn_blocking(move || Whole::of(file.as_deref()?, &address)).await?
+    };
+    let kept = match kept {
+        Some(kept) if kept.is_current(list.as_deref()) => return Ok(kept.theme),
+        kept => kept,
+    };
+    let name = kept.as_ref().and_then(|kept| kept.head.name.as_deref());
+    let (theme, name, text) = match (answer_at(&address, MOST_OF_A_THEME, name).await, kept) {
+        (Ok(Answer::New { text, name }), _) => (ThemeFile::parse(&text)?, name, text),
+        (Ok(Answer::Same), Some(kept)) => (kept.theme, kept.head.name, kept.text),
+        // It wasn't asked for by a name.
+        (Ok(Answer::Same), None) => return Err(ThemeFileError::NotJson.into()),
+        // Where the server can't be asked, the one that is here does.
+        (Err(Error::Request(_)), Some(kept)) => return Ok(kept.theme),
+        (Err(error), _) => return Err(error),
+    };
+    if let (Some(file), Some(list)) = (file, list) {
+        let head = Head {
+            from: address,
+            name,
+            list,
+        };
+        // Nobody waits for the file.
+        drop(async_runtime::spawn_blocking(move || Whole::keep(&file, &head, &text)));
+    }
+    Ok(theme)
 }
 
 /// The theme that `listed` lists, downloaded as the file it is, which GitHub counts.
@@ -190,43 +445,100 @@ pub fn offer_address(name: &str) -> String {
 ///
 /// When it can't be reached, is longer, or isn't UTF-8.
 async fn text_at(url: &str, most: usize) -> Result<String, Error> {
-    match asked(url, most, false).await {
-        // As a tool's download is: once more over IPv4 alone, for a network whose IPv6 is broken.
-        Err(Error::Request(error)) if error.status().is_none() => asked(url, most, true).await,
-        text => text,
+    match answer_at(url, most, None).await? {
+        Answer::New { text, .. } => Ok(text),
+        // It wasn't asked for by a name.
+        Answer::Same => Err(ThemeFileError::NotJson.into()),
     }
 }
 
-/// The text at `url`, of no more than `most` bytes, asked for once.
+/// What a server answered.
+#[derive(Debug, PartialEq, Eq)]
+enum Answer {
+    /// What is there is still what was asked for by its name.
+    Same,
+    /// This text is there.
+    New {
+        text: String,
+        /// What the server calls it, to ask by the next time.
+        name: Option<String>,
+    },
+}
+
+/// What is at `url`, of no more than `most` bytes, unless that is still what the server called `name`.
 ///
 /// # Errors
 ///
 /// When it can't be reached, is longer, or isn't UTF-8.
-async fn asked(url: &str, most: usize, ipv4: bool) -> Result<String, Error> {
-    let mut answer = crate::tools::client(ipv4)?.get(url).send().await?.error_for_status()?;
-    let mut bytes = Vec::new();
+async fn answer_at(url: &str, most: usize, name: Option<&str>) -> Result<Answer, Error> {
+    match asked(url, most, name, false).await {
+        // As a tool's download is: once more over IPv4 alone, for a network whose IPv6 is broken.
+        Err(Error::Request(error)) if error.status().is_none() => asked(url, most, name, true).await,
+        answer => answer,
+    }
+}
+
+/// What is at `url`, as [`answer_at`] has it, asked for once.
+///
+/// # Errors
+///
+/// When it can't be reached, is longer, or isn't UTF-8.
+async fn asked(url: &str, most: usize, name: Option<&str>, ipv4: bool) -> Result<Answer, Error> {
+    let mut request = kept_client(ipv4)?.get(url).header(header::ACCEPT_ENCODING, PACKED);
+    if let Some(name) = name {
+        request = request.header(header::IF_NONE_MATCH, name);
+    }
+    let answer = request.send().await?;
+    if name.is_some() && answer.status() == StatusCode::NOT_MODIFIED {
+        return Ok(Answer::Same);
+    }
+    let mut answer = answer.error_for_status()?;
+    let name = answer.headers().get(header::ETAG);
+    let name = name.and_then(|name| name.to_str().ok()).map(str::to_owned);
+    let mut body = Body::of(&answer, most);
     while let Some(part) = answer.chunk().await? {
-        if bytes.len() + part.len() > most {
-            return Err(Error::TooBig);
-        }
-        bytes.extend_from_slice(&part);
+        body.add(&part).map_err(|error| no_text(&error))?;
     }
     // A theme's file is UTF-8, and what isn't is no JSON.
-    String::from_utf8(bytes).map_err(|_| ThemeFileError::NotJson.into())
+    let text = String::from_utf8(body.end().map_err(|error| no_text(&error))?).map_err(|_| ThemeFileError::NotJson)?;
+    Ok(Answer::New { text, name })
+}
+
+/// Why a body was no text: it is longer than it may be, or isn't packed as the server said.
+fn no_text(error: &io::Error) -> Error {
+    if error.kind() == io::ErrorKind::FileTooLarge {
+        Error::TooBig
+    } else {
+        ThemeFileError::NotJson.into()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use flate2::Compression;
+    use flate2::write::GzEncoder;
     use std::io::Write as _;
     use std::net::TcpListener;
+    use std::sync::mpsc;
 
-    /// The address of a server that answers one request with `answer`.
-    fn served(answer: Vec<u8>) -> String {
+    /// The address of a server that answers one request with `answer`, and what hears the request.
+    fn served(answer: Vec<u8>) -> (String, mpsc::Receiver<String>) {
+        let (folder, hears) = serving(vec![answer]);
+        (format!("{folder}/index.json"), hears)
+    }
+
+    /// The folder of a server that answers one request after another with `answers`, each over a connection of its
+    /// own, and what hears the requests.
+    fn serving(answers: Vec<Vec<u8>>) -> (String, mpsc::Receiver<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/index.json", listener.local_addr().unwrap());
+        let folder = format!("http://{}", listener.local_addr().unwrap());
+        let (tells, hears) = mpsc::channel();
         std::thread::spawn(move || {
-            if let Ok((mut stream, _)) = listener.accept() {
+            for answer in answers {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
                 let mut request = Vec::new();
                 let mut buf = [0_u8; 1024];
                 while !request.windows(4).any(|w| w == b"\r\n\r\n") {
@@ -235,11 +547,12 @@ mod tests {
                         Ok(n) => request.extend_from_slice(&buf[..n]),
                     }
                 }
+                let _ = tells.send(String::from_utf8_lossy(&request).to_lowercase());
                 // A client that has seen enough hangs up.
                 let _ = stream.write_all(&answer);
             }
         });
-        url
+        (folder, hears)
     }
 
     /// What comes of that answer, where no more than a few kilobytes are expected.
@@ -248,8 +561,105 @@ mod tests {
     ///
     /// As [`asked`] does.
     fn answered(answer: Vec<u8>) -> Result<String, Error> {
-        let url = served(answer);
-        async_runtime::block_on(async move { asked(&url, MOST_OF_A_THEME, false).await })
+        let (url, _) = served(answer);
+        match async_runtime::block_on(async move { asked(&url, MOST_OF_A_THEME, None, false).await })? {
+            Answer::New { text, .. } => Ok(text),
+            Answer::Same => panic!("it wasn't asked for by a name"),
+        }
+    }
+
+    /// `text` as a server packs it.
+    fn packed(text: &[u8]) -> Vec<u8> {
+        let mut packs = GzEncoder::new(Vec::new(), Compression::default());
+        packs.write_all(text).unwrap();
+        packs.finish().unwrap()
+    }
+
+    /// An answer with this body, which the server says is packed.
+    fn as_packed(body: &[u8]) -> Vec<u8> {
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        [head.as_bytes(), body].concat()
+    }
+
+    #[test]
+    fn a_list_that_comes_packed_is_unpacked_and_one_that_is_too_long_then_or_has_no_end_is_none() {
+        let list = r#"{"glint":"themes","version":1,"themes":[]}"#;
+        assert_eq!(answered(as_packed(&packed(list.as_bytes()))).unwrap(), list);
+
+        // A few bytes can say many.
+        let long = packed(&vec![b' '; MOST_OF_A_THEME + 1]);
+        assert!(long.len() < MOST_OF_A_THEME / 100);
+        assert!(matches!(answered(as_packed(&long)), Err(Error::TooBig)));
+
+        let whole = packed(list.as_bytes());
+        let half = &whole[..whole.len() - 6];
+        assert!(matches!(
+            answered(as_packed(half)),
+            Err(Error::List(ThemeFileError::NotJson))
+        ));
+        assert!(matches!(
+            answered(as_packed(b"not packed")),
+            Err(Error::List(ThemeFileError::NotJson))
+        ));
+    }
+
+    #[test]
+    fn a_list_is_asked_for_by_its_name_and_packed_and_the_same_one_is_not_sent() {
+        let same = b"HTTP/1.1 304 Not Modified\r\nETag: W/\"one\"\r\n\r\n".to_vec();
+        let (url, hears) = served(same);
+        let name = r#"W/"one""#;
+        let got = async_runtime::block_on(async move { asked(&url, MOST_OF_A_THEME, Some(name), false).await });
+        assert_eq!(got.unwrap(), Answer::Same);
+        let request = hears.recv().unwrap();
+        assert!(request.contains("if-none-match: w/\"one\"\r\n"), "{request}");
+        assert!(request.contains("accept-encoding: gzip\r\n"), "{request}");
+
+        // Another one is there, with its name.
+        let list = r#"{"glint":"themes","version":1,"themes":[]}"#;
+        let new = format!(
+            "HTTP/1.1 200 OK\r\nETag: \"two\"\r\nContent-Length: {}\r\n\r\n{list}",
+            list.len()
+        );
+        let (url, _) = served(new.into_bytes());
+        let got = async_runtime::block_on(async move { asked(&url, MOST_OF_A_THEME, Some(name), false).await });
+        let new = Answer::New {
+            text: list.to_owned(),
+            name: Some(r#""two""#.to_owned()),
+        };
+        assert_eq!(got.unwrap(), new);
+    }
+
+    #[test]
+    fn the_kept_list_is_known_by_its_name_only_as_it_came_from_there() {
+        let folder = std::env::temp_dir().join(format!("glint-themes-named-{}", std::process::id()));
+        let file = folder.join(KEPT);
+        let list =
+            r#"{"glint":"themes","version":1,"themes":[{"glint":"theme","version":1,"name":"Dusk","style":{}}]}"#;
+        let (here, name) = ("https://themes.example/index.json", r#"W/"one""#);
+        assert_eq!(taken(list, Some(&file)).expect("it reads").len(), 1);
+        assert_eq!(Known::of(&file, here), None);
+        Named::keep(&file, here, Some(name), &sum(list));
+        let known = Known {
+            list: list.to_owned(),
+            name: name.to_owned(),
+            sum: sum(list),
+        };
+        assert_eq!(Known::of(&file, here), Some(known));
+        assert_eq!(Known::of(&file, "https://other.example/index.json"), None);
+
+        // Another list in its place has no name yet.
+        keep(&file, &list.replace("Dusk", "Dawn")).expect("it is written");
+        assert_eq!(Known::of(&file, here), None);
+        keep(&file, list).expect("it is written");
+        assert!(Known::of(&file, here).is_some());
+        // A server that names nothing is asked for all of it.
+        Named::keep(&file, here, None, &sum(list));
+        assert_eq!(Known::of(&file, here), None);
+        assert!(!folder.join(NAMED).exists());
+        std::fs::remove_dir_all(&folder).expect("the folder goes again");
     }
 
     #[test]
@@ -288,7 +698,8 @@ mod tests {
         ] {
             assert!(matches!(taken(broken, Some(&file)), Err(Error::List(_))), "{broken}");
         }
-        let kept = read_kept(&file).expect("it reads");
+        let (kept, of) = read_kept(&file).expect("it reads");
+        assert_eq!(of, sum(list));
         assert_eq!(kept.themes.len(), 1);
         assert_eq!(kept.themes[0].theme.name, "Dusk");
         assert!(kept.at.is_some());
@@ -325,5 +736,130 @@ mod tests {
             offer_address("Harbor at Night!"),
             "https://github.com/shadijhade/glint-themes/new/master/themes?filename=harbor-at-night.json"
         );
+    }
+
+    /// An answer with this `body` that the server calls `name`, and hangs up after.
+    fn named(name: &str, body: &str) -> Vec<u8> {
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nETag: {name}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        [head.as_bytes(), body.as_bytes()].concat()
+    }
+
+    /// The theme kept in `file` once it says that it came with `list`: it is written behind the answer.
+    fn kept_with(file: &Path, address: &str, list: &str) -> Whole {
+        for _ in 0..1000 {
+            match Whole::of(file, address) {
+                Some(kept) if kept.head.list == list => return kept,
+                _ => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
+        panic!("nothing that came with {list} was kept in {}", file.display());
+    }
+
+    #[test]
+    fn a_theme_listed_in_part_is_kept_whole_and_asked_for_by_its_name_once_the_list_is_another() {
+        let folder = std::env::temp_dir().join(format!("glint-themes-whole-{}", std::process::id()));
+        let dusk = r#"{"glint":"theme","version":1,"name":"Dusk","style":{}}"#;
+        let dawn = dusk.replace("Dusk", "Dawn");
+        let listed = Listed {
+            file: "dusk.json".to_owned(),
+            partial: true,
+            ..Listed::default()
+        };
+        let file = Whole::file(&folder, &listed.file);
+        let (usual, hears) = serving(vec![
+            named(r#""one""#, dusk),
+            b"HTTP/1.1 304 Not Modified\r\nETag: \"one\"\r\nConnection: close\r\n\r\n".to_vec(),
+            named(r#""two""#, &dawn),
+            b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".to_vec(),
+        ]);
+        let address = format!("{usual}/whole/dusk.json");
+        let from = |usual: &str, list: &str| {
+            let (usual, listed, folder) = (usual.to_owned(), listed.clone(), folder.clone());
+            let list = Some(list.to_owned());
+            async_runtime::block_on(async move { whole_from(&usual, &listed, Some(folder), list).await })
+        };
+        let name_of = |theme: Result<ThemeFile, Error>| theme.expect("it is there").name;
+
+        assert_eq!(name_of(from(&usual, "first")), "Dusk");
+        let request = hears.recv().expect("it was asked for");
+        assert!(request.starts_with("get /whole/dusk.json "), "{request}");
+        assert!(!request.contains("if-none-match"), "{request}");
+        let kept = kept_with(&file, &address, "first");
+        assert_eq!(
+            (kept.head.name.as_deref(), kept.text.as_str()),
+            (Some(r#""one""#), dusk)
+        );
+
+        // With the list it came with, nobody is asked.
+        assert_eq!(name_of(from(&usual, "first")), "Dusk");
+        assert!(hears.try_recv().is_err());
+        // With another list the server is, which still has it: it is kept as what came with that list.
+        assert_eq!(name_of(from(&usual, "second")), "Dusk");
+        let request = hears.recv().expect("it was asked for");
+        assert!(request.contains("if-none-match: \"one\"\r\n"), "{request}");
+        assert_eq!(kept_with(&file, &address, "second").text, dusk);
+        // Then the server has another.
+        assert_eq!(name_of(from(&usual, "third")), "Dawn");
+        let kept = kept_with(&file, &address, "third");
+        assert_eq!(
+            (kept.head.name.as_deref(), kept.text.as_str()),
+            (Some(r#""two""#), dawn.as_str())
+        );
+        // A server that can't say has the one that is here do, which is still what came with the list before.
+        assert_eq!(name_of(from(&usual, "fourth")), "Dawn");
+        assert_eq!(Whole::of(&file, &address).expect("it is kept").head.list, "third");
+
+        // What is kept from one address isn't what another has.
+        let gone = b"HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".to_vec();
+        let (elsewhere, hears) = serving(vec![gone]);
+        assert!(matches!(from(&elsewhere, "third"), Err(Error::Request(_))));
+        assert!(!hears.recv().expect("it was asked for").contains("if-none-match"));
+        std::fs::remove_dir_all(&folder).expect("the folder goes again");
+    }
+
+    #[test]
+    fn a_theme_kept_whole_goes_for_nothing_once_it_is_old_does_not_read_or_is_not_listed_in_part() {
+        let folder = std::env::temp_dir().join(format!("glint-themes-whole-old-{}", std::process::id()));
+        let dusk = r#"{"glint":"theme","version":1,"name":"Dusk","style":{}}"#;
+        let file = Whole::file(&folder, "dusk.json");
+        let head = Head {
+            from: "https://themes.example/whole/dusk.json".to_owned(),
+            name: None,
+            list: "first".to_owned(),
+        };
+        Whole::keep(&file, &head, dusk);
+        let kept = Whole::of(&file, &head.from).expect("it is kept");
+        assert_eq!((&kept.head, kept.theme.name.as_str()), (&head, "Dusk"));
+        assert!(kept.is_current(Some("first")));
+        assert!(!kept.is_current(Some("second")) && !kept.is_current(None));
+        let old = Whole {
+            at: SystemTime::now().checked_sub(WHOLE_FOR),
+            ..kept
+        };
+        assert!(!old.is_current(Some("first")));
+        assert_eq!(Whole::of(&file, "https://other.example/whole/dusk.json"), None);
+        keep(&file, "{ half a theme").expect("it is written");
+        assert_eq!(Whole::of(&file, &head.from), None);
+
+        // A list that came lets go of the themes it has whole now, or not at all.
+        let (whole, gone) = (Whole::file(&folder, "whole.json"), Whole::file(&folder, "gone.json"));
+        let written = folder.join(".theme-dusk.json.1.0.glint-tmp");
+        for file in [&whole, &gone, &written] {
+            keep(file, dusk).expect("it is written");
+        }
+        let listed = |file: &str, partial| Listed {
+            file: file.to_owned(),
+            partial,
+            ..Listed::default()
+        };
+        Whole::keep_only(&folder, &[listed("dusk.json", true), listed("whole.json", false)]);
+        assert_eq!(
+            [&file, &whole, &gone, &written].map(|file| file.exists()),
+            [true, false, false, true]
+        );
+        std::fs::remove_dir_all(&folder).expect("the folder goes again");
     }
 }

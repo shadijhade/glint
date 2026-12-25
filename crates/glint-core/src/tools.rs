@@ -13,9 +13,8 @@ mod unpack;
 mod winget;
 
 pub use command_line::cli;
-pub(crate) use download::client;
 pub use download::install_tls_provider;
-pub(crate) use download::{client_builder, until_stopped};
+pub(crate) use download::{Body, PACKED, client_builder, kept_client, until_stopped};
 pub use installs::{Installs, Progress, Stage, tool_cancel_install, tool_install, tool_remove};
 pub use replace::sweep;
 pub(crate) use replace::sweep_in;
