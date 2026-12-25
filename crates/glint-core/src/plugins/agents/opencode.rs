@@ -1,11 +1,11 @@
 //! opencode, version 1: what it is started with (opencode.ai/docs/config and /docs/permissions), and what it writes then.
 //! Version 2 is another program, with another command line and other settings.
 
-use super::table::{Agent, News, Order, SERVER, Start, find, place, text_at};
+use super::table::{Agent, Aside, News, Order, SERVER, Start, find, place, text_at};
 use glint_model::paths::into_text;
 use glint_model::plugins::Version;
 use glint_model::plugins::agents::Known;
-use serde_json::{Map, Value as Json, json};
+use serde_json::{Deserializer, Map, Value as Json, json};
 use std::path::{Path, PathBuf};
 
 pub(super) const AGENT: Agent = Agent {
@@ -19,6 +19,7 @@ pub(super) const AGENT: Agent = Agent {
     signed_out: &["opencode auth login", "API key is missing"],
     starts,
     hears,
+    asides,
 };
 
 /// What the names of the page's tools begin with there.
@@ -93,6 +94,10 @@ fn starts(order: &Order) -> Start {
             // It is not the time for a new version, nor for other programs.
             ("OPENCODE_DISABLE_AUTOUPDATE", "1"),
             ("OPENCODE_DISABLE_LSP_DOWNLOAD", "1"),
+            // It says nowhere else that its model doesn't answer, and waits for that as long as it is told to. Before 1.17
+            // it knows neither of these.
+            ("OPENCODE_PRINT_LOGS", "1"),
+            ("OPENCODE_LOG_LEVEL", "ERROR"),
         ]),
         // More settings, rights that would count more than these, and a folder that it would work in.
         without: vec![
@@ -246,6 +251,51 @@ fn fails(error: &Json) -> News {
     News::Fails(text_at(about, "message").unwrap_or(name))
 }
 
+fn asides(line: &str) -> Aside {
+    if !line.starts_with("timestamp=") {
+        return Aside::Words;
+    }
+    let is = |name: &str, value: &str| noted(line, name).is_some_and(|noted| noted == value);
+    // It asks a small model for things that nobody here waits for.
+    if !is("message", "stream error") || is("small", "true") {
+        return Aside::Log;
+    }
+    let why = ["error.error", "error.error.message"]
+        .iter()
+        .find_map(|name| noted(line, name));
+    let why = why.unwrap_or_default();
+    // What kind of error it is comes first, as one word.
+    let why = match why.split_once(": ") {
+        Some((kind, rest)) if !kind.contains(' ') => rest.to_owned(),
+        _ => why,
+    };
+    // One that is reached is there for hours, and for a free model until the next day.
+    if why.to_lowercase().contains("usage limit") {
+        Aside::Waits(why)
+    } else {
+        Aside::TriesAgain(why)
+    }
+}
+
+/// What a `line` of its log has as `name`. There are pairs of a name and a value in it, and one with a blank or a quotation
+/// mark in it is there as a JSON text.
+fn noted(mut line: &str, name: &str) -> Option<String> {
+    loop {
+        let (one, rest) = line.split_once('=')?;
+        let mut texts = Deserializer::from_str(rest).into_iter::<String>();
+        let (value, after) = if let Some(Ok(text)) = texts.next() {
+            (text, rest.get(texts.byte_offset()..)?)
+        } else {
+            let (word, after) = rest.split_once(' ').unwrap_or((rest, ""));
+            (word.to_owned(), after)
+        };
+        if one.trim_start() == name {
+            return Some(value);
+        }
+        line = after;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::table::tests::{file, in_env, order, places};
@@ -263,6 +313,7 @@ mod tests {
             ("XDG_CONFIG_HOME", r"C:\Glint\work"),
             ("OPENCODE_TEST_HOME", r"C:\Glint\own"),
             ("OPENCODE_DISABLE_PROJECT_CONFIG", "1"),
+            ("OPENCODE_PRINT_LOGS", "1"),
         ] {
             assert_eq!(in_env(&start, name), is);
         }
@@ -438,5 +489,49 @@ mod tests {
             fails(json!({"name": "UnknownError"})),
             [News::Fails("UnknownError".into())]
         );
+    }
+
+    /// The lines are those of 1.19.6.
+    #[test]
+    fn its_log_says_why_it_waits() {
+        let stream = |error: &str| {
+            asides(&format!(
+                "timestamp=2026-12-25T04:05:27.930Z level=ERROR run=a6f6e6af message=\"stream error\" providerID=opencode \
+                 modelID=big-pickle session.id=ses_7 small=false agent=glint mode=primary {error}"
+            ))
+        };
+        let limit = "Free usage limit reached. Free models work in OpenCode (https://opencode.ai)";
+        assert_eq!(
+            stream(&format!("error.error=\"AI_APICallError: {limit}\"")),
+            Aside::Waits(limit.into())
+        );
+        for (error, why) in [
+            (r#"error.error="AI_APICallError: Overloaded""#, "Overloaded"),
+            (
+                r#"error.error="AI_APICallError: You have a limit: 5 \"a day\" small=true" more=1"#,
+                r#"You have a limit: 5 "a day" small=true"#,
+            ),
+            (
+                r#"error.error="Cannot connect: \"C:\\one\"""#,
+                r#"Cannot connect: "C:\one""#,
+            ),
+            ("error.error=Busy", "Busy"),
+            (r#"error.error.code=502 error.error.message="It is gone""#, "It is gone"),
+            ("error.code=502", ""),
+            ("", ""),
+        ] {
+            assert_eq!(stream(error), Aside::TriesAgain(why.into()), "{error}");
+        }
+        for line in [
+            "timestamp=2026-12-25T04:18:33.615Z level=ERROR run=98ab5651 message=process error=\"stream error\"",
+            "timestamp=2026-12-25T04:18:33.615Z level=ERROR message=\"stream error\" small=true error.error=Busy",
+            "timestamp=",
+            "timestamp=\"",
+        ] {
+            assert_eq!(asides(line), Aside::Log, "{line}");
+        }
+        for line in ["Error: Session not found", "", "a timestamp=1 message=\"stream error\""] {
+            assert_eq!(asides(line), Aside::Words, "{line}");
+        }
     }
 }

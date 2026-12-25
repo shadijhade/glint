@@ -36,6 +36,8 @@ pub(in super::super) struct Agent {
     pub(super) starts: fn(&Order) -> Start,
     /// What a line of its output says.
     pub(super) hears: fn(&Json) -> Vec<News>,
+    /// What a line is of those that it writes where others write of errors.
+    pub(super) asides: fn(&str) -> Aside,
 }
 
 /// What an agent is to do, and what there is for it. It can't be printed: there can be a key in the person's settings.
@@ -99,6 +101,19 @@ pub(super) enum News {
     SignIn,
     /// It has done what it could, and says this last.
     Ends(String),
+}
+
+/// What a line is that an agent writes where others write of errors.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Aside {
+    /// It is for a person at a terminal. The last one of these says why it has ended, where nothing else does.
+    Words,
+    /// It is of its log, and has nothing for anybody here.
+    Log,
+    /// Its model didn't answer, for this reason, and it tries that again by itself.
+    TriesAgain(String),
+    /// The same, but it waits for hours before that.
+    Waits(String),
 }
 
 impl Order<'_> {

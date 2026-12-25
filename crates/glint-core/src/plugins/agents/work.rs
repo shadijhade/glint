@@ -3,7 +3,7 @@
 
 use super::claude::NOTED;
 use super::lines::{Line, Lines};
-use super::table::{Agent, News, Order, Start};
+use super::table::{Agent, Aside, News, Order, Start};
 use crate::fsx::{file_error, patiently, tidy};
 use crate::host::async_runtime::{Receiver, Sender, Wanted, spawn_blocking};
 use crate::plugins::programs::{About, Program};
@@ -29,6 +29,10 @@ use tokio::time::{Instant, timeout, timeout_at};
 
 /// How long one may say nothing at all. A tool of the page can take a good part of that.
 const SILENCE: Duration = Duration::from_mins(15);
+
+/// How long there may be nothing new of one whose model didn't answer. It tries that again after some seconds, or after
+/// hours where the model's provider says so, and nobody would wait for that.
+const TO_GO_ON: Duration = Duration::from_mins(3);
 
 /// How long one that has said how it ended may go on, to put away its things.
 const TO_LEAVE: Duration = Duration::from_secs(5);
@@ -419,18 +423,15 @@ async fn version(program: PathBuf, folder: PathBuf) -> String {
 ///
 /// Why it came to nothing, for the person.
 async fn follows(mut follow: Follow, program: &Program, tells: &Sender<Step>) -> Result<End, Failure> {
-    let mut errors = Vec::new();
     // When it has to have ended, once it said that it does.
     let mut leaves = None;
     let code = loop {
-        let until = leaves.unwrap_or_else(|| Instant::now() + SILENCE);
-        let Ok((out, wrong, code)) = timeout_at(until, program.hears()).await else {
+        let until = leaves.unwrap_or_else(|| follow.until());
+        let Ok((out, errors, code)) = timeout_at(until, program.hears()).await else {
             break None;
         };
-        errors.extend(wrong);
-        let before = errors.len().saturating_sub(LAST_WORDS);
-        errors.drain(..before);
         let mut steps = follow.hear(&out);
+        follow.hear_errors(&errors);
         if code.is_some() {
             steps.extend(follow.hear_last());
         }
@@ -438,14 +439,14 @@ async fn follows(mut follow: Follow, program: &Program, tells: &Sender<Step>) ->
             // Whoever doesn't listen any more ends this too.
             let _ = tells.send(step).await;
         }
-        if code.is_some() || follow.has_strayed() {
+        if code.is_some() || follow.is_to_end() {
             break code;
         }
         if follow.end.is_some() {
             leaves = leaves.or_else(|| Some(Instant::now() + TO_LEAVE));
         }
     };
-    follow.ended(code, &String::from_utf8_lossy(&errors))
+    follow.ended(code)
 }
 
 /// What is known of an agent from what it has written.
@@ -455,6 +456,12 @@ struct Follow {
     /// What the page has for it.
     offer: Arc<Offer>,
     lines: Lines,
+    /// What it writes of errors.
+    errors: Lines,
+    /// The end of what a person at a terminal would read of those.
+    words: Vec<u8>,
+    /// Since when its model doesn't answer, and why that was the last time. There is nothing else new of it since.
+    waits: Option<(Instant, String)>,
     /// The id of its conversation.
     id: String,
     /// What it is saying, where that comes piece by piece.
@@ -476,6 +483,8 @@ enum Ending {
     SignedOut,
     /// It can do something that it shouldn't be able to.
     Strays(String),
+    /// It would wait for hours, for this reason.
+    Waits(String),
     /// Something is wrong.
     Fails(String),
 }
@@ -486,6 +495,9 @@ impl Follow {
             agent,
             offer: offer.clone(),
             lines: Lines::default(),
+            errors: Lines::default(),
+            words: Vec::new(),
+            waits: None,
             id: String::new(),
             piece: String::new(),
             last: String::new(),
@@ -496,8 +508,16 @@ impl Follow {
     }
 
     /// Whether it is to end at once.
-    const fn has_strayed(&self) -> bool {
-        matches!(self.end, Some(Ending::Strays(_)))
+    const fn is_to_end(&self) -> bool {
+        matches!(self.end, Some(Ending::Strays(_) | Ending::Waits(_)))
+    }
+
+    /// By when there has to be something new of it.
+    fn until(&self) -> Instant {
+        match self.waits {
+            Some((since, _)) => since + TO_GO_ON,
+            None => Instant::now() + SILENCE,
+        }
     }
 
     /// What is new with the next bytes that it has `written`.
@@ -507,6 +527,13 @@ impl Follow {
             self.hear_line(&line, &mut steps);
         }
         steps
+    }
+
+    /// Takes in the next bytes that it has `written` of errors.
+    fn hear_errors(&mut self, written: &[u8]) {
+        for line in self.errors.ended_by(written) {
+            self.hear_error(&line);
+        }
     }
 
     /// What is new with the last of them, when there are no more.
@@ -527,11 +554,34 @@ impl Follow {
         let Ok(read) = serde_json::from_slice::<Json>(line) else {
             return;
         };
+        self.waits = None;
         for news in (self.agent.hears)(&read) {
             // What comes after the end is none of it any more.
             if self.end.is_none() {
                 self.take(news, line.len(), steps);
             }
+        }
+    }
+
+    fn hear_error(&mut self, line: &Line) {
+        let Line::Whole(line) = line else {
+            return;
+        };
+        match (self.agent.asides)(&String::from_utf8_lossy(line)) {
+            Aside::Words => {
+                self.words.extend_from_slice(line);
+                self.words.push(b'\n');
+                let before = self.words.len().saturating_sub(LAST_WORDS);
+                self.words.drain(..before);
+            }
+            Aside::Log => {}
+            // One that has ended waits for nothing.
+            _ if self.end.is_some() => {}
+            Aside::TriesAgain(why) => {
+                let since = self.waits.take().map_or_else(Instant::now, |(since, _)| since);
+                self.waits = Some((since, why));
+            }
+            Aside::Waits(why) => self.end = Some(Ending::Waits(why)),
         }
     }
 
@@ -592,19 +642,22 @@ impl Follow {
         }
     }
 
-    /// How it ended, with this `code`, or without one when Glint ended it, and with these last words about `errors`.
+    /// How it ended, with this `code`, or without one when Glint ended it.
     ///
     /// # Errors
     ///
     /// When it did nothing, with why, for the person.
-    fn ended(self, code: Option<i32>, errors: &str) -> Result<End, Failure> {
+    fn ended(mut self, code: Option<i32>) -> Result<End, Failure> {
+        if let Some(line) = std::mem::take(&mut self.errors).last() {
+            self.hear_error(&line);
+        }
         let name = self.agent.known.name;
         let has_done = !self.last.is_empty() || self.has_acted;
         let done = Ok(End {
             id: self.id,
             text: self.last,
         });
-        let errors = without_colors(errors);
+        let errors = without_colors(&String::from_utf8_lossy(&self.words));
         let why = match self.end {
             Some(Ending::Done) => return done,
             None if code == Some(0) && has_done => return done,
@@ -614,11 +667,14 @@ impl Follow {
                 let text = english!("Glint stopped {name}, as it wanted to do more than work on the page: {tool}");
                 return Err(Failure::Said(said(text, &[("name", name), ("tool", &tool)])));
             }
-            Some(Ending::Fails(why)) => why,
-            None => {
-                let mut lines = errors.lines().rev().map(str::trim);
-                lines.find(|line| !line.is_empty()).unwrap_or_default().to_owned()
-            }
+            Some(Ending::Waits(why) | Ending::Fails(why)) => why,
+            None => self.waits.map_or_else(
+                || {
+                    let mut lines = errors.lines().rev().map(str::trim);
+                    lines.find(|line| !line.is_empty()).unwrap_or_default().to_owned()
+                },
+                |(_, why)| why,
+            ),
         };
         let has = |part: &&str| why.contains(*part) || errors.contains(*part);
         if self.agent.signed_out.iter().any(has) {

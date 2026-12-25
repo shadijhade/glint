@@ -105,7 +105,7 @@ fn what_an_agent_writes_is_heard_in_its_order() {
     assert_eq!(said, [says("Let me see."), does, says("Wärmer")]);
     assert!(follow.hear(b"{\"more\": \"Do\"}\n{\"more\": \"ne\"}").is_empty());
     assert_eq!(heard(follow.hear_last()), [says("Done")]);
-    assert_eq!(follow.ended(Some(0), ""), Ok(end("7-b", "Done")));
+    assert_eq!(follow.ended(Some(0)), Ok(end("7-b", "Done")));
 }
 
 #[test]
@@ -113,7 +113,8 @@ fn how_an_agent_ended_is_told_so_that_a_person_understands_it() {
     let ended = |lines: &str, code: Option<i32>, errors: &str| {
         let mut follow = Follow::new(&AGENTS[0], &offer());
         follow.hear(lines.as_bytes());
-        follow.ended(code, errors).map(|end| end.text)
+        follow.hear_errors(errors.as_bytes());
+        follow.ended(code).map(|end| end.text)
     };
     let said = |text: &str| Err(Failure::Said(text.into()));
     let signed_out = said("Stand-in isn't signed in. Open it once in a terminal and sign in.");
@@ -155,6 +156,21 @@ fn how_an_agent_ended_is_told_so_that_a_person_understands_it() {
             "first\n\u{1b}[1;31mlast\u{1b}[0m\n\n",
             said("Stand-in can't go on: last"),
         ),
+        // Its log is for nobody, but for what it says of the model.
+        (
+            "",
+            Some(1),
+            "first\nlog of nothing\nlast\nlog of more",
+            said("Stand-in can't go on: last"),
+        ),
+        (
+            "{\"says\": \"Well\"}\n",
+            None,
+            "log again Busy\nlog again Too busy\nwait\n",
+            said("Stand-in can't go on: Too busy"),
+        ),
+        ("", None, "log waits A limit", said("Stand-in can't go on: A limit")),
+        ("{\"ends\": \"Done\"}\n", None, "log waits A limit\n", Ok("Done".into())),
         ("{\"strays\": \"Bash\"}\n", Some(0), "", strays.clone()),
         // Its own program tells it that it has no such tool. One that works all the same is more than it should have.
         (
@@ -174,6 +190,26 @@ fn how_an_agent_ended_is_told_so_that_a_person_understands_it() {
     ] {
         assert_eq!(ended(lines, code, errors), how, "{lines} {errors}");
     }
+}
+
+/// It tries that again by itself, and only its log says so.
+#[test]
+fn an_agent_whose_model_does_not_answer_has_less_time() {
+    let mut follow = Follow::new(&AGENTS[0], &offer());
+    let has_all = |follow: &Follow| follow.until() > Instant::now() + TO_GO_ON;
+    assert!(has_all(&follow));
+    follow.hear_errors(b"a warning\nlog of nothing\n");
+    assert!(has_all(&follow));
+    follow.hear_errors(b"log again Busy\n");
+    let until = follow.until();
+    assert!(!has_all(&follow));
+    // It counts from the first time.
+    follow.hear_errors(b"log again Too busy\nlog of nothing\n");
+    assert_eq!(follow.until(), until);
+    follow.hear(b"{\"new\": \"thing\"}\n");
+    assert!(has_all(&follow), "it has answered");
+    let failed = Failure::Said("Stand-in can't go on: a warning".into());
+    assert_eq!(follow.ended(None), Err(failed));
 }
 
 /// Where it works, what it knows, and what it goes on with.
@@ -289,7 +325,7 @@ fn an_agent_that_is_not_there_or_fails_says_so() {
     assert_eq!(fails, (vec![says("Well")], said("Stand-in can't go on: Out of money")));
 }
 
-/// It says that it is done, or shows what it could do, and goes on all the same.
+/// It says that it is done, shows what it could do, or waits for hours, and goes on all the same.
 #[test]
 fn an_agent_that_does_not_end_is_ended() {
     let scratch = Scratch::new("agent-stays");
@@ -298,6 +334,8 @@ fn an_agent_that_does_not_end_is_ended() {
     assert_eq!((said, how), (vec![says("Well")], Ok(end("first", "Done"))));
     let (said, how) = all(asked(&scratch, "strays Bash\nhangs"));
     assert!(said.is_empty() && matches!(how, Err(Failure::Said(why)) if why.contains("Bash")));
+    let (_, how) = all(asked(&scratch, "says Well\nerrs log waits A limit\nhangs"));
+    assert_eq!(how, Err(Failure::Said("Stand-in can't go on: A limit".into())));
     assert!(began.elapsed() < SILENCE, "nobody waited for it");
 }
 

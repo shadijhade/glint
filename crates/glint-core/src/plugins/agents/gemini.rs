@@ -1,7 +1,7 @@
 //! Gemini CLI: what it is started with (its docs/reference/configuration.md and docs/reference/policy-engine.md), and what
 //! it writes then.
 
-use super::table::{Agent, News, Order, Start, find, text_at};
+use super::table::{Agent, Aside, News, Order, Start, find, text_at};
 use glint_model::paths::into_text;
 use glint_model::plugins::agents::Known;
 use serde_json::{Value as Json, json};
@@ -21,6 +21,7 @@ pub(super) const AGENT: Agent = Agent {
     signed_out: &["set an Auth method", "interactive terminal to authenticate"],
     starts,
     hears,
+    asides: |_| Aside::Words,
 };
 
 /// What its MCP server is called there. Who has connected an agent to Glint by hand may have called that `glint`, and

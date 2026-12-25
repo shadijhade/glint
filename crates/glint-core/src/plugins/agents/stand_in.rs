@@ -4,7 +4,7 @@
 use super::kept::Kept;
 use super::mcp::Server;
 use super::pipe;
-use super::table::{Agent, News, Order, Start};
+use super::table::{Agent, Aside, News, Order, Start};
 use super::worker::serve;
 use crate::named_thread;
 use glint_model::paths::into_text;
@@ -37,6 +37,7 @@ pub(in super::super) static AGENTS: [Agent; 2] = [
         signed_out: &["no key"],
         starts,
         hears,
+        asides,
     },
     Agent {
         known: Known {
@@ -49,6 +50,7 @@ pub(in super::super) static AGENTS: [Agent; 2] = [
         signed_out: &[],
         starts,
         hears,
+        asides,
     },
 ];
 
@@ -85,6 +87,18 @@ fn hears(line: &Json) -> Vec<News> {
         "ends" => News::Ends(text),
         _ => return Vec::new(),
     }]
+}
+
+/// Its log has lines that begin so, and a word for each that says something.
+fn asides(line: &str) -> Aside {
+    let Some(line) = line.strip_prefix("log ") else {
+        return Aside::Words;
+    };
+    match line.split_once(' ') {
+        Some(("again", why)) => Aside::TriesAgain(why.to_owned()),
+        Some(("waits", why)) => Aside::Waits(why.to_owned()),
+        _ => Aside::Log,
+    }
 }
 
 /// The agent's process: not a test of its own, so it does nothing when run as one.

@@ -1,7 +1,7 @@
 //! Claude Code: what it is started with (code.claude.com/docs/en/cli-reference), and what it writes then
 //! (code.claude.com/docs/en/headless).
 
-use super::table::{Agent, News, Order, SERVER, Start, find, place, text_at};
+use super::table::{Agent, Aside, News, Order, SERVER, Start, find, place, text_at};
 use glint_model::cut::after_prefix;
 use glint_model::paths::into_text;
 use glint_model::plugins::agents::Known;
@@ -22,6 +22,7 @@ pub(super) const AGENT: Agent = Agent {
     signed_out: &["/login", "claude auth login", "Failed to authenticate: "],
     starts,
     hears,
+    asides: |_| Aside::Words,
 };
 
 /// What the names of the page's tools begin with there.
