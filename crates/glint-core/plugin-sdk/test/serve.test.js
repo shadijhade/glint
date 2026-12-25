@@ -330,6 +330,55 @@ test("ticks go with the tiles that somebody moves", async () => {
     await assert.rejects(page.open(0), /There is nothing to open/);
 });
 
+test("somebody does with a row or a tile what the plugin has in its menu", async () => {
+    let rows = [{ name: "a", isOld: true }, { name: "b" }, { name: "c" }];
+    const heard = [];
+    const page = await pageOf(({ items: [item], show }) => {
+        show(() => [
+            ui.input("Name", ""),
+            ui.table([{ title: "Name", value: "name" }], rows, {
+                pick: "many",
+                item: ({ name }) => name === "b" && item,
+                menu: [
+                    { label: "Renew", when: ({ isOld }) => isOld, press: ({ name }) => heard.push(name) },
+                    { label: "Forget", press: (row) => void (rows = rows.filter((other) => other !== row)) },
+                    {
+                        label: "Name",
+                        press: ({ name }, { fields, picked }) => heard.push([name, fields.Name, picked.length]),
+                    },
+                ],
+            }),
+            ui.tiles([item], { picture: (item) => item, title: () => "It" }),
+        ]);
+    });
+    assert.deepEqual(
+        [page.menu(0), page.menu(1)],
+        [
+            ["Renew", "Forget", "Name"],
+            ["Forget", "Name"],
+        ],
+    );
+    assert.deepEqual(page.list("table").items, [undefined, FILE, undefined]);
+    assert.deepEqual([page.list("tiles").items, page.list("tiles").menu(0)], [[FILE], []]);
+    await page.choose("Renew", 0);
+    await page.choose("Forget", 0);
+    assert.deepEqual(
+        [page.rows, page.list("table").items],
+        [
+            [["b"], ["c"]],
+            [FILE, undefined],
+        ],
+    );
+    await page.fill("Name", "new");
+    await page.tick(0);
+    await page.choose("Name", 1);
+    assert.deepEqual(heard, ["a", ["c", "new", 1]]);
+    await assert.rejects(page.choose("Renew", 0), /No entry for number 0 in "table" says "Renew": Forget, Name/);
+    await assert.rejects(page.choose("Forget", 2), /There is no number 2 in "table": it has 2/);
+    const bare = await pageOf(() => ui.table(["A"], [["a"]]));
+    assert.throws(() => bare.menu(0), /There is nothing with a menu on the page/);
+});
+
 test("a change is told once, and before the button that is pressed after it", async () => {
     const heard = [];
     let name = "old";

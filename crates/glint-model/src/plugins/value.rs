@@ -1,6 +1,7 @@
 //! The values in what a plugin shows. A plugin gives a size, a date or a number as it is, and Glint writes it in the
 //! interface's language and as Windows' region has it. So a column of them is sorted by what they are too.
 
+use super::page::Place;
 use crate::collate::compare_base_numeric;
 use crate::columns::clock_time;
 use crate::english;
@@ -104,6 +105,8 @@ pub enum Value {
         name: String,
         /// Whether it is a folder.
         is_folder: bool,
+        /// Where it is, if the plugin says so.
+        path: Option<String>,
     },
 }
 
@@ -122,7 +125,7 @@ impl Hash for Value {
             Self::Date(date) => date.hash(state),
             Self::YesNo(yes) => yes.hash(state),
             Self::Chip(text, tone) => (text, tone).hash(state),
-            Self::File { name, is_folder } => (name, is_folder).hash(state),
+            Self::File { name, is_folder, path } => (name, is_folder, path).hash(state),
         }
     }
 }
@@ -173,7 +176,8 @@ impl Value {
         }
         if let Some(name) = text("file") {
             let is_folder = object.get("isFolder").and_then(Json::as_bool).unwrap_or_default();
-            return Self::File { name, is_folder };
+            let path = text("path").filter(|path| !path.is_empty());
+            return Self::File { name, is_folder, path };
         }
         let kinds = [
             ("number", Kind::Number),
@@ -225,6 +229,21 @@ impl Value {
                 (Some(a), Some(b)) => compare_base_numeric(a, b),
                 _ => self.place().cmp(&other.place()),
             },
+        }
+    }
+
+    /// The file or the folder that it is, where the plugin says where that is.
+    pub(super) fn item(&self) -> Option<Place> {
+        match self {
+            Self::File {
+                is_folder,
+                path: Some(path),
+                ..
+            } => Some(Place {
+                path: path.clone(),
+                is_folder: *is_folder,
+            }),
+            _ => None,
         }
     }
 
@@ -379,13 +398,14 @@ mod tests {
         ] {
             assert_eq!(read(no_tone), Value::Chip("left".into(), None));
         }
-        assert_eq!(
-            read(json!({"file": "Cats", "isFolder": true})),
-            Value::File {
-                name: "Cats".into(),
-                is_folder: true
-            }
-        );
+        let folder = |path: Option<&str>| Value::File {
+            name: "Cats".into(),
+            is_folder: true,
+            path: path.map(str::to_owned),
+        };
+        assert_eq!(read(json!({"file": "Cats", "isFolder": true})), folder(None));
+        let there = json!({"file": "Cats", "isFolder": true, "path": "C:\\Cats"});
+        assert_eq!(read(there), folder(Some("C:\\Cats")));
         assert_eq!(read(json!({"size": {"size": 5}})), Value::Nothing);
         assert_eq!(read(json!([5])), Value::Nothing);
     }
@@ -414,6 +434,7 @@ mod tests {
             Value::File {
                 name: "file 11".into(),
                 is_folder: false,
+                path: None,
             },
             Value::Text("File 9".into()),
             Value::Chip("file 2".into(), None),
@@ -436,7 +457,8 @@ mod tests {
                 Value::Text("file 10".into()),
                 Value::File {
                     name: "file 11".into(),
-                    is_folder: false
+                    is_folder: false,
+                    path: None
                 },
                 Value::Nothing,
             ]

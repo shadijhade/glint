@@ -184,6 +184,19 @@ export default plugin({
                     ratio: 16 / 9,
                     order: (items) => void copies.splice(0, copies.length, ...items),
                     open: (item) => ui.picture(item),
+                    item: (item) => item.beside("b.jpg"),
+                    menu: [
+                        folder && { label: "Turn", icon: "rotate-cw", press: (item) => ui.picture(item) },
+                        {
+                            label: "Forget",
+                            danger: true,
+                            when: ({ isOnline }) => !isOnline,
+                            press: (item, { picked, signal }) => void (picked.includes(item) && signal.aborted),
+                        },
+                    ],
+                }),
+                ui.table([{ title: "Name", value: ({ name, path }) => ({ file: name, path }) }], copies, {
+                    item: ({ path, isFolder, size }) => (isFolder ? { path, isFolder } : size > 0 && path),
                 }),
                 ui.bars(
                     [
@@ -416,6 +429,8 @@ const [found] = await more.search("a");
 await more.wear(more.look.saved[0] ?? more.look.theme, false);
 const looked = await more.preview("Show", "C:\\a.jpg");
 await looked.order(1, 0);
+await looked.choose(looked.menu(0)[0]!, 0);
+await looked.list("tiles").choose("Forget", looked.list("tiles").items.indexOf("C:\\a.jpg"));
 await looked.tab("Colors");
 await looked.move(0, 0.5, 0.5);
 await looked.pan(0.5);

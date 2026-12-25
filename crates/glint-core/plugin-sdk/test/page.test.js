@@ -70,6 +70,11 @@ test("a page with each block is as Glint reads it", async () => {
                 picked: [GROUPED[1]],
                 change: nothing,
                 group: ([, state]) => (state ? "Changed" : "As it was"),
+                menu: [
+                    { label: "Compare", icon: "git-compare", press: nothing, when: ([, state]) => state },
+                    { label: "Forget", danger: true, press: nothing },
+                ],
+                item: ([file]) => (file === "b.txt" ? "C:\\b.txt" : file.path),
             }),
             ui.tiles([1, 2], {
                 picture: (page) => item.picture({ page }).fit(200, 300),
@@ -77,6 +82,8 @@ test("a page with each block is as Glint reads it", async () => {
                 detail: (page) => (page === 2 ? "Turned" : ""),
                 pick: true,
                 order: nothing,
+                item: () => item,
+                menu: [{ label: "Turn", press: nothing }],
             }),
             ui.bars([
                 ["Pictures", { size: 3000 }],
@@ -266,6 +273,78 @@ test("rows can be lists or anything else, and those that are too many are counte
         ["b", 2],
     ]);
     assert.throws(() => blocks(ui.table(["Name"], [{ Name: "a" }])), /The column "Name" needs a `value`/);
+});
+
+test("a row or a tile stands for the item that is there", () => {
+    const folder = new Item({ ...item, path: "C:\\Cats", name: "Cats", isFolder: true });
+    const itemsOf = (block) => {
+        const { table, tiles } = blocks(block)[0];
+        return (table ?? tiles).items;
+    };
+    const place = { path: "C:\\cat.jpg" };
+    assert.equal(itemsOf(ui.table(["File"], [[item], ["b"]])), undefined, "it is in its cell");
+    assert.deepEqual(itemsOf(ui.table([{ title: "Name", value: "name" }], [folder, item])), [
+        { path: "C:\\Cats", isFolder: true },
+        place,
+    ]);
+    const about = { item: ({ of }) => of };
+    const name = [{ title: "Name", value: "name" }];
+    assert.deepEqual(itemsOf(ui.table(name, [{ name: "a" }, { name: "b", of: "C:\\cat.jpg" }], about)), [null, place]);
+    assert.equal(itemsOf(ui.table(name, [{ name: "a" }], about)), undefined);
+    const picture = (thing) => thing.of ?? null;
+    assert.deepEqual(itemsOf(ui.tiles([{ of: item }, {}], { picture })), [place, null], "a picture is a file too");
+    assert.deepEqual(itemsOf(ui.tiles([item], { picture: () => folder })), [place]);
+    assert.equal(itemsOf(ui.tiles([{ of: item }], { picture, item: () => null })), undefined, "the plugin says so");
+    assert.throws(
+        () => blocks(ui.table(name, [{ name: "a", of: "cat.jpg" }], about)),
+        /An item or its whole path was expected, and not "cat.jpg"/,
+    );
+});
+
+test("a name can say where its file is", () => {
+    const [{ facts }] = blocks(
+        ui.facts([
+            ["Item", item],
+            ["Name", { file: "cats\\cat.jpg", path: item.path }],
+            ["Folder", { folder: "Cats", path: "\\\\server\\Cats" }],
+            ["New", { file: "new.jpg" }],
+        ]),
+    );
+    assert.deepEqual(
+        facts.map(([, value]) => value),
+        [
+            { file: "cat.jpg", isFolder: false, path: "C:\\cat.jpg" },
+            { file: "cats\\cat.jpg", path: "C:\\cat.jpg" },
+            { file: "Cats", isFolder: true, path: "\\\\server\\Cats" },
+            { file: "new.jpg" },
+        ],
+    );
+    assert.throws(() => blocks(ui.facts({ A: { file: "a", path: "a" } })), /whole path was expected, and not "a"/);
+});
+
+test("an entry in the menu of a row is there for those that it is for", () => {
+    const called = [];
+    const rows = [{ name: "a", isOld: true }, { name: "b" }];
+    const press = ({ name }, { picked }) => called.push([name, picked]);
+    const menu = [
+        { label: "Renew", when: ({ isOld }) => isOld, press },
+        false,
+        { label: "Forget", danger: true, press },
+    ];
+    const shown = new Shown(ui.table([{ title: "Name", value: "name" }], rows, { pick: "many", menu }));
+    const [{ table }] = JSON.parse(shown.json).blocks;
+    assert.deepEqual(table.menu, [
+        { label: "Renew", press: "menu 0 table", without: [1] },
+        { label: "Forget", danger: true, press: "menu 1 table" },
+    ]);
+    shown.functions.get("menu 1 table")({ picked: [rows[0]] }, { row: 1 });
+    assert.deepEqual(called, [["b", [rows[0]]]]);
+    const many = (count) => Array.from({ length: count }, () => ({ label: "a", press }));
+    assert.throws(() => blocks(ui.table(["N"], [], { menu: many(21) })), {
+        name: "RangeError",
+        message: "21 entries of a menu: there can be 20",
+    });
+    assert.throws(() => blocks(ui.table(["N"], [], { menu: [{ label: "a" }] })), /A function was expected/);
 });
 
 test("a page that Glint wouldn't take isn't shown", () => {

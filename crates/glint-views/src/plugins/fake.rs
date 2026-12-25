@@ -10,7 +10,7 @@ use crate::{core_bridge, persistence};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
 use glint_core::plugins::{
-    self as core, AskedLook, Drawn, Error, Event, Frame, News, Question, Shows, Stopped, Usable, Wish,
+    self as core, Act, AskedLook, Drawn, Error, Event, Frame, News, Question, Shows, Stopped, Usable, Wish,
 };
 use glint_core::thumbs::Thumbnail;
 use glint_core::tools::ENGINE_SIZE;
@@ -31,6 +31,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Where every plugin's files are said to be.
 pub(crate) const FOLDER: &str = r"C:\Data\plugins\picture-tools";
+
+/// What no code has a right to, and an item that is gone.
+const NOBODYS: &str = r"C:\Windows";
+pub(crate) const GONE: &str = r"C:\Data\gone.txt";
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -95,6 +99,8 @@ pub(crate) struct Code {
     pressed: Mutex<Vec<Pressed>>,
     /// The files that were dropped on a page last.
     dropped: Mutex<Vec<PathBuf>>,
+    /// The items on its pages that the person had something done with.
+    acts: Mutex<Vec<(Act, String)>>,
     /// Whether it has done something that would be done twice if it began again.
     pub(crate) has_acted: AtomicBool,
     is_over: AtomicBool,
@@ -258,6 +264,7 @@ fn begins(events: Channel<Event>, targets: Arc<[Target]>) -> Arc<Code> {
         shown: AtomicU64::new(0),
         pressed: Mutex::default(),
         dropped: Mutex::default(),
+        acts: Mutex::default(),
         has_acted: AtomicBool::new(false),
         is_over: AtomicBool::new(false),
         targets,
@@ -439,6 +446,22 @@ impl Session for Running {
         self.press(press)
     }
 
+    fn reaches(&self, path: &str) -> bool {
+        !path.starts_with(NOBODYS)
+    }
+
+    /// A name without a dot is a folder's.
+    fn item(&self, path: String, act: Act) -> Fut<Result<(PathBuf, bool), Stopped>> {
+        lock(&self.0.acts).push((act, path.clone()));
+        let found = if path == GONE {
+            Err(Stopped::Said("It isn't there any more.".into()))
+        } else {
+            let is_folder = !path.contains('.');
+            Ok((PathBuf::from(path), is_folder))
+        };
+        Box::pin(ready(found))
+    }
+
     /// The pictures of these tests are in what the code says, and glint-core needs no file for one like that.
     fn draw(&self, picture: Picture, frame: Frame) -> Fut<Option<Drawn>> {
         let drawn = core_bridge::call(async move { Ok::<_, JoinError>(core::draw(picture, frame).await) });
@@ -505,6 +528,11 @@ impl Code {
     /// The files that were dropped on the page last.
     pub(crate) fn dropped(&self) -> Vec<PathBuf> {
         lock(&self.dropped).clone()
+    }
+
+    /// The items on its pages that the person had something done with.
+    pub(crate) fn acts(&self) -> Vec<(Act, String)> {
+        lock(&self.acts).clone()
     }
 
     /// Whether anyone waits for what was pressed last.

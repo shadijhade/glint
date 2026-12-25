@@ -18,6 +18,7 @@ use std::sync::atomic::Ordering;
 mod engine;
 mod fields;
 mod making;
+mod menu;
 mod page;
 mod question;
 mod shown;

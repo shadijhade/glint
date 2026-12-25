@@ -62,7 +62,7 @@ pub(crate) fn on_a_line(value: &Value, t: &theme::Tokens, cx: &App) -> AnyElemen
                 .child(div().min_w_0().child(one_line("chip", words)))
                 .into_any_element()
         }
-        Value::File { name, is_folder } => {
+        Value::File { name, is_folder, .. } => {
             let kind = if *is_folder { folder_kind() } else { kind_of_name(name) };
             let tone = theme::kind_tone(kind, cx);
             align_row(1.5)

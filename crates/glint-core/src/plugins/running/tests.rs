@@ -11,6 +11,7 @@ use glint_model::plugins::form::Held;
 use glint_model::plugins::wire::{GREETING, Message, Said};
 use glint_model::plugins::{Grant, Read, Write};
 use std::io::Write as _;
+use std::path::Path;
 use std::sync::mpsc;
 use std::time::Instant;
 
@@ -568,6 +569,27 @@ fn a_function_that_goes_on_is_stopped_and_leaves_its_page() {
     assert_eq!(begun.next(), Event::Done);
     assert_eq!(begun.press("echo", &[("name", "still here")]), Ok(()));
     assert!(begun.shown().contains("still here"));
+}
+
+#[test]
+fn the_person_has_an_item_of_a_page_opened_where_the_code_could() {
+    let played = Played::new("run-items", "fine");
+    let begun = played.run("shows");
+    let path = played.target().path;
+    let does = |path: &Path, act| block_on(begun.session.item(into_text(path), act));
+    let folder = Path::new(r"C:\Windows");
+    assert_eq!(
+        [&path, folder].map(|path| begun.session.reaches(&into_text(path))),
+        [true, false]
+    );
+    for act in [Act::Open, Act::Reveal] {
+        assert_eq!(does(&path, act), Ok((path.clone(), false)));
+        let refused = does(folder, act);
+        assert!(matches!(refused, Err(Stopped::Broken(_))), "{refused:?}");
+    }
+    std::fs::remove_file(&path).unwrap();
+    let gone = does(&path, Act::Reveal);
+    assert!(matches!(gone, Err(Stopped::Said(_))), "{gone:?}");
 }
 
 /// A preview comes with a look at a file, and what else has a page with a press on something.

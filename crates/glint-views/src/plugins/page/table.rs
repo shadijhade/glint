@@ -2,6 +2,7 @@
 //! places in the table as it gave it. Those that belong together stay so, under a head of their own.
 
 use super::Did;
+use crate::components::cursor::menu_under;
 use crate::components::letters::Widths;
 use crate::kit::prelude::*;
 use crate::kit::{one_line, page_scroll, spoken};
@@ -75,8 +76,8 @@ impl Rows {
             TableEvent::SelectRow(line) => rows.selects(*line, cx),
             _ => {}
         });
-        // The boxes are in the table, and what is ticked is said by this view.
-        cx.observe(&grid, |rows, _, cx| rows.ticked(cx)).detach();
+        // The boxes and the rows are in the table, and what the person does with them is said by this view.
+        cx.observe(&grid, |rows, _, cx| rows.says(cx)).detach();
         Self {
             grid,
             selected: 0,
@@ -134,15 +135,50 @@ impl Rows {
         self.picked(cx)
     }
 
-    /// Says that others are ticked than before, if that is so.
-    fn ticked(&mut self, cx: &mut Context<Self>) {
-        let is_other = self
-            .grid
-            .update(cx, |grid, _| std::mem::take(&mut grid.delegate_mut().is_ticked));
+    /// Says what the person did in the table since this was looked at last: that they ticked others, or point at a row.
+    fn says(&mut self, cx: &mut Context<Self>) {
+        let (is_other, pointed) = self.grid.update(cx, |grid, _| {
+            let grid = grid.delegate_mut();
+            (std::mem::take(&mut grid.is_ticked), grid.pointed.take())
+        });
         if is_other && let Some(function) = self.grid.read(cx).delegate().table.does.change.clone() {
             cx.emit(Did::Ticked(function));
         }
+        if let Some((number, column, at)) = pointed {
+            cx.emit(Did::PointedAt { number, column, at });
+        }
         cx.notify();
+    }
+
+    /// The menu key points at the row that is selected, with the keyboard on the table. Whether that has a menu.
+    pub(super) fn points(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        if !self.grid.focus_handle(cx).is_focused(window) {
+            return false;
+        }
+        let grid = self.grid.read(cx);
+        let line = grid.selected_row();
+        let row = line.and_then(|line| Some((line, grid.delegate().row_at(line)?)));
+        let row = row.filter(|&(_, number)| !grid.delegate().table.menu(number, None).is_empty());
+        let Some((line, number)) = row else {
+            return false;
+        };
+        let at = menu_under(place_of(grid, line));
+        cx.emit(Did::PointedAt {
+            number,
+            column: None,
+            at,
+        });
+        true
+    }
+
+    /// Has a ring around the row of this `number`, whose menu is open, or around none.
+    pub(super) fn rings(&mut self, number: Option<usize>, cx: &mut Context<Self>) {
+        self.grid.update(cx, |grid, cx| {
+            let line = number.and_then(|number| grid.delegate().line_of(number));
+            if grid.right_clicked_row() != line {
+                grid.set_right_clicked_row(line, cx);
+            }
+        });
     }
 
     /// The `line` was selected, which picks it where one can be. A head can't be selected: the next line is, the way the
@@ -275,6 +311,33 @@ fn widths_now(grid: &TableState<Grid>) -> Option<Vec<Pixels>> {
         .collect()
 }
 
+/// Where the row is that is drawn at `line` of `grid`, or the nearest place in sight.
+fn place_of(grid: &TableState<Grid>, line: usize) -> Bounds<Pixels> {
+    let rows = grid.vertical_scroll_handle.bounds();
+    let top = rows.top() + grid.vertical_scroll_handle.offset().y + ROW * nearest_f32(line);
+    let top = top.min(rows.bottom() - ROW).max(rows.top());
+    Bounds::new(point(rows.left(), top), size(rows.size.width, ROW))
+}
+
+/// The person points `at` the row that is drawn at `line` of `grid`, with the right button. Whether it has a menu.
+fn points_at(grid: &mut TableState<Grid>, line: usize, at: Point<Pixels>, cx: &mut Context<TableState<Grid>>) -> bool {
+    // The kit has a ring around the row by now. It is there again as soon as there is a menu.
+    grid.set_right_clicked_row(None, cx);
+    let columns = &grid.horizontal_scroll_handle;
+    let mut end = columns.bounds().left() + columns.offset().x;
+    let mut drawn = 0..grid.delegate().widths.len();
+    let under = drawn.find(|&column| {
+        end += grid.col_width(column).unwrap_or_default();
+        at.x < end
+    });
+    let table = grid.delegate();
+    let column = under.and_then(|column| table.column_at(column));
+    let row = table.row_at(line);
+    let row = row.filter(|&row| !table.table.menu(row, column).is_empty());
+    grid.delegate_mut().pointed = row.map(|row| (row, column, at));
+    row.is_some()
+}
+
 /// Selects the row that is drawn at `line`, or none any more. The person can have scrolled away from it, and stays where
 /// they are.
 fn select(grid: &mut TableState<Grid>, line: Option<usize>, cx: &mut Context<TableState<Grid>>) {
@@ -394,6 +457,8 @@ struct Grid {
     ticks: Ticks,
     /// Whether the person has ticked others since this was looked at last.
     is_ticked: bool,
+    /// The row and the column that they have pointed at since then, and where.
+    pointed: Option<(usize, Option<usize>, Point<Pixels>)>,
 }
 
 impl Grid {
@@ -411,6 +476,7 @@ impl Grid {
             is_wide: false,
             ticks: Ticks::new(&table.does),
             is_ticked: false,
+            pointed: None,
             table,
         }
     }
@@ -722,7 +788,7 @@ impl TableDelegate for Grid {
             .into_any_element()
     }
 
-    /// The item's menu isn't for them.
+    /// The page has one for its rows.
     fn has_context_menu(&self, _: &App) -> bool {
         false
     }
@@ -733,7 +799,15 @@ impl TableDelegate for Grid {
         let ends = line + 1 == self.lines.len() && !self.is_wide;
         let around = div()
             .id(("row", line))
-            .when(ends, |row| row.border_b_0().rounded_b(theme::size::RADIUS_LG - px(1.)));
+            .when(ends, |row| row.border_b_0().rounded_b(theme::size::RADIUS_LG - px(1.)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |grid, event: &MouseDownEvent, _, cx| {
+                    if points_at(grid, line, event.position, cx) {
+                        cx.stop_propagation();
+                    }
+                }),
+            );
         let Some(words) = self.head_at(line).map(|words| SharedString::from(words.to_owned())) else {
             return around;
         };

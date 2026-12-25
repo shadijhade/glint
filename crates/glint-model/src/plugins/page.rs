@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 pub use grid::{Grid, Landing, Way};
 pub use keys::Keys;
+pub use menu::{Entry, Menu, Offer, Place, Pointed, ToCopy};
 pub use order::{Share, follows, moved};
 pub use read::{Wrong, values};
 pub use ticks::Ticks;
@@ -26,6 +27,7 @@ pub use widths::{Need, shared};
 
 mod grid;
 mod keys;
+mod menu;
 mod order;
 mod read;
 #[cfg(test)]
@@ -236,6 +238,12 @@ pub struct Does {
     /// The function to call with the number of the one that is opened.
     #[serde(default)]
     pub open: Option<String>,
+    /// The files and folders that they stand for, by their numbers, where the plugin says so.
+    #[serde(default)]
+    pub items: Vec<Option<Place>>,
+    /// What else can be done with one of them, after a right click on it.
+    #[serde(default)]
+    pub menu: Vec<Offer>,
 }
 
 /// Pictures in rows.

@@ -1021,7 +1021,8 @@ export interface Filled {
 /**
  * A value in a table, among facts or in a column. Glint writes numbers and dates as Windows' region has them, and an
  * {@link Item} by its name and its icon. An object says what its value is: `{ size: 1536 }` is "1.5 KB", `{ duration:
- * 90 }` is "1:30", a `chip` a word that stands out, and `file` or `folder` the name of one that isn't on this PC.
+ * 90 }` is "1:30", a `chip` a word that stands out, and `file` or `folder` the name of one that has yet to be there. With
+ * its `path` it is one that is there, by another name than an `Item` has: `{ file: "src\\main.ts", path: item.path }`.
  * `code` is a line of code, or what else is read letter by letter, such as a command or a checksum: its letters are all
  * as wide, its blanks stay, and it is read from the left in all languages.
  *
@@ -1041,8 +1042,8 @@ export type Value =
     | { code: string }
     | { text: string }
     | { chip: string; tone?: Tone }
-    | { file: string }
-    | { folder: string }
+    | { file: string; path?: string }
+    | { folder: string; path?: string }
     | null
     | undefined;
 
@@ -1076,6 +1077,30 @@ export interface ListOptions<Of> {
     change?(picked: Of[], filled: Filled): unknown;
     /** What a double click does, or Enter. */
     open?(one: Of, filled: Filled): unknown;
+    /**
+     * What else can be done with one of them: what stands in the menu that a right click on it opens, or the menu key.
+     * Below that Glint has entries of its own there, for a file or a folder and to copy what is in a table.
+     */
+    menu?: readonly (MenuEntry<Of> | false | null | undefined)[];
+    /**
+     * The file or the folder that one of them stands for: an {@link Item}, or its whole path. In its menu Glint has
+     * entries that open it, show where it is and copy its path. It has them without this where there is an `Item`: in a
+     * table, or as the row, the tile or its picture.
+     */
+    item?(one: Of): string | { path: string; isFolder?: boolean } | false | null | undefined;
+}
+
+/** What can be done with a row or a tile. */
+export interface MenuEntry<Of> {
+    label: string;
+    /** What is called with the one that the person clicked. The others that are picked are in `filled.picked`. */
+    press(one: Of, filled: Filled): unknown;
+    /** The sign before its label, by the name it has at https://lucide.dev/icons. */
+    icon?: string;
+    /** Whether something can be lost by it. */
+    danger?: boolean;
+    /** Whether it is there for this one. Without this, it is there for each of them. */
+    when?(one: Of): unknown;
 }
 
 export interface TableOptions<Row> extends ListOptions<Row> {

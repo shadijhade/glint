@@ -94,6 +94,45 @@ fn a_plugin_shows_a_file_that_glint_has_no_preview_of(cx: &mut TestAppContext) {
     env.until("its code runs again", |_| lock(&plugins.codes).len() == 2);
 }
 
+/// What is on the page goes first. The menu of the file that is shown opens where the page has none.
+#[gpui_kit::test]
+fn a_row_on_the_page_has_its_own_menu_and_not_that_of_the_file(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    let code = begins(&mut env, &plugins, "rows.parquet");
+    let page = r#"[{"id": "words", "text": "Three rows"}, {"id": "files", "table": {"columns": ["Name", "Size"],
+        "rows": [[{"file": "b.txt", "path": "C:\\Data\\b.txt"}, "5"]]}}]"#;
+    code.shows(page, &mut env.visual);
+    env.settle();
+    let of_the_row = ["Open", "Open file location", "Copy path", "Copy name"];
+    let entries = |env: &mut Env| -> Vec<String> {
+        let entries = env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.find_all_by_role(Role::MenuItem)
+        });
+        let names = entries.iter().filter_map(|entry| entry.label().map(str::to_owned));
+        names.collect()
+    };
+    let cell = testing::element(&mut env.visual, "b.txt").expect("it is in the table");
+    env.right_click_on(&cell);
+    assert_eq!(entries(&mut env), of_the_row);
+    assert!(env.rows().is_empty(), "there is one menu");
+    env.press("escape");
+    env.right_click("preview-name");
+    assert_ne!(env.rows(), Vec::<String>::new());
+    env.press("escape");
+    // With the keyboard on the row, and with none on it.
+    env.visual.simulate_click(cell.bounds().center(), Modifiers::default());
+    for key in ["menu", "shift-f10"] {
+        env.press(key);
+        assert_eq!(entries(&mut env), of_the_row, "{key}");
+        env.press("escape");
+    }
+    env.focus_first();
+    env.press("shift-f10");
+    assert_ne!(env.rows(), Vec::<String>::new());
+}
+
 #[gpui_kit::test]
 fn a_view_of_a_plugin_stands_behind_those_of_glint(cx: &mut TestAppContext) {
     let _guard = testing::lock();

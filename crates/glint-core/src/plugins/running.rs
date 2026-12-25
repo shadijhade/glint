@@ -197,6 +197,15 @@ pub enum Event {
     Over(Result<(), Stopped>),
 }
 
+/// What the person has Glint do with a file or a folder that is on a page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    /// It is opened.
+    Open,
+    /// It is shown where it is.
+    Reveal,
+}
+
 /// What is new on the page of a command since it was last asked for.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct News {
@@ -577,6 +586,35 @@ impl Session {
                 Ok(Err(error)) => Err(Stopped::Said(error.to_string())),
                 Err(_) => Ok(()),
             }
+        }
+    }
+
+    /// Whether its code has a right to what is at `path`, which it says is on its page. Nothing else there is opened or
+    /// shown for the person: only the code says that it is what they see.
+    #[must_use]
+    pub fn reaches(&self, path: &str) -> bool {
+        self.process.files.reaches(path)
+    }
+
+    /// Finds the item at `path` on its page, for this to be done with it: the path that it has, and whether it is a folder.
+    ///
+    /// # Errors
+    ///
+    /// When it isn't there any more, its code has [no right](Self::reaches) to it, or to open it is to run it.
+    pub fn item(
+        &self,
+        path: String,
+        act: Act,
+    ) -> impl Future<Output = Result<(PathBuf, bool), Stopped>> + Send + 'static + use<> {
+        let process = self.process.clone();
+        async move {
+            let this = process.clone();
+            let found = spawn_blocking(move || match act {
+                Act::Open => this.files.to_open(&path),
+                Act::Reveal => this.files.to_show(&path).map(|(path, item)| (path, item.is_folder)),
+            });
+            let found = found.await.map_err(|_| Stopped::Ended)?;
+            found.map_err(|failure| process.why(failure).unwrap_or(Stopped::Ended))
         }
     }
 

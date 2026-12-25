@@ -71,10 +71,14 @@ impl PluginPage {
             What::Note(tone, words) => note(&block.id, *tone, words.clone().into(), t).into_any_element(),
             What::Facts(facts) => {
                 let each = facts.iter().enumerate();
+                let each = each.map(|(at, (name, value))| {
+                    let fact = fact(&block.id, at, name, value, t, cx);
+                    Self::with_menu(fact, &block.id, at, value, cx)
+                });
                 col()
                     .flex_none()
                     .gap(space(1.5))
-                    .children(each.map(|(at, (name, value))| fact(&block.id, at, name, value, t, cx)))
+                    .children(each.collect::<Vec<_>>())
                     .into_any_element()
             }
             What::Bars(each) => bars(&block.id, each, t, cx).into_any_element(),
@@ -495,6 +499,7 @@ impl Render for PluginPage {
             .test_support()
             .track_focus(&self.body)
             .on_key_down(cx.listener(Self::key))
+            .on_action(cx.listener(Self::menu_key))
             .when(!is_dialog, Styled::size_full)
             .gap(space(3.))
             .text_size(theme::size::SM)
@@ -531,6 +536,7 @@ impl Render for PluginPage {
             )
             .children(notes)
             .children(last_line)
+            .children(self.menu_layer())
     }
 }
 
@@ -559,15 +565,17 @@ fn note(id: &str, tone: Tone, words: SharedString, t: &theme::Tokens) -> impl In
 }
 
 /// A name and what it is, which can be copied.
-fn fact(block: &str, at: usize, name: &str, value: &Value, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> {
+fn fact(
+    block: &str,
+    at: usize,
+    name: &str,
+    value: &Value,
+    t: &theme::Tokens,
+    cx: &App,
+) -> impl InteractiveElement + ParentElement + IntoElement + use<> {
     let hovered = SharedString::from(format!("plugin-fact-{block}-{at}"));
     let words = value.words();
-    // The marks that a line from the right needs are no part of what it says.
-    let copied = if i18n::is_rtl() {
-        spoken(words.clone()).into()
-    } else {
-        words.clone()
-    };
+    let copied = to_copy(words.clone());
     let copy = CopyButton::new(
         "plugin-copy",
         t!("Copy {name}", name = name),
@@ -605,6 +613,11 @@ fn fact(block: &str, at: usize, name: &str, value: &Value, t: &theme::Tokens, cx
                     .child(copy.xsmall()),
             )
         })
+}
+
+/// `words` for the clipboard. The marks that a line from the right needs are no part of what it says.
+pub(super) fn to_copy(words: String) -> String {
+    if i18n::is_rtl() { spoken(words).into() } else { words }
 }
 
 /// What stands before a value, on a line with it.

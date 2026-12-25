@@ -4,6 +4,7 @@ use super::super::picture::{Size, Source, Step};
 use super::read::{MOST_BLOCKS, MOST_COLUMNS, MOST_TEXT};
 use super::*;
 use serde_json::json;
+use std::fmt;
 
 fn page(json: Json) -> Page {
     let said = json.to_string();
@@ -50,6 +51,11 @@ fn made_by_glint() -> Page {
     Page::read(serde_json::from_str(EACH_BLOCK).unwrap(), Arc::from([0; 17])).unwrap()
 }
 
+/// What can be ticked and opened, but for the menus.
+fn in_short(does: &Does) -> impl fmt::Debug {
+    (does.pick, &does.picked, &does.change, &does.open)
+}
+
 /// What is said of a block in a test.
 fn in_words(what: &What) -> String {
     match what {
@@ -61,7 +67,7 @@ fn in_words(what: &What) -> String {
             table.columns.iter().map(|column| column.kind).collect::<Vec<_>>(),
             table.rows.len(),
             table.total,
-            table.does,
+            in_short(&table.does),
             table.groups
         ),
         What::Tiles(tiles) if tiles.size == TileSize::Small => {
@@ -139,17 +145,14 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
             "facts",
             r#"[("Name", Text("a.txt")), ("Size", Size(1536)), ("Changed", Date(1700000000000)), ("Long", Duration(90.0)), ("Made by", Code("make  -B"))]"#,
         ),
-        (
-            "table",
-            "[Text, Size] 2 rows of None, Does { pick: None, picked: None, change: None, open: None }, []",
-        ),
+        ("table", "[Text, Size] 2 rows of None, (None, None, None, None), []"),
         (
             "files",
-            r#"[Text, Size, Date, YesNo] 2 rows of Some(20000), Does { pick: Many, picked: None, change: None, open: Some("open files") }, []"#,
+            r#"[Text, Size, Date, YesNo] 2 rows of Some(20000), (Many, None, None, Some("open files")), []"#,
         ),
         (
             "table 2",
-            r#"[Text, Text] 3 rows of None, Does { pick: One, picked: Some([1]), change: Some("change"), open: None }, [(0, "Changed"), (2, "As it was")]"#,
+            r#"[Text, Text] 3 rows of None, (One, Some([1]), Some("change"), None), [(0, "Changed"), (2, "As it was")]"#,
         ),
         (
             "tiles",
@@ -190,6 +193,48 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
     assert_eq!(shown, expected.map(|(id, what)| (id, what.to_owned())));
     // Two of tiles, two alone, two to compare, and a look and a sign that Glint draws.
     assert_eq!(page.pictures().count(), 8);
+}
+
+#[test]
+fn the_menus_that_the_module_glint_makes_are_read_as_they_were_meant() {
+    let page = made_by_glint();
+    let of = |block: &str, number| {
+        let block = block.to_owned();
+        let column = None;
+        page.menu_of(&Pointed { block, number, column })
+    };
+    let compare = Entry {
+        label: "Compare".into(),
+        icon: Some("git-compare".into()),
+        is_danger: false,
+        press: "menu 0 table 2".into(),
+    };
+    let forget = Entry {
+        label: "Forget".into(),
+        icon: None,
+        is_danger: true,
+        press: "menu 1 table 2".into(),
+    };
+    let place = |path: &str| {
+        let path = path.to_owned();
+        let is_folder = false;
+        Some(Place { path, is_folder })
+    };
+    let first = of("table 2", 0);
+    assert_eq!(first.own, [compare.clone(), forget.clone()]);
+    assert_eq!(first.item, place("C:\\cat.jpg"), "it is in its first cell");
+    let second = of("table 2", 1);
+    assert_eq!(
+        (second.own, second.item),
+        (vec![compare, forget.clone()], place("C:\\b.txt"))
+    );
+    let third = of("table 2", 2);
+    assert_eq!((third.own, third.item), (vec![forget], None));
+    let tile = of("tiles", 1);
+    let labels: Vec<_> = tile.own.iter().map(|entry| &*entry.label).collect();
+    assert_eq!((labels, tile.item), (vec!["Turn"], place("C:\\cat.jpg")));
+    let plain = of("table", 0);
+    assert_eq!((plain.own, plain.item), (vec![], None));
 }
 
 #[test]

@@ -12,7 +12,7 @@ use crate::{core_bridge, persistence};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::plugins::{
-    self, AskedLook, Drawn, Error, Event, Frame, Function, News, Outcome, Question, Shows, Stopped, Usable, Wish,
+    self, Act, AskedLook, Drawn, Error, Event, Frame, Function, News, Outcome, Question, Shows, Stopped, Usable, Wish,
 };
 use glint_core::thumbs::Thumbnail;
 use glint_core::tools::ENGINE;
@@ -187,6 +187,12 @@ pub trait Session: Send {
     /// The same with the items at `paths`, which were dropped on the page.
     fn drop_on(&self, press: Press, paths: Vec<PathBuf>) -> Fut<Result<(), Stopped>>;
 
+    /// Whether the code has a right to what is at `path`, which it says is on the page.
+    fn reaches(&self, path: &str) -> bool;
+
+    /// Finds the item at `path` on the page, for this to be done with it: the path that it has, and whether it is a folder.
+    fn item(&self, path: String, act: Act) -> Fut<Result<(PathBuf, bool), Stopped>>;
+
     /// A `picture` of the page as it is seen in its `frame`. `None` when it can't be made.
     fn draw(&self, picture: picture::Picture, frame: Frame) -> Fut<Option<Drawn>>;
 }
@@ -341,6 +347,14 @@ impl Session for plugins::Session {
 
     fn drop_on(&self, press: Press, paths: Vec<PathBuf>) -> Fut<Result<(), Stopped>> {
         Box::pin(self.drop_on(press, paths))
+    }
+
+    fn reaches(&self, path: &str) -> bool {
+        self.reaches(path)
+    }
+
+    fn item(&self, path: String, act: Act) -> Fut<Result<(PathBuf, bool), Stopped>> {
+        Box::pin(self.item(path, act))
     }
 
     fn draw(&self, picture: picture::Picture, frame: Frame) -> Fut<Option<Drawn>> {

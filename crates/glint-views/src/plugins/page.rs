@@ -12,7 +12,9 @@
 use super::Session;
 use super::making::{self, Fault};
 use super::settles::Settles;
+use crate::actions::ShowItemMenu;
 use crate::clipboard::{copy_text, not_copied};
+use crate::components::cursor::asks_for_menu;
 use crate::components::file_grid::thumbnail;
 use crate::explorer::{NavOptions, TabId, try_explorer};
 use crate::kit::page_scroll;
@@ -28,6 +30,7 @@ use glint_model::plugins::wire::Press;
 use keys::Typed;
 use lists::{Away, Came};
 use looks::{Looks, Options};
+use menu::Opened;
 use moves::Moved;
 use picture::{Draws, Shown, Tallest};
 use std::cell::RefCell;
@@ -47,6 +50,7 @@ mod form;
 mod keys;
 mod lists;
 mod looks;
+mod menu;
 mod moves;
 pub(crate) mod picture;
 mod slider;
@@ -132,6 +136,8 @@ pub(crate) struct PluginPage {
     wishes: Wishes,
     /// What went wrong last.
     trouble: Option<Fault>,
+    /// The menu of something on it.
+    menu: Option<Opened>,
     /// What it has to do with the look of the window.
     looks: Looks,
     /// The tab that was pressed last, by its block's id and its number there, until its page comes.
@@ -170,7 +176,7 @@ struct Running {
 }
 
 /// What the person did with rows of a table or with tiles, for the function that this has.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Did {
     /// They opened the one of this number.
     Opened(String, usize),
@@ -178,6 +184,12 @@ enum Did {
     Ticked(String),
     /// They put them into this order, which has their numbers.
     Moved(String, Vec<usize>),
+    /// They want the menu of the one of this number, `at` a point in the window. In a table they can point at a column.
+    PointedAt {
+        number: usize,
+        column: Option<usize>,
+        at: Point<Pixels>,
+    },
 }
 
 /// A press on something that has a function for it.
@@ -293,6 +305,7 @@ impl PluginPage {
             meanwhile: Meanwhile::default(),
             wishes: Wishes::default(),
             trouble: None,
+            menu: None,
             looks: Looks::default(),
             opens: None,
             settles: Settles::default(),
@@ -335,6 +348,7 @@ impl PluginPage {
         cx: &mut Context<Self>,
     ) {
         self.asks_no_more(window, cx);
+        self.closes_menu(window, cx);
         self.looks.begins_again();
         (self.plugin, self.name) = (plugin, name);
         self.session.replace(Rc::from(session));
@@ -459,6 +473,7 @@ impl PluginPage {
         self.code = Code::Over;
         self.has_begun();
         self.asks_no_more(window, cx);
+        self.closes_menu(window, cx);
         self.looks.points_no_more();
         (self.running, self.change, self.meanwhile) = (None, None, Meanwhile::default());
         self.rests(cx);
@@ -500,7 +515,9 @@ impl PluginPage {
 
     /// Has `page` for what was shown before.
     fn show(&mut self, page: page::Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.follows(&page, window, cx);
         self.take_parts(&page, window, cx);
+        self.rings(cx);
         // The fields of all forms stand under one another.
         let label = form::label_width(&page);
         for part in self.parts.values() {
@@ -569,7 +586,7 @@ impl PluginPage {
                     }
                 }
                 Part::Table(rows, _) => return rows.focus_handle(cx).focus(window, cx),
-                Part::Tiles(tiles, _) if tiles.read(cx).can_be_used() => {
+                Part::Tiles(tiles, _) if tiles.read(cx).can_be_pressed() => {
                     return tiles.focus_handle(cx).focus(window, cx);
                 }
                 Part::Picture(shown, _) if shown.read(cx).hand.keyboard().is_some() => {
@@ -783,8 +800,11 @@ impl PluginPage {
     }
 
     /// The person did something with rows or tiles.
-    fn done<V>(&mut self, _: &Entity<V>, did: &Did, window: &mut Window, cx: &mut Context<Self>) {
+    fn done<V: 'static>(&mut self, list: &Entity<V>, did: &Did, window: &mut Window, cx: &mut Context<Self>) {
         let pressed = match did.clone() {
+            Did::PointedAt { number, column, at } => {
+                return self.points_at(list.entity_id(), (number, column), at, window, cx);
+            }
             Did::Ticked(function) => return self.change(function, window, cx),
             Did::Opened(function, row) => Pressed {
                 function,
@@ -899,6 +919,12 @@ impl PluginPage {
     /// row, and Escape.
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
+        if asks_for_menu(keystroke) {
+            return self.menu_key(&ShowItemMenu, window, cx);
+        }
+        if self.has_menu() {
+            return;
+        }
         let mut parts = self.parts.values();
         if parts.any(|part| matches!(part, Part::Look(options) if options.key(event, cx))) {
             return cx.stop_propagation();

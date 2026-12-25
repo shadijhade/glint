@@ -228,7 +228,11 @@ fn table_of(steps: &[Step], all: AllOf, folder: Option<&Path>) -> page::Table {
     });
     let rows = steps.iter().map(|step| {
         let is_folder = step.is_folder;
-        let file = |name: String| Value::File { name, is_folder };
+        let file = |name: String| Value::File {
+            name,
+            is_folder,
+            path: None,
+        };
         let name = step.path.file_name().unwrap_or_else(|| OsStr::new(""));
         let becomes = match (&step.what, all) {
             (Deed::Recycle, AllOf::Recycle) => None,

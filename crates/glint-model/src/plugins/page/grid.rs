@@ -69,6 +69,13 @@ impl Grid {
         self.count.div_ceil(self.across)
     }
 
+    /// Where the tile of the number `number` is: how far from the start of the rows, and how far below the top of the first.
+    #[must_use]
+    pub fn place(&self, number: usize) -> (f32, f32) {
+        let (row, place) = (number / self.across, number % self.across);
+        (nearest_f32(place) * self.wide, nearest_f32(row) * self.tall)
+    }
+
     /// Where a tile goes that is dropped `along` from the start of the rows and `down` from the top of the first. `None`
     /// where there are no tiles.
     #[must_use]
@@ -143,6 +150,12 @@ mod tests {
         let grid = Grid::within(50., 90., 50., 7);
         assert_eq!((grid.across, grid.rows()), (1, 7));
         assert_eq!(Grid::within(300., 90., 50., 0).rows(), 0);
+    }
+
+    #[test]
+    fn each_has_its_place() {
+        let places = [0, 2, 4].map(|number| grid().place(number));
+        assert_eq!(places, [(0., 0.), (200., 0.), (100., 50.)]);
     }
 
     #[test]

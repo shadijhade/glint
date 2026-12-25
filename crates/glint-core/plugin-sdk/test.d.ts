@@ -373,6 +373,13 @@ export interface Page {
     untick(...rows: number[]): Promise<void>;
     /** Opens a row or a tile by its number, as a double click does, in the first list that has something to open. */
     open(row: number): Promise<void>;
+    /**
+     * What the plugin has in the menu of a row or a tile, by its labels, in the first list that has a `menu`. Glint's own
+     * entries aren't there.
+     */
+    menu(row: number): string[];
+    /** Chooses one of these for a row or a tile, and waits until its function has ended: `page.choose("Rename", 2)`. */
+    choose(label: string, row: number): Promise<void>;
     /** Moves the tiles into this order: the numbers that they have now, as they are to stand. */
     order(...tiles: number[]): Promise<void>;
     /**
@@ -418,8 +425,12 @@ export interface List {
     readonly tiles: { title?: string; detail?: string }[];
     /** The numbers of those that are ticked. */
     readonly ticked: number[];
+    /** The paths of the items that they stand for, which Glint's own entries in their menus are for. */
+    readonly items: (string | undefined)[];
     tick(...numbers: number[]): Promise<void>;
     untick(...numbers: number[]): Promise<void>;
     open(number: number): Promise<void>;
+    menu(number: number): string[];
+    choose(label: string, number: number): Promise<void>;
     order(...tiles: number[]): Promise<void>;
 }

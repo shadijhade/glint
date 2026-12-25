@@ -58,7 +58,7 @@ export class List {
         return Boolean(this.#about.rows);
     }
 
-    /** What the person can do here: "pick", "open" or "order". */
+    /** What the person can do here: "pick", "open", "order" or "menu". */
     can(what) {
         return Boolean(this.#about[what]);
     }
@@ -73,6 +73,12 @@ export class List {
 
     get tiles() {
         return (this.#about.each ?? []).map(({ picture, ...words }) => words);
+    }
+
+    get items() {
+        const { rows, items } = this.#about;
+        const first = (row) => row?.find((value) => value?.path);
+        return [...this.#each.keys()].map((number) => (items?.[number] ?? first(rows?.[number]))?.path);
     }
 
     get ticked() {
@@ -96,6 +102,20 @@ export class List {
         await this.#press(this.#about.open, { row: number });
     }
 
+    menu(number) {
+        return this.#entries(number).map(({ label }) => label);
+    }
+
+    async choose(label, number) {
+        const entries = this.#entries(number);
+        const entry = entries.find((entry) => entry.label === label);
+        if (!entry) {
+            const others = entries.map(({ label }) => label).join(", ") || "there is none";
+            throw new Error(`No entry for number ${number} in "${this.#id}" says "${label}": ${others}`);
+        }
+        await this.#press(entry.press, { row: number });
+    }
+
     async order(...places) {
         this.#has(places);
         if (!this.can("order")) throw new Error(`Nothing can be moved in "${this.#id}"`);
@@ -110,6 +130,12 @@ export class List {
 
     get #each() {
         return this.#about.rows ?? this.#about.each;
+    }
+
+    /** The entries that the plugin has in the menu of the one of this number. */
+    #entries(number) {
+        this.#has([number]);
+        return (this.#about.menu ?? []).filter(({ without }) => !without?.includes(number));
     }
 
     #has(numbers) {

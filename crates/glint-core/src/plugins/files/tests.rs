@@ -464,6 +464,8 @@ fn what_would_run_is_not_opened() {
     is_refused(open("chosen/a.vbs"));
     is_refused(open("d.txt"));
     assert!(matches!(open("chosen/none.txt"), Err(Failure::Said(_))));
+    let names = ["a.txt", "a.EXE", "a.vbs", "a.exe.config", "a.config"];
+    assert_eq!(names.map(is_opened), [true, false, false, false, true]);
 }
 
 #[test]

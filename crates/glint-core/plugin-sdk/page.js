@@ -23,6 +23,7 @@ const MOST_FIELDS = 100;
 const MOST_CHOICES = 1_000;
 const MOST_TABS = 12;
 const MOST_HANDLES = 50;
+const MOST_ENTRIES = 20;
 
 /** What a block can be, by the key that says so. */
 const KINDS = [
@@ -307,14 +308,20 @@ export class Shown {
         return { label, types, press: this.#function(id, press, dropped) };
     }
 
-    #table({ columns, rows, total, group, ...more }, id) {
+    #table({ columns, rows, total, group, item = ifItem, ...more }, id) {
         checkCount(columns.length, MOST_COLUMNS, "columns of a table");
         rows = Array.from(rows);
         const shown = rows.slice(0, MOST_ROWS);
         const heads = columns.map((column) => (typeof column === "string" ? { title: column } : column));
         const written = shown.map((row) => heads.map((head, at) => cell(valueOf(row, head, at))));
+        const places = shown.map((row, number) => {
+            const place = placeOf(item(row));
+            // The first item in a row is what it stands for: that needn't be said twice.
+            const first = written[number].find((value) => value?.path);
+            return place?.path === first?.path ? undefined : place;
+        });
         return {
-            ...this.#list(shown, written, more, id),
+            ...this.#list(shown, written, places, more, id),
             columns: heads.map(({ title, kind }) => ({ title, kind })),
             rows: written,
             groups: group && groupsOf(shown, group),
@@ -322,18 +329,20 @@ export class Shown {
         };
     }
 
-    #tiles({ things, picture, title, detail, order, ...more }, id) {
+    #tiles({ things, picture, title, detail, order, item, ...more }, id) {
         things = Array.from(things);
         const shown = things.slice(0, MOST_TILES);
+        const places = [];
         const tile = (thing) => {
             const drawn = picture?.(thing);
+            places.push(placeOf(item ? item(thing) : (ifItem(thing) ?? ifItem(drawn))));
             return { picture: drawn && this.#picture(drawn), title: title?.(thing), detail: detail?.(thing) };
         };
         const rest = things.slice(MOST_TILES);
         const moved = (filled, { order: places }) => order(places.map((place) => shown[place]).concat(rest), filled);
         const written = shown.map(tile);
         return {
-            ...this.#list(shown, written, more, id),
+            ...this.#list(shown, written, places, more, id),
             each: written,
             order: order && this.#function(`order ${id}`, order, moved),
             total: rest.length ? things.length : undefined,
@@ -341,9 +350,10 @@ export class Shown {
     }
 
     /**
-     * What a table and tiles have in common: which of their `rows` can be ticked, and are, and what is called for them.
+     * What a table and tiles have in common: which of their `rows` can be ticked, and are, the `places` of the items
+     * that they stand for, and what is called for them.
      */
-    #list(rows, written, { pick, picked, change, open, ...more }, id) {
+    #list(rows, written, places, { pick, picked, change, open, menu, ...more }, id) {
         if (change && typeof change !== "function") throw notAFunction(change);
         const isPicked = picked && new Set(picked);
         const says = isPicked && [...rows.keys()].filter((number) => isPicked.has(rows[number]));
@@ -354,7 +364,24 @@ export class Shown {
             picked: says,
             change: change && CHANGE,
             open: open && this.#function(`open ${id}`, open, (filled, { row }) => open(rows[row], filled)),
+            items: places.some(Boolean) ? places : undefined,
+            menu: menu && this.#menu(rows, menu.filter(Boolean), id),
         };
+    }
+
+    /** The `entries` that the plugin has in the menu of each of the `rows`, or of some. */
+    #menu(rows, entries, id) {
+        checkCount(entries.length, MOST_ENTRIES, "entries of a menu");
+        return entries.map(({ label, icon, danger, press, when }, number) => {
+            const chosen = (filled, { row }) => press(rows[row], filled);
+            return {
+                label,
+                icon,
+                danger,
+                press: this.#function(`menu ${number} ${id}`, press, chosen),
+                without: when && [...rows.keys()].filter((row) => !when(rows[row])),
+            };
+        });
     }
 
     #field({ id, label = "", value, of, change, wrong, ...more }) {
@@ -455,6 +482,19 @@ function valueOf(row, { title, value }, at) {
     throw new TypeError(`The column "${title}" needs a \`value\`, as the rows are no lists`);
 }
 
+/** `one`, if it is a file or a folder. */
+const ifItem = (one) => (one instanceof Item ? one : undefined);
+
+/** Where an item is, as Glint reads it. It `is` one, or the path of one. */
+function placeOf(is) {
+    if (!is) return undefined;
+    const { path, isFolder } = typeof is === "string" ? { path: is } : is;
+    if (!/^([a-z]:|\\)[\\/]/i.test(path)) {
+        throw new TypeError(`An item or its whole path was expected, and not ${JSON.stringify(path ?? is)}`);
+    }
+    return { path, isFolder: isFolder || undefined };
+}
+
 /**
  * What is in a field of this `kind` when the plugin says `value`, in the way that Glint tells it. Where that can't be,
  * it is what Glint has in its place. Otherwise it would come back from there as something that the person changed.
@@ -507,13 +547,14 @@ function barsOf(bars, most) {
 /** What a cell has in it, as Glint reads it. */
 export function cell(value) {
     if (value instanceof Date) return { date: value.getTime() };
-    if (value instanceof Item) return { file: value.name, isFolder: value.isFolder };
+    if (value instanceof Item) return { file: value.name, isFolder: value.isFolder, path: value.path };
     // One that no number is exact enough for is a text.
     if (typeof value === "bigint") return Number.isSafeInteger(Number(value)) ? Number(value) : String(value);
     if (!value || typeof value !== "object") return value;
-    if ("folder" in value) return { file: String(value.folder), isFolder: true };
+    if ("folder" in value) return { file: String(value.folder), isFolder: true, path: placeOf(value.path)?.path };
     const kind = VALUES.find((kind) => kind in value);
     if (!kind) throw new TypeError(`Neither a text nor a number: ${JSON.stringify(value)}`);
     const what = value[kind];
-    return { [kind]: what instanceof Date ? what.getTime() : what, tone: value.tone };
+    const path = kind === "file" ? placeOf(value.path)?.path : undefined;
+    return { [kind]: what instanceof Date ? what.getTime() : what, tone: value.tone, path };
 }

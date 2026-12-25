@@ -222,6 +222,14 @@ export class Page {
         await this.#first("open").open(row);
     }
 
+    menu(row) {
+        return this.#first("menu").menu(row);
+    }
+
+    async choose(label, row) {
+        await this.#first("menu").choose(label, row);
+    }
+
     async order(...tiles) {
         await this.#first("order").order(...tiles);
     }
@@ -369,7 +377,7 @@ export class Page {
     /** The first list with which the person can do this. */
     #first(what) {
         const list = this.#lists.values().find((list) => list.can(what));
-        if (!list) throw new Error(`There is nothing to ${what} on the page`);
+        if (!list) throw new Error(`There is nothing ${what === "menu" ? "with a menu" : `to ${what}`} on the page`);
         return list;
     }
 

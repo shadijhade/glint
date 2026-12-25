@@ -98,6 +98,12 @@ pub(in crate::plugins) fn is_run(name: &str) -> bool {
     has_extension(name, &RUN)
 }
 
+/// Whether Glint opens a file with this `name` for a plugin. It doesn't when to open it is to run it.
+#[must_use]
+pub fn is_opened(name: &str) -> bool {
+    !is_loaded(name) && !is_run(name)
+}
+
 fn has_extension(name: &str, extensions: &[&str]) -> bool {
     let extension = Path::new(name).extension().and_then(OsStr::to_str);
     extension.is_some_and(|extension| is_one_of(extension, extensions))

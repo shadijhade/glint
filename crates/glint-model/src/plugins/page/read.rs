@@ -4,6 +4,7 @@ use super::super::form::{Field, MOST_FIELDS};
 use super::super::look::Options;
 use super::super::picture::{self, Picture};
 use super::super::value::{Kind, Value};
+use super::menu::MOST_ENTRIES;
 use super::{
     Bar, Block, Column, Does, Drops, MOST_ROWS, MOST_TILES, Moves, Page, Pick, Progress, Table, Tabs, Tile, TileSize,
     Tiles, What,
@@ -366,7 +367,7 @@ impl Reading {
             })
         })?;
         Ok(Tiles {
-            does: written.does.with(each.len()),
+            does: written.does.with(each.len(), at)?,
             each,
             total: written.total,
             order: written.order,
@@ -509,13 +510,22 @@ fn table(written: WrittenTable, at: &At) -> Result<Table, Wrong> {
         columns,
         groups: written.groups,
         total: written.total,
-        does: written.does.with(count),
+        does: written.does.with(count, at)?,
     })
 }
 
 impl Does {
     /// The same for so many rows or tiles, without ticks that there can't be.
-    fn with(mut self, count: usize) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// When the plugin has too many entries for a menu.
+    fn with(mut self, count: usize, at: &At) -> Result<Self, Wrong> {
+        let entries = self.menu.len();
+        if entries > MOST_ENTRIES {
+            let what = format_args!("{entries} of them: there can be {MOST_ENTRIES}");
+            return Err(at.key("menu").wrong(what));
+        }
         let most = match self.pick {
             Pick::None => 0,
             Pick::One => 1,
@@ -525,7 +535,7 @@ impl Does {
             picked.retain(|number| *number < count);
             picked.truncate(most);
         }
-        self
+        Ok(self)
     }
 }
 

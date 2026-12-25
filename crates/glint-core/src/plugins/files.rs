@@ -29,6 +29,7 @@ use glint_model::plugins::{Grant, Permission, Read, Write};
 use glint_win::files::{final_path, identity, is_on_disk, links, long_identity};
 pub(super) use items::{folder_at, listed};
 use items::{item, items};
+pub use kinds::is_opened;
 pub(super) use kinds::{is_for_agents, is_loaded, is_run};
 use paths::{at, is_at, options, plain, really_at};
 pub(super) use paths::{in_lower_case, matches, verbatim};
@@ -502,6 +503,12 @@ impl Files {
         self.found(path, &[Way::Read])
     }
 
+    /// Whether the code may have the item at `path` shown to the person, by what is written there.
+    pub(super) fn reaches(&self, path: &str) -> bool {
+        let ways = [Way::Read, Way::Add];
+        plain(path).is_some_and(|path| ways.into_iter().any(|way| self.may(way, &path, None)))
+    }
+
     /// What is at `path`, to show it to the person. That is for a folder too that the code only puts something in.
     ///
     /// # Errors
@@ -536,7 +543,7 @@ impl Files {
     /// As [`Self::to_show`], or when to open it is to run it.
     pub(super) fn to_open(&self, path: &str) -> Result<(PathBuf, bool), Failure> {
         let (path, item) = self.to_show(path)?;
-        if !item.is_folder && (is_loaded(&item.name) || is_run(&item.name)) {
+        if !item.is_folder && !is_opened(&item.name) {
             return Err(Failure::Refused(format!("{}: to open it is to run it", path.display())));
         }
         Ok((path, item.is_folder))

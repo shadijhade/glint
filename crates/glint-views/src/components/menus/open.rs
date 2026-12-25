@@ -24,6 +24,8 @@ pub struct OpenMenu {
     view: Entity<MenuView>,
     at: Point<Pixels>,
     opens: Opens,
+    /// What had the keyboard before it.
+    focus: Option<FocusHandle>,
     _cover: Cover,
     _subscription: Subscription,
 }
@@ -43,16 +45,27 @@ impl OpenMenu {
         let focus = window.focused(cx);
         let view = cx.new(|cx| MenuView::new(nodes, label, cx));
         view.update(cx, |view, cx| view.focus(window, cx));
+        let gives_back = focus.clone();
         let subscription = cx.subscribe_in(&view, window, move |this, view, event: &MenuViewEvent, window, cx| {
-            give_back(view, focus.as_ref(), event, window, cx);
+            give_back(view, gives_back.as_ref(), event, window, cx);
             heard(this, event.clone(), window, cx);
         });
         Self {
             view,
             at,
             opens,
+            focus,
             _cover: Cover::new(cx),
             _subscription: subscription,
+        }
+    }
+
+    /// Closes it with nothing chosen, because what it is of is gone. The keyboard goes back to what had it.
+    pub fn close(self, window: &mut Window, cx: &mut App) {
+        if self.view.focus_handle(cx).is_focused(window)
+            && let Some(focus) = &self.focus
+        {
+            focus.focus(window, cx);
         }
     }
 

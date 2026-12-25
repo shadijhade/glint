@@ -116,6 +116,9 @@ impl PluginPage {
     pub(super) fn with_keys_of_buttons(page: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
         page.key_context(CONTEXT)
             .on_action(cx.listener(|page, PressKeys(keys): &PressKeys, window, cx| {
+                if page.has_menu() {
+                    return cx.propagate();
+                }
                 // What the page itself has open goes first.
                 if keys.key == "escape" && page.escape(window, cx) {
                     return;

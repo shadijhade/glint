@@ -116,6 +116,28 @@
           1
         ],
         "change": "change",
+        "items": [
+          null,
+          {
+            "path": "C:\\b.txt"
+          },
+          null
+        ],
+        "menu": [
+          {
+            "label": "Compare",
+            "icon": "git-compare",
+            "press": "menu 0 table 2",
+            "without": [
+              2
+            ]
+          },
+          {
+            "label": "Forget",
+            "danger": true,
+            "press": "menu 1 table 2"
+          }
+        ],
         "columns": [
           {
             "title": "File"
@@ -128,7 +150,8 @@
           [
             {
               "file": "cat.jpg",
-              "isFolder": false
+              "isFolder": false,
+              "path": "C:\\cat.jpg"
             },
             {
               "chip": "new",
@@ -162,6 +185,20 @@
       "id": "tiles",
       "tiles": {
         "pick": "many",
+        "items": [
+          {
+            "path": "C:\\cat.jpg"
+          },
+          {
+            "path": "C:\\cat.jpg"
+          }
+        ],
+        "menu": [
+          {
+            "label": "Turn",
+            "press": "menu 0 tiles"
+          }
+        ],
         "each": [
           {
             "picture": {

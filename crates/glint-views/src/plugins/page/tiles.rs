@@ -7,6 +7,7 @@
 
 use super::Did;
 use super::picture::{Draws, Sight};
+use crate::components::cursor::menu_under;
 use crate::i18n;
 use crate::kit::page_list;
 use crate::kit::prelude::*;
@@ -49,6 +50,8 @@ pub(super) struct Tiles {
     /// The tile that the keyboard is on, and the one that a press with Shift ticks from.
     cursor: usize,
     anchor: usize,
+    /// The one whose menu is open.
+    pointed: Option<usize>,
     /// The order that the plugin was asked for last.
     asked: Option<Vec<usize>>,
     held: Option<Held>,
@@ -90,6 +93,7 @@ impl Tiles {
             picture: Pixels::ZERO,
             cursor: 0,
             anchor: 0,
+            pointed: None,
             asked: None,
             held: None,
             focus: cx.focus_handle().tab_stop(true),
@@ -149,7 +153,7 @@ impl Tiles {
     /// They aren't on the page any more, and can come back. Until then only the pictures are kept that were in sight.
     pub(super) fn leaves(&mut self) {
         self.sights.retain(|number, _| self.in_sight.contains(number));
-        self.held = None;
+        (self.held, self.pointed) = (None, None);
     }
 
     /// What they are now, as the plugin gave them.
@@ -166,8 +170,53 @@ impl Tiles {
 
     /// Whether there is something to do with them.
     pub(super) fn can_be_used(&self) -> bool {
+        self.can_be_pressed() || self.block.has_menus()
+    }
+
+    /// Whether that is more than what they have menus for.
+    pub(super) fn can_be_pressed(&self) -> bool {
         let does = self.ticks.is_possible() || self.block.does.open.is_some() || self.block.order.is_some();
         does && !self.block.each.is_empty()
+    }
+
+    /// The menu key points at the tile that the keyboard is on. Whether that has a menu.
+    pub(super) fn points(&self, window: &Window, cx: &mut Context<Self>) -> bool {
+        self.focus.is_focused(window) && self.points_at(self.cursor, menu_under(self.place_of(self.cursor)), cx)
+    }
+
+    /// The person points `at` the tile of the number `number`. Whether it has a menu.
+    fn points_at(&self, number: usize, at: Point<Pixels>, cx: &mut Context<Self>) -> bool {
+        let has_menu = !self.block.menu(number).is_empty();
+        if has_menu {
+            cx.emit(Did::PointedAt {
+                number,
+                column: None,
+                at,
+            });
+        }
+        has_menu
+    }
+
+    /// Where the tile of the number `number` is, or the nearest place in sight.
+    fn place_of(&self, number: usize) -> Bounds<Pixels> {
+        let area = self.area.get();
+        let (along, down) = self.grid.place(number);
+        let (wide, tall) = (px(self.grid.wide), px(self.grid.tall));
+        let left = if i18n::is_rtl() {
+            area.right() - px(along) - wide
+        } else {
+            area.left() + px(along)
+        };
+        let top = area.top() + self.list.0.borrow().base_handle.offset().y + px(down);
+        let top = top.min(area.bottom() - tall).max(area.top());
+        Bounds::new(point(left, top), size(wide, tall))
+    }
+
+    /// Has a ring around the tile of this `number`, whose menu is open, or around none.
+    pub(super) fn rings(&mut self, number: Option<usize>, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.pointed, number) != number {
+            cx.notify();
+        }
     }
 
     /// Enter with the keyboard on them opens the one that it is on. Whether it did.

@@ -61,13 +61,14 @@ pub use calls::{Answer, Leads, columns, given, marks, open, question, search, ta
 pub use check::check;
 pub use edit::edit;
 pub use engine::sweep;
+pub use files::is_opened;
 pub use given::{Given, Kind};
 pub use make::{New, make, renew};
 pub use pack::pack;
 pub use pictures::{Drawing, Drawn, Frame, draw, read_svgs_by};
 pub use plans::{Carried, Change, carry_out, remove_made};
 pub(crate) use running::end_idle;
-pub use running::{Event, Function, News, Session, Shows, Stopped, log};
+pub use running::{Act, Event, Function, News, Session, Shows, Stopped, log};
 pub use thumbnails::thumbnail;
 pub use watch::{Watch, watch};
 pub use wish::{AskedLook, Deed, Picks, Reply, Step, Wish};

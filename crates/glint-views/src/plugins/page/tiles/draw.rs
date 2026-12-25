@@ -141,7 +141,7 @@ impl Tiles {
         let has_words = self.words() > 0.;
         // Where only one can be chosen, a ring says which.
         let has_ring = is_ticked && !self.ticks.takes_many();
-        let edge = if is_marked {
+        let edge = if is_marked || self.pointed == Some(number) {
             t.ring
         } else if has_ring {
             t.primary
@@ -186,6 +186,14 @@ impl Tiles {
                     .when(has_keyboard, StatefulInteractiveElement::aria_active_descendant)
                     .when(!is_ticked, |tile| tile.hover(|tile| tile.bg(t.accent)))
                     .on_click(cx.listener(move |tiles, event, window, cx| tiles.clicked(number, event, window, cx)))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |tiles, event: &MouseDownEvent, _, cx| {
+                            if tiles.points_at(number, event.position, cx) {
+                                cx.stop_propagation();
+                            }
+                        }),
+                    )
             });
         let whole = if self.block.order.is_some() {
             let carried = Carried {

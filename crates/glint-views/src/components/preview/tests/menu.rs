@@ -19,7 +19,7 @@ const FILE: [&str; 7] = [
 
 impl Env {
     /// Presses the right button in the middle of `element`, and lets it go.
-    fn right_click_on(&mut self, element: &ElementSnapshot) {
+    pub(super) fn right_click_on(&mut self, element: &ElementSnapshot) {
         let at = element.bounds().center();
         self.visual
             .simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
@@ -35,7 +35,7 @@ impl Env {
     }
 
     /// The rows of the menu open in the pane. None when it is closed.
-    fn rows(&mut self) -> Vec<String> {
+    pub(super) fn rows(&mut self) -> Vec<String> {
         let view = self.entry_view().expect("an item is shown");
         view.read_with(&self.visual, EntryView::menu_labels)
     }
