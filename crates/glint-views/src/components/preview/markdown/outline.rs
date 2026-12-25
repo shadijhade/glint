@@ -5,7 +5,7 @@ use crate::components::menus::{Entry, Node};
 use crate::kit::RenderedText;
 use crate::kit::prelude::*;
 use glint_model::cut::Cut;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 /// The most headings an outline shows.
@@ -32,9 +32,9 @@ fn anchor_char(c: char) -> bool {
 
 /// A heading's anchor as GitHub writes it: lower case, spaces as hyphens, punctuation gone (the repeats get their
 /// number from [`headings`]).
-fn slug_of(text: &str) -> String {
+fn slug_of(text: &str, names: &HashSet<String>) -> String {
     let mut out = String::new();
-    for c in plain_heading(text).trim().chars().flat_map(char::to_lowercase) {
+    for c in plain_heading(text, names).trim().chars().flat_map(char::to_lowercase) {
         if c == ' ' {
             out.push('-');
         } else if anchor_char(c) {
@@ -44,37 +44,75 @@ fn slug_of(text: &str) -> String {
     out
 }
 
-/// The words of a heading without the Markdown around them: a link as its text, no emphasis or code marks.
-fn plain_heading(text: &str) -> String {
-    let mut out = String::new();
+/// The words of a heading without the Markdown around them: a link as its text, no emphasis or code marks. `names` are
+/// those a link by reference can have.
+fn plain_heading(text: &str, names: &HashSet<String>) -> String {
+    let mut out: Vec<Option<char>> = Vec::new();
+    // Where the brackets are in `out` that aren't closed yet.
+    let mut open = Vec::new();
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
-        // [text](url) and ![alt](url): the text.
-        if c == '[' || (c == '!' && rest.cut(1..).starts_with('[')) {
-            let open = usize::from(c == '!');
-            if let Some(close) = rest.cut(open..).find("](") {
-                let label = rest.cut(open + 1..open + close);
-                if let Some(end) = rest.cut(open + close..).find(')') {
-                    out.push_str(label);
-                    rest = rest.cut(open + close + end + 1..);
-                    continue;
+        rest = rest.cut(c.len_utf8()..);
+        match c {
+            '[' => {
+                open.push(out.len());
+                out.push(Some(c));
+            }
+            ']' => {
+                // [text](url), [text][name] and the same of pictures, with a ! before them: the text.
+                match open.pop().zip(after_address(rest, names)) {
+                    Some((bracket, after)) => {
+                        out[bracket] = None;
+                        if let Some(mark) = bracket.checked_sub(1).filter(|&mark| out[mark] == Some('!')) {
+                            out[mark] = None;
+                        }
+                        rest = after;
+                    }
+                    None => out.push(Some(c)),
                 }
             }
+            '*' | '`' | '~' => {}
+            _ => out.push(Some(c)),
         }
-        if !matches!(c, '*' | '`' | '~') {
-            out.push(c);
-        }
-        rest = rest.cut(c.len_utf8()..);
     }
-    out
+    out.into_iter().flatten().collect()
+}
+
+/// What comes after the address of a link, `(url)` or `[name]`, that `rest` begins with. A name that isn't one of
+/// `names` makes no link.
+fn after_address<'a>(rest: &'a str, names: &HashSet<String>) -> Option<&'a str> {
+    if let Some(url) = rest.strip_prefix('(') {
+        return url.split_once(')').map(|(_, after)| after);
+    }
+    let (name, after) = rest.strip_prefix('[')?.split_once(']')?;
+    (name.is_empty() || names.contains(&reference_name(name))).then_some(after)
+}
+
+/// The names that links by reference can have in `source`: those of its lines `[name]: address`, also in a quote.
+fn reference_names(source: &str) -> HashSet<String> {
+    // Only what is between two pairs of brackets is looked up.
+    if !source.contains("][") {
+        return HashSet::new();
+    }
+    let lines = source.lines().filter_map(|line| {
+        let line = line.trim_start_matches(['>', ' ', '\t']).strip_prefix('[')?;
+        line.split_once("]:").map(|(name, _)| reference_name(name))
+    });
+    lines.collect()
+}
+
+/// `name` as names are compared: in lower case, with one space where there are several.
+fn reference_name(name: &str) -> String {
+    name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
 /// The headings of a Markdown source whose text begins at `start`, in order: `# Title` lines and `Title` over `===` or
 /// `---`, outside code fences. Repeated titles get `-1`, `-2`, as GitHub numbers them.
 pub(super) fn headings(source: &str, start: usize) -> Vec<Heading> {
     let mut found: Vec<Heading> = Vec::new();
+    let names = reference_names(source.cut(start..));
     let mut add = |level, text: &str, range| {
-        let slug = slug_of(text);
+        let slug = slug_of(text, &names);
         found.push(Heading { level, slug, range });
     };
     let mut fence: Option<(char, usize)> = None;
@@ -160,13 +198,14 @@ fn outlined(headings: &[Heading]) -> impl Iterator<Item = &Heading> {
 /// The outline's rows: the headings as the document `text` shows them, each indented by the ones it is under.
 pub(super) fn rows(headings: &[Heading], text: &RenderedText) -> Vec<Node> {
     let mut above: Vec<usize> = Vec::new();
+    let names = reference_names(text.source());
     let row = |heading: &Heading| {
         let shown = text.range_for_source(heading.range.clone());
         let shown = shown.map(|range| text.as_str().cut(range).trim());
         // One that is a picture goes by its words.
         let title = match shown {
             Some(title) if !title.is_empty() => title.replace('\n', " "),
-            _ => plain_heading(text.source().cut(heading.range.clone())),
+            _ => plain_heading(text.source().cut(heading.range.clone()), &names),
         };
         above.retain(|&level| level < heading.level);
         let action = LinkAction::Heading(heading.range.clone());
@@ -184,6 +223,7 @@ mod tests {
 
     #[test]
     fn anchors_are_made_the_way_github_makes_them() {
+        let slug_of = |text| slug_of(text, &HashSet::new());
         assert_eq!(slug_of("Getting Started"), "getting-started");
         assert_eq!(slug_of("What's new? (v2.0)"), "whats-new-v20");
         assert_eq!(slug_of("The `fd` tool"), "the-fd-tool");
@@ -191,6 +231,28 @@ mod tests {
         assert_eq!(slug_of("snake_case stays"), "snake_case-stays");
         assert_eq!(slug_of("تقرير الربع الأول"), "تقرير-الربع-الأول");
         assert_eq!(slug_of("Ünïcode Ñame"), "ünïcode-ñame");
+    }
+
+    #[test]
+    fn a_link_by_reference_in_a_heading_is_its_text() {
+        let source = "## [Install][docs]\n\n## [Use][The  Guide] and [more](x.md)\n\n## [One][1] or [two][2]\n\n\
+                      ## [Array][0]\n\n## [1.0.0] - 2026\n\n## [Same][]\n\n## [![Logo][pic]][docs]\n\n\
+                      [docs]: x.md\n> [the guide]: y.md\n[1]: z.md\n[2]: z.md\n[pic]: logo.png\n[1.0.0]: z.md\n[same]: z.md\n";
+        let slugs: Vec<_> = headings(source, 0).into_iter().map(|heading| heading.slug).collect();
+        let expected = [
+            "install",
+            "use-and-more",
+            "one-or-two",
+            // Nothing is called 0: it is no link.
+            "array0",
+            "100---2026",
+            "same",
+            "logo",
+        ];
+        assert_eq!(slugs, expected);
+        let plain = |text| plain_heading(text, &reference_names(source));
+        assert_eq!(plain("[![The *logo*][pic]][docs] [![x](y)](z)!"), "The logo x!");
+        assert_eq!(plain("a [b] ![c] ] [d][0"), "a [b] ![c] ] [d][0");
     }
 
     #[test]

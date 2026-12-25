@@ -175,8 +175,10 @@ fn a_link_leads_to_the_heading_it_names_and_back_to_where_it_was_left(cx: &mut T
 fn a_link_by_reference_leads_to_a_heading_and_to_a_document_beside_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let guide = format!(
-        "[Seventh][7]\n\n[Go on]\n\n{}\n[7]: #section-7\n[go on]: next.md#section-20\n",
-        sections()
+        "[Seventh][7]\n\n[Go on]\n\n[Last]\n\n{}\n## [The end][go on]\n\n{}\n\
+         [7]: #section-7\n[go on]: next.md#section-20\n[last]: #the-end\n",
+        sections(),
+        "Text.\n\n".repeat(40)
     );
     let mut docs = Docs::open(cx, &[("guide.md", &guide), ("next.md", &sections())]);
     let press = |docs: &mut Docs, words: &str| {
@@ -191,7 +193,10 @@ fn a_link_by_reference_leads_to_a_heading_and_to_a_document_beside_it(cx: &mut T
     docs.go_back();
     assert_eq!((docs.shown().as_str(), docs.top_block()), ("guide.md", 0));
     press(&mut docs, "Seventh");
-    assert_eq!(docs.top_block(), 15);
+    assert_eq!(docs.top_block(), 16);
+    docs.follow("#top");
+    press(&mut docs, "Last");
+    assert_eq!(docs.top_block(), 84);
 }
 
 #[gpui_kit::test]
