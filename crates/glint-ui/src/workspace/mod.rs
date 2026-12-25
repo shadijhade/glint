@@ -23,6 +23,7 @@ mod plugin_tests;
 #[cfg(test)]
 mod tests;
 
+use crate::art::FilesAt;
 use crate::components::address_bar::AddressBar;
 use crate::components::answer_bar;
 use crate::components::columns_view::ColumnsView;
@@ -273,6 +274,8 @@ pub(crate) struct Workspace {
     mosaic: MosaicHand,
     /// Which of the panes beside the files arrive.
     beside: Beside,
+    /// Where the files are on their sheet, as what is stuck on that under them goes by it.
+    files_at: FilesAt,
     active_line: ActiveLine,
     /// The frame Windows draws round the window.
     frame: Option<Frame>,
@@ -383,6 +386,7 @@ impl Workspace {
             dual_split_seen: state::settings(cx).dual_split,
             mosaic: MosaicHand::default(),
             active_line: ActiveLine::default(),
+            files_at: FilesAt::default(),
             beside: Beside {
                 preview_wanted: state::settings(cx).preview.show_preview_pane,
                 preview_in_sidebar: preview::is_in_sidebar(cx),

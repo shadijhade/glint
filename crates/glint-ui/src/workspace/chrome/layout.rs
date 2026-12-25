@@ -345,7 +345,8 @@ impl Workspace {
             beside.child(files).child(foot)
         } else {
             let on_sheet = col().size_full().children(bar).child(files).child(foot);
-            let room = div().flex_1().min_h_0().child(sheet.holding(on_sheet, joined, cx));
+            let on_sheet = sheet.holding(on_sheet, joined, &self.files_at, cx);
+            let room = div().flex_1().min_h_0().child(on_sheet);
             let room = match sheet.shape {
                 SheetShape::Card if rail_right => room.pb(CARD_GAP).pl(CARD_GAP),
                 SheetShape::Card => room.pb(CARD_GAP).pr(CARD_GAP),
@@ -551,6 +552,8 @@ impl Workspace {
     ) -> AnyElement {
         let rtl = crate::i18n::is_rtl();
         let islands = shape == SheetShape::Islands;
+        let files = div().relative().size_full().child(self.files_at.here()).child(files);
+        let files = files.into_any_element();
         // At the seam each card keeps half of the room between them.
         let on_card = |content: AnyElement, files: bool, at_left: Option<bool>, cx: &App| {
             if !islands {

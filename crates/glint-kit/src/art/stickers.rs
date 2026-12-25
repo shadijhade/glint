@@ -7,18 +7,19 @@ use super::page::{Line, Page, Script, Stretch};
 use super::{motif, own, small, weather};
 use crate::theme;
 use glint_model::num::saturating_u8;
-use glint_model::style::{self, Mirrors, Motif, Moves, StickOn, Sticker};
+use glint_model::style::{self, Mirrors, Motif, Moves, Spot, StickOn, Sticker};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, Corners, Pixels, Point, Size, Window, canvas, div, point, px,
     size,
 };
 use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 thread_local! {
     /// The room each layer of stickers had when it was last drawn.
-    static ROOMS: Cell<[Option<Bounds<Pixels>>; StickOn::ALL.len()]> = const { Cell::new([None; StickOn::ALL.len()]) };
+    static ROOMS: Cell<[Option<Room>; StickOn::ALL.len()]> = const { Cell::new([None; StickOn::ALL.len()]) };
     /// Whether all of them are at their places, since the pointer has hold of one.
     static HELD: Cell<bool> = const { Cell::new(false) };
 }
@@ -146,14 +147,70 @@ pub fn hold_stickers(held: bool) {
     HELD.set(held);
 }
 
+/// Where the files are on their sheet, when the preview can be on it too, beside them.
+#[derive(Clone, Debug, Default)]
+pub struct FilesAt(Rc<Cell<Option<Bounds<Pixels>>>>);
+
+impl FilesAt {
+    /// Notes the box that this is put in as theirs.
+    #[must_use]
+    pub fn here(&self) -> impl IntoElement + use<> {
+        let at = self.0.clone();
+        canvas(move |place, _, _| at.set(Some(place)), |_, (), _, _| ())
+            .absolute()
+            .inset_0()
+    }
+}
+
+/// The room that a layer of stickers has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Room {
+    whole: Bounds<Pixels>,
+    /// The part of it that what is at its top is placed in: from its top to its foot, and as wide as the head that is there.
+    under_head: Bounds<Pixels>,
+}
+
+impl Room {
+    /// One that a head goes all along, if it has any.
+    fn all(whole: Bounds<Pixels>) -> Self {
+        Self {
+            whole,
+            under_head: whole,
+        }
+    }
+
+    /// `whole`, whose head is that of the `files`.
+    fn of(whole: Bounds<Pixels>, files: Option<&FilesAt>) -> Self {
+        let Some(files) = files.and_then(|files| files.0.get()) else {
+            return Self::all(whole);
+        };
+        let (left, right) = (files.left().max(whole.left()), files.right().min(whole.right()));
+        Self {
+            whole,
+            under_head: Bounds::from_corners(point(left, whole.top()), point(right.max(left), whole.bottom())),
+        }
+    }
+
+    /// The part of it that something at `spot` is placed in.
+    fn at(self, spot: Spot) -> Bounds<Pixels> {
+        if spot.at().1 == 0 { self.under_head } else { self.whole }
+    }
+
+    /// Whether `sticker`, whose box is so `tall`, is there in it.
+    fn has(self, sticker: &Sticker, tall: f32) -> bool {
+        let room = self.at(sticker.at).size;
+        sticker.has_room((room.width.into(), room.height.into()), tall)
+    }
+}
+
 /// The room the stickers on `layer` were last drawn in. `None` while there was none.
 #[must_use]
-fn room_of(layer: StickOn) -> Option<Bounds<Pixels>> {
+fn room_of(layer: StickOn) -> Option<Room> {
     ROOMS.get()[layer as usize]
 }
 
 /// Notes that the stickers on `layer` have the `room`, or none.
-fn note_room(layer: StickOn, room: Option<Bounds<Pixels>>) {
+fn note_room(layer: StickOn, room: Option<Room>) {
     let mut rooms = ROOMS.get();
     rooms[layer as usize] = room;
     ROOMS.set(rooms);
@@ -161,7 +218,8 @@ fn note_room(layer: StickOn, room: Option<Bounds<Pixels>>) {
 
 /// Where the box of `sticker` is in `room` when it is `own` large, as the window is read.
 #[must_use]
-fn place_of(sticker: &Sticker, room: Bounds<Pixels>, own: Size<Pixels>) -> Bounds<Pixels> {
+fn place_of(sticker: &Sticker, room: Room, own: Size<Pixels>) -> Bounds<Pixels> {
+    let room = room.at(sticker.at);
     let sides = |of: Size<Pixels>| (f32::from(of.width), f32::from(of.height));
     let (from_start, down) = sticker.place(sides(room.size), sides(own));
     let across = if crate::i18n::is_rtl() {
@@ -200,6 +258,18 @@ pub fn put_sticker(sticker: &mut Sticker, at: Point<Pixels>, cx: &App) {
         return;
     };
     let own = sides_of(sticker, cx);
+    put_in(sticker, at, room.whole, own);
+    let beside_head = room.at(sticker.at);
+    if beside_head != room.whole {
+        // Half of it stays in that part. It would be out of the window else, once nothing is beside the head any more.
+        let half = own.width / 2.;
+        let within = at.x.clamp(beside_head.left() - half, beside_head.right() - half);
+        put_in(sticker, point(within, at.y), beside_head, own);
+    }
+}
+
+/// Puts `sticker`, which is `own` large, where its box begins `at` in the window, as it is in `room`.
+fn put_in(sticker: &mut Sticker, at: Point<Pixels>, room: Bounds<Pixels>, own: Size<Pixels>) {
     let from_left = at.x - room.left();
     let from_start = if crate::i18n::is_rtl() {
         room.size.width - own.width - from_left
@@ -236,21 +306,29 @@ fn seen(sticker: &Sticker, cx: &App) -> Sticker {
 /// The stickers `all` that are on `layer`, over all of the box this is put in, whose corners are `round`. They let the pointer
 /// through. `None` where there is none.
 pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
-    stuck(all, layer, None, round, cx)
+    stuck(all, layer, None, None, round, cx)
+}
+
+/// Those of `all` that are under the `files`, as [`stickers`] has them. What is at the top of the sheet goes with the files'
+/// head, which such a sticker often goes on from, so it ends where that does, and everything else has all of the sheet. Where
+/// the files are has to be known before this gets its place ([`crate::kit::on_ground`]).
+pub fn stickers_under_files(all: &[Sticker], files: &FilesAt, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
+    stuck(all, StickOn::Files, None, Some(files), round, cx)
 }
 
 /// Those of `all` that are on a head, as [`stickers`] has them, behind the `lines` of that: where one of them is behind a
 /// line it gives way, as far as that needs to be read. A sign or an emoji goes back as a whole there, and words, which nobody
 /// could read under others, are gone. One that goes by stays as it is.
 pub fn stickers_on_head(all: &[Sticker], lines: Lines, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
-    stuck(all, StickOn::Head, Some(Written::of(lines, cx)), round, cx)
+    stuck(all, StickOn::Head, Some(Written::of(lines, cx)), None, round, cx)
 }
 
-/// [`stickers`], behind what is `written` there.
+/// [`stickers`], behind what is `written` there, or under the `files`.
 fn stuck(
     all: &[Sticker],
     layer: StickOn,
     written: Option<Written>,
+    files: Option<&FilesAt>,
     round: Corners<Pixels>,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -261,10 +339,11 @@ fn stuck(
         Some((sticker.clone(), sides_of(sticker, cx).height.into(), step))
     });
     let steps: Vec<(Sticker, f32, u64)> = steps.collect();
-    let note = move |room: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+    let at = files.cloned();
+    let note = move |whole: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+        let room = Room::of(whole, at.as_ref());
         // Those there is no room for don't have the window drawn again.
-        let large = (room.size.width.into(), room.size.height.into());
-        let there = steps.iter().filter(|(sticker, tall, _)| sticker.has_room(large, *tall));
+        let there = steps.iter().filter(|(sticker, tall, _)| room.has(sticker, *tall));
         let step = there.map(|(.., step)| Duration::from_millis(*step)).min();
         if let Some(step) = step.filter(|_| !HELD.get()) {
             weather::goes_on(step, window, cx);
@@ -291,7 +370,7 @@ fn stuck(
         } else {
             round
         };
-        one(&seen(sticker, cx), round, Part::Within, written, cx)
+        one(&seen(sticker, cx), files, round, Part::Within, written, cx)
     });
     Some(whole.children(drawn).into_any_element())
 }
@@ -323,11 +402,11 @@ pub fn out_of_head(all: &[Sticker], at: HeadAt, cx: &App) -> Option<AnyElement> 
     let make = move |here: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
         let head = match at {
             HeadAt::Here => here,
-            HeadAt::Window => room_of(StickOn::Breakout)?,
+            HeadAt::Window => room_of(StickOn::Breakout)?.whole,
         };
         let drawn = out
             .iter()
-            .filter_map(|sticker| one(sticker, Corners::default(), Part::Over, None, cx));
+            .filter_map(|sticker| one(sticker, None, Corners::default(), Part::Over, None, cx));
         let mut drawn = div()
             .relative()
             .w(head.size.width)
@@ -373,9 +452,11 @@ fn round_at(place: Bounds<Pixels>, room: Bounds<Pixels>, round: Corners<Pixels>)
     }
 }
 
-/// A `part` of `sticker` in its place in the box this is put in, over all of it, behind what is `written` there.
+/// A `part` of `sticker` in its place in the box this is put in, over all of it, under the `files` or behind what is `written`
+/// there.
 fn one(
     sticker: &Sticker,
+    files: Option<&FilesAt>,
     round: Corners<Pixels>,
     part: Part,
     written: Option<Written>,
@@ -388,14 +469,15 @@ fn one(
     let layer = div().absolute().inset_0().opacity(sticker.strength.share() * pale);
     // Where it is at rest, and where its middle is by now. None where there is no room for it.
     let places = {
-        let sticker = sticker.clone();
-        move |room: Bounds<Pixels>| {
-            let (wide, high) = (f32::from(room.size.width), f32::from(room.size.height));
+        let (sticker, files) = (sticker.clone(), files.cloned());
+        move |whole: Bounds<Pixels>| {
+            let room = Room::of(whole, files.as_ref());
             let place = place_of(&sticker, room, sides);
-            let moved = sticker.moved(time, f32::from(place.left() - room.left()), wide, sides.width.into());
+            // One that goes by does that through all of it.
+            let from_left = f32::from(place.left() - whole.left());
+            let moved = sticker.moved(time, from_left, whole.size.width.into(), sides.width.into());
             let middle = place.center() + point(px(moved.across), px(moved.down));
-            let there = sticker.has_room((wide, high), sides.height.into());
-            there.then_some((place, middle))
+            room.has(&sticker, sides.height.into()).then_some((place, middle))
         }
     };
     let written = written.filter(|_| sticker.moves != Moves::Passes);
@@ -470,7 +552,6 @@ mod tests {
     use super::*;
     use crate::testing;
     use glint_model::store::Settings;
-    use glint_model::style::Spot;
     use gpui_kit::TestAppContext;
 
     /// What is written on a head 600 wide and 130 high: a name in the middle of it, and facts under that.
@@ -531,9 +612,61 @@ mod tests {
         };
         let room = Bounds::new(point(px(100.), px(50.)), size(px(800.), px(600.)));
         let own = size(px(120.), px(120.));
-        let place = place_of(&sticker, room, own);
+        let place = place_of(&sticker, Room::all(room), own);
         assert_eq!(place.origin, point(px(760.), px(520.)));
         assert_eq!(place.size, own);
+    }
+
+    /// The light that falls out of a window in a head was on the sheet beside that, under the preview.
+    #[gpui_kit::test]
+    fn what_is_at_the_top_under_the_files_ends_where_their_head_does(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let box_of =
+            |left: f32, top: f32, wide: f32, high: f32| Bounds::new(point(px(left), px(top)), size(px(wide), px(high)));
+        let sheet = box_of(100., 50., 900., 600.);
+        // Under a toolbar, with the preview beside them.
+        let files = FilesAt::default();
+        files.0.set(Some(box_of(100., 90., 600., 560.)));
+        let sticker = |at| Sticker {
+            at,
+            x: 0,
+            y: 0,
+            ..Sticker::new(Motif::parse("cat").expect("a sign"))
+        };
+        let own = size(px(100.), px(80.));
+        let places = || {
+            let room = Room::of(sheet, Some(&files));
+            [Spot::TopStart, Spot::Top, Spot::TopEnd, Spot::BottomEnd].map(|at| {
+                let place = place_of(&sticker(at), room, own);
+                (f32::from(place.left()), f32::from(place.top()))
+            })
+        };
+        assert_eq!(places(), [(100., 50.), (350., 50.), (600., 50.), (900., 570.)]);
+        testing::set_rtl(true);
+        files.0.set(Some(box_of(400., 90., 600., 560.)));
+        assert_eq!(places(), [(900., 50.), (650., 50.), (400., 50.), (100., 570.)]);
+        testing::set_rtl(false);
+
+        files.0.set(Some(box_of(100., 90., 600., 560.)));
+        cx.update(|cx| {
+            note_room(StickOn::Files, Some(Room::of(sheet, Some(&files))));
+            let half = f32::from(sides_of(&sticker(Spot::Top), cx).width) / 2.;
+            let put = |x: f32, y: f32| {
+                let mut sticker = sticker(Spot::Middle);
+                put_sticker(&mut sticker, point(px(x), px(y)), cx);
+                let place = sticker_box(&sticker, cx).expect("there is a room");
+                (sticker.at, f32::from(place.left()))
+            };
+            assert_eq!(put(560., 60.), (Spot::TopEnd, 560.), "where it was put");
+            assert_eq!(put(560., 300.), (Spot::Middle, 560.));
+            assert_eq!(
+                put(900., 60.),
+                (Spot::TopEnd, 700. - half),
+                "half over the end of the head"
+            );
+            note_room(StickOn::Files, None);
+        });
     }
 
     /// A sign stood in the mirror where it says something: a sticker with letters keeps its way, and its place alone is at the
@@ -626,7 +759,7 @@ mod tests {
             assert!(stickers(&[sticker(StickOn::Breakout)], StickOn::Head, Corners::default(), cx).is_some());
             assert!(stickers(&[sticker(StickOn::Breakout)], StickOn::Top, Corners::default(), cx).is_none());
         });
-        note_room(StickOn::Breakout, Some(Bounds::default()));
+        note_room(StickOn::Breakout, Some(Room::all(Bounds::default())));
         no_stickers_on_head();
         assert_eq!(room_of(StickOn::Breakout), None);
     }

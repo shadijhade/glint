@@ -1,9 +1,11 @@
 //! What the files are on, in each shape it can have: a part of the window, a card that lies on it, a card each for the files,
 //! the sidebar and the preview, or nothing of its own. And the strip the toolbar can be, which ends where the sheet does.
 
+use crate::art::FilesAt;
 use crate::components::wallpaper;
 pub(super) use crate::kit::joined::CARD_GAP;
 use crate::kit::joined::{JoinedTabs, bar_fill, part_fill, round_card, sheet_fill, strip_fill};
+use crate::kit::on_ground;
 use crate::kit::prelude::*;
 use crate::state;
 use crate::theme::glass::{OnPane as _, Pane, is_glass};
@@ -79,8 +81,15 @@ impl Sheet {
     /// The sheet with `content` on it. Joined, it is a step forward of the chrome and part of the window: it runs to the
     /// window's end and bottom edges, and where it meets the bar and the rail it has a hairline and one rounded corner. No
     /// shadow and no gap round it: it is the window's own floor, not a card lying on it. The line is open where one of
-    /// `tabs` is, that are a part of the sheet.
-    pub(super) fn holding(self, content: impl IntoElement, tabs: Option<JoinedTabs>, cx: &App) -> Div {
+    /// `tabs` is, that are a part of the sheet. In the content the files are at `files`.
+    pub(super) fn holding(self, content: impl IntoElement, tabs: Option<JoinedTabs>, files: &FilesAt, cx: &App) -> Div {
+        // What is stuck under the files goes by where they are.
+        let on_stickers = |content, round| {
+            on_ground(
+                crate::art::stickers_under_files(theme::stickers(cx), files, round, cx),
+                content,
+            )
+        };
         let sheet = div()
             .id("content")
             .role(Role::Main)
@@ -91,7 +100,10 @@ impl Sheet {
         let round = theme::size::RADIUS_SHEET.now();
         let (left, right) = match self.shape {
             SheetShape::Joined => (!self.rail_right, self.rail_right),
-            SheetShape::Card | SheetShape::Islands => return laid(sheet, content, tabs, Some(StickOn::Files), cx),
+            SheetShape::Card | SheetShape::Islands => {
+                let content = on_stickers(content, Corners::all(round));
+                return laid(sheet, content, tabs, Pane::Sheet, None, cx);
+            }
             SheetShape::Open => {
                 // The window itself, which tabs stand on.
                 let feet = tabs.as_ref().map(JoinedTabs::feet);
@@ -107,11 +119,10 @@ impl Sheet {
                     Some(edge) => edge.round(sheet, [], cx),
                     None => sheet,
                 };
-                let stuck = stuck(StickOn::Files, Corners::default(), cx);
                 return div()
                     .relative()
                     .size_full()
-                    .child(sheet.children(stuck).child(content))
+                    .child(sheet.child(on_stickers(content, Corners::default())))
                     .children(feet);
             }
         };
@@ -156,7 +167,8 @@ impl Sheet {
         };
         // What is behind the window is seen through glass, so it isn't drawn on it again.
         let grounds = glass.is_none().then(|| grounds(round, cx));
-        let grounds = grounds.into_iter().flatten().chain(stuck(StickOn::Files, round, cx));
+        let grounds = grounds.into_iter().flatten();
+        let content = on_stickers(content, round);
         div()
             .relative()
             .size_full()
@@ -261,9 +273,16 @@ impl Outline {
     }
 }
 
-/// `sheet` with `content` on it, as a card that lies on the window, with what is stuck `on` it. In a part of the window that has
-/// a color of its own it has that, and nothing of what is on the window.
-fn laid<E>(sheet: E, content: impl IntoElement, tabs: Option<JoinedTabs>, on: Option<StickOn>, cx: &App) -> Div
+/// `sheet` with `content` on it, as a card that lies on the window: this kind of `pane`, with what is `stuck` on it. In a part of
+/// the window that has a color of its own it has that, and nothing of what is on the window.
+fn laid<E>(
+    sheet: E,
+    content: impl IntoElement,
+    tabs: Option<JoinedTabs>,
+    pane: Pane,
+    stuck: Option<AnyElement>,
+    cx: &App,
+) -> Div
 where
     E: IntoElement + Styled + ParentElement,
 {
@@ -274,16 +293,11 @@ where
         tabs: tabs.clone(),
     };
     let sheet = sheet.rounded(round);
-    let pane = if on == Some(StickOn::Files) {
-        Pane::Sheet
-    } else {
-        Pane::Panel
-    };
     let part = Region::now();
     // What is behind the window is seen through glass, so it isn't drawn on it again.
     let plain = is_glass(pane, cx) || part != Region::Sheet && theme::stands_apart(part, cx);
     let grounds = (!plain).then(|| grounds(Corners::all(round), cx)).into_iter().flatten();
-    let grounds = grounds.chain(on.and_then(|on| stuck(on, Corners::all(round), cx)));
+    let grounds = grounds.chain(stuck);
     let feet = tabs.as_ref().map(JoinedTabs::feet);
     div()
         .relative()
@@ -300,7 +314,14 @@ where
 /// `content` on a card of its own, which `tabs` may be a part of, with what is stuck `on` it: the files', the sidebar's or
 /// another.
 pub(super) fn card(content: impl IntoElement, tabs: Option<JoinedTabs>, on: Option<StickOn>, cx: &App) -> Div {
-    laid(div().relative().size_full().overflow_hidden(), content, tabs, on, cx)
+    let pane = if on == Some(StickOn::Files) {
+        Pane::Sheet
+    } else {
+        Pane::Panel
+    };
+    let stuck = on.and_then(|on| stuck(on, Corners::all(theme::size::RADIUS_SHEET.now()), cx));
+    let card = div().relative().size_full().overflow_hidden();
+    laid(card, content, tabs, pane, stuck, cx)
 }
 
 /// How much of what is on the window is on the sheet too, where `usual` is how much of it that is for a sheet as Glint's: as

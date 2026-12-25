@@ -19,11 +19,13 @@ use std::sync::Arc;
 
 mod edit_menu;
 mod follows;
+mod ground;
 pub mod joined;
 pub mod parts;
 mod presence;
 
 pub use follows::{FollowsKeyboard, follows_keyboard};
+pub use ground::{OnGround, on_ground};
 #[cfg(any(test, feature = "test-support"))]
 pub use presence::leaving;
 pub use presence::{

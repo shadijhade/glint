@@ -8,11 +8,11 @@ use crate::explorer::fake::FakeDisk;
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
 use crate::testing::{self, AtWork, bounds_of, by_id, has_id, press};
-use crate::{actions, explorer, state, theme};
+use crate::{actions, art, explorer, state, theme};
 use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::store::Backdrop;
-use glint_model::style::{BarEdge, BarShape, Lines, SheetShape, SidebarAt, Style, TabsAt};
+use glint_model::style::{BarEdge, BarShape, Lines, Motif, SheetShape, SidebarAt, Spot, Sticker, Style, TabsAt};
 use gpui_kit::component::Theme;
 use gpui_kit::test::TestWindowExt as _;
 use std::collections::HashMap;
@@ -250,6 +250,40 @@ fn nothing_is_painted_under_the_windows_own_fill(cx: &mut TestAppContext) {
         (first, theme::window_fill(cx))
     });
     assert_eq!(first, Some(fill.into()));
+}
+
+/// A figure that stands in a head and comes down over the files is in one piece where the preview is beside them.
+#[gpui_kit::test]
+fn what_is_stuck_at_the_top_of_the_files_ends_where_their_head_does(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace(cx);
+    visual.simulate_resize(size(px(1400.), px(800.)));
+    let [top, foot] = [Spot::TopEnd, Spot::BottomEnd].map(|at| Sticker {
+        at,
+        x: 0,
+        y: 0,
+        ..Sticker::new(Motif::parse("cat").expect("a sign"))
+    });
+    for &sheet in SheetShape::ALL {
+        let style = Style {
+            sheet,
+            stickers: [top.clone(), foot.clone()].into_iter().collect(),
+            ..Style::default()
+        };
+        wear(&mut visual, style);
+        let parts = parts_of(&mut visual);
+        let (head, preview) = (parts[&Part::Header], parts[&Part::Preview]);
+        assert!(
+            head.right() < preview.left() + px(2.),
+            "{sheet:?}: the preview is beside them"
+        );
+        let ends = visual
+            .update(|_, cx| [&top, &foot].map(|sticker| art::sticker_box(sticker, cx).expect("it is drawn").right()));
+        let of_foot = if sheet == SheetShape::Islands { head } else { preview };
+        for (end, part) in ends.into_iter().zip([head, of_foot]) {
+            assert!((end - part.right()).abs() <= px(3.), "{sheet:?}: {end:?} at {part:?}");
+        }
+    }
 }
 
 #[gpui_kit::test]

@@ -102,7 +102,8 @@ choice! {
     StickOn {
         /// Behind everything, seen where the window is and through the sheet.
         Window "window" english!("Behind"),
-        /// On the sheet, under the files.
+        /// On the sheet, under the files. At its top that is where they and their head are: a preview beside them has the
+        /// rest of it.
         Files "files" english!("Under the files"),
         /// On the head over the files, under what is written there. It is there as long as the head is more than a line.
         Head "head" english!("Folder header"),
