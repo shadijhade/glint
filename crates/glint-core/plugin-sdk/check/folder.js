@@ -8,7 +8,7 @@ import { hiddenIn, inOneLine, readJson, shortened, textOf } from "./text.js";
 const MOST_FILES = 500;
 const MOST_PICTURES = 6;
 const LONGEST_LINE = 400;
-const LARGEST_OWN = 2 * 1024 * 1024;
+const LARGEST_OWN = 4 * 1024 * 1024;
 const LARGEST = 20 * 1024 * 1024;
 
 const TEXTS = new Set(["ts", "js", "mjs", "json", "md", "txt", "svg", "csv", "tsv", "html", "css", "xml", "yml"]);
