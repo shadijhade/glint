@@ -88,7 +88,7 @@ function Select-Row {
     throw "could not select the row '$Name' (rows: $((Get-RowNames -List $List) -join ', '))"
 }
 
-# Types a path into the address bar (Ctrl+L) and presses Enter.
+# Types a path into the address bar (Ctrl+L) and presses Enter once it is there: on a busy PC the letters take their time.
 function Open-Path {
     param([string]$Path)
     Send-Key 'ctrl+l'
@@ -96,7 +96,8 @@ function Open-Path {
     Start-Sleep -Milliseconds 150
     Send-Key 'ctrl+a'
     Send-Text $Path
-    Start-Sleep -Milliseconds 250
+    $typed = { (Get-ElText (Find-El -Type Edit -Name 'Address')) -eq $Path }
+    if (-not (Wait-Until -Seconds 20 -Cond $typed)) { throw 'the address box did not take the path' }
     Send-Key 'enter'
 }
 

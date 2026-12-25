@@ -366,10 +366,17 @@ function Get-IsSelected {
     catch { return $false }
 }
 
-# The file lists on screen (two with the dual pane): each is the 'Files' (or 'Search results'...) list.
+# The file lists on screen (two with the dual pane): each is the 'Files' (or 'Search results'...) list. The preview pane
+# has a list called 'Files' too, of what is in the selected folder: that isn't one of them.
 function Get-FileLists {
+    $previewed = @(Find-Els -Type Group -Name 'Preview pane' | ForEach-Object { Find-Els -Type List -Root $_ })
     $out = @()
-    foreach ($name in 'Files', 'Search results', 'Recycle Bin') { $out += @(Find-Els -Type List -Name $name) }
+    foreach ($name in 'Files', 'Search results', 'Recycle Bin') {
+        foreach ($list in (Find-Els -Type List -Name $name)) {
+            $same = $previewed | Where-Object { [System.Windows.Automation.Automation]::Compare($_, $list) }
+            if (-not $same) { $out += $list }
+        }
+    }
     return $out
 }
 
@@ -497,9 +504,10 @@ function Invoke-Click {
 }
 
 # A real drag with the left button from one point to another (screen pixels). `-Ctrl` and `-Shift` hold that key once the
-# drag is under way, which is how Glint (as Explorer does) makes a drop a copy or a move whatever the drives.
+# drag is under way, which is how Glint (as Explorer does) makes a drop a copy or a move whatever the drives. `-HoldMs` is
+# how long it stays there before the drop: a folder opens under files that are held over it for 450 ms.
 function Invoke-DragPoints {
-    param([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [switch]$Ctrl, [switch]$Shift, [int]$Steps = 18, [int]$HoldMs = 500)
+    param([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [switch]$Ctrl, [switch]$Shift, [int]$Steps = 18, [int]$HoldMs = 120)
     $key = [uint16]0
     if ($Ctrl) { $key = [uint16]0x11 }
     if ($Shift) { $key = [uint16]0x10 }

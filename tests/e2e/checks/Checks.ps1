@@ -593,8 +593,8 @@ Add-Check 'marks' 'Alt+1 labels the selected file (its row says so), label:red f
 Add-Check 'settings' 'Ctrl+, opens Settings with its sections; Escape closes it' {
     Send-Key 'ctrl+,'
     Assert-Eventually { Get-SettingsDialog } 'Ctrl+, opens Settings'
-    Assert-True (Find-El -Type Group -Name 'Settings sections') 'it lists its sections'
-    $section = Find-El -Type Button -Name 'Appearance'
+    Assert-True (Find-El -Type Tab -Name 'Settings sections') 'it lists its sections'
+    $section = Find-El -Type TabItem -Name 'Appearance'
     Assert-True $section "with an 'Appearance' section"
     Invoke-Click $section
     Assert-Eventually { Find-El -Type Group -Name 'Appearance' } 'choosing a section shows its page'
@@ -645,7 +645,7 @@ Add-Check 'custom-menu' "a command made in Settings is in the folder menu and in
 Add-Check 'tabs-sidebar' 'Ctrl+T opens a tab, a sidebar place opens in it, Ctrl+W closes it' {
     Send-Key 'ctrl+t'
     Assert-Eventually { @(Find-Els -Type TabItem).Count -eq 2 } 'Ctrl+T adds a tab'
-    $docs = Find-El -Type Button -Name 'Documents'
+    $docs = Find-El -Type TreeItem -Name 'Documents'
     Assert-True $docs "the sidebar has 'Documents'"
     Invoke-Click $docs
     Assert-Eventually { (Get-TabTitle) -eq 'Documents' } 'clicking a sidebar place opens it in the tab'
