@@ -148,7 +148,7 @@ fn line(brush: &mut Brush<'_>, row: Area, (nth, file): (usize, &File), columns: 
         brush.mark(row, round, mark, LineAt::Start);
     }
     if rows == Rows::Ruled {
-        brush.rule((row.x, row.bottom), row.wide(), t.stroke);
+        brush.rule((row.x, row.bottom), row.wide(), theme::ruling(&t));
     }
     let on = if selected { marked(brush.cx) } else { Region::now() };
     on.within(|| what_is_on(brush, row, file, columns));

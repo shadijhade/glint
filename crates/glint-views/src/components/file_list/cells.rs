@@ -518,7 +518,7 @@ impl FileList {
                         .left(INSET)
                         .right(INSET)
                         .h(px(1.))
-                        .bg(row.t.stroke),
+                        .bg(theme::ruling(row.t)),
                 )
             })
             // The label's wash: a rounded fill inside the line, as the highlight is, and drawn before it, so the

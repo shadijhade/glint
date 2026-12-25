@@ -187,6 +187,17 @@ pub fn stripe(tokens: &Tokens) -> Hsla {
     tokens.accent.opacity(0.5)
 }
 
+/// The line under each row of a list whose rows are ruled. It is there in a window without lines, too: whoever asks for
+/// ruled rows means these.
+#[must_use]
+pub fn ruling(tokens: &Tokens) -> Hsla {
+    if tokens.stroke.a > 0. {
+        tokens.stroke
+    } else {
+        tokens.foreground.opacity(0.09)
+    }
+}
+
 impl Tokens {
     /// The light set.
     #[must_use]
