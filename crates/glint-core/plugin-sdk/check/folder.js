@@ -173,11 +173,14 @@ export function newsOf(changelog, version) {
     const versionIn = (section) => section.trim().split(/\s/, 1)[0].replace(/^v/, "");
     const section = sections.find((section) => versionIn(section) === version);
     if (section === undefined) return undefined;
-    const lines = section
+    // An item of the list, or a paragraph, can go on in the lines after its first.
+    const items = section
         .split("\n")
         .slice(1)
-        .map((line) => line.replace(/^\s*[-*] +/, "").trim());
-    const said = lines.filter((line) => line !== "").map((line) => (/[.!?…:]$/.test(line) ? line : `${line}.`));
+        .join("\n")
+        .split(/\n\s*\n|\n(?=\s*[-*] )/)
+        .map((item) => inOneLine(item.replace(/^\s*[-*] +/, "")));
+    const said = items.filter((item) => item !== "").map((item) => (/[.!?…:]$/.test(item) ? item : `${item}.`));
     const text = inOneLine(said.join(" ").replace(/[`*_]|\[([^\]]*)\]\([^)]*\)/g, "$1"));
     return text === "" ? undefined : shortened(text.replace(/\.$/, ""), 500);
 }

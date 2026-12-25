@@ -140,10 +140,13 @@ test("the marketplace's page has the text without its pictures", () => {
 
 test("what is new is the section of the version, in a line", () => {
     const changes =
-        "# Changes\n\n## 1.10.0\n\n- Reads `xlsx` too\n- **Faster**\n\n## v1.1.0 (2026-12-01)\n\nOne thing.\n\n## 1.0.0\n";
+        "# Changes\n\n## 1.10.0\n\n- Reads `xlsx` too\n- **Faster**\n\n## v1.1.0 (2026-12-01)\n\nOne thing.\n\n## 1.0.0";
     assert.equal(newsOf(changes, "1.10.0"), "Reads xlsx too. Faster");
     assert.equal(newsOf(changes, "1.1.0"), "One thing");
     assert.equal(newsOf(changes, "1.0.0"), undefined);
+    // An item that goes on in the next line is one sentence.
+    const wrapped = "## 2.0.0\n\n- Reads `xlsx`\n  too. And\n  `csv`\n- Faster\n\nIt is\nnew.\n";
+    assert.equal(newsOf(wrapped, "2.0.0"), "Reads xlsx too. And csv. Faster. It is new");
     assert.equal(newsOf(changes, "1.1"), undefined);
     assert.equal(newsOf(`## 1.0.0\n\n${"word ".repeat(200)}`, "1.0.0").length, 500);
 });
