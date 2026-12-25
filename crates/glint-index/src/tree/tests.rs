@@ -958,3 +958,24 @@ fn random_changes_keep_totals_exact() {
     assert!(tree.names.len() < arena);
     assert_eq!(find(&tree, "*", ROOT, true, &[]), before);
 }
+
+#[test]
+fn a_search_finds_an_i_with_or_without_its_dot_but_a_path_names_one_folder() {
+    let mut tree = sample();
+    tree.set_record(50, &dir(1, &[(21, "İstanbul")]));
+    tree.set_record(51, &file(1, &[(50, "IŞIK.txt")]));
+    assert_eq!(find(&tree, "istanbul", ROOT, false, &[]), [r"Users\me\İstanbul"]);
+    assert_eq!(find(&tree, "ışık", ROOT, false, &[]), [r"Users\me\İstanbul\IŞIK.txt"]);
+    assert_eq!(
+        find(&tree, r"istanbul\ışık", ROOT, false, &[]),
+        [r"Users\me\İstanbul\IŞIK.txt"]
+    );
+    // To Windows İ, ı and i are three letters, so these are three folders.
+    assert_eq!(tree.resolve(r"users\me\İSTANBUL"), Some(50));
+    assert_eq!(tree.resolve(r"users\me\istanbul"), None);
+    tree.set_record(52, &dir(1, &[(21, "ıstanbul")]));
+    tree.set_record(53, &dir(1, &[(21, "istanbul")]));
+    assert_eq!(tree.resolve(r"users\me\İSTANBUL"), Some(50));
+    assert_eq!(tree.resolve(r"users\me\ıSTANBUL"), Some(52));
+    assert_eq!(tree.resolve(r"users\me\ISTANBUL"), Some(53));
+}

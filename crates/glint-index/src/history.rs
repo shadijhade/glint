@@ -689,7 +689,7 @@ impl History {
     /// at most `max` of it; and whether more matched.
     #[must_use]
     pub fn find(&self, query: &str, since: i64, max: usize) -> (Vec<&Event>, bool) {
-        let query = query.trim().to_lowercase();
+        let query = glint_query::fold(query.trim());
         let matches = |e: &&Event| {
             e.time >= since
                 && (query.is_empty()

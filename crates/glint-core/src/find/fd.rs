@@ -34,7 +34,7 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     }
     let full_path = terms.iter().any(|t| glint_query::is_path_term(t));
     // Filters alone search every name.
-    let fixed = !full_path && !terms.is_empty() && !terms.iter().any(|t| t.contains(['*', '?']));
+    let fixed = !full_path && !terms.is_empty() && !terms.iter().any(|t| t.contains(['*', '?']) || t.contains(AN_I));
     let mut patterns = terms.into_iter().map(|t| {
         if full_path {
             full_path_regex(&t)
@@ -95,15 +95,28 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     Ok(Some(args))
 }
 
-/// `text` as a regular expression, with `any` for each `*` and `one` for each `?`. Every other character is itself.
+/// The letters that [`fold`] makes an i. Ignoring case, fd takes only i and I as one.
+const AN_I: [char; 4] = ['i', 'I', 'ı', 'İ'];
+
+/// `text` as a regular expression, with `any` for each `*` and `one` for each `?`. An i is any of [`AN_I`], and every
+/// other character is itself.
 fn wildcard_regex(text: &str, any: &str, one: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            '*' => any.into(),
-            '?' => one.into(),
-            c => regex::escape(c.encode_utf8(&mut [0; 4])),
-        })
-        .collect()
+    // A combining dot after an i is no letter of its own (`fold`).
+    const DOT: char = '\u{307}';
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '*' => out.push_str(any),
+            '?' => out.push_str(one),
+            c if AN_I.contains(&c) => {
+                while chars.next_if_eq(&DOT).is_some() {}
+                out.push_str(r"[iıİ]\x{307}*");
+            }
+            c => out.push_str(&regex::escape(c.encode_utf8(&mut [0; 4]))),
+        }
+    }
+    out
 }
 
 /// A term as a regular expression over names, as the index matches it: one with `*` or `?` is the whole name, any other
@@ -399,5 +412,52 @@ mod tests {
         }
         // Filters alone search every name.
         assert_eq!(found_by_fd(&dir, "ext:jpg"), ["photo1.jpg", "photo[1].jpg"]);
+    }
+
+    #[test]
+    fn an_i_means_to_fd_what_it_means_to_the_index() {
+        if proc::locate("fd").is_none() {
+            eprintln!("fd isn't here: skipped");
+            return;
+        }
+        let dir = Scratch::new("fd-dotted-i");
+        let names = [
+            "IŞIK.txt",
+            "I\u{307}zmir.txt",
+            "Istanbul.md",
+            "ılık.txt",
+            "İstanbul.txt",
+            "Ístanbul.txt",
+            "İ.txt",
+        ];
+        for name in names {
+            std::fs::write(dir.join(name), "").unwrap();
+        }
+        for (query, expected) in [
+            ("istanbul", &["Istanbul.md", "İstanbul.txt"][..]),
+            ("İSTANBUL", &["Istanbul.md", "İstanbul.txt"]),
+            ("ıstanbul txt", &["İstanbul.txt"]),
+            ("?stanbul.txt", &["Ístanbul.txt", "İstanbul.txt"]),
+            // An İ is one letter.
+            ("?.txt", &["İ.txt"]),
+            ("??.txt", &[]),
+            ("ışık", &["IŞIK.txt"]),
+            ("ILIK", &["ılık.txt"]),
+            ("izm", &["I\u{307}zmir.txt"]),
+            ("İzmir.*", &["I\u{307}zmir.txt"]),
+            ("path:istanbul.t", &["İstanbul.txt"]),
+        ] {
+            assert_eq!(found_by_fd(&dir, query), expected, "fd, by {query}");
+            let matcher = NameMatcher::new(query).unwrap();
+            let mut by_index: Vec<&str> = names
+                .into_iter()
+                .filter(|name| {
+                    let folded = fold(name);
+                    matcher.matches_in(name.as_bytes(), Some(folded.as_bytes()), folded.as_bytes())
+                })
+                .collect();
+            by_index.sort_unstable();
+            assert_eq!(by_index, expected, "the index, by {query}");
+        }
     }
 }

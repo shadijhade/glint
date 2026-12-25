@@ -134,10 +134,9 @@ fn steps(matched: impl FnOnce() -> bool) -> (bool, usize) {
 
 #[test]
 fn a_pattern_longer_than_a_name_still_matches_a_folded_one() {
-    // Folding turns İ into i and a combining dot, so a name of 255 characters folds to 510, and a
-    // pattern with more tokens than a name has characters can still match it.
+    // A pattern of the longest name's every character, and stars besides, has more tokens than the name has characters.
     let name = "İ".repeat(255);
-    let pattern = format!("*{}*", "i?".repeat(255));
+    let pattern = format!("*{}?*", "i".repeat(254));
     assert!(matches(&pattern, &name));
 }
 
@@ -408,4 +407,29 @@ fn ascii_search_finds_every_position() {
     assert!(contains_ascii(b"ab", b""));
     assert!(!contains_ascii(b"", b"a"));
     assert!(!contains_ascii(b"ba", b"ab"));
+}
+
+#[test]
+fn an_i_matches_with_or_without_its_dot() {
+    for query in [
+        "istanbul",
+        "İSTANBUL",
+        "ISTANBUL",
+        "ıstanbul",
+        "istanbul*",
+        "?stanbul.txt",
+        "path:istanbul",
+    ] {
+        for name in ["İstanbul.txt", "istanbul.txt", "ISTANBUL.TXT", "I\u{307}stanbul.txt"] {
+            let path = fold(name);
+            let folded = (!name.is_ascii()).then_some(path.as_bytes());
+            let matcher = NameMatcher::new(query).unwrap();
+            assert!(
+                matcher.matches_in(name.as_bytes(), folded, path.as_bytes()),
+                "{query} in {name}"
+            );
+        }
+    }
+    assert!(matches("ışık", "IŞIK.txt") && matches("IŞIK", "ışık.txt"));
+    assert!(!matches("istanbul", "Ístanbul.txt"), "an accent is another letter");
 }

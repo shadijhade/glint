@@ -11,7 +11,7 @@ use crate::marks::wanted::passes;
 use crate::num::saturating_u64;
 use crate::paths::into_text;
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
-use glint_query::{Day, Item, Kind, Prop, Query, Taken, TimeUnit, age_secs, clean_term, fold, parse};
+use glint_query::{Day, Item, Kind, Prop, Query, Taken, TimeUnit, age_secs, clean_term, fold, fold_lower, parse};
 use glint_win::locale::decomposed;
 use regex::Regex;
 use std::cell::OnceCell;
@@ -248,14 +248,14 @@ impl NameTerm {
         glob.unwrap_or(NameTerm::Unusable)
     }
 
-    /// Whether `e` matches the term. `path` holds the entry's path as [`folded_path`] gives it, made the first time a
-    /// term asks for it.
-    fn matches(&self, e: &FileEntry, path: &OnceCell<String>) -> bool {
+    /// Whether `e`, whose folded name is `name`, matches the term. `path` holds the entry's path as [`folded_path`]
+    /// gives it, made the first time a term asks for it.
+    fn matches(&self, e: &FileEntry, name: &str, path: &OnceCell<String>) -> bool {
         let folded = || path.get_or_init(|| folded_path(e)).as_str();
         match self {
-            NameTerm::Name(part) => part.is_in(&e.lower),
+            NameTerm::Name(part) => part.is_in(name),
             NameTerm::Path(part) => part.is_in(folded()),
-            NameTerm::NameGlob(re) => re.is_match(&e.lower),
+            NameTerm::NameGlob(re) => re.is_match(name),
             NameTerm::PathGlob(re) => re.is_match(folded()),
             NameTerm::Unusable => false,
         }
@@ -313,9 +313,10 @@ pub fn matcher_marks<'a, 'f: 'a>(
     let marks = marks.filter(|_| !filters.marks().is_empty());
     let unmarked = Marks::default();
     Some(Box::new(move |e| {
+        let name = fold_lower(&e.lower);
         let item = Item {
             name: e.name.as_bytes(),
-            folded: Some(e.lower.as_bytes()),
+            folded: Some(name.as_bytes()),
             kind: Kind::of_dir(e.dir),
             // A folder is 0 where only its entry was listed, and its total where it was read (the index,
             // an archive): 0 can't tell an empty folder from an unsized one, so it is no size.
@@ -331,7 +332,7 @@ pub fn matcher_marks<'a, 'f: 'a>(
                 })
             })
             && marks.is_none_or(|of| passes(filters.marks(), of(e).unwrap_or(&unmarked)))
-            && names.iter().all(|n| n.matches(e, &path))
+            && names.iter().all(|n| n.matches(e, &name, &path))
     }))
 }
 

@@ -78,8 +78,8 @@ impl LedgerReach {
         let mut relative = String::new();
         for name in parts {
             at.push(name);
-            let lower = name.to_lowercase();
-            let folded = (!name.is_ascii()).then_some(lower.as_bytes());
+            let folded = (!name.is_ascii()).then(|| glint_query::fold(name));
+            let folded = folded.as_deref().map(str::as_bytes);
             if self.excludes.name(name.as_bytes(), folded) {
                 return false;
             }

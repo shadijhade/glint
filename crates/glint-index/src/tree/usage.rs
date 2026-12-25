@@ -3,7 +3,7 @@
 use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, ROOT, Tree, UsageItem};
 use crate::growth::RecordHasher;
 use crate::{num, wtf8};
-use glint_query::fold;
+use glint_query::fold_lower;
 use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
@@ -82,9 +82,10 @@ impl Tree {
         true
     }
 
-    fn name_is(&self, id: u32, lower: &str) -> bool {
+    fn name_is(&self, id: u32, lower: &str, folded: &str) -> bool {
         match self.folded(id) {
-            Some(folded) => folded == lower.as_bytes(),
+            // Names a search takes as alike (İ and i) can be two folders, so the names themselves decide.
+            Some(copy) => copy == folded.as_bytes() && self.name(id).to_lowercase() == lower,
             None => self.name_bytes(id).eq_ignore_ascii_case(lower.as_bytes()),
         }
     }
@@ -103,8 +104,9 @@ impl Tree {
         for part in relative.split(|&b| b == b'\\' || b == b'/').filter(|p| !p.is_empty()) {
             let kids = self.kids.of(dir);
             let id = kids.iter().find(|&&id| self.name_bytes(id) == part).or_else(|| {
-                let lower = fold(&wtf8::lossy(part));
-                kids.iter().find(|&&id| self.name_is(id, &lower))
+                let lower = wtf8::lossy(part).to_lowercase();
+                let folded = fold_lower(&lower);
+                kids.iter().find(|&&id| self.name_is(id, &lower, &folded))
             })?;
             dir = self.links[*id as usize].rec;
         }

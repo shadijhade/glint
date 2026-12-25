@@ -31,7 +31,10 @@ const MAGIC: &[u8; 8] = b"SHUIIDX\0";
 /// - 5: links with the same name share it in the arena.
 /// - 6: names are kept in WTF-8, unpaired surrogates included. An older snapshot with a name that holds U+FFFD
 ///   loads with `lossy_names` set, and one fresh scan brings back what the disk has there.
-const FORMAT: u32 = 6;
+/// - 7: the copies names are matched by have İ and ı as i.
+const FORMAT: u32 = 7;
+/// The format before İ and ı were folded to i. It is still read, and the copies are folded anew once it is loaded.
+const DOTTED: u32 = 6;
 /// The format before names were kept in WTF-8. It is still read.
 const LOSSY: u32 = 5;
 /// The format before names were shared. It is still read, and names are shared once it is loaded.
@@ -425,7 +428,7 @@ impl Header {
     /// `Format` when `h` isn't a snapshot header of this format, and `Size` when its counts can't add up to `len`.
     fn parse(h: &[u8], len: u64) -> Result<Header, LoadError> {
         let format = u32_in(h, 8);
-        if !h.starts_with(MAGIC) || ![FORMAT, LOSSY, UNSHARED].contains(&format) {
+        if !h.starts_with(MAGIC) || ![FORMAT, DOTTED, LOSSY, UNSHARED].contains(&format) {
             return Err(LoadError::Format);
         }
         let meta = Meta {
@@ -520,7 +523,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     let mut arena = vec![0u8; names];
     input.fill(&mut arena)?;
     // Only a name with U+FFFD can differ from the disk, so an older snapshot without one needs no fresh scan.
-    meta.lossy_names = format != FORMAT && arena.windows(REPLACEMENT.len()).any(|bytes| bytes == REPLACEMENT);
+    meta.lossy_names = format <= LOSSY && arena.windows(REPLACEMENT.len()).any(|bytes| bytes == REPLACEMENT);
     let mark_list = input.items(marks, MARK, |_, b| Mark {
         epoch: u16_in(b, 0),
         at: u64_in(b, 8).cast_signed(),
@@ -544,6 +547,9 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
         .unwrap_or_default();
 
     check_links(&rec_list, &link_list, &arena, &next_names)?;
+    if format != FORMAT {
+        Tree::refold(&mut arena, &link_list);
+    }
     let mut tree = Tree::from_parts(rec_list, link_list, arena, next_names);
     if format == UNSHARED {
         tree.compact();
@@ -791,6 +797,54 @@ mod tests {
         }
         for format in [UNSHARED - 1, FORMAT + 1] {
             assert!(matches!(decode(&with_format(&plain, format)), Err(LoadError::Format)));
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A snapshot from before İ and ı were folded to i has the old copies after its names. It loads with new ones.
+    #[test]
+    fn an_older_snapshot_is_folded_anew() {
+        let dir = scratch_dir("folded");
+        let path = dir.join("C.idx");
+        let mut tree = sample();
+        for (n, name, folded) in [
+            (23, "İstanbul.txt", "i\u{307}stanbul.txt"),
+            (24, "IŞIK.txt", "işik.txt"),
+            (25, "ılık.txt", "ılık.txt"),
+        ] {
+            tree.set_record(
+                n,
+                &RecordState {
+                    seq: 1,
+                    names: vec![(make_ref(20, 1), name.into())],
+                    ..Default::default()
+                },
+            );
+            let id = tree.links_of(n).next().unwrap() as usize;
+            tree.links[id].name = u32::try_from(tree.names.len()).unwrap();
+            tree.names.extend_from_slice(name.as_bytes());
+            tree.names
+                .extend_from_slice(&u16::try_from(folded.len()).unwrap().to_le_bytes());
+            tree.names.extend_from_slice(folded.as_bytes());
+        }
+        save(&path, &tree, &sample_meta()).unwrap();
+        let bytes = fs::read(&path).unwrap();
+        for format in [UNSHARED, LOSSY, DOTTED] {
+            let (loaded, meta) = decode(&with_format(&bytes, format)).unwrap();
+            assert!(!meta.lossy_names, "format {format}");
+            for (query, name) in [("istanbul", "İstanbul.txt"), ("ışık", "IŞIK.txt"), ("ılık", "ılık.txt")] {
+                let found = loaded.search(&Search {
+                    matcher: &NameMatcher::new(query).unwrap(),
+                    filters: &Filters::default(),
+                    now: 0,
+                    scopes: &[ROOT],
+                    hidden: true,
+                    excludes: &Excludes::default(),
+                });
+                let names: Vec<_> = found.iter().map(|&id| loaded.name(id)).collect();
+                assert_eq!(names, [name], "{query} in format {format}");
+            }
+            assert_eq!(loaded.resolve("üsers"), Some(20));
         }
         fs::remove_dir_all(&dir).unwrap();
     }

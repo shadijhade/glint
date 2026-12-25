@@ -700,3 +700,22 @@ fn tags_are_taken_one_by_one_and_all_of_a_group_must_match() {
     assert!(filter.accepts_tags("Red", ["a", "work"].into_iter(), ""));
     assert!(!filter.accepts_tags("Red", ["old", "work"].into_iter(), ""));
 }
+
+#[test]
+fn every_i_folds_to_the_same_letter() {
+    // Turkish has a dotted and a dotless i, each in both cases, and a Mac writes the dotted capital as I and a dot.
+    for text in ["ISIK", "ısık", "İSİK", "isik", "I\u{307}sI\u{307}k"] {
+        assert_eq!(fold(text), "isik", "{text}");
+    }
+    // Other marks and letters stay.
+    assert_eq!(fold("ÉTÉ IŞIK î Ï e\u{307}"), "été işik î ï e\u{307}");
+    let f = parse("ext:KAYIT").unwrap().filters;
+    let of = |name: &'static str| {
+        let folded: &'static str = fold(name).leak();
+        f.accepts(Item {
+            folded: Some(folded.as_bytes()),
+            ..file(name.as_bytes(), 0, 0)
+        })
+    };
+    assert!(of("ses.kayıt") && of("ses.KAYIT") && !of("ses.kayak"));
+}

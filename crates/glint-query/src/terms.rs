@@ -1,5 +1,7 @@
 //! Splitting a query into terms, and the terms that name a path.
 
+use std::borrow::Cow;
+
 /// Splits a query into terms; "double quotes" keep spaces in one term.
 #[must_use]
 pub fn terms(query: &str) -> Vec<String> {
@@ -23,10 +25,35 @@ pub fn terms(query: &str) -> Vec<String> {
     terms
 }
 
-/// The lowercase form names and terms are compared in.
+/// The form a search compares names and terms in: lowercase, with İ and ı as i ([`fold_lower`]). Texts that are alike in
+/// it can be two names to Windows, so it finds names and never tells whether two are the same.
 #[must_use]
 pub fn fold(text: &str) -> String {
-    text.to_lowercase()
+    let lower = text.to_lowercase();
+    match fold_lower(&lower) {
+        Cow::Owned(folded) => folded,
+        Cow::Borrowed(_) => lower,
+    }
+}
+
+/// What [`fold`] makes of a text that is lowercase already. Turkish writes i in capitals as İ, which is an i and a
+/// combining dot in lowercase, and ı as I, which is i in lowercase: without the dot, and with ı as i, each is found by
+/// the other. Never longer than `lower`.
+#[must_use]
+pub fn fold_lower(lower: &str) -> Cow<'_, str> {
+    const DOT: char = '\u{307}';
+    if lower.is_ascii() || !lower.contains(['ı', DOT]) {
+        return Cow::Borrowed(lower);
+    }
+    let mut out = String::with_capacity(lower.len());
+    for c in lower.chars() {
+        match c {
+            'ı' => out.push('i'),
+            DOT if out.ends_with('i') => {}
+            c => out.push(c),
+        }
+    }
+    Cow::Owned(out)
 }
 
 /// Whether a query term matches against the item's path rather than its base name alone: any term
