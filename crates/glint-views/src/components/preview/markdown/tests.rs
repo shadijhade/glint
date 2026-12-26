@@ -100,6 +100,46 @@ fn a_document_that_goes_on_past_what_was_read_says_so(cx: &mut TestAppContext) {
     ));
 }
 
+/// A document of `count` lines, each a word that says which line it is.
+fn short_lines(count: usize) -> String {
+    let mut text = String::new();
+    for line in 1..=count {
+        text.push('w');
+        text.push_str(&line.to_string());
+        text.push('\n');
+    }
+    text
+}
+
+/// Bug: a file of short lines was drawn as far as it is read, 256 KB of it. 33,000 lines of small lists took 340 MB,
+/// most of which the process kept once the preview was gone, and 8,700 small tables 17 seconds of a processor.
+#[gpui_kit::test]
+fn a_document_of_many_short_lines_is_drawn_up_to_a_number_of_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let most = document::MOST_LINES;
+    let (view, mut visual) = open(cx, "C:\\docs\\lines.md", &short_lines(most + 5));
+    settle(&mut visual, |cx| view.read_with(cx, Previewer::is_ready));
+    let drawn = view.read_with(&visual, MarkdownPreview::rendered_text);
+    assert!(drawn.contains(&format!("w{most}")), "its line {most} is drawn");
+    assert!(!drawn.contains(&format!("w{}", most + 1)), "and not the next");
+    assert!(has(
+        &mut visual,
+        "Preview shows the beginning of the file. Open it to see the rest."
+    ));
+}
+
+#[gpui_kit::test]
+fn a_document_of_as_many_lines_as_are_drawn_is_whole(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (_view, mut visual) = open(cx, "C:\\docs\\fits.md", &short_lines(document::MOST_LINES));
+    assert!(!has(
+        &mut visual,
+        "Preview shows the beginning of the file. Open it to see the rest."
+    ));
+}
+
 /// Has the document do what the find bar asks, and gives what there is to say of it.
 fn find(visual: &mut VisualTestContext, view: &Entity<MarkdownPreview>, command: FindCommand) -> String {
     view.update_in(visual, |v, window, cx| v.find_with(command, window, cx));

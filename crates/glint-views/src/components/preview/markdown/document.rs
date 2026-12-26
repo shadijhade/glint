@@ -20,6 +20,21 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// The most lines of a document that are drawn. The view takes memory by the block, and the parser's time for tables
+/// grows with the square of their number: the 33,000 short lines that fit in what is read of a file took 340 MB,
+/// and 8,700 small tables 17 seconds of a processor. This many lines take 65 MB and 0.4 seconds at most.
+pub(super) const MOST_LINES: usize = 4_000;
+
+/// The first [`MOST_LINES`] lines of `text`, and whether it goes on past them.
+fn start_of(mut text: String) -> (String, bool) {
+    let Some((end, _)) = text.match_indices('\n').nth(MOST_LINES - 1) else {
+        return (text, false);
+    };
+    let more = end + 1 < text.len();
+    text.truncate(end + 1);
+    (text, more)
+}
+
 /// The start of a Markdown file, or of a document as Markdown, ready to show.
 #[derive(Clone)]
 pub struct Document {
@@ -36,7 +51,7 @@ impl Document {
     /// Readies what was read. It goes over the whole text, which isn't work for the UI thread.
     #[must_use]
     pub fn of(read: TextRead) -> Self {
-        let mut text = read.text;
+        let (mut text, more) = start_of(read.text);
         let (front, mut start) = Front::of(&text);
         if matches!(front, Front::Nothing) {
             // Two marks with nothing between them.
@@ -47,7 +62,7 @@ impl Document {
             headings: Arc::new(outline::headings(&text, start)),
             text: text.into(),
             front,
-            more: read.truncated,
+            more: read.truncated || more,
             holder: None,
         }
     }
@@ -55,11 +70,12 @@ impl Document {
     /// Readies the document in `file`, which was read as Markdown. None when nothing was found in it.
     #[must_use]
     pub fn converted(file: PathBuf, reading: Reading) -> Option<Self> {
-        (!reading.text.is_empty()).then(|| Self {
-            headings: Arc::new(outline::headings(&reading.text, 0)),
-            text: reading.text.into(),
+        let (text, more) = start_of(reading.text);
+        (!text.is_empty()).then(|| Self {
+            headings: Arc::new(outline::headings(&text, 0)),
+            text: text.into(),
             front: Front::Nothing,
-            more: reading.more,
+            more: reading.more || more,
             holder: Some(file.into()),
         })
     }
