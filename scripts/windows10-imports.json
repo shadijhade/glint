@@ -172,6 +172,7 @@
         "dwmapi.dll": [
             "DwmFlush",
             "DwmGetCompositionTimingInfo",
+            "DwmGetWindowAttribute",
             "DwmSetWindowAttribute"
         ],
         "dwrite.dll": [
@@ -688,6 +689,7 @@
             "GetKeyboardLayoutList",
             "GetKeyboardLayoutNameW",
             "GetKeyboardState",
+            "GetLastActivePopup",
             "GetMenuItemCount",
             "GetMenuState",
             "GetMenuStringW",
@@ -697,6 +699,7 @@
             "GetPointerType",
             "GetProcessWindowStation",
             "GetPropW",
+            "GetShellWindow",
             "GetSystemMetrics",
             "GetSystemMetricsForDpi",
             "GetUserObjectInformationW",
