@@ -70,7 +70,8 @@ pub mod prelude {
         CapacityTone, LineAt, Logical, Page, Picture, ReadOut, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon,
         bring_into_view, capacity_bar, clears_on_escape, col, drive_icon, edge_line, escape_clears, focus_ring,
         forward_icon, free_of, icon, is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep,
-        menu_max_height, release_images, release_returned, row, row_start, rows_in_sight, space, tooltip,
+        menu_max_height, release_images, release_images_everywhere, release_returned, row, row_start, rows_in_sight,
+        space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -963,6 +964,27 @@ pub fn release_images(window: &mut Window, images: impl IntoIterator<Item = Arc<
 /// pictures calls it each frame, as it renders.
 pub fn release_returned(window: &mut Window) {
     release_images(window, []);
+}
+
+/// [`release_images`] in every window, for a caller with no frame of its own to do it in: a timer that lets pictures go
+/// while nothing is drawn. Until a picture's tile is freed, its pixels stay in memory as well.
+pub fn release_images_everywhere(cx: &mut App, images: impl IntoIterator<Item = Arc<gpui_kit::RenderImage>>) {
+    let returned = RETURNED.with(|returned| std::mem::take(&mut *returned.borrow_mut()));
+    let images: Vec<_> = returned.into_iter().chain(images).collect();
+    if images.is_empty() {
+        return;
+    }
+    for window in cx.windows() {
+        let freed = window.update(cx, |_, window, _| {
+            for image in &images {
+                if let Err(error) = window.drop_image(image.clone()) {
+                    glint_core::crash::note(format_args!("couldn't free a picture's GPU memory: {error}"));
+                }
+            }
+        });
+        // A window that closed meanwhile has no atlas any more.
+        freed.ok();
+    }
 }
 
 thread_local! {

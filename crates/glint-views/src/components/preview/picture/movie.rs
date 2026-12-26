@@ -7,16 +7,13 @@ use crate::components::wallpaper::frames::{self, MOST_BYTES as PER_MOVIE};
 use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
 use gpui_kit::{App, ImageFormat, RenderImage, size};
 use image::{DynamicImage, Frame, RgbaImage};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, Weak};
-use std::time::Duration;
 
 const CACHE_BYTES: u64 = 2 * PER_MOVIE;
 const CACHE_ITEMS: usize = 6;
-// A movie no view shows is kept for going back to it: for this long at least, twice this at most.
-const REST: Duration = Duration::from_secs(60);
 
 pub(super) struct Plan {
     delays: Vec<u32>,
@@ -296,7 +293,7 @@ impl Source {
         };
         let users = Arc::downgrade(&ticket.users);
         CACHE.with_borrow_mut(|cache| cache.add(key, ticket.clip.clone(), users.clone()));
-        rest_later(cx);
+        super::rest_later(cx);
         cx.background_executor()
             .spawn(async move {
                 let clip = self.clip.clone();
@@ -350,32 +347,11 @@ impl Cache {
 }
 thread_local! {
     static CACHE: RefCell<Cache> = RefCell::new(Cache::default());
-    // The rounds of `rest_later` are under way.
-    static RESTING: Cell<bool> = const { Cell::new(false) };
 }
-// The rounds end with their app. The next app on this thread starts its own.
-struct Resting;
-impl Drop for Resting {
-    fn drop(&mut self) {
-        RESTING.set(false);
-    }
-}
-// A cached movie held up to `PER_MOVIE` for as long as Glint ran. Now the cache
-// drops what no view shows, every `REST` until it is empty.
-fn rest_later(cx: &App) {
-    if RESTING.replace(true) {
-        return;
-    }
-    cx.spawn(async move |cx| {
-        let _resting = Resting;
-        loop {
-            cx.background_executor().timer(REST).await;
-            if !CACHE.with_borrow_mut(Cache::let_go_unshown) {
-                break;
-            }
-        }
-    })
-    .detach();
+// A cached movie held up to `PER_MOVIE` for as long as Glint ran. A round of `super::rest_later` drops what no view
+// has shown since the round before, and says whether a movie is left.
+pub(super) fn let_go_unshown() -> bool {
+    CACHE.with_borrow_mut(Cache::let_go_unshown)
 }
 pub(super) fn cached(key: &KeptKey) -> Option<Ticket> {
     CACHE.with_borrow_mut(|cache| cache.take(key))
@@ -417,7 +393,7 @@ mod tests {
         let pixels = native.image.as_bytes(0).unwrap();
         assert_eq!(pixels.len(), 8192 * 2 * 4);
         assert_eq!(&pixels[..12], &[0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0]);
-        let calls = Cell::new(0);
+        let calls = std::cell::Cell::new(0);
         assert!(
             clip.for_colors(2, || {
                 calls.set(calls.get() + 1);

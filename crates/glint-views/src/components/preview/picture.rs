@@ -6,8 +6,9 @@
 //! than that has: Windows' codecs give those. An EPS drawing is shown as stet draws it, where that tool is installed.
 //! Only as many of a picture's pixels are held as it is drawn on: zoomed in past those it is read again for more, which
 //! are let go of when it is zoomed out (`PictureView::keep_sharp`). What isn't shown any more is let go of the GPU's atlas
-//! by the next frame ([`release_retired`]). A picture read before is kept (up to a budget) so going back to it is not read
-//! again, and the next one is read ahead for Quick Look (`ahead`).
+//! by the next frame ([`release_retired`]). A picture read before is kept so going back to it is not read again: up to a
+//! budget, and for a minute or two after a view last drew it (`rest_later`). The next one is read ahead for Quick Look
+//! (`ahead`).
 
 pub(super) mod ahead;
 mod decode;
@@ -52,6 +53,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 use stet::Stet;
 use tools::{InRow, Tool};
 use viewport::{Viewport, Zoom};
@@ -69,6 +71,9 @@ const HEADROOM: f32 = 2.;
 const KEPT_BUDGET: u64 = 64 << 20;
 /// The most pictures kept, however small they are.
 const KEPT_COUNT: usize = 32;
+/// How long a picture or a movie that no view shows is kept for going back to it: for this long at least, twice this at
+/// most.
+const REST: Duration = Duration::from_secs(60);
 
 thread_local! {
     /// Pictures whose view has gone, until a frame can let them go of the GPU's atlas.
@@ -77,6 +82,8 @@ thread_local! {
     static PERMITS: Permits = Permits::default();
     /// The pictures read before, for going back to one: the most recently used kept.
     static KEPT: RefCell<KeptPictures> = RefCell::new(KeptPictures::new());
+    /// The rounds of [`rest_later`] are under way.
+    static RESTING: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Hands over a picture that is no longer shown, which the next frame lets go of the GPU's atlas.
@@ -96,6 +103,39 @@ pub(super) fn drawn_in(own: Size<Pixels>, space: Size<Pixels>, density: f32) -> 
 pub fn release_retired(window: &mut Window) {
     let retired = RETIRED.with(|retired| std::mem::take(&mut *retired.borrow_mut()));
     release_images(window, retired);
+}
+
+/// The rounds of [`rest_later`] end with their app. The next app on this thread starts its own.
+struct Resting;
+
+impl Drop for Resting {
+    fn drop(&mut self) {
+        RESTING.set(false);
+    }
+}
+
+/// Has the pictures and the movies that no view shows let go of every [`REST`] from now on, until none is kept. They
+/// stayed for as long as Glint ran, up to the budget: forty photos looked at in a narrow pane left 11 MB behind. A round
+/// frees their tiles in every window itself: the pane would do it with its next frame, and it may draw none for a long
+/// time.
+fn rest_later(cx: &App) {
+    if RESTING.replace(true) {
+        return;
+    }
+    cx.spawn(async move |cx| {
+        let _resting = Resting;
+        loop {
+            cx.background_executor().timer(REST).await;
+            let movies = movie::let_go_unshown();
+            let stills = KEPT.with_borrow_mut(KeptPictures::let_go_unshown);
+            let retired = RETIRED.take();
+            cx.update(|cx| release_images_everywhere(cx, retired));
+            if !(movies || stills) {
+                break;
+            }
+        }
+    })
+    .detach();
 }
 
 /// What shows through a transparent picture.
@@ -261,6 +301,8 @@ struct KeptPictures {
     bytes: u64,
     budget: u64,
     count: usize,
+    /// How recent the latest use was at the last round of `let_go_unshown` ([`Lru::now`]).
+    rested: u64,
 }
 
 impl KeptPictures {
@@ -270,6 +312,7 @@ impl KeptPictures {
             bytes: 0,
             budget: KEPT_BUDGET,
             count: KEPT_COUNT,
+            rested: 0,
         }
     }
 
@@ -293,6 +336,30 @@ impl KeptPictures {
             self.bytes -= let_go.bytes();
             retire(let_go.image);
         }
+    }
+
+    /// Lets go of the pictures that no view draws and that nothing has asked for since the round before this one, and
+    /// says whether one is left. One that a view draws counts as used at this round: it stays for a whole round after
+    /// that view lets it go.
+    fn let_go_unshown(&mut self) -> bool {
+        let before = std::mem::replace(&mut self.rested, self.pictures.now());
+        let is_drawn = |kept: &Kept| Arc::strong_count(&kept.image) > 1;
+        let unused: Vec<KeptKey> = self.pictures.used_until(before).cloned().collect();
+        for key in &unused {
+            if self.pictures.get(key).is_some_and(|kept| !is_drawn(kept)) {
+                self.forget(key);
+            }
+        }
+        let drawn: Vec<KeptKey> = self
+            .pictures
+            .iter_mut()
+            .filter(|(_, kept)| is_drawn(kept))
+            .map(|(key, _)| key.clone())
+            .collect();
+        for key in &drawn {
+            self.pictures.touch(key);
+        }
+        self.pictures.len() > 0
     }
 
     /// Forgets `key`'s picture: its file changed under it.
@@ -468,6 +535,7 @@ impl PictureView {
 
     /// Reads the picture, to show all of it in place of what is there now.
     fn load(&mut self, window: &Window, cx: &mut Context<Self>) {
+        rest_later(cx);
         self.playback = None;
         self.sharpening = None;
         self.text = Rc::default();
@@ -517,6 +585,7 @@ impl PictureView {
                     } else {
                         let picture = Kept::of(reading.own, &reading.decoded);
                         KEPT.with_borrow_mut(|kept| kept.remember(KeptKey::of(&this.entry), picture));
+                        rest_later(cx);
                     }
                     Load::Ready(Ready::new(reading))
                 }
@@ -1004,6 +1073,31 @@ mod tests {
         assert!(kept.get(&key("c")).is_none(), "c went in b's place");
         assert!(kept.get(&key("b")).is_some(), "b is drawn");
         drop(drawn);
+    }
+
+    /// Bug: the pictures looked at stayed for as long as Glint ran, up to the budget: forty photos in a narrow pane
+    /// left 11 MB behind.
+    #[test]
+    fn a_picture_left_behind_is_let_go_of_after_a_whole_round_without_a_view() {
+        let mut kept = KeptPictures::new();
+        kept.remember(key("a"), kept_frame());
+        kept.remember(key("b"), kept_frame());
+        let drawn = kept.get(&key("a")).expect("a is kept").image.clone();
+        assert!(kept.let_go_unshown(), "both were read since the round before");
+        assert!(kept.get(&key("b")).is_some(), "b was asked for");
+        assert!(kept.let_go_unshown() && kept.let_go_unshown());
+        assert!(
+            kept.pictures.get(&key("b")).is_none(),
+            "nothing asked for b for a whole round"
+        );
+        assert!(
+            kept.let_go_unshown() && kept.pictures.get(&key("a")).is_some(),
+            "a view draws a"
+        );
+        drop(drawn);
+        assert!(kept.let_go_unshown(), "a was drawn at the round before");
+        assert!(!kept.let_go_unshown(), "nothing is left");
+        assert_eq!(kept.bytes, 0);
     }
 
     #[test]
