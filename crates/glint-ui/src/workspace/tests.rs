@@ -3501,6 +3501,53 @@ fn the_second_panes_files_have_the_keyboard_once_dual_view_opens(cx: &mut TestAp
     assert_eq!(place_shown(&mut visual).2, Some(PathBuf::from("C:\\Work\\src")));
 }
 
+/// The bar for one file selected in each pane comes with a click on a file, which has to stay under the pointer.
+#[gpui_kit::test]
+fn the_files_stay_where_they_are_as_the_bar_for_a_pair_comes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    settle(&mut visual);
+    let select = |visual: &mut VisualTestContext, pane, name: &str| {
+        let path = format!("C:\\Work\\{name}");
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.focus_pane(pane, cx);
+                e.set_selection(vec![path], None, None, cx);
+            });
+        });
+        settle(visual);
+    };
+    // Pane 0, its row of todo.txt, and the bar if there is one.
+    let laid = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let pane = window.find(("pane", 0usize)).bounds();
+            let rows = window.find_all_by_label("todo.txt");
+            let row = rows
+                .iter()
+                .map(test::ElementSnapshot::bounds)
+                .find(|row| pane.contains(&row.center()));
+            let bar = window.try_find(("compare-pair-bar", 0usize)).map(|bar| bar.bounds());
+            (pane, row.expect("the row"), bar)
+        })
+    };
+    select(&mut visual, 1, "notes.txt");
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.focus_pane(0, cx)));
+    settle(&mut visual);
+    let (_, before, none) = laid(&mut visual);
+    assert_eq!(none, None);
+    select(&mut visual, 0, "todo.txt");
+    let (pane, after, bar) = laid(&mut visual);
+    assert_eq!(after, before);
+    let bar = bar.expect("the bar");
+    assert!(bar.top() > after.bottom(), "{bar:?} is under {after:?}");
+    assert!(
+        (bar.bottom() - pane.bottom()).abs() <= px(1.),
+        "{bar:?} is at the foot of {pane:?}"
+    );
+}
+
 /// The title of pane 0's README card, once it is read.
 fn readme_title(workspace: &Entity<Workspace>, visual: &VisualTestContext) -> Option<String> {
     workspace.read_with(visual, |workspace, cx| {

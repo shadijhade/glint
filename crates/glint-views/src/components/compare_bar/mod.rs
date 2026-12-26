@@ -92,8 +92,9 @@ pub struct SyncPlan {
 pub enum Bar {
     /// Nothing is drawn.
     Hidden,
-    /// "Selected across panes": one file selected in each of two panes that aren't compared, shown over the active
-    /// pane, with Compare files.
+    /// "Selected across panes": one file selected in each of two panes that aren't compared, shown under the active
+    /// pane's files, with Compare files. It comes and goes with a click on a file, and over them it would push the
+    /// files away from under the pointer.
     Pair(Pair),
     /// The compare bar, over a pane that shows a folder (not a search) while the panes are compared. With a comparison:
     /// the badges (N only here, N newer, N different, N older, or All match), "N same", a spinner while the deeper
@@ -272,7 +273,8 @@ pub fn options_menu(options: &Options) -> Vec<Node> {
     ]
 }
 
-/// The bar over one pane, drawn above its file view (between the tab strip and the README card). Draws nothing
+/// The bar of one pane: over its files while panes are compared (between the tab strip and the README card), and else
+/// under them. Draws nothing
 /// unless the pane needs one ([`bar_of`]), so it may be placed always. It opens the compare files dialog and changes
 /// the settings itself, and emits no events.
 pub struct CompareBar {
@@ -641,6 +643,8 @@ impl CompareBar {
             .child(strong(&pair.right.name));
         let chosen = pair.clone();
         frame("compare-pair-bar", pane, name, 2., &t)
+            .border_b_0()
+            .border_t_1()
             .child(
                 icon(IconName::GitCompareArrows)
                     .size_3p5()

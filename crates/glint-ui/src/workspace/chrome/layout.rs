@@ -97,8 +97,8 @@ impl Workspace {
         } else {
             view
         };
-        // The search and closed-folder bars, then the compare bar, on top of everything else in the pane (each draws
-        // nothing when it has nothing to say).
+        // The search and closed-folder bars, then the compare bar while panes are compared, on top of everything else in
+        // the pane (each draws nothing when it has nothing to say).
         // Over them all, the head: the folder's name and what is in it (nothing for This PC, the map, or a search, but
         // while there are several panes a line to carry each by). A window that answers a dialog keeps that room for
         // the files: its address says where they are.
@@ -107,6 +107,13 @@ impl Workspace {
         let headed = (shows_items || several) && self.dialog.is_none();
         let head = headed.then(|| self.head(pane, several, views, cx).into_any_element());
         let (path, bars, compare) = (views.path.clone(), views.bars.clone(), views.compare.clone());
+        // The bar for one file selected in each pane is under the files, which stay where they are as it comes and goes.
+        let compared = explorer::explorer(cx).read(cx).compared_side(pane).is_some();
+        let (over, under) = if compared {
+            (Some(compare), None)
+        } else {
+            (None, Some(compare))
+        };
         let told = views.head.read(cx).told();
         let round = if views.path.read(cx).shows(cx) {
             Corners::default()
@@ -122,8 +129,9 @@ impl Workspace {
                 .child(div().flex_none().child(path))
                 .children(head)
                 .child(div().flex_none().child(bars))
-                .child(div().flex_none().child(compare))
+                .children(over.map(|bar| div().flex_none().child(bar)))
                 .child(div().flex_1().min_h_0().child(view))
+                .children(under.map(|bar| div().flex_none().child(bar)))
                 .into_any_element()
         })
         .size_full();
