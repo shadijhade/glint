@@ -40,6 +40,16 @@ impl<K: Hash + Eq + Clone, V> Lru<K, V> {
         self.map.contains_key(key)
     }
 
+    /// How recent the latest use is: a number that grows with every use.
+    pub(crate) fn now(&self) -> u64 {
+        self.tick
+    }
+
+    /// The entries last used when [`Lru::now`] was `then` or before, the least recently used first.
+    pub(crate) fn used_until(&self, then: u64) -> impl Iterator<Item = &K> {
+        self.order.range(..=then).map(|(_, key)| key)
+    }
+
     /// Makes `key` the most recently used.
     pub(crate) fn touch(&mut self, key: &K) {
         if let Some((_, tick)) = self.map.get_mut(key) {

@@ -145,7 +145,7 @@ export const MORE = {
   lines: ["What File Explorer", "leaves out."],
   /** The clip (site/public/media/glint-1.0*.mp4, the README's as a video, filmed in made-up folders). */
   demo: {
-    alt: "A click through Glint 1.0: the wheel turns a list of photos into tiles that grow, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows a PDF, a spreadsheet, code, a picture and a video on Space, two more folders join the first in one tab, the window wears eight of the 92 themes, and three of the 13 plugins turn a 3D model, arrange the pages of a PDF and edit a photo",
+    alt: "A click through Glint 1.0: the wheel turns a list of photos into tiles that grow, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows a PDF, a spreadsheet, code, a picture and a video on Space, two more folders join the first in one tab, the window wears six of the 92 themes, and three of the 13 plugins turn a 3D model, arrange the pages of a PDF and edit a photo",
     caption: "Forty seconds of Glint 1.0: the size of every folder, any file as you type, Quick Look on Space, three folders in one tab, then themes and plugins.",
   },
   cards: [
@@ -159,7 +159,7 @@ export const MORE = {
     { shot: "batch-rename", title: "Rename them all at once", text: "By pattern or by example, with every new name shown first, and one Undo puts them all back.", alt: "Batch rename of ten photos to a name, the date each was taken and a number, with each new name previewed" },
     { shot: "hop-mode", title: "Hop anywhere", text: "Alt+J puts letters on everything in sight: type them to go there, without the mouse.", alt: "Hop mode: a letter on every tab, part of the address, place and file in the window" },
   ],
-  also: ["Two panes to copy, compare and sync", "Archives that open like folders", "Checksums and File X-Ray", "Clean up of old build output", "Time Machine for a folder's past", "Windows shares without a drive letter", "Named workspaces", "A copy queue that checks every copy", "Ctrl+K for every command", "Ctrl+G in any Open or Save dialog", "In Chinese, German and Arabic"],
+  also: ["Two panes to copy, compare and sync", "Archives that open like folders", "Checksums and File X-Ray", "Clean up of old build output", "Time Machine for a folder's past", "Windows shares without a drive letter", "Named workspaces", "A copy queue that checks every copy", "Ctrl+K for every command", "Ctrl+G in any Open or Save dialog", "In ten languages"],
 };
 
 export const GET = {

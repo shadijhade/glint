@@ -246,6 +246,18 @@ impl SettingsView {
                 t,
             )
             .into_any_element(),
+            widgets::switch_row(
+                "sidebar-compact-footer",
+                t!("Compact sidebar footer"),
+                Some(t!(
+                    "Show Plugins, Themes and Settings as icons side by side instead of labeled rows"
+                )),
+                s.rail.compact_footer,
+                s.rail.opens_on_hover,
+                |on, _, cx| state::update(cx, |s| s.rail.compact_footer = on),
+                t,
+            )
+            .into_any_element(),
             Self::flag(
                 "sidebar-clouds",
                 t!("Cloud drives in the sidebar"),
@@ -269,7 +281,9 @@ impl SettingsView {
         );
         setting_row(
             t!("What the sidebar shows"),
-            Some(t!("Hide sections and places, or put them in another order")),
+            Some(t!(
+                "Hide sections, places, or footer buttons, and put them in another order"
+            )),
             vec![edit.into_any_element()],
             t,
         )

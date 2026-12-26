@@ -14,8 +14,10 @@ use super::draw::{Command, Look, title_gap};
 use super::order::Movable;
 use super::rows::{Edit, Row};
 use super::{Sidebar, hidden, ring, row_name, row_pad};
+use crate::components::slim::Along;
 use crate::kit::prelude::*;
-use crate::{state, t, theme};
+use crate::{art, state, t, theme};
+use glint_model::sidebar::SidebarFoot;
 use gpui_kit::Toggled;
 use theme::Tokens;
 
@@ -57,6 +59,8 @@ impl Sidebar {
         state::update(cx, |s| {
             s.sidebar_hidden.clear();
             s.sidebar_order.clear();
+            s.sidebar_foot_order.clear();
+            s.rail.compact_footer = false;
         });
     }
 
@@ -159,6 +163,9 @@ impl Sidebar {
                 let row = Self::dragged_by(row, &edit.row);
                 div().w_full().pb(space(0.25)).child(row).into_any_element()
             }
+            Row::Workspaces | Row::AddConnection | Row::Foot(_) => {
+                self.draw_edit_chrome(ix, edit, row, faded(words), signs, t, look, cx)
+            }
             heading => {
                 let first = matches!(heading, Row::Heading { first: true, .. });
                 let words = words
@@ -175,6 +182,102 @@ impl Sidebar {
                 div().w_full().pt(title_gap(first)).child(row).into_any_element()
             }
         }
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "local row body helper split from draw_edit")]
+    fn draw_edit_chrome<E: StatefulInteractiveElement + ParentElement + Styled + IntoElement + 'static>(
+        &self,
+        ix: usize,
+        edit: &Edit,
+        row: E,
+        words: Div,
+        signs: Div,
+        t: &Tokens,
+        look: Look,
+        cx: &App,
+    ) -> AnyElement {
+        let faded = |el: Div| el.when(!edit.shown, |el| el.opacity(FADED));
+        let (along, picture, gap_top, gap_bottom, draggable) = match &*edit.row {
+            Row::Workspaces => (
+                Along {
+                    start: 2.,
+                    icon: 4.5,
+                    gap: 2.,
+                    end: 2.,
+                },
+                faded(art::emblem(
+                    art::Emblem::Workspaces,
+                    theme::rem_size(cx) * 1.125,
+                    t.primary,
+                    false,
+                    cx,
+                )),
+                None,
+                space(1.),
+                false,
+            ),
+            Row::AddConnection => (
+                Along {
+                    start: 2.,
+                    icon: 4.,
+                    gap: 2.5,
+                    end: 2.,
+                },
+                faded(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon(IconName::Plus).size_4().text_color(t.muted_foreground)),
+                ),
+                Some(title_gap(false)),
+                space(0.25),
+                false,
+            ),
+            Row::Foot(foot) => {
+                let emblem = match foot {
+                    SidebarFoot::Plugins => art::Emblem::Plugins,
+                    SidebarFoot::Themes => art::Emblem::Themes,
+                    SidebarFoot::Settings => art::Emblem::Settings,
+                };
+                let first_foot = ix
+                    .checked_sub(1)
+                    .and_then(|prev| self.rows.get(prev))
+                    .is_some_and(|prev| !matches!(prev.plain(), Row::Foot(_)));
+                (
+                    Along {
+                        start: 2.,
+                        icon: 4.5,
+                        gap: 2.,
+                        end: 2.,
+                    },
+                    faded(art::emblem(emblem, theme::rem_size(cx) * 1.125, t.primary, false, cx)),
+                    first_foot.then(|| title_gap(false)),
+                    space(0.25),
+                    true,
+                )
+            }
+            _ => unreachable!("called only for Workspaces, AddConnection, and Foot"),
+        };
+        let laid = along.lay(
+            row.py(row_pad()),
+            look.slim,
+            picture,
+            [words.into_any_element(), signs.into_any_element()],
+            cx,
+        );
+        let laid = if draggable {
+            Self::dragged_by(laid, &edit.row)
+        } else {
+            laid
+        };
+        div()
+            .w_full()
+            .when_some(gap_top, Styled::pt)
+            .pb(gap_bottom)
+            .child(laid)
+            .into_any_element()
     }
 
     /// The last row of the edit, while there is something to put back.

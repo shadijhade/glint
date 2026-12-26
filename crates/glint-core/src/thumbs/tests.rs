@@ -472,6 +472,29 @@ fn memory_drops_the_least_recently_used() {
 }
 
 #[test]
+fn memory_lets_go_of_what_nobody_asked_for_since_the_time_before() {
+    let thumb = || Arc::new(Thumb::found(px(&[0; 100]), ThumbFrom::Made, 0.0));
+    let mut memory = Memory::new(1 << 20);
+    memory.put(key("a"), thumb());
+    memory.put(key("b"), thumb());
+    // Both came since the last time (there was none): they stay.
+    assert!(memory.let_go_unused().is_empty());
+    assert!(memory.get(&key("a")).is_some());
+    memory.put(key("c"), thumb());
+    // b was not asked for since: it goes, with what it cost. a was, and c is new.
+    assert_eq!(memory.let_go_unused().len(), 1);
+    assert_eq!(memory.bytes, 2 * 228);
+    assert!(memory.map.contains_key(&key("a")) && memory.map.contains_key(&key("c")));
+    assert!(!memory.map.contains_key(&key("b")));
+    // Nobody asked for anything since: nothing is left, and nothing is counted.
+    assert_eq!(memory.let_go_unused().len(), 2);
+    assert_eq!((memory.bytes, memory.map.len(), memory.order.len()), (0, 0, 0));
+    // What comes after that is kept as before.
+    memory.put(key("d"), thumb());
+    assert!(memory.let_go_unused().is_empty() && memory.get(&key("d")).is_some());
+}
+
+#[test]
 fn answers_share_the_pixels_and_say_where_they_came_from() {
     let thumb = Thumb::found(px(&[1, 2, 3, 255]), ThumbFrom::Made, 2.5);
     let answer = thumb.answer(ThumbFrom::Memory);
@@ -533,6 +556,165 @@ fn reads_windows_thumbnails() {
         win::outcome(Path::new(r"C:\no\such\file.jpg"), 96, true),
         Outcome::Nothing { lasting: true }
     ));
+}
+
+/// A file's item is made from its folder's item, which the thread keeps while the files it is asked about are in that
+/// folder: the item is the file's all the same, in the folder it was last asked about and in another one.
+#[test]
+fn a_files_item_made_from_its_folders_is_the_files() {
+    win::init_thread(false);
+    // By its long path, as Windows gives paths back.
+    let temp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    let temp = Path::new(temp.to_str().unwrap().trim_start_matches(r"\\?\")).to_owned();
+    let dir = temp.join(format!("glint-thumbs-items-{}", std::process::id()));
+    let (here, there) = (dir.join("here"), dir.join("there"));
+    std::fs::create_dir_all(&here).unwrap();
+    std::fs::create_dir_all(&there).unwrap();
+    let files = [
+        here.join("one.jpg"),
+        here.join("two.jpg"),
+        there.join("one.jpg"),
+        here.join("one.jpg"),
+    ];
+    for file in &files {
+        std::fs::write(file, "").unwrap();
+    }
+    let found: Vec<_> = files
+        .iter()
+        .map(|file| win::item_at(file).ok().and_then(|item| item.file_system_path()))
+        .collect();
+    let missing = win::item_at(&here.join("none.jpg")).is_err();
+    let in_no_folder = win::item_at(&dir.join("nowhere").join("one.jpg")).is_err();
+    // A folder that goes while its item is kept: what is asked about next is found where it is.
+    std::fs::remove_dir_all(&here).unwrap();
+    let gone = win::item_at(&here.join("one.jpg")).is_err();
+    let elsewhere = win::item_at(&there.join("one.jpg"))
+        .ok()
+        .and_then(|item| item.file_system_path());
+    // A drive has no folder to be made from.
+    let drive = win::item_at(Path::new(r"C:\"))
+        .ok()
+        .and_then(|item| item.file_system_path());
+    let _ = std::fs::remove_dir_all(&dir);
+    for (file, found) in files.iter().zip(found) {
+        let found = found.unwrap();
+        assert!(
+            found.as_os_str().eq_ignore_ascii_case(file.as_os_str()),
+            "{found:?} for {file:?}"
+        );
+    }
+    assert!(missing && in_no_folder && gone);
+    assert!(
+        elsewhere
+            .unwrap()
+            .as_os_str()
+            .eq_ignore_ascii_case(there.join("one.jpg").as_os_str())
+    );
+    assert_eq!(drive.as_deref(), Some(Path::new(r"C:\")));
+}
+
+/// The first lookup of a run has no other beside it, and the ones after it don't wait for each other.
+#[test]
+fn the_first_lookup_is_made_alone_and_the_rest_together() {
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+    let first = Arc::new(win::First::new());
+    let (begun, has_begun) = channel();
+    let (go_on, may_go_on) = channel::<()>();
+    let (others_in, other_is_in) = channel();
+    let one = {
+        let first = first.clone();
+        std::thread::spawn(move || {
+            first.alone(|| {
+                begun.send(()).unwrap();
+                may_go_on.recv().unwrap();
+            });
+        })
+    };
+    has_begun.recv().unwrap();
+    let others: Vec<_> = (0..3)
+        .map(|n| {
+            let (first, others_in) = (first.clone(), others_in.clone());
+            std::thread::spawn(move || first.alone(|| others_in.send(n).unwrap()))
+        })
+        .collect();
+    assert!(
+        other_is_in.recv_timeout(Duration::from_millis(150)).is_err(),
+        "the first one is still at it"
+    );
+    go_on.send(()).unwrap();
+    one.join().unwrap();
+    for other in others {
+        other.join().unwrap();
+    }
+    assert_eq!(other_is_in.try_iter().count(), 3);
+    // After the first, one that takes long holds up no other.
+    let (begun, has_begun) = channel();
+    let (go_on, may_go_on) = channel::<()>();
+    let slow = {
+        let first = first.clone();
+        std::thread::spawn(move || {
+            first.alone(|| {
+                begun.send(()).unwrap();
+                may_go_on.recv().unwrap();
+            });
+        })
+    };
+    has_begun.recv().unwrap();
+    let (quick_done, quick_is_done) = channel();
+    let quick = {
+        let first = first.clone();
+        std::thread::spawn(move || quick_done.send(first.alone(|| 7)).unwrap())
+    };
+    let beside = quick_is_done.recv_timeout(Duration::from_secs(20));
+    go_on.send(()).unwrap();
+    slow.join().unwrap();
+    quick.join().unwrap();
+    assert_eq!(beside, Ok(7));
+}
+
+/// A first lookup that doesn't come back, as of a folder on a network that doesn't answer, holds the others up for a
+/// moment only, and once: after one has waited that long for it, none waits again.
+#[test]
+fn the_others_go_on_when_the_first_lookup_takes_too_long() {
+    use std::sync::mpsc::channel;
+    use std::time::{Duration, Instant};
+    let first = Arc::new(win::First::new());
+    let (begun, has_begun) = channel();
+    let (go_on, may_go_on) = channel::<()>();
+    let stuck = {
+        let first = first.clone();
+        std::thread::spawn(move || {
+            first.alone(|| {
+                begun.send(()).unwrap();
+                may_go_on.recv().unwrap();
+            });
+        })
+    };
+    has_begun.recv().unwrap();
+    let asked = Instant::now();
+    assert_eq!(first.alone(|| 7), 7);
+    let waited = asked.elapsed();
+    let asked = Instant::now();
+    assert_eq!(first.alone(|| 8), 8);
+    let waited_again = asked.elapsed();
+    go_on.send(()).unwrap();
+    stuck.join().unwrap();
+    assert!(waited + Duration::from_millis(20) >= win::First::LONGEST, "{waited:?}");
+    assert!(waited_again < win::First::LONGEST / 2, "{waited_again:?}");
+}
+
+/// A first lookup that panics (its thread goes on: `settle` catches it) leaves the next one to be the first.
+#[test]
+fn a_first_lookup_that_panics_holds_up_none_after_it() {
+    use std::sync::atomic::Ordering;
+    let first = win::First::new();
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| first.alone(|| panic!("a bug"))));
+    assert!(panicked.is_err());
+    assert!(!first.done.load(Ordering::Acquire));
+    assert_eq!(first.alone(|| 7), 7);
+    assert!(first.done.load(Ordering::Acquire));
+    assert_eq!(first.alone(|| 8), 8);
 }
 
 /// A program that is gone can leave its thumbnail handler behind, which then shows nothing of any file.

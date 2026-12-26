@@ -74,7 +74,8 @@ pub enum Error {
 }
 
 /// Thumbnails kept here once made: about 800 tiles' worth at the grid's medium size, some ten screenfuls, and 30 at its
-/// biggest, some three. The UI keeps the latest ones too, and Windows' cache has them all a few milliseconds away.
+/// biggest, some three. The UI keeps the latest ones too, and Windows' cache has them all a few milliseconds away, so
+/// one that nobody asks for any more goes ([`let_go_unused`]).
 const MEMORY_BUDGET: usize = 32 << 20;
 
 /// The sizes Windows' thumbnail cache keeps thumbnails at (`thumbcache_16.db` … `thumbcache_2560.db`).
@@ -247,6 +248,8 @@ struct Memory {
     map: HashMap<Key, (Arc<Thumb>, u64)>,
     order: BTreeMap<u64, Key>,
     tick: u64,
+    /// `tick` as it was when [`Memory::let_go_unused`] last ran.
+    rested: u64,
     bytes: usize,
     budget: usize,
 }
@@ -257,6 +260,7 @@ impl Memory {
             map: HashMap::new(),
             order: BTreeMap::new(),
             tick: 0,
+            rested: 0,
             bytes: 0,
             budget,
         }
@@ -291,6 +295,20 @@ impl Memory {
                 self.bytes -= Self::cost(&gone);
             }
         }
+    }
+
+    /// Takes out what was neither put nor got since the call before this one. Called every so often, it leaves each
+    /// thumbnail here for one to two of those waits after its last use.
+    fn let_go_unused(&mut self) -> Vec<Arc<Thumb>> {
+        let before = std::mem::replace(&mut self.rested, self.tick);
+        let mut gone = Vec::new();
+        while let Some(oldest) = self.order.first_entry().filter(|oldest| *oldest.key() <= before) {
+            if let Some((thumb, _)) = self.map.remove(&oldest.remove()) {
+                self.bytes -= Self::cost(&thumb);
+                gone.push(thumb);
+            }
+        }
+        gone
     }
 }
 
@@ -570,7 +588,6 @@ struct Shared {
     work: Condvar,
     /// Dedicated condvar for thumbnail maker threads so Lookup -> Make transitions don't wake lookup threads.
     makers: Condvar,
-    idle_lookups: std::sync::atomic::AtomicUsize,
     started: Once,
     /// Wakes the threads that wait for stet.
     drawers: Condvar,
@@ -595,7 +612,6 @@ impl Default for Thumbs {
             queue: Mutex::new(queue),
             work: Condvar::new(),
             makers: Condvar::new(),
-            idle_lookups: std::sync::atomic::AtomicUsize::new(0),
             started: Once::new(),
             drawers: Condvar::new(),
             drawers_started: Once::new(),
@@ -610,7 +626,7 @@ impl Thumbs {
         let shared = self.0.clone();
         crate::named_thread("thumbs-warm-up", move || {
             std::thread::sleep(std::time::Duration::from_secs(1));
-            start(&shared);
+            start(&shared, true);
         });
     }
 }
@@ -628,14 +644,17 @@ fn workers() -> (usize, usize) {
     (2, (cores / 2).clamp(2, 8))
 }
 
-fn start(shared: &Arc<Shared>) {
+/// Starts the threads, `ahead` of the first request or for it. Ahead of it there is time for one of them to make
+/// lookups that nobody asked for ([`win::warm_up`]); a request is itself the first lookup, which is sooner than after
+/// those.
+fn start(shared: &Arc<Shared>, ahead: bool) {
     shared.started.call_once(|| {
         let (lookups, makers) = workers();
         for n in 0..lookups + makers {
             let shared = shared.clone();
             let makes_thumbs = n >= lookups;
             crate::spawn_or_note(&format!("thumbs-{n}"), move || {
-                work(&shared, makes_thumbs);
+                work(&shared, makes_thumbs, ahead && n == 0);
             });
         }
     });
@@ -694,9 +713,11 @@ fn settle(shared: &Arc<Shared>, key: &Key, find: impl FnOnce() -> Outcome) {
     }
 }
 
-fn work(shared: &Arc<Shared>, makes: bool) -> ! {
+fn work(shared: &Arc<Shared>, makes: bool, warms: bool) -> ! {
     win::init_thread(makes);
-    win::warm_up();
+    if warms {
+        win::warm_up();
+    }
     loop {
         let task = {
             let mut queue = shared.lock();
@@ -704,13 +725,8 @@ fn work(shared: &Arc<Shared>, makes: bool) -> ! {
                 if let Some(task) = queue.next(makes) {
                     break task;
                 }
-                if makes {
-                    queue = shared.makers.wait(queue).unwrap_or_else(PoisonError::into_inner);
-                } else {
-                    shared.idle_lookups.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    queue = shared.work.wait(queue).unwrap_or_else(PoisonError::into_inner);
-                    shared.idle_lookups.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
-                }
+                let woken = if makes { &shared.makers } else { &shared.work };
+                queue = woken.wait(queue).unwrap_or_else(PoisonError::into_inner);
             }
         };
         settle(shared, &task.key, || {
@@ -805,7 +821,7 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
         path
     };
     let shared = &state.0;
-    let (mut answer, wake_lookup) = {
+    let mut answer = {
         let mut queue = shared.lock();
         if let Some(thumb) = queue.memory.get(&key) {
             return Ok(thumb.answer(ThumbFrom::Memory));
@@ -822,17 +838,13 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
                 reply,
             },
         );
-        (
-            answer,
-            shared.idle_lookups.load(std::sync::atomic::Ordering::Relaxed) > 0,
-        )
+        answer
     };
-    start(shared);
-    if wake_lookup {
-        shared.work.notify_one();
-    } else {
-        shared.makers.notify_one();
-    }
+    start(shared, false);
+    // Each request wakes a thread that only looks up and one that makes thumbnails, which looks up first
+    // (`Queue::next`): a view asks for a screenful at once, and the two that only look up take it one after the other.
+    shared.work.notify_one();
+    shared.makers.notify_one();
     match answer.recv().await {
         Some(thumb) => Ok(thumb.answer(thumb.source)),
         None => Err(Error::Cancelled),
@@ -852,6 +864,15 @@ pub fn cancel_thumbnails(state: &State<'_, Thumbs>, lane: &str, paths: Option<Ve
 pub fn cancel_prefetches(state: &State<'_, Thumbs>, lane: &str) {
     let dropped = state.0.lock().cancel_ahead(lane);
     drop(dropped);
+}
+
+/// Lets go of the thumbnails kept in memory that nobody asked for since the call before this one. The window calls it
+/// every two minutes while it keeps pictures of its own: a folder left for four minutes costs no memory here, and
+/// neither do the pictures the window keeps while it shows them.
+pub fn let_go_unused(state: &State<'_, Thumbs>) {
+    let gone = state.0.lock().memory.let_go_unused();
+    // Freed once the lock is let go of.
+    drop(gone);
 }
 
 /// A thumbnail's pixels: top-down rows of straight-alpha BGRA, as the window draws them.

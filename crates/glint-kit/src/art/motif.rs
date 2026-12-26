@@ -149,10 +149,21 @@ pub fn motif(motif: &Motif, high: Pixels, pose: Pose, color: Hsla, cx: &App) -> 
             .font_family(theme::head_font(cx))
             .child(SharedString::from(words.to_string())),
         Motif::Art(_) | Motif::Own(_) => {
-            let picture = own::picture(&drawing(motif, cx)?, (room.width, room.height), color, None, pose, cx)?;
-            div()
-                .size_full()
-                .child(img(picture).size_full().object_fit(ObjectFit::Fill))
+            let drawing = drawing(motif, cx)?;
+            if super::small::clock().is_some() {
+                let asked = own::Asked::of(&drawing, (room.width, room.height), color, None, pose, cx);
+                match own::picture_soon(&drawing, asked, cx) {
+                    Some((picture, _)) => div()
+                        .size_full()
+                        .child(img(picture).size_full().object_fit(ObjectFit::Fill)),
+                    None => div().size_full(),
+                }
+            } else {
+                let picture = own::picture(&drawing, (room.width, room.height), color, None, pose, cx)?;
+                div()
+                    .size_full()
+                    .child(img(picture).size_full().object_fit(ObjectFit::Fill))
+            }
         }
     };
     // Words are as wide as they are.

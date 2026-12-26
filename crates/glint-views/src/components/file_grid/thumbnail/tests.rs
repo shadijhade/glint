@@ -56,6 +56,8 @@ pub(crate) struct Fake {
     pub ignores_ahead: std::cell::Cell<bool>,
     /// The lanes whose prefetches were dropped.
     pub cancelled_ahead: RefCell<Vec<String>>,
+    /// How many times it was told to let go of what nobody asked for.
+    pub let_go: std::cell::Cell<usize>,
 }
 
 impl ThumbSource for Rc<Fake> {
@@ -82,6 +84,10 @@ impl ThumbSource for Rc<Fake> {
 
     fn cancel_ahead(&self, lane: &str) {
         self.cancelled_ahead.borrow_mut().push(lane.to_string());
+    }
+
+    fn let_go_unused(&self) {
+        self.let_go.set(self.let_go.get() + 1);
     }
 }
 
@@ -406,6 +412,16 @@ fn the_lru_evicts_the_oldest_that_is_not_kept() {
     assert_eq!(lru.pop_oldest(|_, _| true), None, "everything left is kept");
     assert_eq!(lru.insert(0, 1), Some(0));
     assert_eq!(lru.get(&0), Some(&1));
+    // What was last used up to a moment is told oldest first: 3 was put in before that moment, and 0 after it.
+    let mut lru = Lru::new();
+    for n in 0..4 {
+        lru.insert(n, n);
+    }
+    lru.touch(&1);
+    let then = lru.now();
+    lru.touch(&0);
+    assert_eq!(lru.used_until(then).copied().collect::<Vec<_>>(), [2, 3, 1]);
+    assert_eq!(lru.used_until(0).count(), 0);
 }
 
 #[gpui_kit::test]
@@ -802,6 +818,128 @@ fn pictures_over_the_budget_go_oldest_first_and_the_ones_shown_stay(cx: &mut Tes
     // What went is handed over to be freed from the GPU's atlas.
     let evicted = service.update(&mut visual, |t, _| t.take_evicted());
     assert_eq!(evicted.len(), 1);
+}
+
+/// A folder of photos left behind kept its pictures, here, in glint-core and in the GPU's atlas, for as long as Glint
+/// ran.
+#[gpui_kit::test]
+fn a_picture_that_no_view_shows_is_let_go_of_after_a_while(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    for name in ["a", "b"] {
+        fake.answers.borrow_mut().insert(
+            format!("C:\\x\\{name}.jpg"),
+            answer(16, 16, [1, 2, 3, 255], true, Origin::Cache),
+        );
+    }
+    let (mut visual, service) = service(cx, &fake);
+    let viewer = EntityId::from(9u64);
+    let show = |visual: &mut VisualTestContext, names: &[&str]| {
+        let wants = names.iter().map(|name| want(&format!("C:\\x\\{name}.jpg")));
+        service.update(visual, |t, cx| t.show(viewer, "tab1", wants.collect(), cx));
+        settle(visual, |cx| service.read_with(cx, |t, _| t.pending_count() == 0));
+    };
+    let rest = |visual: &mut VisualTestContext| {
+        visual.background_executor.advance_clock(REST);
+        visual.run_until_parked();
+    };
+    let held = |visual: &mut VisualTestContext| service.read_with(visual, |t, _| (t.held_count(), t.held_bytes()));
+    let has = |visual: &mut VisualTestContext, name: &str| {
+        let look = service.read_with(visual, |t, _| t.look(&file("C:\\x", name, 2, 1), 96.0, 1.0));
+        matches!(look, Look::Picture(_))
+    };
+
+    show(&mut visual, &["a", "b"]);
+    // What is shown stays, however long: the source lets go of its own copies meanwhile.
+    for _ in 0..3 {
+        rest(&mut visual);
+    }
+    assert_eq!(held(&mut visual), (2, 2 * 1024));
+    assert_eq!(fake.let_go.get(), 3);
+
+    // b scrolls away: it stays for the rest of this round and for the next one, as it was shown since the last.
+    show(&mut visual, &["a"]);
+    rest(&mut visual);
+    assert!(has(&mut visual, "b.jpg"), "shown one round ago at the most");
+    // Shown again in time, it stays, and nothing is asked for.
+    show(&mut visual, &["a", "b"]);
+    show(&mut visual, &["a"]);
+    rest(&mut visual);
+    assert!(has(&mut visual, "b.jpg"));
+    assert_eq!(fake.asked.borrow().len(), 2);
+    // Not shown for a whole round: it goes, with what it cost. a is on screen and stays.
+    rest(&mut visual);
+    assert!(!has(&mut visual, "b.jpg") && has(&mut visual, "a.jpg"));
+    assert_eq!(held(&mut visual), (1, 1024));
+    // It is not left for a view to free, as none may draw for a long time.
+    assert_eq!(service.update(&mut visual, |t, _| t.take_evicted()).len(), 0);
+    // The view that comes back to it asks for it again.
+    show(&mut visual, &["a", "b"]);
+    assert_eq!(fake.asked.borrow().len(), 3);
+    assert!(has(&mut visual, "b.jpg"));
+
+    // The folder is left: both go, and the rounds end two after that, when the source has let go of the last.
+    show(&mut visual, &[]);
+    rest(&mut visual);
+    assert_eq!(held(&mut visual).0, 2);
+    rest(&mut visual);
+    assert_eq!(held(&mut visual), (0, 0));
+    let told = fake.let_go.get();
+    for _ in 0..4 {
+        rest(&mut visual);
+    }
+    assert_eq!(fake.let_go.get(), told + 1, "one more round, and then none");
+    // A picture that comes later starts them again.
+    show(&mut visual, &["a"]);
+    rest(&mut visual);
+    assert_eq!(fake.let_go.get(), told + 2);
+    assert!(has(&mut visual, "a.jpg"));
+}
+
+/// A file whose picture at the size asked for is not there yet (it is online only, or its handler took too long) is
+/// drawn with the one of another size for as long as it is in sight.
+#[gpui_kit::test]
+fn the_picture_that_stands_in_for_one_that_never_comes_stays_while_its_file_is_in_sight(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    let path = "C:\\x\\a.jpg";
+    let picture = answer(96, 96, [1, 2, 3, 255], true, Origin::Cache);
+    fake.answers.borrow_mut().insert(path.into(), picture);
+    let (mut visual, service) = service(cx, &fake);
+    let viewer = EntityId::from(9u64);
+    let show = |visual: &mut VisualTestContext, step: Option<u16>| {
+        let wants = step.map(|step| Want {
+            step: step.into(),
+            square: step.into(),
+            ..want(path)
+        });
+        service.update(visual, |t, cx| t.show(viewer, "tab1", wants.into_iter().collect(), cx));
+        settle(visual, |cx| service.read_with(cx, |t, _| t.pending_count() == 0));
+    };
+    let rest = |visual: &mut VisualTestContext| {
+        visual.background_executor.advance_clock(REST);
+        visual.run_until_parked();
+    };
+    let look = |visual: &mut VisualTestContext| {
+        service.read_with(visual, |t, _| t.look(&file("C:\\x", "a.jpg", 2, 1), 128.0, 1.0))
+    };
+    show(&mut visual, Some(96));
+    // Zoomed, and the bigger one does not come: nothing is held for that size.
+    fake.answers.borrow_mut().insert(path.into(), none(false));
+    show(&mut visual, Some(128));
+    assert!(matches!(look(&mut visual), Look::StandIn(_)));
+    for _ in 0..4 {
+        rest(&mut visual);
+    }
+    assert!(
+        matches!(look(&mut visual), Look::StandIn(_)),
+        "no view shows that size, and it is all there is"
+    );
+    // The file is out of sight: it goes like any other.
+    show(&mut visual, None);
+    rest(&mut visual);
+    rest(&mut visual);
+    assert_eq!(service.read_with(&visual, |t, _| t.held_count()), 0);
 }
 
 /// At the biggest sizes a screenful is over the budget by itself, and a zoom must not turn its pictures into icons.

@@ -43,7 +43,7 @@ const KINDS: [Icon; 18] = [
 ];
 
 /// The signs of places that can.
-const SIGNS: [&str; 20] = [
+const SIGNS: [&str; 22] = [
     "place-home",
     "place-pc",
     "place-desktop",
@@ -63,6 +63,8 @@ const SIGNS: [&str; 20] = [
     "place-cloud",
     "place-linux",
     "place-bin",
+    "place-plugins",
+    "place-themes",
     "place-settings",
 ];
 

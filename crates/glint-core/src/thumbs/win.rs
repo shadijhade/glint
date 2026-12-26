@@ -8,11 +8,12 @@ use glint_model::paths::into_text;
 use glint_win::CallError;
 use glint_win::pdf::PageRenderer;
 use glint_win::shell::{PictureKind, ShellItem, ThumbnailCache, associations};
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::ffi::OsStr;
-use std::path::Path;
-use std::sync::OnceLock;
-use std::time::Instant;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{E_FAIL, STG_E_FILENOTFOUND};
 use windows::Win32::System::Registry::KEY_QUERY_VALUE;
 use windows::Win32::UI::Shell::{WTS_E_EXTRACTIONPENDING, WTS_E_EXTRACTIONTIMEDOUT, WTS_E_SURROGATEUNAVAILABLE};
@@ -54,13 +55,88 @@ pub(crate) fn init_thread(makes: bool) {
 }
 
 /// Lookups (in the cache only: nothing is made) of a program and of a photo Windows ships, for what
-/// the first ones load, per process and per thread: the thumbnail cache, and what photos need. A
-/// first screenful from the cache comes about a third sooner for it.
+/// the first ones load: the thumbnail cache, and what photos need. The first screenful that is asked
+/// for after it comes sooner by what they take, about 45 ms.
 pub(crate) fn warm_up() {
     let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     for file in ["explorer.exe", r"Web\Wallpaper\Windows\img0.jpg"] {
-        let _ = from_shell(Path::new(&format!(r"{windows}\{file}")), 32, true);
+        let _ = cached(Path::new(&format!(r"{windows}\{file}")), 32);
     }
+}
+
+/// Lets the first lookup of a run be made with no other beside it. The first one loads what every later one uses (the
+/// shell's folders down to the file's, the thumbnail cache, a photo's codec): 50 to 80 ms on one thread, and about
+/// 120 ms on each of ten that do it at once. So the others wait for the first, and are then as quick as it made them.
+pub(super) struct First {
+    /// Set once the first one is through: nothing after it takes the lock.
+    pub(super) done: AtomicBool,
+    /// Whether the first one is being made.
+    running: Mutex<bool>,
+    through: Condvar,
+}
+
+impl First {
+    /// How long the others wait for the first one at the most: it may be about a folder on a network that doesn't
+    /// answer.
+    pub(super) const LONGEST: Duration = Duration::from_millis(250);
+
+    pub(super) const fn new() -> Self {
+        Self {
+            done: AtomicBool::new(false),
+            running: Mutex::new(false),
+            through: Condvar::new(),
+        }
+    }
+
+    /// Runs `find`: the first one alone, each other one once the first is through or has taken [`First::LONGEST`],
+    /// after which none waits for it any more. One that panics leaves the next to be the first.
+    pub(super) fn alone<T>(&self, find: impl FnOnce() -> T) -> T {
+        /// Tells the ones that wait, however the first one ends.
+        struct Through<'a>(&'a First);
+        impl Drop for Through<'_> {
+            fn drop(&mut self) {
+                *self.0.running.lock().unwrap_or_else(PoisonError::into_inner) = false;
+                self.0.through.notify_all();
+            }
+        }
+        if self.done.load(Ordering::Acquire) {
+            return find();
+        }
+        let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        if *running {
+            let waited = self
+                .through
+                .wait_timeout_while(running, Self::LONGEST, |running| *running);
+            let (running, gave_up) = waited.unwrap_or_else(PoisonError::into_inner);
+            drop(running);
+            if gave_up.timed_out() {
+                self.done.store(true, Ordering::Release);
+            }
+            return find();
+        }
+        if self.done.load(Ordering::Acquire) {
+            drop(running);
+            return find();
+        }
+        *running = true;
+        drop(running);
+        let _through = Through(self);
+        let found = find();
+        self.done.store(true, Ordering::Release);
+        found
+    }
+}
+
+/// The thumbnail that Windows' cache has of the file at `path` ([`from_shell`]), the first one of a run with no other
+/// beside it.
+///
+/// # Errors
+///
+/// When Windows can't open the item, or its cache has no thumbnail of it.
+fn cached(path: &Path, size: u32) -> Result<Pixels, Failed> {
+    /// The first lookup that this process makes.
+    static FIRST: First = First::new();
+    FIRST.alone(|| from_shell(path, size, true))
 }
 
 pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
@@ -89,7 +165,7 @@ pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
     }
     let started = Instant::now();
     let made = if lookup {
-        from_shell(path, size, true)
+        cached(path, size)
     } else if photo_provider(path) {
         made_here(path, size)
     } else {
@@ -178,8 +254,35 @@ pub(crate) fn from_shell(path: &Path, size: u32, cached_only: bool) -> Result<Pi
     };
     // Thumbnails are asked for at 1024 pixels at most.
     let edge = u16::try_from(size).unwrap_or(u16::MAX);
-    let bitmap = ShellItem::from_path(path)?.picture(edge, kind)?;
+    let bitmap = item_at(path)?.picture(edge, kind)?;
     finish(bitmap.pixels(MAX_SIDE), false)
+}
+
+/// The shell item of the file at `path`, made from its folder's item, which each thread keeps: a view asks for the
+/// thumbnails of one folder's files, and Windows makes an item from its folder's in a tenth of a millisecond, where
+/// walking a whole path down from the desktop takes two or three for a file ten folders deep.
+///
+/// # Errors
+///
+/// When Windows can't make an item of the path, as when nothing is there.
+pub(super) fn item_at(path: &Path) -> Result<ShellItem, CallError> {
+    thread_local! {
+        /// The folder this thread last made an item in and the folder's own item (COM objects stay on the thread
+        /// that made them), `None` where Windows makes none of the folder.
+        static FOLDER: RefCell<Option<(PathBuf, Option<ShellItem>)>> = const { RefCell::new(None) };
+    }
+    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+        return ShellItem::from_path(path);
+    };
+    let item = FOLDER.with_borrow_mut(|kept| {
+        if kept.as_ref().is_none_or(|(at, _)| at != folder) {
+            *kept = Some((folder.to_owned(), ShellItem::from_path(folder).ok()));
+        }
+        let (_, folder) = kept.as_ref()?;
+        folder.as_ref()?.child(name).ok()
+    });
+    // By its whole path where its folder's item gives none, for what Windows says of the path itself.
+    item.map_or_else(|| ShellItem::from_path(path), Ok)
 }
 
 /// The icon that Windows has of `item`, `size` pixels on each side.
@@ -207,7 +310,7 @@ pub(crate) fn made_here(path: &Path, size: u32) -> Result<Pixels, Failed> {
     let Some(cache) = CACHE.with(|c| c.get_or_init(|| ThumbnailCache::new().ok()).clone()) else {
         return from_shell(path, size, false);
     };
-    let item = ShellItem::from_path(path)?;
+    let item = item_at(path)?;
     let thumbnail = cache.thumbnail(&item, size)?.ok_or(Failed::NoPixels)?;
     let opaque = thumbnail.opaque();
     finish(thumbnail.pixels(MAX_SIDE), opaque)

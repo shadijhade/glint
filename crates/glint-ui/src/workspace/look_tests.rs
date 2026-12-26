@@ -362,18 +362,22 @@ fn settings_end_over_what_keeps_the_sidebars_foot_clear(cx: &mut TestAppContext)
     };
     wear(&mut visual, style);
     let settings_over_it = |visual: &mut VisualTestContext| {
+        let plugins = bounds_of(visual, "sidebar-plugins");
+        let themes = bounds_of(visual, "sidebar-themes");
         let settings = bounds_of(visual, "sidebar-settings");
         let figure = visual.update(|_, cx| art::sticker_box(&figure, cx).expect("it is drawn"));
+        assert!(plugins.bottom() <= themes.top(), "{plugins:?} over {themes:?}");
+        assert!(themes.bottom() <= settings.top(), "{themes:?} over {settings:?}");
         assert!(settings.bottom() <= figure.top(), "{settings:?} over {figure:?}");
-        settings
+        plugins
     };
     settings_over_it(&mut visual);
     visual.dispatch_action(actions::MovePreview);
     for high in [900., 600.] {
         visual.simulate_resize(size(px(1400.), px(high)));
-        let settings = settings_over_it(&mut visual);
+        let top_foot = settings_over_it(&mut visual);
         let preview = bounds_of(&mut visual, "sidebar-preview");
-        assert!(preview.bottom() <= settings.top(), "{preview:?} over {settings:?}");
+        assert!(preview.bottom() <= top_foot.top(), "{preview:?} over {top_foot:?}");
     }
 }
 

@@ -14,7 +14,7 @@ use glint_model::location::{self, Location};
 use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::mosaic::Mosaic;
 use glint_model::paths::share_root;
-use glint_model::sidebar::{SidebarPart, SidebarSection};
+use glint_model::sidebar::{SidebarFoot, SidebarPart, SidebarSection};
 use glint_model::store::{RemoteConnection, SavedSearch};
 use gpui_kit::SharedString;
 use gpui_kit::assets::IconName;
@@ -301,8 +301,12 @@ pub(super) enum Row {
     Label(LabelRow),
     /// A tag.
     Tag(Tag),
+    /// The workspaces strip at the top of the sidebar (shown while editing).
+    Workspaces,
     /// "Add a connection".
     AddConnection,
+    /// A button at the foot of the sidebar (shown while editing).
+    Foot(SidebarFoot),
     /// While the sidebar is edited, a section's title or a place in one.
     Edit(Edit),
     /// While it is edited, what puts it back as it came.
@@ -363,7 +367,9 @@ impl Row {
             Row::Search(s) => format!("s:{}\n{}", s.folder.map_key(), s.query),
             Row::Label(l) => format!("l:{}", l.name),
             Row::Tag(t) => format!("t:{}", t.name),
+            Row::Workspaces => "workspaces".to_string(),
             Row::AddConnection => "add".to_string(),
+            Row::Foot(foot) => foot.code().to_string(),
             // The same one as outside the edit, so the keyboard stays on it.
             Row::Edit(edit) => edit.row.key(),
             Row::Reset => "reset".to_string(),
@@ -397,6 +403,9 @@ impl Row {
     pub(super) fn part(&self) -> Option<SidebarPart> {
         let place = match self.plain() {
             Row::Heading { section, .. } => return Some(SidebarPart::Section(*section)),
+            Row::Workspaces => return Some(SidebarPart::Workspaces),
+            Row::AddConnection => return Some(SidebarPart::AddConnection),
+            Row::Foot(foot) => return Some(SidebarPart::Foot(*foot)),
             Row::Place(place) if place.added.is_none() => place,
             _ => return None,
         };
@@ -485,6 +494,10 @@ pub(super) struct Inputs<'a> {
     pub hidden: &'a [String],
     /// The sections' order, by their codes (`settings.sidebar_order`).
     pub order: &'a [String],
+    /// The foot buttons' order, by their codes (`settings.sidebar_foot_order`).
+    pub foot_order: &'a [String],
+    /// Whether the foot buttons are drawn compactly (`settings.rail.compact_footer`).
+    pub compact_footer: bool,
     pub tree: &'a Tree,
     /// Saved searches' counts, by [`count_key`].
     pub counts: &'a HashMap<String, String>,
@@ -576,7 +589,7 @@ pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
         *first = true;
     }
     // The way to add a connection (a Windows share, in Network) is always the last row. Glint's own window keeps them.
-    if i.offer.is_none() {
+    if i.offer.is_none() && i.shows(&SidebarPart::AddConnection) {
         rows.push(Row::AddConnection);
     }
     rows
@@ -591,6 +604,13 @@ pub(super) fn build_edit_rows(i: &Inputs) -> Vec<Row> {
         ..*i
     };
     let mut rows = Vec::new();
+    if i.offer.is_none() {
+        rows.push(Row::Edit(Edit {
+            row: Box::new(Row::Workspaces),
+            part: Some(SidebarPart::Workspaces),
+            shown: i.shows(&SidebarPart::Workspaces),
+        }));
+    }
     let mut section_shown = true;
     for row in build_rows(&all) {
         let part = row.part();
@@ -603,7 +623,22 @@ pub(super) fn build_edit_rows(i: &Inputs) -> Vec<Row> {
         let row = Box::new(row);
         rows.push(Row::Edit(Edit { row, part, shown }));
     }
-    if !i.hidden.is_empty() || !i.order.is_empty() {
+    if i.offer.is_none() {
+        rows.push(Row::Edit(Edit {
+            row: Box::new(Row::AddConnection),
+            part: Some(SidebarPart::AddConnection),
+            shown: i.shows(&SidebarPart::AddConnection),
+        }));
+        for foot in SidebarFoot::in_order(i.foot_order) {
+            let part = SidebarPart::Foot(foot);
+            rows.push(Row::Edit(Edit {
+                row: Box::new(Row::Foot(foot)),
+                shown: i.shows(&part),
+                part: Some(part),
+            }));
+        }
+    }
+    if !i.hidden.is_empty() || !i.order.is_empty() || !i.foot_order.is_empty() || i.compact_footer {
         rows.push(Row::Reset);
     }
     rows
@@ -1287,6 +1322,8 @@ mod tests {
         folded: Vec<String>,
         hidden: Vec<String>,
         order: Vec<String>,
+        foot_order: Vec<String>,
+        compact_footer: bool,
         offer: Option<Offer>,
     }
 
@@ -1322,6 +1359,8 @@ mod tests {
                 folded: Vec::new(),
                 hidden: Vec::new(),
                 order: Vec::new(),
+                foot_order: Vec::new(),
+                compact_footer: false,
                 offer: None,
             }
         }
@@ -1357,6 +1396,8 @@ mod tests {
                 folded: &self.folded,
                 hidden: &self.hidden,
                 order: &self.order,
+                foot_order: &self.foot_order,
+                compact_footer: self.compact_footer,
                 tree: &self.tree,
                 counts: &self.counts,
                 offer: self.offer.as_ref(),
@@ -1378,7 +1419,9 @@ mod tests {
                 Row::Search(s) => format!("? {}", s.query),
                 Row::Label(l) => format!("~ {}", l.name),
                 Row::Tag(t) => format!("# {}", t.name),
+                Row::Workspaces => "Workspaces".to_string(),
                 Row::AddConnection => "+ add".to_string(),
+                Row::Foot(foot) => foot.title().to_string(),
                 Row::Group(group) => format!("[{}]", group.name),
                 Row::Edit(_) | Row::Reset => unreachable!("only while the sidebar is edited"),
             })
@@ -1892,7 +1935,7 @@ mod tests {
                 Some(SidebarPart::RecycleBin),
                 Some(SidebarPart::Section(SidebarSection::Searches)),
                 None,
-                None,
+                Some(SidebarPart::AddConnection),
             ]
         );
     }
@@ -1934,6 +1977,7 @@ mod tests {
         assert_eq!(
             told,
             [
+                "+ Workspaces",
                 "+ # Quick access",
                 "+ Recent",
                 "- Gallery",
@@ -1950,6 +1994,10 @@ mod tests {
                 "- # Linux",
                 "+ # Tags",
                 "+ # Searches",
+                "+ + add",
+                "+ Plugins",
+                "+ Themes",
+                "+ Settings",
                 "reset",
             ]
         );
@@ -1959,7 +2007,7 @@ mod tests {
         world.tiles.quick_access = true;
         let rows = world.edit_rows();
         assert!(!rows.contains(&Row::Reset));
-        assert_eq!(lines(&rows)[..2], [Line::One(0), Line::Pair(1, Some(2))]);
+        assert_eq!(lines(&rows)[..3], [Line::One(0), Line::One(1), Line::Pair(2, Some(3))]);
     }
 
     #[test]

@@ -21,7 +21,7 @@ use crate::components::slim;
 use crate::kit::prelude::*;
 use crate::{state, theme};
 use glint_model::location::Location;
-use glint_model::sidebar::SidebarSection;
+use glint_model::sidebar::{SidebarFoot, SidebarSection};
 use glint_model::store::PinKind;
 use std::ops::Range;
 use theme::Tokens;
@@ -34,6 +34,8 @@ pub(super) enum Movable {
     Pin(Location),
     /// A pinned file: the same, among the files.
     File(Location),
+    /// A button at the foot of the sidebar (reordered among the foot buttons while editing).
+    Foot(SidebarFoot),
 }
 
 impl Movable {
@@ -43,6 +45,7 @@ impl Movable {
             Row::Heading { section, .. } => Some(Self::Section(*section)),
             Row::Place(place) if place.is_file() => Some(Self::File(place.location.clone())),
             Row::Place(place) if place.is_pin() => Some(Self::Pin(place.location.clone())),
+            Row::Foot(foot) => Some(Self::Foot(*foot)),
             _ => None,
         }
     }
@@ -50,7 +53,7 @@ impl Movable {
     /// The pinned place, and which kind of one, where it is one.
     fn pin(&self) -> Option<(&Location, PinKind)> {
         match self {
-            Self::Section(_) => None,
+            Self::Section(_) | Self::Foot(_) => None,
             Self::Pin(place) => Some((place, PinKind::Folder)),
             Self::File(place) => Some((place, PinKind::File)),
         }
@@ -70,7 +73,10 @@ impl Movable {
             (Self::Pin(pin), Self::Pin(target)) | (Self::File(pin), Self::File(target)) => {
                 pins::move_to(pin, target, window, cx);
             }
-            (Self::Section(_) | Self::Pin(_) | Self::File(_), _) => {}
+            (Self::Foot(foot), Self::Foot(target)) => {
+                state::update(cx, |s| foot.take_place_of(*target, &mut s.sidebar_foot_order));
+            }
+            (Self::Section(_) | Self::Pin(_) | Self::File(_) | Self::Foot(_), _) => {}
         }
     }
 }
@@ -162,7 +168,13 @@ impl Sidebar {
         let goes_along = |row: &&Row| match row.plain() {
             Row::Folder(_) | Row::Note { .. } => true,
             Row::Place(_) | Row::Group(_) | Row::Search(_) | Row::Label(_) | Row::Tag(_) => section,
-            Row::Heading { .. } | Row::Offer { .. } | Row::AddConnection | Row::Edit(_) | Row::Reset => false,
+            Row::Heading { .. }
+            | Row::Offer { .. }
+            | Row::Workspaces
+            | Row::AddConnection
+            | Row::Foot(_)
+            | Row::Edit(_)
+            | Row::Reset => false,
         };
         let after = self.rows.iter().skip(ix + 1).take_while(goes_along).count();
         ix..ix + 1 + after
@@ -176,8 +188,13 @@ impl Sidebar {
         };
         let nearest = |rows: &mut dyn Iterator<Item = &Row>| {
             rows.filter_map(Movable::of)
-                // A pinned place stays in its section: none is looked for past a title.
-                .find(|other| matches!(other, Movable::Section(_)) || what.pin().is_some())
+                // Foot buttons reorder only with other foot buttons.
+                .find(|other| match &what {
+                    Movable::Foot(_) => matches!(other, Movable::Foot(_)),
+                    Movable::Section(_) | Movable::Pin(_) | Movable::File(_) => {
+                        matches!(other, Movable::Section(_)) || what.pin().is_some()
+                    }
+                })
                 .filter(|other| other.is_like(&what))
         };
         let (above, below) = (&self.rows[..ix], &self.rows[ix + 1..]);
@@ -226,7 +243,7 @@ impl Sidebar {
             Some((line, bounds)) => (line.rows().first().copied()?, at.y >= bounds.center().y),
             None => (self.rows.len().checked_sub(1)?, true),
         };
-        // The last row belongs to no section, and is the end of them too.
+        // The last row belongs to no section, and is the end of them too. Edit rows (including foot items) keep their own hit targets.
         match self.rows.get(row)? {
             Row::AddConnection | Row::Reset => Some((row.checked_sub(1)?, true)),
             _ => Some((row, second_half)),
@@ -238,7 +255,11 @@ impl Sidebar {
         let (under, second_half) = self.row_at(at)?;
         let is_it = |row: &Row| Movable::of(row).as_ref() == Some(dragged);
         let from = self.rows.iter().position(is_it)?;
-        let alike: Vec<usize> = if dragged.pin().is_some() {
+        let alike: Vec<usize> = if matches!(dragged, Movable::Foot(_)) {
+            (0..self.rows.len())
+                .filter(|&ix| matches!(self.rows[ix].plain(), Row::Foot(_)))
+                .collect()
+        } else if dragged.pin().is_some() {
             let (title, section) = self.title_of(under)?;
             let pins = self.pins_under(title, dragged);
             if !pins.contains(&from) {

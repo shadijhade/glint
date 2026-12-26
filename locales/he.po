@@ -2934,7 +2934,8 @@ msgstr "מילים שלמות, בתוך קבצים"
 msgid "Regular expression, inside files"
 msgstr "ביטוי רגולרי, בתוך קבצים"
 
-#: crates/glint-kit/src/actions.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-kit/src/actions.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/palette/commands.rs
@@ -3719,12 +3720,28 @@ msgstr "רשת"
 msgid "Searches"
 msgstr "חיפושים"
 
-#: crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Plugins"
 msgstr "תוספים"
+
+#. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
+#: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
+#: crates/glint-views/src/components/style/keep.rs
+#: crates/glint-views/src/components/theme_gallery/mod.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Themes"
+msgstr "ערכות נושא"
 
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
@@ -5432,18 +5449,6 @@ msgstr "שינוי רוחב סרגל הצד"
 #: crates/glint-ui/src/workspace/chrome.rs
 msgid "Glint: settings and more"
 msgstr "Glint: הגדרות ועוד"
-
-#. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
-#: crates/glint-ui/src/workspace/chrome.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/style/keep.rs
-#: crates/glint-views/src/components/theme_gallery/mod.rs
-#: crates/glint-views/src/components/theme_gallery/title.rs
-#: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "Themes"
-msgstr "ערכות נושא"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -12528,6 +12533,18 @@ msgstr "מוצמדים כאריחים"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Compact sidebar footer"
+msgstr "כותרת תחתונה קומפקטית בסרגל הצד"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Show Plugins, Themes and Settings as icons side by side instead of labeled "
+"rows"
+msgstr "הצג תוספים, ערכות נושא והגדרות כסמלים זה לצד זה במקום שורות עם תוויות"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "כונני ענן בסרגל הצד"
 
@@ -12545,8 +12562,8 @@ msgid "What the sidebar shows"
 msgstr "מה שסרגל הצד מציג"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Hide sections and places, or put them in another order"
-msgstr "הסתר מקטעים ומיקומים, או סדר אותם מחדש"
+msgid "Hide sections, places, or footer buttons, and put them in another order"
+msgstr "הסתר מקטעים, מקומות או לחצני כותרת תחתונה וסדר אותם מחדש"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Add them"
@@ -14157,6 +14174,7 @@ msgstr "הוסף"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "{n} update"
 msgstr "עדכון אחד"
@@ -14164,6 +14182,7 @@ msgstr "עדכון אחד"
 #. a count other than one: {n} is the number
 #. and in this language 0, 3 and up, and the next form if left empty
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "{n} updates"
 msgstr "{n} עדכונים"
@@ -14950,7 +14969,9 @@ msgid "What's tagged “{tag}”"
 msgstr "פריטים עם התגית \"{tag}\""
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
 msgid "Add a connection"
 msgstr "הוסף חיבור"
 
@@ -14966,6 +14987,10 @@ msgstr "הצמד לגישה מהירה"
 msgid "Alt+Shift+Up and Alt+Shift+Down move it"
 msgstr "Alt+Shift+Up ו-Alt+Shift+Down מזיזים אותו"
 
+#: crates/glint-views/src/components/sidebar/foot.rs
+msgid "{count} available"
+msgstr "{count} זמין"
+
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "Edit sidebar shows it again: right-click the sidebar."
 msgstr "\"ערוך סרגל צד\" מציג אותו שוב: לחץ לחיצה ימנית על סרגל הצד."
@@ -14973,6 +14998,13 @@ msgstr "\"ערוך סרגל צד\" מציג אותו שוב: לחץ לחיצה �
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
 msgstr "{name} מוסתר מסרגל הצד"
+
+#: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
+#: crates/glint-views/src/components/sidebar/workspaces.rs
+msgid "Workspaces"
+msgstr "סביבות עבודה"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs
@@ -15158,10 +15190,6 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspace name"
 msgstr "שם סביבת העבודה"
-
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-msgid "Workspaces"
-msgstr "סביבות עבודה"
 
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Save the tabs and panes as a workspace, or switch to one"
@@ -22441,6 +22469,9 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "Hide sections and places, or put them in another order"
+#~ msgstr "הסתר מקטעים ומיקומים, או סדר אותם מחדש"
 
 #~ msgid "it isn't a RAR archive UnRAR can read"
 #~ msgstr "זה אינו ארכיון RAR ש-UnRAR מסוגל לקרוא"

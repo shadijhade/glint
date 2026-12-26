@@ -19,12 +19,14 @@ use crate::tools::{Body, PACKED, kept_client};
 use crate::{crash, fsx, said};
 use glint_model::english;
 use glint_model::style::{Listed, MOST_BYTES as MOST_OF_A_THEME, ThemeFile, ThemeFileError};
+use rayon::prelude::*;
 use reqwest::{StatusCode, header};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 /// The folder the list is in.
@@ -51,10 +53,57 @@ const WHOLE: &str = "themes-whole";
 const MOST_OF_A_HEAD: usize = 4096;
 /// How long a theme that is kept whole is taken for what the server has, while the list is the one it came with.
 const WHOLE_FOR: Duration = Duration::from_hours(24);
+/// How long an IPv6 connection attempt gets before an IPv4 attempt starts alongside it.
+const IPV6_HEAD_START: Duration = Duration::from_millis(2500);
 
 /// The SHA-256 of the list that was handed out last, by [`kept`] or by [`community`]: the one whose themes are looked
 /// at.
 static LOOKED_AT: Mutex<Option<String>> = Mutex::new(None);
+/// The parsed list of themes kept in memory for the last file read or written, so reopening the gallery or receiving
+/// `304 Not Modified` avoids re-reading, re-hashing, and re-parsing 2.7 MB of JSON.
+static PARSED: Mutex<Option<Parsed>> = Mutex::new(None);
+/// Set after IPv4 beats a stalled or broken IPv6 attempt, so subsequent requests start on IPv4 directly.
+static PREFER_IPV4: AtomicBool = AtomicBool::new(false);
+
+struct Parsed {
+    file: PathBuf,
+    len: u64,
+    modified: Option<SystemTime>,
+    sum: String,
+    themes: Arc<[Listed]>,
+}
+
+fn file_stamp(file: &Path) -> Option<(u64, Option<SystemTime>)> {
+    let meta = std::fs::metadata(file).ok()?;
+    Some((meta.len(), meta.modified().ok()))
+}
+
+fn cached_parsed(file: &Path) -> Option<(Arc<[Listed]>, String, Option<SystemTime>)> {
+    let (len, modified) = file_stamp(file)?;
+    let guard = PARSED.lock().unwrap_or_else(PoisonError::into_inner);
+    let parsed = guard.as_ref()?;
+    (parsed.file == file && parsed.len == len && parsed.modified == modified)
+        .then(|| (Arc::clone(&parsed.themes), parsed.sum.clone(), parsed.modified))
+}
+
+fn store_parsed(file: &Path, sum: &str, themes: &[Listed]) {
+    if let Some((len, modified)) = file_stamp(file) {
+        *PARSED.lock().unwrap_or_else(PoisonError::into_inner) = Some(Parsed {
+            file: file.to_path_buf(),
+            len,
+            modified,
+            sum: sum.to_owned(),
+            themes: Arc::from(themes),
+        });
+    }
+}
+
+fn clear_parsed(file: &Path) {
+    let mut guard = PARSED.lock().unwrap_or_else(PoisonError::into_inner);
+    if guard.as_ref().is_some_and(|parsed| parsed.file == file) {
+        *guard = None;
+    }
+}
 
 /// Notes that the list with this SHA-256 is the one that is looked at from now on.
 fn looked_at(sum: String) {
@@ -112,7 +161,16 @@ pub async fn community() -> Result<Vec<Listed>, Error> {
             // Only a list that is here is asked for by its name.
             Answer::Same => {
                 let known = known.unwrap_or_default();
-                (read(&known.list)?, known.sum)
+                let themes = if let Some(themes) = known.themes {
+                    themes.to_vec()
+                } else {
+                    let parsed = read(&known.list)?;
+                    if let Some(file) = &file {
+                        store_parsed(file, &known.sum, &parsed);
+                    }
+                    parsed
+                };
+                (themes, known.sum)
             }
         };
         looked_at(sum);
@@ -121,13 +179,15 @@ pub async fn community() -> Result<Vec<Listed>, Error> {
     .await?
 }
 
-/// The themes of `list`.
+/// The themes of `list`, parsed in parallel across worker threads.
 ///
 /// # Errors
 ///
 /// When it is no list, is one for a newer Glint, or has no theme that reads.
 fn read(list: &str) -> Result<Vec<Listed>, Error> {
-    let themes = ThemeFile::parse_list(list)?;
+    let items = ThemeFile::split_list(list)?;
+    let parsed: Vec<Option<Listed>> = items.par_iter().map(Listed::from_value).collect();
+    let themes = ThemeFile::collect_listed(parsed);
     if themes.is_empty() {
         return Err(ThemeFileError::NotTheme.into());
     }
@@ -142,10 +202,11 @@ fn read(list: &str) -> Result<Vec<Listed>, Error> {
 /// As [`read`].
 fn taken(list: &str, file: Option<&Path>) -> Result<Vec<Listed>, Error> {
     let themes = read(list)?;
-    if let Some(file) = file
-        && let Err(error) = keep(file, list)
-    {
-        crash::note(format_args!("couldn't keep the list of themes: {error}"));
+    if let Some(file) = file {
+        match keep(file, list) {
+            Ok(()) => store_parsed(file, &sum(list), &themes),
+            Err(error) => crash::note(format_args!("couldn't keep the list of themes: {error}")),
+        }
     }
     Ok(themes)
 }
@@ -196,6 +257,8 @@ struct Known {
     name: String,
     /// The list's SHA-256.
     sum: String,
+    /// Already-parsed themes from [`PARSED`] when the file hasn't changed on disk.
+    themes: Option<Arc<[Listed]>>,
 }
 
 impl Known {
@@ -203,10 +266,28 @@ impl Known {
     fn of(file: &Path, address: &str) -> Option<Self> {
         let named = std::fs::read(file.with_file_name(NAMED)).ok()?;
         let named: Named = serde_json::from_slice(&named).ok()?;
+        if named.from != address {
+            return None;
+        }
+        if let Some((themes, sum, _)) = cached_parsed(file)
+            && sum == named.sha256
+        {
+            return Some(Self {
+                list: String::new(),
+                name: named.name,
+                sum,
+                themes: Some(themes),
+            });
+        }
         let (list, _) = text_in(file, MOST_OF_A_LIST)?;
         let sum = sum(&list);
-        let Named { from, name, sha256 } = named;
-        (from == address && sha256 == sum).then_some(Self { list, name, sum })
+        let Named { name, sha256, .. } = named;
+        (sha256 == sum).then_some(Self {
+            list,
+            name,
+            sum,
+            themes: None,
+        })
     }
 }
 
@@ -321,14 +402,27 @@ fn keep(file: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    fsx::write_whole(file, text.as_bytes())
+    let result = fsx::write_whole(file, text.as_bytes());
+    clear_parsed(file);
+    result
 }
 
 /// The list in `file`, and its SHA-256. None where there is none, or none that reads: a new one takes its place.
 fn read_kept(file: &Path) -> Option<(Kept, String)> {
+    if let Some((themes, sum, at)) = cached_parsed(file) {
+        return Some((
+            Kept {
+                themes: themes.to_vec(),
+                at,
+            },
+            sum,
+        ));
+    }
     let (list, at) = text_in(file, MOST_OF_A_LIST)?;
-    let themes = ThemeFile::parse_list(&list).ok()?;
-    Some((Kept { themes, at }, sum(&list)))
+    let themes = read(&list).ok()?;
+    let sum = sum(&list);
+    store_parsed(file, &sum, &themes);
+    Some((Kept { themes, at }, sum))
 }
 
 /// The first `most` bytes of the text in `file`, which has no more, and when it was written.
@@ -465,16 +559,80 @@ enum Answer {
     },
 }
 
+fn is_ipv4_literal(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|parsed| matches!(parsed.host(), Some(url::Host::Ipv4(_))))
+}
+
+fn is_network_error(error: &Error) -> bool {
+    matches!(error, Error::Request(err) if err.status().is_none())
+}
+
 /// What is at `url`, of no more than `most` bytes, unless that is still what the server called `name`.
+///
+/// Races IPv4 after [`IPV6_HEAD_START`] on networks whose IPv6 stalls, and remembers IPv4 once it wins so later
+/// requests skip the wait.
 ///
 /// # Errors
 ///
 /// When it can't be reached, is longer, or isn't UTF-8.
 async fn answer_at(url: &str, most: usize, name: Option<&str>) -> Result<Answer, Error> {
-    match asked(url, most, name, false).await {
-        // As a tool's download is: once more over IPv4 alone, for a network whose IPv6 is broken.
-        Err(Error::Request(error)) if error.status().is_none() => asked(url, most, name, true).await,
-        answer => answer,
+    if is_ipv4_literal(url) {
+        return asked(url, most, name, false).await;
+    }
+    if PREFER_IPV4.load(Ordering::Relaxed) {
+        return match asked(url, most, name, true).await {
+            Err(error) if is_network_error(&error) => {
+                let fallback = asked(url, most, name, false).await;
+                if fallback.is_ok() {
+                    PREFER_IPV4.store(false, Ordering::Relaxed);
+                }
+                fallback
+            }
+            answer => answer,
+        };
+    }
+    let (tx, mut rx) = async_runtime::channel(2);
+    let wake_v4 = Arc::new(tokio::sync::Notify::new());
+    let (url_v6, name_v6, tx_v6, wake) = (
+        url.to_owned(),
+        name.map(str::to_owned),
+        tx.clone(),
+        Arc::clone(&wake_v4),
+    );
+    let _v6 = async_runtime::spawn_while_wanted(async move {
+        let res = asked(&url_v6, most, name_v6.as_deref(), false).await;
+        let retry = res.as_ref().is_err_and(is_network_error);
+        let _ = tx_v6.send((false, res)).await;
+        if retry {
+            wake.notify_one();
+        }
+    });
+    let (url_v4, name_v4) = (url.to_owned(), name.map(str::to_owned));
+    let _v4 = async_runtime::spawn_while_wanted(async move {
+        let _ = tokio::time::timeout(IPV6_HEAD_START, wake_v4.notified()).await;
+        let _ = tx
+            .send((true, asked(&url_v4, most, name_v4.as_deref(), true).await))
+            .await;
+    });
+    match rx.recv().await {
+        Some((is_v4, Ok(answer))) => {
+            if is_v4 {
+                PREFER_IPV4.store(true, Ordering::Relaxed);
+            }
+            Ok(answer)
+        }
+        Some((_, Err(first))) if !is_network_error(&first) => Err(first),
+        Some((_, Err(first))) => {
+            if let Some((second_is_v4, second)) = rx.recv().await {
+                if second_is_v4 && second.is_ok() {
+                    PREFER_IPV4.store(true, Ordering::Relaxed);
+                }
+                second
+            } else {
+                Err(first)
+            }
+        }
+        None => Err(ThemeFileError::NotJson.into()),
     }
 }
 
@@ -521,6 +679,9 @@ mod tests {
     use std::io::Write as _;
     use std::net::TcpListener;
     use std::sync::mpsc;
+
+    /// Serializes tests that inspect the process-wide `PARSED` cache for the single `themes.json` slot.
+    static TEST_CACHE: Mutex<()> = Mutex::new(());
 
     /// The address of a server that answers one request with `answer`, and what hears the request.
     fn served(answer: Vec<u8>) -> (String, mpsc::Receiver<String>) {
@@ -634,6 +795,7 @@ mod tests {
 
     #[test]
     fn the_kept_list_is_known_by_its_name_only_as_it_came_from_there() {
+        let _guard = TEST_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
         let folder = std::env::temp_dir().join(format!("glint-themes-named-{}", std::process::id()));
         let file = folder.join(KEPT);
         let list =
@@ -642,12 +804,10 @@ mod tests {
         assert_eq!(taken(list, Some(&file)).expect("it reads").len(), 1);
         assert_eq!(Known::of(&file, here), None);
         Named::keep(&file, here, Some(name), &sum(list));
-        let known = Known {
-            list: list.to_owned(),
-            name: name.to_owned(),
-            sum: sum(list),
-        };
-        assert_eq!(Known::of(&file, here), Some(known));
+        let known = Known::of(&file, here).expect("it is known");
+        assert_eq!(known.name, name);
+        assert_eq!(known.sum, sum(list));
+        assert!(known.themes.is_some());
         assert_eq!(Known::of(&file, "https://other.example/index.json"), None);
 
         // Another list in its place has no name yet.
@@ -685,6 +845,7 @@ mod tests {
 
     #[test]
     fn the_last_list_is_kept_and_one_that_does_not_read_is_none() {
+        let _guard = TEST_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
         let folder = std::env::temp_dir().join(format!("glint-themes-kept-{}", std::process::id()));
         let file = folder.join(KEPT);
         assert_eq!(read_kept(&file), None);
@@ -861,5 +1022,50 @@ mod tests {
             [true, false, false, true]
         );
         std::fs::remove_dir_all(&folder).expect("the folder goes again");
+    }
+
+    #[test]
+    fn parallel_read_matches_sequential_parse_list() {
+        let list = r#"{"glint":"themes","version":1,"themes":[
+            {"glint":"theme","version":1,"name":"Alpha","style":{}},
+            {"glint":"theme","version":1},
+            {"glint":"theme","version":1,"name":"beta","style":{}},
+            {"glint":"theme","version":1,"name":"ALPHA","style":{}},
+            {"glint":"theme","version":1,"name":"Gamma","style":{}}
+        ]}"#;
+        let sequential = ThemeFile::parse_list(list).expect("sequential parses");
+        let parallel = read(list).expect("parallel parses");
+        assert_eq!(parallel, sequential);
+        assert_eq!(
+            parallel.iter().map(|t| t.theme.name.as_str()).collect::<Vec<_>>(),
+            ["Alpha", "beta", "Gamma"]
+        );
+    }
+
+    #[test]
+    fn cached_parsed_avoids_re_reading_and_clears_on_overwrite() {
+        let _guard = TEST_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+        let folder = std::env::temp_dir().join(format!("glint-themes-cache-{}", std::process::id()));
+        let file = folder.join(KEPT);
+        let list =
+            r#"{"glint":"themes","version":1,"themes":[{"glint":"theme","version":1,"name":"Dusk","style":{}}]}"#;
+        let (here, name) = ("https://themes.example/cache.json", r#""v1""#);
+        let parsed = taken(list, Some(&file)).expect("it reads");
+        Named::keep(&file, here, Some(name), &sum(list));
+        let known = Known::of(&file, here).expect("hits cache");
+        let themes = known.themes.expect("has parsed themes");
+        assert_eq!(themes.as_ref(), parsed.as_slice());
+        assert!(known.list.is_empty(), "cache hit skips reading raw JSON text");
+        // Overwriting with the same length clears the cache entry.
+        keep(&file, &list.replace("Dusk", "Dawn")).expect("overwrites");
+        assert_eq!(Known::of(&file, here), None);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn ipv4_literal_detection() {
+        assert!(is_ipv4_literal("http://127.0.0.1:8080/index.json"));
+        assert!(!is_ipv4_literal("https://shadijhade.github.io/glint-themes/index.json"));
+        assert!(!is_ipv4_literal("http://[::1]:8080/index.json"));
     }
 }

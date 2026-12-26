@@ -24,7 +24,7 @@ const BEYOND: f32 = 240.;
 /// How many places there are for the themes that are on their way.
 const PLACES: usize = 17;
 /// How many posters are drawn for the first time in one frame.
-const AT_ONCE: usize = 3;
+const AT_ONCE: usize = 8;
 /// How much smaller than it is a poster comes.
 const COMES_FROM: f32 = 0.92;
 

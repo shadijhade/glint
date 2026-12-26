@@ -108,43 +108,102 @@ impl SidebarSection {
     #[must_use]
     pub fn in_order(saved: &[String]) -> Vec<Self> {
         let by_code = |code: String| Self::ALL.into_iter().find(|section| section.code() == code);
-        whole_order(saved).into_iter().filter_map(by_code).collect()
+        whole_order_of(saved, &Self::ALL.map(Self::code))
+            .into_iter()
+            .filter_map(by_code)
+            .collect()
     }
 
     /// Moves it in the order `saved` to where `target` stands, which makes room towards where it came from.
     pub fn take_place_of(self, target: Self, saved: &mut Vec<String>) {
-        let mut order = whole_order(saved);
-        let place = |section: Self| order.iter().position(|code| code == section.code());
-        if let (Some(from), Some(to)) = (place(self), place(target)) {
-            let moved = order.remove(from);
-            order.insert(to, moved);
-        }
-        // The order they come in isn't kept, so that a section of a later version stands where that one has it.
-        if order == Self::ALL.map(Self::code) {
-            order.clear();
-        }
-        *saved = order;
+        move_in_order(self.code(), target.code(), &Self::ALL.map(Self::code), saved);
     }
 }
 
-/// The codes in `saved`, each once, and those of the sections it doesn't have: each after the one that it comes after
+/// A button at the foot of the sidebar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SidebarFoot {
+    /// Plugins and their marketplace.
+    Plugins,
+    /// The theme gallery.
+    Themes,
+    /// Settings.
+    Settings,
+}
+
+impl SidebarFoot {
+    /// Every button at the foot of the sidebar, in the order they come in.
+    pub const ALL: [SidebarFoot; 3] = [SidebarFoot::Plugins, SidebarFoot::Themes, SidebarFoot::Settings];
+
+    /// What the settings file keeps it by. Never translated, and never changed.
+    #[must_use]
+    pub fn code(self) -> &'static str {
+        match self {
+            SidebarFoot::Plugins => "foot:plugins",
+            SidebarFoot::Themes => "foot:themes",
+            SidebarFoot::Settings => "foot:settings",
+        }
+    }
+
+    /// Its title, in English (the view translates it).
+    #[must_use]
+    pub fn title(self) -> &'static str {
+        match self {
+            SidebarFoot::Plugins => crate::english!("Plugins"),
+            SidebarFoot::Themes => crate::english!("Themes"),
+            SidebarFoot::Settings => crate::english!("Settings"),
+        }
+    }
+
+    /// Every foot button, in the order `saved` (`Settings::sidebar_foot_order`) gives them.
+    #[must_use]
+    pub fn in_order(saved: &[String]) -> Vec<Self> {
+        let by_code = |code: String| Self::ALL.into_iter().find(|foot| foot.code() == code);
+        whole_order_of(saved, &Self::ALL.map(Self::code))
+            .into_iter()
+            .filter_map(by_code)
+            .collect()
+    }
+
+    /// Moves it in the order `saved` to where `target` stands, which makes room towards where it came from.
+    pub fn take_place_of(self, target: Self, saved: &mut Vec<String>) {
+        move_in_order(self.code(), target.code(), &Self::ALL.map(Self::code), saved);
+    }
+}
+
+/// The codes in `saved`, each once, and those of `all` it doesn't have: each after the one that it comes after
 /// when nothing was moved. A code this version doesn't know (a newer one wrote it) keeps its place.
-fn whole_order(saved: &[String]) -> Vec<String> {
+fn whole_order_of(saved: &[String], all: &[&'static str]) -> Vec<String> {
     let mut order: Vec<String> = Vec::new();
     for code in saved {
         if !order.contains(code) {
             order.push(code.clone());
         }
     }
-    for (nth, section) in SidebarSection::ALL.into_iter().enumerate() {
-        if order.iter().any(|code| code == section.code()) {
+    for (nth, item) in all.iter().enumerate() {
+        if order.iter().any(|code| code == item) {
             continue;
         }
-        let before = nth.checked_sub(1).and_then(|nth| SidebarSection::ALL.get(nth));
-        let after = before.and_then(|before| order.iter().position(|code| code == before.code()));
-        order.insert(after.map_or(0, |at| at + 1), section.code().to_owned());
+        let before = nth.checked_sub(1).and_then(|nth| all.get(nth));
+        let after = before.and_then(|before| order.iter().position(|code| code == before));
+        order.insert(after.map_or(0, |at| at + 1), (*item).to_owned());
     }
     order
+}
+
+/// Moves `from` in `saved` to where `to` stands within `all`, clearing `saved` when it returns to `all`'s order.
+fn move_in_order(from: &str, to: &str, all: &[&'static str], saved: &mut Vec<String>) {
+    let mut order = whole_order_of(saved, all);
+    let place = |item: &str| order.iter().position(|code| code == item);
+    if let (Some(from_ix), Some(to_ix)) = (place(from), place(to)) {
+        let moved = order.remove(from_ix);
+        order.insert(to_ix, moved);
+    }
+    // The order they come in isn't kept, so that an item of a later version stands where that one has it.
+    if order.iter().map(String::as_str).eq(all.iter().copied()) {
+        order.clear();
+    }
+    *saved = order;
 }
 
 /// A part of the sidebar that can be hidden: a place, or a whole section.
@@ -164,6 +223,12 @@ pub enum SidebarPart {
     Plugin(OfPlugin),
     /// A section, with all that is in it.
     Section(SidebarSection),
+    /// The workspaces strip at the top of the sidebar.
+    Workspaces,
+    /// The "Add a connection" row.
+    AddConnection,
+    /// One of the buttons at the foot of the sidebar.
+    Foot(SidebarFoot),
 }
 
 impl SidebarPart {
@@ -184,6 +249,9 @@ impl SidebarPart {
             SidebarPart::Drive(root) => root,
             SidebarPart::Plugin(place) => place.text(),
             SidebarPart::Section(section) => section.code(),
+            SidebarPart::Workspaces => "workspaces",
+            SidebarPart::AddConnection => "addConnection",
+            SidebarPart::Foot(foot) => foot.code(),
         }
     }
 
@@ -217,13 +285,20 @@ mod tests {
             KnownId::Music,
             KnownId::Videos,
         ];
-        let parts: Vec<SidebarPart> = [SidebarPart::Recent, SidebarPart::Gallery, SidebarPart::RecycleBin]
-            .into_iter()
-            .chain(known.map(SidebarPart::Known))
-            .chain(SidebarSection::ALL.map(SidebarPart::Section))
-            .chain(["E:\\", "\\\\wsl.localhost\\Ubuntu"].map(|root| SidebarPart::Drive(root.into())))
-            .chain(OfPlugin::new("git", "Plugins").map(SidebarPart::Plugin))
-            .collect();
+        let parts: Vec<SidebarPart> = [
+            SidebarPart::Recent,
+            SidebarPart::Gallery,
+            SidebarPart::RecycleBin,
+            SidebarPart::Workspaces,
+            SidebarPart::AddConnection,
+        ]
+        .into_iter()
+        .chain(known.map(SidebarPart::Known))
+        .chain(SidebarSection::ALL.map(SidebarPart::Section))
+        .chain(SidebarFoot::ALL.map(SidebarPart::Foot))
+        .chain(["E:\\", "\\\\wsl.localhost\\Ubuntu"].map(|root| SidebarPart::Drive(root.into())))
+        .chain(OfPlugin::new("git", "Plugins").map(SidebarPart::Plugin))
+        .collect();
         let codes: std::collections::HashSet<&str> = parts.iter().map(SidebarPart::code).collect();
         assert_eq!(codes.len(), parts.len());
     }
@@ -324,5 +399,29 @@ mod tests {
         assert!(music.is_hidden(&hidden) && !SidebarPart::Section(SidebarSection::Labels).is_hidden(&hidden));
         music.set_hidden(&mut hidden, false);
         assert_eq!(hidden, ["from a newer Glint"]);
+    }
+
+    #[test]
+    fn foot_buttons_have_unique_codes_and_titles_and_reorder_cleanly() {
+        use SidebarFoot::{Plugins, Settings, Themes};
+        let codes: std::collections::HashSet<&str> = SidebarFoot::ALL.into_iter().map(SidebarFoot::code).collect();
+        let titles: std::collections::HashSet<&str> = SidebarFoot::ALL.into_iter().map(SidebarFoot::title).collect();
+        assert_eq!(codes.len(), SidebarFoot::ALL.len());
+        assert_eq!(titles.len(), SidebarFoot::ALL.len());
+
+        let mut saved = Vec::new();
+        assert_eq!(SidebarFoot::in_order(&saved), [Plugins, Themes, Settings]);
+
+        Settings.take_place_of(Plugins, &mut saved);
+        assert_eq!(SidebarFoot::in_order(&saved), [Settings, Plugins, Themes]);
+
+        Settings.take_place_of(Themes, &mut saved);
+        assert_eq!(saved, Vec::<String>::new());
+
+        let mut with_unknown = vec!["foot:future".to_string(), "foot:themes".to_string()];
+        assert_eq!(SidebarFoot::in_order(&with_unknown), [Plugins, Themes, Settings]);
+        Themes.take_place_of(Settings, &mut with_unknown);
+        assert_eq!(SidebarFoot::in_order(&with_unknown), [Plugins, Settings, Themes]);
+        assert!(with_unknown.iter().any(|code| code == "foot:future"));
     }
 }

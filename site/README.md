@@ -16,8 +16,9 @@ npm run deploy    # builds and publishes it
 
 - The words and the numbers are in `src/content/site.ts`. Every time and count there is the README's.
 - The screenshots come from `../screenshots`, and the build makes them into AVIF and WebP.
-- The clip is the README's `screenshots/demo.avif` as a video: `public/media/glint-1.0-av1.mp4`,
-  `glint-1.0.mp4` for browsers without AV1, and `glint-1.0.webp` is its poster.
+- The clip is the README's `screenshots/demo.avif` as a video: `public/media/glint-1.0-2-av1.mp4`,
+  `glint-1.0-2.mp4` for browsers without AV1, and `glint-1.0-2.webp` is its poster. A new cut gets a new name, because
+  browsers keep `/media` for a day.
 - The search demo searches `public/data/names.txt`, about 9,500 names of files that come with Windows.
 
 A release changes nothing here. The page asks GitHub for the latest version and the installer's size, and its links

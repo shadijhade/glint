@@ -305,9 +305,9 @@ fn a_line_that_begins_with_a_number_is_read_from_the_side_its_words_are(cx: &mut
             let words = Words::of(black());
             let cut = words.clone().within(60.);
             [
-                brush.shaped("3 مجلدات · 19 ملفًا".into(), &words).text,
-                brush.shaped("3 folders · 19 files".into(), &words).text,
-                brush.shaped("3 مجلدات · 19 ملفًا".into(), &cut).text,
+                brush.shaped("3 مجلدات · 19 ملفًا".into(), &words).text.clone(),
+                brush.shaped("3 folders · 19 files".into(), &words).text.clone(),
+                brush.shaped("3 مجلدات · 19 ملفًا".into(), &cut).text.clone(),
             ]
         })
     });

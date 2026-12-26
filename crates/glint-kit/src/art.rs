@@ -59,8 +59,32 @@ use looks::Look;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::thread::LocalKey;
+
+/// How many background renders of scenes, patterns, or own drawings may run at once.
+pub(super) fn max_making() -> usize {
+    static MAX: OnceLock<usize> = OnceLock::new();
+    *MAX.get_or_init(|| {
+        std::thread::available_parallelism()
+            .map_or(4, std::num::NonZeroUsize::get)
+            .clamp(4, 12)
+    })
+}
+
+/// Schedules a single window refresh for the current turn, coalescing concurrent background completions.
+pub(super) fn request_refresh(cx: &mut App) {
+    thread_local! {
+        static REFRESH_QUEUED: Cell<bool> = const { Cell::new(false) };
+    }
+    if REFRESH_QUEUED.with(|queued| queued.replace(true)) {
+        return;
+    }
+    cx.defer(|cx| {
+        REFRESH_QUEUED.with(|queued| queued.set(false));
+        cx.refresh_windows();
+    });
+}
 
 /// Which drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

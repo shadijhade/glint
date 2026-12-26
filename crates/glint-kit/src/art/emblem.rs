@@ -62,6 +62,10 @@ pub enum Emblem {
     Cloud,
     /// The Recycle Bin: a tapered fluted vessel, distinct from drive hardware.
     RecycleBin,
+    /// Plugins and their marketplace: three machined blocks with a lit plug-in corner.
+    Plugins,
+    /// The theme gallery: an artist palette with a lit paint well.
+    Themes,
     /// Settings: a machined gear with a lit hub.
     Settings,
 }
@@ -124,6 +128,8 @@ impl Emblem {
             Self::Wsl => "place-linux",
             Self::Cloud => "place-cloud",
             Self::RecycleBin => "place-bin",
+            Self::Plugins => "place-plugins",
+            Self::Themes => "place-themes",
             Self::Settings => "place-settings",
         }
     }
@@ -150,6 +156,8 @@ impl Emblem {
             Self::Wsl => IconName::SquareTerminal,
             Self::Cloud => IconName::Cloud,
             Self::RecycleBin => IconName::Trash,
+            Self::Plugins => IconName::Blocks,
+            Self::Themes => IconName::Palette,
             Self::Settings => IconName::Settings,
         }
     }
@@ -315,6 +323,8 @@ pub(super) fn svg(px: u16, emblem: Emblem, accent: Hsla, dark: bool, active: boo
         Emblem::Wsl => wsl(&p),
         Emblem::Cloud => cloud(&p),
         Emblem::RecycleBin => recycle_bin(&p),
+        Emblem::Plugins => plugins(&p),
+        Emblem::Themes => themes(&p),
         Emblem::Settings => settings(&p),
     };
     format!(
@@ -611,6 +621,34 @@ fn recycle_bin(p: &Palette) -> String {
          <path d=\"M3.8 7.6h16.4\" stroke=\"{rim}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/>\
          <path d=\"M9.8 11.2v6M14.2 11.2v6\" stroke=\"{cutout}\" stroke-width=\"1.55\" stroke-linecap=\"round\"/>",
         rim = p.rim,
+        cutout = p.cutout,
+    )
+}
+
+fn plugins(p: &Palette) -> String {
+    format!(
+        "<rect x=\"3.2\" y=\"4.2\" width=\"7.2\" height=\"7.2\" rx=\"1.7\" fill=\"url(#b)\" stroke=\"{rim}\" stroke-width=\"1.25\"/>\
+         <rect x=\"3.2\" y=\"13.2\" width=\"7.2\" height=\"7.2\" rx=\"1.7\" fill=\"url(#b)\" stroke=\"{rim}\" stroke-width=\"1.25\"/>\
+         <rect x=\"12.2\" y=\"13.2\" width=\"7.2\" height=\"7.2\" rx=\"1.7\" fill=\"url(#b)\" stroke=\"{rim}\" stroke-width=\"1.25\"/>\
+         <rect x=\"13.6\" y=\"2.8\" width=\"7.2\" height=\"7.2\" rx=\"1.7\" fill=\"{jewel}\" stroke=\"{rim}\" stroke-width=\"1.25\"/>",
+        rim = p.rim,
+        jewel = p.jewel,
+    )
+}
+
+fn themes(p: &Palette) -> String {
+    format!(
+        "<path d=\"M12 2.9a9.1 9.1 0 0 0-9.1 9.1 9.1 9.1 0 0 0 9.1 9.1c1.1 0 1.9-.8 1.9-1.9 0-.5-.2-.9-.5-1.3\
+         -.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8h2.2a4.2 4.2 0 0 0 4.2-4.2C21.1 6.2 17 2.9 12 2.9Z\" \
+         fill=\"url(#b)\" stroke=\"{rim}\" stroke-width=\"1.25\" stroke-linejoin=\"round\"/>\
+         <circle cx=\"8.1\" cy=\"11.2\" r=\"1.45\" fill=\"{jewel}\"/>\
+         <circle cx=\"10.9\" cy=\"7.3\" r=\"1.45\" fill=\"{bright}\"/>\
+         <circle cx=\"15.7\" cy=\"8.1\" r=\"1.45\" fill=\"{detail}\"/>\
+         <circle cx=\"8.9\" cy=\"16.2\" r=\"1.55\" fill=\"{cutout}\" stroke=\"{rim}\" stroke-width=\"1.1\"/>",
+        rim = p.rim,
+        jewel = p.jewel,
+        bright = p.bright,
+        detail = p.detail,
         cutout = p.cutout,
     )
 }

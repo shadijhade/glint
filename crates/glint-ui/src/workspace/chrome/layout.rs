@@ -7,7 +7,7 @@ use crate::components::menus::tooltip_under;
 use crate::components::mosaic::{MosaicEvent, TileIsland, TileZone, mosaic, shuts};
 use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
-use crate::components::sidebar::settings_button;
+use crate::components::sidebar::foot_buttons;
 use crate::components::slim;
 use crate::components::tab_strip::TabStrip;
 use crate::components::{frequent_folders, pane_head, preview, wallpaper};
@@ -716,10 +716,7 @@ impl Workspace {
         let places = div().size_full().min_h_0().child(self.sidebar.clone());
         let preview = self.preview.as_ref().filter(|_| preview::is_in_sidebar(cx));
         let places = match preview {
-            Some(preview) => {
-                let tall = window.viewport_size().height - self.over_body(cx) - above - under;
-                self.over_preview(places, preview.clone(), f32::from(tall), cx)
-            }
+            Some(preview) => self.over_preview(places, preview.clone(), cx),
             None => places.into_any_element(),
         };
         let tabbed = self.dialog.is_none() && state::settings(cx).style.tabs == TabsAt::Sidebar;
@@ -748,17 +745,16 @@ impl Workspace {
                 })
             })
             .child(div().flex_1().min_h_0().child(places))
-            // Glint's own window keeps the settings.
+            // Glint's own window keeps Plugins, Themes and Settings.
             .when(self.dialog.is_none(), |rail| {
-                rail.child(settings_button(&self.sidebar, cx))
+                rail.children(foot_buttons(&self.sidebar, cx))
             })
     }
 
-    /// The sidebar's `places` over the preview pane, a card on the chrome, in a rail that has a height of `tall` for what
-    /// is in it. The line between them drags the card's height, which the settings keep. A card that the person has just
-    /// asked for comes up from the rail's foot.
-    fn over_preview(&self, places: Div, preview: Entity<PreviewPane>, tall: f32, cx: &App) -> AnyElement {
-        let height = preview::pane_height(state::settings(cx).preview_height, tall, f32::from(theme::rem_size(cx)));
+    /// The sidebar's `places` over the preview pane, a card on the chrome, fitted to the exact room between the tabs
+    /// and the footer buttons. The line between them drags the card's height, which the settings keep. A card that the
+    /// person has just asked for comes up from the rail's foot.
+    fn over_preview(&self, places: Div, preview: Entity<PreviewPane>, cx: &App) -> AnyElement {
         let card = region::on(Region::Preview, || {
             let t = theme::tokens(cx);
             let card = div()
@@ -784,24 +780,37 @@ impl Workspace {
         });
         // Hidden, or moved beside the files, it goes where it was, back toward the foot it came from.
         let card = leaves("sidebar-preview-out", card).toward((0.5, 1.));
-        let foot = resizable_panel()
-            .size(px(height))
-            .size_range(px(preview::MIN_HEIGHT)..px(0.7 * tall))
-            .child(div().size_full().px(space(2.)).pt(space(1.5)).child(card));
-        let both = v_resizable("sidebar-preview-split")
-            .with_handle_appearance(Rc::new(|handle, _, cx| {
-                Some(Self::seam_grip(handle.state(), false, cx))
-            }))
-            .on_resize(|sizes, _, cx| {
-                if let Some(height) = sizes.read(cx).sizes().get(1) {
-                    let saved = f64::from(f32::from(*height));
-                    state::update(cx, |settings| settings.preview_height = Some(saved));
-                }
-            })
-            .child(resizable_panel().child(places))
-            .child(foot);
-        // With many tabs in a low window there is less room than the two need. What is under them stays clear of the card.
-        div().size_full().overflow_hidden().child(both).into_any_element()
+        fitted(move |bounds, _, cx| {
+            let available = f32::from(bounds.size.height).max(0.);
+            let places_min = (0.3 * available).min(100.);
+            let most = (available - places_min).min(0.7 * available).max(0.);
+            let least = preview::MIN_HEIGHT.min(most);
+            let height = preview::pane_height(
+                state::settings(cx).preview_height,
+                available,
+                f32::from(theme::rem_size(cx)),
+            )
+            .clamp(least, most);
+            let foot = resizable_panel()
+                .size(px(height))
+                .size_range(px(least)..px(most))
+                .child(div().size_full().px(space(2.)).pt(space(1.5)).child(card));
+            let both = v_resizable("sidebar-preview-split")
+                .with_handle_appearance(Rc::new(|handle, _, cx| {
+                    Some(Self::seam_grip(handle.state(), false, cx))
+                }))
+                .on_resize(|sizes, _, cx| {
+                    if let Some(height) = sizes.read(cx).sizes().get(1) {
+                        let saved = f64::from(f32::from(*height));
+                        state::update(cx, |settings| settings.preview_height = Some(saved));
+                    }
+                })
+                .child(resizable_panel().size_range(px(places_min)..Pixels::MAX).child(places))
+                .child(foot);
+            div().size_full().overflow_hidden().child(both).into_any_element()
+        })
+        .size_full()
+        .into_any_element()
     }
 
     /// What shows where the room of a card is dragged, between two that are beside each other (`upright`) or one over the

@@ -113,7 +113,7 @@ pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
             rail.places(brush);
             rail.drives(brush);
             rail.tags(brush, seen.bottom);
-            rail.settings(brush, seen.bottom);
+            rail.foot(brush, seen.bottom);
         });
     });
 }
@@ -273,21 +273,41 @@ impl Rail {
         self.y += 24.;
     }
 
-    /// Settings, which are at its foot: where the rest leaves room for them.
-    fn settings(&self, brush: &mut Brush<'_>, bottom: f32) {
+    /// Plugins, Themes and Settings at its foot: stacked rows when there is room, a single compact icon row when only
+    /// one row fits, and none otherwise.
+    fn foot(&self, brush: &mut Brush<'_>, bottom: f32) {
         let high = row_of(2.);
-        let top = bottom - GAP - high;
-        if self.y > top {
-            return;
+        let items = [
+            (art::Emblem::Plugins, t!("Plugins")),
+            (art::Emblem::Themes, t!("Themes")),
+            (art::Emblem::Settings, t!("Settings")),
+        ];
+        let full_top = bottom - GAP - high * 3.;
+        let compact_top = bottom - GAP - high;
+        if self.y + 6. <= full_top {
+            brush.rule((self.x + 8., full_top - 4.), self.right - self.x - 16., self.t.border);
+            for (ix, (emblem, label)) in items.into_iter().enumerate() {
+                let top = full_top + high * glint_model::num::nearest_f32(ix);
+                let middle = top + high / 2.;
+                let picture = art::emblem(emblem, px(PICTURE), self.t.primary, false, brush.cx);
+                put_picture(brush, self.x + 18., middle, picture);
+                brush.say(label, (self.x + 42., middle), &Words::of(self.t.muted_foreground));
+            }
+        } else if self.y + 6. <= compact_top {
+            brush.rule(
+                (self.x + 8., compact_top - 4.),
+                self.right - self.x - 16.,
+                self.t.border,
+            );
+            let middle = compact_top + high / 2.;
+            let width = self.right - self.x - 16.;
+            let step = width / 3.;
+            for (ix, (emblem, _)) in items.into_iter().enumerate() {
+                let center_x = self.x + 8. + step * (glint_model::num::nearest_f32(ix) + 0.5);
+                let picture = art::emblem(emblem, px(PICTURE), self.t.primary, false, brush.cx);
+                put_picture(brush, center_x - PICTURE / 2., middle, picture);
+            }
         }
-        let middle = top + high / 2.;
-        let picture = art::emblem(art::Emblem::Settings, px(PICTURE), self.t.primary, false, brush.cx);
-        put_picture(brush, self.x + 18., middle, picture);
-        brush.say(
-            t!("Settings"),
-            (self.x + 42., middle),
-            &Words::of(self.t.muted_foreground),
-        );
     }
 }
 

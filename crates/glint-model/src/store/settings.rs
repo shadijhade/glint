@@ -307,6 +307,9 @@ pub struct Settings {
     /// The sidebar's sections in the order they were put in, each by its code
     /// ([`crate::sidebar::SidebarSection::code`]). Not written while they stand as they come.
     pub sidebar_order: Vec<String>,
+    /// The sidebar's foot buttons in the order they were put in, each by its code
+    /// ([`crate::sidebar::SidebarFoot::code`]). Not written while they stand as they come.
+    pub sidebar_foot_order: Vec<String>,
     /// The item menu's "Rename as": patterns of the batch renamer, applied in one press (`{now:yyyyMMdd}_{name}`).
     pub quick_renames: Vec<String>,
     /// New's quick folders: the names a folder made in one press gets, dates in them (`{now:yyyy-MM-dd}`).
@@ -508,6 +511,8 @@ pub struct CloudSettings {
 pub struct RailSettings {
     /// Whether it is a strip of icons that opens over the files while the pointer is on it, off by default.
     pub opens_on_hover: bool,
+    /// Show the sidebar's foot buttons side-by-side as icons in one row instead of stacked labeled rows.
+    pub compact_footer: bool,
 }
 
 /// What of the window is hidden. A theme that is put on changes nothing of it.
@@ -748,6 +753,7 @@ impl Default for Settings {
             sidebar_folded: Vec::new(),
             sidebar_hidden: Vec::new(),
             sidebar_order: Vec::new(),
+            sidebar_foot_order: Vec::new(),
             quick_renames: strings(&QUICK_RENAMES),
             quick_folders: strings(&["{now:yyyy-MM-dd}", "{now:yyyyMMdd_HHmm}"]),
             custom_commands: Vec::new(),
@@ -878,6 +884,8 @@ impl Settings {
             is_chosen(&self.sidebar_width),
             is_chosen(&self.sidebar_hidden),
             is_chosen(&self.sidebar_order),
+            is_chosen(&self.sidebar_foot_order),
+            self.rail.compact_footer,
             self.clouds.in_sidebar,
             self.rail.opens_on_hover,
             self.hides.head,
@@ -980,6 +988,8 @@ impl Serialize for Settings {
         out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
         write_chosen(&mut out, "sidebarHidden", &self.sidebar_hidden)?;
         write_chosen(&mut out, "sidebarOrder", &self.sidebar_order)?;
+        write_chosen(&mut out, "sidebarFootOrder", &self.sidebar_foot_order)?;
+        write_chosen(&mut out, "compactFooter", &self.rail.compact_footer)?;
         write_chosen(&mut out, "sidebarClouds", &self.clouds.in_sidebar)?;
         write_chosen(&mut out, "sidebarOpensOnHover", &self.rail.opens_on_hover)?;
         write_chosen(&mut out, "hideHead", &self.hides.head)?;
@@ -1092,6 +1102,8 @@ lenient_deserialize!(Settings {
     "sidebarFolded" => sidebar_folded,
     "sidebarHidden" => sidebar_hidden,
     "sidebarOrder" => sidebar_order,
+    "sidebarFootOrder" => sidebar_foot_order,
+    "compactFooter" => rail.compact_footer,
     "sidebarClouds" => clouds.in_sidebar,
     "sidebarOpensOnHover" => rail.opens_on_hover,
     "hideHead" => hides.head,

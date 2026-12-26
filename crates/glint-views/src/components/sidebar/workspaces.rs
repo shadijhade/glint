@@ -465,6 +465,13 @@ impl Sidebar {
                 let at = under(click_bounds.get()).unwrap_or_else(|| event.position());
                 this.open_workspaces_menu(at, window, cx);
             }))
+            .on_mouse_up(
+                MouseButton::Right,
+                cx.listener(|this, event: &MouseUpEvent, window, cx| {
+                    cx.stop_propagation();
+                    this.open_workspaces_context_menu(event.position, window, cx);
+                }),
+            )
             .child(measure);
         let along = Along {
             start: 2.,
@@ -494,19 +501,7 @@ impl Sidebar {
         ];
         let slim = self.slim.get();
         let button = along.lay(button, slim, picture, words, cx);
-        let button = crate::components::hop::mark(button, || {
-            let view = cx.entity();
-            let bounds = self.workspace_bounds.clone();
-            crate::components::hop::Mark::new(
-                crate::components::hop::Kind::Place,
-                cx.entity_id().as_u64(),
-                t!("Workspaces"),
-                move |window, cx| {
-                    let at = under(bounds.get()).unwrap_or(point(px(12.), px(64.)));
-                    view.update(cx, |this, cx| this.open_workspaces_menu(at, window, cx));
-                },
-            )
-        });
+        let button = self.hop_workspaces(button, cx);
         // The line is between these places and the tabs over them. With the tabs over the files there is nothing to part.
         let under_tabs = state::settings(cx).style.tabs == TabsAt::Sidebar;
         let place = div()
@@ -520,6 +515,22 @@ impl Sidebar {
             Some(slim) => slim.narrow(place, cx),
             None => place,
         }
+    }
+
+    fn hop_workspaces<E: ParentElement>(&self, button: E, cx: &mut Context<Self>) -> E {
+        crate::components::hop::mark(button, || {
+            let view = cx.entity();
+            let bounds = self.workspace_bounds.clone();
+            crate::components::hop::Mark::new(
+                crate::components::hop::Kind::Place,
+                cx.entity_id().as_u64(),
+                t!("Workspaces"),
+                move |window, cx| {
+                    let at = under(bounds.get()).unwrap_or(point(px(12.), px(64.)));
+                    view.update(cx, |this, cx| this.open_workspaces_menu(at, window, cx));
+                },
+            )
+        })
     }
 
     /// Opens the Workspaces menu at `at`.
