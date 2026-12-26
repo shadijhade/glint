@@ -3,7 +3,7 @@
 use super::*;
 use glint_model::file_dialog::{Answer, Asks, FileKind, Label, Refused, SaveAs, Typed, Wants};
 use glint_win::dialogs::{FileType, Pick};
-use glint_win::file_dialog::testing::{Browse, Folder, From, Old, answered, shown_by, wait};
+use glint_win::file_dialog::testing::{Browse, Folder, From, Old, answered, shown_as, shown_by, wait};
 use glint_win::file_dialog::{ControlKind, Group};
 use std::ffi::OsStr;
 use std::os::windows::process::CommandExt as _;
@@ -479,10 +479,11 @@ fn an_old_dialog_asks_through_glint_before_a_file_is_replaced() {
     };
     let got = save.answered(&at.0, |dialog| {
         let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
-        assert_eq!((asked.wants, asked.name.as_str()), (Wants::Save, "new.txt"));
+        let shown = shown_as(OsStr::new(&asked.name));
+        assert_eq!((asked.wants, &asked.name), (Wants::Save, &shown("new.txt")));
         // Another kind gives the name its extension, where the program has the dialog add one.
-        assert_eq!(asked.dialog.choose_kind(1, "new.txt").unwrap(), "new.png");
-        assert_eq!(asked.dialog.choose_kind(0, "new.png").unwrap(), "new.txt");
+        assert_eq!(asked.dialog.choose_kind(1, "new.txt").unwrap(), shown("new.png"));
+        assert_eq!(asked.dialog.choose_kind(0, "new.png").unwrap(), shown("new.txt"));
         // Over a file that is there, named without its extension: Windows asks, nobody sees its box, and No leaves the
         // dialog as it was.
         let over = save_at(at.0.join("one"), Some(taken.clone()));

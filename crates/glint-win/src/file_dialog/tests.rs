@@ -1,6 +1,6 @@
 //! Windows' own dialogs, read and answered from another thread ([`testing`]).
 
-use super::testing::{Browse, Folder, From, Got, Old, Staged, answered, shown_by, used, wait};
+use super::testing::{Browse, Folder, From, Got, Old, Staged, answered, shown_as, shown_by, used, wait};
 use super::tree::is_named_whole;
 use super::*;
 use crate::dialogs::{FileType, Pick};
@@ -446,7 +446,8 @@ fn an_old_dialog_is_told_and_read() {
     };
     save.answered(&at.0, |dialog| {
         assert_eq!(dialog.asks(), Asks::Save);
-        assert_eq!(dialog.name().unwrap(), "new.txt");
+        let name = dialog.name().unwrap();
+        assert_eq!(name, *shown_as(&name)("new.txt"));
         dialog.cancel().unwrap();
     });
 }
@@ -511,13 +512,14 @@ fn an_old_dialog_asks_before_it_replaces_a_file() {
         (Some("dat"), 2, "made.dat"),
     ] {
         let saved = save(extension).answered(&at.0, |dialog| {
+            let shown = shown_as(&dialog.name().unwrap());
             dialog.choose_kind(kind).unwrap();
             let renamed = if extension.is_some() && kind == 1 {
                 "new.png"
             } else {
                 "new.txt"
             };
-            wait("the name", || (dialog.name().unwrap() == renamed).then_some(()));
+            wait("the name", || (dialog.name().unwrap() == *shown(renamed)).then_some(()));
             dialog.set_name(at.0.join("in it").join("made").as_os_str()).unwrap();
             dialog.accept().unwrap();
         });

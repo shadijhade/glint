@@ -7,7 +7,7 @@ use crate::dialogs::{Pick, Picker};
 use crate::shell::IdList;
 use crate::window::{Hwnd, each_top_level};
 use glint_num::size_u32;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStringExt as _;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -194,15 +194,20 @@ fn close(dialog: &impl Staged) {
     }
 }
 
-/// How `dialog` shows a name, told by the one its program gave it, which has an extension and is still in its box:
-/// without the extension on a PC that hides those of the types it knows, as Windows does unless told not to.
+/// How `dialog` shows a name ([`shown_as`]), told by the one its program gave it, which has an extension and is still
+/// in its box.
 ///
 /// # Panics
 ///
 /// When the dialog has gone, or its program doesn't answer.
 pub fn shown_by(dialog: &FileDialog) -> impl Fn(&str) -> String + use<> {
-    let given = dialog.name().expect("the name its program gave");
-    let hides = Path::new(&given).extension().is_none();
+    shown_as(&dialog.name().expect("the name its program gave"))
+}
+
+/// How a dialog shows a name, told by what it shows (`given`) of one that its program gave it with an extension:
+/// without the extension on a PC that hides those of the types it knows, as Windows does unless told not to.
+pub fn shown_as(given: &OsStr) -> impl Fn(&str) -> String + use<> {
+    let hides = Path::new(given).extension().is_none();
     move |name| {
         let stem = Path::new(name).file_stem().filter(|_| hides);
         stem.and_then(|stem| stem.to_str()).unwrap_or(name).to_owned()
