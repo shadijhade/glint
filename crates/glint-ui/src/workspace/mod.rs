@@ -888,30 +888,15 @@ impl Workspace {
     }
 
     /// Makes the window a drop target; what is dragged over it goes to the views as GPUI's file drops (drops.rs).
-    fn take_drops(window: &mut Window, cx: &mut Context<Self>) -> Option<dragdrop::DropTarget> {
+    fn take_drops(window: &Window, cx: &App) -> Option<dragdrop::DropTarget> {
         let hwnd = core_bridge::hwnd_of(window)?;
-        let target = match dragdrop::register(hwnd) {
-            Ok(target) => target,
+        match dragdrop::register(hwnd, crate::drops::dispatch, window, cx) {
+            Ok(target) => Some(target),
             Err(error) => {
                 glint_core::crash::note(format_args!("the window won't take dropped files: {error}"));
-                return None;
+                None
             }
-        };
-        let events = target.events.clone();
-        let answers = target.answers.clone();
-        // Handed to GPUI as its own file drops, outside any entity update: the views take them (drops.rs).
-        cx.spawn_in(window, async move |_, cx| {
-            while let Ok(event) = events.recv().await {
-                if cx
-                    .update(|window, cx| crate::drops::dispatch(event, &answers, window, cx))
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        })
-        .detach();
-        Some(target)
+        }
     }
 
     /// Runs `act` on the explorer model.

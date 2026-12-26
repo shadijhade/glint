@@ -45,7 +45,8 @@ try {
         elseif ($step -match '^(drag|cdrag|sdrag):(.*)>(.*)$') {
             $from = Find-El -Name $Matches[2]; $to = Find-El -Name $Matches[3]
             if (-not $from -or -not $to) { Write-Log '  drag: an element is missing'; continue }
-            Invoke-Drag $from $to -Ctrl:($step -like 'cdrag:*') -Shift:($step -like 'sdrag:*')
+            $inside = $from.Current.ControlType -ne [System.Windows.Automation.ControlType]::ListItem
+            Invoke-Drag $from $to -Ctrl:($step -like 'cdrag:*') -Shift:($step -like 'sdrag:*') -Inside:$inside
         }
         elseif ($step -match '^wait:(.*)$') { Start-Sleep -Milliseconds ([int]([double]$Matches[1] * 1000)) }
         elseif ($step -match '^(click|rclick|dclick):(.*)$') {

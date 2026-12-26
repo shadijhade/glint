@@ -505,23 +505,24 @@ function Invoke-Click {
 
 # A real drag with the left button from one point to another (screen pixels). `-Ctrl` and `-Shift` hold that key once the
 # drag is under way, which is how Glint (as Explorer does) makes a drop a copy or a move whatever the drives. `-HoldMs` is
-# how long it stays there before the drop: a folder opens under files that are held over it for 450 ms.
+# how long it stays there before the drop: a folder opens under files that are held over it for 450 ms. `-Inside` is for
+# what Glint moves itself, a tab or a place of the sidebar: only files are dragged through Windows, which is waited for.
 function Invoke-DragPoints {
-    param([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [switch]$Ctrl, [switch]$Shift, [int]$Steps = 18, [int]$HoldMs = 120)
+    param([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [switch]$Ctrl, [switch]$Shift, [int]$Steps = 18, [int]$HoldMs = 120, [switch]$Inside)
     $key = [uint16]0
     if ($Ctrl) { $key = [uint16]0x11 }
     if ($Shift) { $key = [uint16]0x10 }
-    [GlintE2E.Win]::Drag($X1, $Y1, $X2, $Y2, $Steps, 18, $HoldMs, $key)
+    [GlintE2E.Win]::Drag($X1, $Y1, $X2, $Y2, $Steps, 18, $HoldMs, $key, -not $Inside)
 }
 
 # Drags one element onto another: from `-FromStart` pixels inside the source (its name, not the empty middle of a
 # wide row) to the target's centre.
 function Invoke-Drag {
-    param($From, $To, [switch]$Ctrl, [switch]$Shift, [int]$FromStart = 70, [int]$ToStart = 70, $Window)
+    param($From, $To, [switch]$Ctrl, [switch]$Shift, [int]$FromStart = 70, [int]$ToStart = 70, $Window, [switch]$Inside)
     Set-Foreground $Window
     $a = Get-Point $From -FromStart $FromStart
     $b = Get-Point $To -FromStart $ToStart
-    Invoke-DragPoints -X1 $a.X -Y1 $a.Y -X2 $b.X -Y2 $b.Y -Ctrl:$Ctrl -Shift:$Shift
+    Invoke-DragPoints -X1 $a.X -Y1 $a.Y -X2 $b.X -Y2 $b.Y -Ctrl:$Ctrl -Shift:$Shift -Inside:$Inside
 }
 
 # The mouse's Back (or, with -Forward, Forward) side button over a point (screen pixels).

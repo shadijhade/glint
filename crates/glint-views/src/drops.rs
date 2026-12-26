@@ -139,9 +139,9 @@ pub fn action(files: &[PathBuf], dest: &Path, cx: &App) -> Option<DropAction> {
 }
 
 /// What a drop at the pointer would do, from the view under it. Call it from `on_drag_move` when the pointer is inside
-/// your element (`event.bounds.contains(&event.event.position)`: GPUI calls every listener on each move). The next
-/// answer to Windows uses it: the cursor and the drag picture's words follow. Nothing answering means no drop there:
-/// each move starts refused.
+/// your element (`event.bounds.contains(&event.event.position)`: GPUI calls every listener on each move). Windows is told
+/// of it at once: the cursor and the drag picture's words follow, and a drop goes nowhere if it was refused. Nothing
+/// answering means no drop there: each move starts refused.
 pub fn answer(cx: &App, answer: Answer) {
     if let Some(drops) = cx.try_global::<Drops>() {
         drops.answers.set(answer);

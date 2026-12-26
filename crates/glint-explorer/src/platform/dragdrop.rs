@@ -4,15 +4,16 @@
 //! GPUI's own target only hands over paths and always copies; Glint's decides the effect itself, by File Explorer's rule
 //! ([`effect_for`]), shows the words on the dragged picture ("Move to Documents") as File Explorer does, and tells the UI.
 //!
-//! OLE calls the target on the UI thread and needs an answer at once, so the
-//! target never waits for GPUI:
+//! OLE calls the target on the UI thread and needs an answer at once, for where the pointer is now: files that are let go
+//! before the next call go nowhere when the last answer was "nothing", as OLE then calls no drop. So the views are asked
+//! within the call:
 //!
-//! - It sends typed [`DropEvent`]s (paths, the pointer in the window's *logical* pixels, how the files were dragged)
-//!   down an unbounded channel that a GPUI task reads ([`DropTarget::events`]).
+//! - The target puts typed [`DropEvent`]s (paths, the pointer in the window's *logical* pixels, how the files were dragged)
+//!   in a line, and has the views hear an `Enter` or an `Over` before it answers ([`register`]).
 //! - The views decide what is under the pointer (a folder row, a tab, the address bar) and say so through
-//!   [`DropAnswers::set`] when they handle an `Enter` or `Over`. The target keeps the last [`Answer`] and uses it for
-//!   the next callback, so the picture lags the pointer by one step at most. What a drop does is worked out again for the
-//!   folder that takes it, from the same rule.
+//!   [`DropAnswers::set`]. What a drop does is worked out again for the folder that takes it, from the same rule.
+//! - While GPUI is busy, as when OLE calls from inside one of its callbacks, the events wait for a GPUI task and the last
+//!   [`Answer`] stands.
 //!
 //! Drag-out is [`start_drag_out`]. It hands glint-core's `shell::start_drag` (the shell's data object, the drag
 //! picture, `SHDoDragDrop`) to the UI thread through `core_bridge::post_to_ui`, so its modal loop runs from
@@ -34,6 +35,7 @@ use gpui_kit::{App, Window};
 use std::borrow::BorrowMut;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// What a drop does.
@@ -244,11 +246,6 @@ pub fn to_logical(physical: i32, scale: f32) -> f32 {
 /// A registered drop target on one Glint window. Keep it for as long as the window lives: dropping it
 /// takes the target off the window.
 pub struct DropTarget {
-    /// What the target heard, in order. Read it from a GPUI task (`while let Ok(e) = events.recv().await`) and
-    /// answer through [`DropTarget::answers`].
-    pub events: async_channel::Receiver<DropEvent>,
-    /// Where the UI says what is under the pointer.
-    pub answers: DropAnswers,
     _registration: Registration,
 }
 
@@ -321,36 +318,66 @@ impl From<DragOutcome> for DragEnd {
     }
 }
 
-/// Takes over drops on a GPUI window, by its handle (what `core_bridge::hwnd_of` gives for it): revokes GPUI's
-/// target and registers Glint's. Call on the UI thread, once per window, after its first frame. OLE must be
-/// initialized there (GPUI does it).
+/// Takes over drops on `window`, whose handle is `hwnd` (what `core_bridge::hwnd_of` gives for it): revokes GPUI's
+/// target and registers Glint's, which hands what it is told to `hear`. Call on the UI thread, once per window, after its
+/// first frame. OLE must be initialized there (GPUI does it).
+///
+/// `hear` runs outside any entity update, and says what is under the pointer through the [`DropAnswers`] it gets.
 ///
 /// # Errors
 ///
-/// When Windows refuses to register the drop target on `window`.
-pub fn register(window: Hwnd) -> Result<DropTarget, RegisterError> {
-    let (handler, events, answers) = handler(window);
-    let registration = Registration::register(window, handler)?;
+/// When Windows refuses to register the drop target on the window.
+pub fn register(
+    hwnd: Hwnd,
+    hear: impl Fn(DropEvent, &DropAnswers, &mut Window, &mut App) + 'static,
+    window: &Window,
+    cx: &App,
+) -> Result<DropTarget, RegisterError> {
+    let (sender, events) = async_channel::unbounded();
+    let answers = DropAnswers::default();
+    let heard = listen(events, answers.clone(), hear, window, cx);
+    let registration = Registration::register(hwnd, Handler::new(hwnd, sender, answers, heard))?;
     Ok(DropTarget {
-        events,
-        answers,
         _registration: registration,
     })
 }
 
-/// Glint's side of a drop target on `window`, with the events it sends and the answers it reads.
-fn handler(window: Hwnd) -> (Handler, async_channel::Receiver<DropEvent>, DropAnswers) {
-    let (sender, events) = async_channel::unbounded();
-    let answers = DropAnswers::default();
-    let handler = Handler {
-        window,
-        sender,
-        answers: answers.clone(),
-        carried: Cell::default(),
-        from: RefCell::new(None),
-        sent: Cell::new(None),
-    };
-    (handler, events, answers)
+/// Has `hear` hear the `events` in `window`, in order: all that wait whenever the returned function is called, or from a
+/// GPUI task once GPUI is no longer busy.
+fn listen(
+    events: async_channel::Receiver<DropEvent>,
+    answers: DropAnswers,
+    hear: impl Fn(DropEvent, &DropAnswers, &mut Window, &mut App) + 'static,
+    window: &Window,
+    cx: &App,
+) -> Box<dyn Fn()> {
+    let hear = Rc::new(move |event, window: &mut Window, cx: &mut App| hear(event, &answers, window, cx));
+    let now = window.to_async(cx);
+    let (waiting, later) = (events.clone(), hear.clone());
+    window
+        .spawn(cx, async move |cx| {
+            while let Ok(event) = waiting.recv().await {
+                if cx.update(|window, cx| later(event, window, cx)).is_err() {
+                    break;
+                }
+            }
+            // A drop that nothing hears any more isn't one for the next drag to make.
+            waiting.close();
+        })
+        .detach();
+    Box::new(move || {
+        while !events.is_empty() {
+            let heard = now.clone().update(|window, cx| {
+                if let Ok(event) = events.try_recv() {
+                    hear(event, window, cx);
+                }
+            });
+            // GPUI is busy: they stay in the line, for the task.
+            if heard.is_err() {
+                break;
+            }
+        }
+    })
 }
 
 /// What is dragged over a window.
@@ -371,6 +398,8 @@ struct Handler {
     /// The window the target is on, which the pointer is measured from.
     window: Hwnd,
     sender: async_channel::Sender<DropEvent>,
+    /// Has the UI hear what it was sent, unless GPUI is busy ([`listen`]).
+    heard: Box<dyn Fn()>,
     answers: DropAnswers,
     carried: Cell<Carried>,
     /// The drive or share that all of those files are on.
@@ -380,9 +409,38 @@ struct Handler {
 }
 
 impl Handler {
+    /// The handler of a target on `window` that sends its events to `sender`, has the UI hear them with `heard` and reads
+    /// its `answers`.
+    fn new(window: Hwnd, sender: async_channel::Sender<DropEvent>, answers: DropAnswers, heard: Box<dyn Fn()>) -> Self {
+        Self {
+            window,
+            sender,
+            heard,
+            answers,
+            carried: Cell::default(),
+            from: RefCell::new(None),
+            sent: Cell::new(None),
+        }
+    }
+
     fn tell(&self, event: DropEvent) {
         // Unbounded: never blocks OLE's callback. It only fails once the UI has stopped listening.
         unheard(self.sender.try_send(event), Unheard::Left);
+    }
+
+    /// Tells the UI where the pointer is now, and has it say what is there.
+    fn ask(&self, event: DropEvent) {
+        self.tell(event);
+        (self.heard)();
+    }
+
+    /// What OLE is told of a drop here, as far as the UI has said.
+    fn reply(&self, drag: Drag) -> Reply {
+        let (effect, into) = self.effect(drag);
+        Reply {
+            effect: effect.to_win(),
+            description: description(effect, into.as_ref()),
+        }
     }
 
     /// What a drop here does now, and into what, as far as the UI has said.
@@ -439,33 +497,23 @@ impl DropHandler for Handler {
             Carried::Files
         });
         self.from.replace(drive_of_all(&files));
-        let (effect, into) = self.effect(drag);
-        let reply = Reply {
-            effect: effect.to_win(),
-            description: description(effect, into.as_ref()),
-        };
         if !files.is_empty() {
             let (x, y, physical) = self.point(drag.at);
             self.sent.set(Some(physical));
-            self.tell(DropEvent::Enter { paths: files, x, y });
+            self.ask(DropEvent::Enter { paths: files, x, y });
         }
-        reply
+        self.reply(drag)
     }
 
     fn over(&self, drag: Drag) -> Reply {
-        let (effect, into) = self.effect(drag);
-        let reply = Reply {
-            effect: effect.to_win(),
-            description: description(effect, into.as_ref()),
-        };
         if self.carried.get() != Carried::Nothing {
             let (x, y, physical) = self.point(drag.at);
             if self.sent.get() != Some(physical) {
                 self.sent.set(Some(physical));
-                self.tell(DropEvent::Over { x, y });
+                self.ask(DropEvent::Over { x, y });
             }
         }
-        reply
+        self.reply(drag)
     }
 
     fn leave(&self) {
@@ -790,6 +838,17 @@ mod tests {
         MessageWindow::message_only::<Quiet>("GlintUiDragDropTest", "dragdrop test").expect("a message-only window")
     }
 
+    /// The handler of a target on `window` whose events nothing hears, with those events and the answers it reads.
+    fn handler(window: Hwnd) -> (Handler, async_channel::Receiver<DropEvent>, DropAnswers) {
+        let (sender, events) = async_channel::unbounded();
+        let answers = DropAnswers::default();
+        (
+            Handler::new(window, sender, answers.clone(), Box::new(|| {})),
+            events,
+            answers,
+        )
+    }
+
     /// A call of the target's with the pointer at `x`, the `keys` held and a source that allows everything.
     fn drag(x: i32, keys: Keys) -> Drag {
         Drag {
@@ -846,6 +905,55 @@ mod tests {
         assert_eq!(told, &last);
         // The drag ended, so the answer is forgotten.
         assert_eq!(answers.get(), Answer::Unknown);
+    }
+
+    /// Bug: each answer was for the place that the pointer had just left. Files that were let go as soon as they came over
+    /// a folder stayed where they were, as OLE calls no drop when the last answer was "nothing".
+    #[gpui_kit::test]
+    fn each_answer_is_for_where_the_pointer_is_now(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let (mut visual, _) = crate::testing::open_window(cx, |_, cx| cx.new(|_| glint_kit::testing::Host));
+        // A view with a folder in its right part, from x = 50 on.
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let hear = {
+            let heard = heard.clone();
+            move |event: DropEvent, answers: &DropAnswers, _: &mut Window, _: &mut App| {
+                let (what, x) = match event {
+                    DropEvent::Enter { x, .. } => ("enter", x),
+                    DropEvent::Over { x, .. } => ("over", x),
+                    DropEvent::Leave => ("leave", 0.),
+                    DropEvent::Drop { x, .. } => ("drop", x),
+                };
+                answers.set(if x < 50. { Answer::Refuse } else { into(folder_on("C:")) });
+                RefCell::borrow_mut(&heard).push(what);
+            }
+        };
+        let (sender, events) = async_channel::unbounded();
+        let answers = DropAnswers::default();
+        let asked = visual.update(|window, cx| listen(events, answers.clone(), hear, window, cx));
+        let window = test_window();
+        let handler = Handler::new(window.handle(), sender, answers, asked);
+
+        let files = vec![PathBuf::from(r"C:\Docs\report.txt")];
+        assert_eq!(handler.enter(files.clone(), drag(20, PLAIN)).effect, Effects::NONE);
+        assert_eq!(handler.over(drag(140, PLAIN)).effect, Effects::MOVE);
+        assert_eq!(handler.over(drag(30, PLAIN)).effect, Effects::NONE);
+        assert_eq!(heard.take(), ["enter", "over", "over"]);
+
+        // From inside one of GPUI's callbacks the views can't be asked: the last answer stands, until they have heard.
+        let busy = visual.update(|_, _| handler.over(drag(150, PLAIN)));
+        assert_eq!(busy.effect, Effects::NONE);
+        assert!(heard.borrow().is_empty());
+        visual.run_until_parked();
+        assert_eq!(handler.over(drag(150, PLAIN)).effect, Effects::MOVE);
+
+        // They hear of a drop once OLE's call is over, and before whatever is dragged over the window next.
+        assert_eq!(handler.dropped(files.clone(), None, drag(150, CONTROL)), Effects::COPY);
+        assert_eq!(heard.take(), ["over"]);
+        let _ = handler.enter(files, drag(20, PLAIN));
+        visual.run_until_parked();
+        assert_eq!(heard.take(), ["drop", "enter"]);
     }
 
     #[test]

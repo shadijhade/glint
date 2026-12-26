@@ -87,8 +87,18 @@ namespace GlintE2E
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
+        [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+
         [StructLayout(LayoutKind.Sequential)]
         struct POINT { public int X, Y; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct GUITHREADINFO
+        {
+            public int cbSize, flags;
+            public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+            public RECT rcCaret;
+        }
 
         const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1;
         const uint MOUSEEVENTF_MOVE = 0x1, MOUSEEVENTF_LEFTDOWN = 0x2, MOUSEEVENTF_LEFTUP = 0x4,
@@ -370,30 +380,77 @@ namespace GlintE2E
         /// `holdMs` (so spring-loaded targets and OLE drop targets see the pointer arrive), and releases.
         /// `key` (a virtual key such as Shift, or 0) is pressed once the drag is under way and released after the
         /// drop: a modifier held at the press would change the selection instead of carrying the item.
-        public static void Drag(int x1, int y1, int x2, int y2, int steps, int stepMs, int holdMs, ushort key)
+        ///
+        /// A drag of `files` runs in a loop of Windows', which both ends wait for, however long the PC stalls. A button that
+        /// goes up before the loop has begun drops nothing. And the loop reads the keys that wait for it before the mouse,
+        /// whichever came first: a key let go before it has seen the button go up counts as not held at the drop, in File
+        /// Explorer too.
+        public static void Drag(int x1, int y1, int x2, int y2, int steps, int stepMs, int holdMs, ushort key, bool files)
         {
+            POINT from;
+            from.X = x1;
+            from.Y = y1;
+            IntPtr source = WindowFromPoint(from);
+            bool begun = false;
             MoveTo(x1, y1);
             Thread.Sleep(80);
             ButtonDown(false);
-            Thread.Sleep(120);
-            for (int s = 1; s <= steps; s++)
+            try
             {
-                int x = x1 + (int)Math.Round((x2 - x1) * (double)s / steps);
-                int y = y1 + (int)Math.Round((y2 - y1) * (double)s / steps);
-                MoveTo(x, y);
-                Thread.Sleep(stepMs);
-                if (key != 0 && s == Math.Min(3, steps)) { KeyDown(key); }
+                Thread.Sleep(120);
+                for (int s = 1; s <= steps; s++)
+                {
+                    int x = x1 + (int)Math.Round((x2 - x1) * (double)s / steps);
+                    int y = y1 + (int)Math.Round((y2 - y1) * (double)s / steps);
+                    MoveTo(x, y);
+                    Thread.Sleep(stepMs);
+                    // Far enough that it is a drag and no click.
+                    if (!begun && (s == steps || Math.Abs(x - x1) + Math.Abs(y - y1) >= 12))
+                    {
+                        if (files) { WaitForDrag(source, true); }
+                        begun = true;
+                        if (key != 0) { KeyDown(key); }
+                    }
+                }
+                MoveTo(x2, y2);
+                Thread.Sleep(holdMs);
+                MoveTo(x2 + 1, y2);
+                Thread.Sleep(60);
+                MoveTo(x2, y2);
+                Thread.Sleep(60);
+                ButtonUp(false);
+                if (files) { WaitForDrag(source, false); }
+                else { Thread.Sleep(150); }
             }
-            MoveTo(x2, y2);
-            Thread.Sleep(holdMs);
-            MoveTo(x2 + 1, y2);
-            Thread.Sleep(60);
-            MoveTo(x2, y2);
-            Thread.Sleep(60);
-            ButtonUp(false);
+            finally
+            {
+                if (!begun) { ButtonUp(false); }
+                if (key != 0) { KeyUp(key); }
+            }
             Thread.Sleep(150);
-            if (key != 0) { KeyUp(key); }
-            Thread.Sleep(150);
+        }
+
+        /// Waits until a drag of files runs in the program that `source` belongs to, or no longer does.
+        static void WaitForDrag(IntPtr source, bool runs)
+        {
+            DateTime end = DateTime.UtcNow.AddSeconds(20);
+            while (IsDragging(source) != runs)
+            {
+                if (DateTime.UtcNow > end) { throw new TimeoutException(runs ? "the drag did not begin" : "the drag did not end"); }
+                Thread.Sleep(5);
+            }
+        }
+
+        /// Whether Windows' drag loop runs in the thread of `window`: a window of its own has the mouse for as long.
+        static bool IsDragging(IntPtr window)
+        {
+            uint pid;
+            GUITHREADINFO info = new GUITHREADINFO();
+            info.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+            if (!GetGUIThreadInfo(GetWindowThreadProcessId(window, out pid), ref info)) { return false; }
+            StringBuilder name = new StringBuilder(64);
+            GetClassName(info.hwndCapture, name, 64);
+            return name.ToString() == "CLIPBRDWNDCLASS";
         }
 
         // ---------- keyboard ----------
