@@ -5,15 +5,18 @@ use super::decode::{Decoded, OwnSize, Permit};
 use super::reduce::Reduced;
 use crate::components::wallpaper::frames::{self, MOST_BYTES as PER_MOVIE};
 use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
-use gpui_kit::{BackgroundExecutor, ImageFormat, RenderImage, size};
+use gpui_kit::{App, ImageFormat, RenderImage, size};
 use image::{DynamicImage, Frame, RgbaImage};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, Weak};
+use std::time::Duration;
 
 const CACHE_BYTES: u64 = 2 * PER_MOVIE;
 const CACHE_ITEMS: usize = 6;
+// A movie no view shows is kept for going back to it: for this long at least, twice this at most.
+const REST: Duration = Duration::from_secs(60);
 
 pub(super) struct Plan {
     delays: Vec<u32>,
@@ -283,7 +286,7 @@ impl Source {
         Some(())
     }
 
-    pub(super) fn start(self, key: KeptKey, background: &BackgroundExecutor) -> Ticket {
+    pub(super) fn start(self, key: KeptKey, cx: &App) -> Ticket {
         if let Some(existing) = cached(&key) {
             return existing;
         }
@@ -293,7 +296,8 @@ impl Source {
         };
         let users = Arc::downgrade(&ticket.users);
         CACHE.with_borrow_mut(|cache| cache.add(key, ticket.clip.clone(), users.clone()));
-        background
+        rest_later(cx);
+        cx.background_executor()
             .spawn(async move {
                 let clip = self.clip.clone();
                 if self.fill(|| users.strong_count() > 0).is_none() {
@@ -310,30 +314,68 @@ pub(super) struct Ticket {
     pub clip: Arc<Clip>,
     users: Arc<()>,
 }
+// The flag: no view held the movie at the last round of `let_go_unshown`.
 #[derive(Default)]
-struct Cache(VecDeque<(KeptKey, Arc<Clip>, Weak<()>)>);
+struct Cache(VecDeque<(KeptKey, Arc<Clip>, Weak<()>, bool)>);
 impl Cache {
     fn add(&mut self, key: KeptKey, clip: Arc<Clip>, users: Weak<()>) {
         self.0
-            .retain(|(k, m, u)| k.path != key.path && !m.failed() && (m.ready() || u.strong_count() > 0));
-        self.0.push_back((key, clip, users));
-        while self.0.len() > CACHE_ITEMS || self.0.iter().map(|(_, m, _)| m.held).sum::<u64>() > CACHE_BYTES {
+            .retain(|(k, m, u, _)| k.path != key.path && !m.failed() && (m.ready() || u.strong_count() > 0));
+        self.0.push_back((key, clip, users, false));
+        while self.0.len() > CACHE_ITEMS || self.0.iter().map(|(_, m, _, _)| m.held).sum::<u64>() > CACHE_BYTES {
             self.0.pop_front();
         }
     }
     fn take(&mut self, key: &KeptKey) -> Option<Ticket> {
-        let index = self.0.iter().position(|(k, _, _)| k == key)?;
-        let (k, clip, users) = self.0.remove(index)?;
+        let index = self.0.iter().position(|(k, _, _, _)| k == key)?;
+        let (k, clip, users, _) = self.0.remove(index)?;
         if clip.failed() {
             return None;
         }
         let users = if clip.ready() { Arc::new(()) } else { users.upgrade()? };
-        self.0.push_back((k, clip.clone(), Arc::downgrade(&users)));
+        self.0.push_back((k, clip.clone(), Arc::downgrade(&users), false));
         Some(Ticket { clip, users })
+    }
+    // Drop the movies that no view has held since the round before, and say whether one is left.
+    // A view holds the clip besides the cache, and so does the worker that still fills it.
+    fn let_go_unshown(&mut self) -> bool {
+        self.0.retain_mut(|(_, clip, _, unshown)| {
+            let shown = Arc::strong_count(clip) > 1;
+            let stays = shown || !*unshown;
+            *unshown = !shown;
+            stays
+        });
+        !self.0.is_empty()
     }
 }
 thread_local! {
     static CACHE: RefCell<Cache> = RefCell::new(Cache::default());
+    // The rounds of `rest_later` are under way.
+    static RESTING: Cell<bool> = const { Cell::new(false) };
+}
+// The rounds end with their app. The next app on this thread starts its own.
+struct Resting;
+impl Drop for Resting {
+    fn drop(&mut self) {
+        RESTING.set(false);
+    }
+}
+// A cached movie held up to `PER_MOVIE` for as long as Glint ran. Now the cache
+// drops what no view shows, every `REST` until it is empty.
+fn rest_later(cx: &App) {
+    if RESTING.replace(true) {
+        return;
+    }
+    cx.spawn(async move |cx| {
+        let _resting = Resting;
+        loop {
+            cx.background_executor().timer(REST).await;
+            if !CACHE.with_borrow_mut(Cache::let_go_unshown) {
+                break;
+            }
+        }
+    })
+    .detach();
 }
 pub(super) fn cached(key: &KeptKey) -> Option<Ticket> {
     CACHE.with_borrow_mut(|cache| cache.take(key))
@@ -375,7 +417,7 @@ mod tests {
         let pixels = native.image.as_bytes(0).unwrap();
         assert_eq!(pixels.len(), 8192 * 2 * 4);
         assert_eq!(&pixels[..12], &[0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0]);
-        let calls = std::cell::Cell::new(0);
+        let calls = Cell::new(0);
         assert!(
             clip.for_colors(2, || {
                 calls.set(calls.get() + 1);
@@ -471,6 +513,29 @@ mod tests {
                 Weak::new(),
             );
         }
+        assert!(kept.take(&key).is_none());
+    }
+
+    #[test]
+    fn a_movie_left_behind_is_dropped_after_a_full_round_without_a_view() {
+        let key = KeptKey {
+            path: "left.gif".into(),
+            modified: 3,
+            size: 9,
+        };
+        let mut kept = Cache::default();
+        let source = sample(4);
+        let clip = source.clip.clone();
+        source.fill(|| true).unwrap();
+        kept.add(key.clone(), clip, Weak::new());
+        let view = kept.take(&key).unwrap();
+        assert!(kept.let_go_unshown() && kept.let_go_unshown(), "a view shows it");
+        drop(view);
+        assert!(kept.let_go_unshown(), "it was shown since the round before");
+        // Going back to it in time starts the wait again.
+        drop(kept.take(&key).unwrap());
+        assert!(kept.let_go_unshown());
+        assert!(!kept.let_go_unshown(), "nothing is left");
         assert!(kept.take(&key).is_none());
     }
 }

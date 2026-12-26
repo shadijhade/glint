@@ -509,7 +509,7 @@ impl PictureView {
             this.load = match read {
                 Ok(mut reading) => {
                     if let Some(source) = reading.movie.take() {
-                        let ticket = source.start(KeptKey::of(&this.entry), cx.background_executor());
+                        let ticket = source.start(KeptKey::of(&this.entry), cx);
                         // The other view may have finished reading the same GIF in the meantime.
                         reading.decoded.image = ticket.clip.first.clone();
                         reading.decoded.see_through = ticket.clip.transparent();
