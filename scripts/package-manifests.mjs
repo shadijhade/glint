@@ -78,7 +78,7 @@ Description: |-
   Glint is a file explorer for Windows that opens folders in milliseconds and shows the size of every folder.
   Name searches use fd, or an opt-in NTFS index service (like Everything's) that finds any file on any drive in milliseconds.
   Text searches inside files use ripgrep, with regular expressions, replace and a syntax-highlighted preview.
-  File operations go through Windows' own shell engine, so the Recycle Bin, conflicts and permissions work as in File Explorer.
+  The Recycle Bin, conflicts and permissions work as in File Explorer.
 Moniker: glint
 Tags:
 - disk-usage

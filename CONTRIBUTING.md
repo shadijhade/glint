@@ -50,7 +50,7 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 | `crates/glint-core/src/newmenu.rs` | Windows' New menu: the kinds of file the PC's apps registered (`ShellNew`), made from their templates, bytes or commands |
 | `crates/glint-core/src/archive/` | Archives opened like folders (zip, 7z, RAR, cabinets, installer packages, tar, compressed files): reading their list of entries, the folder tree, extracting on demand and into staging folders, safety limits ([docs/archives.md](docs/archives.md)) |
 | `crates/glint-core/src/find.rs`, `crates/glint-core/src/sizes.rs`, `crates/glint-core/src/usage.rs` | fd name search, folder sizes and disk-usage maps with pdu's engine in a worker copy of Glint (or the index when it's on) |
-| `crates/glint-core/src/shell/` | Copy, move, delete, rename (`IFileOperation`), clipboard, drag and drop (with its drag picture), Properties, and Windows' own Share, Eject and Mount, turning pictures and the desktop background, OneDrive's keep and free up |
+| `crates/glint-core/src/shell/` | Copy, move, delete, rename (`IFileOperation`, and what Glint does itself, faster: `copy_small.rs`, `move_by_rename.rs`, `../recycle/by_rename.rs`), clipboard, drag and drop (with its drag picture), Properties, and Windows' own Share, Eject and Mount, turning pictures and the desktop background, OneDrive's keep and free up |
 | `crates/glint-explorer/src/platform/window_state.rs` | The window's place, kept and put back; the taskbar button's Jump List (tasks, pinned and most-used folders), its progress bar, and Back, Forward and Up under its preview |
 | `crates/glint-core/src/recycle.rs` | The Recycle Bin as a place: its items from the shell and their `$I` records, and emptying it ([docs/recycle-bin.md](docs/recycle-bin.md)) |
 | `crates/glint-core/src/compare.rs`, `crates/glint-views/src/components/compare_bar/` | Compare panes down through subfolders and by contents, and what Sync copies |
@@ -86,7 +86,7 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 
 -   **Speed is the feature.** Measure before and after, and keep the timings the status bar shows honest.
 -   **Wrap the best tools.** Fast Rust CLIs run as sidecars, and their arguments are always built in Rust from typed options, never passed through from the UI.
--   **Behave like Windows.** File operations go through the shell, so Recycle Bin, conflicts and permissions work the way people expect.
+-   **Behave like Windows.** File operations go through the shell, or do only what it would do without asking, so Recycle Bin, conflicts and permissions work the way people expect.
 -   **Nothing elevated by default.** Anything that needs administrator rights is opt-in and documented.
 
 ## Code style

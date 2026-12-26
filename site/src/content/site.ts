@@ -168,7 +168,7 @@ export const GET = {
   body: "It installs for your account in a few seconds, without administrator rights, and keeps itself up to date.",
   requirements: "Windows 10 or 11, 64-bit",
   trust: [
-    { icon: "engine", text: "Windows' own file engine" },
+    { icon: "undo", text: "Deletes go to the Recycle Bin" },
     { icon: "lock", text: "No telemetry, no account" },
     { icon: "shield", text: "Signed, checked updates" },
     { icon: "code", text: "Open source, MIT" },
