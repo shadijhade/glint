@@ -13269,6 +13269,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open the tree's folders with a click"
+msgstr "فتح مجلدات الشجرة بنقرة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A click on a folder under a drive or a place in the sidebar goes to it. Off, "
+"a click shows the folders in it"
+msgstr ""
+"النقر على مجلد تحت محرك أقراص أو مكان في الشريط الجانبي ينتقل إليه. عند "
+"الإيقاف، تعرض النقرة المجلدات التي بداخله"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open the sidebar to the folder shown"
 msgstr "توسيع الشريط الجانبي حتى المجلد المعروض"
 
@@ -13308,7 +13321,9 @@ msgstr "تذييل شريط جانبي مضغوط"
 msgid ""
 "Show Plugins, Themes and Settings as icons side by side instead of labeled "
 "rows"
-msgstr "إظهار الإضافات والسمات والإعدادات كأيقونات جنبًا إلى جنب بدلًا من صفوف مع تسميات"
+msgstr ""
+"إظهار الإضافات والسمات والإعدادات كأيقونات جنبًا إلى جنب بدلًا من صفوف مع "
+"تسميات"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18963,15 +18978,18 @@ msgid "Move {what} ({size}) to the Recycle Bin?"
 msgstr "هل تريد نقل {what} ({size}) إلى سلة المحذوفات؟"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 msgid "Move {what} to the Recycle Bin?"
 msgstr "هل تريد نقل {what} إلى سلة المحذوفات؟"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "نقل إلى سلة المحذوفات"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "نقل"

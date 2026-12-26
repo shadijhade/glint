@@ -342,6 +342,8 @@ pub struct Settings {
     pub file_dialogs: FileDialogSettings,
     /// The sidebar.
     pub sidebar: SidebarSettings,
+    /// The folders under the sidebar's places.
+    pub tree: TreeSettings,
     /// The cloud drives' folders.
     pub clouds: CloudSettings,
     /// The room the sidebar takes.
@@ -497,6 +499,13 @@ impl Default for SidebarSettings {
             sidebar_tiles: true,
         }
     }
+}
+
+/// The folders under the sidebar's places, which open in it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TreeSettings {
+    /// Whether a click on one goes to it. Off by default: a click shows the folders in it, and the tab stays where it is.
+    pub click_opens: bool,
 }
 
 /// The folders that cloud drives (iCloud Drive, Google Drive…) keep on this PC.
@@ -791,6 +800,7 @@ impl Default for Settings {
             tray: TraySettings::default(),
             file_dialogs: FileDialogSettings::default(),
             sidebar: SidebarSettings::default(),
+            tree: TreeSettings::default(),
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
             hides: HiddenSettings::default(),
@@ -886,6 +896,7 @@ impl Settings {
             is_chosen(&self.sidebar_order),
             is_chosen(&self.sidebar_foot_order),
             self.rail.compact_footer,
+            self.tree.click_opens,
             self.clouds.in_sidebar,
             self.rail.opens_on_hover,
             self.hides.head,
@@ -942,6 +953,7 @@ impl Serialize for Settings {
         out.serialize_field("showPreviewPane", &self.preview.show_preview_pane)?;
         out.serialize_field("folderTree", &self.sidebar.folder_tree)?;
         out.serialize_field("treeFollows", &self.sidebar.tree_follows)?;
+        write_chosen(&mut out, "treeClickOpens", &self.tree.click_opens)?;
         out.serialize_field("perFolderViews", &self.folder.per_folder_views)?;
         out.serialize_field("listColumns", &self.list_columns)?;
         out.serialize_field("galleryFolders", &PathsOut(&self.gallery_folders))?;
@@ -1056,6 +1068,7 @@ lenient_deserialize!(Settings {
     "showPreviewPane" => preview.show_preview_pane,
     "folderTree" => sidebar.folder_tree,
     "treeFollows" => sidebar.tree_follows,
+    "treeClickOpens" => tree.click_opens,
     "perFolderViews" => folder.per_folder_views,
     "listColumns" => list_columns,
     "galleryFolders" => gallery_folders with read_paths,

@@ -12511,6 +12511,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open the tree's folders with a click"
+msgstr "Abrir las carpetas del árbol con un clic"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A click on a folder under a drive or a place in the sidebar goes to it. Off, "
+"a click shows the folders in it"
+msgstr ""
+"Un clic en una carpeta bajo una unidad o un lugar de la barra lateral va a "
+"ella. Si está desactivado, un clic muestra las carpetas que contiene"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open the sidebar to the folder shown"
 msgstr "Abrir la barra lateral en la carpeta mostrada"
 
@@ -12550,7 +12563,9 @@ msgstr "Pie de barra lateral compacto"
 msgid ""
 "Show Plugins, Themes and Settings as icons side by side instead of labeled "
 "rows"
-msgstr "Mostrar Complementos, Temas y Configuración como iconos uno al lado del otro en lugar de filas con etiquetas"
+msgstr ""
+"Mostrar Complementos, Temas y Configuración como iconos uno al lado del otro "
+"en lugar de filas con etiquetas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17574,15 +17589,18 @@ msgid "Move {what} ({size}) to the Recycle Bin?"
 msgstr "¿Mover {what} ({size}) a la Papelera de reciclaje?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 msgid "Move {what} to the Recycle Bin?"
 msgstr "¿Mover {what} a la Papelera de reciclaje?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "Mover a la Papelera de reciclaje"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "Mover"

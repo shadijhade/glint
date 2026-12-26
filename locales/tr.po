@@ -12423,6 +12423,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open the tree's folders with a click"
+msgstr "Ağaçtaki klasörleri tek tıklamayla aç"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A click on a folder under a drive or a place in the sidebar goes to it. Off, "
+"a click shows the folders in it"
+msgstr ""
+"Kenar çubuğunda bir sürücünün veya konumun altındaki klasöre tıklamak o "
+"klasöre gider. Kapalıyken tıklama, içindeki klasörleri gösterir"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open the sidebar to the folder shown"
 msgstr "Açık klasörü kenar çubuğunda göster"
 
@@ -12462,7 +12475,9 @@ msgstr "Kompakt kenar çubuğu altlığı"
 msgid ""
 "Show Plugins, Themes and Settings as icons side by side instead of labeled "
 "rows"
-msgstr "Eklentiler, Temalar ve Ayarlar düğmelerini etiketli satırlar yerine yan yana simgeler olarak göster"
+msgstr ""
+"Eklentiler, Temalar ve Ayarlar düğmelerini etiketli satırlar yerine yan yana "
+"simgeler olarak göster"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -12485,7 +12500,9 @@ msgstr "Kenar çubuğu içeriği"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Hide sections, places, or footer buttons, and put them in another order"
-msgstr "Bölümleri, yerleri veya altlık düğmelerini gizleyin ve sıralamasını değiştirin"
+msgstr ""
+"Bölümleri, yerleri veya altlık düğmelerini gizleyin ve sıralamasını "
+"değiştirin"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Add them"
@@ -17461,15 +17478,18 @@ msgid "Move {what} ({size}) to the Recycle Bin?"
 msgstr "{what} ({size}) Geri Dönüşüm Kutusu'na taşınsın mı?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 msgid "Move {what} to the Recycle Bin?"
 msgstr "{what} Geri Dönüşüm Kutusu'na taşınsın mı?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "Geri Dönüşüm Kutusu'na taşı"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "Taşı"

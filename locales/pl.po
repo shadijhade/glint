@@ -12784,6 +12784,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open the tree's folders with a click"
+msgstr "Otwieraj foldery drzewa kliknięciem"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A click on a folder under a drive or a place in the sidebar goes to it. Off, "
+"a click shows the folders in it"
+msgstr ""
+"Kliknięcie folderu pod dyskiem lub miejscem w pasku bocznym przechodzi do "
+"niego. Po wyłączeniu kliknięcie pokazuje foldery, które się w nim znajdują"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open the sidebar to the folder shown"
 msgstr "Rozwijaj pasek boczny do bieżącego folderu"
 
@@ -12823,7 +12836,9 @@ msgstr "Kompaktowa stopka paska bocznego"
 msgid ""
 "Show Plugins, Themes and Settings as icons side by side instead of labeled "
 "rows"
-msgstr "Pokaż Wtyczki, Motywy i Ustawienia jako ikony obok siebie zamiast wierszy z etykietami"
+msgstr ""
+"Pokaż Wtyczki, Motywy i Ustawienia jako ikony obok siebie zamiast wierszy z "
+"etykietami"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18026,15 +18041,18 @@ msgid "Move {what} ({size}) to the Recycle Bin?"
 msgstr "Przenieść do Kosza: {what} ({size})?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 msgid "Move {what} to the Recycle Bin?"
 msgstr "Przenieść do Kosza: {what}?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "Przenieś do Kosza"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "Przenieś"

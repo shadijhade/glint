@@ -922,6 +922,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Open the tree's folders with a click"),
+        "sidebar tree single click navigate go to folder expand navigation pane",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Open the sidebar to the folder shown"),
         "tree follows expand",
     ),

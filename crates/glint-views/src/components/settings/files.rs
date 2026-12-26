@@ -213,6 +213,18 @@ impl SettingsView {
                 t,
             ),
             widgets::switch_row(
+                "tree-click-opens",
+                t!("Open the tree's folders with a click"),
+                Some(t!(
+                    "A click on a folder under a drive or a place in the sidebar goes to it. Off, a click shows the folders in it"
+                )),
+                s.tree.click_opens,
+                !s.sidebar.folder_tree,
+                |on, _, cx| state::update(cx, |s| s.tree.click_opens = on),
+                t,
+            )
+            .into_any_element(),
+            widgets::switch_row(
                 "tree-follows",
                 t!("Open the sidebar to the folder shown"),
                 Some(t!(

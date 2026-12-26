@@ -17,7 +17,7 @@ use glint_model::store::{
     InterfaceSize, ListSettings, MatchOptions, Mode, OrderedMap, PanesSettings, PinnedSettings, PreviewPlace,
     PreviewSettings, QuickLookSettings, RailSettings, RemoteConnection, SavedSearch, SearchOptions, Session,
     SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TabScroll, TextSearchSettings,
-    TextWeight, Theme, ThisPcSettings, TransferSettings, TraySettings, ViewMode, WindowsIcons, Workspace,
+    TextWeight, Theme, ThisPcSettings, TransferSettings, TraySettings, TreeSettings, ViewMode, WindowsIcons, Workspace,
     parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
@@ -221,6 +221,7 @@ fn expected() -> AppState {
                 sidebar_tiles: false,
             },
             // Newer than the file.
+            tree: TreeSettings::default(),
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
             hides: HiddenSettings::default(),

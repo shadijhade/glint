@@ -925,6 +925,21 @@ fn a_click_on_a_folder_of_the_tree_opens_it_there_and_leaves_the_tab_alone(cx: &
 }
 
 #[gpui_kit::test]
+fn a_click_on_a_folder_of_the_tree_goes_there_where_settings_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.cx.update(|_, cx| state::update(cx, |s| s.tree.click_opens = true));
+    w.focus();
+    w.press("right");
+    w.settle(|w| w.names().contains(&"> Documents".to_string()));
+    w.press_folder(DOCS, MouseButton::Left, 1);
+    w.settle(|w| w.path() == DOCS && !w.tab_loading());
+    assert_eq!(w.explorer.read_with(&w.cx, |e, _| e.panes()[0].tabs.len()), 1);
+    // Its arrow opens it in the tree, and a click doesn't.
+    assert!(!w.names().contains(&" > Reports".to_string()));
+}
+
+#[gpui_kit::test]
 fn a_middle_click_on_a_folder_of_the_tree_shows_it_in_a_new_tab(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);

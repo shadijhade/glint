@@ -12935,6 +12935,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open the tree's folders with a click"
+msgstr "Открывать папки дерева щелчком"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A click on a folder under a drive or a place in the sidebar goes to it. Off, "
+"a click shows the folders in it"
+msgstr ""
+"Щелчок по папке под диском или местом на боковой панели открывает её. Если "
+"выключено, щелчок показывает вложенные в неё папки"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open the sidebar to the folder shown"
 msgstr "Раскрывать боковую панель до показанной папки"
 
@@ -12974,7 +12987,9 @@ msgstr "Компактный низ боковой панели"
 msgid ""
 "Show Plugins, Themes and Settings as icons side by side instead of labeled "
 "rows"
-msgstr "Показывать Плагины, Темы и Настройки значками в один ряд вместо строк с подписями"
+msgstr ""
+"Показывать Плагины, Темы и Настройки значками в один ряд вместо строк с "
+"подписями"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18342,15 +18357,18 @@ msgid "Move {what} ({size}) to the Recycle Bin?"
 msgstr "Переместить в Корзину: {what} ({size})?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 msgid "Move {what} to the Recycle Bin?"
 msgstr "Переместить в Корзину: {what}?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "Переместить в Корзину"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "Переместить"

@@ -12447,6 +12447,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open the tree's folders with a click"
+msgstr "Abrir as pastas da árvore com um clique"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A click on a folder under a drive or a place in the sidebar goes to it. Off, "
+"a click shows the folders in it"
+msgstr ""
+"Um clique em uma pasta abaixo de uma unidade ou de um local na barra lateral "
+"vai até ela. Desativado, um clique mostra as pastas que há nela"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open the sidebar to the folder shown"
 msgstr "Expandir a barra lateral até a pasta atual"
 
@@ -12486,7 +12499,9 @@ msgstr "Rodapé compacto da barra lateral"
 msgid ""
 "Show Plugins, Themes and Settings as icons side by side instead of labeled "
 "rows"
-msgstr "Mostrar Plugins, Temas e Configurações como ícones lado a lado em vez de linhas com rótulos"
+msgstr ""
+"Mostrar Plugins, Temas e Configurações como ícones lado a lado em vez de "
+"linhas com rótulos"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17497,15 +17512,18 @@ msgid "Move {what} ({size}) to the Recycle Bin?"
 msgstr "Mover {what} ({size}) para a Lixeira?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 msgid "Move {what} to the Recycle Bin?"
 msgstr "Mover {what} para a Lixeira?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "Mover para a Lixeira"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "Mover"

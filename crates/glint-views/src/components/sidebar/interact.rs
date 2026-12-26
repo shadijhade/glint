@@ -96,11 +96,11 @@ impl Sidebar {
     }
 
     /// What a click on a row does. A folder of the tree opens in the tree with it, or closes: the tab stays on the folder
-    /// it shows while someone looks through the tree, and a middle-click opens one of its own. In a window that answers a
-    /// program's dialog, which has one tab, a click goes to the folder.
+    /// it shows while someone looks through the tree, and a middle-click opens one of its own. A click goes to the folder
+    /// where Settings say so, and in a window that answers a program's dialog, which has one tab.
     fn press(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         match self.rows.get(ix) {
-            Some(Row::Folder(folder)) if self.offer.is_none() => {
+            Some(Row::Folder(folder)) if self.offer.is_none() && !state::settings(cx).tree.click_opens => {
                 if folder.has != Some(false) {
                     let folder = folder.location.clone();
                     self.fold(&folder, window, cx);
@@ -149,7 +149,7 @@ impl Sidebar {
     }
 
     /// Middle-click or Ctrl+Enter on a place, a folder or the title of This PC: a new tab for it, as in a browser. The one
-    /// for a folder of the tree is shown, as a click on that doesn't open it. A file has none.
+    /// for a folder of the tree is shown, as a click on that need not open it. A file has none.
     pub(super) fn open_in_new_tab(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(row) = self.rows.get(ix) else {
             return;

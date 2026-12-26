@@ -37,6 +37,10 @@ fn a_dependent_switch_is_disabled_until_what_it_needs_is_on(cx: &mut TestAppCont
         settings(&mut visual).sidebar.tree_follows,
         "it works once the tree is back"
     );
+    // A click on a folder of the tree only shows what is in it until somebody wants more of it.
+    assert!(!settings(&mut visual).tree.click_opens);
+    click(&mut visual, "settings-switch-tree-click-opens");
+    assert!(settings(&mut visual).tree.click_opens);
     // Start with Windows and hiding the icon need the tray, and show off without it.
     go_to(&mut visual, "quick-search");
     click(&mut visual, "settings-switch-hide-tray-icon");

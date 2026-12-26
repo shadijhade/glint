@@ -12565,6 +12565,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open the tree's folders with a click"
+msgstr "Ordner der Baumansicht per Klick öffnen"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A click on a folder under a drive or a place in the sidebar goes to it. Off, "
+"a click shows the folders in it"
+msgstr ""
+"Ein Klick auf einen Ordner unter einem Laufwerk oder Ort in der Seitenleiste "
+"öffnet ihn. Aus: Ein Klick zeigt die Ordner darin"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open the sidebar to the folder shown"
 msgstr "Seitenleiste zum angezeigten Ordner öffnen"
 
@@ -12604,7 +12617,9 @@ msgstr "Kompakte Seitenleisten-Fußzeile"
 msgid ""
 "Show Plugins, Themes and Settings as icons side by side instead of labeled "
 "rows"
-msgstr "Plugins, Designs und Einstellungen als Symbole nebeneinander statt als beschriftete Zeilen anzeigen"
+msgstr ""
+"Plugins, Designs und Einstellungen als Symbole nebeneinander statt als "
+"beschriftete Zeilen anzeigen"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -12627,7 +12642,8 @@ msgstr "Was die Seitenleiste zeigt"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Hide sections, places, or footer buttons, and put them in another order"
-msgstr "Abschnitte, Orte oder Fußzeilen-Schaltflächen ausblenden und neu anordnen"
+msgstr ""
+"Abschnitte, Orte oder Fußzeilen-Schaltflächen ausblenden und neu anordnen"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Add them"
@@ -17652,15 +17668,18 @@ msgid "Move {what} ({size}) to the Recycle Bin?"
 msgstr "{what} ({size}) in den Papierkorb verschieben?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 msgid "Move {what} to the Recycle Bin?"
 msgstr "{what} in den Papierkorb verschieben?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "In den Papierkorb verschieben"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "Verschieben"

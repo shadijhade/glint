@@ -12506,6 +12506,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open the tree's folders with a click"
+msgstr "פתח את תיקיות העץ בלחיצה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A click on a folder under a drive or a place in the sidebar goes to it. Off, "
+"a click shows the folders in it"
+msgstr ""
+"לחיצה על תיקייה שמתחת לכונן או למקום בסרגל הצד עוברת אליה. כשהאפשרות כבויה, "
+"לחיצה מציגה את התיקיות שבתוכה"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open the sidebar to the folder shown"
 msgstr "פתח את סרגל הצד לתיקייה המוצגת"
 
@@ -17668,15 +17681,18 @@ msgid "Move {what} ({size}) to the Recycle Bin?"
 msgstr "להעביר את {what} ({size}) לסל המיחזור?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 msgid "Move {what} to the Recycle Bin?"
 msgstr "להעביר את {what} לסל המיחזור?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "העבר לסל המיחזור"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "העבר"
