@@ -178,8 +178,9 @@ pub struct Performed {
     /// what was done stays done.
     pub completed: bool,
     /// What became of each item asked for, and of what went to the Recycle Bin with one (the files of a web page) or
-    /// for one (what had the name of an item restored). For a folder that was copied or moved into one of its name, it is
-    /// what went in, one by one. Windows says nothing of an item that was in use.
+    /// for one (what had the name of an item restored). For a folder that was copied, moved or restored into one of its
+    /// name, it is what went in, one by one: from where it was, or from the folder's path in the Recycle Bin. Windows
+    /// says nothing of an item that was in use.
     pub items: Vec<ItemResult>,
     /// The items copied or moved whose marks didn't come along. They stay where they were.
     pub uncarried: Vec<glint_core::marks::carry::Uncarried>,

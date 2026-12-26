@@ -139,7 +139,8 @@ impl Back {
 /// renamed, or its Recycle Bin entry); None when it's gone for good or was skipped.
 #[derive(Debug)]
 pub struct Done {
-    /// The item as it was asked for.
+    /// The item as it was asked for. What went into another folder one by one has the path it had or, when it was
+    /// restored, that of the item it was in: the Recycle Bin has a record of that one alone.
     pub from: PathBuf,
     /// Where it is now. None when it is gone for good or was skipped.
     pub to: Option<PathBuf>,
@@ -156,8 +157,8 @@ fn text(path: &Path) -> String {
 pub struct Performed {
     /// False when the person cancelled in one of Windows' dialogs; what was done before stays done.
     pub completed: bool,
-    /// What became of each item asked for, as Undo takes them back: of a folder that was copied or moved into one of its
-    /// name, it is what went in, one by one. What was there before stays there then.
+    /// What became of each item asked for, as Undo takes them back: of a folder that was copied, moved or restored into
+    /// one of its name, it is what went in, one by one. What was there before stays there then.
     pub items: Vec<Done>,
     /// The items copied or moved whose marks didn't come along. They stay where they were.
     pub uncarried: Vec<Uncarried>,

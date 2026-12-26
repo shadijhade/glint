@@ -16,7 +16,7 @@ use super::tab::{PathSet, Selection, Tab};
 use super::types::{ExplorerEvent, FindRun, Inside, TabId};
 use super::undo_types::UndoAction;
 use crate::persistence;
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, child_path};
 use glint_model::location::{Location, Moves};
 use glint_model::paths::{into_text, name_there, path_key};
 use gpui_kit::{AppContext as _, Context};
@@ -78,11 +78,13 @@ impl Change {
         let items = performed.items.iter();
         let elsewhere = |item: &&ItemResult| item.to.as_deref().is_some_and(|to| !same_item(to, &item.from));
         let moved = items.clone().filter(elsewhere).map(|item| &item.from);
+        let into_others = restored_into_others(op, performed);
         Self {
             went: moved.chain(given).map(PathBuf::as_path).collect(),
             back: items
                 .filter(|_| puts_back)
                 .filter_map(|item| item.to.as_deref())
+                .chain(into_others.iter().map(PathBuf::as_path))
                 .collect(),
             renamed: Moves::default(),
         }
@@ -129,6 +131,21 @@ impl Change {
             renamed,
         })
     }
+}
+
+/// Where the folders are that `op` restored into one of their name. `performed` has only what went in, each from the
+/// path of its folder in the Recycle Bin, and nothing of an empty one.
+fn restored_into_others(op: &FileOp, performed: &Performed) -> HashSet<PathBuf> {
+    let FileOp::Restore { items, .. } = op else {
+        return HashSet::new();
+    };
+    let went: HashMap<&Path, &Path> = performed.went().into_iter().collect();
+    let into_other = |item: &&MoveItem| match went.get(item.path.as_path()) {
+        Some(to) => to.parent().is_some_and(|folder| !same_item(folder, &item.folder)),
+        None => performed.completed,
+    };
+    let items = items.iter().filter(into_other);
+    items.map(|item| child_path(&item.folder, &item.name)).collect()
 }
 
 /// The results of a tab's search, or its folder's list.

@@ -40,6 +40,12 @@ fn delete(h: &Harness, cx: &mut TestAppContext, paths: &[&str], how: Deleting, n
     })
 }
 
+/// Makes a new folder at `C:\a\sub`, which holds a file called `name`.
+fn make_sub_again(h: &Harness, name: &str) {
+    h.disk.folder(A, vec![folder(A, "sub")]);
+    h.disk.folder(SUB, vec![file(SUB, name, 1, 1)]);
+}
+
 #[gpui_kit::test]
 fn what_is_deleted_leaves_the_list_before_the_folder_is_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -75,13 +81,55 @@ fn what_is_restored_leaves_the_recycle_bin_before_that_is_read_again(cx: &mut Te
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, A));
-    let deleting = delete(&h, cx, &[ONE, PIC], Deleting::ToRecycleBin, None);
+    let deleting = delete(&h, cx, &[SUB, ONE, PIC], Deleting::ToRecycleBin, None);
     cx.foreground_executor().block_test(deleting);
+    make_sub_again(&h, "new.txt");
     assert!(h.go(cx, RECYCLE_BIN));
     let binned = h.read(cx, |e| e.active_tab().expect("a tab").entries().to_vec());
     let _gate = h.disk.hold(RECYCLE_BIN);
-    h.run(cx, |_, cx| Explorer::restore_recycled(&binned[..1], cx).detach());
+    h.run(cx, |_, cx| Explorer::restore_recycled(&binned[..2], cx).detach());
     assert_eq!(h.names(cx), ["pic.jpg"]);
+    assert_eq!(h.disk.names(SUB), ["inner", "deep.txt", "new.txt"]);
+}
+
+/// Both folders have the file, and the person skips it: the Recycle Bin still has the folder with it.
+#[gpui_kit::test]
+fn a_folder_restored_but_for_a_file_stays_in_the_recycle_bin(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    let deleting = delete(&h, cx, &[SUB], Deleting::ToRecycleBin, None);
+    cx.foreground_executor().block_test(deleting);
+    make_sub_again(&h, "deep.txt");
+    assert!(h.go(cx, RECYCLE_BIN));
+    let binned = h.read(cx, |e| e.active_tab().expect("a tab").entries().to_vec());
+    h.task(cx, |_, cx| Explorer::restore_recycled(&binned, cx));
+    assert_eq!(h.names(cx), ["sub"]);
+    assert_eq!(h.disk.names(SUB), ["inner", "deep.txt"]);
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.names(cx), ["inner", "sub"]);
+    assert_eq!(h.disk.names(SUB), ["deep.txt"]);
+}
+
+/// The folder of the results is one with the new one then, also when nothing was in it.
+#[gpui_kit::test]
+fn a_folder_restored_into_one_made_since_is_back_among_the_results(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    h.task(cx, |e, cx| e.run_find("b", &Wider::default(), cx));
+    let found = h.names(cx);
+    for is_empty in [false, true] {
+        if is_empty {
+            h.disk.folder(SUB, vec![]);
+        }
+        let deleting = delete(&h, cx, &[SUB], Deleting::ToRecycleBin, None);
+        cx.foreground_executor().block_test(deleting);
+        assert_eq!(h.names(cx), ["big", "y.bin"]);
+        make_sub_again(&h, "new.txt");
+        h.task(cx, |e, cx| e.undo(None, cx));
+        assert_eq!(h.names(cx), found, "empty: {is_empty}");
+    }
 }
 
 /// Windows can take a while to delete. A person who picks another item meanwhile keeps it.

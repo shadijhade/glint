@@ -532,6 +532,85 @@ fn restored_items_are_recycled_again_and_come_back_again() {
     }
 }
 
+/// A folder that comes back goes into one of its name that was made meanwhile, and so does one inside it. What came
+/// back is told one by one, so recycling that again leaves what was there, and it can come back once more.
+#[test]
+fn what_is_restored_into_a_folder_that_is_there_is_told_one_by_one() {
+    let folder = Folder::new("restore-merge");
+    let (album, both) = (folder.path("album"), folder.path(r"album\both"));
+    let old = ["alone", r"both\old.txt", "old.txt"].map(|name| format!(r"{album}\{name}"));
+    for name in [r"album\alone\old.txt", r"album\both\old.txt", r"album\old.txt"] {
+        folder.file(name, "old");
+    }
+    let mut recycled = done(delete(&[&album]));
+    for name in [r"album\both\new.txt", r"album\new.txt"] {
+        folder.file(name, "new");
+    }
+    for _ in 0..2 {
+        let restored = done(restore(undo(&recycled)));
+        // The Recycle Bin had nothing but the folder at first.
+        let was_in_bin = |path: &String| recycled.iter().any(|(_, in_bin)| in_bin.as_ref() == Some(path));
+        assert!(restored.iter().all(|(from, _)| was_in_bin(from)), "{restored:?}");
+        let mut back: Vec<&str> = restored.iter().filter_map(|(_, to)| to.as_deref()).collect();
+        back.sort_unstable();
+        assert_eq!(back, old);
+        assert_eq!(names(&album), ["alone", "both", "new.txt", "old.txt"]);
+        assert_eq!(names(&both), ["new.txt", "old.txt"]);
+        assert_eq!(folder.records(), Vec::<PathBuf>::new());
+
+        recycled = done(delete(&back));
+        assert_eq!(names(&album), ["both", "new.txt"]);
+        assert_eq!(names(&both), ["new.txt"]);
+        assert_eq!(folder.records().len(), 3);
+    }
+}
+
+/// Nothing goes into the folder that is there, and the Recycle Bin forgets the empty one.
+#[test]
+fn an_empty_folder_restored_into_one_that_is_there_leaves_the_recycle_bin() {
+    let folder = Folder::new("restore-empty");
+    let album = folder.folder("album");
+    let recycled = done(delete(&[&album]));
+    folder.file(r"album\new.txt", "new");
+    assert_eq!(done(restore(undo(&recycled))), Vec::<Item>::new());
+    assert_eq!(names(&album), ["new.txt"]);
+    assert_eq!(folder.records(), Vec::<PathBuf>::new());
+}
+
+/// Windows brings back a file, the folder it was in and another folder of that name, all at once. That folder wasn't
+/// there without them, so recycling what came back leaves nothing of it.
+#[test]
+fn a_folder_that_only_a_restore_brings_is_told_whole() {
+    let folder = Folder::new("restore-together");
+    let (album, song) = (folder.path("album"), folder.file(r"album\song.txt", "a song"));
+    let mut recycled = Vec::new();
+    for (gone, made) in [(&song, r"album\note.txt"), (&album, r"album\new.txt")] {
+        // Windows recycles it, and so it restores it too.
+        recycled.extend(done(emptied(gone)));
+        folder.file(made, "made");
+    }
+    recycled.extend(done(emptied(&album)));
+    let restored = done(restore(undo(&recycled)));
+    let mut back: Vec<&str> = restored.iter().filter_map(|(_, to)| to.as_deref()).collect();
+    back.sort_unstable();
+    assert_eq!(back, [&album, &album, &song]);
+    assert_eq!(names(&album), ["new.txt", "note.txt", "song.txt"]);
+    done(delete(&back));
+    assert_eq!(names(&folder.path("")), Vec::<String>::new());
+}
+
+/// What Glint knows of the folder goes along with it, so it has to be told of, unlike when it is moved there at first.
+#[test]
+fn a_folder_moved_back_into_one_that_is_there_is_told_whole() {
+    let folder = Folder::new("move-back-merge");
+    let (album, moved) = (folder.path("album"), folder.path(r"to\album"));
+    folder.file(r"album\new.txt", "new");
+    folder.file(r"to\album\old.txt", "old");
+    let items = undo(&[(&album, Some(&moved))]);
+    assert_eq!(done(FileOp::MoveBack { items }), [(moved, Some(album.clone()))]);
+    assert_eq!(names(&album), ["new.txt", "old.txt"]);
+}
+
 /// As when a search found both and all of it is deleted.
 #[test]
 fn recycles_a_folder_whole_with_an_item_in_it_also_asked_for() {

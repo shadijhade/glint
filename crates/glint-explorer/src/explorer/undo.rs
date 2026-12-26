@@ -197,7 +197,7 @@ impl Running {
                 break;
             }
         }
-        // Half an undo done again would be a surprise, and what went where something was can't be told from it any
+        // Half an undo done again would be a surprise, and what was moved where something was can't be told from it any
         // more. Of a redo, any part that was done can be taken back.
         if self.way == Way::Back && !(ran.whole && backs.len() == all) {
             backs.clear();
@@ -1755,13 +1755,19 @@ mod tests {
         }
     }
 
-    /// Recycles `1.txt`, saves a new one that is 5 bytes big, and has the old one take its place again.
-    fn restore_over_a_new_one(cx: &mut TestAppContext, disk: &FakeDisk, explorer: &gpui_kit::Entity<Explorer>) {
-        change(cx, explorer, recycle(&["1.txt"]));
+    /// Recycles `name`, and gives what brings it back.
+    fn recycled(cx: &mut TestAppContext, explorer: &gpui_kit::Entity<Explorer>, name: &str) -> Vec<MoveItem> {
+        change(cx, explorer, recycle(&[name]));
         let taken_back = explorer.read_with(cx, |e, _| e.ops.undo.last().unwrap().action.clone());
         let UndoAction::Restore(items) = taken_back else {
             panic!("{taken_back:?}")
         };
+        items
+    }
+
+    /// Recycles `1.txt`, saves a new one that is 5 bytes big, and has the old one take its place again.
+    fn restore_over_a_new_one(cx: &mut TestAppContext, disk: &FakeDisk, explorer: &gpui_kit::Entity<Explorer>) {
+        let items = recycled(cx, explorer, "1.txt");
         disk.folder("C:\\a", vec![file("C:\\a", "1.txt", 5, 5)]);
         let taken = Taken::Replace;
         change(cx, explorer, FileOp::Restore { items, taken });
@@ -1961,6 +1967,28 @@ mod tests {
         assert!(!disk.exists("C:\\a\\old.txt"));
         redo_now(cx, &explorer);
         assert!(disk.exists("C:\\a\\old.txt"));
+    }
+
+    /// Bug: what was in the folder went to the Recycle Bin as well.
+    #[gpui_kit::test]
+    fn a_restore_into_a_folder_made_since_is_taken_back_without_what_was_in_it(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, _runner) = explorer_with_b(cx);
+        let items = recycled(cx, &explorer, "sub");
+        disk.folder("C:\\a", vec![folder("C:\\a", "sub")])
+            .folder("C:\\a\\sub", vec![file("C:\\a\\sub", "theirs.txt", 1, 1)]);
+        let taken = Taken::Ask;
+        change(cx, &explorer, FileOp::Restore { items, taken });
+        let next = explorer.read_with(cx, |e, _| e.next_undo().unwrap().1.clone());
+        assert_eq!(next, UndoWhat::Restore(1));
+        for _ in 0..2 {
+            assert_eq!(disk.names("C:\\a\\sub"), ["deep.txt", "theirs.txt"]);
+            assert_eq!(disk.bin_names(), Vec::<String>::new());
+            undo_now(cx, &explorer, None);
+            assert_eq!(disk.names("C:\\a\\sub"), ["theirs.txt"]);
+            assert_eq!(disk.bin_names(), ["deep.txt"]);
+            redo_now(cx, &explorer);
+        }
     }
 
     /// Three steps of `C:\a`, the last of which recycles what the first one copied.
