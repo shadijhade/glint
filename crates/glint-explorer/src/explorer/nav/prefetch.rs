@@ -1,6 +1,6 @@
 //! Folders read ahead.
 
-use super::{HOVER_FOR, PREFETCH_FRESH, PREFETCH_MOST};
+use super::{HOVER_FOR, PREFETCH_ENTRIES, PREFETCH_FRESH, PREFETCH_MOST};
 use crate::explorer::model::Explorer;
 use crate::explorer::types::{ExplorerEvent, ListError, Listed};
 use crate::unheard::{Unheard, unheard};
@@ -19,6 +19,19 @@ pub(in crate::explorer) struct PrefetchEntry {
     /// What the folder held when it was last read ahead, kept while it is read again: what its row says of it
     /// ([`Explorer::peeks`]) stays put meanwhile.
     seen: Option<Listed>,
+}
+
+impl PrefetchEntry {
+    /// How many entries it holds: those of the listing that is in, and of the one before it while the folder is read
+    /// again.
+    fn held(&self) -> usize {
+        let ready = match &self.state {
+            PrefetchState::Ready(listed) => listed.as_ref(),
+            PrefetchState::Pending(_) => None,
+        };
+        let listings = [ready, self.seen.as_ref()];
+        listings.into_iter().flatten().map(|listed| listed.entries.len()).sum()
+    }
 }
 
 pub(super) enum PrefetchState {
@@ -71,21 +84,7 @@ impl Explorer {
             },
         );
         // A few at most: they're for the next click.
-        while self.prefetched.len() > PREFETCH_MOST {
-            let oldest = self.prefetched.iter().min_by_key(|(_, e)| e.at).map(|(k, _)| k.clone());
-            let Some(gone) = oldest.and_then(|oldest| self.prefetched.remove(&oldest)) else {
-                break;
-            };
-            for listed in [
-                gone.seen,
-                match gone.state {
-                    PrefetchState::Ready(listed) => listed,
-                    PrefetchState::Pending(_) => None,
-                },
-            ] {
-                crate::explorer::model::let_go(listed.map(|listed| listed.entries), cx);
-            }
-        }
+        self.shed_prefetched(cx);
         let source = self.source.clone();
         cx.spawn(async move |this, cx| {
             let stamp = source.stamp(&folder).await;
@@ -115,6 +114,7 @@ impl Explorer {
                     this.prefetched.remove(&key);
                     return;
                 }
+                this.shed_prefetched(cx);
                 // Its row can say what is in it now, or no longer: said to who draws rows, tiles and cards, not to
                 // everyone.
                 cx.emit(ExplorerEvent::PrefetchReady);
@@ -122,6 +122,67 @@ impl Explorer {
             .ok();
         })
         .detach();
+    }
+
+    /// Lets go of the folders read ahead that are past what is kept: the oldest while there are more than
+    /// [`PREFETCH_MOST`], then the biggest of those nothing needs now while they hold more than
+    /// [`PREFETCH_ENTRIES`] entries between them. A folder is needed while its listing may still open it (it is fresh,
+    /// or still being read) and while its row says what is in it: the pointer rests on it, or the keyboard is on it in
+    /// a tab on screen.
+    pub(super) fn shed_prefetched(&mut self, cx: &mut Context<Self>) {
+        let mut gone = Vec::new();
+        while self.prefetched.len() > PREFETCH_MOST {
+            let oldest = self.prefetched.iter().min_by_key(|(_, e)| e.at).map(|(k, _)| k.clone());
+            let Some(entry) = oldest.and_then(|oldest| self.prefetched.remove(&oldest)) else {
+                break;
+            };
+            gone.push(entry);
+        }
+        let on_screen = self.visible_tabs();
+        let focused = on_screen.iter().filter_map(|id| self.tabs.get(id)?.selection.focus());
+        let in_use: Vec<String> = focused
+            .chain(self.hovered.as_deref())
+            .map(|path| Location::from_path(path).lower_key())
+            .collect();
+        let mut spare: Vec<(usize, String)> = self
+            .prefetched
+            .iter()
+            .filter(|(key, entry)| {
+                let read = matches!(entry.state, PrefetchState::Ready(_));
+                read && entry.at.elapsed() > PREFETCH_FRESH && !in_use.contains(key)
+            })
+            .map(|(key, entry)| (entry.held(), key.clone()))
+            .collect();
+        spare.sort_unstable();
+        let mut held: usize = spare.iter().map(|(held, _)| held).sum();
+        while held > PREFETCH_ENTRIES
+            && let Some((most, key)) = spare.pop()
+        {
+            held -= most;
+            gone.extend(self.prefetched.remove(&key));
+        }
+        if gone.is_empty() {
+            return;
+        }
+        self.prefetch_gen = self.prefetch_gen.wrapping_add(1);
+        for entry in gone {
+            let ready = match entry.state {
+                PrefetchState::Ready(listed) => listed,
+                PrefetchState::Pending(_) => None,
+            };
+            for listed in [entry.seen, ready] {
+                crate::explorer::model::let_go(listed.map(|listed| listed.entries), cx);
+            }
+        }
+    }
+
+    /// Makes the folders that have been read ahead `by` older, as if that long had passed since.
+    #[cfg(test)]
+    pub(in crate::explorer) fn age_prefetched(&mut self, by: std::time::Duration) {
+        let read = |entry: &&mut PrefetchEntry| matches!(entry.state, PrefetchState::Ready(_));
+        for entry in self.prefetched.values_mut().filter(read) {
+            entry.at = entry.at.checked_sub(by).unwrap_or(entry.at);
+        }
     }
 
     /// The folders read ahead and what each holds, newest read first: a folder's row says what is in it while the
@@ -186,6 +247,7 @@ impl Explorer {
     /// The pointer rests on a folder: read it ahead after a moment.
     pub fn hover_folder(&mut self, path: &Path, cx: &mut Context<Self>) {
         let path = path.to_path_buf();
+        self.hovered = Some(path.clone());
         // Replacing the task cancels the older wait, as clearTimeout did.
         self.hover_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(HOVER_FOR).await;
@@ -196,6 +258,7 @@ impl Explorer {
     /// The pointer left the folder.
     pub fn leave_folder(&mut self) {
         self.hover_task = None;
+        self.hovered = None;
     }
 }
 

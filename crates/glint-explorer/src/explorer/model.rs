@@ -310,6 +310,8 @@ pub struct Explorer {
     /// listing arriving, one taken or let go), so a view can tell that what it drew from them still stands.
     pub(super) prefetch_gen: u64,
     pub(super) hover_task: Option<Task<()>>,
+    /// The folder the pointer rests on ([`Explorer::hover_folder`]): what was read ahead of it is kept meanwhile.
+    pub(super) hovered: Option<PathBuf>,
     /// Which steps of starting up are done.
     pub(super) startup: Startup,
     /// The file operations' state: cut items, Undo, slow work, the copy queue, the New menu.
@@ -387,6 +389,7 @@ impl Explorer {
             prefetched: HashMap::new(),
             prefetch_gen: 0,
             hover_task: None,
+            hovered: None,
             startup: Startup::default(),
             ops: OpsState::new(),
             searching: Searching::default(),

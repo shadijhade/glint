@@ -45,6 +45,10 @@ const READING_EVERY: Duration = Duration::from_millis(250);
 const PREFETCH_FRESH: Duration = Duration::from_millis(2000);
 /// The most folders read ahead at once: they're for the next click.
 const PREFETCH_MOST: usize = 8;
+/// The most entries the folders read ahead hold between them once nothing needs them
+/// ([`Explorer::shed_prefetched`]). A folder of 100,000 files read ahead takes 26 MB, and without this it was held
+/// until eight other folders had been read ahead.
+pub(super) const PREFETCH_ENTRIES: usize = 10_000;
 /// The pointer rests on a folder this long before it's read ahead: its row says what is in it once it has been read, so
 /// this is most of what is waited for. Long enough that a pointer crossing the list reads nothing on its way.
 const HOVER_FOR: Duration = Duration::from_millis(60);
@@ -353,6 +357,8 @@ impl Explorer {
                         options: &options,
                     };
                     let landed = this.finish_navigation(&nav, outcome, cx);
+                    // The keyboard is on another item now: what was read ahead for the one before may go.
+                    this.shed_prefetched(cx);
                     crate::perf::note("nav applied", crate::perf::ms(started));
                     crate::perf::say(|| {
                         format!(

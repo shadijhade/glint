@@ -2959,7 +2959,7 @@ fn a_folder_read_ahead_can_be_peeked_at_and_stays_put_while_it_is_read_again(cx:
     assert_eq!(seen(&h, cx), [("C:\\a".to_string(), 5)]);
     // The pointer comes back a while later and the folder is read again: what it held is said until the new
     // listing is in, so the row's words don't blink.
-    cx.executor().advance_clock(Duration::from_millis(2500));
+    h.run(cx, |e, _| e.age_prefetched(Duration::from_millis(2500)));
     let gate = h.disk.hold("C:\\a");
     h.run(cx, |e, cx| e.prefetch_folder("C:\\a", cx));
     assert_eq!(seen(&h, cx), [("C:\\a".to_string(), 5)], "still said while it is read");
@@ -2969,6 +2969,52 @@ fn a_folder_read_ahead_can_be_peeked_at_and_stays_put_while_it_is_read_again(cx:
     // Opening it takes the listing: there is nothing left to peek at.
     assert!(h.go(cx, "C:\\a"));
     assert_eq!(seen(&h, cx), []);
+}
+
+#[gpui_kit::test]
+fn a_big_folder_read_ahead_is_let_go_once_nothing_needs_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    let roots = ["a", "b", "c", "big"].map(|name| folder("C:\\", name));
+    h.disk.folder("C:\\", roots.to_vec());
+    let many = (0..=nav::PREFETCH_ENTRIES).map(|i| file("C:\\big", &format!("{i}.txt"), 1, 1));
+    h.disk.folder("C:\\big", many.collect());
+    assert!(h.go(cx, "C:\\"));
+    let peeked = |h: &Harness, cx: &TestAppContext| -> Vec<String> {
+        let mut folders: Vec<String> = h.read(cx, |e| {
+            e.peeks().iter().map(|(path, _)| path.text().into_owned()).collect()
+        });
+        folders.sort();
+        folders
+    };
+    let later = |h: &Harness, cx: &mut TestAppContext| h.run(cx, |e, _| e.age_prefetched(Duration::from_millis(2500)));
+    // Still fresh, a click may open it with what was read: another folder read ahead leaves it alone.
+    h.run(cx, |e, cx| e.prefetch_folder("C:\\big", cx));
+    h.run(cx, |e, cx| e.prefetch_folder("C:\\a", cx));
+    assert_eq!(peeked(&h, cx), ["C:\\a", "C:\\big"]);
+    // A while later, with neither the pointer nor the keyboard on it, the next folder read ahead lets it go. The
+    // small one stays.
+    later(&h, cx);
+    h.run(cx, |e, cx| e.prefetch_folder("C:\\b", cx));
+    assert_eq!(peeked(&h, cx), ["C:\\a", "C:\\b"]);
+    // The keyboard on it keeps it: its row says what is in it.
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\big")), cx));
+    h.run(cx, |e, cx| e.prefetch_folder("C:\\big", cx));
+    later(&h, cx);
+    h.run(cx, |e, cx| e.prefetch_folder("C:\\a", cx));
+    assert_eq!(peeked(&h, cx), ["C:\\a", "C:\\b", "C:\\big"]);
+    // So does the pointer resting on it.
+    h.run(cx, |e, cx| e.select_only(None, cx));
+    h.run(cx, |e, cx| e.hover_folder(Path::new("C:\\big"), cx));
+    later(&h, cx);
+    h.run(cx, |e, cx| e.prefetch_folder("C:\\b", cx));
+    assert_eq!(peeked(&h, cx), ["C:\\a", "C:\\b", "C:\\big"]);
+    // The pointer leaves and the tab goes elsewhere: nothing needs it any more.
+    h.run(cx, |e, _| e.leave_folder());
+    later(&h, cx);
+    assert!(h.go(cx, "C:\\c"));
+    assert_eq!(peeked(&h, cx), ["C:\\a", "C:\\b"]);
 }
 
 #[gpui_kit::test]
