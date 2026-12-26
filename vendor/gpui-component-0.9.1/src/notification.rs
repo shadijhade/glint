@@ -130,6 +130,8 @@ pub struct Notification {
     delivery: Option<NotificationDelivery>,
     autohide: bool,
     timeout: Duration,
+    /// Glint: it tells of work that goes on ([`Notification::under_way`]).
+    under_way: bool,
     action_builder: Option<Rc<dyn Fn(&mut Self, &mut Window, &mut Context<Self>) -> Button>>,
     content_builder: Option<Rc<dyn Fn(&mut Self, &mut Window, &mut Context<Self>) -> AnyElement>>,
     on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
@@ -191,6 +193,7 @@ impl Notification {
             delivery: None,
             autohide: true,
             timeout: NOTIFICATION_TIMEOUT,
+            under_way: false,
             action_builder: None,
             content_builder: None,
             on_click: None,
@@ -337,6 +340,20 @@ impl Notification {
         self
     }
 
+    /// Glint: tells of work that goes on, until it is taken down ([`crate::WindowExt::remove_notification`]). The next
+    /// one with its id changes it where it is, without arriving anew. Once the person has closed it, the next ones
+    /// aren't shown.
+    pub fn under_way(mut self) -> Self {
+        self.autohide = false;
+        self.under_way = true;
+        self
+    }
+
+    /// Glint: whether it tells of work that goes on ([`Notification::under_way`]).
+    pub fn is_under_way(&self) -> bool {
+        self.under_way
+    }
+
     /// Set the click callback of the notification.
     pub fn on_click(
         mut self,
@@ -380,15 +397,13 @@ impl Notification {
         }
     }
 
-    /// Glint: whether this one can change to `note` ([`Notification::change_to`]): it has the same id, and isn't on its
-    /// way out, from where nothing brings it back.
-    pub fn can_change_to(&self, note: &Self) -> bool {
-        self.id == note.id && self.transition_status != ToastTransitionStatus::Ending
+    /// Glint: whether the next one of its work can change it. Nothing brings back one that is on its way out.
+    fn goes_on(&self) -> bool {
+        self.under_way && self.transition_status != ToastTransitionStatus::Ending
     }
 
-    /// Glint: shows what `note` says, in the same place and without arriving anew. How long this one stays is left as
-    /// it was.
-    pub fn change_to(&mut self, note: Self, cx: &mut Context<Self>) {
+    /// Glint: shows what `note` says, in the same place and without arriving anew.
+    fn change_to(&mut self, note: Self, cx: &mut Context<Self>) {
         *self = Self {
             transition_status: self.transition_status,
             ..note
@@ -748,6 +763,8 @@ pub struct NotificationList {
     focus_handle: FocusHandle,
     /// Mounted notifications that hide themselves after a timeout.
     autohide_ids: HashSet<NotificationId>,
+    /// Glint: those of work that goes on that the person dismissed. None with their ids is shown until the work ends.
+    dismissed: HashSet<NotificationId>,
     /// Whether the lifecycle clock is running. The loop clears it as it exits.
     is_advancing: bool,
     _subscriptions: HashMap<NotificationId, Subscription>,
@@ -760,6 +777,7 @@ impl NotificationList {
             stacks: Vec::new(),
             focus_handle: cx.focus_handle().tab_stop(true),
             autohide_ids: HashSet::new(),
+            dismissed: HashSet::new(),
             is_advancing: false,
             _subscriptions: HashMap::new(),
         }
@@ -878,6 +896,19 @@ impl NotificationList {
         }
 
         let id = notification.id.clone();
+        // Glint: the next one of work that goes on changes the one that is there, unless the person closed that.
+        if notification.under_way {
+            if self.dismissed.contains(&id) {
+                return;
+            }
+            if let Some(shown) = self.notifications.get(&id).cloned()
+                && shown.read(cx).goes_on()
+            {
+                shown.update(cx, |shown, cx| shown.change_to(notification, cx));
+                return;
+            }
+        }
+        self.dismissed.remove(&id);
         let autohide = notification.autohide;
         let timeout = notification.timeout;
         let window_id = window.window_handle().window_id();
@@ -890,11 +921,14 @@ impl NotificationList {
             cx.subscribe_in(
                 &notification,
                 window,
-                move |view, _, _: &DismissRequest, window, cx| {
+                move |view, note, _: &DismissRequest, window, cx| {
                     if view
                         .notifications
                         .dismiss(&dismiss_id, cx.background_executor().now())
                     {
+                        if note.read(cx).under_way {
+                            view.dismissed.insert(dismiss_id.clone());
+                        }
                         if let Some(note) = view.notifications.get(&dismiss_id) {
                             note.update(cx, |note, cx| note.begin_close(cx));
                         }
@@ -981,6 +1015,7 @@ impl NotificationList {
         // Unconditional: a system-only notification has no toast to dismiss,
         // but its system counterpart must still be retracted.
         SystemNotificationRegistry::dismiss(cx, &id, window.window_handle().window_id());
+        self.dismissed.remove(&id);
         if self
             .notifications
             .dismiss(&id, cx.background_executor().now())
@@ -1006,6 +1041,9 @@ impl NotificationList {
             type_id,
             window.window_handle().window_id(),
         );
+        self.dismissed.retain(|id| match id {
+            NotificationId::Id(t) | NotificationId::IdAndElementId(t, _) => *t != type_id,
+        });
         let matched: Vec<_> = self
             .notifications
             .iter()
@@ -1030,6 +1068,7 @@ impl NotificationList {
 
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         SystemNotificationRegistry::dismiss_all(cx, window.window_handle().window_id());
+        self.dismissed.clear();
         for id in self
             .notifications
             .dismiss_all(cx.background_executor().now())
