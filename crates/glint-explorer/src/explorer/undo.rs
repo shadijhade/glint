@@ -14,7 +14,7 @@ use super::errors::{FileOpError, UndoError};
 use super::into_folder::{recycle_if_empty, ways_back};
 use super::model::{Explorer, Prefs, mover};
 use super::nav::same_item;
-use super::ops::{ask_taken, ask_too_big, confirmation, done_before, takes_back};
+use super::ops::{ask_taken, ask_too_big, confirmation, done_before, may_recycle, takes_back};
 use super::ops_state::{Left, UNDO_MOST, UndoStep};
 use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, OpNotice, Performed, Taken, Working};
 use super::source::Source;
@@ -165,7 +165,7 @@ struct Running {
     source: std::rc::Rc<dyn Source>,
     runner: Arc<dyn UndoRunner>,
     mover: Mover,
-    /// Whether Windows asks before items go to the Recycle Bin.
+    /// Whether it is asked about before items go to the Recycle Bin.
     confirm: Confirmation,
 }
 
@@ -311,6 +311,9 @@ impl Running {
     async fn file(&self, mut op: FileOp, cx: &mut AsyncApp) -> Ran {
         if let FileOp::Delete { confirm, .. } = &mut op {
             *confirm = self.confirm;
+        }
+        if !may_recycle(&self.explorer, cx, &mut op).await {
+            return Ran::default();
         }
         let (done, error) = match self.source.file_op(op.clone(), self.mover).await {
             Ok(done) => (done, None),
@@ -2550,61 +2553,56 @@ mod tests {
     fn a_redo_of_a_delete_asks_as_settings_say_and_only_recycles(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let (disk, explorer, _runner) = explorer_with_b(cx);
-        let asked = heard_by(cx, &explorer, |event| {
-            matches!(event, ExplorerEvent::Ask(_)).then_some(())
+        let asked = heard_by(cx, &explorer, |event| match event {
+            ExplorerEvent::Ask(Ask::Recycle(going)) => Some(going.clone()),
+            ExplorerEvent::Ask(other) => panic!("{other:?}"),
+            _ => None,
         });
         let told = told_by(cx, &explorer);
-        let last = |disk: &FakeDisk| disk.ops().pop().unwrap();
-        let how = |confirm| FileOp::Delete {
-            paths: in_a(&["1.txt", "2.txt"]),
-            how: Deleting::ToRecycleBin,
-            confirm,
+        // Redoes up to the question, which is given.
+        let redo = |cx: &mut TestAppContext| {
+            explorer.update(cx, |e, cx| e.redo(cx).detach());
+            cx.run_until_parked();
+            let mut questions = asked.take();
+            assert_eq!(questions.len(), 1);
+            questions.remove(0)
         };
         change(cx, &explorer, recycle(&["1.txt", "2.txt"]));
         undo_now(cx, &explorer, None);
         redo_now(cx, &explorer);
-        assert_eq!(last(&disk), how(Confirmation::Skip));
+        assert_eq!(asked.borrow().len(), 0);
         cx.update(|cx| state::update(cx, |s| s.file_ops.confirm_delete = true));
         undo_now(cx, &explorer, None);
-        redo_now(cx, &explorer);
-        assert_eq!(last(&disk), how(Confirmation::Ask));
         // The answer is no: the next Ctrl+Y asks again.
-        undo_now(cx, &explorer, None);
-        disk.cancel_next();
         let before = told.borrow().len();
-        redo_now(cx, &explorer);
+        let question = redo(cx);
+        assert_eq!((question.name.as_str(), question.count), ("1.txt", 2));
+        assert!(disk.exists("C:\\a\\1.txt"), "it waits for the answer");
+        drop(question);
+        cx.run_until_parked();
         assert_eq!(told.borrow()[before..], [OpNotice::DismissUndo]);
         assert!(disk.exists("C:\\a\\1.txt"));
         assert_eq!(next_redo(cx, &explorer), Some(UndoWhat::Delete(2)));
-        redo_now(cx, &explorer);
-        assert_eq!(
-            (last(&disk), disk.exists("C:\\a\\1.txt")),
-            (how(Confirmation::Ask), false)
-        );
+        redo(cx).yes.say();
+        cx.run_until_parked();
+        assert!(!disk.exists("C:\\a\\1.txt"));
+        let last = FileOp::Delete {
+            paths: in_a(&["1.txt", "2.txt"]),
+            how: Deleting::ToRecycleBin,
+            confirm: Confirmation::Skip,
+        };
+        assert_eq!(disk.ops().pop(), Some(last), "Windows doesn't ask once more");
         undo_now(cx, &explorer, None);
         // Unless the person made a change before they answered.
-        let gate = disk.hold_ops();
-        disk.cancel_next();
-        explorer.update(cx, |e, cx| e.redo(cx).detach());
+        let question = redo(cx);
         explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Label(2), marks_step(), cx));
-        gate.close();
+        drop(question);
         cx.run_until_parked();
         assert_eq!(next_redo(cx, &explorer), None);
         // An undo doesn't ask, and nor does a redo of a restore, though both recycle.
         restore_over_a_new_one(cx, &disk, &explorer);
         undo_now(cx, &explorer, None);
         redo_now(cx, &explorer);
-        let recycled = disk.ops().into_iter().rev().take(4);
-        let asks = |op: &FileOp| {
-            matches!(
-                op,
-                FileOp::Delete {
-                    confirm: Confirmation::Ask,
-                    ..
-                }
-            )
-        };
-        assert_eq!(recycled.filter(asks).count(), 0);
         assert_eq!(asked.borrow().len(), 0);
     }
 

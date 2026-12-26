@@ -16,18 +16,19 @@ use super::nav::same_item;
 use super::ops_state::BusyWork;
 use super::ops_types::{
     ArchiveJob, Ask, BusyEvent, Confirmation, CopyingInto, Deleting, Destination, DropAction, Failing, FileOp,
-    ItemResult, JobKind, MoveItem, OpNotice, OtherPane, Performed, PurgeAsk, Went, Working,
+    ItemResult, JobKind, MoveItem, OpNotice, OtherPane, Performed, PurgeAsk, RecycleAsk, Went, Working, Yes,
 };
 use super::source::Resolved;
 use super::tab::Selection;
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::marks::carry::Uncarried;
+use glint_core::recycle::has_no_bin;
 use glint_model::entries::child_path;
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, is_recycle_bin, name_there, server_alone, share_root};
-use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
+use gpui_kit::{App, AppContext as _, AsyncApp, Context, Task, WeakEntity};
 use std::cell::LazyCell;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
@@ -107,6 +108,7 @@ impl Explorer {
 }
 
 /// Runs `op` as slow work: its toast, and a copy or move into the queue where Settings say so. Gives what [`run_op`] does.
+/// A move to the Recycle Bin that is to be asked about is asked about first ([`may_recycle`]).
 ///
 /// # Errors
 ///
@@ -114,15 +116,47 @@ impl Explorer {
 pub(super) async fn run_op_busy(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
-    op: FileOp,
+    mut op: FileOp,
     what: Working,
 ) -> Result<Option<Performed>, FileOpError> {
+    if !may_recycle(this, cx, &mut op).await {
+        return Ok(Some(Performed::default()));
+    }
     let id = this.update(cx, |this, cx| this.begin_busy(what, cx)).ok();
     let result = run_op(this, cx, op).await;
     if let Some(id) = id {
         this.update(cx, |this, cx| this.end_busy(id, cx)).ok();
     }
     result
+}
+
+/// Whether `op` may go on: asks first when it is a move to the Recycle Bin that is to be asked about
+/// ([`Ask::Recycle`]), and Windows then doesn't. Its own question comes only where the Recycle Bin's properties turn it
+/// on, and they are off in a new Windows. Where there is no bin, Windows always asks, about deleting for good.
+pub(super) async fn may_recycle(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: &mut FileOp) -> bool {
+    let FileOp::Delete {
+        paths,
+        how: Deleting::ToRecycleBin,
+        confirm: confirm @ Confirmation::Ask,
+    } = op
+    else {
+        return true;
+    };
+    let Some(first) = paths.first() else {
+        return true;
+    };
+    let (name, count) = (base_name(&into_text(first)).to_owned(), paths.len());
+    let going = paths.clone();
+    // Telling what a drive is can wait for the drive.
+    let no_bin = cx.background_spawn(async move { going.iter().all(|path| has_no_bin(&into_text(path))) });
+    if no_bin.await {
+        return true;
+    }
+    let (yes, heard) = Yes::new();
+    let question = Ask::Recycle(RecycleAsk { name, count, yes });
+    this.update(cx, |_, cx| cx.emit(ExplorerEvent::Ask(question))).ok();
+    *confirm = Confirmation::Skip;
+    heard.recv().await.is_ok()
 }
 
 /// Whether one of `sources` is in `dest` already. A copy of it there is Windows' own, which names it "… - Copy", and so is a
@@ -704,9 +738,9 @@ impl Explorer {
             .find(|&id| self.tabs.get(&id).is_some_and(|t| !t.is_this_pc()) && self.shows(id, dest))
     }
 
-    /// Moves to the Recycle Bin or deletes for good, as `how` says, then selects `next` like Explorer does. Windows
-    /// asks first where Settings say so, and an item too big for the Recycle Bin is asked about ([`Ask::TooBig`]).
-    /// Read-only places say so instead.
+    /// Moves to the Recycle Bin or deletes for good, as `how` says, then selects `next` like Explorer does. It is
+    /// asked about first where Settings say so ([`Ask::Recycle`], or by Windows for good), and an item too big for the
+    /// Recycle Bin is asked about ([`Ask::TooBig`]). Read-only places say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn delete_paths(
         &mut self,
@@ -830,7 +864,7 @@ pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, jo
     }
 }
 
-/// Whether Windows asks before it deletes items as `how` says, as Settings say.
+/// Whether deleting items as `how` says is asked about first, as Settings say.
 pub(super) fn confirmation(how: Deleting, cx: &App) -> Confirmation {
     let asks = Prefs::one(cx, |s| match how {
         Deleting::ToRecycleBin | Deleting::ToRecycleBinAlone => s.file_ops.confirm_delete,

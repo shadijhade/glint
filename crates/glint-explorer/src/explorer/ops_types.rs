@@ -99,7 +99,7 @@ pub enum FileOp {
         paths: Vec<PathBuf>,
         /// To the Recycle Bin or for good.
         how: Deleting,
-        /// Whether Windows asks first.
+        /// Whether it is asked about first: by Glint for the Recycle Bin, by Windows for good.
         confirm: Confirmation,
     },
     /// Gives one item a new name in its own folder.
@@ -514,7 +514,47 @@ pub enum Ask {
     /// `Keep both` and `Replace it`. For the last two call [`Explorer::restore_items`](super::Explorer::restore_items)
     /// with them.
     Taken(Vec<MoveItem>),
+    /// `Move {what} to the Recycle Bin?` Title `Move to the Recycle Bin`, buttons `Move` and `Cancel`. `what` is as
+    /// for [`Ask::Purge`]. What asked waits for the answer: on yes call [`Yes::say`], and dropping it is no.
+    Recycle(RecycleAsk),
 }
+
+/// Items to move to the Recycle Bin, once asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecycleAsk {
+    /// The first one's name.
+    pub name: String,
+    /// How many there are.
+    pub count: usize,
+    /// Says yes.
+    pub yes: Yes,
+}
+
+/// Says yes to a question whose asker waits. Once every copy of it is dropped, the answer is no.
+#[derive(Clone, Debug)]
+pub struct Yes(async_channel::Sender<()>);
+
+impl Yes {
+    /// One to hand out with a question, and what hears it: an error there is a no.
+    pub(super) fn new() -> (Self, async_channel::Receiver<()>) {
+        let (yes, heard) = async_channel::bounded(1);
+        (Self(yes), heard)
+    }
+
+    /// The answer is yes.
+    pub fn say(&self) {
+        // It was said already, or nobody waits for it any more.
+        self.0.try_send(()).ok();
+    }
+}
+
+impl PartialEq for Yes {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.same_channel(&other.0)
+    }
+}
+
+impl Eq for Yes {}
 
 /// Items to delete for good, once asked.
 #[derive(Clone, Debug, PartialEq, Eq)]

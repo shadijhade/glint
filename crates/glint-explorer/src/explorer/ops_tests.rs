@@ -1375,12 +1375,20 @@ fn each_way_to_delete_asks_as_its_own_setting_says(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
+    // The question that Glint asked, and what Windows was told to do if it was told anything.
     let asked = |cx: &mut TestAppContext, path: &str, how| {
-        h.task(cx, |e, cx| e.delete_paths(vec![path.into()], how, None, cx));
-        match h.disk.ops().last() {
-            Some(FileOp::Delete { confirm, .. }) => *confirm,
+        h.events.borrow_mut().clear();
+        let told = h.disk.ops().len();
+        h.run(cx, |e, cx| e.delete_paths(vec![path.into()], how, None, cx).detach());
+        let question = h.events().into_iter().find_map(|event| match event {
+            ExplorerEvent::Ask(Ask::Recycle(going)) => Some(going),
+            _ => None,
+        });
+        let confirm = h.disk.ops().get(told).map(|op| match op {
+            FileOp::Delete { confirm, .. } => *confirm,
             other => panic!("{other:?}"),
-        }
+        });
+        (question, confirm)
     };
     cx.update(|cx| {
         crate::state::update(cx, |s| {
@@ -1388,8 +1396,37 @@ fn each_way_to_delete_asks_as_its_own_setting_says(cx: &mut TestAppContext) {
             s.for_good.confirm = false;
         });
     });
-    assert_eq!(asked(cx, "C:\\a\\one.txt", Deleting::ForGood), Confirmation::Skip);
-    assert_eq!(asked(cx, "C:\\a\\two.txt", Deleting::ToRecycleBin), Confirmation::Ask);
+    assert_eq!(
+        asked(cx, "C:\\a\\one.txt", Deleting::ForGood),
+        (None, Some(Confirmation::Skip))
+    );
+    // The answer is no: what asked is dropped with it.
+    let (question, told) = asked(cx, "C:\\a\\two.txt", Deleting::ToRecycleBin);
+    let question = question.expect("Glint asks");
+    assert_eq!((question.name.as_str(), question.count, told), ("two.txt", 1, None));
+    drop(question);
+    h.events.borrow_mut().clear();
+    cx.run_until_parked();
+    assert!(h.disk.exists("C:\\a\\two.txt"));
+    assert_eq!(h.said(), []);
+    // The answer is yes: Windows doesn't ask once more.
+    let (question, _) = asked(cx, "C:\\a\\two.txt", Deleting::ToRecycleBin);
+    question.expect("Glint asks again").yes.say();
+    cx.run_until_parked();
+    assert!(!h.disk.exists("C:\\a\\two.txt"));
+    assert!(matches!(
+        h.disk.ops().last(),
+        Some(FileOp::Delete {
+            confirm: Confirmation::Skip,
+            ..
+        })
+    ));
+    // A share has no Recycle Bin: Windows asks about deleting for good, and Glint doesn't.
+    h.disk.folder("\\\\nas\\a", vec![file("\\\\nas\\a", "one.txt", 1, 0)]);
+    assert_eq!(
+        asked(cx, "\\\\nas\\a\\one.txt", Deleting::ToRecycleBin),
+        (None, Some(Confirmation::Ask))
+    );
 }
 
 #[gpui_kit::test]
