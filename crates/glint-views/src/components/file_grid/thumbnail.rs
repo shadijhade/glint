@@ -4,7 +4,9 @@
 //! what is new, cancels what is gone unless another view shows it, and touches what stays, so it is evicted last.
 //! Pictures are held by decoded bytes, and a thumbnail that came back empty but may come later is asked again only
 //! after it leaves the set and returns. The pixels are straight-alpha BGRA, as GPUI draws them, shared by every tile
-//! that shows them. Each frame the view frees what was evicted ([`Thumbnails::take_evicted`]).
+//! that shows them. Each frame the view frees what was evicted ([`Thumbnails::take_evicted`]). A picture that no view
+//! has shown for two to four minutes is let go of, here, in glint-core and in the GPU's atlas
+//! (`Thumbnails::let_go_unshown`).
 //!
 //! Where a plugin draws the files of a type (`drawers`), its code is asked first, and glint-core once that has nothing. A
 //! picture that may be another by now (`Thumbnails::renew`) stays until the new one is there.
@@ -45,6 +47,11 @@ pub use source::{Ask, CoreThumbs, NoThumbs, Origin, Shows, ThumbSource, Thumbnai
 /// A decoded picture's budget: about 1,100 tiles' worth at the grid's medium size, ten screenfuls or more, and 40 at its
 /// biggest, a few. Pictures on screen are always kept (`HELD_BUDGET`).
 const HELD_BUDGET: usize = 48 << 20;
+
+/// How often the pictures that no view has shown since the time before are let go of (`Thumbnails::let_go_unshown`):
+/// one stays for this long to twice this long after a view last showed it. Coming back to a folder within that time
+/// finds its pictures here. After it they come from Windows' cache again: 20 to 50 ms for what a window shows.
+const REST: Duration = Duration::from_secs(120);
 
 /// How many files' latest picture (at whatever size) is remembered as a stand-in for a tile's new size.
 const LATEST_FILES: usize = 5000;
@@ -422,6 +429,10 @@ pub struct Thumbnails {
     run_ids: u64,
     /// Pictures let go of that the GPU's atlas may still hold: a view with a window frees them.
     evicted: Vec<Arc<RenderImage>>,
+    /// How recent the latest use of a picture was ([`Lru::now`]) at the last round of `let_go_unshown`.
+    rested: u64,
+    /// The rounds of `let_go_unshown` are under way (`rest_later`).
+    resting: bool,
     /// The views are about to be told that pictures arrived (see `arrived`).
     telling: bool,
     _subscriptions: Vec<Subscription>,
@@ -526,6 +537,8 @@ impl Thumbnails {
             runs: HashMap::new(),
             run_ids: 0,
             evicted: Vec::new(),
+            rested: 0,
+            resting: false,
             telling: false,
             _subscriptions: subscriptions,
         }
@@ -644,17 +657,13 @@ impl Thumbnails {
         for key in &gone {
             self.wanted.remove(key);
         }
-        for shown in self.viewers.values_mut().filter(|shown| shown.lane == lane) {
-            // Their sets are forgotten so that the next `show` asks for everything again.
-            let wants = std::mem::take(&mut shown.wants);
-            for key in wants.into_keys() {
-                if let Some(n) = self.showing.get_mut(&key) {
-                    *n = n.saturating_sub(1);
-                    if *n == 0 {
-                        self.showing.remove(&key);
-                    }
-                }
-            }
+        let of_lane = self.viewers.values_mut().filter(|shown| shown.lane == lane);
+        // Their sets are forgotten so that the next `show` asks for everything again.
+        let wants: Vec<Key> = of_lane
+            .flat_map(|shown| std::mem::take(&mut shown.wants).into_keys())
+            .collect();
+        for key in &wants {
+            self.stop_showing(key);
         }
         self.source.cancel(lane, None, self.seq);
         // A view in another tab can wait for one of them.
@@ -740,6 +749,8 @@ impl Thumbnails {
             *n = n.saturating_sub(1);
             if *n == 0 {
                 self.showing.remove(key);
+                // Shown until now: it is the last to make room, and stays for a while yet (`let_go_unshown`).
+                self.held.touch(key);
             }
         }
     }
@@ -871,6 +882,7 @@ impl Thumbnails {
                 // A drawing that failed keeps the file's icon.
                 this.hold(key, drawn, Shows::Contents, square, lasts);
                 this.evict();
+                this.rest_later(cx);
                 this.arrived(cx);
             })
             .ok();
@@ -917,6 +929,7 @@ impl Thumbnails {
             }
         }
         self.evict();
+        self.rest_later(cx);
         self.arrived(cx);
     }
 
@@ -999,6 +1012,67 @@ impl Thumbnails {
                 break;
             };
         }
+    }
+
+    /// Has the pictures that nothing shows let go of every [`REST`] from now on (`let_go_unshown`), until none is held
+    /// and two more rounds have passed: by then the source has let go of what it was last asked for, too.
+    fn rest_later(&mut self, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.resting, true) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            let mut empty = 0;
+            loop {
+                cx.background_executor().timer(REST).await;
+                let goes_on = this.update(cx, |this, cx| {
+                    empty = if this.let_go_unshown(cx) { 0 } else { empty + 1 };
+                    this.resting = empty < 2;
+                    this.resting
+                });
+                if !goes_on.unwrap_or(false) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Lets go of the pictures that no view has shown since the round before this one, and has the source do the same
+    /// with what it keeps: a picture costs its bytes here, there and in the GPU's atlas, and a folder of photos left
+    /// behind kept all three for as long as Glint ran. The latest picture of a file in sight stays: it stands in for
+    /// the size its view asks for, also when that one never comes. Whether a picture is still held.
+    fn let_go_unshown(&mut self, cx: &mut Context<Self>) -> bool {
+        self.source.let_go_unused();
+        let before = std::mem::replace(&mut self.rested, self.held.now());
+        let in_sight: HashSet<&str> = self.showing.keys().map(|key| key.path.as_str()).collect();
+        let rests = |key: &&Key| {
+            let is_latest = || self.latest.get(&key.path).is_some_and(|latest| latest.key == **key);
+            let stands_in = in_sight.contains(key.path.as_str()) && is_latest();
+            !self.showing.contains_key(*key) && !stands_in
+        };
+        let gone: Vec<Key> = self.held.used_until(before).filter(rests).cloned().collect();
+        let mut pictures = Vec::new();
+        for key in &gone {
+            if let Some(held) = self.held.remove(key) {
+                self.held_bytes = self.held_bytes.saturating_sub(held.cost);
+                pictures.extend(held.image);
+            }
+        }
+        // Taken out of every window's atlas here: a view would only do it with its next frame, and a window that shows
+        // none of them may draw none for a long time.
+        let windows = if pictures.is_empty() { Vec::new() } else { cx.windows() };
+        for window in windows {
+            let freed = window.update(cx, |_, window, _| {
+                for picture in &pictures {
+                    if let Err(error) = window.drop_image(picture.clone()) {
+                        glint_core::crash::note(format_args!("couldn't free a thumbnail's GPU memory: {error}"));
+                    }
+                }
+            });
+            // A window that closed meanwhile has no atlas any more.
+            freed.ok();
+        }
+        self.held.len() > 0
     }
 
     /// The pictures let go of since the last call. A view with a window frees them from the GPU's atlas with
@@ -1172,6 +1246,13 @@ impl Thumbnails {
                         run.made_ms += f64::from(header.ms);
                     }
                 }
+            }
+            if run.pending == 0 {
+                crate::perf::say(|| {
+                    let (at, found, memory) = (run.elapsed_ms, run.found, run.memory);
+                    let (cache, made) = (run.cache, run.made);
+                    format!("thumbs in at={at:.2} pictures={found} memory={memory} cache={cache} made={made}")
+                });
             }
         }
     }

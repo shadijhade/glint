@@ -36,6 +36,10 @@ pub trait ThumbSource {
 
     /// Drops `lane`'s prefetches (the view scrolled the other way) and only those. Never waits.
     fn cancel_ahead(&self, _lane: &str) {}
+
+    /// Lets go of what the source keeps of the thumbnails nobody asked it for since the call before this one. Never
+    /// waits.
+    fn let_go_unused(&self) {}
 }
 
 /// glint-core's thumbnail service (`glint_core::thumbs`), through the app handle that registered its `Thumbs`.
@@ -99,6 +103,15 @@ impl ThumbSource for CoreThumbs {
         drop(glint_core::host::async_runtime::spawn(async move {
             let state = app.state::<glint_core::thumbs::Thumbs>();
             glint_core::thumbs::cancel_prefetches(&state, &lane);
+        }));
+    }
+
+    fn let_go_unused(&self) {
+        use glint_core::host::Manager as _;
+        let app = self.app.clone();
+        drop(glint_core::host::async_runtime::spawn(async move {
+            let state = app.state::<glint_core::thumbs::Thumbs>();
+            glint_core::thumbs::let_go_unused(&state);
         }));
     }
 }

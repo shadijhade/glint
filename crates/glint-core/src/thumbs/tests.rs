@@ -472,6 +472,29 @@ fn memory_drops_the_least_recently_used() {
 }
 
 #[test]
+fn memory_lets_go_of_what_nobody_asked_for_since_the_time_before() {
+    let thumb = || Arc::new(Thumb::found(px(&[0; 100]), ThumbFrom::Made, 0.0));
+    let mut memory = Memory::new(1 << 20);
+    memory.put(key("a"), thumb());
+    memory.put(key("b"), thumb());
+    // Both came since the last time (there was none): they stay.
+    assert!(memory.let_go_unused().is_empty());
+    assert!(memory.get(&key("a")).is_some());
+    memory.put(key("c"), thumb());
+    // b was not asked for since: it goes, with what it cost. a was, and c is new.
+    assert_eq!(memory.let_go_unused().len(), 1);
+    assert_eq!(memory.bytes, 2 * 228);
+    assert!(memory.map.contains_key(&key("a")) && memory.map.contains_key(&key("c")));
+    assert!(!memory.map.contains_key(&key("b")));
+    // Nobody asked for anything since: nothing is left, and nothing is counted.
+    assert_eq!(memory.let_go_unused().len(), 2);
+    assert_eq!((memory.bytes, memory.map.len(), memory.order.len()), (0, 0, 0));
+    // What comes after that is kept as before.
+    memory.put(key("d"), thumb());
+    assert!(memory.let_go_unused().is_empty() && memory.get(&key("d")).is_some());
+}
+
+#[test]
 fn answers_share_the_pixels_and_say_where_they_came_from() {
     let thumb = Thumb::found(px(&[1, 2, 3, 255]), ThumbFrom::Made, 2.5);
     let answer = thumb.answer(ThumbFrom::Memory);

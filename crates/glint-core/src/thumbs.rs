@@ -74,7 +74,8 @@ pub enum Error {
 }
 
 /// Thumbnails kept here once made: about 800 tiles' worth at the grid's medium size, some ten screenfuls, and 30 at its
-/// biggest, some three. The UI keeps the latest ones too, and Windows' cache has them all a few milliseconds away.
+/// biggest, some three. The UI keeps the latest ones too, and Windows' cache has them all a few milliseconds away, so
+/// one that nobody asks for any more goes ([`let_go_unused`]).
 const MEMORY_BUDGET: usize = 32 << 20;
 
 /// The sizes Windows' thumbnail cache keeps thumbnails at (`thumbcache_16.db` … `thumbcache_2560.db`).
@@ -247,6 +248,8 @@ struct Memory {
     map: HashMap<Key, (Arc<Thumb>, u64)>,
     order: BTreeMap<u64, Key>,
     tick: u64,
+    /// `tick` as it was when [`Memory::let_go_unused`] last ran.
+    rested: u64,
     bytes: usize,
     budget: usize,
 }
@@ -257,6 +260,7 @@ impl Memory {
             map: HashMap::new(),
             order: BTreeMap::new(),
             tick: 0,
+            rested: 0,
             bytes: 0,
             budget,
         }
@@ -291,6 +295,20 @@ impl Memory {
                 self.bytes -= Self::cost(&gone);
             }
         }
+    }
+
+    /// Takes out what was neither put nor got since the call before this one. Called every so often, it leaves each
+    /// thumbnail here for one to two of those waits after its last use.
+    fn let_go_unused(&mut self) -> Vec<Arc<Thumb>> {
+        let before = std::mem::replace(&mut self.rested, self.tick);
+        let mut gone = Vec::new();
+        while let Some(oldest) = self.order.first_entry().filter(|oldest| *oldest.key() <= before) {
+            if let Some((thumb, _)) = self.map.remove(&oldest.remove()) {
+                self.bytes -= Self::cost(&thumb);
+                gone.push(thumb);
+            }
+        }
+        gone
     }
 }
 
@@ -852,6 +870,15 @@ pub fn cancel_thumbnails(state: &State<'_, Thumbs>, lane: &str, paths: Option<Ve
 pub fn cancel_prefetches(state: &State<'_, Thumbs>, lane: &str) {
     let dropped = state.0.lock().cancel_ahead(lane);
     drop(dropped);
+}
+
+/// Lets go of the thumbnails kept in memory that nobody asked for since the call before this one. The window calls it
+/// every two minutes while it keeps pictures of its own: a folder left for four minutes costs no memory here, and
+/// neither do the pictures the window keeps while it shows them.
+pub fn let_go_unused(state: &State<'_, Thumbs>) {
+    let gone = state.0.lock().memory.let_go_unused();
+    // Freed once the lock is let go of.
+    drop(gone);
 }
 
 /// A thumbnail's pixels: top-down rows of straight-alpha BGRA, as the window draws them.
