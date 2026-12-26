@@ -1,5 +1,6 @@
 //! The pinned files ([#80](https://github.com/shadijhade/glint/issues/80)): a program, a document, an archive, each
-//! with the picture that a list has for it. A click opens one as a double click in a list does.
+//! with the picture that a list has for it. A click opens one as a double click in a list does, and brings a program that is
+//! open to the front, as the taskbar does ([#120](https://github.com/shadijhade/glint/issues/120)).
 //!
 //! A file is read as a list's row is, off the UI thread, for what its picture is asked by. One that isn't there keeps
 //! its row, with the picture of its type, as a pinned folder does.
@@ -234,6 +235,27 @@ impl Sidebar {
     pub(super) fn open_file(&self, file: &Location, cx: &mut Context<Self>) {
         let path = file.to_path_buf();
         self.explorer.update(cx, |e, cx| e.open_at(&path, cx).detach());
+    }
+
+    /// What a click on a pinned file does: a program that has a window comes to the front with it, and anything else opens.
+    /// In a window that answers a program's dialog, a file is what is chosen there.
+    pub(super) fn show_file(&self, file: &Location, cx: &mut Context<Self>) {
+        let path = file.to_path_buf();
+        let may_run = path
+            .extension()
+            .is_some_and(|extension| ["exe", "lnk"].iter().any(|one| extension.eq_ignore_ascii_case(one)));
+        if !may_run || self.explorer.read(cx).choosing().is_some() {
+            self.open_file(file, cx);
+            return;
+        }
+        let showing = (self.sources.show_running)(path);
+        let file = file.clone();
+        cx.spawn(async move |this, cx| {
+            if !showing.await {
+                this.update(cx, |this, cx| this.open_file(&file, cx)).ok();
+            }
+        })
+        .detach();
     }
 
     /// What opens `dragged` in the pinned `file`, if that is a program or a shortcut to one.

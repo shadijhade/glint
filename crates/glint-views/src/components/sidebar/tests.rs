@@ -66,6 +66,9 @@ struct Fakes {
     clouds_asked: Mutex<usize>,
     /// The programs that files were dropped on, with those files.
     opened_in: Mutex<Vec<(PathBuf, Vec<PathBuf>)>>,
+    /// The programs that have a window, and those that were asked to show theirs.
+    running: Mutex<Vec<PathBuf>>,
+    shown: Mutex<Vec<PathBuf>>,
     /// What File Explorer has pinned.
     explorers_pins: Mutex<Result<Vec<PathBuf>, CoreError>>,
 }
@@ -89,6 +92,8 @@ impl Default for Fakes {
             clouds: Mutex::default(),
             clouds_asked: Mutex::default(),
             opened_in: Mutex::default(),
+            running: Mutex::default(),
+            shown: Mutex::default(),
             explorers_pins: Mutex::new(Ok(Vec::new())),
         }
     }
@@ -128,7 +133,7 @@ impl Fakes {
     fn sources(self: &Arc<Self>) -> Sources {
         let (for_folders, for_counts, for_tags) = (self.clone(), self.clone(), self.clone());
         let (for_marks, for_tagged, for_clouds) = (self.clone(), self.clone(), self.clone());
-        let (for_programs, for_pins) = (self.clone(), self.clone());
+        let (for_programs, for_pins, for_running) = (self.clone(), self.clone(), self.clone());
         Sources {
             subfolders: Arc::new(move |path, hidden| {
                 let folders = for_folders.clone();
@@ -179,6 +184,11 @@ impl Fakes {
             open_in: Arc::new(move |program, files| {
                 for_programs.opened_in.lock().unwrap().push((program, files));
                 Box::pin(async { Ok(()) })
+            }),
+            show_running: Arc::new(move |program| {
+                let runs = for_running.running.lock().unwrap().contains(&program);
+                for_running.shown.lock().unwrap().push(program);
+                Box::pin(async move { runs })
             }),
             explorers_pins: Arc::new(move || {
                 let pins = for_pins.clone();

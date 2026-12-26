@@ -46,6 +46,10 @@ pub(super) type CloudsSource =
 /// Opens files in a program, or in the one that a shortcut leads to, as a drop of them on it does.
 pub(super) type OpenInSource =
     Arc<dyn Fn(PathBuf, Vec<PathBuf>) -> Pin<Box<dyn Future<Output = Result<(), CoreError>> + Send>> + Send + Sync>;
+
+/// Brings the open window of a program, or of the one that a shortcut leads to, to the front: false when there is none.
+pub(super) type ShowRunningSource = Arc<dyn Fn(PathBuf) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
+
 /// The folders pinned in File Explorer, in its order.
 pub(super) type ExplorersPinsSource =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<PathBuf>, CoreError>> + Send>> + Send + Sync>;
@@ -70,6 +74,8 @@ pub struct Sources {
     pub clouds: CloudsSource,
     /// Opens the files that are dropped on a pinned program in it.
     pub open_in: OpenInSource,
+    /// Shows the window that a pinned program has already.
+    pub show_running: ShowRunningSource,
     /// What File Explorer has pinned, asked for only when somebody wants it here.
     pub explorers_pins: ExplorersPinsSource,
 }
@@ -115,6 +121,7 @@ impl Sources {
                     opened.map_err(CoreError::failed)
                 })
             }),
+            show_running: Arc::new(|program| Box::pin(glint_core::shell::show_running(program))),
             explorers_pins: Arc::new(|| {
                 Box::pin(async {
                     glint_core::quick_access::pinned_folders()

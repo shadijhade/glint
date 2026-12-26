@@ -17,9 +17,9 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{COLORREF, HANDLE, HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
-    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_DEFAULT, DWMWA_COLOR_NONE,
+    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_CLOAKED, DWMWA_COLOR_DEFAULT, DWMWA_COLOR_NONE,
     DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL,
-    DwmSetWindowAttribute,
+    DwmGetWindowAttribute, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
@@ -33,19 +33,23 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{IsWindowEnabled, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, DestroyWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW,
     GA_PARENT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetClientRect,
-    GetDlgCtrlID, GetDlgItem, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowPlacement,
-    GetWindowRect, GetWindowThreadProcessId, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IsIconic, IsWindow,
-    IsWindowVisible, LWA_ALPHA, LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, RemovePropW,
-    SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
-    SW_SHOWMINIMIZED, SW_SHOWNA, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow, SetLayeredWindowAttributes,
-    SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT,
-    WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW,
-    WS_EX_LAYERED, WS_EX_TOPMOST,
+    GetDlgCtrlID, GetDlgItem, GetForegroundWindow, GetLastActivePopup, GetPropW, GetShellWindow, GetWindow,
+    GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, HWND_NOTOPMOST, HWND_TOP,
+    HWND_TOPMOST, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LWA_ALPHA, LoadCursorW, MONITORINFOF_PRIMARY,
+    OBJID_WINDOW, RegisterClassW, RemovePropW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE,
+    SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNA, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW,
+    SetForegroundWindow, SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos,
+    ShowWindow, WINDOW_EX_STYLE, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL,
+    WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
 pub mod drop;
+mod of_program;
+
+pub use of_program::of_program;
 
 /// The most units of a window's text read, more than any path has.
 pub const LONGEST_TEXT: usize = 0x1_0000;
@@ -466,6 +470,41 @@ impl Hwnd {
     pub fn owner(self) -> Option<Hwnd> {
         // SAFETY: Windows checks the handle, and the relation is a number.
         unsafe { GetWindow(self.get(), GW_OWNER) }.ok().map(Hwnd::from)
+    }
+
+    /// The one of this window and those it owns that was in front last, such as the dialog box it waits for. The window
+    /// itself when it owns none, and for a handle with no window.
+    #[must_use]
+    pub fn last_in_front(self) -> Hwnd {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { GetLastActivePopup(self.get()) }.into()
+    }
+
+    /// Whether the window has a button on the taskbar, by the rules Windows has for it: it is visible, on the virtual
+    /// desktop that is shown, and neither a tool's nor owned by another window, unless it asks for a button. False for the
+    /// desktop itself, which is a window of File Explorer's, and for a handle with no window.
+    #[must_use]
+    pub fn is_on_taskbar(self) -> bool {
+        // SAFETY: no arguments.
+        let desktop = unsafe { GetShellWindow() };
+        if self.get() == desktop || !self.is_visible() || self.is_cloaked() {
+            return false;
+        }
+        let has = |style: isize, flag: WINDOW_EX_STYLE| style & isize::try_from(flag.0).unwrap_or_default() != 0;
+        // SAFETY: Windows checks the handle, and the index is a number. Zero is also what a handle with no window gives.
+        let style = unsafe { GetWindowLongPtrW(self.get(), GWL_EXSTYLE) };
+        has(style, WS_EX_APPWINDOW)
+            || !has(style, WS_EX_TOOLWINDOW) && !has(style, WS_EX_NOACTIVATE) && self.owner().is_none()
+    }
+
+    /// Whether Windows keeps the window from the screen though it has the `WS_VISIBLE` style, as it does with one on
+    /// another virtual desktop and with a Store app that is suspended.
+    fn is_cloaked(self) -> bool {
+        let mut cloaked = 0_u32;
+        // SAFETY: Windows checks the handle, and the value is a DWORD, passed with its size, that the call writes.
+        let read =
+            unsafe { DwmGetWindowAttribute(self.get(), DWMWA_CLOAKED, (&raw mut cloaked).cast(), size_u32::<u32>()) };
+        read.is_ok() && cloaked != 0
     }
 
     /// The number the control has in the dialog box it is in. Zero for one without, and for a handle with no window.
@@ -1182,7 +1221,7 @@ mod tests {
     use windows::Win32::Foundation::POINT;
     use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, GWL_ID, GetDesktopWindow, WINDOW_EX_STYLE, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+        CreateWindowExW, DestroyWindow, GWL_ID, GetDesktopWindow, WS_CHILD, WS_POPUP,
     };
     use windows::core::w;
 

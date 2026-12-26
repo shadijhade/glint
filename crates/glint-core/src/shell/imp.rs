@@ -8,6 +8,7 @@ pub(super) mod drag;
 mod drives;
 mod open;
 pub(super) mod pictures;
+mod running;
 
 use super::Error;
 pub(super) use clipboard::{
@@ -24,6 +25,7 @@ use glint_win::shell::{ContextMenu, ShellItems};
 use glint_win::window::Hwnd;
 pub(super) use open::{open_item, open_terminal, open_with, run_as_admin, show_properties, windows_share};
 pub(super) use pictures::{Copied, rotate_image, set_desktop_wallpaper};
+pub(super) use running::show_running;
 use std::ffi::CStr;
 use std::path::PathBuf;
 

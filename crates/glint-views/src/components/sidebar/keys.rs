@@ -25,8 +25,8 @@ impl Sidebar {
     /// of the line opens a folder (or goes into it) and the key toward the start closes it (or goes up to its parent).
     /// In the mirrored (Arabic) interface those two swap, as in any mirrored tree. The arrows also reach saved
     /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, and go to a
-    /// folder of the tree, which a click only opens in the tree. Ctrl+Enter opens a place in a new tab, and Delete takes a
-    /// saved search out. With Alt+Shift, Up and Down put a section or a pinned place elsewhere. Escape ends editing the
+    /// folder of the tree, which a click only opens in the tree. Ctrl+Enter opens a place in a new tab, Shift+Enter
+    /// starts a pinned program once more, and Delete takes a saved search out. With Alt+Shift, Up and Down put a section or a pinned place elsewhere. Escape ends editing the
     /// sidebar. Backspace, Paste, Undo and Redo act on the folder shown. What is done to the row the keyboard is on is not
     /// done from a button beside the rows, which has Enter and Space for itself: Up, Down, Home and End lead from it back to
     /// the rows.
@@ -82,7 +82,11 @@ impl Sidebar {
             }
             "enter" | "space" if on_rows => match self.cursor {
                 Some(ix) => {
-                    self.activate(ix, cx);
+                    if m.shift && matches!(self.rows.get(ix), Some(Row::Place(place)) if place.is_file()) {
+                        self.click_with_shift(ix, window, cx);
+                    } else {
+                        self.activate(ix, cx);
+                    }
                     true
                 }
                 None => false,

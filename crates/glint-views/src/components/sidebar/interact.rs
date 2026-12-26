@@ -71,7 +71,7 @@ impl Sidebar {
             return;
         };
         match row {
-            Row::Place(file) if file.is_file() => self.open_file(&file.location, cx),
+            Row::Place(file) if file.is_file() => self.show_file(&file.location, cx),
             Row::Place(_) | Row::Folder(_) | Row::Heading { link: Some(_), .. } => {
                 if let Some(target) = row.target().cloned() {
                     self.explorer
@@ -116,6 +116,21 @@ impl Sidebar {
         window.focus(&self.focus, cx);
         self.press(ix, window, cx);
         cx.notify();
+    }
+
+    /// A click or Enter with Shift held: a pinned program starts once more, though it has a window, as from the taskbar.
+    /// Any other row does what it does without Shift.
+    pub(super) fn click_with_shift(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        match self.rows.get(ix) {
+            Some(Row::Place(file)) if file.is_file() => {
+                let file = file.location.clone();
+                self.cursor = Some(ix);
+                window.focus(&self.focus, cx);
+                self.open_file(&file, cx);
+                cx.notify();
+            }
+            _ => self.click(ix, window, cx),
+        }
     }
 
     /// A press opens `folder` in the tree, or closes it.

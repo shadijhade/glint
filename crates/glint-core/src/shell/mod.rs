@@ -124,6 +124,13 @@ pub async fn open_item(window: Window, path: PathBuf) -> Result<Option<PathBuf>,
     spawn_blocking(move || imp::open_item(owner, path)).await?
 }
 
+/// Brings the open window of the program at `file`, or of the one it is a shortcut to, to the front, as a click on the
+/// program's button on the taskbar does. False when there is none, or it can't come: the program is to be started then.
+pub async fn show_running(file: PathBuf) -> bool {
+    let shown = spawn_blocking(move || in_sta(move || imp::show_running(&file))).await;
+    matches!(shown, Ok(Ok(true)))
+}
+
 /// Windows' "Open with" app picker.
 ///
 /// # Errors

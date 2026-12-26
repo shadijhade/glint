@@ -88,6 +88,15 @@ impl Shortcut {
         Some(self.path(SLGP_RAWPATH.0.cast_unsigned())?.0)
     }
 
+    /// What the shortcut starts its program with: empty for nothing, and `None` when Windows can't say.
+    #[must_use]
+    pub fn arguments(&self) -> Option<OsString> {
+        let mut arguments = vec![0u16; LONGEST_PATH];
+        // SAFETY: a method of a live object, given a local buffer as a slice, which carries its length.
+        unsafe { self.0.GetArguments(&mut arguments) }.ok()?;
+        until_nul(&arguments)
+    }
+
     /// Whether what the shortcut points to was a folder when it was made: that is noted in it, so nothing is looked for
     /// on a drive or on another computer.
     #[must_use]
@@ -120,6 +129,17 @@ impl Shortcut {
         // SAFETY: as in `path`, with a local that the call writes the index to.
         unsafe { self.0.GetIconLocation(&mut path, &raw mut index) }.ok()?;
         Some((until_nul(&path)?, index))
+    }
+
+    /// Has it start its program with `arguments`, for the tests of what reads it.
+    ///
+    /// # Errors
+    ///
+    /// When the object refuses them.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn set_arguments(&self, arguments: &str) -> Result<(), CallError> {
+        // SAFETY: as in `load`.
+        unsafe { self.0.SetArguments(&HSTRING::from(arguments)) }.named("IShellLinkW::SetArguments")
     }
 
     /// Has it name icon `index` of the file at `path`, for the tests of what reads it.

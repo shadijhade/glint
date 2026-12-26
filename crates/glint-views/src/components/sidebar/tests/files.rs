@@ -241,6 +241,54 @@ fn a_click_on_a_pinned_file_opens_it_once_as_a_list_would(cx: &mut TestAppContex
     );
 }
 
+/// [#120](https://github.com/shadijhade/glint/issues/120)
+#[gpui_kit::test]
+fn a_pinned_program_that_is_open_comes_to_the_front_and_starts_again_with_shift(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    // Nothing opens in the test, which is said each time it is tried.
+    let tried = Rc::new(Cell::new(0));
+    let count = tried.clone();
+    let explorer = w.explorer.clone();
+    let _said = w.cx.update(|_, cx| {
+        cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
+            if matches!(event, ExplorerEvent::Notice(_)) {
+                count.set(count.get() + 1);
+            }
+        })
+    });
+    w.pin_files(&[PAINT, PLAN]);
+    w.fakes.running.lock().unwrap().push(PathBuf::from(PAINT));
+    let shown = |w: &World| w.fakes.shown.lock().unwrap().len();
+    w.click("paint.exe");
+    w.cx.run_until_parked();
+    assert_eq!((shown(&w), tried.get()), (1, 0));
+    w.cursor_on(&World::key(PAINT));
+    w.press("enter");
+    w.cx.run_until_parked();
+    assert_eq!((shown(&w), tried.get()), (2, 0));
+
+    let paint = w.row_of(&World::key(PAINT));
+    w.cx.update(|window, cx| {
+        let with_shift = ClickOptions::new().with_modifiers(Modifiers::shift());
+        window.click_with_options(("place", paint), with_shift, cx);
+    });
+    w.cx.run_until_parked();
+    assert_eq!((shown(&w), tried.get()), (2, 1), "another one starts");
+    w.press("shift-enter");
+    w.cx.run_until_parked();
+    assert_eq!((shown(&w), tried.get()), (2, 2));
+
+    // A document has no window to look for, and a program without one starts.
+    w.click("plan.docx");
+    w.cx.run_until_parked();
+    assert_eq!((shown(&w), tried.get()), (2, 3));
+    w.fakes.running.lock().unwrap().clear();
+    w.click("paint.exe");
+    w.cx.run_until_parked();
+    assert_eq!((shown(&w), tried.get()), (3, 4));
+}
+
 #[gpui_kit::test]
 fn a_pinned_files_menu_shows_it_in_its_folder_and_unpins_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

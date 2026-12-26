@@ -714,7 +714,12 @@ impl Sidebar {
             .when(shifted, move |d| d.bg(lit).border_color(lit_ring))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 // Someone who presses a file twice, as in a list, opens it once.
-                if !is_file || window.clicks_on(("place", ix), event.click_count()) == 1 {
+                if is_file && window.clicks_on(("place", ix), event.click_count()) != 1 {
+                    return;
+                }
+                if event.modifiers().shift {
+                    this.click_with_shift(ix, window, cx);
+                } else {
                     this.click(ix, window, cx);
                 }
             }))
