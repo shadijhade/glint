@@ -28,12 +28,8 @@
                 "caption": "Any file on any drive, in milliseconds"
             },
             {
-                "file": "screenshots/store/panes.png",
-                "caption": "Several folders in one tab"
-            },
-            {
-                "file": "screenshots/store/smart-menu.png",
-                "caption": "A right-click menu that knows the file"
+                "file": "screenshots/store/themes.png",
+                "caption": "Themes that change the whole window"
             },
             {
                 "file": "screenshots/store/folder-sizes.png",
@@ -48,20 +44,24 @@
                 "caption": "Quick Look: any file, full size, on Space"
             },
             {
-                "file": "screenshots/store/grid-view.png",
-                "caption": "Thumbnails that never hold up the folder"
+                "file": "screenshots/store/panes.png",
+                "caption": "Several folders in one tab"
             },
             {
                 "file": "screenshots/store/text-search.png",
                 "caption": "One search: names, and what's inside the files"
             },
             {
-                "file": "screenshots/store/dialogs.png",
-                "caption": "Glint in other programs' Open and Save dialogs"
+                "file": "screenshots/store/plugins.png",
+                "caption": "Plugins for Git, photos, videos, PDFs, mail and more"
             },
             {
-                "file": "screenshots/store/wallpaper.png",
-                "caption": "A wallpaper behind the window"
+                "file": "screenshots/store/smart-menu.png",
+                "caption": "A right-click menu that knows the file"
+            },
+            {
+                "file": "screenshots/store/dialogs.png",
+                "caption": "Glint in other programs' Open and Save dialogs"
             }
         ]
     }
