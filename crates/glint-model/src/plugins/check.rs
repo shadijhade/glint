@@ -20,6 +20,8 @@ pub enum Step {
     Files,
     /// Its `plugin.json`.
     Manifest,
+    /// Its card in the marketplace: a description that fits there, and a picture.
+    Card,
     /// What it says is new.
     News,
     /// The code: what it imports, and the names in it.
@@ -34,9 +36,10 @@ pub enum Step {
 
 impl Step {
     /// All of them, in the order that they are made in.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Files,
         Self::Manifest,
+        Self::Card,
         Self::News,
         Self::Code,
         Self::Types,
@@ -50,6 +53,7 @@ impl Step {
         match self {
             Self::Files => "files",
             Self::Manifest => "manifest",
+            Self::Card => "card",
             Self::News => "news",
             Self::Code => "code",
             Self::Types => "types",
@@ -64,6 +68,7 @@ impl Step {
         match self {
             Self::Files => english!("Files"),
             Self::Manifest => super::MANIFEST,
+            Self::Card => english!("Description and picture"),
             Self::News => english!("What's new"),
             Self::Code => english!("Code"),
             Self::Types => english!("Types"),

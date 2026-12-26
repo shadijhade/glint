@@ -1,4 +1,5 @@
-// The small plugins that Glint begins a new one with: each comes through the check whole, and does what it says.
+// The small plugins that Glint begins a new one with: each comes through the check whole once it has a picture, and does
+// what it says.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -10,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { check } from "../check/check.js";
 import { environment } from "../check/deno.js";
 import { startGlint } from "../test.js";
-import { DENO, pluginOf, put, scratch, testInDeno } from "./made.js";
+import { DENO, PICTURE, pluginOf, put, scratch, testInDeno } from "./made.js";
 
 // In Glint, Deno knows the module by its name.
 const GLINT = new URL("../glint.js", import.meta.url).href;
@@ -43,8 +44,9 @@ test("there is one for each kind, and what all of them have", async () => {
 });
 
 for (const kind of KINDS) {
-    testInDeno(`a plugin that begins as "${kind}" is one that the marketplace takes`, async (t) => {
-        const folder = await put(join(await scratch(t), "my-plugin"), await filesOf(kind));
+    testInDeno(`a plugin that begins as "${kind}" is one that the marketplace takes with a picture`, async (t) => {
+        const files = { ...(await filesOf(kind)), "pictures/1.png": PICTURE };
+        const folder = await put(join(await scratch(t), "my-plugin"), files);
         const { steps, isFine } = await check(folder, { isHome: true, deno: DENO });
         assert.deepEqual(
             steps.flatMap(({ name, faults }) => faults.map((fault) => ({ name, ...fault }))),

@@ -35,7 +35,7 @@ testInDeno("a whole plugin comes through", async (t) => {
     assert.deepEqual(wrong(result), {});
     assert.ok(result.isFine);
     assert.deepEqual([result.id, result.manifest.name], ["line-count", "Line Count"]);
-    const steps = ["files", "manifest", "news", "code", "packages", "types", "start", "tests"];
+    const steps = ["files", "manifest", "card", "news", "code", "packages", "types", "start", "tests"];
     assert.deepEqual([result.steps.map(({ name }) => name), heard], [steps, steps]);
     assert.equal(result.steps.at(-1).passed, 1);
 });
@@ -227,6 +227,15 @@ testInDeno("what is missing is said, and what needs it is left out", async (t) =
     );
     const without = wrong(await found(t, { main: "gone.ts" }, {}));
     assert.deepEqual(without, { manifest: ["plugin.json: `main` names gone.ts, which isn't there"] });
+    const only = ["manifest", "card"];
+    const twice = await found(t, { license: null, description: "Counts" }, { "pictures/1.png": null }, { only });
+    assert.deepEqual(
+        twice.steps.map(({ name, faults }) => [name, faults.length]),
+        [
+            ["manifest", 1],
+            ["card", 2],
+        ],
+    );
 });
 
 testInDeno("Glint gets a line for each step", async (t) => {

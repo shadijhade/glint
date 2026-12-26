@@ -2,7 +2,7 @@
   "$schema": "./.glint/plugin.schema.json",
   "name": "My Plugin",
   "version": "1.0.0",
-  "description": "Marks the files that were changed today",
+  "description": "Marks the files and folders that were changed today, and says how many those are",
   "author": "",
   "license": "MIT",
   "glint": "1.0",

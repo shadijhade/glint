@@ -36,7 +36,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 200,
-      "description": "What the plugin is for, in a line. README.md has the rest."
+      "description": "What the plugin is for, in a line with 60 to 140 characters. README.md has the rest."
     },
     "author": {
       "type": "string",

@@ -316,8 +316,8 @@ fn a_plugin_without_a_fault_goes_into_the_form(cx: &mut TestAppContext) {
     );
     assert_eq!(by_id(&mut w.visual, "submit-step-types").description(), Some("Not yet"));
     // One without tests has none to run.
-    for step in &Step::ALL[..6] {
-        w.maker.finds(*step, Vec::new(), &mut w.visual);
+    for step in Step::ALL.into_iter().filter(|step| *step != Step::Tests) {
+        w.maker.finds(step, Vec::new(), &mut w.visual);
     }
     w.maker.ends(Ok(()), &mut w.visual);
     assert_eq!(

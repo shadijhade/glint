@@ -2,7 +2,7 @@
   "$schema": "./.glint/plugin.schema.json",
   "name": "My Plugin",
   "version": "1.0.0",
-  "description": "Counts the lines and words of text files",
+  "description": "Counts the lines and words of text files, and saves the numbers next to them",
   "author": "",
   "license": "MIT",
   "glint": "1.0",

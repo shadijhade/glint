@@ -3541,6 +3541,10 @@ msgstr "Masaüstü"
 msgid "Files"
 msgstr "Dosyalar"
 
+#: crates/glint-model/src/plugins/check.rs
+msgid "Description and picture"
+msgstr "Açıklama ve resim"
+
 #: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
 #: crates/glint-ui/src/updater/view.rs
 msgid "What's new"

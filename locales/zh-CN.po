@@ -3390,6 +3390,10 @@ msgstr "桌面"
 msgid "Files"
 msgstr "文件"
 
+#: crates/glint-model/src/plugins/check.rs
+msgid "Description and picture"
+msgstr "描述和图片"
+
 #: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
 #: crates/glint-ui/src/updater/view.rs
 msgid "What's new"
