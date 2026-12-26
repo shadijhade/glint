@@ -410,7 +410,7 @@ fn an_old_dialog_is_read_and_given_a_file() {
         assert_eq!((asked.window, asked.wants), (window, Wants::Open { several: false }));
         assert_eq!(
             (asked.title.as_str(), asked.name.as_str(), asked.folder.as_deref()),
-            ("A test of Glint", "", None)
+            ("A test of Glint", "", Some(at.0.as_path()))
         );
         assert_ne!(asked.button, Label::default());
         assert!(!asked.button.text.contains('&'), "{:?}", asked.button);
@@ -418,7 +418,11 @@ fn an_old_dialog_is_read_and_given_a_file() {
         assert_eq!((kinds, asked.kind), (vec!["Text", "Pictures", "All"], Some(0)));
         assert_eq!(asked.program, std::env::current_exe().ok());
         assert_eq!(asked.controls, []);
-        assert_eq!(asked.dialog.stands(), Some(Stands::default()));
+        let stands = Stands {
+            name: String::new(),
+            folder: Some(at.0.clone()),
+        };
+        assert_eq!(asked.dialog.stands(), Some(stands));
         // It asks for no folder.
         assert_eq!(
             asked.dialog.give(&Answer::Folder(at.0.clone())).unwrap(),
@@ -489,7 +493,10 @@ fn an_old_dialog_asks_through_glint_before_a_file_is_replaced() {
         let over = save_at(at.0.join("one"), Some(taken.clone()));
         assert_eq!(asked.dialog.give(&over).unwrap(), Outcome::Replaces);
         assert_eq!(asked.dialog.replace(false).unwrap(), Outcome::Stays);
-        assert_eq!(asked.dialog.stands().map(|stands| stands.folder), Some(None));
+        assert_eq!(
+            asked.dialog.stands().map(|stands| stands.folder),
+            Some(Some(at.0.clone()))
+        );
         assert_eq!(asked.dialog.give(&over).unwrap(), Outcome::Replaces);
         assert_eq!(asked.dialog.replace(true).unwrap(), Outcome::Closed);
     });

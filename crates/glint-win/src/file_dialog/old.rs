@@ -4,13 +4,14 @@
 //! answered through its own box, as by hand.
 //!
 //! It takes the whole path of a file typed into its box, from whatever folder it shows, and several of them each in
-//! quotes. Of the folder it shows it says only what that one is called ([`OldDialog::place`]), so where it is can't be
-//! read from it.
+//! quotes. Of the folder it shows it says what that one and the ones it is in are called, in its list of places, and
+//! where it is is told by those names ([`OldDialog::folder`]).
 //!
 //! What its program put in it are plain controls in a part of their own, read as they are ([`OldDialog::controls`]).
 //! The dialog that is older still, with its files and its folders in two lists side by side, is none of these and stays
 //! Windows'.
 
+use super::places::led_to;
 use super::{
     Asks, Choice, Control, ControlKind, Group, MOST_PARTS, OPEN_KINDS, OPEN_NAME, Question, choose, chosen, control,
     is_on, lines, press_button, question_of, style_of, text_of, type_over,
@@ -20,6 +21,7 @@ use crate::shell::indirect_string;
 use crate::window::Hwnd;
 use std::ffi::{OsStr, OsString};
 use std::ops::ControlFlow;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDOK};
 
@@ -202,6 +204,18 @@ impl OldDialog {
     #[must_use]
     pub fn place(&self) -> OsString {
         self.window.dialog_item(PLACES).map(text_of).unwrap_or_default()
+    }
+
+    /// Where the folder it shows is, told by what its list of places calls that one and the ones it is in. `None` for
+    /// a place that is no folder on a disk, such as This PC, and when its program doesn't answer. COM should be
+    /// initialized on the calling thread.
+    #[must_use]
+    pub fn folder(&self) -> Option<PathBuf> {
+        let places = self.window.dialog_item(PLACES)?;
+        let shown = chosen(places).ok()??;
+        // What comes after the folder in the list is in it, or beside it.
+        let down_to = lines(places).ok()?;
+        led_to(down_to.get(..=shown)?)
     }
 
     /// The controls that the program put in the dialog, in the dialog's order, and after them the ones Windows has

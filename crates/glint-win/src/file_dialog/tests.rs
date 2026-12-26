@@ -483,6 +483,30 @@ fn an_old_dialog_takes_whole_paths_from_any_folder() {
 }
 
 #[test]
+fn an_old_dialog_says_where_the_folder_it_shows_is() {
+    crate::com::mta();
+    let at = Folder::new("old-where");
+    let elsewhere = Folder::new("old-where-elsewhere");
+    let inner = at.0.join("in it");
+    old().answered(&inner, |dialog| {
+        assert_eq!(dialog.folder(), Some(inner.clone()));
+        // Taken to another folder, it says that one.
+        dialog.set_name(elsewhere.0.as_os_str()).unwrap();
+        dialog.accept().unwrap();
+        wait("the folder", || {
+            (dialog.folder().as_ref() == Some(&elsewhere.0)).then_some(())
+        });
+        dialog.cancel().unwrap();
+    });
+    // In a folder that Windows calls other than its name is.
+    let called = at.in_one_called("Shown Otherwise");
+    old().answered(&called, |dialog| {
+        assert_eq!(dialog.folder(), Some(called.clone()));
+        dialog.cancel().unwrap();
+    });
+}
+
+#[test]
 fn an_old_dialog_asks_before_it_replaces_a_file() {
     let at = Folder::new("old-save");
     let save = |extension| Old {

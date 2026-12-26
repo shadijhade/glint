@@ -58,6 +58,20 @@ impl ShellItem {
         display_name(&self.0, SIGDN_NORMALDISPLAY)
     }
 
+    /// The item that this one is in. `None` for the desktop, which is in none.
+    pub(crate) fn parent(&self) -> Option<Self> {
+        // SAFETY: a method of a live item, which gives another.
+        unsafe { self.0.GetParent() }.ok().map(Self)
+    }
+
+    /// What the first `most` items in this one are called, as the shell lists them, each with its path in the file
+    /// system if it has one. None when the shell can't list it.
+    pub(crate) fn listed(&self, most: usize) -> Vec<(OsString, Option<PathBuf>)> {
+        let items = first_items_in(&self.0, most).unwrap_or_default();
+        let called = |item: &IShellItem| Some((display_name(item, SIGDN_NORMALDISPLAY)?, path_of(item)));
+        items.iter().filter_map(called).collect()
+    }
+
     /// A picture of the item, at most `size` pixels on each side.
     ///
     /// # Errors
@@ -121,6 +135,15 @@ pub(crate) fn path_of(item: &IShellItem) -> Option<PathBuf> {
 ///
 /// When the shell can't list the folder.
 pub(crate) fn items_in(folder: &IShellItem) -> Result<Vec<IShellItem>, CallError> {
+    first_items_in(folder, usize::MAX)
+}
+
+/// The first `most` items in `folder`, or a few more, as the shell lists them.
+///
+/// # Errors
+///
+/// When the shell can't list the folder.
+fn first_items_in(folder: &IShellItem, most: usize) -> Result<Vec<IShellItem>, CallError> {
     // SAFETY: a method of the item, with no bind context and the handler's ID by reference.
     let listing: IEnumShellItems =
         unsafe { folder.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems) }.named("IShellItem::BindToHandler")?;
@@ -130,7 +153,7 @@ pub(crate) fn items_in(folder: &IShellItem) -> Result<Vec<IShellItem>, CallError
         let mut fetched = 0u32;
         // SAFETY: `batch` goes as a slice, so `Next` fills no more than it holds, and `fetched` is a local it writes.
         unsafe { listing.Next(&mut batch, Some(&raw mut fetched)) }.named("IEnumShellItems::Next")?;
-        if fetched == 0 {
+        if fetched == 0 || items.len() >= most {
             return Ok(items);
         }
         items.extend(batch.into_iter().take(fetched as usize).flatten());

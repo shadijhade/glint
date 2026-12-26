@@ -771,6 +771,7 @@ fn window_of(part: &IUIAutomationElement) -> Option<Hwnd> {
 }
 
 mod old;
+mod places;
 mod tree;
 
 pub use old::OldDialog;

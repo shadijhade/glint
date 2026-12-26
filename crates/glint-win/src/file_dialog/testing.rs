@@ -72,6 +72,25 @@ impl Folder {
         });
         Self(found.unwrap_or(path))
     }
+
+    /// Makes a folder in it that Windows calls `called` and not by its name, and gives a folder in that one.
+    ///
+    /// # Panics
+    ///
+    /// When it can't be made.
+    #[must_use]
+    pub fn in_one_called(&self, called: &str) -> PathBuf {
+        let plain = self.0.join("plain");
+        let inner = plain.join("inner");
+        std::fs::create_dir_all(&inner).expect("a folder of the test's");
+        // What a folder is called is in a file in it, which Windows reads for a folder that is marked read-only.
+        let says = format!("[.ShellClassInfo]\r\nLocalizedResourceName={called}\r\n");
+        std::fs::write(plain.join("desktop.ini"), says).expect("a file of the test's");
+        let mut marks = std::fs::metadata(&plain).expect("the folder").permissions();
+        marks.set_readonly(true);
+        std::fs::set_permissions(&plain, marks).expect("the folder's marks");
+        inner
+    }
 }
 
 impl Drop for Folder {

@@ -1,5 +1,5 @@
 //! Windows' Open and Save As dialogs with the look from before Vista, as the window that stands in for one uses it. Such
-//! a dialog doesn't say where the folder it shows is, so it is given whole paths, which it takes in any folder.
+//! a dialog is given whole paths, which it takes in any folder.
 
 use super::answer::{
     Boxed, Dialog, Outcome, Stands, Use, enter, heard_out, now, outcome, renamed, replaces, typed, used,
@@ -89,9 +89,11 @@ impl Dialog for OldDialog {
     }
 
     fn stands(&self) -> Option<Stands> {
+        // Windows says what the folders it shows are called through COM.
+        glint_win::com::mta();
         self.window().is_window().then(|| Stands {
             name: into_text(self.name().unwrap_or_default()),
-            folder: None,
+            folder: self.folder(),
         })
     }
 
@@ -146,8 +148,8 @@ fn open(dialog: &OldDialog, files: &[PathBuf]) -> Result<Outcome, CallError> {
     enter(dialog, &written(files), false)
 }
 
-/// Takes the dialog to `folder`, typed into its box. Whether it shows it then: its box is empty again, and its list of
-/// places says what the folder is called.
+/// Takes the dialog to `folder`, typed into its box, unless it is there. Whether it shows it then: its box is empty
+/// again, and its list of places says what the folder is called.
 ///
 /// # Errors
 ///
@@ -155,6 +157,9 @@ fn open(dialog: &OldDialog, files: &[PathBuf]) -> Result<Outcome, CallError> {
 pub(super) fn goes_to(dialog: &OldDialog, folder: &Path) -> Result<bool, CallError> {
     // Windows says what a folder is called through COM.
     glint_win::com::mta();
+    if dialog.folder().as_deref() == Some(folder) {
+        return Ok(true);
+    }
     let Some(called) = ShellItem::from_path(folder).ok().and_then(|folder| folder.name()) else {
         return Ok(false);
     };

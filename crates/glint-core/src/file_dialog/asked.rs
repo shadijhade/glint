@@ -105,7 +105,7 @@ impl Asked {
         }
     }
 
-    /// What an Open or Save As `dialog` of the older look asks for. Where the folder it shows is, it doesn't say.
+    /// What an Open or Save As `dialog` of the older look asks for.
     fn of_old(dialog: OldDialog) -> Self {
         let window = dialog.window();
         let since = Instant::now();
@@ -127,7 +127,7 @@ impl Asked {
             name: into_text(name),
             kinds: kinds.into_iter().map(|kind| FileKind::read(&into_text(kind))).collect(),
             kind,
-            folder: None,
+            folder: dialog.folder(),
             program_title: program.as_deref().map(title_of).unwrap_or_default(),
             program,
             controls: dialog.controls(),
