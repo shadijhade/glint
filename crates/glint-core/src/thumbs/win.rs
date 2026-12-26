@@ -8,9 +8,9 @@ use glint_model::paths::into_text;
 use glint_win::CallError;
 use glint_win::pdf::PageRenderer;
 use glint_win::shell::{PictureKind, ShellItem, ThumbnailCache, associations};
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Instant;
 use windows::Win32::Foundation::{E_FAIL, STG_E_FILENOTFOUND};
@@ -178,8 +178,35 @@ pub(crate) fn from_shell(path: &Path, size: u32, cached_only: bool) -> Result<Pi
     };
     // Thumbnails are asked for at 1024 pixels at most.
     let edge = u16::try_from(size).unwrap_or(u16::MAX);
-    let bitmap = ShellItem::from_path(path)?.picture(edge, kind)?;
+    let bitmap = item_at(path)?.picture(edge, kind)?;
     finish(bitmap.pixels(MAX_SIDE), false)
+}
+
+/// The shell item of the file at `path`, made from its folder's item, which each thread keeps: a view asks for the
+/// thumbnails of one folder's files, and Windows makes an item from its folder's in a tenth of a millisecond, where
+/// walking a whole path down from the desktop takes two or three for a file ten folders deep.
+///
+/// # Errors
+///
+/// When Windows can't make an item of the path, as when nothing is there.
+pub(super) fn item_at(path: &Path) -> Result<ShellItem, CallError> {
+    thread_local! {
+        /// The folder this thread last made an item in and the folder's own item (COM objects stay on the thread
+        /// that made them), `None` where Windows makes none of the folder.
+        static FOLDER: RefCell<Option<(PathBuf, Option<ShellItem>)>> = const { RefCell::new(None) };
+    }
+    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+        return ShellItem::from_path(path);
+    };
+    let item = FOLDER.with_borrow_mut(|kept| {
+        if kept.as_ref().is_none_or(|(at, _)| at != folder) {
+            *kept = Some((folder.to_owned(), ShellItem::from_path(folder).ok()));
+        }
+        let (_, folder) = kept.as_ref()?;
+        folder.as_ref()?.child(name).ok()
+    });
+    // By its whole path where its folder's item gives none, for what Windows says of the path itself.
+    item.map_or_else(|| ShellItem::from_path(path), Ok)
 }
 
 /// The icon that Windows has of `item`, `size` pixels on each side.
@@ -207,7 +234,7 @@ pub(crate) fn made_here(path: &Path, size: u32) -> Result<Pixels, Failed> {
     let Some(cache) = CACHE.with(|c| c.get_or_init(|| ThumbnailCache::new().ok()).clone()) else {
         return from_shell(path, size, false);
     };
-    let item = ShellItem::from_path(path)?;
+    let item = item_at(path)?;
     let thumbnail = cache.thumbnail(&item, size)?.ok_or(Failed::NoPixels)?;
     let opaque = thumbnail.opaque();
     finish(thumbnail.pixels(MAX_SIDE), opaque)

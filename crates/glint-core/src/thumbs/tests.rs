@@ -558,6 +558,61 @@ fn reads_windows_thumbnails() {
     ));
 }
 
+/// A file's item is made from its folder's item, which the thread keeps while the files it is asked about are in that
+/// folder: the item is the file's all the same, in the folder it was last asked about and in another one.
+#[test]
+fn a_files_item_made_from_its_folders_is_the_files() {
+    win::init_thread(false);
+    // By its long path, as Windows gives paths back.
+    let temp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    let temp = Path::new(temp.to_str().unwrap().trim_start_matches(r"\\?\")).to_owned();
+    let dir = temp.join(format!("glint-thumbs-items-{}", std::process::id()));
+    let (here, there) = (dir.join("here"), dir.join("there"));
+    std::fs::create_dir_all(&here).unwrap();
+    std::fs::create_dir_all(&there).unwrap();
+    let files = [
+        here.join("one.jpg"),
+        here.join("two.jpg"),
+        there.join("one.jpg"),
+        here.join("one.jpg"),
+    ];
+    for file in &files {
+        std::fs::write(file, "").unwrap();
+    }
+    let found: Vec<_> = files
+        .iter()
+        .map(|file| win::item_at(file).ok().and_then(|item| item.file_system_path()))
+        .collect();
+    let missing = win::item_at(&here.join("none.jpg")).is_err();
+    let in_no_folder = win::item_at(&dir.join("nowhere").join("one.jpg")).is_err();
+    // A folder that goes while its item is kept: what is asked about next is found where it is.
+    std::fs::remove_dir_all(&here).unwrap();
+    let gone = win::item_at(&here.join("one.jpg")).is_err();
+    let elsewhere = win::item_at(&there.join("one.jpg"))
+        .ok()
+        .and_then(|item| item.file_system_path());
+    // A drive has no folder to be made from.
+    let drive = win::item_at(Path::new(r"C:\"))
+        .ok()
+        .and_then(|item| item.file_system_path());
+    let _ = std::fs::remove_dir_all(&dir);
+    for (file, found) in files.iter().zip(found) {
+        let found = found.unwrap();
+        assert!(
+            found.as_os_str().eq_ignore_ascii_case(file.as_os_str()),
+            "{found:?} for {file:?}"
+        );
+    }
+    assert!(missing && in_no_folder && gone);
+    assert!(
+        elsewhere
+            .unwrap()
+            .as_os_str()
+            .eq_ignore_ascii_case(there.join("one.jpg").as_os_str())
+    );
+    assert_eq!(drive.as_deref(), Some(Path::new(r"C:\")));
+}
+
 /// A program that is gone can leave its thumbnail handler behind, which then shows nothing of any file.
 #[test]
 fn what_windows_handler_fails_to_show_glint_shows_itself() {

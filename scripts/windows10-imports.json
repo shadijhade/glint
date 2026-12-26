@@ -598,6 +598,7 @@
             "SHChangeNotify",
             "SHCreateItemFromIDList",
             "SHCreateItemFromParsingName",
+            "SHCreateItemFromRelativeName",
             "SHCreateShellItemArrayFromIDLists",
             "SHDefExtractIconW",
             "SHDoDragDrop",
