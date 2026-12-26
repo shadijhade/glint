@@ -125,15 +125,24 @@ fn an_archive_that_is_open_has_its_own_picture_on_the_card_and_the_folders_in_it
     }
 }
 
+/// Bug: a file's preview started 70 ms after every click, the wait that keeps a run of selections from loading each
+/// file it passes.
 #[gpui_kit::test]
-fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
+fn one_file_is_shown_at_once_after_a_rest_and_one_of_a_run_once_it_has_rested(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
-    let path = env.path("notes.txt");
-    env.explorer
-        .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
-    env.visual.run_until_parked();
-    assert_eq!(env.shown(), Shown::Nothing, "arrowing past a file doesn't load it");
+    let select = |env: &mut Env, name: &str| {
+        let path = env.path(name);
+        env.explorer
+            .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
+        env.visual.run_until_parked();
+    };
+    let shows = |env: &mut Env, name: &str| matches!(env.shown(), Shown::One(ref entry) if entry.name == name);
+    select(&mut env, "readme.md");
+    assert!(shows(&mut env, "readme.md"), "a click after a rest waits for nothing");
+    select(&mut env, "data.json");
+    select(&mut env, "notes.txt");
+    assert!(shows(&mut env, "readme.md"), "arrowing past a file doesn't load it");
     env.settle();
     assert!(matches!(env.shown(), Shown::One(ref entry) if entry.name == "notes.txt"));
     assert_eq!(env.body(), Some(Body::Text));
@@ -151,7 +160,7 @@ fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     probe.read_with(&env.visual, |probe, _| {
         assert!(matches!(probe.state(), Probed::Text(_)));
     });
-    assert_eq!(env.fake.count("text "), 1, "the file is read once");
+    assert_eq!(env.fake.count("text "), 2, "the two files shown are read once each");
 }
 
 /// A pane made over a selected file shows it from its first frame: the selection rested before there was a pane,

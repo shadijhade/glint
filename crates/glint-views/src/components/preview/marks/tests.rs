@@ -1091,20 +1091,24 @@ fn a_selection_that_grows_reads_only_the_marks_it_lacks_once_it_rests(cx: &mut T
     let mut env = block(cx, &[A], &items);
     let calls = |env: &Env| env.rec.reads.lock().map(|reads| reads.clone()).unwrap_or_default();
     assert_eq!(calls(&env), [[A]]);
-    env.give(&[A, B]);
-    env.visual.run_until_parked();
-    env.give(&[A, B, C]);
-    env.visual.run_until_parked();
+    // The first change after a rest is every click: it waits for nothing.
     env.give(&[A, C]);
     env.visual.run_until_parked();
-    assert_eq!(calls(&env).len(), 1, "nothing is read while it changes");
-    assert_eq!(env.facts().1, ["bond", "dns"], "what is drawn stays until then");
-    env.rest("the tag both have", |env| env.facts().1 == ["bond"]);
     assert_eq!(calls(&env), [[A], [C]], "only the one whose marks aren't known");
+    env.rest("the tag both have", |env| env.facts().1 == ["bond"]);
+    // One that follows another closely waits for the selection to rest.
+    env.give(&[A]);
+    env.visual.run_until_parked();
+    env.give(&[A, B]);
+    env.visual.run_until_parked();
+    assert_eq!(calls(&env).len(), 2, "nothing is read while it changes");
+    assert_eq!(env.facts().1, ["bond", "dns"], "what is drawn stays until then");
+    env.rest("the third one's marks are read", |env| calls(env).len() == 3);
+    assert_eq!(calls(&env), [[A], [C], [B]]);
     // Back to one it knows: nothing to read.
     env.give(&[A]);
     env.rest("its own tags", |env| env.facts().1 == ["bond", "dns"]);
-    assert_eq!(calls(&env).len(), 2);
+    assert_eq!(calls(&env).len(), 3);
     // A change goes to the items it has now.
     env.give(&[A, B]);
     env.show_dots();

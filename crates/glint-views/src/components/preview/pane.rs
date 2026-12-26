@@ -44,9 +44,10 @@ use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_b
 use glint_model::store::PreviewPlace;
 use gpui_kit::{ScrollHandle, Subscription, Task};
 use model::{Fingerprint, MARKS_FOR, Scan};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-/// How long a selection rests before one item is previewed.
+/// How long a selection rests before one item is previewed, when it follows another one closely: the keys held down, a
+/// drag over the list. One that comes after a rest, as every click does, is previewed at once.
 const SETTLE: Duration = Duration::from_millis(70);
 
 /// The preview pane: an entity the workspace places at the end edge of the files, or under the sidebar's places.
@@ -67,6 +68,8 @@ pub struct PreviewPane {
     wanted: Option<(Rows, Selection)>,
     /// A selection is being worked out: [`PreviewPane::wanted`] is taken up after it.
     resolving: bool,
+    /// When the items selected last changed to others, by the app's clock.
+    selected_at: Option<Instant>,
     settling: Keep<Task<()>>,
     deck_watch: Option<Subscription>,
     /// The Marks block of the several items shown.
@@ -118,6 +121,7 @@ impl PreviewPane {
             scanned: None,
             wanted: None,
             resolving: false,
+            selected_at: None,
             settling: Keep::default(),
             deck_watch: None,
             marks: None,
@@ -238,18 +242,22 @@ impl PreviewPane {
 
     /// Works out what `selection` comes to, off the UI thread, and shows it.
     ///
-    /// One item is looked at once the selection has rested on it. Several are at once, one selection at a time: while
-    /// one is being worked out the next waits, and a newer one takes its place. So a drag over a long list shows its
-    /// totals as it goes, and no work is done for a selection that is gone.
+    /// One item is looked at at once when the selection rested before it came (a preview started 70 ms after every
+    /// click), and once the selection has rested on it when it is one of a run ([`SETTLE`]). Several are at once, one
+    /// selection at a time: while one is being worked out the next waits, and a newer one takes its place. So a drag
+    /// over a long list shows its totals as it goes, and no work is done for a selection that is gone.
     fn resolve(&mut self, rows: Rows, selection: Selection, window: &mut Window, cx: &mut Context<Self>) {
         let one = selection.len() == 1;
+        let now = cx.background_executor().now();
+        let before = self.selected_at.replace(now);
+        let in_a_run = one && before.is_some_and(|before| now.saturating_duration_since(before) < SETTLE);
         self.wanted = Some((rows, selection));
         if self.resolving && !one {
             return;
         }
         self.resolving = false;
         self.settling.hold(cx.spawn_in(window, async move |this, cx| {
-            if one {
+            if in_a_run {
                 cx.background_executor().timer(SETTLE).await;
             }
             while let Ok(Some((rows, selection))) = this.update(cx, |this, _| this.take_wanted()) {

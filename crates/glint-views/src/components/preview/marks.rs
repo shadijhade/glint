@@ -39,7 +39,7 @@ use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::{Pin, pin};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 actions!(
     glint_marks_block,
@@ -51,7 +51,8 @@ actions!(
     ]
 );
 
-/// How long a selection that changes rests before its marks are read.
+/// How long a selection that changes rests before its marks are read, when it follows another one closely. One that
+/// comes after a rest, as every click does, has them read at once.
 const REST: Duration = Duration::from_millis(70);
 /// How long reading may take before the block says that it does.
 const SLOW: Duration = Duration::from_millis(300);
@@ -185,6 +186,8 @@ pub struct MarksBlock {
     /// The button or the line that brings the comment's box out, where Escape in the box leaves the keyboard.
     comment_button: FocusHandle,
     reading: Keep<Task<()>>,
+    /// When the block became about other items last, by the app's clock.
+    changed: Option<Instant>,
     homing: Keep<Task<()>>,
     /// Takes "Saved" away again.
     fading: Keep<Task<()>>,
@@ -250,6 +253,7 @@ impl MarksBlock {
             tag_button: cx.focus_handle().tab_stop(true),
             comment_button: cx.focus_handle().tab_stop(true),
             reading: Keep::default(),
+            changed: None,
             homing: Keep::default(),
             fading: Keep::default(),
             _subscriptions: subscriptions,
@@ -281,8 +285,9 @@ impl MarksBlock {
     }
 
     /// Makes the block about `paths` instead. Its boxes stay: a comment typed in one is saved on the items it was
-    /// typed for. What the new ones share is worked out once the selection has rested, and until then the block shows
-    /// what it did, so a drag over a list reads nothing on its way.
+    /// typed for. What the new ones share is worked out at once when the selection rested before it came, and once it
+    /// has rested when it is one of a run: until then the block shows what it did, so a drag over a list reads nothing
+    /// on its way.
     pub fn set_paths(&mut self, paths: &[String], window: &mut Window, cx: &mut Context<Self>) {
         if self.paths == paths {
             return;
@@ -298,8 +303,13 @@ impl MarksBlock {
             Known::NotYet | Known::Failed => Known::NotYet,
         };
         self.know(known, window, cx);
+        let now = cx.background_executor().now();
+        let before = self.changed.replace(now);
+        let in_a_run = before.is_some_and(|before| now.saturating_duration_since(before) < REST);
         self.reading.hold(cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor().timer(REST).await;
+            if in_a_run {
+                cx.background_executor().timer(REST).await;
+            }
             this.update_in(cx, |this, window, cx| this.refresh(false, window, cx))
                 .ok();
         }));
