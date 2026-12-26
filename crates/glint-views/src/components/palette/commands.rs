@@ -25,7 +25,7 @@ use glint_model::paths::path_key;
 use glint_model::plugins::Plugin;
 use glint_model::rank::{Visit, are_initials, begins_word, frecency, fuzzy_indices, fuzzy_score, is_meant};
 use glint_model::store::{PreviewPlace, RemoteConnection, SavedSearch, Theme, ViewMode};
-use glint_model::text::trim;
+use glint_model::text::{fold, trim};
 use groups::{
     Place, Shape, app_commands, basket_and_properties, edit_commands, file_commands, find_and_view, lists_files,
     pane_commands, places_and_windows, tab_commands, tile_commands, toggles_and_navigation,
@@ -972,8 +972,8 @@ fn texts(command: &Command) -> impl Iterator<Item = &SharedString> {
 
 /// Whether one of the command's texts has `q` as it is.
 fn in_one_piece(command: &Command, q: &str) -> bool {
-    let q = q.to_lowercase();
-    texts(command).any(|text| text.to_lowercase().contains(&q))
+    let q = fold(q);
+    texts(command).any(|text| fold(text).contains(&q))
 }
 
 /// The one of `readings` to list the matches of: the first that a command has in one piece, or else the first with any

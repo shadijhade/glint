@@ -10,7 +10,7 @@ use glint_model::entries::{is_filter_term, is_marks_term, terms};
 use glint_model::format::{now_ms, plural_sentence};
 use glint_model::keyboard::as_meant;
 use glint_model::plain::plain_query_with;
-use glint_model::text::{is_space, trim};
+use glint_model::text::{fold, is_space, trim};
 
 /// Up to this many rows are looked through while the person types. More of them are looked through in the background.
 pub(super) const MOST_AT_ONCE: usize = 50_000;
@@ -143,8 +143,8 @@ impl Palette {
     /// `results` with the lines that select. They come first, but for a command whose name begins with the text.
     pub(super) fn with_selects(&self, mut results: Vec<Command>) -> Vec<Command> {
         if !self.selects.is_empty() {
-            let typed = self.query.trim().to_lowercase();
-            let begins = |name: &SharedString| name.to_lowercase().starts_with(&typed);
+            let typed = fold(self.query.trim());
+            let begins = |name: &SharedString| fold(name).starts_with(&typed);
             let is_named = |row: &&Command| begins(&row.label) || row.english.as_ref().is_some_and(begins);
             let at = results.iter().take_while(is_named).count();
             results.splice(at..at, self.selects.iter().cloned());

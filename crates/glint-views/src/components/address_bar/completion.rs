@@ -11,7 +11,7 @@ use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::rank::{edits_allowed, typo_distance};
-use glint_model::text::trim;
+use glint_model::text::{fold, fold_lower, trim};
 use std::borrow::Cow;
 use std::path::PathBuf;
 
@@ -26,7 +26,7 @@ const COLLECT: usize = 48;
 pub(super) struct Typed {
     /// The text up to and including the last separator ("" when none has been typed, or for "This PC").
     pub parent_dir: String,
-    /// What follows it, in lower case.
+    /// What follows it, as a search compares it ([`fold`]).
     pub prefix: String,
 }
 
@@ -48,11 +48,11 @@ fn split_expanded(text: &str, env: &dyn Fn(&str) -> Option<String>) -> Typed {
         // The separators are one byte, so the cut falls on a character boundary.
         Some(at) => Typed {
             parent_dir: raw.get(..=at).unwrap_or("").to_string(),
-            prefix: raw.get(at + 1..).unwrap_or("").to_lowercase(),
+            prefix: fold(raw.get(at + 1..).unwrap_or("")),
         },
         None => Typed {
             parent_dir: String::new(),
-            prefix: raw.to_lowercase(),
+            prefix: fold(raw),
         },
     }
 }
@@ -205,8 +205,7 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
         let mut items = Vec::new();
         for drive in ctx.drives {
             let label = drive_name(drive);
-            if drive.path.to_lowercase().starts_with(prefix.as_str()) || label.to_lowercase().contains(prefix.as_str())
-            {
+            if fold(&drive.path).starts_with(prefix.as_str()) || fold(&label).contains(prefix.as_str()) {
                 // glint-core names a drive's root as text.
                 let location = Location::parse(&drive.path);
                 items.push(Suggestion {
@@ -220,11 +219,7 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             let path = into_text(&folder.path);
             let shown = i18n::translate(folder.name);
             let names = [folder.name, shown.as_ref(), path.as_str()];
-            if names
-                .map(str::to_lowercase)
-                .iter()
-                .any(|name| name.contains(prefix.as_str()))
-            {
+            if names.iter().any(|name| fold(name).contains(prefix.as_str())) {
                 let location = Location::from_path(&folder.path);
                 items.push(Suggestion {
                     detail: Some(path),
@@ -260,9 +255,10 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
                 }
             }
         };
-        if prefix.is_empty() || entry.lower.starts_with(prefix.as_str()) {
+        let name = fold_lower(&entry.lower);
+        if prefix.is_empty() || name.starts_with(prefix.as_str()) {
             starts.push(make());
-        } else if entry.lower.contains(prefix.as_str()) {
+        } else if name.contains(prefix.as_str()) {
             contains.push(make());
         } else if typos && let Some(edits) = typo_distance(prefix, &entry.name) {
             close.push((make(), edits));
@@ -316,6 +312,17 @@ mod tests {
             known: &[],
             show_hidden: false,
         })
+    }
+
+    #[test]
+    fn a_name_is_offered_for_an_i_with_or_without_its_dot() {
+        let entries = [
+            folder("C:\\x", "Eski İstanbul"),
+            folder("C:\\x", "İstanbul"),
+            folder("C:\\x", "IŞIK"),
+        ];
+        assert_eq!(names(&in_dir("C:\\x\\ist", &entries)), ["İstanbul", "Eski İstanbul"]);
+        assert_eq!(names(&in_dir("C:\\x\\ış", &entries)), ["IŞIK"]);
     }
 
     #[test]

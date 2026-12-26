@@ -34,13 +34,12 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
         return Ok(None);
     }
     let full_path = terms.iter().any(|t| glint_query::is_path_term(t));
-    // fd's --extension takes only i and I as one letter, so an extension with an i is a pattern of its own.
-    let exts = filters.exts();
-    let exts_regex = exts.iter().any(|ext| ext.contains(AN_I)).then(|| exts_regex(exts));
+    // Not fd's --extension, which takes only i and I as one letter and no name that is all extension, as .gitignore is.
+    let exts = (!filters.exts().is_empty()).then(|| exts_regex(filters.exts()));
     // Filters alone search every name.
     let fixed = !full_path
         && !terms.is_empty()
-        && exts_regex.is_none()
+        && exts.is_none()
         && !terms.iter().any(|t| t.contains(['*', '?']) || t.contains(AN_I));
     let patterns = terms.into_iter().map(|t| {
         if full_path {
@@ -76,9 +75,6 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
         args.push(format!("--max-results={max}"));
     }
     // The index's filters as fd's flags: its --size counts files only, as the index does.
-    if exts_regex.is_none() {
-        args.extend(exts.iter().map(|ext| format!("--extension={ext}")));
-    }
     args.extend(size.min.map(|min| format!("--size=+{min}b")));
     args.extend(size.max.map(|max| format!("--size=-{max}b")));
     // fd's bounds leave their edge out and count to the nanosecond; an age here is whole seconds, edges in.
@@ -96,7 +92,7 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     } else if !filters.keeps(Kind::File) {
         args.push("--type=directory".into());
     }
-    let mut patterns = patterns.chain(exts_regex);
+    let mut patterns = patterns.chain(exts);
     let first = patterns.next().unwrap_or_else(|| ".".into());
     args.extend(patterns.map(|p| format!("--and={p}")));
     args.push("--".into());
@@ -111,20 +107,20 @@ const AN_I: [char; 4] = ['i', 'I', 'ı', 'İ'];
 /// The dot of an İ written as two characters. After an i it is no letter of its own (`fold`).
 const DOT: char = '\u{307}';
 
+/// What a `?` takes: any one character, or one of a name in a full path. A regular expression can't tell a [`DOT`]
+/// after an i from one after another letter, so it takes both, and [`counts_letters`] has the last word on such a name.
+const ONE: &str = r"(?:[iıİ]\x{307}*|.)";
+const ONE_IN_NAME: &str = r"(?:[iıİ]\x{307}*|[^\\/])";
+
 /// `text` as a regular expression, with `any` for each `*` and `one` for each `?`. An i is any of [`AN_I`], and every
-/// other character is itself. A regular expression can't tell a [`DOT`] after an i from one after another letter, so a `?`
-/// takes both, and [`counts_letters`] has the last word on such a name.
+/// other character is itself.
 fn wildcard_regex(text: &str, any: &str, one: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
             '*' => out.push_str(any),
-            '?' => {
-                out.push_str(r"(?:[iıİ]\x{307}*|");
-                out.push_str(one);
-                out.push(')');
-            }
+            '?' => out.push_str(one),
             c if AN_I.contains(&c) => {
                 while chars.next_if_eq(&DOT).is_some() {}
                 out.push_str(r"[iıİ]\x{307}*");
@@ -135,10 +131,10 @@ fn wildcard_regex(text: &str, any: &str, one: &str) -> String {
     out
 }
 
-/// The extensions `exts` as one regular expression over names, with the letters of [`AN_I`] as one.
+/// The extensions `exts` as one regular expression over names and paths. They have no wildcards.
 fn exts_regex(exts: &[String]) -> String {
     let exts: Vec<String> = exts.iter().map(|ext| wildcard_regex(ext, r"\*", r"\?")).collect();
-    format!(r".\.(?:{})$", exts.join("|"))
+    format!(r"\.(?:{})$", exts.join("|"))
 }
 
 /// Whether `path`, which fd found, has as many letters as the query's `?` ask for: a [`DOT`] after an i isn't one, and the
@@ -155,7 +151,7 @@ fn counts_letters(matcher: &NameMatcher, path: &str) -> bool {
 /// is anywhere in it. That one is in a group, as fd refuses a pattern with a `\` that is also a folder's path:
 /// `\$SysReset` is one on many PCs.
 fn name_regex(term: &str) -> String {
-    let body = wildcard_regex(term, ".*", ".");
+    let body = wildcard_regex(term, ".*", ONE);
     if term.contains(['*', '?']) {
         format!("^{body}$")
     } else {
@@ -168,7 +164,7 @@ fn name_regex(term: &str) -> String {
 /// characters (within the name, for a name term), `?` one.
 fn full_path_regex(term: &str) -> String {
     let path = glint_query::is_path_term(term);
-    let (any, one) = if path { (".*", ".") } else { (r"[^\\/]*", r"[^\\/]") };
+    let (any, one) = if path { (".*", ONE) } else { (r"[^\\/]*", ONE_IN_NAME) };
     let body = wildcard_regex(&glint_query::clean_term(term), any, one);
     match (path, term.contains(['*', '?'])) {
         (true, _) => body,
@@ -380,15 +376,12 @@ mod tests {
         });
         let mut out = Out::new(&channel, None);
         let stop = AtomicBool::new(false);
-        search_fd(
-            &Slot::default(),
-            &[into_text(folder)],
-            query,
-            &options(),
-            &stop,
-            &mut out,
-        )
-        .unwrap();
+        // To fd a name that begins with a dot is hidden.
+        let options = FindOptions {
+            hidden: true,
+            ..options()
+        };
+        search_fd(&Slot::default(), &[into_text(folder)], query, &options, &stop, &mut out).unwrap();
         out.flush();
         let mut names = std::mem::take(&mut *found.lock().unwrap());
         names.sort_unstable();
@@ -471,6 +464,7 @@ mod tests {
             "İ.txt",
             "ayar.ını",
             "win.INI",
+            ".gitignore",
             // As a Mac writes ż: a dot after any other letter is a character.
             "caz\u{307}.md",
         ];
@@ -494,6 +488,10 @@ mod tests {
             ("ext:ini", &["ayar.ını", "win.INI"]),
             ("ext:md;ını", &["Istanbul.md", "ayar.ını", "caz\u{307}.md", "win.INI"]),
             ("ext:ini win", &["win.INI"]),
+            // An extension has no wildcards, and can be all of a name.
+            ("ext:in?", &[]),
+            ("ext:gitignore", &[".gitignore"]),
+            ("path:ignore ext:gitignore", &[".gitignore"]),
             ("ışık", &["IŞIK.txt"]),
             ("ILIK", &["ılık.txt"]),
             ("izm", &["I\u{307}zmir.txt"]),

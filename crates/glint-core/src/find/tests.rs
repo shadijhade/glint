@@ -40,16 +40,11 @@ fn builds_fixed_string_and_wildcard_queries() {
     assert!(matches!(fd_args("  ", &roots, &options()), Err(Error::NoQuery)));
 
     let args = fd_args("ext:pdf size:>1kb dm:7d", &roots, &options()).unwrap().unwrap();
-    for flag in [
-        "--extension=pdf",
-        "--size=+1025b",
-        "--changed-within=604800s",
-        "--type=file",
-    ] {
+    for flag in ["--size=+1025b", "--changed-within=604800s", "--type=file"] {
         assert!(args.contains(&flag.into()), "{flag}");
     }
     assert!(!args.contains(&"--glob".into()) && !args.contains(&"--fixed-strings".into()));
-    assert!(args.ends_with(&["--".into(), ".".into(), r"C:\Users".into()]));
+    assert!(args.ends_with(&["--".into(), r"\.(?:pdf)$".into(), r"C:\Users".into()]));
     assert!(
         fd_args("report folder: dm:>1y", &roots, &options())
             .unwrap()

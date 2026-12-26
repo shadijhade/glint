@@ -13,7 +13,7 @@ use glint_model::format::{format_count, format_duration};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::rank::{Visit, frecency, typo_distance};
-use glint_model::text::is_space;
+use glint_model::text::{fold, fold_lower, is_space, places};
 use gpui_kit::SharedString;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -59,10 +59,9 @@ pub fn is_system(path: &Path) -> bool {
 }
 
 /// The words typed, without filters (`ext:pdf`…) and wildcards; for paths, the last segment named.
-/// Lower case.
+/// As the search compares them ([`fold`]).
 pub fn words_of(query: &str) -> Vec<String> {
-    query
-        .to_lowercase()
+    fold(query)
         .split(is_space)
         .filter(|w| !w.is_empty() && (!w.contains(':') || is_drive_path(w) || w.starts_with("path:")))
         .filter_map(|w| {
@@ -100,20 +99,21 @@ fn word_starts_with(lower: &str, first: &str) -> bool {
 /// outside Windows' own folders and not hidden.
 pub(super) fn score(entry: &FileEntry, words: &[String]) -> usize {
     let first = words.first().map_or("", String::as_str);
-    let stem = match entry.lower.rfind('.') {
-        Some(dot) => entry.lower.get(..dot).unwrap_or(""),
-        None => entry.lower.as_str(),
+    let name = &*fold_lower(&entry.lower);
+    let stem = match name.rfind('.') {
+        Some(dot) => name.get(..dot).unwrap_or(""),
+        None => name,
     };
-    let matched = if first.is_empty() || stem == first || entry.lower == first {
+    let matched = if first.is_empty() || stem == first || name == first {
         0
-    } else if entry.lower.starts_with(first) {
+    } else if name.starts_with(first) {
         1
-    } else if word_starts_with(&entry.lower, first) {
+    } else if word_starts_with(name, first) {
         2
     } else {
         3
     };
-    let typos = if !first.is_empty() && !entry.lower.contains(first) {
+    let typos = if !first.is_empty() && !name.contains(first) {
         1 + typo_distance(&words.join(" "), &entry.name).unwrap_or(3)
     } else {
         0
@@ -166,23 +166,7 @@ impl Collector {
 /// (`Name`'s `<mark>`): the match is case-insensitive. None when no word is in it.
 #[must_use]
 pub fn mark_range(name: &str, words: &[String]) -> Option<Range<usize>> {
-    let lower = name.to_lowercase();
-    // Aligned character by character; a character whose lower case is longer (some capitals) breaks the
-    // alignment, and then nothing is marked rather than the wrong letters.
-    if lower.chars().count() != name.chars().count() {
-        return None;
-    }
-    let word = words.iter().find(|w| lower.contains(w.as_str()))?;
-    let at = lower.find(word.as_str())?;
-    let before = lower.get(..at)?.chars().count();
-    let starts: Vec<usize> = name
-        .char_indices()
-        .map(|(i, _)| i)
-        .chain(std::iter::once(name.len()))
-        .collect();
-    let start = *starts.get(before)?;
-    let end = *starts.get(before + word.chars().count())?;
-    (start < end).then_some(start..end)
+    places(name, words).into_iter().next()
 }
 
 /// The line under the results after a search: who answered, how many it found and how fast, each part set apart as
@@ -398,8 +382,26 @@ mod tests {
             mark_range("budget 2026.xlsx", &["zzz".into(), "2026".into()]),
             Some(7..11)
         );
-        // Capitals whose lower case is longer shift the letters: nothing is marked rather than the wrong ones.
-        assert_eq!(mark_range("İstanbul", &["stanbul".to_string()]), None);
+        // A capital that takes another number of bytes in lower case doesn't shift the mark.
+        assert_eq!(mark_range("Ⱥ İstanbul", &["stanbul".to_string()]), Some(5..12));
+    }
+
+    #[test]
+    fn a_name_is_ranked_and_marked_by_an_i_with_or_without_its_dot() {
+        for (name, stem) in [
+            ("İstanbul.txt", "İstanbul"),
+            ("I\u{307}stanbul.txt", "I\u{307}stanbul"),
+            ("ıstanbul.txt", "ıstanbul"),
+            ("ISTANBUL.txt", "ISTANBUL"),
+        ] {
+            let found = [entry(r"C:\a\old istanbul.txt"), entry(&format!(r"C:\a\{name}"))];
+            for typed in ["istanbul", "İSTANBUL", "ıstanbul"] {
+                let words = words_of(typed);
+                assert_eq!(rank_order(&found, &words), [1, 0], "{name} by {typed}");
+                let marked = mark_range(name, &words).map(|range| name.cut(range));
+                assert_eq!(marked, Some(stem), "{name} by {typed}");
+            }
+        }
     }
 
     #[test]

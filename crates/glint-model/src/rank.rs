@@ -6,6 +6,7 @@
 
 use crate::num::nearest_f64;
 use crate::text::{is_rtl_letter, is_space, is_wide_letter};
+use glint_query::{fold, unfolded};
 
 /// How often and how recently a folder was opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
@@ -54,51 +55,27 @@ pub fn frecency(visit: &Visit, now: i64) -> f64 {
     nearest_f64(visit.count) * weight
 }
 
-/// The query as it is matched: lowercase, with every space removed.
+/// The query as it is matched: as a search compares it ([`fold`]), with every space removed.
 fn clean_query(query: &str) -> Vec<char> {
-    query.to_lowercase().chars().filter(|c| !is_space(*c)).collect()
+    fold(query).chars().filter(|c| !is_space(*c)).collect()
 }
 
-/// A text prepared for matching: its characters, the lowercase form to search in, and the original position of
-/// each lowercase character.
+/// A text prepared for matching. Its characters stand at the same positions in all three.
 struct Folded {
+    /// The characters as they are written, but for the dots that [`fold`] leaves out.
     orig: Vec<char>,
+    /// The form to search in: what [`fold`] makes of each.
     lower: Vec<char>,
-    /// For each `lower` position, the index in `orig` it came from.
-    from: Vec<usize>,
-    /// For each `orig` index, its UTF-8 byte offset in the text.
+    /// The UTF-8 byte offset of each in the text.
     bytes: Vec<usize>,
 }
 
 impl Folded {
-    fn new(text: &str, with_bytes: bool) -> Folded {
-        let orig: Vec<char> = text.chars().collect();
-        let bytes: Vec<usize> = if with_bytes {
-            text.char_indices().map(|(b, _)| b).collect()
-        } else {
-            Vec::new()
-        };
-        // Lowercasing the whole text gets context rules right (a final sigma). When that keeps one
-        // character per character, positions line up. Otherwise (a capital whose lowercase is two
-        // characters, such as a dotted I) lowercase each character and remember where it came from.
-        let whole: Vec<char> = text.to_lowercase().chars().collect();
-        let (lower, from) = if whole.len() == orig.len() {
-            (whole, (0..orig.len()).collect())
-        } else {
-            let mut lower = Vec::new();
-            let mut from = Vec::new();
-            for (i, c) in orig.iter().enumerate() {
-                for l in c.to_lowercase() {
-                    lower.push(l);
-                    from.push(i);
-                }
-            }
-            (lower, from)
-        };
+    fn new(text: &str) -> Folded {
+        let (bytes, orig) = unfolded(text).unzip();
         Folded {
             orig,
-            lower,
-            from,
+            lower: fold(text).chars().collect(),
             bytes,
         }
     }
@@ -113,11 +90,7 @@ impl Folded {
         if i == 0 {
             return true;
         }
-        let Some(&o) = self.from.get(i) else { return false };
-        if o == 0 {
-            return false;
-        }
-        let (Some(&c), Some(&prev)) = (self.orig.get(o), self.orig.get(o - 1)) else {
+        let (Some(&c), Some(&prev)) = (self.orig.get(i), self.orig.get(i - 1)) else {
             return false;
         };
         matches!(prev, '\\' | '/' | '.' | '_' | '-' | '(' | ')' | '[' | ']')
@@ -261,7 +234,7 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
 
     let q = clean_query(query);
     let Some(&head) = q.first() else { return Some(0.0) };
-    let folded = Folded::new(text, false);
+    let folded = Folded::new(text);
     let mut best: Option<f64> = None;
     let reach = reach(q.iter().map(|c| c.len_utf16()).sum(), tight);
     let mut next = folded.index_of(head, 0);
@@ -286,7 +259,7 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
 /// other pane".
 fn words_begun(folded: &Folded, query: &str) -> Option<Vec<usize>> {
     let (mut found, mut from) = (Vec::new(), 0);
-    for word in query.to_lowercase().split(is_space).filter(|word| !word.is_empty()) {
+    for word in fold(query).split(is_space).filter(|word| !word.is_empty()) {
         let word: Vec<char> = word.chars().collect();
         let begins = |at: &usize| {
             let rest = folded.lower.get(*at..);
@@ -327,20 +300,10 @@ pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>>
     if q.is_empty() {
         return None;
     }
-    let folded = Folded::new(text, true);
+    let folded = Folded::new(text);
     let words = if tight { None } else { words_begun(&folded, query) };
     let found = words.or_else(|| letters_counted(&folded, &q, tight))?;
-    // A lowercase form of two characters (İ is i and a combining dot) maps both back to the one
-    // character they came from: the highlight is that character once.
-    let mut out = Vec::with_capacity(found.len());
-    for i in found {
-        if let Some(&byte) = folded.from.get(i).and_then(|&o| folded.bytes.get(o))
-            && out.last() != Some(&byte)
-        {
-            out.push(byte);
-        }
-    }
-    Some(out)
+    Some(found.into_iter().filter_map(|i| folded.bytes.get(i).copied()).collect())
 }
 
 /// Whether `query`'s letters stand in `text` as somebody types them who means it: close together, or each at the start of
@@ -353,7 +316,7 @@ pub fn is_meant(query: &str, text: &str) -> bool {
 /// Whether `query`'s letters are those that words of `text` begin with, in their order.
 #[must_use]
 pub fn are_initials(query: &str, text: &str) -> bool {
-    let folded = Folded::new(text, false);
+    let folded = Folded::new(text);
     let mut starts = (0..folded.lower.len()).filter(|at| folded.is_boundary(*at));
     clean_query(query)
         .iter()
@@ -366,7 +329,7 @@ pub fn are_initials(query: &str, text: &str) -> bool {
 #[must_use]
 pub fn begins_word(typed: &str, text: &str) -> bool {
     let typed = clean_query(typed);
-    let folded = Folded::new(text, false);
+    let folded = Folded::new(text);
     let anywhere = |letter: &char| is_wide_letter(*letter) || is_rtl_letter(*letter);
     let mut starts =
         (0..folded.lower.len()).filter(|at| folded.is_boundary(*at) || folded.lower.get(*at).is_some_and(anywhere));
@@ -495,13 +458,13 @@ fn prefix_distance(word: &[char], text: &[char]) -> usize {
 /// one edit, and the first letter must be correct or swapped with the second. Shorter words and numbers must
 /// match as typed. The instant search service finds close matches the same way (query.rs).
 pub fn typo_distance(query: &str, name: &str) -> Option<usize> {
-    let chars: Vec<char> = name.chars().collect();
-    // One character each (a lowercase form can be longer), so positions stay the name's.
-    let lower: Vec<char> = chars.iter().map(|&c| c.to_lowercase().next().unwrap_or(c)).collect();
-    let flat = name.to_lowercase();
+    // The words begin where the name's capitals say, at the same positions in both.
+    let chars: Vec<char> = unfolded(name).map(|(_, c)| c).collect();
+    let flat = fold(name);
+    let lower: Vec<char> = flat.chars().collect();
     let starts = word_starts(&chars);
     let mut total = 0;
-    for term in query.to_lowercase().split(is_space).filter(|t| !t.is_empty()) {
+    for term in fold(query).split(is_space).filter(|t| !t.is_empty()) {
         let k = edits_allowed(term);
         if k == 0 {
             if !flat.contains(term) {
@@ -634,6 +597,27 @@ mod tests {
         );
         assert!(fuzzy_score("scratch", long_path, true).is_some_and(|s| s > 0.0));
         assert!(fuzzy_score("scrpad", long_path, true).is_some_and(|s| s > 0.0));
+    }
+
+    #[test]
+    fn a_text_is_found_by_an_i_with_or_without_its_dot() {
+        for text in ["İstanbul", "I\u{307}stanbul", "ISTANBUL", "ıstanbul"] {
+            for query in ["istanbul", "İSTANBUL", "ıstanbul"] {
+                assert!(begins_word(query, text), "{text} by {query}");
+                assert_eq!(typo_distance(query, text), Some(0), "{text} by {query}");
+                assert_eq!(
+                    fuzzy_score(query, text, false).map(f64::round),
+                    fuzzy_score("istanbul", "Istanbul", false).map(f64::round),
+                    "{text} by {query}"
+                );
+                assert_eq!(
+                    fuzzy_indices(query, text, true).map(|at| at.len()),
+                    Some(8),
+                    "{text} by {query}"
+                );
+            }
+        }
+        assert_eq!(best("iş", &["Yeni pencere: işlemler", "İş", "Aşı listesi"])[0], "İş");
     }
 
     #[test]

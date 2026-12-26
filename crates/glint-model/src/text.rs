@@ -11,6 +11,8 @@ use regex::{NoExpand, Regex, RegexBuilder};
 use crate::store::SearchOptions;
 use std::borrow::Cow;
 
+pub use glint_query::{fold, fold_lower, places};
+
 /// Whether `c` is white space as [`char::is_whitespace`] defines it, except that the byte order mark (U+FEFF)
 /// counts and the next line character (U+0085) doesn't.
 #[must_use]

@@ -1,6 +1,10 @@
-//! Splitting a query into terms, and the terms that name a path.
+//! Splitting a query into terms, the form they are compared in, and the terms that name a path.
 
 use std::borrow::Cow;
+use std::ops::Range;
+
+/// The dot of an i where it is a character of its own.
+const DOT: char = '\u{307}';
 
 /// Splits a query into terms; "double quotes" keep spaces in one term.
 #[must_use]
@@ -41,7 +45,6 @@ pub fn fold(text: &str) -> String {
 /// the other. Never longer than `lower`.
 #[must_use]
 pub fn fold_lower(lower: &str) -> Cow<'_, str> {
-    const DOT: char = '\u{307}';
     if lower.is_ascii() || !lower.contains(['ı', DOT]) {
         return Cow::Borrowed(lower);
     }
@@ -54,6 +57,41 @@ pub fn fold_lower(lower: &str) -> Cow<'_, str> {
         }
     }
     Cow::Owned(out)
+}
+
+/// The characters of `text` that those of `fold(text)` are made of, in the same order and each with the byte it
+/// begins at: all but the dots that [`fold`] leaves out.
+pub fn unfolded(text: &str) -> impl Iterator<Item = (usize, char)> {
+    let mut after_i = false;
+    text.char_indices().filter(move |&(_, c)| {
+        let left_out = c == DOT && after_i;
+        after_i = left_out || matches!(c, 'i' | 'I' | 'ı' | 'İ');
+        !left_out
+    })
+}
+
+/// Where `text` has `words`, each as [`fold`] makes it: what to mark in a text that a search found. In bytes of `text`,
+/// every place of the first word before those of the second.
+#[must_use]
+pub fn places(text: &str, words: &[String]) -> Vec<Range<usize>> {
+    let folded = fold(text);
+    // Where each character begins in `folded`, and where the one it is made of does in `text`.
+    let starts: Vec<(usize, usize)> = folded
+        .char_indices()
+        .zip(unfolded(text))
+        .map(|((at, _), (written, _))| (at, written))
+        .chain([(folded.len(), text.len())])
+        .collect();
+    let written = |at: usize| {
+        let found = starts.binary_search_by_key(&at, |&(at, _)| at).ok()?;
+        starts.get(found).map(|&(_, written)| written)
+    };
+    words
+        .iter()
+        .filter(|word| !word.is_empty())
+        .flat_map(|word| folded.match_indices(word.as_str()))
+        .filter_map(|(at, word)| Some(written(at)?..written(at + word.len())?))
+        .collect()
 }
 
 /// Whether a query term matches against the item's path rather than its base name alone: any term
