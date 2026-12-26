@@ -854,8 +854,9 @@ fn a_month_chosen_beside_the_gallery_is_brought_to_the_top_of_the_files(cx: &mut
                 let name = first[0].file_name().expect("a name").to_string_lossy().into_owned();
                 assert!(name.starts_with(starts), "{name}");
                 if view == ViewMode::Grid {
+                    // The tile among the files: the preview of the photo has its name too.
                     let (tile, body) = (
-                        window.find_by_label(&name).bounds(),
+                        window.within("file-grid-body").find_by_label(&name).bounds(),
                         window.find("file-grid-body").bounds(),
                     );
                     let down = tile.top() - body.top();
@@ -3274,8 +3275,15 @@ fn a_rename_is_taken_back_and_done_again_with_either_key_of_redo(cx: &mut TestAp
         ("ctrl-shift-z", "gamma.txt"),
     ] {
         visual.update(|window, cx| window.press(key, cx));
+        // The row in the list: the preview of the file has its name too.
+        let listed = |visual: &mut VisualTestContext| {
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                window.within("file-list-area").try_find_by_label(name).is_some()
+            })
+        };
         testing::settle(&mut visual, key, |visual| {
-            disk.names(r"C:\Work").iter().any(|there| there == name) && testing::has(visual, name)
+            disk.names(r"C:\Work").iter().any(|there| there == name) && listed(visual)
         });
     }
 }

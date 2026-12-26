@@ -86,6 +86,7 @@ mod tests {
     use crate::testing;
     use crate::workspace::Workspace;
     use crate::workspace::pane_tests::open_workspace;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 
     /// A press of `key`, as Windows sends the first one.
     fn pressed(key: &'static str) -> KeyDownEvent {
@@ -255,7 +256,14 @@ mod tests {
         });
         testing::press(&mut visual, "menu");
         assert_eq!(fallback(&mut visual, &escape), None, "a menu is up, or on its way");
-        testing::settle(&mut visual, "the menu on screen", |visual| testing::has(visual, "Open"));
+        // The menu's row: the preview of the file has an "Open" of its own.
+        testing::settle(&mut visual, "the menu on screen", |visual| {
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                let opens = window.find_all_by_label("Open");
+                opens.iter().any(|open| open.role() == Some(Role::MenuItem))
+            })
+        });
         testing::press(&mut visual, "escape");
         assert_eq!(fallback(&mut visual, &escape), Some(Fallback::Minimize));
 
