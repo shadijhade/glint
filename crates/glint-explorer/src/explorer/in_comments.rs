@@ -25,9 +25,10 @@ use super::types::{ExplorerEvent, FindRun, Hit, TabId};
 use crate::{core_bridge, t};
 use glint_core::host::async_runtime::JoinError;
 use glint_model::marks::Marks;
-use glint_model::text::{self, RgMatch, Submatch};
+use glint_model::text::{RgMatch, Submatch, fold, places, segments};
 use gpui_kit::Context;
 use std::collections::HashSet;
+use std::ops::Range;
 use std::sync::Arc;
 
 /// The most files whose marks one search reads: the rest stay under their header with no line.
@@ -73,28 +74,17 @@ impl Flagged {
     }
 }
 
-/// The words of a search, lower case, as they are looked for in a comment and in tags.
+/// The words of a search as they are looked for in a comment and in tags: as the index compares them ([`fold`]).
 fn words_of(phrase: &str) -> Vec<String> {
-    phrase.split_whitespace().map(str::to_lowercase).collect()
+    phrase.split_whitespace().map(fold).collect()
 }
 
-/// A line as a row shows it, with the words in it marked (any case). A line whose lower case has other lengths
-/// (a few letters change size) is shown plain.
+/// A line as a row shows it, with the words in it marked (any case).
 fn hit_of(line: &str, words: &[String]) -> Hit {
-    let lower = line.to_lowercase();
-    let mut spots: Vec<(usize, usize)> = Vec::new();
-    if lower.len() == line.len() {
-        for word in words.iter().filter(|w| !w.is_empty()) {
-            spots.extend(
-                lower
-                    .match_indices(word.as_str())
-                    .map(|(at, found)| (at, at + found.len())),
-            );
-        }
-    }
-    spots.sort_unstable();
+    let mut spots = places(line, words);
+    spots.sort_unstable_by_key(|spot| (spot.start, spot.end));
     let mut submatches: Vec<Submatch> = Vec::new();
-    for (start, end) in spots {
+    for Range { start, end } in spots {
         match submatches.last_mut() {
             Some(last) if start <= last.end => last.end = last.end.max(end),
             _ => submatches.push(Submatch { start, end }),
@@ -108,7 +98,7 @@ fn hit_of(line: &str, words: &[String]) -> Hit {
         line: None,
         label: None,
         first: None,
-        parts: text::segments(&found),
+        parts: segments(&found),
     }
 }
 
@@ -118,10 +108,10 @@ fn hit_of(line: &str, words: &[String]) -> Hit {
 pub(super) fn line_of(marks: &Marks, by: u8, phrase: &str) -> Option<Hit> {
     let words = words_of(phrase);
     let holds = |text: &str| {
-        let lower = text.to_lowercase();
+        let folded = fold(text);
         words
             .iter()
-            .any(|word| !word.is_empty() && lower.contains(word.as_str()))
+            .any(|word| !word.is_empty() && folded.contains(word.as_str()))
     };
     let comment = || {
         let comment = marks.comment.as_deref()?;
@@ -269,6 +259,19 @@ mod tests {
         assert_eq!(text_of(&hit), "تجميع الروابط بالبروتوكول lacp");
         let marked: Vec<&str> = hit.parts.iter().filter(|p| p.hit).map(|p| p.text.as_str()).collect();
         assert_eq!(marked, ["الروابط"]);
+    }
+
+    #[test]
+    fn a_line_is_found_and_marked_by_an_i_with_or_without_its_dot() {
+        let marked =
+            |hit: &Hit| -> Vec<String> { hit.parts.iter().filter(|p| p.hit).map(|p| p.text.clone()).collect() };
+        let m = marks(&["IŞIK"], Some("Ankara\nBurası İstanbul, eski I\u{307}stanbul"));
+        for word in ["istanbul", "İSTANBUL", "ıstanbul"] {
+            let hit = line_of(&m, BY_COMMENT, word).expect("a line");
+            assert_eq!(marked(&hit), ["İstanbul", "I\u{307}stanbul"], "{word}");
+        }
+        let hit = line_of(&m, BY_TAG, "ışık").expect("a line");
+        assert_eq!(marked(&hit), ["IŞIK"]);
     }
 
     #[test]

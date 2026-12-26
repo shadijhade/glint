@@ -50,8 +50,9 @@ pub enum Has {
     Mark,
 }
 
-/// One side of a marks filter: every term of it must hold. Its names, words and phrases are folded
-/// ([`fold`]), so it is read through its getters and made only by [`MarksFilter::add_term`].
+/// One side of a marks filter: every term of it must hold. Its names are in lowercase, as labels and tags are
+/// told apart, and its words and phrases are folded ([`fold`]), so it is read through its getters and made only by
+/// [`MarksFilter::add_term`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarkTerms {
     /// `label:`: groups of names. Any one matches.
@@ -69,13 +70,13 @@ impl MarkTerms {
         self.labels.is_empty() && self.tags.is_empty() && self.words.is_empty() && self.has.is_empty()
     }
 
-    /// `label:`: groups of folded names. Any one of a group matches.
+    /// `label:`: groups of lowercase names. Any one of a group matches.
     #[must_use]
     pub fn labels(&self) -> &[Vec<String>] {
         &self.labels
     }
 
-    /// `tag:`: groups of folded names, as for `label:`. A label matches too.
+    /// `tag:`: groups of lowercase names, as for `label:`. A label matches too.
     #[must_use]
     pub fn tags(&self) -> &[Vec<String>] {
         &self.tags
@@ -94,9 +95,9 @@ impl MarkTerms {
     }
 }
 
-/// The `label:`, `tag:`, `comment:` and `has:` terms (`yes`), and the same after `!` (`no`). Names, words and
-/// phrases are stored folded, so `accepts` folds only the item's side; the filter is made only by `add_term`, which
-/// folds them.
+/// The `label:`, `tag:`, `comment:` and `has:` terms (`yes`), and the same after `!` (`no`). Names are stored
+/// in lowercase and words and phrases folded, so `accepts` does that only to the item's side; the filter is made only by
+/// `add_term`, which does it to them.
 ///
 /// ```
 /// let mut filter = glint_query::MarksFilter::default();
@@ -162,7 +163,7 @@ impl MarksFilter {
         }
         let need_label = !yes.labels.is_empty() || !no.labels.is_empty() || !yes.tags.is_empty() || !no.tags.is_empty();
         let folded_label = if need_label && has_label {
-            fold(raw_label)
+            raw_label.to_lowercase()
         } else {
             String::new()
         };
@@ -171,7 +172,11 @@ impl MarksFilter {
             return false;
         }
         if !yes.tags.is_empty() || !no.tags.is_empty() {
-            let folded_tags: Vec<String> = tags.map(str::trim).filter(|t| !t.is_empty()).map(fold).collect();
+            let folded_tags: Vec<String> = tags
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(str::to_lowercase)
+                .collect();
             let tag_in = |group: &Vec<String>| label_in(group) || folded_tags.iter().any(|t| group.contains(t));
             if !yes.tags.iter().all(tag_in) || no.tags.iter().any(tag_in) {
                 return false;
@@ -191,9 +196,13 @@ impl MarksFilter {
     /// no name changed.
     #[must_use]
     pub fn nearest(&self, labels: &[&str], tags: &[&str]) -> Option<MarksFilter> {
-        let labels: Vec<String> = labels.iter().map(|l| fold(l)).collect();
+        let labels: Vec<String> = labels.iter().map(|l| l.to_lowercase()).collect();
         // A tag term also matches a label.
-        let tags: Vec<String> = tags.iter().map(|t| fold(t)).chain(labels.iter().cloned()).collect();
+        let tags: Vec<String> = tags
+            .iter()
+            .map(|t| t.to_lowercase())
+            .chain(labels.iter().cloned())
+            .collect();
         let mut out = self.clone();
         let a = near_groups(&mut out.yes.labels, &labels);
         let b = near_groups(&mut out.yes.tags, &tags);
@@ -365,7 +374,7 @@ fn names(value: &str, separators: &[char]) -> Vec<String> {
         .collect()
 }
 
-/// A name as written in a filter, folded and stripped of surrounding spaces and quotes.
+/// A name as written in a filter, in lowercase and stripped of surrounding spaces and quotes.
 fn fold_name(name: &str) -> String {
-    fold(name.trim().trim_matches('"').trim())
+    name.trim().trim_matches('"').trim().to_lowercase()
 }

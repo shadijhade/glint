@@ -217,3 +217,27 @@ fn a_size_below_0_or_a_long_part_after_a_colon_keeps_nothing() {
         assert_eq!(kept(&[entry("empty.txt")], bad), "", "{bad}");
     }
 }
+
+#[test]
+fn an_i_is_found_with_or_without_its_dot() {
+    let list = [
+        entry("İstanbul.txt"),
+        entry("istanbul.md"),
+        entry("IŞIK.txt"),
+        entry("ılık.txt"),
+    ];
+    assert_eq!(kept(&list, "istanbul"), "İstanbul.txt,istanbul.md");
+    assert_eq!(kept(&list, "İSTANBUL"), "İstanbul.txt,istanbul.md");
+    assert_eq!(kept(&list, "?stanbul.*"), "İstanbul.txt,istanbul.md");
+    assert_eq!(kept(&list, "ışık"), "IŞIK.txt");
+    assert_eq!(kept(&list, "ILIK ext:txt"), "ılık.txt");
+    // The listing's own lowercase names tell files apart, so they stay as Windows has them.
+    assert_ne!(list[0].lower, "istanbul.txt");
+    let song = MediaFacts {
+        artist: Some("İbrahim".into()),
+        ..MediaFacts::default()
+    };
+    for typed in ["ibrahim", "İBRAHİM"] {
+        assert!(prop_test("artist", typed, 0).is_some_and(|t| t(&song)), "{typed}");
+    }
+}

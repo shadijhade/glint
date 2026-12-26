@@ -105,9 +105,9 @@ impl MarkedBy {
             }
             let path = line.name.trim_end_matches(['\\', '/']);
             let name = Path::new(path).file_name().and_then(OsStr::to_str).unwrap_or(path);
-            let lower = name.to_lowercase();
-            let folded = (!name.is_ascii()).then_some(lower.as_bytes());
-            if matcher.matches_in(name.as_bytes(), folded, key.as_bytes()) {
+            let folded = (!name.is_ascii()).then(|| glint_query::fold(name));
+            let folded = folded.as_deref().map(str::as_bytes);
+            if matcher.matches_in(name.as_bytes(), folded, glint_query::fold_lower(key).as_bytes()) {
                 found.push(entry_for_path(Path::new(path), false));
             }
         }

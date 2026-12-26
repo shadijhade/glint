@@ -700,3 +700,57 @@ fn tags_are_taken_one_by_one_and_all_of_a_group_must_match() {
     assert!(filter.accepts_tags("Red", ["a", "work"].into_iter(), ""));
     assert!(!filter.accepts_tags("Red", ["old", "work"].into_iter(), ""));
 }
+
+#[test]
+fn every_i_folds_to_the_same_letter() {
+    // Turkish has a dotted and a dotless i, each in both cases, and a Mac writes the dotted capital as I and a dot.
+    for text in ["ISIK", "ısık", "İSİK", "isik", "I\u{307}sI\u{307}k"] {
+        assert_eq!(fold(text), "isik", "{text}");
+    }
+    // Other marks and letters stay.
+    assert_eq!(fold("ÉTÉ IŞIK î Ï e\u{307}"), "été işik î ï e\u{307}");
+    let f = parse("ext:KAYIT").unwrap().filters;
+    let of = |name: &'static str| {
+        let folded: &'static str = fold(name).leak();
+        f.accepts(Item {
+            folded: Some(folded.as_bytes()),
+            ..file(name.as_bytes(), 0, 0)
+        })
+    };
+    assert!(of("ses.kayıt") && of("ses.KAYIT") && !of("ses.kayak"));
+}
+
+/// Each character of a folded text is made of one that is written: `unfolded` and `places` count on it.
+#[test]
+fn only_a_dotted_i_is_two_characters_in_lowercase() {
+    let longer = (char::MIN..=char::MAX).filter(|c| c.to_lowercase().count() != 1);
+    assert_eq!(longer.collect::<Vec<_>>(), ['İ']);
+    for text in ["", "İ", "I\u{307}\u{307}ı\u{307}", "e\u{307}i", "ΟΔΟΣ"] {
+        assert_eq!(unfolded(text).count(), fold(text).chars().count(), "{text:?}");
+    }
+}
+
+#[test]
+fn a_word_is_marked_as_it_is_written() {
+    for (text, words, marked) in [
+        (
+            "İstanbul, I\u{307}stanbul, ISTANBUL",
+            &["istanbul"][..],
+            &["İstanbul", "I\u{307}stanbul", "ISTANBUL"][..],
+        ),
+        // The places of one word come before the next one's.
+        ("Işık ve ışık", &["ışık", "ve"], &["Işık", "ışık", "ve"]),
+        // An i takes its dot along, and another letter leaves it.
+        ("ALI\u{307}, caz\u{307}", &["ali", "caz"], &["ALI\u{307}", "caz"]),
+        // Ⱥ takes three bytes in lowercase, and two as it is.
+        ("Ⱥlfa beta", &["beta"], &["beta"]),
+        ("beta", &["", "gamma"], &[]),
+    ] {
+        let words: Vec<String> = words.iter().map(|word| fold(word)).collect();
+        let found: Vec<&str> = places(text, &words)
+            .into_iter()
+            .map(|at| text.get(at).unwrap())
+            .collect();
+        assert_eq!(found, marked, "{text}");
+    }
+}

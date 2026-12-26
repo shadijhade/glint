@@ -78,8 +78,8 @@ impl LedgerReach {
         let mut relative = String::new();
         for name in parts {
             at.push(name);
-            let lower = name.to_lowercase();
-            let folded = (!name.is_ascii()).then_some(lower.as_bytes());
+            let folded = (!name.is_ascii()).then(|| glint_query::fold(name));
+            let folded = folded.as_deref().map(str::as_bytes);
             if self.excludes.name(name.as_bytes(), folded) {
                 return false;
             }
@@ -114,7 +114,11 @@ mod tests {
     fn an_item_is_found_under_a_root_with_nothing_hidden_or_excluded_on_the_way() {
         let roots = [r"C:\".to_string(), r"Z:\Share".to_string()];
         let mut every = LedgerReach::new(&roots, true, &[]);
-        let mut shown = LedgerReach::new(&roots, false, &["node_modules".into(), r"proj\build".into()]);
+        let mut shown = LedgerReach::new(
+            &roots,
+            false,
+            &["node_modules".into(), r"proj\build".into(), "ilik".into()],
+        );
         for (path, by_every, by_shown) in [
             (r"C:\x.zip\a\report.pdf", true, true),
             (r"c:\X.ZIP\A\Report.pdf\", true, true),
@@ -129,6 +133,8 @@ mod tests {
             (r"C:\proj\build\out.txt", true, false),
             (r"C:\proj\builder\out.txt", true, true),
             (r"C:\other\proj\build\out.txt", true, true),
+            (r"C:\ILIK\a.txt", true, false),
+            (r"C:\ılık\a.txt", true, true),
         ] {
             assert_eq!(every.finds(path), by_every, "{path} with hidden items");
             assert_eq!(

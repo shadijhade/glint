@@ -1,6 +1,7 @@
 //! The filters of a query, which test items on more than their names.
 
 use crate::marks::MarksFilter;
+use crate::terms::fold_lower;
 
 /// What a query asks of items besides their names: `ext:pdf` (or `ext:jpg;png`), `size:>10mb`
 /// (`>`, `>=`, `<`, `<=` or exactly; b, kb, mb, gb, tb in 1024s, as Explorer counts), `dm:7d` (modified
@@ -324,6 +325,7 @@ impl Filters {
         }
         let name = item.folded.unwrap_or(item.name);
         let ext = |ext: &String| {
+            let ext = fold_lower(ext);
             name.len() > ext.len()
                 && name[name.len() - ext.len() - 1] == b'.'
                 && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())

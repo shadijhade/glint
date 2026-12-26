@@ -25,5 +25,5 @@ mod values;
 pub use filters::{Day, Filters, Item, Kind, Prop, Range, Taken, TimeUnit, age_secs};
 pub use marks::{Has, MARK_KEYS, MarkTerms, MarksFilter, is_mark, is_marks_term};
 pub use parse::{Query, QueryError, is_filter_term, is_prop_term, parse, without_marks, without_props};
-pub use terms::{clean_term, fold, is_path_term, split_drive_term, terms};
+pub use terms::{clean_term, fold, fold_lower, is_path_term, places, split_drive_term, terms, unfolded};
 pub use typos::{MAX_NEAR, edits};

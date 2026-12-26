@@ -15,6 +15,7 @@ use crate::{i18n, state, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
+use glint_model::text::{fold, is_space};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -418,17 +419,12 @@ impl AddressBar {
         let Some(flyout) = self.flyout.as_mut() else {
             return;
         };
-        let q = flyout
-            .filter
-            .read(cx)
-            .value()
-            .trim_matches(glint_model::text::is_space)
-            .to_lowercase();
+        let q = fold(flyout.filter.read(cx).value().trim_matches(is_space));
         flyout.shown = flyout
             .items
             .iter()
             .enumerate()
-            .filter(|(_, item)| q.is_empty() || item.name.to_lowercase().contains(&q))
+            .filter(|(_, item)| q.is_empty() || fold(&item.name).contains(&q))
             .map(|(i, _)| i)
             .collect();
         flyout.cursor = None;

@@ -2,7 +2,7 @@
 
 use crate::filters::{Filters, Kind, Prop, PropKey};
 use crate::marks::is_marks_term;
-use crate::terms::terms;
+use crate::terms::{fold, terms};
 use crate::values::{age, range, seconds, size, taken, whole};
 
 /// Marks a text for the translators' catalog, as glint-model's macro of the same name does, because this crate is
@@ -212,7 +212,7 @@ impl Prop {
 /// The error for `key`'s syntax, holding the whole `term`, when `value` doesn't fit it.
 fn prop(key: PropKey, value: &str, term: &str) -> Result<Prop, QueryError> {
     let bad = |error: fn(String) -> QueryError| error(term.to_owned());
-    let text = || value.trim().to_lowercase();
+    let text = || fold(value.trim());
     Ok(match key {
         PropKey::Width => Prop::Width(range(value, whole).ok_or_else(|| bad(QueryError::Pixels))?),
         PropKey::Height => Prop::Height(range(value, whole).ok_or_else(|| bad(QueryError::Pixels))?),

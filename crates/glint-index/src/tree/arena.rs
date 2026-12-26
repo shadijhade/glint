@@ -2,7 +2,7 @@
 
 use super::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Tree};
 use crate::{num, wtf8};
-use glint_query::fold;
+use glint_query::{fold, fold_lower};
 use std::borrow::Cow;
 
 impl Tree {
@@ -19,7 +19,7 @@ impl Tree {
         wtf8::lossy(self.name_bytes(id))
     }
 
-    /// The lowercase name, kept only for names that aren't ASCII.
+    /// The name as [`fold`] gives it, kept only for names that aren't ASCII.
     #[must_use]
     pub fn folded(&self, id: u32) -> Option<&[u8]> {
         Tree::folded_in(&self.names, &self.links[id as usize])
@@ -34,12 +34,26 @@ impl Tree {
         Some(&names[at + 2..at + 2 + len])
     }
 
+    /// Folds anew the copies in `names`, which are in plain lowercase. Each stays where it is, as none gets longer, and
+    /// one that links share is folded once.
+    pub(crate) fn refold(names: &mut [u8], links: &[Link]) {
+        for link in links.iter().filter(|link| link.flags & LINK_USED != 0) {
+            let folded = Tree::folded_in(names, link).and_then(|lower| std::str::from_utf8(lower).ok());
+            let Some(Cow::Owned(folded)) = folded.map(fold_lower) else {
+                continue;
+            };
+            let at = link.name as usize + link.len as usize;
+            names[at..at + 2].copy_from_slice(&u16::try_from(folded.len()).unwrap_or(u16::MAX).to_le_bytes());
+            names[at + 2..at + 2 + folded.len()].copy_from_slice(folded.as_bytes());
+        }
+    }
+
     /// Arena bytes a link's name takes, its folded copy included.
     pub(super) fn stored_len(names: &[u8], link: &Link) -> usize {
         link.len as usize + Tree::folded_in(names, link).map_or(0, |f| 2 + f.len())
     }
 
-    /// Stores WTF-8 `name`, with a lowercase copy of its text when it isn't ASCII, which matching reads.
+    /// Stores WTF-8 `name`, with a folded copy of its text when it isn't ASCII, which matching reads.
     pub(super) fn push_name(&mut self, name: &[u8]) -> (u32, u16, u16) {
         let at = num::index_u32(self.names.len());
         // NTFS names are at most 255 UTF-16 units, so 765 bytes of WTF-8.

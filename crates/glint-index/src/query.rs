@@ -10,7 +10,9 @@
 
 #![forbid(unsafe_code)]
 
+use crate::wtf8;
 use glint_query::{MAX_NEAR, clean_term, edits, fold, is_path_term, split_drive_term, terms};
+use std::borrow::Cow;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Token<T> {
@@ -45,18 +47,17 @@ impl Glob {
     /// Compiles `pattern`, matching case-insensitively.
     #[must_use]
     pub fn new(pattern: &str) -> Self {
-        Self::bounded(pattern, usize::MAX)
+        Self::bounded(fold(pattern), usize::MAX)
     }
 
     /// [`Glob::new`] for a pattern matched against a name, which is at most [`MAX_NAME`] characters, folded to at
     /// most four times as many: one asking for more can never match, and is not walked for every name.
     fn for_name(pattern: &str) -> Self {
-        Self::bounded(pattern, 4 * MAX_NAME)
+        Self::bounded(fold(pattern), 4 * MAX_NAME)
     }
 
-    /// Compiles `pattern`, matched against text of at most `most` characters.
-    fn bounded(pattern: &str, most: usize) -> Self {
-        let pattern = fold(pattern);
+    /// Compiles `pattern`, in the form names are given to it in, matched against text of at most `most` characters.
+    fn bounded(pattern: String, most: usize) -> Self {
         let plain = |text: &&str| !text.contains(['*', '?']);
         let after_star = pattern.strip_prefix('*');
         let between_stars = after_star.and_then(|rest| rest.strip_suffix('*'));
@@ -810,7 +811,8 @@ impl NameMatcher {
 
 /// What fd's `--exclude` skips: a pattern without a separator is a glob over whole names, and a
 /// folder that matches is skipped with everything in it; one with a separator is a glob over the
-/// path below the searched folder.
+/// path below the searched folder. İ, ı and i are three letters here, as to fd: a search may find more than was
+/// typed, but only what is named is left out.
 #[derive(Debug, Clone, Default)]
 pub struct Excludes {
     names: Vec<Glob>,
@@ -826,9 +828,9 @@ impl Excludes {
             let path = pattern.replace('/', "\\");
             let path = path.trim_matches('\\');
             if path.contains('\\') {
-                excludes.paths.push(Glob::new(path));
+                excludes.paths.push(Glob::bounded(path.to_lowercase(), usize::MAX));
             } else if !path.is_empty() {
-                excludes.names.push(Glob::for_name(path));
+                excludes.names.push(Glob::bounded(path.to_lowercase(), 4 * MAX_NAME));
             }
         }
         excludes
@@ -837,7 +839,11 @@ impl Excludes {
     /// Whether `name` matches a name pattern, so it is skipped. `folded` is as for `Glob::matches`.
     #[must_use]
     pub fn name(&self, name: &[u8], folded: Option<&[u8]>) -> bool {
-        self.names.iter().any(|g| g.matches(name, folded))
+        if self.names.is_empty() {
+            return false;
+        }
+        let lower = folded.map(|folded| lowercase(name, folded));
+        self.names.iter().any(|g| g.matches(name, lower.as_deref()))
     }
 
     /// Whether any pattern has a separator, so `path` is worth calling.
@@ -849,10 +855,21 @@ impl Excludes {
     /// `relative` is a path below the searched folder, with `\` separators.
     #[must_use]
     pub fn path(&self, relative: &str) -> bool {
-        let folded = (!relative.is_ascii()).then(|| fold(relative));
+        let lower = (!relative.is_ascii()).then(|| relative.to_lowercase());
         self.paths
             .iter()
-            .any(|g| g.matches(relative.as_bytes(), folded.as_deref().map(str::as_bytes)))
+            .any(|g| g.matches(relative.as_bytes(), lower.as_deref().map(str::as_bytes)))
+    }
+}
+
+/// `name` in lowercase. Its `folded` form is that already, unless one of the letters that [`fold`] makes an i is in it.
+fn lowercase<'f>(name: &[u8], folded: &'f [u8]) -> Cow<'f, [u8]> {
+    // İ, ı and the combining dot, two bytes each in UTF-8.
+    let changed = |pair: &[u8]| matches!(pair, [0xC4, 0xB0 | 0xB1] | [0xCC, 0x87]);
+    if name.windows(2).any(changed) {
+        Cow::Owned(wtf8::lossy(name).to_lowercase().into_bytes())
+    } else {
+        Cow::Borrowed(folded)
     }
 }
 

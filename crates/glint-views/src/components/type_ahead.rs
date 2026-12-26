@@ -14,6 +14,7 @@ use crate::t;
 use glint_model::entries::FileEntry;
 use glint_model::keyboard::readings_of_keys;
 use glint_model::paths::extension_start;
+use glint_model::text::{fold, fold_lower};
 use glint_win::locale::decomposed;
 use std::time::{Duration, Instant};
 
@@ -41,10 +42,10 @@ pub(crate) struct TypeAhead {
 /// Whether a later word of the item's name starts with `typed`, as in "2024 Budget.xlsx" for "budget". The extension is
 /// no word.
 fn has_word(item: &FileEntry, typed: &str) -> bool {
-    let end = extension_start(&item.lower, item.dir).unwrap_or(item.lower.len());
-    item.lower.match_indices(typed).any(|(at, _)| {
-        let before = item
-            .lower
+    let name = fold_lower(&item.lower);
+    let end = extension_start(&name, item.dir).unwrap_or(name.len());
+    name.match_indices(typed).any(|(at, _)| {
+        let before = name
             .split_at_checked(at)
             .and_then(|(before, _)| before.chars().next_back());
         at < end && before.is_some_and(|sign| !sign.is_alphanumeric())
@@ -136,14 +137,17 @@ impl TypeAhead {
                 .map(|k| (first + k) % rows.len())
                 .find(|&i| rows.get(i).is_some_and(fits))
         };
-        let next =
-            |typed: &str| find(&|item| item.lower.starts_with(typed)).or_else(|| find(&|item| has_word(item, typed)));
+        // An i finds İ and ı, as a search's does.
+        let next = |typed: &str| {
+            let typed = &*fold(typed);
+            find(&|item| fold_lower(&item.lower).starts_with(typed)).or_else(|| find(&|item| has_word(item, typed)))
+        };
         let word = typed.concat();
         // A Mac writes a letter and its mark as two characters, which look the same.
         let as_a_mac = || decomposed(&word).and_then(|word| next(&word));
         next(&word).or_else(as_a_mac).or_else(|| {
             let readings = readings_of_keys(typed, &(self.keyboards)());
-            readings.iter().find_map(|read| next(&read.to_lowercase()))
+            readings.iter().find_map(|read| next(read))
         })
     }
 
@@ -317,6 +321,19 @@ mod tests {
     fn arabic_names_match_by_their_first_letters() {
         let rows = rows(&["تقرير.pdf", "Report.txt", "صورة.jpg"]);
         assert_eq!(fresh().press("ص", Instant::now(), None, &rows), Some(2));
+    }
+
+    #[test]
+    fn a_name_is_found_by_an_i_with_or_without_its_dot() {
+        let rows = rows(&["alpha", "IŞIK.txt", "İstanbul.txt", "eski ILIK.txt"]);
+        let word = |typed: &str| {
+            let mut t = fresh();
+            let jumps = typed
+                .chars()
+                .map(|key| t.press(&key.to_string(), Instant::now(), None, &rows));
+            jumps.last().flatten()
+        };
+        assert_eq!([word("ış"), word("is"), word("ılı")], [Some(1), Some(2), Some(3)]);
     }
 
     #[test]
