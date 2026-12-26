@@ -234,6 +234,7 @@ fn each_row_of_the_marks_menu_hands_back_its_own_item() {
         [
             Some(MarkItem::Settings),
             Some(MarkItem::Themes),
+            Some(MarkItem::Plugins),
             Some(MarkItem::Studio),
             Some(MarkItem::Palette),
             Some(MarkItem::Shortcuts),
@@ -947,19 +948,80 @@ fn settings_are_at_the_sidebars_foot_and_a_press_opens_them(cx: &mut TestAppCont
     let _guard = testing::lock();
     for rtl in [false, true] {
         let (mut visual, _workspace) = open_workspace(cx, rtl);
-        let (rail, button) = (
+        let (rail, plugins, themes, button) = (
             bounds_of(&mut visual, "sidebar"),
+            bounds_of(&mut visual, "sidebar-plugins"),
+            bounds_of(&mut visual, "sidebar-themes"),
             bounds_of(&mut visual, "sidebar-settings"),
         );
         assert!(
-            rail.contains(&button.origin) && rail.bottom() - button.bottom() < button.size.height,
-            "{button:?} in {rail:?}"
+            rail.contains(&plugins.origin)
+                && plugins.bottom() <= themes.top()
+                && themes.bottom() <= button.top()
+                && rail.bottom() - button.bottom() < button.size.height,
+            "{plugins:?} / {themes:?} / {button:?} in {rail:?}"
         );
         // It stays there as the preview pane comes over it.
         visual.update(|window, cx| window.dispatch_action(Box::new(actions::MovePreview), cx));
         visual.run_until_parked();
         assert_eq!(bounds_of(&mut visual, "sidebar-settings"), button);
-        assert!(bounds_of(&mut visual, "preview-pane").bottom() <= button.top());
+        assert!(bounds_of(&mut visual, "preview-pane").bottom() <= plugins.top());
+        // Compact footer puts all three side by side on a single row.
+        visual.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = true));
+        settle(&mut visual);
+        let (cp, ct, cs) = (
+            bounds_of(&mut visual, "sidebar-plugins"),
+            bounds_of(&mut visual, "sidebar-themes"),
+            bounds_of(&mut visual, "sidebar-settings"),
+        );
+        assert!((cp.top() - ct.top()).abs() < px(1.) && (ct.top() - cs.top()).abs() < px(1.));
+        visual.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = false));
+        settle(&mut visual);
+        // Reordering puts Settings above Plugins.
+        visual.update(|_, cx| {
+            state::update(cx, |s| {
+                s.sidebar_foot_order = ["foot:settings", "foot:plugins", "foot:themes"]
+                    .map(String::from)
+                    .to_vec();
+            });
+        });
+        settle(&mut visual);
+        assert!(
+            bounds_of(&mut visual, "sidebar-settings").bottom() <= bounds_of(&mut visual, "sidebar-plugins").top()
+                && bounds_of(&mut visual, "sidebar-plugins").bottom() <= bounds_of(&mut visual, "sidebar-themes").top()
+        );
+        // Hiding Themes removes only Themes; hiding all three removes all three.
+        visual.update(|_, cx| state::update(cx, |s| s.sidebar_hidden = vec!["foot:themes".to_string()]));
+        settle(&mut visual);
+        assert!(testing::has_id(&mut visual, "sidebar-plugins"));
+        assert!(!testing::has_id(&mut visual, "sidebar-themes"));
+        assert!(testing::has_id(&mut visual, "sidebar-settings"));
+        visual.update(|_, cx| {
+            state::update(cx, |s| {
+                s.sidebar_hidden = ["foot:plugins", "foot:themes", "foot:settings"]
+                    .map(String::from)
+                    .to_vec();
+            });
+        });
+        settle(&mut visual);
+        for gone in ["sidebar-plugins", "sidebar-themes", "sidebar-settings"] {
+            assert!(!testing::has_id(&mut visual, gone), "{gone} should be hidden");
+        }
+        // Reset back to default for the click tests below.
+        visual.update(|_, cx| {
+            state::update(cx, |s| {
+                s.sidebar_hidden.clear();
+                s.sidebar_foot_order.clear();
+            });
+        });
+        settle(&mut visual);
+        // Clicking Themes opens the theme gallery; Back returns to the workspace.
+        testing::click(&mut visual, "sidebar-themes");
+        settle(&mut visual);
+        assert!(testing::has_id(&mut visual, "theme-gallery"));
+        testing::click(&mut visual, "gallery-back");
+        settle(&mut visual);
+        assert!(!testing::has_id(&mut visual, "theme-gallery"));
         testing::click(&mut visual, "sidebar-settings");
         settle(&mut visual);
         visual.update(|window, cx| assert!(window.has_active_dialog(cx)));

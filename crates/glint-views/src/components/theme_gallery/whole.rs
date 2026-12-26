@@ -13,7 +13,7 @@ use glint_model::style::ThemeFile;
 use gpui_kit::accesskit::Live;
 
 /// The most that are asked for at once of the themes that are seen.
-const AT_ONCE: usize = 4;
+const AT_ONCE: usize = 8;
 
 /// What is done with the gallery then.
 type Then = Box<dyn FnOnce(&mut Gallery, &mut Window, &mut Context<Gallery>)>;

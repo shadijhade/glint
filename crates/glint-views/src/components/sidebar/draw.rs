@@ -214,6 +214,7 @@ impl Sidebar {
             Row::Label(label) => Self::draw_label(ix, label, &t, focused, cx),
             Row::Tag(tag) => Self::draw_tag(ix, tag, &t, focused, cx),
             Row::AddConnection => Self::draw_add(ix, &t, look, cx),
+            Row::Workspaces | Row::Foot(_) => div().into_any_element(),
             Row::Edit(edit) => self.draw_edit(ix, edit, &t, look, cx),
             Row::Reset => Self::draw_reset(ix, &t, look, cx),
         }

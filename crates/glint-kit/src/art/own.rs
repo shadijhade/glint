@@ -15,13 +15,11 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 /// The bytes of pictures to keep.
-const KEPT: usize = 24 << 20;
+const KEPT: usize = 48 << 20;
 /// The most pixels a picture has along a side.
 const LARGEST: f32 = 2048.;
 /// The bytes of the largest picture that is made on the UI thread where one can come a little later: 256 pixels square.
 pub(super) const AT_ONCE: usize = 256 * 256 * 4;
-/// How many are made at a time off the UI thread. The others wait for the next frame.
-pub(super) const MOST_MAKING: usize = 2;
 
 thread_local! {
     static PICTURES: RefCell<MadeCache<Asked>> = RefCell::new(MadeCache::within(KEPT));
@@ -200,6 +198,20 @@ pub fn fitted(drawing: &Drawing, across: Pixels, own: Hsla, sign: Option<IconNam
     let (wide, high) = drawing.sides();
     let most = f32::from(wide.max(high).max(1));
     let side = |side: u16| across * (f32::from(side) / most);
+    if super::small::clock().is_some() {
+        let asked = Asked::of(drawing, (side(wide), side(high)), own, sign, Pose::UPRIGHT, cx);
+        if matches!(
+            PICTURES.with(|pictures| pictures.borrow_mut().get(asked)),
+            Held::Undrawable
+        ) {
+            return None;
+        }
+        let Some((picture, _)) = picture_soon(drawing, asked, cx) else {
+            return Some(div().flex_none().size(across));
+        };
+        let drawn = img(picture).size(across).object_fit(ObjectFit::Contain);
+        return Some(div().flex_none().size(across).child(drawn));
+    }
     let picture = picture(drawing, (side(wide), side(high)), own, sign, Pose::UPRIGHT, cx)?;
     let drawn = img(picture).size(across).object_fit(ObjectFit::Contain);
     Some(div().flex_none().size(across).child(drawn))
@@ -245,16 +257,17 @@ pub(super) fn picture_soon(drawing: &Drawing, asked: Asked, cx: &App) -> Option<
     }
     let begins = MAKING.with(|making| {
         let mut making = making.borrow_mut();
-        making.len() < MOST_MAKING && making.insert(asked)
+        making.len() < super::max_making() && making.insert(asked)
     });
     if begins {
+        let sign = asked.sign.and_then(|sign| glyph(sign, cx));
         let (drawing, renderer) = (drawing.clone(), cx.svg_renderer());
-        let made = cx.background_spawn(async move { asked.made(&drawing, None, &renderer) });
+        let made = cx.background_spawn(async move { asked.made(&drawing, sign.as_deref(), &renderer) });
         cx.spawn(async move |cx| {
             let made = made.await;
             MAKING.with(|making| making.borrow_mut().remove(&asked));
             keep(&PICTURES, asked, made);
-            cx.update(App::refresh_windows);
+            cx.update(super::request_refresh);
         })
         .detach();
     }

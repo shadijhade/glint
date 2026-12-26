@@ -57,6 +57,7 @@ impl Workspace {
         vec![
             MarkItem::Settings.row(),
             MarkItem::Themes.row(),
+            MarkItem::Plugins.row(),
             MarkItem::Studio.row(),
             MarkItem::Palette.row(),
             MarkItem::Shortcuts.row(),
@@ -97,6 +98,7 @@ impl Workspace {
                 match item {
                     MarkItem::Settings => Self::open_settings(window, cx),
                     MarkItem::Themes => this.toggle_gallery(window, cx),
+                    MarkItem::Plugins => window.dispatch_action(Box::new(actions::OpenPlugins), cx),
                     MarkItem::Studio => this.toggle_studio(window, cx),
                     MarkItem::Palette => palette::toggle(window, cx),
                     MarkItem::Shortcuts => dialogs::shortcuts::open(window, cx),
@@ -365,6 +367,7 @@ fn title_bar_ends(window: &Window) -> (f32, f32) {
 pub(super) enum MarkItem {
     Settings,
     Themes,
+    Plugins,
     Studio,
     Palette,
     Shortcuts,
@@ -377,6 +380,7 @@ impl MarkItem {
         let (label, icon, action): (SharedString, IconName, &dyn Action) = match self {
             Self::Settings => (t!("Settings"), IconName::Settings, &actions::OpenSettings),
             Self::Themes => (t!("Themes"), IconName::Palette, &actions::OpenThemes),
+            Self::Plugins => (t!("Plugins"), IconName::Blocks, &actions::OpenPlugins),
             Self::Studio => (t!("Theme Studio"), IconName::Paintbrush, &actions::OpenStudio),
             Self::Palette => (t!("Command palette"), IconName::Command, &actions::CommandPalette),
             Self::Shortcuts => (t!("Keyboard shortcuts"), IconName::Keyboard, &actions::ShowShortcuts),

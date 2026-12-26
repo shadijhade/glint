@@ -58,6 +58,9 @@ fn name_of(part: &SidebarPart, cx: &App) -> SharedString {
         SidebarPart::Known(id) => t!(id.name()),
         SidebarPart::RecycleBin => t!("Recycle Bin"),
         SidebarPart::Section(section) => t!(section.title()),
+        SidebarPart::Workspaces => t!("Workspaces"),
+        SidebarPart::AddConnection => t!("Add a connection"),
+        SidebarPart::Foot(foot) => t!(foot.title()),
         SidebarPart::Plugin(place) => {
             let location = Location::Place(Place::Plugin(*place));
             let named = try_explorer(cx).map(|explorer| explorer.read(cx).tab_name(&location));

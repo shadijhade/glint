@@ -2953,7 +2953,8 @@ msgstr "Tam kelimeler, dosyaların içinde"
 msgid "Regular expression, inside files"
 msgstr "Normal ifade, dosyaların içinde"
 
-#: crates/glint-kit/src/actions.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-kit/src/actions.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/palette/commands.rs
@@ -3739,12 +3740,28 @@ msgstr "Ağ"
 msgid "Searches"
 msgstr "Aramalar"
 
-#: crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Plugins"
 msgstr "Eklentiler"
+
+#. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
+#: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
+#: crates/glint-views/src/components/style/keep.rs
+#: crates/glint-views/src/components/theme_gallery/mod.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Themes"
+msgstr "Temalar"
 
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
@@ -5477,18 +5494,6 @@ msgstr "Kenar çubuğunu yeniden boyutlandır"
 #: crates/glint-ui/src/workspace/chrome.rs
 msgid "Glint: settings and more"
 msgstr "Glint: ayarlar ve daha fazlası"
-
-#. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
-#: crates/glint-ui/src/workspace/chrome.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/style/keep.rs
-#: crates/glint-views/src/components/theme_gallery/mod.rs
-#: crates/glint-views/src/components/theme_gallery/title.rs
-#: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "Themes"
-msgstr "Temalar"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -12445,6 +12450,18 @@ msgstr "Sabitlenenleri döşeme olarak göster"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Compact sidebar footer"
+msgstr "Kompakt kenar çubuğu altlığı"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Show Plugins, Themes and Settings as icons side by side instead of labeled "
+"rows"
+msgstr "Eklentiler, Temalar ve Ayarlar düğmelerini etiketli satırlar yerine yan yana simgeler olarak göster"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "Kenar çubuğundaki bulut sürücüleri"
 
@@ -12463,8 +12480,8 @@ msgid "What the sidebar shows"
 msgstr "Kenar çubuğu içeriği"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Hide sections and places, or put them in another order"
-msgstr "Bölümleri ve konumları gizleyin veya sıralarını değiştirin"
+msgid "Hide sections, places, or footer buttons, and put them in another order"
+msgstr "Bölümleri, yerleri veya altlık düğmelerini gizleyin ve sıralamasını değiştirin"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Add them"
@@ -14091,12 +14108,14 @@ msgstr "Ekle"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "{n} update"
 msgstr "{n} güncelleme"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "{n} updates"
 msgstr "{n} güncelleme"
@@ -14852,7 +14871,9 @@ msgid "What's tagged “{tag}”"
 msgstr "“{tag}” ile etiketlenenler"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
 msgid "Add a connection"
 msgstr "Bağlantı ekle"
 
@@ -14869,6 +14890,10 @@ msgstr "Hızlı erişime sabitle"
 msgid "Alt+Shift+Up and Alt+Shift+Down move it"
 msgstr "Alt+Shift+Yukarı ve Alt+Shift+Aşağı bunu taşır"
 
+#: crates/glint-views/src/components/sidebar/foot.rs
+msgid "{count} available"
+msgstr "{count} kullanılabilir"
+
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "Edit sidebar shows it again: right-click the sidebar."
 msgstr ""
@@ -14877,6 +14902,13 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
 msgstr "{name} kenar çubuğundan gizlendi"
+
+#: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
+#: crates/glint-views/src/components/sidebar/workspaces.rs
+msgid "Workspaces"
+msgstr "Çalışma alanları"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs
@@ -15060,10 +15092,6 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspace name"
 msgstr "Çalışma alanı adı"
-
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-msgid "Workspaces"
-msgstr "Çalışma alanları"
 
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Save the tabs and panes as a workspace, or switch to one"
@@ -21808,6 +21836,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Hide sections and places, or put them in another order"
+#~ msgstr "Bölümleri ve konumları gizleyin veya sıralarını değiştirin"
 
 #~ msgid "it isn't a RAR archive UnRAR can read"
 #~ msgstr "UnRAR'ın okuyabileceği bir RAR arşivi değil"

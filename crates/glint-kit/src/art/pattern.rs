@@ -2,7 +2,7 @@
 //! seamless tile, made once in its colors at whole device pixels and laid from the window's own corner, so that what is on
 //! the sheet goes on where what is on the window ends.
 
-use super::own::{AT_ONCE, MOST_MAKING, safely};
+use super::own::{AT_ONCE, safely};
 use super::page::{Finish, Page, Words};
 use super::tiled::tiled;
 use super::{Held, MadeCache, Named, SCALE, dotted, keep, looks, rasterized};
@@ -16,7 +16,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 /// The bytes of tiles to keep: what a person drags a color through is let go again.
-const KEPT: usize = 6 << 20;
+const KEPT: usize = 16 << 20;
 /// The most device pixels a tile has along a side.
 const LARGEST: f32 = 1600.;
 /// The fewest device pixels that are laid along a side. Each piece that is laid costs the same however small it is, so a tile
@@ -146,12 +146,13 @@ impl Drawing {
         made
     }
 
-    /// [`Self::picture`] where one can come a little later, and how many device pixels it has: a large one of the person's own
-    /// is made off the UI thread, and until it is there the last one of that drawing is shown.
+    /// [`Self::picture`] where one can come a little later, and how many device pixels it has: a large tile or any tile
+    /// in a window in small is made off the UI thread, and until it is there the last one of that drawing is shown.
     fn picture_soon(self, file: Option<&style::Drawing>, cx: &App) -> Option<(Arc<RenderImage>, (u16, u16))> {
-        let Some(file) = file.filter(|_| self.bytes() > AT_ONCE) else {
+        let slow = self.bytes() > AT_ONCE || super::small::clock().is_some();
+        if !slow {
             return Some((self.picture(file, cx)?, self.laid()));
-        };
+        }
         match TILES.with(|tiles| tiles.borrow_mut().get(self)) {
             Held::Picture(kept) => return Some((kept, self.laid())),
             Held::Undrawable => return None,
@@ -159,25 +160,28 @@ impl Drawing {
         }
         let begins = MAKING.with(|making| {
             let mut making = making.borrow_mut();
-            making.len() < MOST_MAKING && making.insert(self)
+            making.len() < super::max_making() && making.insert(self)
         });
         if begins {
-            let (file, renderer) = (file.clone(), cx.svg_renderer());
-            let made = cx.background_spawn(async move { self.made(Some(&file), &renderer) });
+            let (file, renderer) = (file.cloned(), cx.svg_renderer());
+            let made = cx.background_spawn(async move { self.made(file.as_ref(), &renderer) });
             cx.spawn(async move |cx| {
                 let made = made.await;
                 MAKING.with(|making| making.borrow_mut().remove(&self));
                 keep(&TILES, self, made);
-                cx.update(App::refresh_windows);
+                cx.update(super::request_refresh);
             })
             .detach();
         }
         let last = |is: &dyn Fn(Self) -> bool| TILES.with(|tiles| tiles.borrow_mut().last(is));
-        let (id, page) = self.own.map(|(id, _, page)| (id, page))?;
-        // The window's and the sheet's are on different grounds: each goes on with its own.
-        let last = last(&|other| other.own.is_some_and(|own| (own.0, own.2) == (id, page)))
-            .or_else(|| last(&|other| other.own.is_some_and(|own| own.0 == id)));
-        last.map(|(other, picture)| (picture, other.laid()))
+        let found = if let Some((id, page)) = self.own.map(|(id, _, page)| (id, page)) {
+            // The window's and the sheet's are on different grounds: each goes on with its own.
+            last(&|other| other.own.is_some_and(|own| (own.0, own.2) == (id, page)))
+                .or_else(|| last(&|other| other.own.is_some_and(|own| own.0 == id)))
+        } else {
+            last(&|other| other.own.is_none() && other.pattern == self.pattern)
+        };
+        found.map(|(other, picture)| (picture, other.laid()))
     }
 
     /// Makes what is laid of it, of `file` where that is the person's own one.
@@ -370,5 +374,24 @@ mod tests {
             ..chosen(style::Pattern::Dots)
         };
         assert_eq!(Drawing::of(none, None, None, &Tokens::dark()), None);
+    }
+
+    #[gpui_kit::test]
+    fn a_built_in_pattern_in_a_window_in_small_comes_a_little_later(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let asked = Drawing::of(
+            chosen(style::Pattern::Honeycomb),
+            Color::parse("#4488aa"),
+            None,
+            &Tokens::dark(),
+        )
+        .expect("a pattern");
+        let drawn = |cx: &mut gpui_kit::TestAppContext| {
+            cx.update(|cx| super::super::small::drawn(|| asked.picture_soon(None, cx).is_some()))
+        };
+        assert!(!drawn(cx), "nothing is made on the UI thread");
+        cx.run_until_parked();
+        assert!(drawn(cx));
     }
 }

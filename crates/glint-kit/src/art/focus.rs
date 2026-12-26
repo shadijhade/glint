@@ -38,14 +38,21 @@ pub(super) fn aside(
     wide: f32,
     renderer: &SvgRenderer,
 ) -> f32 {
-    let mut found = FOUND.lock().unwrap_or_else(PoisonError::into_inner);
-    let known = found.iter().find(|(of, _)| *of == versions).map(|(_, middle)| *middle);
+    let known = FOUND
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|(of, _)| *of == versions)
+        .map(|(_, middle)| *middle);
     let middle = known.unwrap_or_else(|| {
         let middle = middle(svg, sides, ground, renderer);
-        if found.len() >= KEPT {
-            found.remove(0);
+        let mut found = FOUND.lock().unwrap_or_else(PoisonError::into_inner);
+        if !found.iter().any(|(of, _)| *of == versions) {
+            if found.len() >= KEPT {
+                found.remove(0);
+            }
+            found.push((versions, middle));
         }
-        found.push((versions, middle));
         middle
     });
     middle.map_or(0., |middle| (middle - wide / 2.).max(0.))

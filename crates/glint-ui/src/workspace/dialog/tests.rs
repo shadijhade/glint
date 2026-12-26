@@ -111,7 +111,13 @@ fn the_window_has_the_strip_in_place_of_the_tabs_the_dock_the_mark_and_settings(
         testing::has_id(&mut rig.visual, "asking"),
         "the program that asks, where the mark is"
     );
-    for gone in ["dock", "glint-mark", "sidebar-settings"] {
+    for gone in [
+        "dock",
+        "glint-mark",
+        "sidebar-plugins",
+        "sidebar-themes",
+        "sidebar-settings",
+    ] {
         assert!(!testing::has_id(&mut rig.visual, gone), "{gone} is left out");
     }
     // The program's title for its dialog.

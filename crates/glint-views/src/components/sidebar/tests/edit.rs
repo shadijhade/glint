@@ -74,10 +74,11 @@ fn the_sidebar_is_edited_in_place_each_press_hiding_or_showing_a_row(cx: &mut Te
     let title = w.row_of("h:This PC");
     w.right_click(("heading", title));
     w.choose("Edit sidebar");
-    assert!(w.editing() && w.has("Done") && !w.has("Workspaces"));
+    assert!(w.editing() && w.has("Done") && !testing::has_id(&mut w.cx, "workspaces"));
     assert_eq!(
         w.names(),
         [
+            "+ Workspaces",
             "+ Quick access",
             "+ Recent",
             "+ Gallery",
@@ -94,6 +95,10 @@ fn the_sidebar_is_edited_in_place_each_press_hiding_or_showing_a_row(cx: &mut Te
             r"+ photos (\\nas)",
             r"+ music (\\nas)",
             "+ Searches",
+            "+ Add a connection",
+            "+ Plugins",
+            "+ Themes",
+            "+ Settings",
         ]
     );
     // A place goes faded and stays to be shown again; a section takes its places along.
@@ -266,4 +271,45 @@ fn what_is_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Tes
         );
         assert_eq!(w.pinned(), [DOCS.to_string(), place.clone()]);
     }
+}
+
+#[gpui_kit::test]
+fn workspaces_add_connection_and_foot_buttons_can_be_hidden_reordered_and_reset(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = full(cx);
+    w.sidebar.update(&mut w.cx, |s, cx| s.set_editing(true, cx));
+    w.press_row("workspaces");
+    w.press_row("add");
+    w.press_row("foot:themes");
+    assert_eq!(w.hidden(), ["workspaces", "addConnection", "foot:themes"]);
+    assert_eq!(w.is_on("workspaces"), Some(false));
+    assert_eq!(w.is_on("add"), Some(false));
+    assert_eq!(w.is_on("foot:themes"), Some(false));
+
+    // Move Settings up above Themes (foot items reorder among themselves).
+    w.cursor_on("foot:settings");
+    w.press("alt-shift-up");
+    let foot_order = w.cx.update(|_, cx| state::settings(cx).sidebar_foot_order.clone());
+    assert_eq!(foot_order, ["foot:plugins", "foot:settings", "foot:themes"]);
+
+    // Compact footer sets Reset eligible and Reset clears all sidebar customization.
+    w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = true));
+    w.frame();
+    w.press("end");
+    assert_eq!(w.cursor_row().as_deref(), Some("reset"));
+    w.press("enter");
+    let (hidden, order, foot_order, compact) = w.cx.update(|_, cx| {
+        let s = state::settings(cx);
+        (
+            s.sidebar_hidden.clone(),
+            s.sidebar_order.clone(),
+            s.sidebar_foot_order.clone(),
+            s.rail.compact_footer,
+        )
+    });
+    assert_eq!(
+        (hidden, order, foot_order, compact),
+        (Vec::new(), Vec::new(), Vec::new(), false)
+    );
 }

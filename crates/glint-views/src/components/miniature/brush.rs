@@ -9,7 +9,18 @@ use crate::theme::glass::{self, Pane};
 use crate::theme::{self, Outfit, Region, Tokens, region};
 use crate::{art, i18n};
 use gpui_kit::{GlassMaterial, Result, ShapedLine, TextRun, TransformationMatrix, TruncateFrom, quad};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::mem;
+use std::sync::Arc;
+
+type ShapedKey = (SharedString, SharedString, u32, u32, [u32; 4], Option<u32>, u32, bool);
+
+const MAX_SHAPED: usize = 1024;
+
+thread_local! {
+    static SHAPED: RefCell<HashMap<ShapedKey, Arc<ShapedLine>>> = RefCell::new(HashMap::new());
+}
 
 /// A box in the window.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -126,7 +137,7 @@ pub(super) enum Stroke {
     Shadow(Bounds<Pixels>, Pixels, Vec<BoxShadow>),
     Glass(Bounds<Pixels>, Corners<Pixels>, Box<GlassMaterial>),
     /// A line of text, in the middle of its box from the top to the foot.
-    Words(Box<ShapedLine>, Bounds<Pixels>),
+    Words(Arc<ShapedLine>, Bounds<Pixels>),
     Sign(SharedString, Bounds<Pixels>, Hsla),
     Element(AnyElement),
     /// What is seen in a box alone.
@@ -363,7 +374,7 @@ impl<'a> Brush<'a> {
             To::End => x - wide,
         };
         let place = self.place(Area::at((from, y - words.size), wide, words.size * 2.));
-        self.strokes.push(Stroke::Words(Box::new(line), place));
+        self.strokes.push(Stroke::Words(line, place));
         wide
     }
 
@@ -372,12 +383,23 @@ impl<'a> Brush<'a> {
         self.shaped(text.into(), words).width.into()
     }
 
-    pub(super) fn shaped(&self, text: SharedString, words: &Words) -> ShapedLine {
+    pub(super) fn shaped(&self, text: SharedString, words: &Words) -> Arc<ShapedLine> {
         let family = words.font.clone().unwrap_or_else(|| theme::ui_font(self.cx));
-        let font = Font {
-            weight: self.outfit.weight(words.weight, self.cx),
-            ..font(family)
-        };
+        let weight = self.outfit.weight(words.weight, self.cx);
+        let key: ShapedKey = (
+            text.clone(),
+            family.clone(),
+            weight.0.to_bits(),
+            words.size.to_bits(),
+            [words.color.h, words.color.s, words.color.l, words.color.a].map(f32::to_bits),
+            words.room.map(f32::to_bits),
+            self.scale.to_bits(),
+            self.mirrored,
+        );
+        if let Some(cached) = SHAPED.with_borrow(|cache| cache.get(&key).cloned()) {
+            return cached;
+        }
+        let font = Font { weight, ..font(family) };
         let size = px(words.size);
         let run = |text: &SharedString| TextRun {
             len: text.len(),
@@ -395,18 +417,27 @@ impl<'a> Brush<'a> {
             written.shape_line(line, size, &[run], None)
         };
         let line = shaped(text.clone());
-        let Some(room) = words.room.filter(|room| line.width > px(*room)) else {
-            return line;
+        let line = if let Some(room) = words.room.filter(|room| line.width > px(*room)) {
+            let runs = [run(&text)];
+            let (cut, _) = written.line_wrapper(font.clone(), size).truncate_line(
+                text,
+                px(room.max(0.)),
+                "…",
+                &runs,
+                TruncateFrom::End,
+            );
+            shaped(cut)
+        } else {
+            line
         };
-        let runs = [run(&text)];
-        let (cut, _) = written.line_wrapper(font.clone(), size).truncate_line(
-            text,
-            px(room.max(0.)),
-            "…",
-            &runs,
-            TruncateFrom::End,
-        );
-        shaped(cut)
+        let line = Arc::new(line);
+        SHAPED.with_borrow_mut(|cache| {
+            if cache.len() >= MAX_SHAPED {
+                cache.clear();
+            }
+            cache.insert(key, Arc::clone(&line));
+        });
+        line
     }
 
     /// `sign`, `across` wide round the point `at`, as the theme draws its lines.

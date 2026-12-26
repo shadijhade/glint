@@ -15,10 +15,10 @@ use crate::explorer::{DropAction, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::platform::dragdrop::Answer;
-use crate::{core_bridge, drops, t};
+use crate::{core_bridge, drops, state, t};
 use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
-use glint_model::sidebar::{SidebarPart, SidebarSection};
+use glint_model::sidebar::{SidebarFoot, SidebarPart, SidebarSection};
 use glint_model::store::{PinKind, SavedSearch};
 use std::path::{Path, PathBuf};
 
@@ -39,7 +39,11 @@ enum TagAction {
 enum SidebarChoice {
     /// Puts the first where the second stands: the section, up or down.
     Move(Movable, Movable),
+    /// Reorders a foot button in `Settings::sidebar_foot_order`.
+    MoveFoot(SidebarFoot, SidebarFoot),
     Hide(SidebarPart),
+    /// Toggles compact icon-only footer buttons.
+    ToggleCompactFooter,
     /// Edits the sidebar.
     Edit,
     /// Puts the preview pane at the sidebar's foot, or back beside the files.
@@ -87,7 +91,7 @@ impl Sidebar {
                 folded: Some(_),
                 ..
             } => self.toggle_fold(section, cx),
-            Row::Heading { .. } | Row::Offer { .. } | Row::Note { .. } => {}
+            Row::Heading { .. } | Row::Offer { .. } | Row::Note { .. } | Row::Workspaces | Row::Foot(_) => {}
         }
     }
 
@@ -207,7 +211,7 @@ impl Sidebar {
                 if let Some(path) = place.target().cloned() {
                     let pin = |beside| match beside {
                         Some(Movable::Pin(place)) => Some(place),
-                        Some(Movable::Section(_) | Movable::File(_)) | None => None,
+                        Some(Movable::Section(_) | Movable::File(_) | Movable::Foot(_)) | None => None,
                     };
                     let (above, below) = self.beside(ix);
                     let part = place.part();
@@ -225,6 +229,19 @@ impl Sidebar {
                 let (label, remove) = (s.query.clone().into(), SidebarChoice::RemoveSearch(s.saved()));
                 let remove = Entry::pick(t!("Remove from the sidebar"), IconName::X, remove).node();
                 self.show_own_menu(vec![remove], label, position, window, cx);
+            }
+            Row::AddConnection if !self.editing && self.offer.is_none() => {
+                let nodes = vec![
+                    Entry::pick(
+                        t!("Hide from sidebar"),
+                        IconName::EyeOff,
+                        SidebarChoice::Hide(SidebarPart::AddConnection),
+                    )
+                    .node(),
+                    Node::Separator,
+                    Self::edit_row(),
+                ];
+                self.show_own_menu(nodes, t!("Add a connection"), position, window, cx);
             }
             Row::AddConnection => self.open_empty_menu(position, window, cx),
             _ => {}
@@ -264,6 +281,88 @@ impl Sidebar {
             }
         }
         self.show_own_menu(nodes, label.into(), at, window, cx);
+    }
+
+    /// Opens the context menu of a foot button (`Plugins`, `Themes`, `Settings`).
+    pub(super) fn open_foot_menu(
+        &mut self,
+        foot: SidebarFoot,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.editing || self.offer.is_some() {
+            return;
+        }
+        let (ordered, opens_on_hover, compact) = {
+            let s = state::settings(cx);
+            let ordered: Vec<SidebarFoot> = SidebarFoot::in_order(&s.sidebar_foot_order)
+                .into_iter()
+                .filter(|item| !SidebarPart::Foot(*item).is_hidden(&s.sidebar_hidden))
+                .collect();
+            (ordered, s.rail.opens_on_hover, s.rail.compact_footer)
+        };
+        let pos = ordered.iter().position(|item| *item == foot);
+        let above = pos
+            .and_then(|ix| ix.checked_sub(1))
+            .and_then(|ix| ordered.get(ix))
+            .copied();
+        let below = pos.and_then(|ix| ordered.get(ix + 1)).copied();
+        let put = |label, icon, target: Option<SidebarFoot>| {
+            target.map(|target| Entry::pick(label, icon, SidebarChoice::MoveFoot(foot, target)).node())
+        };
+        let mut nodes: Vec<Node> = [
+            put(t!("Move up"), IconName::ArrowUp, above),
+            put(t!("Move down"), IconName::ArrowDown, below),
+            Some(
+                Entry::pick(
+                    t!("Hide from sidebar"),
+                    IconName::EyeOff,
+                    SidebarChoice::Hide(SidebarPart::Foot(foot)),
+                )
+                .node(),
+            ),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        nodes.push(Node::Separator);
+        if !opens_on_hover {
+            nodes.push(
+                Entry::pick(
+                    t!("Compact sidebar footer"),
+                    IconName::LayoutGrid,
+                    SidebarChoice::ToggleCompactFooter,
+                )
+                .checked(compact)
+                .node(),
+            );
+        }
+        nodes.push(Self::edit_row());
+        self.show_own_menu(nodes, t!(foot.title()), at, window, cx);
+    }
+
+    /// Opens the right-click menu on the Workspaces button.
+    pub(super) fn open_workspaces_context_menu(
+        &mut self,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.editing || self.offer.is_some() {
+            return;
+        }
+        let nodes = vec![
+            Entry::pick(
+                t!("Hide from sidebar"),
+                IconName::EyeOff,
+                SidebarChoice::Hide(SidebarPart::Workspaces),
+            )
+            .node(),
+            Node::Separator,
+            Self::edit_row(),
+        ];
+        self.show_own_menu(nodes, t!("Workspaces"), at, window, cx);
     }
 
     /// Opens the menu of the sidebar's empty part at `at`.
@@ -316,7 +415,13 @@ impl Sidebar {
             this.menu_closed(menu, window, cx);
             match chose {
                 Some(SidebarChoice::Move(section, target)) => section.take_place_of(&target, window, cx),
+                Some(SidebarChoice::MoveFoot(foot, target)) => {
+                    state::update(cx, |s| foot.take_place_of(target, &mut s.sidebar_foot_order));
+                }
                 Some(SidebarChoice::Hide(part)) => hidden::hide(part, window, cx),
+                Some(SidebarChoice::ToggleCompactFooter) => {
+                    state::update(cx, |s| s.rail.compact_footer = !s.rail.compact_footer);
+                }
                 Some(SidebarChoice::Edit) => this.edit(window, cx),
                 Some(SidebarChoice::MovePreview) => window.dispatch_action(actions::MovePreview.boxed_clone(), cx),
                 Some(SidebarChoice::ExplorersPins) => this.add_explorers_pins(window, cx),
