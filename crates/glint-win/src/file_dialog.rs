@@ -19,6 +19,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_SelectionPatternId,
 };
 use windows::Win32::UI::Controls::{EM_REPLACESEL, EM_SETLIMITTEXT, EM_SETSEL, TDM_CLICK_BUTTON};
+use windows::Win32::UI::Shell::{SHELLFLAGSTATE, SHGetSettings, SSF_SHOWEXTENSIONS};
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_CLICK, BM_GETCHECK, CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL, CBN_SELCHANGE,
     CBN_SELENDOK, GWL_STYLE, GetWindowLongPtrW, IDCANCEL, IDNO, IDOK, IDYES, PostMessageW, WM_COMMAND,
@@ -87,6 +88,20 @@ pub fn look(window: Hwnd) -> Look {
     } else {
         Look::Untold
     }
+}
+
+/// Whether Windows hides the extensions of the types of file it knows, as it does unless told not to. An Open or Save
+/// As dialog then shows a name without the extension its program gave it, and has that one in mind for as long as
+/// nothing is typed into its name box: typed over, the same name is saved without it.
+#[must_use]
+pub fn hides_extensions() -> bool {
+    /// Where "extensions are shown" is among the settings, which are a bit each.
+    const SHOWN: i32 = 1 << 1;
+    let mut settings = SHELLFLAGSTATE::default();
+    // SAFETY: Windows writes the setting that is asked for to the local.
+    unsafe { SHGetSettings(&raw mut settings, SSF_SHOWEXTENSIONS.0) };
+    let settings = settings._bitfield;
+    settings & SHOWN == 0
 }
 
 /// What a dialog asks for.

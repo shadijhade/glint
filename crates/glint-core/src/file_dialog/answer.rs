@@ -7,7 +7,7 @@ use crate::fsx::{self, NewItem, numbered};
 use glint_model::file_dialog::{Answer, Asks, SaveAs, There, Typed, written};
 use glint_model::paths::into_text;
 use glint_win::CallError;
-use glint_win::file_dialog::{FileDialog, Group, Question, choose, press, write};
+use glint_win::file_dialog::{FileDialog, Group, Question, choose, hides_extensions, press, write};
 use glint_win::window::Hwnd;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -146,6 +146,9 @@ pub(super) trait Boxed {
 
     /// The box in which it, or its program, asks or says something now.
     fn question(&self) -> Option<Question>;
+
+    /// Whether it shows `folder`.
+    fn shows(&self, folder: &Path) -> bool;
 }
 
 impl Boxed for FileDialog {
@@ -168,6 +171,44 @@ impl Boxed for FileDialog {
     fn question(&self) -> Option<Question> {
         Self::question(self)
     }
+
+    fn shows(&self, folder: &Path) -> bool {
+        shows(self, folder)
+    }
+}
+
+/// Types `name` into the dialog's box, unless it is there: a name that is typed over loses the extension that Windows
+/// hides of it ([`save_as`]).
+///
+/// # Errors
+///
+/// When the dialog has gone, or its program doesn't answer.
+pub(super) fn put(dialog: &impl Boxed, name: &OsStr) -> Result<(), CallError> {
+    if dialog.name()? == name {
+        return Ok(());
+    }
+    dialog.set_name(name)
+}
+
+/// Gives the dialog where to save. Where Windows `hides` extensions, the dialog shows the name its program gave it
+/// without its extension, and saves it with that one only as long as nothing is typed into its box, the same name
+/// too. So a name that is still in its box, for the folder it shows, is left as it is, and its button pressed.
+///
+/// # Errors
+///
+/// When the dialog has gone, or its program doesn't answer.
+pub(super) fn save_as(dialog: &impl Boxed, save: &SaveAs, hides: bool) -> Result<Outcome, CallError> {
+    let taken = save.taken.is_some();
+    let held = || {
+        let name = save.path.file_name()?;
+        let folder = save.path.parent()?;
+        (dialog.name().ok()? == name && dialog.shows(folder)).then_some(())
+    };
+    if hides && !save.exactly && held().is_some() {
+        dialog.accept()?;
+        return Ok(outcome(dialog, taken));
+    }
+    enter(dialog, &typed(save), taken)
 }
 
 /// What goes into a dialog's name box to save as `save` says: the whole path, in quotes where the dialog is to add
@@ -217,7 +258,7 @@ pub(super) fn heard_out(dialog: &impl Boxed) -> Outcome {
 /// When the dialog has gone, or its program doesn't answer.
 pub(super) fn used(dialog: &impl Boxed, control: &Use, name: Option<&str>) -> Result<String, CallError> {
     if let Some(name) = name {
-        dialog.set_name(OsStr::new(name))?;
+        put(dialog, OsStr::new(name))?;
     }
     match control {
         Use::Press(button) => press(*button)?,
@@ -233,7 +274,7 @@ impl Dialog for FileDialog {
         match answer {
             Answer::Files(files) => open(self, files),
             Answer::Folder(folder) => choose_folder(self, folder),
-            Answer::Save(save) => enter(self, &typed(save), save.taken.is_some()),
+            Answer::Save(save) => save_as(self, save, hides_extensions()),
             Answer::Address(address) => enter(self, OsStr::new(address), false),
         }
     }
@@ -247,7 +288,7 @@ impl Dialog for FileDialog {
     }
 
     fn choose_kind(&self, index: usize, name: &str) -> Result<String, CallError> {
-        self.set_name(OsStr::new(name))?;
+        put(self, OsStr::new(name))?;
         FileDialog::choose_kind(self, index)?;
         renamed(self, name)
     }

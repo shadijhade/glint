@@ -504,6 +504,68 @@ fn an_old_dialog_asks_through_glint_before_a_file_is_replaced() {
 }
 
 #[test]
+fn a_name_that_is_left_as_its_program_gave_it_is_not_typed_over() {
+    glint_win::com::mta();
+    let at = Folder::new("kept");
+    let kept = |name: &str| SaveAs {
+        path: at.0.join(name),
+        exactly: false,
+        taken: None,
+    };
+    // A program that has no extension added. The name it gives is saved with the one it has, which the dialog doesn't
+    // show where Windows hides extensions, as long as nothing is typed over it.
+    let pick = Pick::Save {
+        file_name: OsStr::new("report.txt"),
+        types: TYPES,
+        default_extension: None,
+    };
+    let saved = answered(pick, &at.0, |dialog| {
+        let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
+        assert_eq!(asked.folder.as_deref(), Some(at.0.as_path()));
+        assert_eq!(
+            answer::save_as(&dialog, &kept(&asked.name), true).unwrap(),
+            Outcome::Closed
+        );
+    });
+    assert_eq!(saved, [at.0.join("report.txt")]);
+    // The same in a dialog of the older look, after one of its program's controls was used.
+    let old = Old {
+        save: true,
+        name: "new.txt",
+        with_controls: true,
+        ..Old::default()
+    };
+    let got = old.answered(&at.0, |dialog| {
+        let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
+        let tick = Use::Press(asked.controls[0].controls[0].window);
+        assert_eq!(asked.dialog.uses(&tick, Some(&asked.name)).unwrap(), asked.name);
+        assert_eq!(
+            answer::save_as(&dialog, &kept(&asked.name), true).unwrap(),
+            Outcome::Closed
+        );
+    });
+    assert_eq!(got.files, [at.0.join("new.txt")]);
+    // For another folder the name is typed, with its path, and saved as it reads.
+    let old = Old {
+        save: true,
+        name: "new.txt",
+        ..Old::default()
+    };
+    let inner = at.0.join("in it");
+    let mut read = String::new();
+    let got = old.answered(&at.0, |dialog| {
+        let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
+        let elsewhere = SaveAs {
+            path: inner.join(&asked.name),
+            ..kept("")
+        };
+        assert_eq!(answer::save_as(&dialog, &elsewhere, true).unwrap(), Outcome::Closed);
+        read = asked.name;
+    });
+    assert_eq!(got.files, [inner.join(read)]);
+}
+
+#[test]
 fn what_a_program_put_in_an_old_dialog_is_used_from_glint() {
     let at = Folder::new("old-controls");
     let asked_for = Old {

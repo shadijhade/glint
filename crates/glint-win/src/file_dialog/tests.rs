@@ -47,6 +47,7 @@ fn a_save_dialog_is_read_and_answered() {
         assert!(!dialog.button().is_empty());
         let shown = shown_by(&dialog);
         assert_eq!(dialog.name().unwrap(), *shown("report.txt"));
+        assert_eq!(hides_extensions(), dialog.name().unwrap() == "report");
         let kinds = dialog.kinds().unwrap();
         assert_eq!(kinds.len(), 2);
         assert!(kinds[0].to_str().unwrap().starts_with("Text"), "{kinds:?}");
@@ -448,6 +449,7 @@ fn an_old_dialog_is_told_and_read() {
         assert_eq!(dialog.asks(), Asks::Save);
         let name = dialog.name().unwrap();
         assert_eq!(name, *shown_as(&name)("new.txt"));
+        assert_eq!(hides_extensions(), name == "new");
         dialog.cancel().unwrap();
     });
 }

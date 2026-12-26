@@ -2,13 +2,13 @@
 //! a dialog is given whole paths, which it takes in any folder.
 
 use super::answer::{
-    Boxed, Dialog, Outcome, Stands, Use, enter, heard_out, now, outcome, renamed, replaces, typed, used,
+    Boxed, Dialog, Outcome, Stands, Use, enter, heard_out, now, outcome, put, renamed, replaces, save_as, used,
 };
 use super::{LOOK_EVERY, Said, leave};
 use glint_model::file_dialog::{Answer, written};
 use glint_model::paths::into_text;
 use glint_win::CallError;
-use glint_win::file_dialog::{Group, OldDialog, Question};
+use glint_win::file_dialog::{Group, OldDialog, Question, hides_extensions};
 use glint_win::shell::ShellItem;
 use glint_win::window::Hwnd;
 use std::ffi::{OsStr, OsString};
@@ -59,6 +59,10 @@ impl Boxed for OldDialog {
     fn question(&self) -> Option<Question> {
         Self::question(self)
     }
+
+    fn shows(&self, folder: &Path) -> bool {
+        self.folder().as_deref() == Some(folder)
+    }
 }
 
 impl Dialog for OldDialog {
@@ -69,7 +73,7 @@ impl Dialog for OldDialog {
             Answer::Files(files) => open(self, files),
             // It asks for no folder.
             Answer::Folder(_) => Ok(Outcome::Stays),
-            Answer::Save(save) => enter(self, &typed(save), save.taken.is_some()),
+            Answer::Save(save) => save_as(self, save, hides_extensions()),
             Answer::Address(address) => enter(self, OsStr::new(address), false),
         }
     }
@@ -83,7 +87,7 @@ impl Dialog for OldDialog {
     }
 
     fn choose_kind(&self, index: usize, name: &str) -> Result<String, CallError> {
-        self.set_name(OsStr::new(name))?;
+        put(self, OsStr::new(name))?;
         OldDialog::choose_kind(self, index)?;
         renamed(self, name)
     }
@@ -157,7 +161,7 @@ fn open(dialog: &OldDialog, files: &[PathBuf]) -> Result<Outcome, CallError> {
 pub(super) fn goes_to(dialog: &OldDialog, folder: &Path) -> Result<bool, CallError> {
     // Windows says what a folder is called through COM.
     glint_win::com::mta();
-    if dialog.folder().as_deref() == Some(folder) {
+    if dialog.shows(folder) {
         return Ok(true);
     }
     let Some(called) = ShellItem::from_path(folder).ok().and_then(|folder| folder.name()) else {
