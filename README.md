@@ -21,7 +21,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 
 **[Download the installer](https://github.com/shadijhade/glint/releases/latest/download/Glint-setup.exe)** · [Website](https://glint.rafd.tech/) · [What's new](#whats-new) · [Features](#features) · [Benchmarks](#benchmarks) · [Shortcuts](#keyboard-shortcuts) · [简体中文](README.zh-CN.md)
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/demo-still.webp"><source type="image/avif" srcset="screenshots/demo.avif"><img src="screenshots/demo-still.webp" alt="Glint over a mountain lake, from sunrise to the northern lights: a folder of photos opens and its tiles grow with the wheel, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows them on Space, and two more folders join the first in one tab" width="100%"></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/demo-still.webp"><source type="image/avif" srcset="screenshots/demo.avif"><img src="screenshots/demo-still.webp" alt="A click through Glint 1.0: the wheel turns a list of photos into tiles that grow, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows a PDF, a spreadsheet, code, a picture and a video on Space, two more folders join the first in one tab, the window wears eight of the 92 themes, and three of the 13 plugins turn a 3D model, arrange the pages of a PDF and edit a photo" width="100%"></picture>
 
 </div>
 
@@ -92,7 +92,7 @@ On Windows 11, the title bar and the sidebar now really show **Mica**, a soft ti
 
 **1.0** adds **Brazilian Portuguese** (translated by PortgasDev) and **Hebrew** (translated by Amlaach). 0.18 brought **Chinese** (translated by Helius), **German** and **Arabic**, 0.24 **Russian** and **Spanish**, and 0.25 **Turkish** and **Polish**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/languages-still.webp"><source type="image/avif" srcset="screenshots/languages.avif"><img src="screenshots/languages-still.webp" alt="The same folder in eight windows that turn past, each in another language: English, Turkish, German, Arabic, Russian, Spanish, Polish and Chinese, the Arabic one mirrored from right to left" width="100%"></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/languages-still.webp"><source type="image/avif" srcset="screenshots/languages.avif"><img src="screenshots/languages-still.webp" alt="The same folder in ten windows that stand one behind the other and are drawn up one by one, each in another language: English, Turkish, German, Arabic, Russian, Spanish, Polish, Chinese, Brazilian Portuguese and Hebrew, the Arabic and the Hebrew one mirrored from right to left" width="100%"></picture></p>
 
 Release notes: [1.0.0](https://github.com/shadijhade/glint/releases/tag/v1.0.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.27 put [several folders in one tab](https://github.com/shadijhade/glint/releases/tag/v0.27.0), 0.26 showed [Glint in other programs' dialogs](https://github.com/shadijhade/glint/releases/tag/v0.26.0), 0.25 made [deleting and undoing much faster](https://github.com/shadijhade/glint/releases/tag/v0.25.0), 0.24 added [larger text and a sidebar you arrange](https://github.com/shadijhade/glint/releases/tag/v0.24.0), 0.23 made [the preview a place to work](https://github.com/shadijhade/glint/releases/tag/v0.23.0), 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
@@ -145,7 +145,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <td colspan="2" align="center">The size of every folder, in the list, then <b>Disk usage</b>: what fills it</td>
 </tr>
 <tr>
-<td width="50%"><img src="screenshots/hero.webp" alt="A project folder in the dark theme: its head with a chip for every kind of file in it, and the preview pane showing a picture"></td>
+<td width="50%"><img src="screenshots/hero.webp" alt="A project folder in the dark theme: its head with chips for the kinds of files in it, labeled files washed in their colors, and the preview pane showing a picture"></td>
 <td width="50%"><img src="screenshots/light.webp" alt="The same folder in the light theme"></td>
 </tr>
 <tr>
@@ -188,7 +188,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <td align="center">Instant search over every NTFS drive</td>
 </tr>
 <tr>
-<td colspan="2"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/search-still.webp"><source type="image/avif" srcset="screenshots/search.avif"><img src="screenshots/search-still.webp" alt="A word typed in the search box: the files with it in their names come up as it is typed, and Enter adds the files with it inside them" width="100%"></picture></td>
+<td colspan="2"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/search-still.webp"><source type="image/avif" srcset="screenshots/search.avif"><img src="screenshots/search-still.webp" alt="A word typed in the search box: the files with it in their names come up as it is typed, and Enter adds the lines with it inside the files" width="100%"></picture></td>
 </tr>
 <tr>
 <td colspan="2" align="center">Names turn up as you type, <b>Enter</b> looks inside the files</td>

@@ -11,7 +11,7 @@
 
 **[下载安装程序](https://github.com/shadijhade/glint/releases/latest/download/Glint-setup.exe)** · [Microsoft Store](https://apps.microsoft.com/detail/9NQLRJ3HF1C9) · [官网](https://glint.rafd.tech/) · [English](README.md)
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/demo-zh-still.webp"><source type="image/avif" srcset="screenshots/demo-zh.avif"><img src="screenshots/demo-zh-still.webp" alt="中文界面的 Glint 演示，从湖上日出到北极光：打开照片文件夹，滚轮放大缩略图；归档文件夹里每个文件夹都显示大小，再画成磁盘占用图；边输入边找到文件；按空格键快速预览；三个文件夹共用一个标签页" width="100%"></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/demo-zh-still.webp"><source type="image/avif" srcset="screenshots/demo-zh.avif"><img src="screenshots/demo-zh-still.webp" alt="中文界面的 Glint 1.0 演示：滚动滚轮，照片列表变成越来越大的缩略图；归档文件夹里每个文件夹都显示大小，再画成磁盘占用图；边输入边找到文件；按空格键快速预览 PDF、表格、代码、图片和视频；三个文件夹共用一个标签页；窗口换上 92 款主题中的八款；13 个插件中的三个：旋转 3D 模型、整理 PDF 页面、编辑照片" width="100%"></picture>
 
 </div>
 
