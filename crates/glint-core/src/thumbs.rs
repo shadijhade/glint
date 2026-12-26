@@ -588,7 +588,6 @@ struct Shared {
     work: Condvar,
     /// Dedicated condvar for thumbnail maker threads so Lookup -> Make transitions don't wake lookup threads.
     makers: Condvar,
-    idle_lookups: std::sync::atomic::AtomicUsize,
     started: Once,
     /// Wakes the threads that wait for stet.
     drawers: Condvar,
@@ -613,7 +612,6 @@ impl Default for Thumbs {
             queue: Mutex::new(queue),
             work: Condvar::new(),
             makers: Condvar::new(),
-            idle_lookups: std::sync::atomic::AtomicUsize::new(0),
             started: Once::new(),
             drawers: Condvar::new(),
             drawers_started: Once::new(),
@@ -722,13 +720,8 @@ fn work(shared: &Arc<Shared>, makes: bool) -> ! {
                 if let Some(task) = queue.next(makes) {
                     break task;
                 }
-                if makes {
-                    queue = shared.makers.wait(queue).unwrap_or_else(PoisonError::into_inner);
-                } else {
-                    shared.idle_lookups.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    queue = shared.work.wait(queue).unwrap_or_else(PoisonError::into_inner);
-                    shared.idle_lookups.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
-                }
+                let woken = if makes { &shared.makers } else { &shared.work };
+                queue = woken.wait(queue).unwrap_or_else(PoisonError::into_inner);
             }
         };
         settle(shared, &task.key, || {
@@ -823,7 +816,7 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
         path
     };
     let shared = &state.0;
-    let (mut answer, wake_lookup) = {
+    let mut answer = {
         let mut queue = shared.lock();
         if let Some(thumb) = queue.memory.get(&key) {
             return Ok(thumb.answer(ThumbFrom::Memory));
@@ -840,17 +833,13 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
                 reply,
             },
         );
-        (
-            answer,
-            shared.idle_lookups.load(std::sync::atomic::Ordering::Relaxed) > 0,
-        )
+        answer
     };
     start(shared);
-    if wake_lookup {
-        shared.work.notify_one();
-    } else {
-        shared.makers.notify_one();
-    }
+    // Each request wakes a thread that only looks up and one that makes thumbnails, which looks up first
+    // (`Queue::next`): a view asks for a screenful at once, and the two that only look up take it one after the other.
+    shared.work.notify_one();
+    shared.makers.notify_one();
     match answer.recv().await {
         Some(thumb) => Ok(thumb.answer(thumb.source)),
         None => Err(Error::Cancelled),
