@@ -4,9 +4,10 @@ use super::{Error, FindOptions, Out};
 use crate::fsx::{Entry, entry_for_path, shares_at};
 use crate::proc::{self, Slot};
 use glint_index::query::NameMatcher;
+use glint_model::find::in_any_case;
 use glint_model::marks::Wanted;
 use glint_model::paths::into_text;
-use glint_query::{Item, Kind, Query, fold, parse, without_marks};
+use glint_query::{AN_I, Item, Kind, Query, fold, parse, without_marks};
 use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
@@ -36,7 +37,7 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     let full_path = terms.iter().any(|t| glint_query::is_path_term(t));
     // Not fd's --extension, which takes only i and I as one letter and no name that is all extension, as .gitignore is.
     let exts = (!filters.exts().is_empty()).then(|| exts_regex(filters.exts()));
-    // Filters alone search every name.
+    // Filters alone search every name, and a term with an i stands for more than itself (`in_any_case`).
     let fixed = !full_path
         && !terms.is_empty()
         && exts.is_none()
@@ -101,9 +102,6 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     Ok(Some(args))
 }
 
-/// The letters that [`fold`] makes an i. Ignoring case, fd takes only i and I as one.
-const AN_I: [char; 4] = ['i', 'I', 'ı', 'İ'];
-
 /// The dot of an İ written as two characters. After an i it is no letter of its own (`fold`).
 const DOT: char = '\u{307}';
 
@@ -112,28 +110,15 @@ const DOT: char = '\u{307}';
 const ONE: &str = r"(?:[iıİ]\x{307}*|.)";
 const ONE_IN_NAME: &str = r"(?:[iıİ]\x{307}*|[^\\/])";
 
-/// `text` as a regular expression, with `any` for each `*` and `one` for each `?`. An i is any of [`AN_I`], and every
-/// other character is itself.
+/// `text` as a regular expression ([`in_any_case`]), with `any` for each `*` and `one` for each `?`.
 fn wildcard_regex(text: &str, any: &str, one: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '*' => out.push_str(any),
-            '?' => out.push_str(one),
-            c if AN_I.contains(&c) => {
-                while chars.next_if_eq(&DOT).is_some() {}
-                out.push_str(r"[iıİ]\x{307}*");
-            }
-            c => out.push_str(&regex::escape(c.encode_utf8(&mut [0; 4]))),
-        }
-    }
-    out
+    // Escaped, each has a `\` before it, which no `*` or `?` of the regular expression's own has.
+    in_any_case(text).replace(r"\*", any).replace(r"\?", one)
 }
 
 /// The extensions `exts` as one regular expression over names and paths. They have no wildcards.
 fn exts_regex(exts: &[String]) -> String {
-    let exts: Vec<String> = exts.iter().map(|ext| wildcard_regex(ext, r"\*", r"\?")).collect();
+    let exts: Vec<String> = exts.iter().map(|ext| in_any_case(ext)).collect();
     format!(r"\.(?:{})$", exts.join("|"))
 }
 

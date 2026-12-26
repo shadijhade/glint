@@ -3650,6 +3650,10 @@ msgstr "Pulpit"
 msgid "Files"
 msgstr "Pliki"
 
+#: crates/glint-model/src/plugins/check.rs
+msgid "Description and picture"
+msgstr "Opis i obraz"
+
 #: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
 #: crates/glint-ui/src/updater/view.rs
 msgid "What's new"

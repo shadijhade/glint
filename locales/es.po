@@ -3601,6 +3601,10 @@ msgstr "Escritorio"
 msgid "Files"
 msgstr "Archivos"
 
+#: crates/glint-model/src/plugins/check.rs
+msgid "Description and picture"
+msgstr "Descripción e imagen"
+
 #: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
 #: crates/glint-ui/src/updater/view.rs
 msgid "What's new"

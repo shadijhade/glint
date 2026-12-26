@@ -6,6 +6,9 @@ use std::ops::Range;
 /// The dot of an i where it is a character of its own.
 const DOT: char = '\u{307}';
 
+/// The letters that [`fold`] makes an i. To what only ignores case, i and I are one letter, and İ and ı two others.
+pub const AN_I: [char; 4] = ['i', 'I', 'ı', 'İ'];
+
 /// Splits a query into terms; "double quotes" keep spaces in one term.
 #[must_use]
 pub fn terms(query: &str) -> Vec<String> {
@@ -65,7 +68,7 @@ pub fn unfolded(text: &str) -> impl Iterator<Item = (usize, char)> {
     let mut after_i = false;
     text.char_indices().filter(move |&(_, c)| {
         let left_out = c == DOT && after_i;
-        after_i = left_out || matches!(c, 'i' | 'I' | 'ı' | 'İ');
+        after_i = left_out || AN_I.contains(&c);
         !left_out
     })
 }

@@ -4,6 +4,7 @@
 import { realpathSync } from "node:fs";
 import { basename } from "node:path";
 import process from "node:process";
+import { cardFaults } from "./card.js";
 import { codeFaults, typeFaults } from "./code.js";
 import { ShutIn } from "./deno.js";
 import { filesIn, folderFaults, newsOf } from "./folder.js";
@@ -30,9 +31,9 @@ export function idFaults(id) {
 /**
  * Looks at the plugin in `folder`.
  *
- * Each of the `steps` has what was looked at, and the `faults` that were found: "files", "manifest", "news", "code",
- * "packages", "types", "start" and "tests", in this order. One isn't made when it can't be right without an earlier
- * one.
+ * Each of the `steps` has what was looked at, and the `faults` that were found: "files", "manifest", "card", "news",
+ * "code", "packages", "types", "start" and "tests", in this order. One isn't made when it can't be right without an
+ * earlier one.
  *
  * @param {object} options
  * @param {string} [options.id] What the plugin is called, when that isn't its folder's name.
@@ -69,6 +70,9 @@ export async function check(folder, options = {}) {
     try {
         await step("files", [], () => ({ faults: [...idFaults(id), ...folderFaults(found)] }));
         await step("manifest", [], () => ({ faults }));
+        // What it lacks can always be said, and that it lacks nothing only with a plugin.json that is as it should be.
+        const card = cardFaults({ manifest, files });
+        await step("card", card.length > 0 ? [] : ["manifest"], () => ({ faults: card }));
         await step("news", ["manifest"], () => ({ faults: newsFaults(files, manifest.version) }));
         await step("code", [], async () => ({ faults: await codeFaults(deno, home, files) }));
         if (packages) await step("packages", [], async () => ({ faults: await packages(files) }));

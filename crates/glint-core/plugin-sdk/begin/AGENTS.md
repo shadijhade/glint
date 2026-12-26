@@ -32,7 +32,11 @@ Glint writes the folder `.glint` anew, so change nothing in it.
 ## Check it
 
 Run `.glint\check.cmd` after each change. It looks at the plugin as the marketplace does: its files, `plugin.json`, the
-code, the types, whether it starts, and its tests. It says what is wrong with the file and the line.
+`card`, the code, the types, whether it starts, and its tests. It says what is wrong with the file and the line.
+
+The `card` is what people see of the plugin in the marketplace: its `description`, with 60 to 140 characters, and the
+first picture in the folder `pictures`. That picture is a screenshot of the plugin at work in Glint. The person takes it
+before they send the plugin in, so don't make one up. Until then the check says that it is missing, which is all right.
 
 Tests are in the folder `test`, in files such as `test/main.test.ts`. They run with files that are made up:
 

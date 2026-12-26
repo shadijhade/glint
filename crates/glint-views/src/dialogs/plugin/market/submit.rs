@@ -252,11 +252,11 @@ impl Submit {
         let small = || div().text_size(theme::size::XS).text_color(t.muted_foreground);
         let more = (more > 0).then(|| {
             let words = plural_sentence(more, "And {n} more fault", "And {n} more faults", &[]);
-            small().text_start().ps(5.5).child(words)
+            small().ps(5.5).child(words)
         });
         let head = align_row(2.5)
             .child(icon(sign).size_4().flex_none().text_color(color))
-            .child(div().flex_1().min_w_0().text_start().child(title.clone()))
+            .child(div().flex_1().min_w_0().child(title.clone()))
             .children(says.clone().map(|says| small().flex_none().child(says)));
         col()
             .id(widgets::id(&["submit-step", looked.step.id()]))
@@ -293,7 +293,6 @@ impl Submit {
             .border_1()
             .border_color(transparent_black())
             .text_size(theme::size::XS)
-            .text_start()
             .when_some(spot, |fault, spot| {
                 fault
                     .tab_index(0)
@@ -409,7 +408,6 @@ fn says(id: &'static str, words: SharedString, color: Hsla) -> impl IntoElement 
         .role(Role::Status)
         .aria_label(words.clone())
         .test_support()
-        .text_start()
         .text_color(color)
         .child(words)
 }
@@ -437,6 +435,8 @@ impl Render for Submit {
             .gap(space(4.))
             .pt(space(1.5))
             .text_size(theme::size::SM)
+            // The dialog layer is outside the workspace's tree, so the start-aligned text is set here too.
+            .text_start()
             .children(lacks)
             .children(looks)
             .children(trouble.map(|why| widgets::refusal(&["submit-trouble"], why, &t)))

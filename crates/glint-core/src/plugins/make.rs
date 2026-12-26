@@ -335,7 +335,7 @@ mod tests {
 
     #[test]
     #[ignore = "needs Deno, which GLINT_PLUGIN_ENGINE says"]
-    fn the_marketplace_would_take_what_a_plugin_begins_with() {
+    fn the_marketplace_would_take_what_a_plugin_begins_with_and_a_picture_of_it() {
         let deno = std::env::var_os("GLINT_PLUGIN_ENGINE").expect("where Deno is");
         let scratch = Scratch::new("plugins as they are made");
         let engine = checks_in(&scratch.path().join("engine"), deno.into()).unwrap();
@@ -343,6 +343,9 @@ mod tests {
             let id = format!("my-{}", begins.id());
             let made = make_in(scratch.path(), &new(&id, "Café & Co", begins)).unwrap();
             renew_in(&made, Some(&engine)).unwrap();
+            let pictures = made.join("pictures");
+            fs::create_dir(&pictures).unwrap();
+            fs::write(pictures.join("1.jpg"), b"\xff\xd8\xff").unwrap();
             let ran = Command::new(made.join(FOR_MAKER).join(CHECK)).output().unwrap();
             let said = String::from_utf8(ran.stdout).unwrap();
             assert!(ran.status.success(), "{id}: {said}");

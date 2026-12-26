@@ -241,6 +241,53 @@ fn a_photo_is_held_about_as_large_as_it_is_drawn(cx: &mut TestAppContext) {
     assert!(picture.env.has("2400 × 1800 px"), "its own size is said all the same");
 }
 
+/// Bug: a photo read for less room than it has now was read again with the room for a step of the zoom, though it only
+/// fits its space. Quick Look begins with what the pane holds of a photo, which is less: a 3000 x 2000 photo was held
+/// whole there, in 24 MB where 6 serve, and the GPU had as much again.
+#[gpui_kit::test]
+fn a_photo_read_for_less_room_is_held_about_as_large_as_it_is_drawn_in_more(cx: &mut TestAppContext) {
+    fn held_and_drawn(view: &Entity<PictureView>, env: &Env) -> (Size<f32>, Size<f32>) {
+        view.read_with(&env.visual, |picture, _| {
+            let (width, height) = picture.held().expect("it is shown");
+            let drawn = picture.placed().expect("it is shown").size;
+            (size(width, height), drawn.map(|side| f32::from(side) * 2.))
+        })
+    }
+    fn read_for_its_room(view: &Entity<PictureView>, env: &mut Env) -> (Size<f32>, Size<f32>) {
+        env.until("it is read for the room it has now", |env| {
+            let (held, drawn) = held_and_drawn(view, env);
+            held.width >= drawn.width
+        });
+        env.settle();
+        held_and_drawn(view, env)
+    }
+
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.visual.simulate_resize(size(px(300.), px(200.)));
+    env.open_files("pictures", &[("photo.png", &PHOTO)]);
+    env.select("photo.png");
+    let in_pane = env.picture();
+    let (small, _) = held_and_drawn(&in_pane, &env);
+
+    env.visual.simulate_resize(size(px(1000.), px(500.)));
+    let (held, drawn) = read_for_its_room(&in_pane, &mut env);
+    assert!(
+        small.width < drawn.width,
+        "{small:?} was held, it is drawn on {drawn:?}"
+    );
+    assert!(held.width < drawn.width * 2., "in the pane: {held:?} for {drawn:?}");
+
+    env.look();
+    let looked = env.looked_as::<PictureView>();
+    let (held, drawn) = read_for_its_room(&looked, &mut env);
+    assert!(
+        small.width < drawn.width,
+        "{small:?} was held, Quick Look draws it on {drawn:?}"
+    );
+    assert!(held.width < drawn.width * 2., "in Quick Look: {held:?} for {drawn:?}");
+}
+
 #[gpui_kit::test]
 fn zooming_in_reads_a_photo_again_and_zooming_out_lets_go_of_that(cx: &mut TestAppContext) {
     let _guard = testing::lock();

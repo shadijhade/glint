@@ -3687,6 +3687,10 @@ msgstr "سطح المكتب"
 msgid "Files"
 msgstr "الملفات"
 
+#: crates/glint-model/src/plugins/check.rs
+msgid "Description and picture"
+msgstr "الوصف والصورة"
+
 #: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
 #: crates/glint-ui/src/updater/view.rs
 msgid "What's new"

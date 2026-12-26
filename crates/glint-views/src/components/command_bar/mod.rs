@@ -165,6 +165,8 @@ pub struct CommandBar {
     overhead: f32,
     /// The island was held to a width in the last frame.
     was_pinned: bool,
+    /// Draws the bar again once the window is resized no longer (see [`Self::settle_after_a_resize`]).
+    settling: Option<Task<()>>,
     /// Where the buttons that open menus were painted, by name.
     anchors: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     /// Folder sizes are being measured (the window says so).
@@ -247,6 +249,7 @@ impl CommandBar {
             ease: Ease::default(),
             overhead: ISLAND_OWN + ISLAND_BORDER / 16.,
             was_pinned: false,
+            settling: None,
             anchors: Rc::new(RefCell::new(HashMap::new())),
             sizing: false,
             grip: place::Grip::default(),
@@ -298,6 +301,26 @@ impl CommandBar {
             self.side_room = rems;
             cx.notify();
         }
+    }
+
+    /// Draws the bar once more when a resize is over. Left to its content the island is a hair narrower than it is
+    /// held at, and it was held again in the next frame that anything drew: after a start that was the pointer's
+    /// first move over the window.
+    fn settle_after_a_resize(&mut self, cx: &mut Context<Self>) {
+        if self.settling.is_some() || cx.reduce_motion() {
+            return;
+        }
+        let Some(wait) = self.ease.snaps_for(Instant::now()) else {
+            return;
+        };
+        self.settling = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            this.update(cx, |this, cx| {
+                this.settling = None;
+                cx.notify();
+            })
+            .ok();
+        }));
     }
 
     /// What the last paint measured, in pixels: the width of the island's place (the dock) and of the island
@@ -884,9 +907,7 @@ impl Ease {
             self.dock = dock;
             self.dock_moved = Some(now);
         }
-        let resizing = self
-            .dock_moved
-            .is_some_and(|at| now.saturating_duration_since(at) < RESIZING);
+        let resizing = self.snaps_for(now).is_some();
         let cur = self.current(now);
         let Some(n) = natural else {
             return cur;
@@ -907,6 +928,12 @@ impl Ease {
             self.shown = Some(to);
         }
         self.current(now)
+    }
+
+    /// How long the window is still taken to be resized: until then the island is left to its content.
+    fn snaps_for(&self, now: Instant) -> Option<Duration> {
+        let since = now.saturating_duration_since(self.dock_moved?);
+        RESIZING.checked_sub(since).filter(|left| !left.is_zero())
     }
 
     /// A move is in flight (another frame is needed).
@@ -1099,6 +1126,7 @@ impl Render for CommandBar {
         if self.ease.moving() {
             window.request_animation_frame();
         }
+        self.settle_after_a_resize(cx);
 
         let (left, starts) = self.left_group(fold, &t, cx);
         let right = self.right_group(fold, &t, cx);

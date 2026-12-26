@@ -2544,9 +2544,49 @@ fn the_island_eases_to_a_new_width_and_snaps_while_the_window_is_resized() {
     // A window being resized does not slide the island behind it.
     assert_eq!(ease.step(Some(300.), 900., false, at(1600)), None);
     assert_eq!(ease.step(Some(350.), 900., false, at(1700)), None);
+    assert_eq!(ease.snaps_for(at(1700)), Some(Duration::from_millis(150)));
+    assert_eq!(ease.snaps_for(at(1850)), None);
     // Content not painted yet: what was shown is held.
     let held = ease.step(None, 900., false, at(2500));
     assert_eq!(held, Some(350.));
+}
+
+#[gpui_kit::test]
+fn the_island_is_held_at_its_width_once_a_resize_is_over_with_no_frame_from_elsewhere(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.cx.update(|_, cx| cx.set_reduce_motion(false));
+    let draw = |rig: &mut Rig| {
+        rig.cx.update(TestWindowExt::render_frame);
+        rig.cx.run_until_parked();
+    };
+    let state = |rig: &Rig| {
+        rig.bar
+            .read_with(&rig.cx, |bar, _| (bar.was_pinned, bar.settling.is_some()))
+    };
+    // The dock's width changes (it is in the future, so that a slow test has not left it behind): the island is left to
+    // its content, and the bar waits for the resize to be over.
+    rig.bar.update(&mut rig.cx, |bar, cx| {
+        bar.ease.dock_moved = Some(Instant::now() + Duration::from_secs(3600));
+        cx.notify();
+    });
+    draw(&mut rig);
+    assert_eq!(state(&rig), (false, true));
+    // It is over. No pointer moves and nothing else draws: the bar asks for the frame that holds the island again.
+    let asked = Rc::new(Cell::new(0));
+    let _watch = rig.cx.update(|_, cx| {
+        let asked = asked.clone();
+        cx.observe(&rig.bar, move |_, _| asked.set(asked.get() + 1))
+    });
+    rig.bar.update(&mut rig.cx, |bar, _| {
+        bar.ease.dock_moved = Instant::now().checked_sub(RESIZING);
+    });
+    rig.cx.executor().advance_clock(RESIZING);
+    rig.cx.run_until_parked();
+    assert_eq!(asked.get(), 1);
+    draw(&mut rig);
+    assert_eq!(state(&rig), (true, false));
+    rig.cx.update(|_, cx| cx.set_reduce_motion(true));
 }
 
 #[gpui_kit::test]

@@ -2,7 +2,7 @@
   "$schema": "./.glint/plugin.schema.json",
   "name": "My Plugin",
   "version": "1.0.0",
-  "description": "Shows the errors and warnings in a log file",
+  "description": "Shows each line of a log file that has an error or a warning, and where it is",
   "author": "",
   "license": "MIT",
   "glint": "1.0",

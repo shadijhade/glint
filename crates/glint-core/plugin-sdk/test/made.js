@@ -21,10 +21,16 @@ export async function scratch(t) {
     return folder;
 }
 
+/** The smallest picture there is, for a plugin's page. */
+export const PICTURE = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+);
+
 const MANIFEST = {
     name: "Line Count",
     version: "1.0.0",
-    description: "Counts the lines of text files",
+    description: "Counts the lines of text files, and shows them in a table with a row for each file",
     author: "Ada",
     license: "MIT",
     categories: ["documents"],
@@ -50,6 +56,7 @@ export default plugin({
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9"/></svg>\n',
     "README.md":
         "# Line Count\n\nRight-click text files and choose **Count lines**. A table shows how many lines each of them has.\n",
+    "pictures/1.png": PICTURE,
     "test/main.test.ts": `import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startGlint } from "glint/test";
