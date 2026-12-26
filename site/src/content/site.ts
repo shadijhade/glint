@@ -145,7 +145,7 @@ export const MORE = {
   lines: ["What File Explorer", "leaves out."],
   /** The clip (site/public/media/glint-1.0*.mp4, the README's as a video, filmed in made-up folders). */
   demo: {
-    alt: "A click through Glint 1.0: the wheel turns a list of photos into tiles that grow, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows a PDF, a spreadsheet, code, a picture and a video on Space, two more folders join the first in one tab, the window wears eight of the 92 themes, and three of the 13 plugins turn a 3D model, arrange the pages of a PDF and edit a photo",
+    alt: "A click through Glint 1.0: the wheel turns a list of photos into tiles that grow, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows a PDF, a spreadsheet, code, a picture and a video on Space, two more folders join the first in one tab, the window wears six of the 92 themes, and three of the 13 plugins turn a 3D model, arrange the pages of a PDF and edit a photo",
     caption: "Forty seconds of Glint 1.0: the size of every folder, any file as you type, Quick Look on Space, three folders in one tab, then themes and plugins.",
   },
   cards: [

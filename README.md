@@ -21,7 +21,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 
 **[Download the installer](https://github.com/shadijhade/glint/releases/latest/download/Glint-setup.exe)** · [Website](https://glint.rafd.tech/) · [What's new](#whats-new) · [Features](#features) · [Benchmarks](#benchmarks) · [Shortcuts](#keyboard-shortcuts) · [简体中文](README.zh-CN.md)
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/demo-still.webp"><source type="image/avif" srcset="screenshots/demo.avif"><img src="screenshots/demo-still.webp" alt="A click through Glint 1.0: the wheel turns a list of photos into tiles that grow, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows a PDF, a spreadsheet, code, a picture and a video on Space, two more folders join the first in one tab, the window wears eight of the 92 themes, and three of the 13 plugins turn a 3D model, arrange the pages of a PDF and edit a photo" width="100%"></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/demo-still.webp"><source type="image/avif" srcset="screenshots/demo.avif"><img src="screenshots/demo-still.webp" alt="A click through Glint 1.0: the wheel turns a list of photos into tiles that grow, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows a PDF, a spreadsheet, code, a picture and a video on Space, two more folders join the first in one tab, the window wears six of the 92 themes, and three of the 13 plugins turn a 3D model, arrange the pages of a PDF and edit a photo" width="100%"></picture>
 
 </div>
 
