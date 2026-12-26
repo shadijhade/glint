@@ -579,24 +579,46 @@ fn a_name_that_is_left_as_its_program_gave_it_is_not_typed_over() {
         );
     });
     assert_eq!(got.files, [at.0.join("new.txt")]);
-    // For another folder the name is typed, with its path, and saved as it reads.
+    // For another folder the dialog is taken there first, and has the name back once it shows it. An extension that
+    // is none of the kinds it offers is kept so too.
+    let inner = at.0.join("in it");
+    let elsewhere = |name: &str, taken: Option<PathBuf>| SaveAs {
+        path: inner.join(name),
+        exactly: false,
+        taken,
+    };
+    let pick = Pick::Save {
+        file_name: OsStr::new("data.tar.gz"),
+        types: TYPES,
+        default_extension: None,
+    };
+    let saved = answered(pick, &at.0, |dialog| {
+        let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
+        let save = elsewhere(&asked.name, None);
+        assert_eq!(answer::save_as(&dialog, &save, true).unwrap(), Outcome::Closed);
+    });
+    assert_eq!(saved, [inner.join("data.tar.gz")]);
     let old = Old {
         save: true,
         name: "new.txt",
         ..Old::default()
     };
-    let inner = at.0.join("in it");
-    let mut read = String::new();
     let got = old.answered(&at.0, |dialog| {
         let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
-        let elsewhere = SaveAs {
-            path: inner.join(&asked.name),
-            ..kept("")
-        };
-        assert_eq!(answer::save_as(&dialog, &elsewhere, true).unwrap(), Outcome::Closed);
-        read = asked.name;
+        let save = elsewhere(&asked.name, None);
+        assert_eq!(answer::save_as(&dialog, &save, true).unwrap(), Outcome::Closed);
     });
-    assert_eq!(got.files, [inner.join(read)]);
+    assert_eq!(got.files, [inner.join("new.txt")]);
+    // The dialog asks before it replaces a file of that name there, as it does for one that is typed.
+    let there = inner.join("one.txt");
+    std::fs::write(&there, "there").expect("a file of the test's");
+    let saved = answered(save("one.txt"), &at.0, |dialog| {
+        let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
+        let save = elsewhere(&asked.name, Some(there.clone()));
+        assert_eq!(answer::save_as(&dialog, &save, true).unwrap(), Outcome::Replaces);
+        assert_eq!(dialog.replace(true).unwrap(), Outcome::Closed);
+    });
+    assert_eq!(saved, [there]);
 }
 
 #[test]
