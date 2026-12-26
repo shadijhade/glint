@@ -1485,10 +1485,12 @@ mod service_tests {
 mod tests {
     use super::show;
     use crate::explorer::fake::FakeDisk;
-    use crate::explorer::{self, Failing, OpNotice, UndoAction, UndoWhat};
+    use crate::explorer::{self, ArchiveNotice, Doing, Failing, OpNotice, Promise, UndoAction, UndoWhat};
     use crate::kit::prelude::*;
     use crate::{testing, theme};
-    use gpui_kit::TestAppContext;
+    use gpui_kit::{TestAppContext, VisualTestContext};
+    use std::cell::Cell;
+    use std::rc::Rc;
     use std::time::Duration;
 
     /// Bug: why a copy or a zip had failed was gone after five seconds, sooner than "Copied 3 items", and whoever was at
@@ -1524,6 +1526,72 @@ mod tests {
         assert!(stays(true, 7));
         assert!(!stays(true, 12));
         assert!(stays(false, 60));
+    }
+
+    /// Bug: each percent was a new notice in the place of the last one, so it slid in and faded in again, many times a
+    /// second, and a press of Stop was lost when a percent came before the button was let go.
+    #[gpui_kit::test]
+    fn the_notice_of_work_that_goes_on_stays_the_same_one_at_every_percent(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        visual.update(|_, cx| explorer::init_with(cx, FakeDisk::new().source()));
+        let mut at = |id: u64, percent: u8| {
+            visual.update(|window, cx| {
+                let notice = ArchiveNotice::Progress {
+                    id,
+                    doing: Doing::Fetching(Promise::Dropped),
+                    percent,
+                    done: percent.into(),
+                    total: 100,
+                    shown: true,
+                };
+                super::archive(&notice, window, cx);
+                let notices = window.notifications(cx);
+                notices.iter().map(Entity::entity_id).collect::<Vec<_>>()
+            })
+        };
+        let first = at(1, 60);
+        assert_eq!(at(1, 61), first);
+        // Two at a time don't change places either.
+        let both = at(2, 5);
+        assert_eq!(both.len(), 2);
+        assert_eq!(at(1, 62), both);
+        // One that was closed comes back as a new one.
+        visual.update(WindowExt::clear_notifications);
+        testing::settle_notifications(&mut visual);
+        let again = visual.update(|window, cx| {
+            super::corner::show_under_way(super::working(1, &Doing::Fetching(Promise::Dropped), None), window, cx);
+            window.notifications(cx)[0].entity_id()
+        });
+        assert_ne!(again, first[0]);
+    }
+
+    /// Bug: the button that was let go was that of the next percent's notice, not the one that was pressed.
+    #[gpui_kit::test]
+    fn a_press_of_stop_counts_also_when_the_next_percent_comes_in_the_middle_of_it(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        let stopped = Rc::new(Cell::new(0));
+        let say = |visual: &mut VisualTestContext, percent: u8| {
+            let stopped = stopped.clone();
+            let note = Notification::info(format!("{percent}%"))
+                .id::<super::ArchiveToast>()
+                .action(move |_, _, _| {
+                    let stopped = stopped.clone();
+                    Button::new("stop-it")
+                        .label("Stop")
+                        .on_click(move |_, _, _| stopped.set(stopped.get() + 1))
+                });
+            visual.update(|window, cx| super::corner::show_under_way(note, window, cx));
+            visual.run_until_parked();
+        };
+        say(&mut visual, 60);
+        testing::settle_notifications(&mut visual);
+        let stop = testing::bounds_of(&mut visual, "stop-it").center();
+        visual.simulate_mouse_down(stop, MouseButton::Left, Modifiers::none());
+        say(&mut visual, 61);
+        visual.simulate_mouse_up(stop, MouseButton::Left, Modifiers::none());
+        assert_eq!(stopped.get(), 1);
     }
 
     /// There is one notice after each press, and the one of what Redo did takes it back.

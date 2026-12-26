@@ -380,6 +380,21 @@ impl Notification {
         }
     }
 
+    /// Glint: whether pushing `note` would replace this one.
+    pub fn is_replaced_by(&self, note: &Self) -> bool {
+        self.id == note.id && self.transition_status != ToastTransitionStatus::Ending
+    }
+
+    /// Glint: shows what `note` says, in the same place and without arriving anew. How long this one stays is left as
+    /// it was.
+    pub fn change_to(&mut self, note: Self, cx: &mut Context<Self>) {
+        *self = Self {
+            transition_status: self.transition_status,
+            ..note
+        };
+        cx.notify();
+    }
+
     fn complete_enter(&mut self, cx: &mut Context<Self>) {
         if self.transition_status == ToastTransitionStatus::Starting {
             self.transition_status = ToastTransitionStatus::Present;
