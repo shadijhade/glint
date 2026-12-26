@@ -107,8 +107,10 @@ pub(crate) fn noticed(front: Hwnd) {
     }
     let Some(turn) = InHand::take(front) else { return };
     crate::spawn_or_note("file-dialog", move || {
-        if let Some((program, command_line)) = wanted(turn.0) {
-            stand_in(turn.0, &program, SHOWN_WITHIN, |dialog| start(command_line(dialog)));
+        if let Some((program, command_line, told)) = wanted(turn.0) {
+            stand_in(turn.0, &program, told, SHOWN_WITHIN, |dialog| {
+                start(command_line(dialog))
+            });
         }
     });
 }
@@ -133,9 +135,10 @@ impl Drop for InHand {
     }
 }
 
-/// Whether Glint stands in for `window`: the program that asks, and how the other Glint is started. It waits for a dialog
-/// box to show what it is, which takes one a moment after it came to the front.
-fn wanted(window: Hwnd) -> Option<(String, CommandLine)> {
+/// Whether Glint is to stand in for `window`: the program that asks, how the other Glint is started, and what the
+/// dialog box looks to be. It waits for a dialog box to show what it is, which takes one a moment after it came to the
+/// front.
+fn wanted(window: Hwnd) -> Option<(String, CommandLine, Look)> {
     let since = Instant::now();
     let told = loop {
         match look(window) {
@@ -151,13 +154,18 @@ fn wanted(window: Hwnd) -> Option<(String, CommandLine)> {
         let ours = watch.stand_ins.contains(&window.process_id());
         (watch.settings.opens_for(&program) && !ours).then_some(*command_line)?
     };
-    // Asked last, and of none that is left to Windows anyway: it takes the longest.
-    let answered = match told {
+    Some((program, command_line, told))
+}
+
+/// Whether the dialog at `window`, which looks to be `told`, is one that Glint can answer. One of the looks from before
+/// Vista says so only once Windows shows it.
+fn answers(window: Hwnd, told: Look) -> bool {
+    match told {
         Look::TreeDialog => tree::takes_paths(window),
         Look::OldDialog => old::is_told(window),
-        Look::FileDialog | Look::Other | Look::Untold => true,
-    };
-    answered.then_some((program, command_line))
+        Look::FileDialog => true,
+        Look::Other | Look::Untold => false,
+    }
 }
 
 /// The program that asks with `dialog`: the one whose window the dialog belongs to. A browser and a Store app have a
@@ -200,10 +208,22 @@ fn start(arguments: Vec<OsString>) -> io::Result<Child> {
         .spawn()
 }
 
-/// Hides `dialog`, has `start` start the Glint whose window takes its place, and stays until that one has ended. One
-/// that doesn't say within `shown_within` that its window is up is stopped.
-fn stand_in(dialog: Hwnd, program: &str, shown_within: Duration, start: impl FnOnce(Hwnd) -> io::Result<Child>) {
+/// Hides `dialog`, which looks to be `told`, has `start` start the Glint whose window takes its place, and stays until
+/// that one has ended. One that doesn't say within `shown_within` that its window is up is stopped. A dialog that Glint
+/// can't answer after all is seen again, and left to Windows.
+fn stand_in(
+    dialog: Hwnd,
+    program: &str,
+    told: Look,
+    shown_within: Duration,
+    start: impl FnOnce(Hwnd) -> io::Result<Child>,
+) {
     let Some(mut hidden) = Hidden::take(dialog) else { return };
+    // Asked of a dialog that shows nothing any more. Windows tells that it comes to the front a moment before it
+    // shows it, and one that is asked first is seen until it has answered, before Glint's window is.
+    if !answers(dialog, told) {
+        return;
+    }
     let mut child = match start(dialog) {
         Ok(child) => child,
         Err(error) => {

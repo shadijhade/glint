@@ -25,14 +25,24 @@ const MOST_BY_PATH: usize = 20;
 
 /// Whether Glint stands in for the dialog box at `window`, which is laid out as an Open or Save As dialog of the older
 /// look: it does once that one says, in Windows' own words, whether it opens or saves. One whose program wrote something
-/// else there is left to Windows.
+/// else there is left to Windows. Windows has its words in a dialog before it shows it, so one that is seen, answers
+/// and says something else is not waited for: nobody sees it meanwhile.
 pub(super) fn is_told(window: Hwnd) -> bool {
+    /// How often a dialog that is seen is read before it is taken to say something else. Its program can be too busy to
+    /// answer the first time.
+    const READ: u32 = 3;
+    /// How long it has to say that it answers at all.
+    const ANSWERS_WITHIN: Duration = Duration::from_millis(50);
     let since = Instant::now();
+    let mut read = 0;
     loop {
         if OldDialog::at(window).is_some() {
             return true;
         }
-        if !window.is_window() || since.elapsed() > TOLD_WITHIN {
+        if window.is_visible() && window.answers_within(ANSWERS_WITHIN) {
+            read += 1;
+        }
+        if read == READ || !window.is_window() || since.elapsed() > TOLD_WITHIN {
             return false;
         }
         std::thread::sleep(LOOK_EVERY);

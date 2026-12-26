@@ -243,6 +243,21 @@ impl TreeDialog {
         Ok(None)
     }
 
+    /// Whether its tree is seen to begin at a place of its program's own: one that is called neither what the desktop
+    /// nor what This PC is called. [`Self::root`] is `None` for such a dialog for good, and not only until its tree is
+    /// filled.
+    ///
+    /// # Errors
+    ///
+    /// When the dialog has gone, or its program doesn't answer.
+    pub fn begins_elsewhere(&self) -> Result<bool, CallError> {
+        let reader = Reader::new()?;
+        let tree = reader.at(self.tree)?;
+        let begins = first_folder(&reader, &tree)?.as_ref().map(name_of).unwrap_or_default();
+        let begins_at = |place: &str| called(Path::new(place)).is_some_and(|name| name == begins);
+        Ok(!begins.is_empty() && !begins_at(DESKTOP) && !begins_at(THIS_PC))
+    }
+
     /// Whether Windows reads its tree as it is laid out, each folder below the one it is in, as it does on the
     /// screen: the tests ask, to know which of its two ways they see.
     ///

@@ -261,7 +261,8 @@ fn a_dialog_is_hidden_while_a_window_stands_in_for_it_and_seen_again_after() {
             r#"echo {"said":"shown"}& echo nothing known& "#,
             r#"echo {"said":"closes","width":980,"height":640,"preview":true}"#
         );
-        stand_in(window, "app.exe", Duration::from_secs(20), start(says.into()));
+        let told = Look::FileDialog;
+        stand_in(window, "app.exe", told, Duration::from_secs(20), start(says.into()));
         assert_eq!(window.mark(MARK), Some(LEFT));
         let closes = Said::Closes {
             width: 980,
@@ -271,17 +272,17 @@ fn a_dialog_is_hidden_while_a_window_stands_in_for_it_and_seen_again_after() {
         assert_eq!(*heard.lock().unwrap(), [("app.exe".to_owned(), closes)]);
         // One that was left to Windows, and one that another Glint has: no window comes in its place.
         let nothing = |_| -> io::Result<Child> { panic!("nothing is started") };
-        stand_in(window, "app.exe", SHOWN_WITHIN, nothing);
+        stand_in(window, "app.exe", told, SHOWN_WITHIN, nothing);
         window.set_mark(MARK, None).unwrap();
         let other = NamedMutex::create(&taken_name(window)).unwrap();
-        stand_in(window, "app.exe", SHOWN_WITHIN, nothing);
+        stand_in(window, "app.exe", told, SHOWN_WITHIN, nothing);
         assert_eq!(window.mark(MARK), None);
         drop(other);
         // One that says nothing in time is stopped.
         let since = Instant::now();
         let mut started = 0;
         let slow = start(format!("{A_SECOND}& {A_SECOND}& {A_SECOND}"));
-        stand_in(window, "app.exe", Duration::from_millis(50), |of| {
+        stand_in(window, "app.exe", told, Duration::from_millis(50), |of| {
             started += 1;
             slow(of)
         });
@@ -289,7 +290,7 @@ fn a_dialog_is_hidden_while_a_window_stands_in_for_it_and_seen_again_after() {
         assert_eq!(window.mark(MARK), Some(LEFT));
         // One that can't be started.
         window.set_mark(MARK, None).unwrap();
-        stand_in(window, "app.exe", SHOWN_WITHIN, |_| {
+        stand_in(window, "app.exe", told, SHOWN_WITHIN, |_| {
             started += 1;
             Err(io::ErrorKind::NotFound.into())
         });
@@ -434,6 +435,39 @@ fn an_old_dialog_is_read_and_given_a_file() {
     });
     assert_eq!(got.files, [wanted]);
     assert!(!old::is_told(Hwnd::from_raw(0)));
+}
+
+#[test]
+fn a_dialog_is_hidden_before_it_is_asked_whether_glint_can_answer_it() {
+    let at = Folder::new("old-asked");
+    Old::default().answered(&at.0, |dialog| {
+        let window = dialog.window();
+        let ours = std::process::id() as usize;
+        // One that Glint can answer: the other Glint is started for it.
+        let mut started = false;
+        stand_in(window, "app.exe", Look::OldDialog, Duration::from_secs(20), |of| {
+            started = true;
+            assert_eq!((of, window.mark(MARK)), (window, Some(ours)));
+            runs(r#"echo {"said":"shown"}"#)
+        });
+        assert!(started);
+        assert_eq!(window.mark(MARK), Some(LEFT));
+        window.set_mark(MARK, None).unwrap();
+        // One whose program wrote its own words on the button. It says so at once, as nobody sees it meanwhile: one
+        // that isn't seen yet has 600 ms.
+        let button = window.dialog_item(1).expect("its first button");
+        button.set_text(OsStr::new("&Import"));
+        let since = Instant::now();
+        assert!(!old::is_told(window));
+        assert!(since.elapsed() < Duration::from_millis(500), "{:?}", since.elapsed());
+        // It is seen again and left to Windows, and nothing is started.
+        stand_in(window, "app.exe", Look::OldDialog, SHOWN_WITHIN, |_| {
+            panic!("nothing is started")
+        });
+        assert_eq!(window.mark(MARK), Some(LEFT));
+        assert!(window.is_visible());
+        dialog.cancel().unwrap();
+    });
 }
 
 #[test]

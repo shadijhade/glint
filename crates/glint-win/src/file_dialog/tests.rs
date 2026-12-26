@@ -425,7 +425,7 @@ fn says_where_it_begins(elsewhere: bool) {
     std::fs::create_dir_all(namesake.join("in it")).unwrap();
     for newer in [false, true] {
         let begins = |from: From<'_>| {
-            let mut root = None;
+            let mut root = (None, false);
             let browse = Browse {
                 newer,
                 with_box: true,
@@ -434,21 +434,22 @@ fn says_where_it_begins(elsewhere: bool) {
             let chosen = asked(browse, elsewhere, |dialog| {
                 // Long enough for its tree to fill: one that begins at the desktop says so in a third of that.
                 std::thread::sleep(Duration::from_millis(300));
-                root = dialog.root().unwrap();
+                root = (dialog.root().unwrap(), dialog.begins_elsewhere().unwrap());
                 // The tree of another process's dialog is read as that of one on the screen is.
                 assert!(!elsewhere || dialog.is_read_as_laid_out().unwrap());
                 // Nothing is typed into one that begins anywhere else.
-                assert_eq!(dialog.set_folder(&folder.0.join("in it")).unwrap(), root.is_some());
+                assert_eq!(dialog.set_folder(&folder.0.join("in it")).unwrap(), root.0.is_some());
                 dialog.cancel().unwrap();
             });
             assert_eq!(chosen, None);
             root
         };
         let which = format!("newer: {newer}, elsewhere: {elsewhere}");
-        assert_eq!(begins(From::Desktop), Some(Root::Desktop), "{which}");
-        assert_eq!(begins(From::ThisPc), Some(Root::ThisPc), "{which}");
-        assert_eq!(begins(From::Folder(&folder.0)), None, "{which}");
-        assert_eq!(begins(From::Folder(&namesake)), None, "{which}");
+        assert_eq!(begins(From::Desktop), (Some(Root::Desktop), false), "{which}");
+        assert_eq!(begins(From::ThisPc), (Some(Root::ThisPc), false), "{which}");
+        // That it begins elsewhere is seen at once, unless the place is called as one of those two.
+        assert_eq!(begins(From::Folder(&folder.0)), (None, true), "{which}");
+        assert_eq!(begins(From::Folder(&namesake)), (None, false), "{which}");
     }
 }
 
