@@ -125,7 +125,7 @@ export const THEMES = {
       sheet: "themes",
       title: "92 themes to begin with",
       text: "A theme changes colors, icons, shapes, fonts and what is behind it all, with snow, rain and fireflies that move. Try one on your own window, and keep all of it or only the parts you like.",
-      alt: "Glint's window in four themes: a pixel adventure, a coast road at night, a greenhouse of potted plants, and the northern lights",
+      alt: "Glint's window in four themes: a pixel adventure, glowing lava, the northern lights, and a whale that carries a village through the sky",
       link: "See the themes",
       href: SITE.themes,
     },
@@ -133,7 +133,7 @@ export const THEMES = {
       sheet: "plugins",
       title: "13 plugins to begin with",
       text: "Plugins add what Glint doesn't have: Git, tools for photos, videos, PDFs and mail, 3D models as thumbnails, files on servers. Glint says what a plugin may do before you install it.",
-      alt: "Four plugins at work in Glint: a commit in Git, a video being cut, a 3D model in the preview, and the pages of a PDF being put in order",
+      alt: "Four plugins at work in Glint: a film being cut, the pages of a PDF being put in order, a 3D model in the preview, and a photo before and after its colors are changed",
       link: "See the plugins",
       href: SITE.plugins,
     },
@@ -143,10 +143,10 @@ export const THEMES = {
 export const MORE = {
   label: "More",
   lines: ["What File Explorer", "leaves out."],
-  /** The trailer (site/public/media/glint-trailer*.mp4, the README's as a video, filmed in made-up folders). */
+  /** The clip (site/public/media/glint-1.0*.mp4, the README's as a video, filmed in made-up folders). */
   demo: {
-    alt: "Glint over a mountain lake, from sunrise to the northern lights: a folder of photos opens and its tiles grow with the wheel, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows them on Space, and two more folders join the first in one tab",
-    caption: "Thirty-nine seconds of Glint, from sunrise to the northern lights: into a folder, the size of every folder, any file as you type, Quick Look on Space, and three folders in one tab.",
+    alt: "A click through Glint 1.0: the wheel turns a list of photos into tiles that grow, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows a PDF, a spreadsheet, code, a picture and a video on Space, two more folders join the first in one tab, the window wears eight of the 92 themes, and three of the 13 plugins turn a 3D model, arrange the pages of a PDF and edit a photo",
+    caption: "Forty seconds of Glint 1.0: the size of every folder, any file as you type, Quick Look on Space, three folders in one tab, then themes and plugins.",
   },
   cards: [
     { shot: "disk-usage", title: "A map of your drive", text: "Every folder and file as a block the size of the space it takes, like WizTree.", alt: "The disk usage map of a studio's archive: every folder and file as a block sized by how much space it takes" },
