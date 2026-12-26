@@ -2,6 +2,7 @@ use super::feed::Available;
 use super::model::{InstallError, Offer, UpdaterEvent};
 use super::{Install, Updater, Waits, try_shared};
 use crate::kit::prelude::*;
+use crate::notices::corner;
 use crate::{core_bridge, t, theme};
 
 /// The "Update available" or "Update ready" notice (one at a time: a later one takes its place).
@@ -42,7 +43,8 @@ fn on_screen(window: &Window) -> bool {
 /// window is hidden the notice waits for it ([`window_active`]), and an offer is said by Windows meanwhile. A progress
 /// notice that ends goes at once, shown or not.
 pub(crate) fn show(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
-    if on_screen(window) || matches!(event, UpdaterEvent::Replaced) {
+    let ends_progress = matches!(event, UpdaterEvent::Ready { waits: None, .. } | UpdaterEvent::Replaced);
+    if ends_progress || on_screen(window) {
         push(event, window, cx);
     } else {
         hold(event, window, cx);
@@ -176,12 +178,11 @@ fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
                 ),
                 None => t!("Downloading version {version}…", version = version.clone()),
             };
-            window.push_notification(Notification::info(message).id::<ProgressToast>().autohide(false), cx);
+            corner::show_under_way(Notification::info(message).id::<ProgressToast>(), window, cx);
         }
-        UpdaterEvent::Installing { version } => window.push_notification(
-            Notification::info(t!("Installing version {version}…", version = version.clone()))
-                .id::<ProgressToast>()
-                .autohide(false),
+        UpdaterEvent::Installing { version } => corner::show_under_way(
+            Notification::info(t!("Installing version {version}…", version = version.clone())).id::<ProgressToast>(),
+            window,
             cx,
         ),
         UpdaterEvent::Failed { error, url } => push_failed(error, url, window, cx),

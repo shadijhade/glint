@@ -26,9 +26,18 @@ fn has(list: &[WeakEntity<Notification>], notice: &Entity<Notification>) -> bool
     list.iter().any(|one| one.entity_id() == notice.entity_id())
 }
 
-/// Shows `note` of work that goes on, until it is taken down or another with its id comes.
+/// Shows `note` of work that goes on, until it is taken down. One of the same work that is shown already, with its id,
+/// changes to it where it is: a new one would arrive again at every percent.
 pub fn show_under_way(note: Notification, window: &mut Window, cx: &mut App) {
-    window.push_notification(note.autohide(false), cx);
+    let note = note.autohide(false);
+    let notices = window.notifications(cx);
+    if let Some(shown) = notices.iter().find(|shown| shown.read(cx).can_change_to(&note))
+        && has(&cx.default_global::<Passed>().under_way, shown)
+    {
+        shown.update(cx, |shown, cx| shown.change_to(note, cx));
+        return;
+    }
+    window.push_notification(note, cx);
     // The one shown last is the last of them.
     if let Some(shown) = window.notifications(cx).last() {
         remember(&mut cx.default_global::<Passed>().under_way, shown);
