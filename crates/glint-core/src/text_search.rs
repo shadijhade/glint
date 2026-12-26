@@ -7,6 +7,7 @@ use crate::proc::Slot;
 use crate::{AppState, doctext, fsx, proc, said, spawn_named, textenc};
 use glint_model::cut::Cut;
 use glint_model::english;
+use glint_model::find::in_any_case;
 use glint_model::num::nearest_f64;
 use glint_model::paths::{into_text, server_alone};
 use glint_model::store::MatchOptions;
@@ -183,30 +184,26 @@ pub fn rg_args(search: &TextSearch, folders: &[String]) -> Vec<String> {
     let mut args: Vec<String> = ["--json", "--no-messages", "--stats", "--crlf"]
         .map(String::from)
         .into();
-    args.push(
-        if search.matching.case_sensitive {
-            "--case-sensitive"
+    let exact = search.matching.case_sensitive;
+    let (case, pattern) = if search.matching.regex {
+        let case = if exact { "--case-sensitive" } else { "--smart-case" };
+        (case, search.query.clone())
+    } else {
+        // Smart case as well: a capital means just that letter. ripgrep would take the İ in the pattern of an i for one.
+        let (case, pattern) = if exact || search.query.contains(char::is_uppercase) {
+            ("--case-sensitive", regex::escape(&search.query))
         } else {
-            "--smart-case"
-        }
-        .into(),
-    );
+            ("--ignore-case", in_any_case(&search.query))
+        };
+        // Textareas normalize to \n but files may use \r\n, so literal searches match both.
+        (case, pattern.replace('\n', r"\r?\n"))
+    };
+    args.push(case.into());
     if search.matching.whole_word {
         args.push("--word-regexp".into());
     }
-    let mut query = search.query.clone();
-    if query.contains('\n') {
+    if search.query.contains('\n') {
         args.extend(["--multiline".into(), "--multiline-dotall".into()]);
-        // Textareas normalize to \n but files may use \r\n, so literal searches match both.
-        if !search.matching.regex {
-            let escaped: String = query
-                .chars()
-                .flat_map(|c| ".*+?^${}()|[]\\".contains(c).then_some('\\').into_iter().chain([c]))
-                .collect();
-            query = escaped.replace('\n', "\\r?\\n");
-        }
-    } else if !search.matching.regex {
-        args.push("--fixed-strings".into());
     }
     if search.everything {
         args.extend(["--hidden".into(), "--no-ignore".into()]);
@@ -219,7 +216,7 @@ pub fn rg_args(search: &TextSearch, folders: &[String]) -> Vec<String> {
         }
     }
     // "--" so queries starting with "-" aren't parsed as flags.
-    args.extend(["--".into(), query]);
+    args.extend(["--".into(), pattern]);
     args.extend(folders.iter().cloned());
     args
 }
@@ -552,6 +549,7 @@ pub fn stream_search(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Scratch;
 
     fn match_line(text: &str, hits: &[(usize, usize)]) -> String {
         let submatches: Vec<serde_json::Value> = hits
@@ -614,17 +612,15 @@ mod tests {
     #[test]
     fn ripgreps_arguments_follow_the_switches_and_the_query_goes_after_a_dash_dash() {
         // A query that starts with a dash would be a flag without the `--`.
+        assert_eq!(args(&asked("-rf")), expected(&["--ignore-case"], r"\-rf", FOLDER));
+        // Case is smart unless asked for, and a literal has its regex characters escaped.
         assert_eq!(
-            args(&asked("--pre=cmd")),
-            expected(&["--smart-case", "--fixed-strings"], "--pre=cmd", FOLDER)
+            args(&asked("Q3 (new)")),
+            expected(&["--case-sensitive"], r"Q3 \(new\)", FOLDER)
         );
-        // Case is smart unless asked for, and a literal is fixed.
-        let mut literal = asked("Q3 report");
+        let mut literal = asked("report");
         literal.matching.case_sensitive = true;
-        assert_eq!(
-            args(&literal),
-            expected(&["--case-sensitive", "--fixed-strings"], "Q3 report", FOLDER)
-        );
+        assert_eq!(args(&literal), expected(&["--case-sensitive"], "report", FOLDER));
         // A regex is passed as written, and a whole word asks ripgrep for it.
         let mut regex = asked(r"^fn \w+");
         regex.matching.regex = true;
@@ -633,14 +629,13 @@ mod tests {
         whole.matching.whole_word = true;
         assert_eq!(
             args(&whole),
-            expected(&["--smart-case", "--word-regexp", "--fixed-strings"], "cat", FOLDER)
+            expected(&["--ignore-case", "--word-regexp"], "cat", FOLDER)
         );
-        // A query over lines is multiline, and a literal one has its regex characters escaped,
-        // its newline matching either line end.
+        // A query over lines is multiline, and the newline of a literal one matches either line end.
         assert_eq!(
             args(&asked("a.b*\nc")),
             expected(
-                &["--smart-case", "--multiline", "--multiline-dotall"],
+                &["--ignore-case", "--multiline", "--multiline-dotall"],
                 r"a\.b\*\r?\nc",
                 FOLDER
             )
@@ -657,14 +652,7 @@ mod tests {
         assert_eq!(
             args(&excluded),
             expected(
-                &[
-                    "--smart-case",
-                    "--fixed-strings",
-                    "--glob",
-                    "!*.log",
-                    "--glob",
-                    "!build"
-                ],
+                &["--ignore-case", "--glob", "!*.log", "--glob", "!build"],
                 "needle",
                 FOLDER
             )
@@ -675,23 +663,85 @@ mod tests {
         hidden.hidden = true;
         assert_eq!(
             args(&hidden),
-            expected(
-                &["--smart-case", "--fixed-strings", "--hidden", "--glob", "!.git"],
-                "needle",
-                FOLDER
-            )
+            expected(&["--ignore-case", "--hidden", "--glob", "!.git"], "needle", FOLDER)
         );
         let mut all = asked("needle");
         all.exclusions = vec!["*.log".into()];
         all.everything = true;
         assert_eq!(
             args(&all),
-            expected(
-                &["--smart-case", "--fixed-strings", "--hidden", "--no-ignore"],
-                "needle",
-                FOLDER
-            )
+            expected(&["--ignore-case", "--hidden", "--no-ignore"], "needle", FOLDER)
         );
+    }
+
+    #[test]
+    fn an_i_is_found_in_files_and_in_documents_with_or_without_its_dot() {
+        let folder = Scratch::new("inside-dotted-i");
+        let lines = [
+            "İstanbul",
+            "I\u{307}stanbul",
+            "ISTANBUL",
+            "ıstanbul",
+            "Işık",
+            "IŞIK",
+            "ALI\u{307} geldi",
+            "Alize",
+        ];
+        std::fs::write(folder.path().join("a.txt"), lines.join("\r\n")).unwrap();
+        let asked = |query, case_sensitive, whole_word, regex| TextSearch {
+            matching: MatchOptions {
+                case_sensitive,
+                whole_word,
+                regex,
+            },
+            ..asked(query)
+        };
+        for (search, marked) in [
+            (
+                asked("istanbul", false, false, false),
+                &["İstanbul", "I\u{307}stanbul", "ISTANBUL", "ıstanbul"][..],
+            ),
+            (asked("ışık", false, false, false), &["Işık", "IŞIK"]),
+            // A word ends after the dot of its i.
+            (asked("ali", false, true, false), &["ALI\u{307}"]),
+            // A letter whose case counts is just that one, and a regular expression is taken as it's written.
+            (asked("İstanbul", false, false, false), &["İstanbul"]),
+            (asked("istanbul", true, false, false), &[]),
+            (asked("istanb.l", false, false, true), &["ISTANBUL"]),
+        ] {
+            let args = rg_args(&search, &[into_text(folder.path())]);
+            let output = proc::tool("rg").unwrap().args(args).output().unwrap();
+            let said = String::from_utf8(output.stdout).unwrap();
+            let in_files: Vec<String> = said
+                .lines()
+                .filter(|line| !is_rg_summary(line))
+                .filter_map(rg_said)
+                .flat_map(|said| {
+                    let found = one_match(Some(said));
+                    let text = found.text.unwrap();
+                    found
+                        .hits
+                        .into_iter()
+                        .map(move |(start, end)| text.cut(start..end).to_string())
+                })
+                .collect();
+            assert_eq!(in_files, marked, "in files: {search:?}");
+            let pattern = doctext::pattern(&doctext::DocSearch {
+                query: search.query.clone(),
+                path: search.path.clone(),
+                matching: search.matching,
+                exclusions: Vec::new(),
+                hidden: false,
+                everything: false,
+                ocr: false,
+            })
+            .unwrap();
+            let in_documents = lines
+                .iter()
+                .flat_map(|line| pattern.find_iter(line))
+                .map(|hit| hit.as_str());
+            assert_eq!(in_documents.collect::<Vec<_>>(), marked, "in documents: {search:?}");
+        }
     }
 
     #[test]

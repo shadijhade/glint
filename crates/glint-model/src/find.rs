@@ -3,6 +3,7 @@
 //! What is typed is looked for as it is, whatever the case of its letters: none of it is a pattern.
 
 use crate::hex::parse_bytes;
+use glint_query::{AN_I, unfolded};
 use regex::{Regex, RegexBuilder, bytes};
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -16,6 +17,21 @@ fn sought(typed: &str) -> Option<&str> {
     (!typed.is_empty() && typed.chars().nth(LONGEST).is_none()).then_some(typed)
 }
 
+/// `text` as a regular expression for a search that ignores case. An i in it is any of [`AN_I`], as in a search for
+/// names: to a regular expression, only i and I are one letter. Every other character is itself.
+#[must_use]
+pub fn in_any_case(text: &str) -> String {
+    let mut pattern = String::with_capacity(text.len());
+    for (_, c) in unfolded(text) {
+        if AN_I.contains(&c) {
+            pattern.push_str(r"[iıİ]\x{307}*");
+        } else {
+            pattern.push_str(&regex::escape(c.encode_utf8(&mut [0; 4])));
+        }
+    }
+    pattern
+}
+
 /// Words looked for in a text. Clones share what was compiled.
 #[derive(Clone, Debug)]
 pub struct Words(Arc<Regex>);
@@ -24,14 +40,14 @@ impl Words {
     /// The words `typed`, with the blanks in them. None when nothing is typed, or more than a thousand characters.
     #[must_use]
     pub fn new(typed: &str) -> Option<Self> {
-        Self::compile(&regex::escape(sought(typed)?))
+        Self::compile(&in_any_case(sought(typed)?))
     }
 
     /// [`Words::new`] for a text whose lines were broken to fit a page: between two words there may be any blanks, the
     /// end of a line among them. None for blanks alone as well.
     #[must_use]
     pub fn across_lines(typed: &str) -> Option<Self> {
-        let words: Vec<String> = sought(typed)?.split_whitespace().map(regex::escape).collect();
+        let words: Vec<String> = sought(typed)?.split_whitespace().map(in_any_case).collect();
         (!words.is_empty()).then(|| Self::compile(&words.join(r"\s+")))?
     }
 
@@ -201,6 +217,16 @@ mod tests {
     }
 
     #[test]
+    fn an_i_is_found_with_or_without_its_dot() {
+        // The dot can be a character of its own, which goes with its i and with no other letter.
+        assert_eq!(places("istanbul", "İstanbul, I\u{307}STANBUL"), [0..9, 11..21]);
+        assert_eq!(places("ILIK", "ılık ilik"), [0..6, 7..11]);
+        assert_eq!(places("caz", "caz\u{307}"), [0..3]);
+        let across = Words::across_lines("açık iş").expect("there are words");
+        assert!(across.are_in("AÇIK\r\nİŞ"));
+    }
+
+    #[test]
     fn signs_stand_for_themselves() {
         assert_eq!(places("a.b", "axb a.b"), [4..7]);
         assert_eq!(places("(x)*", "(x)* x"), [0..4]);
@@ -215,6 +241,7 @@ mod tests {
         // The character with the most capitals and small letters, as often as is looked for.
         let longest = "θ".repeat(LONGEST);
         assert_eq!(places(&longest, &"ϑ".repeat(LONGEST)).len(), 1);
+        assert_eq!(places(&"i".repeat(LONGEST), &"İ".repeat(LONGEST)).len(), 1);
         assert!(Bytes::new(&longest).is_some());
         assert!(Words::new(&format!("{longest}θ")).is_none());
         assert!(Words::across_lines(&format!("{longest}θ")).is_none());

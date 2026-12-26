@@ -5,6 +5,7 @@ use super::Lines;
 use super::cache::{cached, key_of, remember};
 use super::walk::walk;
 use super::worker::{Reader, WorkerError};
+use glint_model::find::in_any_case;
 use glint_model::paths::into_text;
 use glint_model::store::MatchOptions;
 use std::path::{Path, PathBuf};
@@ -40,8 +41,11 @@ pub struct DocSearch {
 ///
 /// When the query isn't a valid regular expression, or is too large to compile.
 pub fn pattern(search: &DocSearch) -> Result<regex::Regex, regex::Error> {
+    let any_case = !search.matching.case_sensitive && !search.query.contains(char::is_uppercase);
     let body = if search.matching.regex {
         search.query.clone()
+    } else if any_case {
+        in_any_case(&search.query)
     } else {
         regex::escape(&search.query)
     };
@@ -50,9 +54,8 @@ pub fn pattern(search: &DocSearch) -> Result<regex::Regex, regex::Error> {
     } else {
         body
     };
-    let insensitive = !search.matching.case_sensitive && !search.query.chars().any(char::is_uppercase);
     regex::RegexBuilder::new(&body)
-        .case_insensitive(insensitive)
+        .case_insensitive(any_case)
         .size_limit(16 << 20)
         .build()
 }

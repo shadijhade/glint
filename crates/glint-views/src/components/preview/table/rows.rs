@@ -2,6 +2,7 @@
 
 use glint_core::data_lens::{ColumnKind, TablePreview};
 use glint_model::collate::sort_key;
+use glint_model::text::fold;
 use std::cmp::Ordering;
 
 /// A table's rows, as indices, sorted by a column when one is chosen (and whether it is descending). In a column of
@@ -26,7 +27,7 @@ pub(super) fn sorted(table: &TablePreview, sort: Option<(usize, bool)>) -> Vec<u
 
 /// Those of `rows` with `query` in a cell, in any case, in the order they came. All of them for a blank query.
 pub(super) fn matching(table: &TablePreview, rows: &[usize], query: &str) -> Vec<usize> {
-    let query = query.trim().to_lowercase();
+    let query = fold(query.trim());
     if query.is_empty() {
         return rows.to_vec();
     }
@@ -36,11 +37,11 @@ pub(super) fn matching(table: &TablePreview, rows: &[usize], query: &str) -> Vec
         .collect()
 }
 
-/// Whether `cell` has `query`, which is in lower case, in it in any case. Nearly every cell is plain ASCII and is
-/// compared as it is, with no copy of it in lower case.
+/// Whether `cell` has `query`, which [`fold`] made, in it in any case. Nearly every cell is plain ASCII and is compared
+/// as it is, with no copy of it in lower case.
 fn holds(cell: &str, query: &str) -> bool {
     if !cell.is_ascii() {
-        return cell.to_lowercase().contains(query);
+        return fold(cell).contains(query);
     }
     let (cell, query) = (cell.as_bytes(), query.as_bytes());
     let Some((first, rest)) = query.split_first() else {
@@ -152,6 +153,9 @@ mod tests {
             // The sign for kelvins is a K in lower case.
             ("5 K", "\u{212a}", true),
             ("5 \u{212a}", "k", true),
+            // To a search İ and ı are an i.
+            ("İstanbul", "istanbul", true),
+            ("ILIK", "ılık", true),
             ("[x]", "{X}", false),
         ];
         for (cell, query, found) in cells {
