@@ -35,6 +35,7 @@ use glint_model::paths::{base_name, into_text, path_key};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, Global, Task, WeakEntity};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::slice;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -181,6 +182,16 @@ impl Running {
             },
         };
         for run in runs {
+            // What was to make room may have stayed, and Windows makes two folders of one name one.
+            if self.way == Way::Again
+                && !ran.whole
+                && let UndoRun::File(FileOp::MoveBack { items }) = &run
+                && let Some(name) = taken(&*self.source, &Needs::of(slice::from_ref(&run))).await
+            {
+                ran.left = ran.left.max(items.len());
+                ran.error = ran.error.or(Some(UndoError::PlaceTaken { name }));
+                break;
+            }
             let one = self.run(run, cx).await;
             ran.moved.extend(one.back.iter().flat_map(UndoAction::moved));
             backs.extend(one.back);
@@ -470,7 +481,7 @@ struct Needs {
     items: Vec<PathBuf>,
     /// The items that they bring back from the Recycle Bin. No other item ever has the path of one there.
     recycled: Vec<MoveItem>,
-    /// Where they put items, but for the places that `items` leave.
+    /// Where they put items, but for the places that `items` leave before.
     places: Vec<PathBuf>,
     /// The folders they put them in, but for those that they bring back first.
     folders: BTreeSet<PathBuf>,
@@ -478,8 +489,9 @@ struct Needs {
 
 impl Needs {
     fn of(runs: &[UndoRun]) -> Needs {
-        let (mut needs, mut made) = (Needs::default(), HashSet::new());
+        let (mut needs, mut made, mut left) = (Needs::default(), HashSet::new(), HashSet::new());
         for run in runs {
+            let (items, places) = (needs.items.len(), needs.places.len());
             match run {
                 UndoRun::RecycleIfEmpty(folder) => needs.items.push(folder.clone()),
                 UndoRun::BringBack { folder, from } => {
@@ -504,13 +516,18 @@ impl Needs {
                 UndoRun::Marks(items) => needs.items.extend(items.iter().map(|(path, _)| PathBuf::from(path))),
                 _ => {}
             }
+            // One whose name changes only its case has its place itself, and a sequence recycles what stands where the
+            // next item goes. What only a later run takes away is in the way.
+            left.extend(needs.items[items..].iter().map(|item| key(item)));
+            for place in needs.places.split_off(places) {
+                let at = key(&place);
+                if !left.contains(&at) {
+                    needs.places.push(place);
+                }
+                // A folder can come along with the others, before what goes into it.
+                made.insert(at);
+            }
         }
-        // A folder can come along with the others, before what goes into it.
-        made.extend(needs.places.iter().map(|place| key(place)));
-        // One whose name changes only its case has its place itself, and a sequence recycles what stands where the next
-        // item goes.
-        let left: HashSet<String> = needs.items.iter().map(|item| key(item)).collect();
-        needs.places.retain(|place| !left.contains(&key(place)));
         needs
             .folders
             .retain(|folder| !folder.ancestors().any(|above| made.contains(&key(above))));
@@ -1877,7 +1894,7 @@ mod tests {
         change(cx, &explorer, move_to_b(&["sub"]));
         assert_eq!(
             offered(cx),
-            std::slice::from_ref(&renamed),
+            slice::from_ref(&renamed),
             "the copy went elsewhere with its folder"
         );
         change(cx, &explorer, recycle(&["2.txt"]));
@@ -2300,6 +2317,58 @@ mod tests {
         undo_now(cx, &explorer, None);
         assert_eq!(disk.names("C:\\a\\sub"), ["deep.txt", "theirs.txt"]);
         assert_eq!(next_redo(cx, &explorer), None);
+    }
+
+    /// Makes one step of all that was done, as a plugin's plan is one.
+    fn as_a_plan(cx: &mut TestAppContext, explorer: &gpui_kit::Entity<Explorer>) {
+        explorer.update(cx, |e, cx| {
+            let steps: Vec<UndoAction> = e.ops.undo.drain(..).map(|step| step.action).collect();
+            let (name, count) = ("Sorts".into(), steps.len());
+            e.remember_undo(UndoWhat::Plugin { name, count }, UndoAction::Sequence(steps), cx);
+        });
+    }
+
+    /// Bug: it had one when the plan had renamed the folder before, as the undo itself leaves the place again.
+    #[gpui_kit::test]
+    fn an_undo_of_a_plan_into_a_folder_made_since_leaves_no_redo(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, _runner) = explorer_with_b(cx);
+        let (path, name) = ("C:\\a\\sub".into(), "new".into());
+        change(cx, &explorer, FileOp::Rename { path, name });
+        change(cx, &explorer, move_to_b(&["new"]));
+        as_a_plan(cx, &explorer);
+        disk.folder("C:\\a", vec![folder("C:\\a", "new")])
+            .folder("C:\\a\\new", vec![file("C:\\a\\new", "theirs.txt", 1, 1)]);
+        undo_now(cx, &explorer, None);
+        assert_eq!(disk.names("C:\\a\\sub"), ["deep.txt", "theirs.txt"]);
+        assert_eq!(next_redo(cx, &explorer), None);
+    }
+
+    /// Bug: the folder that was to make room is in use and stayed, and the other went into it.
+    #[gpui_kit::test]
+    fn a_redo_of_a_plan_moves_no_folder_into_one_that_stayed(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, _runner) = explorer_with_b(cx);
+        let told = told_by(cx, &explorer);
+        disk.folder("C:\\b", vec![folder("C:\\b", "sub"), file("C:\\b", "1.txt", 5, 5)])
+            .folder("C:\\b\\sub", vec![file("C:\\b\\sub", "theirs.txt", 1, 1)]);
+        let going = FileOp::Delete {
+            paths: vec!["C:\\b\\sub".into(), "C:\\b\\1.txt".into()],
+            how: Deleting::ToRecycleBin,
+            confirm: Confirmation::Skip,
+        };
+        change(cx, &explorer, going);
+        change(cx, &explorer, move_to_b(&["sub"]));
+        as_a_plan(cx, &explorer);
+        undo_now(cx, &explorer, None);
+        let before = there(&disk);
+        disk.set_in_use("C:\\b\\sub");
+        redo_now(cx, &explorer);
+        assert_eq!(why_not(&told), Some("“sub” is there already.".into()));
+        assert_eq!(disk.names("C:\\b\\sub"), ["theirs.txt"]);
+        assert_eq!(disk.bin_names(), ["1.txt"]);
+        undo_now(cx, &explorer, None);
+        assert_eq!(there(&disk), before);
     }
 
     /// Another program saved the file, or put another item in its place: that is neither recycled nor moved nor renamed.
