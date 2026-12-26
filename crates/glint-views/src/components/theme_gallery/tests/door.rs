@@ -95,6 +95,26 @@ fn settings_shows_the_look_there_is_and_leads_to_where_one_presses(cx: &mut Test
     assert_eq!(known, Some(4));
 }
 
+/// Bug: Settings read the whole list when it opened, on whichever page: most of what its opening cost.
+#[gpui_kit::test]
+fn the_list_that_was_kept_is_read_once_when_the_page_of_themes_is_first_drawn(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    *lock(&fake.kept_themes) = community();
+    let fake = Arc::new(fake);
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    let read = |fake: &Fake| fake.calls().iter().filter(|call| *call == "kept_themes").count();
+    assert_eq!(read(&fake), 0, "another page shows nothing of it");
+    let known = visual.update(|_, cx| cx.try_global::<Kept>().is_some_and(|kept| kept.community.is_some()));
+    assert!(!known);
+    go_to(&mut visual, "themes");
+    assert!(has_id(&mut visual, "settings-poster-harbor.json"));
+    go_to(&mut visual, "general");
+    go_to(&mut visual, "themes");
+    assert!(has_id(&mut visual, "settings-poster-harbor.json"));
+    assert_eq!(read(&fake), 1);
+}
+
 #[gpui_kit::test]
 fn nothing_is_asked_for_until_somebody_wants_to_see_the_communitys(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -35,43 +35,83 @@ pub struct Door {
     /// The community's themes, once they are known here, and those of them that are shown.
     themes: Rc<[Listed]>,
     shown: Vec<Work>,
+    /// Who has the list that was there the last time, until it is asked for.
+    unasked: Option<Arc<dyn Backend>>,
+    /// That list is being read.
+    reading: bool,
     _heard: Subscription,
 }
 
 impl Door {
-    /// The way in, with the list of the community's that was there the last time: `backend` isn't asked for another.
+    /// The way in, with the list of the community's that was there the last time: `backend` isn't asked for another,
+    /// and for that one only when the page of themes is drawn.
     pub fn new(backend: &Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
         let mut door = Self {
             looks: Looks::default(),
             themes: Rc::default(),
             shown: Vec::new(),
+            unasked: Some(backend.clone()),
+            reading: false,
             _heard: cx.observe_global::<state::UiState>(|door, cx| {
                 door.looks.forget_here();
                 cx.notify();
             }),
         };
         if let Some(themes) = cx.try_global::<Kept>().and_then(|kept| kept.community.clone()) {
+            door.unasked = None;
             door.show(themes);
-        } else {
-            let list = backend.kept_themes();
-            cx.spawn(async move |this, cx| {
-                if let Ok(kept) = list.await {
-                    this.update(cx, |door, cx| {
-                        let themes: Rc<[Listed]> = kept.themes.into();
-                        // The gallery knows them from the start then, and so what the look is called that is on.
-                        let known = &mut cx.default_global::<Kept>().community;
-                        if known.is_none() && !themes.is_empty() {
-                            *known = Some(themes.clone());
-                        }
-                        door.show(themes);
-                        cx.notify();
-                    })
-                    .ok();
-                }
-            })
-            .detach();
         }
         door
+    }
+
+    /// Reads the list that was there the last time, the first time the page that shows it is drawn. Settings makes
+    /// the door with all its pages, and reading the list is cleaning every drawing in it, on every processor: with
+    /// 92 themes, opening Settings on another page took 750 ms of processor time and 31 MB, of which 20 stayed.
+    fn read(&mut self, cx: &mut Context<Self>) {
+        let Some(backend) = self.unasked.take() else {
+            return;
+        };
+        // The gallery was open meanwhile, and knows them.
+        if let Some(themes) = cx.try_global::<Kept>().and_then(|kept| kept.community.clone()) {
+            self.show(themes);
+            return;
+        }
+        self.reading = true;
+        let list = backend.kept_themes();
+        cx.spawn(async move |this, cx| {
+            let kept = list.await;
+            this.update(cx, |door, cx| {
+                door.reading = false;
+                if let Ok(kept) = kept {
+                    let themes: Rc<[Listed]> = kept.themes.into();
+                    // The gallery knows them from the start then, and so what the look is called that is on.
+                    let known = &mut cx.default_global::<Kept>().community;
+                    if known.is_none() && !themes.is_empty() {
+                        *known = Some(themes.clone());
+                    }
+                    door.show(themes);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Whether the list that was there the last time is still being read: what it has isn't known yet.
+    #[must_use]
+    pub fn is_reading(&self) -> bool {
+        self.reading
+    }
+
+    /// As much room as the posters take, for while they aren't known: nothing under them moves when they come.
+    #[must_use]
+    pub fn room() -> AnyElement {
+        row_start()
+            .w_full()
+            .p(space(3.))
+            .child(div().h(HIGH))
+            .into_any_element()
     }
 
     /// Shows some of `themes`: the theme of the day, and others of other colors.
@@ -106,6 +146,7 @@ impl Door {
 
     /// The look there is now, with the ways on from it.
     pub fn now(&mut self, t: &Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        self.read(cx);
         let theme = look_now(&self.themes, cx);
         let name = if theme.name.is_empty() {
             t!("A look of your own")
@@ -146,6 +187,7 @@ impl Door {
 
     /// Some of the community's themes, and how many there are. Nothing where none are known here yet.
     pub fn community(&mut self, t: &Tokens, window: &Window, cx: &mut Context<Self>) -> Option<(AnyElement, usize)> {
+        self.read(cx);
         let shown = self.shown.clone();
         let many = self.themes.len();
         (!shown.is_empty()).then(|| (self.posters(&shown, Section::Community, t, window, cx), many))

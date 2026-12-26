@@ -54,12 +54,17 @@ impl ThemesPanel {
 
     /// Some of the community's themes, or what they are where none is known here yet.
     fn community(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let some = self.door.update(cx, |door, cx| door.community(t, window, cx));
+        let (some, is_reading) = self
+            .door
+            .update(cx, |door, cx| (door.community(t, window, cx), door.is_reading()));
         let all = some
             .as_ref()
             .map(|(_, many)| Self::opens("themes-all", see_all(*many), None));
         let row = some.map_or_else(
             || {
+                if is_reading {
+                    return Door::room();
+                }
                 widgets::setting_row(
                     t!("Themes people made"),
                     Some(t!(

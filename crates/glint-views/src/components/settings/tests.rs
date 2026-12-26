@@ -305,6 +305,7 @@ impl Backend for Fake {
     }
 
     fn kept_themes(&self) -> Fut<glint_core::themes::Kept, glint_core::themes::Error> {
+        self.said("kept_themes");
         ready(Ok(glint_core::themes::Kept {
             themes: lock(&self.kept_themes).clone(),
             at: None,
