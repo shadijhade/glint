@@ -159,7 +159,7 @@ export const MORE = {
     { shot: "batch-rename", title: "Rename them all at once", text: "By pattern or by example, with every new name shown first, and one Undo puts them all back.", alt: "Batch rename of ten photos to a name, the date each was taken and a number, with each new name previewed" },
     { shot: "hop-mode", title: "Hop anywhere", text: "Alt+J puts letters on everything in sight: type them to go there, without the mouse.", alt: "Hop mode: a letter on every tab, part of the address, place and file in the window" },
   ],
-  also: ["Two panes to copy, compare and sync", "Archives that open like folders", "Checksums and File X-Ray", "Clean up of old build output", "Time Machine for a folder's past", "Windows shares without a drive letter", "Named workspaces", "A copy queue that checks every copy", "Ctrl+K for every command", "Ctrl+G in any Open or Save dialog", "In Chinese, German and Arabic"],
+  also: ["Two panes to copy, compare and sync", "Archives that open like folders", "Checksums and File X-Ray", "Clean up of old build output", "Time Machine for a folder's past", "Windows shares without a drive letter", "Named workspaces", "A copy queue that checks every copy", "Ctrl+K for every command", "Ctrl+G in any Open or Save dialog", "In ten languages"],
 };
 
 export const GET = {
