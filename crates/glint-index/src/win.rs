@@ -24,7 +24,7 @@ pub(crate) use handle::Handle;
 #[cfg(test)]
 pub(crate) use pipes::TestPipe;
 pub(crate) use pipes::{pipe_available, wait_for_pipe};
-pub(crate) use process::{cancel_synchronous_io, high_qos, on_console_control, open_current_thread};
+pub(crate) use process::{cancel_synchronous_io, high_qos, on_console_control, open_current_thread, trim_heaps};
 #[cfg(test)]
 pub(crate) use process::{process_cpu_time, set_process_affinity, set_process_eco};
 pub(crate) use registry::{Key, data_dir, windows_version};
@@ -182,6 +182,16 @@ mod tests {
         // A Win32 code stays the OS error it is.
         let denied = windows::core::Error::from(ERROR_ACCESS_DENIED.to_hresult());
         assert_eq!(os_error(denied).raw_os_error(), Some(5));
+    }
+
+    #[test]
+    fn windows_takes_the_request_to_trim_the_heaps() {
+        // Refused, it would mean that Windows doesn't read the structure as it is passed.
+        assert!(trim_heaps());
+        // Nothing was lost with what the heap gave back.
+        let kept = vec![7u8; 1 << 16];
+        assert!(trim_heaps());
+        assert!(kept.iter().all(|&byte| byte == 7));
     }
 
     #[test]

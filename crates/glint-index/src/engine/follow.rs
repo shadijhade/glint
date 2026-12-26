@@ -520,6 +520,8 @@ impl Engine {
             status.progress = status.progress_total;
         }
         slot.ready.store(true, Ordering::SeqCst);
+        // Reading the drive, replaying the journal and catching up the history freed far more than they kept.
+        self.trim_later();
         let stats = slot.tree.read().unwrap_or_else(PoisonError::into_inner).stats();
         self.log.line(&format!(
             "{}: ready from {source} in {build_ms:.0} ms: {} files, {} folders, {} MB in memory",
@@ -647,6 +649,8 @@ impl Engine {
         }
         up.recount_needed = false;
         up.counted_at = Instant::now();
+        // A compaction frees the arena it replaced and the table it was made with.
+        self.trim_later();
     }
 
     /// The last snapshot, if the journal still reaches back to its cursor and its names are as they are on the disk.

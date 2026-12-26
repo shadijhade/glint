@@ -18,6 +18,7 @@ use std::io;
 use std::path::Path;
 use std::sync::{Barrier, Condvar, PoisonError};
 
+mod trim;
 mod watch;
 
 #[test]

@@ -26,6 +26,9 @@ pub(super) enum Woken {
     TimedOut,
 }
 
+/// The bit poked when work that used the heap has ended (trim.rs). The drive letters take the 26 bits below it.
+pub(super) const TRIM_POKE: u32 = 1 << 26;
+
 /// The bit a drive's watcher pokes. It is 0 for a non-letter, which has no watcher.
 pub(super) fn poke_bit(letter: char) -> u32 {
     let letter = letter.to_ascii_uppercase();

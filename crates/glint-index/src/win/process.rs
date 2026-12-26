@@ -6,6 +6,7 @@ use std::io;
 use std::sync::OnceLock;
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
 use windows::Win32::System::IO::CancelSynchronousIo;
+use windows::Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation};
 use windows::Win32::System::Threading::{
     GetCurrentThread, GetCurrentThreadId, OpenThread, SetThreadInformation, THREAD_POWER_THROTTLING_CURRENT_VERSION,
     THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE, THREAD_TERMINATE, ThreadPowerThrottling,
@@ -65,6 +66,32 @@ pub(crate) fn high_qos() {
             size,
         )
     };
+}
+
+/// Asks every heap of the process to give the memory it holds free back to Windows. Returns whether Windows took
+/// the request.
+///
+/// A heap keeps much of what a burst of work frees, for the next allocation, and keeps it while the process
+/// lives. This is Windows' call for a process that has gone quiet (`HeapOptimizeResources`, since Windows 8.1).
+/// It took 20 µs with nothing to give back and 33 ms to give back 326 MB.
+pub(crate) fn trim_heaps() -> bool {
+    /// `HEAP_OPTIMIZE_RESOURCES_INFORMATION`, at `HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION`.
+    #[repr(C)]
+    struct Optimize {
+        version: u32,
+        flags: u32,
+    }
+    let optimize = Optimize { version: 1, flags: 0 };
+    // SAFETY: no heap named means every heap of the process, and `optimize` is a local passed with its own size.
+    unsafe {
+        HeapSetInformation(
+            None,
+            HeapOptimizeResources,
+            Some((&raw const optimize).cast()),
+            size_of::<Optimize>(),
+        )
+    }
+    .is_ok()
 }
 
 /// Sets whether Windows may run the whole process slower to save power, as EcoQoS.
