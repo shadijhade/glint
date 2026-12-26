@@ -9,7 +9,7 @@ use crate::platform::local_time::local_system_time;
 use crate::testing::{self, has, notices, role_of, window};
 use glint_core::index::HistoryKind as Kind;
 use glint_core::index::{HistoryAnswer, HistoryEvent};
-use glint_model::format::now_ms;
+use glint_model::format::{format_date, now_ms};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::rc::Rc;
@@ -120,7 +120,12 @@ fn the_summary_counts_in_the_languages_form_and_joins_its_parts_as_it_does() {
     let mut kept = answer(Vec::new());
     kept.oldest = 1_700_000_000_000;
     let english = speaking(Language::En, || super::HistoryDialog::summary(&kept, 1)).to_string();
-    assert!(english.starts_with("1 change · kept since Nov 1"), "{english}");
+    // The date is as Windows' region writes it, which isn't English on every PC.
+    let since = format_date(kept.oldest, Some(0), Language::En);
+    assert!(
+        english.starts_with(&format!("1 change · kept since {since} · ")),
+        "{english}"
+    );
     kept.oldest = now_ms();
     let today = speaking(Language::En, || super::HistoryDialog::summary(&kept, 1)).to_string();
     assert!(!today.contains("Today"), "{today}");

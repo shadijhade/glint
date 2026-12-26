@@ -2,11 +2,18 @@
 
 use super::*;
 use crate::components::style::keep::Kept;
+use glint_model::format::format_day_text;
 use glint_model::style::{Density, Fill, Part};
 
 /// Goes into the room of the theme in that `file`.
 fn enter(shown: &mut Shown, file: &str) {
     shown.click(&format!("gallery-poster-{file}"));
+}
+
+/// What a room says of a theme that came to the list on that `day`. The date is as Windows' region writes it: "Nov 2, 2026",
+/// or "2 Kas 2026" on a Turkish PC.
+fn added(day: &str) -> String {
+    format!("added {}", format_day_text(day, i18n::language()))
 }
 
 /// The color of the window in the dark, of what is seen in the room.
@@ -55,13 +62,14 @@ fn a_room_says_how_many_have_the_theme(cx: &mut TestAppContext) {
     let mut themes = community();
     (themes[1].downloads, themes[1].week) = (1, 0);
     themes[2].downloads = 0;
+    let ember = added(&themes[2].added);
     let mut shown = open(cx, themes);
     enter(&mut shown, "harbor.json");
     for _ in 0..4 {
         let said = match shown.room().as_deref() {
             Some("Harbor") => ", 120 downloads, 10 this week",
             Some("Meadow") => ", 1 download",
-            Some("Ember") => "added Nov 2, 2026",
+            Some("Ember") => &ember,
             _ => ", 90 downloads, 5 this week",
         };
         let name = by_id(&mut shown.visual, "room-name").label().map(str::to_owned);
@@ -316,7 +324,8 @@ fn a_room_goes_with_a_newer_list(cx: &mut TestAppContext) {
     brings_another_harbor(&mut shown);
     assert_eq!(shown.room().as_deref(), Some("Harbor"));
     assert_eq!(color_seen(&mut shown), Some(NEWER));
-    assert!(shown.has("Harbor, by Mara · added Dec 1, 2026, 121 downloads, 11 this week"));
+    let said = format!("Harbor, by Mara · {}, 121 downloads, 11 this week", added("2026-12-01"));
+    assert!(shown.has(&said), "{said}");
 }
 
 #[gpui_kit::test]
