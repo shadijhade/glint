@@ -1,8 +1,8 @@
 ---
 /*
   04 Themes & plugins: what a theme changes and what a plugin adds, each a card that leads to its gallery. The pictures
-  are the galleries' own: nine windows of 640 x 400 px, three by three, 24 px apart. A card shows four of them, which
-  are then large enough to tell what is in them.
+  are the galleries' own: 1920 x 1200, with nine windows of 576 x 360, three by three, 24 apart, from 72, 36 on. A card
+  shows four of them, which are then large enough to tell what is in them.
 */
 import { Picture } from "astro:assets";
 import plugins from "../../../screenshots/plugins.webp";
@@ -30,8 +30,8 @@ const sheets = { themes: { src: themes, column: 0 }, plugins: { src: plugins, co
                 src={sheets[c.sheet].src}
                 formats={["avif", "webp"]}
                 fallbackFormat="webp"
-                widths={[640, 920, 1400, 1968]}
-                sizes="(max-width: 720px) 124vw, min(62vw, 920px)"
+                widths={[700, 1000, 1500, 2100]}
+                sizes="(max-width: 720px) 134vw, min(67vw, 1000px)"
                 alt={c.alt}
                 loading="lazy"
                 decoding="async"
@@ -78,10 +78,10 @@ const sheets = { themes: { src: themes, column: 0 }, plugins: { src: plugins, co
 
   /* Two by two windows of the picture. The mask gives them all the same round corners. */
   .windows {
-    --round: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1304 827'%3E%3Crect width='640' height='400' rx='16'/%3E%3Crect x='664' width='640' height='400' rx='16'/%3E%3Crect y='427' width='640' height='400' rx='16'/%3E%3Crect x='664' y='427' width='640' height='400' rx='16'/%3E%3C/svg%3E");
+    --round: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1176 744'%3E%3Crect width='576' height='360' rx='14'/%3E%3Crect x='600' width='576' height='360' rx='14'/%3E%3Crect y='384' width='576' height='360' rx='14'/%3E%3Crect x='600' y='384' width='576' height='360' rx='14'/%3E%3C/svg%3E");
     position: relative;
     width: 100%;
-    aspect-ratio: 1304 / 827;
+    aspect-ratio: 1176 / 744;
     margin-bottom: 14px;
     overflow: hidden;
     -webkit-mask: var(--round) 0 0 / 100% 100% no-repeat;
@@ -90,9 +90,9 @@ const sheets = { themes: { src: themes, column: 0 }, plugins: { src: plugins, co
 
   .windows :global(img) {
     position: absolute;
-    top: 0;
-    left: calc(var(--column) * -100% * 664 / 1304);
-    width: calc(100% * 1968 / 1304);
+    top: calc(-100% * 36 / 744);
+    left: calc(-100% * (72 + 600 * var(--column)) / 1176);
+    width: calc(100% * 1920 / 1176);
     max-width: none;
   }
 
