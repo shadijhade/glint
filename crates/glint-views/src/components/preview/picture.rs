@@ -591,7 +591,9 @@ impl PictureView {
     }
 
     /// Reads the picture, makes it as large as it is drawn by then, and hands it to `done`, or why it can't be shown. When
-    /// it is `sharper` than what is there, it gets some [`HEADROOM`]. It stops when the task is dropped.
+    /// it is `sharper` than what is there and zoomed, it gets some [`HEADROOM`]: one that only fits its space has no
+    /// step of the zoom to be ahead of, and was held whole where a quarter of it served (one that the pane read before
+    /// its space grew, or before Quick Look took it over). It stops when the task is dropped.
     fn read(
         &self,
         sharper: bool,
@@ -600,7 +602,11 @@ impl PictureView {
         done: impl FnOnce(&mut Self, Result<Reading, Trouble>, &mut Context<Self>) + 'static,
     ) -> Task<()> {
         let whole = whole_of(&self.entry, &self.sources, sharper, cx);
-        let headroom = if sharper { HEADROOM } else { 1. };
+        let headroom = if sharper && self.zoom != Zoom::Fit {
+            HEADROOM
+        } else {
+            1.
+        };
         cx.spawn_in(window, async move |this, cx| {
             let read = match whole.await {
                 Ok(whole) => {
