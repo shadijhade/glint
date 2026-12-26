@@ -12,7 +12,7 @@
 //! that is there ([`TreeDialog::takes`]), and nothing at all where its program has the tree begin at a place of its own,
 //! in which alone a folder is looked up ([`TreeDialog::root`]).
 
-use super::{ANSWER, Control, ControlKind, Question, Reader, ask, press_button, question_of, text_of};
+use super::{ANSWER, Control, ControlKind, Question, Reader, ask, name_of, press_button, question_of, text_of};
 use crate::error::{CallError, Named};
 use crate::shell::ShellItem;
 use crate::window::Hwnd;
@@ -22,7 +22,8 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use windows::Win32::Foundation::WPARAM;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
-    IUIAutomationLegacyIAccessiblePattern, TreeScope_Children, UIA_LegacyIAccessiblePatternId, UIA_NamePropertyId,
+    IUIAutomationElement, TreeScope_Children, UIA_ControlTypePropertyId, UIA_LegacyIAccessibleValuePropertyId,
+    UIA_NamePropertyId, UIA_TreeItemControlTypeId,
 };
 use windows::Win32::UI::Controls::{EM_REPLACESEL, EM_SETSEL};
 use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDOK};
@@ -92,6 +93,71 @@ fn tree_of(window: Hwnd) -> Option<Hwnd> {
     old.or_else(|| window.first_child_of_class(AROUND_TREE)?.first_child_of_class(TREE))
 }
 
+/// What the shell calls `place`, which is what a tree calls it too.
+fn called(place: &Path) -> Option<OsString> {
+    ShellItem::from_path(place).ok().and_then(|place| place.name())
+}
+
+/// The first folder in `tree`, which is where it begins. `None` for a tree with nothing in it yet.
+///
+/// # Errors
+///
+/// When Windows can't ask for it.
+fn first_folder(reader: &Reader, tree: &IUIAutomationElement) -> Result<Option<IUIAutomationElement>, CallError> {
+    // The bar that the tree is scrolled with is in it too, before its folders.
+    let folder = VARIANT::from(UIA_TreeItemControlTypeId.0);
+    // SAFETY: a method of the reader, given a property's number and a value that it copies.
+    let is_folder = unsafe {
+        reader
+            .automation
+            .CreatePropertyCondition(UIA_ControlTypePropertyId, &folder)
+    }
+    .named("IUIAutomation::CreatePropertyCondition")?;
+    // SAFETY: a method of an element the reader gave, given the condition made above. It fails where nothing is found.
+    Ok(unsafe { tree.FindFirst(TreeScope_Children, &is_folder) }.ok())
+}
+
+/// Whether a folder that is called what the shell calls `place` is right below `first`, the first folder of `tree`.
+///
+/// # Errors
+///
+/// When Windows can't ask for it.
+fn holds(
+    reader: &Reader,
+    tree: &IUIAutomationElement,
+    first: &IUIAutomationElement,
+    place: &Path,
+) -> Result<bool, CallError> {
+    let Some(name) = called(place) else {
+        return Ok(false);
+    };
+    let name = VARIANT::from(BSTR::from_wide(&name.encode_wide().collect::<Vec<_>>()));
+    // SAFETY: a method of the reader, given a property's number and a value that it copies.
+    let named = unsafe { reader.automation.CreatePropertyCondition(UIA_NamePropertyId, &name) }
+        .named("IUIAutomation::CreatePropertyCondition")?;
+    // Windows reads the tree of a dialog on the screen as it is laid out: each folder below the one it is in.
+    // SAFETY: a method of an element the reader gave, given the condition made above. It fails where nothing is found.
+    if unsafe { first.FindFirst(TreeScope_Children, &named) }.is_ok() {
+        return Ok(true);
+    }
+    // Where it can't, as on a desktop that the process which reads wasn't started on, it reads the tree through an
+    // older interface: all that is seen in it is right below the tree then, with how deep it is in what that interface
+    // calls its value, and the first folder is 0 deep.
+    let below = VARIANT::from(BSTR::from("1"));
+    // SAFETY: as for the name above.
+    let deep = unsafe {
+        reader
+            .automation
+            .CreatePropertyCondition(UIA_LegacyIAccessibleValuePropertyId, &below)
+    }
+    .named("IUIAutomation::CreatePropertyCondition")?;
+    // SAFETY: a method of the reader, given the two conditions made above.
+    let both =
+        unsafe { reader.automation.CreateAndCondition(&named, &deep) }.named("IUIAutomation::CreateAndCondition")?;
+    // SAFETY: as the search above.
+    Ok(unsafe { tree.FindFirst(TreeScope_Children, &both) }.is_ok())
+}
+
 /// A Browse For Folder dialog that is laid out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TreeDialog {
@@ -155,45 +221,39 @@ impl TreeDialog {
     pub fn root(&self) -> Result<Option<Root>, CallError> {
         let reader = Reader::new()?;
         let tree = reader.at(self.tree)?;
-        // All that is seen in the tree is right below it, with how deep it is in what the old interface calls its value:
-        // where the tree begins is 0 deep. A place is looked for by what it is called, and the first so called is found.
-        let deep = |place: &Path| -> Result<Option<BSTR>, CallError> {
-            let Some(name) = ShellItem::from_path(place).ok().and_then(|place| place.name()) else {
-                return Ok(None);
-            };
-            let name = VARIANT::from(BSTR::from_wide(&name.encode_wide().collect::<Vec<_>>()));
-            // SAFETY: a method of the reader, given a property's number and a value that it copies.
-            let named = unsafe { reader.automation.CreatePropertyCondition(UIA_NamePropertyId, &name) }
-                .named("IUIAutomation::CreatePropertyCondition")?;
-            // SAFETY: a method of the element read above, given the condition made above. It fails where nothing is
-            // found.
-            let Ok(found) = (unsafe { tree.FindFirst(TreeScope_Children, &named) }) else {
-                return Ok(None);
-            };
-            // SAFETY: a method of the element found above.
-            let old: IUIAutomationLegacyIAccessiblePattern =
-                unsafe { found.GetCurrentPatternAs(UIA_LegacyIAccessiblePatternId) }
-                    .named("IUIAutomationElement::GetCurrentPatternAs")?;
-            // SAFETY: a method of the pattern the element gave.
-            let deep = unsafe { old.CurrentValue() }.named("IUIAutomationLegacyIAccessiblePattern::CurrentValue")?;
-            Ok(Some(deep))
+        let Some(first) = first_folder(&reader, &tree)? else {
+            return Ok(None);
         };
-        let is = |deep: &Option<BSTR>, wanted: &str| deep.as_ref().is_some_and(|deep| *deep == wanted);
+        let begins = name_of(&first);
+        let begins_at = |place: &str| called(Path::new(place)).is_some_and(|name| name == begins);
+        let has = |place: &Path| holds(&reader, &tree, &first, place);
         // A folder can be called what the desktop or This PC is called, and can have one in it that is called as the
-        // other. So more than one name is asked for, and a drive's is no folder's.
-        let this_pc = deep(Path::new(THIS_PC))?;
-        if is(&this_pc, "0") {
-            return Ok(is(&deep(&windows_drive())?, "1").then_some(Root::ThisPc));
+        // other. So what is right below is asked for too, by more than one name, and a drive's is no folder's.
+        if begins_at(THIS_PC) {
+            return Ok(has(&windows_drive())?.then_some(Root::ThisPc));
         }
-        if !is(&this_pc, "1") || !is(&deep(Path::new(DESKTOP))?, "0") {
+        if !begins_at(DESKTOP) || !has(Path::new(THIS_PC))? {
             return Ok(None);
         }
         for beside in [NETWORK, LIBRARIES] {
-            if is(&deep(Path::new(beside))?, "1") {
+            if has(Path::new(beside))? {
                 return Ok(Some(Root::Desktop));
             }
         }
         Ok(None)
+    }
+
+    /// Whether Windows reads its tree as it is laid out, each folder below the one it is in, as it does on the
+    /// screen: the tests ask, to know which of its two ways they see.
+    ///
+    /// # Errors
+    ///
+    /// When the dialog has gone, or its program doesn't answer.
+    #[cfg(test)]
+    pub(super) fn is_read_as_laid_out(&self) -> Result<bool, CallError> {
+        let reader = Reader::new()?;
+        let tree = reader.at(self.tree)?;
+        Ok(first_folder(&reader, &tree)?.is_some_and(|first| !reader.children(&first).is_empty()))
     }
 
     /// Whether a dialog whose tree begins at `root` can be given `folder`: a folder that is there and in the tree, by a

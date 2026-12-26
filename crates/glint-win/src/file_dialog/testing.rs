@@ -249,6 +249,125 @@ pub fn answered(pick: Pick<'_>, folder: &Path, user: impl FnOnce(FileDialog) + S
     used(|| picker.show().expect("Windows shows the dialog"), user)
 }
 
+/// Runs `test`, one of this program's tests that run only when asked for, in a process of its own that is started on
+/// a desktop that nobody sees: what it shows is there, and so are the dialogs of the processes that it starts. For
+/// such a process Windows reads a dialog there as it reads one on the screen. For a thread that only moved there
+/// ([`staged`]) it reads the tree in a dialog through an older interface, which says other things.
+///
+/// # Panics
+///
+/// When the process can't be started, takes too long, or its test fails: with what it printed.
+#[cfg(test)]
+pub(super) fn unseen(test: &str) {
+    use crate::job_objects::Job;
+    use crate::text::wide;
+    use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
+    use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation, WAIT_OBJECT_0};
+    use windows::Win32::System::Threading::{
+        CREATE_NO_WINDOW, CreateProcessW, GetExitCodeProcess, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOW,
+        WaitForSingleObject,
+    };
+
+    /// How long the process has, in milliseconds: its test shows a dozen dialogs or two.
+    const WITHIN: u32 = 120_000;
+    let mut desktop = wide(leave_the_screen().name());
+    let printed = std::env::temp_dir().join(format!("glint-file-dialog-printed-{}", std::process::id()));
+    let file = std::fs::File::create(&printed).expect("a file for what the process prints");
+    let prints = HANDLE(file.as_raw_handle());
+    // SAFETY: the handle of the file made above, which is open until the process has ended.
+    unsafe { SetHandleInformation(prints, HANDLE_FLAG_INHERIT.0, HANDLE_FLAG_INHERIT) }.expect("a handle to pass on");
+    let program = std::env::current_exe().expect("the tests' own program");
+    let mut line = wide(format!("\"{}\" --exact --ignored {test}", program.display()));
+    let startup = STARTUPINFOW {
+        cb: size_u32::<STARTUPINFOW>(),
+        lpDesktop: PWSTR(desktop.as_mut_ptr()),
+        dwFlags: STARTF_USESTDHANDLES,
+        hStdOutput: prints,
+        hStdError: prints,
+        ..Default::default()
+    };
+    let mut started = PROCESS_INFORMATION::default();
+    // SAFETY: the command line and the desktop's name are buffers of their own that end in a zero, `startup` has its
+    // size set and `started` is a local that the call fills; all outlive the call. The process gets those handles of
+    // this one that can be passed on, which is how it prints into the file.
+    unsafe {
+        CreateProcessW(
+            PCWSTR::null(),
+            Some(PWSTR(line.as_mut_ptr())),
+            None,
+            None,
+            true,
+            CREATE_NO_WINDOW,
+            None,
+            PCWSTR::null(),
+            &raw const startup,
+            &raw mut started,
+        )
+    }
+    .expect("the process starts");
+    // SAFETY: the call above gave this caller both handles, which nothing else owns or closes.
+    let (_thread, process) = unsafe {
+        (
+            OwnedHandle::from_raw_handle(started.hThread.0),
+            OwnedHandle::from_raw_handle(started.hProcess.0),
+        )
+    };
+    // One that takes too long is ended with the processes it started, whose dialogs would keep them for good.
+    let job = Job::ending().expect("a job");
+    job.assign(&process).expect("the process is put in the job");
+    let running = HANDLE(process.as_raw_handle());
+    // SAFETY: the handle of the process started above, which is open.
+    let ended = unsafe { WaitForSingleObject(running, WITHIN) } == WAIT_OBJECT_0;
+    let mut code = u32::MAX;
+    // SAFETY: the same handle, and a number that the call fills. It stays as it is where Windows can't say, which is
+    // no zero either.
+    let _ = unsafe { GetExitCodeProcess(running, &raw mut code) };
+    drop(job);
+    drop(file);
+    let said = std::fs::read(&printed).unwrap_or_default();
+    // It fails only where the file was never made.
+    let _ = std::fs::remove_file(&printed);
+    let said = String::from_utf8_lossy(&said);
+    assert!(ended, "{test} takes too long in its process:\n{said}");
+    assert!(code == 0, "{test} failed in its process ({code}):\n{said}");
+}
+
+/// The variable that tells the tests' own program, started as another process, which dialog to show
+/// ([`Browse::answered_elsewhere`]).
+#[cfg(test)]
+const SHOWS: &str = "GLINT_TEST_SHOWS";
+
+/// What the process does that [`Browse::answered_elsewhere`] starts: it shows the dialog it was asked for, and writes
+/// down its answer. Nothing in a process that was started for anything else.
+///
+/// # Panics
+///
+/// When it wasn't asked as that one asks, or can't do it.
+#[cfg(test)]
+pub(super) fn show_as_asked() {
+    let Ok(asked) = std::env::var(SHOWS) else {
+        return;
+    };
+    let asked: Vec<&str> = asked.splitn(5, '|').collect();
+    let [newer, with_box, from, answer, root] = asked[..] else {
+        panic!("{asked:?} is not what the tests ask with");
+    };
+    let browse = Browse {
+        newer: newer == "true",
+        with_box: with_box == "true",
+        from: match from {
+            "desktop" => From::Desktop,
+            "this pc" => From::ThisPc,
+            _ => From::Folder(Path::new(root)),
+        },
+    };
+    let chosen = browse.show();
+    let chosen = chosen
+        .as_deref()
+        .map(|chosen| chosen.to_str().expect("a path in Unicode"));
+    std::fs::write(answer, chosen.unwrap_or_default()).expect("the answer is written down");
+}
+
 /// Where the tree of a [`Browse`] begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum From<'a> {
@@ -286,6 +405,76 @@ impl Browse<'_> {
     /// [`Self::answered`], where `user` finds the dialog as something else than what Glint takes it for.
     pub(super) fn shown<D: Staged>(self, user: impl FnOnce(D) + Send) -> Option<PathBuf> {
         staged(|| self.show(), user)
+    }
+
+    /// [`Self::answered`], where the dialog is another process's, as is every dialog that Glint stands in for. That
+    /// process shows it on the desktop that this one was started on: the screen, unless [`unseen`] runs the test.
+    ///
+    /// # Panics
+    ///
+    /// When the process can't be started or fails, when no dialog comes, or when `user` panics.
+    #[cfg(test)]
+    pub(super) fn answered_elsewhere(self, user: impl FnOnce(TreeDialog)) -> Option<PathBuf> {
+        use std::os::windows::process::CommandExt as _;
+        use std::process::{Child, Command, Stdio};
+
+        /// The process that shows the dialog, ended when this is dropped: a test that fails leaves the dialog open, and
+        /// its process would wait for it for good.
+        struct Shows(Child);
+
+        impl Drop for Shows {
+            fn drop(&mut self) {
+                // These fail for a process that has ended.
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+
+        /// The process gets no console window of its own (`CREATE_NO_WINDOW`).
+        const NO_WINDOW: u32 = 0x0800_0000;
+        let answer = std::env::temp_dir().join(format!("glint-file-dialog-answer-{}", std::process::id()));
+        let (from, root) = match self.from {
+            From::Desktop => ("desktop", Path::new("")),
+            From::ThisPc => ("this pc", Path::new("")),
+            From::Folder(folder) => ("folder", folder),
+        };
+        let asked = format!(
+            "{}|{}|{from}|{}|{}",
+            self.newer,
+            self.with_box,
+            answer.display(),
+            root.display()
+        );
+        let program = Command::new(std::env::current_exe().expect("the tests' own program"))
+            .args([
+                "--exact",
+                "--ignored",
+                "file_dialog::tests::a_dialog_for_another_process",
+            ])
+            .env(SHOWS, asked)
+            .stdout(Stdio::null())
+            .creation_flags(NO_WINDOW)
+            .spawn()
+            .expect("the tests' own program starts");
+        let mut shows = Shows(program);
+        let its = shows.0.id();
+        let dialog = wait("the dialog of the other process", || {
+            let mut found = None;
+            each_top_level(|window| {
+                found = (window.process_id() == its).then(|| TreeDialog::at(window)).flatten();
+                match found {
+                    Some(_) => ControlFlow::Break(()),
+                    None => ControlFlow::Continue(()),
+                }
+            });
+            found
+        });
+        user(dialog);
+        let done = shows.0.wait().expect("the other process ends");
+        assert!(done.success(), "the process that shows the dialog failed");
+        let chosen = std::fs::read_to_string(&answer).expect("the answer of the other process");
+        std::fs::remove_file(&answer).expect("its answer is deleted");
+        (!chosen.is_empty()).then(|| PathBuf::from(chosen))
     }
 
     /// Shows the dialog, as a program does, and waits for its answer.

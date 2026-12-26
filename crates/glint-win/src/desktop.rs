@@ -100,6 +100,33 @@ impl Unseen {
         // SAFETY: a desktop that `leave_the_screen` opened, whose handle is never closed.
         unsafe { SetThreadDesktop(HDESK(self.0 as *mut _)) }.expect("the thread moves to the desktop");
     }
+
+    /// What the desktop is called, for a process that is to be started on it.
+    ///
+    /// # Panics
+    ///
+    /// When Windows can't say.
+    #[cfg(test)]
+    pub(crate) fn name(self) -> OsString {
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::StationsAndDesktops::{GetUserObjectInformationW, UOI_NAME};
+
+        let mut name = [0_u16; 128];
+        // SAFETY: a desktop that `leave_the_screen` opened, and room for a name of the size given, in bytes, which the
+        // call fills.
+        unsafe {
+            GetUserObjectInformationW(
+                HANDLE(self.0 as *mut _),
+                UOI_NAME,
+                Some(name.as_mut_ptr().cast()),
+                glint_num::size_u32::<[u16; 128]>(),
+                None,
+            )
+        }
+        .expect("what the desktop is called");
+        let units = name.iter().take_while(|&&unit| unit != 0).count();
+        OsString::from_wide(&name[..units])
+    }
 }
 
 /// Moves the calling thread to a desktop of its own, for a test that shows windows or menus: nobody sees them there, and

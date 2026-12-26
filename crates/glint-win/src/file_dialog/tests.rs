@@ -300,22 +300,57 @@ fn a_tree_dialog_is_told_and_read() {
     }
 }
 
+/// The process that [`Browse::answered_elsewhere`] starts: not a test of its own, so it does nothing when run as one.
+#[test]
+#[ignore = "the process other tests start"]
+fn a_dialog_for_another_process() {
+    testing::show_as_asked();
+}
+
+/// Has `user` use the dialog that `browse` asks for: one of this process, or one of another, as Glint finds them.
+fn asked(browse: Browse<'_>, elsewhere: bool, user: impl FnOnce(TreeDialog) + Send) -> Option<PathBuf> {
+    if elsewhere {
+        browse.answered_elsewhere(user)
+    } else {
+        browse.answered(user)
+    }
+}
+
+/// What [`another_programs_tree_dialog_is_read_as_on_the_screen`] runs in a process of its own, where nobody sees its
+/// dialogs. Run as it is, it shows them on the screen.
+#[test]
+#[ignore = "the process another test starts, on a desktop that nobody sees"]
+fn tree_dialogs_of_another_process() {
+    takes_a_typed_folder(true);
+    says_where_it_begins(true);
+}
+
+#[test]
+fn another_programs_tree_dialog_is_read_as_on_the_screen() {
+    testing::unseen("file_dialog::tests::tree_dialogs_of_another_process");
+}
+
 #[test]
 fn a_tree_dialog_takes_a_folder_typed_into_its_box() {
+    takes_a_typed_folder(false);
+}
+
+/// A dialog of this process, or of another, takes a folder that is typed into its box.
+fn takes_a_typed_folder(elsewhere: bool) {
     let folder = Folder::new("tree");
     // The longest path it reads.
     let longest = folder.0.join("a".repeat(258 - folder.0.as_os_str().len()));
     std::fs::create_dir(&longest).unwrap();
     assert_eq!(longest.as_os_str().len(), 259);
-    let asked = [(false, true), (true, true), (true, false)];
-    for (newer, with_box) in asked {
+    let makes = [(false, true), (true, true), (true, false)];
+    for (newer, with_box) in makes {
         for (from, wanted) in [
             (From::Desktop, folder.0.join("in it")),
             (From::Desktop, longest.clone()),
             (From::ThisPc, folder.0.join("in it")),
         ] {
             let browse = Browse { newer, with_box, from };
-            let chosen = browse.answered(|dialog| {
+            let chosen = asked(browse, elsewhere, |dialog| {
                 wait("its tree", || dialog.root().ok().flatten());
                 assert!(dialog.set_folder(&wanted).unwrap());
                 dialog.accept().unwrap();
@@ -323,7 +358,7 @@ fn a_tree_dialog_takes_a_folder_typed_into_its_box() {
             assert_eq!(
                 chosen.as_deref(),
                 Some(wanted.as_path()),
-                "newer: {newer}, box: {with_box}, from: {from:?}"
+                "newer: {newer}, box: {with_box}, from: {from:?}, elsewhere: {elsewhere}"
             );
         }
     }
@@ -374,6 +409,11 @@ fn a_tree_dialog_of_the_older_make_has_no_box_unless_its_program_asked() {
 
 #[test]
 fn a_tree_dialog_says_where_its_tree_begins() {
+    says_where_it_begins(false);
+}
+
+/// A dialog of this process, or of another, says where its tree begins.
+fn says_where_it_begins(elsewhere: bool) {
     let folder = Folder::new("tree-root");
     crate::com::mta();
     // A folder that is called what This PC is called.
@@ -391,10 +431,12 @@ fn a_tree_dialog_says_where_its_tree_begins() {
                 with_box: true,
                 from,
             };
-            let chosen = browse.answered(|dialog| {
+            let chosen = asked(browse, elsewhere, |dialog| {
                 // Long enough for its tree to fill: one that begins at the desktop says so in a third of that.
                 std::thread::sleep(Duration::from_millis(300));
                 root = dialog.root().unwrap();
+                // The tree of another process's dialog is read as that of one on the screen is.
+                assert!(!elsewhere || dialog.is_read_as_laid_out().unwrap());
                 // Nothing is typed into one that begins anywhere else.
                 assert_eq!(dialog.set_folder(&folder.0.join("in it")).unwrap(), root.is_some());
                 dialog.cancel().unwrap();
@@ -402,10 +444,11 @@ fn a_tree_dialog_says_where_its_tree_begins() {
             assert_eq!(chosen, None);
             root
         };
-        assert_eq!(begins(From::Desktop), Some(Root::Desktop), "newer: {newer}");
-        assert_eq!(begins(From::ThisPc), Some(Root::ThisPc), "newer: {newer}");
-        assert_eq!(begins(From::Folder(&folder.0)), None, "newer: {newer}");
-        assert_eq!(begins(From::Folder(&namesake)), None, "newer: {newer}");
+        let which = format!("newer: {newer}, elsewhere: {elsewhere}");
+        assert_eq!(begins(From::Desktop), Some(Root::Desktop), "{which}");
+        assert_eq!(begins(From::ThisPc), Some(Root::ThisPc), "{which}");
+        assert_eq!(begins(From::Folder(&folder.0)), None, "{which}");
+        assert_eq!(begins(From::Folder(&namesake)), None, "{which}");
     }
 }
 
