@@ -107,13 +107,14 @@ fn wildcard_regex(text: &str, any: &str, one: &str) -> String {
 }
 
 /// A term as a regular expression over names, as the index matches it: one with `*` or `?` is the whole name, any other
-/// is anywhere in it.
+/// is anywhere in it. That one is in a group, as fd refuses a pattern with a `\` that is also a folder's path:
+/// `\$SysReset` is one on many PCs.
 fn name_regex(term: &str) -> String {
     let body = wildcard_regex(term, ".*", ".");
     if term.contains(['*', '?']) {
         format!("^{body}$")
     } else {
-        body
+        format!("(?:{body})")
     }
 }
 
@@ -384,6 +385,8 @@ mod tests {
             ("photo?.jpg", &["photo1.jpg"]),
             ("photo?", &[]),
             ("*.jpg [1]", &["photo[1].jpg"]),
+            // Escaped, this word is `\.`, which is also the drive's root folder: fd refuses a pattern that is a folder.
+            (". photo*", &["photo1.jpg", "photo[1].jpg"]),
             ("*", &names),
         ] {
             assert_eq!(found_by_fd(&dir, query), expected, "fd: {query}");

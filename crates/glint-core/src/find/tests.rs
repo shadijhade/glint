@@ -32,7 +32,7 @@ fn builds_fixed_string_and_wildcard_queries() {
     let args = fd_args("*.pdf -draft", &roots, &options()).unwrap().unwrap();
     assert!(!args.contains(&"--glob".into()) && !args.contains(&"--fixed-strings".into()));
     assert!(args.ends_with(&[
-        r"--and=\-draft".into(),
+        r"--and=(?:\-draft)".into(),
         "--".into(),
         r"^.*\.pdf$".into(),
         r"C:\Users".into()
