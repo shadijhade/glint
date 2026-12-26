@@ -60,9 +60,9 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `shell-sta`, `shell-dialogs` | A shell call in its own apartment, and its dialogs brought to the front. |
 | `dialog-jump` | Puts a file dialog in a folder, off `dialog-hotkey` (a hung dialog mustn't keep the keys held). |
 | `dialog-name` | Puts the typed name back into a file dialog after it moved. |
-| `file-dialog`, `file-dialog-lines` | In the main Glint, one per dialog box that comes: waits for it to show that it is a file dialog, hides it, starts the Glint that stands in for it and stays until that one ends, then shows the dialog again if it is still there. The second reads what the other Glint says on its standard output. |
+| `file-dialog`, `file-dialog-start`, `file-dialog-lines` | In the main Glint, one per dialog box that comes: waits for it to show that it is a file dialog, hides it and asks whether Glint can answer it while the second starts the Glint that stands in for it, and stays until that one ends, then shows the dialog again if it is still there. The third reads what the other Glint says on its standard output. |
 | `file-dialog-heal` | In the main Glint, at start: shows the file dialogs that an earlier Glint left hidden. |
-| `file-dialog-read`, `file-dialog-follow` | In a Glint that stands in for a file dialog: reads what the program asks, before the window opens; then hears the dialog come to the front and go. |
+| `file-dialog-read`, `file-dialog-follow` | In a Glint that stands in for a file dialog: reads what the program asks and waits for the main Glint to hand the dialog over, before the window opens; then hears the dialog come to the front and go. |
 | `gallery-dates`, `gallery-save` | Reads the dates of the gallery's pictures; saves its cache a moment after the last change. |
 | `install-watch` | Cancels a tool's install that stalls. |
 | `plugin-writer`, `plugin-reader`, `plugin-log` | For as long as the process of a plugin's code runs: write to it, read what it asks and answers, and read what it logs. |

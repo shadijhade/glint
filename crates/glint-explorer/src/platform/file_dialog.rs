@@ -64,7 +64,8 @@ fn parse(args: &[OsString]) -> Result<Option<(Hwnd, u32)>, String> {
 static READING: Mutex<Option<JoinHandle<Option<Asked>>>> = Mutex::new(None);
 
 /// How this process starts when its command line names a dialog to answer, and `None` when it doesn't. Reading the
-/// dialog begins here, as its program can take a moment to say everything.
+/// dialog begins here, as its program can take a moment to say everything. The main Glint starts this one before it
+/// knows that the dialog can be answered, so what was read counts only once that one hands the dialog over.
 pub(super) fn begin(args: &[OsString]) -> Option<Startup> {
     let (dialog, main) = match parse(args) {
         Ok(named) => named?,
@@ -73,7 +74,10 @@ pub(super) fn begin(args: &[OsString]) -> Option<Startup> {
             return Some(Startup::Exit);
         }
     };
-    let reading = glint_core::named_thread("file-dialog-read", move || Asked::read(dialog));
+    let reading = glint_core::named_thread("file-dialog-read", move || {
+        let asked = Asked::read(dialog)?;
+        glint_core::file_dialog::is_handed_over(dialog, main).then_some(asked)
+    });
     *READING.lock().unwrap_or_else(PoisonError::into_inner) = Some(reading);
     secondary::enter(SecondaryWindow {
         // Until it is known where the program is ([`first_folder`]).
@@ -91,7 +95,8 @@ pub enum Read {
     NoDialog,
     /// What the program asks for.
     Asked(Box<Asked>),
-    /// The dialog has gone, or says too little to be answered: it is Windows' again once this process ends.
+    /// The dialog has gone, says too little to be answered, or was left to Windows by the main Glint: it is Windows'
+    /// again once this process ends.
     Gone,
 }
 

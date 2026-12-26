@@ -301,6 +301,38 @@ fn a_dialog_is_hidden_while_a_window_stands_in_for_it_and_seen_again_after() {
 }
 
 #[test]
+fn the_glint_that_was_started_for_a_dialog_waits_until_it_is_its_own() {
+    let at = Folder::new("handed");
+    answered(Pick::Folders { multiple: false }, &at.0, |dialog| {
+        let window = dialog.window();
+        let ours = std::process::id() as usize;
+        // Windows' own first process stands for the main Glint here.
+        let main = 4;
+        // No Glint has marked it: it was named by hand.
+        assert!(is_handed_over(window, main));
+        // The main Glint has it, and hands it over once it knows that Glint can answer it.
+        window.set_mark(MARK, Some(main as usize)).unwrap();
+        let since = Instant::now();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                std::thread::sleep(Duration::from_millis(60));
+                window.set_mark(MARK, Some(ours)).unwrap();
+            });
+            assert!(is_handed_over(window, main));
+        });
+        assert!(since.elapsed() >= Duration::from_millis(50), "{:?}", since.elapsed());
+        // It leaves it to Windows, or another Glint has it.
+        window.set_mark(MARK, Some(LEFT)).unwrap();
+        assert!(!is_handed_over(window, main));
+        window.set_mark(MARK, Some(8)).unwrap();
+        assert!(!is_handed_over(window, main));
+        window.set_mark(MARK, None).unwrap();
+        dialog.cancel().unwrap();
+    });
+    assert!(!is_handed_over(Hwnd::from_raw(0), 4));
+}
+
+#[test]
 fn a_dialog_hidden_for_a_glint_that_has_ended_is_found_and_seen_again() {
     let at = Folder::new("forgotten");
     answered(Pick::Folders { multiple: false }, &at.0, |dialog| {
@@ -460,12 +492,18 @@ fn a_dialog_is_hidden_before_it_is_asked_whether_glint_can_answer_it() {
         let since = Instant::now();
         assert!(!old::is_told(window));
         assert!(since.elapsed() < Duration::from_millis(500), "{:?}", since.elapsed());
-        // It is seen again and left to Windows, and nothing is started.
+        // It is seen again and left to Windows, and the Glint that was started for it meanwhile is stopped.
+        let since = Instant::now();
+        started = false;
         stand_in(window, "app.exe", Look::OldDialog, SHOWN_WITHIN, |_| {
-            panic!("nothing is started")
+            started = true;
+            runs(&format!("{A_SECOND}& {A_SECOND}& {A_SECOND}"))
         });
+        assert!(started, "it is started before the dialog says what it is");
+        assert!(since.elapsed() < Duration::from_secs(2), "{:?}", since.elapsed());
         assert_eq!(window.mark(MARK), Some(LEFT));
         assert!(window.is_visible());
+        assert_eq!(watching().stand_ins, [] as [u32; 0]);
         dialog.cancel().unwrap();
     });
 }
