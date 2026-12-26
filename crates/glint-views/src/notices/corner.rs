@@ -31,7 +31,7 @@ fn has(list: &[WeakEntity<Notification>], notice: &Entity<Notification>) -> bool
 pub fn show_under_way(note: Notification, window: &mut Window, cx: &mut App) {
     let note = note.autohide(false);
     let notices = window.notifications(cx);
-    if let Some(shown) = notices.iter().find(|shown| shown.read(cx).is_replaced_by(&note))
+    if let Some(shown) = notices.iter().find(|shown| shown.read(cx).can_change_to(&note))
         && has(&cx.default_global::<Passed>().under_way, shown)
     {
         shown.update(cx, |shown, cx| shown.change_to(note, cx));

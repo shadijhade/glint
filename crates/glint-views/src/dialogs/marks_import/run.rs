@@ -62,7 +62,7 @@ pub(super) fn percent_of(progress: Progress) -> Option<u8> {
 }
 
 /// Runs the import on core's runtime and shows how far it is (progress arrives at most once a frame, and the
-/// notice is pushed again only when the percent changes); [`bring_in`] gives the app what it brought, and
+/// notice changes only when the percent does); [`bring_in`] gives the app what it brought, and
 /// [`say_ended`] says what happened.
 pub(super) fn run(window: &mut Window, cx: &mut App, backend: &Arc<dyn Backend>, plan: ImportPlan, follow: bool) {
     cx.set_global(Running(true));

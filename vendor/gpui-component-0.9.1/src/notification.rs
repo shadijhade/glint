@@ -380,8 +380,9 @@ impl Notification {
         }
     }
 
-    /// Glint: whether pushing `note` would replace this one.
-    pub fn is_replaced_by(&self, note: &Self) -> bool {
+    /// Glint: whether this one can change to `note` ([`Notification::change_to`]): it has the same id, and isn't on its
+    /// way out, from where nothing brings it back.
+    pub fn can_change_to(&self, note: &Self) -> bool {
         self.id == note.id && self.transition_status != ToastTransitionStatus::Ending
     }
 

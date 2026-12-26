@@ -1535,7 +1535,7 @@ mod tests {
         let _guard = testing::lock();
         let mut visual = testing::window(cx);
         visual.update(|_, cx| explorer::init_with(cx, FakeDisk::new().source()));
-        let mut at = |id: u64, percent: u8| {
+        let at = |visual: &mut VisualTestContext, id: u64, percent: u8| {
             visual.update(|window, cx| {
                 let notice = ArchiveNotice::Progress {
                     id,
@@ -1550,23 +1550,23 @@ mod tests {
                 notices.iter().map(Entity::entity_id).collect::<Vec<_>>()
             })
         };
-        let first = at(1, 60);
-        assert_eq!(at(1, 61), first);
+        let first = at(&mut visual, 1, 60);
+        assert_eq!(at(&mut visual, 1, 61), first);
         // Two at a time don't change places either.
-        let both = at(2, 5);
+        let both = at(&mut visual, 2, 5);
         assert_eq!(both.len(), 2);
-        assert_eq!(at(1, 62), both);
-        // One that was closed comes back as a new one.
-        visual.update(WindowExt::clear_notifications);
+        assert_eq!(at(&mut visual, 1, 62), both);
+        // One that is on its way out would take the next percent with it, so a new one comes, and stays.
+        visual.update(|window, cx| window.remove_notification1::<super::ArchiveToast>(1_usize, cx));
+        let again = at(&mut visual, 1, 63);
+        assert_eq!(again.len(), 2);
+        assert!(!again.contains(&first[0]));
         testing::settle_notifications(&mut visual);
-        let again = visual.update(|window, cx| {
-            super::corner::show_under_way(super::working(1, &Doing::Fetching(Promise::Dropped), None), window, cx);
-            window.notifications(cx)[0].entity_id()
-        });
-        assert_ne!(again, first[0]);
+        assert_eq!(at(&mut visual, 1, 64), again);
     }
 
-    /// Bug: the button that was let go was that of the next percent's notice, not the one that was pressed.
+    /// Bug: the button that was let go was that of the next percent's notice, not the one that was pressed. And the keyboard
+    /// was on none of them for longer than a percent.
     #[gpui_kit::test]
     fn a_press_of_stop_counts_also_when_the_next_percent_comes_in_the_middle_of_it(cx: &mut TestAppContext) {
         let _guard = testing::lock();
@@ -1579,7 +1579,7 @@ mod tests {
                 .action(move |_, _, _| {
                     let stopped = stopped.clone();
                     Button::new("stop-it")
-                        .label("Stop")
+                        .label(format!("Stop at {percent}%"))
                         .on_click(move |_, _, _| stopped.set(stopped.get() + 1))
                 });
             visual.update(|window, cx| super::corner::show_under_way(note, window, cx));
@@ -1590,8 +1590,19 @@ mod tests {
         let stop = testing::bounds_of(&mut visual, "stop-it").center();
         visual.simulate_mouse_down(stop, MouseButton::Left, Modifiers::none());
         say(&mut visual, 61);
+        assert!(testing::has(&mut visual, "Stop at 61%"), "it says the new percent");
         visual.simulate_mouse_up(stop, MouseButton::Left, Modifiers::none());
         assert_eq!(stopped.get(), 1);
+
+        // The notices themselves have the keyboard first.
+        for _ in 0..2 {
+            visual.update(Window::focus_next);
+        }
+        assert_eq!(testing::heard(&mut visual), "Stop at 61%, Button");
+        say(&mut visual, 62);
+        assert_eq!(testing::heard(&mut visual), "Stop at 62%, Button");
+        testing::press(&mut visual, "enter");
+        assert_eq!(stopped.get(), 2);
     }
 
     /// There is one notice after each press, and the one of what Redo did takes it back.

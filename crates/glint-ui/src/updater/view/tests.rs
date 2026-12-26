@@ -167,26 +167,62 @@ fn an_update_that_came_in_after_automatic_updates_went_off_waits_for_a_restart(c
     assert_eq!(told, ["Open Glint to install it."]);
 }
 
+/// Bug: each percent was a new notice, which arrived again, and one that Escape had closed was back with the next.
 #[gpui_kit::test]
-fn a_replaced_download_takes_its_progress_notice_away_even_unseen(cx: &mut TestAppContext) {
+fn the_progress_of_a_download_is_one_notice_and_escape_leaves_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.executor().allow_parking();
+    cx.update(testing::init);
+    let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Bar));
+    let mut shown = |percent| {
+        let downloading = UpdaterEvent::Downloading {
+            version: "0.98.0".into(),
+            percent,
+        };
+        visual.update(|window, cx| {
+            show(&downloading, window, cx);
+            assert!(!corner::has_one_to_close(window, cx));
+            let notices = window.notifications(cx);
+            notices.iter().map(Entity::entity_id).collect::<Vec<_>>()
+        })
+    };
+    let first = shown(Some(40));
+    assert_eq!(first.len(), 1);
+    assert_eq!(shown(Some(41)), first);
+    assert_eq!(shown(None), first);
+}
+
+/// Bug: a download that was in while the window was hidden left its last percent behind in it.
+#[gpui_kit::test]
+fn a_download_that_ends_takes_its_progress_notice_away_even_unseen(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     cx.executor().allow_parking();
     cx.update(testing::init);
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Bar));
     let count = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
-    let downloading = UpdaterEvent::Downloading {
+    let is_in = UpdaterEvent::Ready {
         version: "0.98.0".into(),
-        percent: Some(40),
+        waits: None,
     };
-    visual.update(|window, cx| show(&downloading, window, cx));
-    testing::settle_notifications(&mut visual);
-    assert_eq!(count(&mut visual), 1);
-    // The window went to the tray before a newer version took the download's place.
-    pretend_hidden(true);
-    visual.update(|window, cx| show(&UpdaterEvent::Replaced, window, cx));
-    testing::settle_notifications(&mut visual);
-    pretend_hidden(false);
-    assert_eq!(count(&mut visual), 0, "no progress stays behind for when it is back");
+    for end in [UpdaterEvent::Replaced, is_in] {
+        let downloading = UpdaterEvent::Downloading {
+            version: "0.98.0".into(),
+            percent: Some(40),
+        };
+        visual.update(|window, cx| show(&downloading, window, cx));
+        testing::settle_notifications(&mut visual);
+        assert_eq!(count(&mut visual), 1);
+        // The window went to the tray before a newer version took the download's place, or before the download was in.
+        pretend_hidden(true);
+        visual.update(|window, cx| show(&end, window, cx));
+        testing::settle_notifications(&mut visual);
+        pretend_hidden(false);
+        assert_eq!(
+            count(&mut visual),
+            0,
+            "no progress stays behind for when it is back: {end:?}"
+        );
+    }
 }
 
 #[gpui_kit::test]

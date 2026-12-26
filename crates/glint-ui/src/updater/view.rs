@@ -43,7 +43,8 @@ fn on_screen(window: &Window) -> bool {
 /// window is hidden the notice waits for it ([`window_active`]), and an offer is said by Windows meanwhile. A progress
 /// notice that ends goes at once, shown or not.
 pub(crate) fn show(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
-    if on_screen(window) || matches!(event, UpdaterEvent::Replaced) {
+    let ends_progress = matches!(event, UpdaterEvent::Ready { waits: None, .. } | UpdaterEvent::Replaced);
+    if ends_progress || on_screen(window) {
         push(event, window, cx);
     } else {
         hold(event, window, cx);
