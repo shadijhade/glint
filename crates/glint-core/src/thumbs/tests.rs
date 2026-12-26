@@ -613,6 +613,110 @@ fn a_files_item_made_from_its_folders_is_the_files() {
     assert_eq!(drive.as_deref(), Some(Path::new(r"C:\")));
 }
 
+/// The first lookup of a run has no other beside it, and the ones after it don't wait for each other.
+#[test]
+fn the_first_lookup_is_made_alone_and_the_rest_together() {
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+    let first = Arc::new(win::First::new());
+    let (begun, has_begun) = channel();
+    let (go_on, may_go_on) = channel::<()>();
+    let (others_in, other_is_in) = channel();
+    let one = {
+        let first = first.clone();
+        std::thread::spawn(move || {
+            first.alone(|| {
+                begun.send(()).unwrap();
+                may_go_on.recv().unwrap();
+            });
+        })
+    };
+    has_begun.recv().unwrap();
+    let others: Vec<_> = (0..3)
+        .map(|n| {
+            let (first, others_in) = (first.clone(), others_in.clone());
+            std::thread::spawn(move || first.alone(|| others_in.send(n).unwrap()))
+        })
+        .collect();
+    assert!(
+        other_is_in.recv_timeout(Duration::from_millis(150)).is_err(),
+        "the first one is still at it"
+    );
+    go_on.send(()).unwrap();
+    one.join().unwrap();
+    for other in others {
+        other.join().unwrap();
+    }
+    assert_eq!(other_is_in.try_iter().count(), 3);
+    // After the first, one that takes long holds up no other.
+    let (begun, has_begun) = channel();
+    let (go_on, may_go_on) = channel::<()>();
+    let slow = {
+        let first = first.clone();
+        std::thread::spawn(move || {
+            first.alone(|| {
+                begun.send(()).unwrap();
+                may_go_on.recv().unwrap();
+            });
+        })
+    };
+    has_begun.recv().unwrap();
+    let (quick_done, quick_is_done) = channel();
+    let quick = {
+        let first = first.clone();
+        std::thread::spawn(move || quick_done.send(first.alone(|| 7)).unwrap())
+    };
+    let beside = quick_is_done.recv_timeout(Duration::from_secs(20));
+    go_on.send(()).unwrap();
+    slow.join().unwrap();
+    quick.join().unwrap();
+    assert_eq!(beside, Ok(7));
+}
+
+/// A first lookup that doesn't come back, as of a folder on a network that doesn't answer, holds the others up for a
+/// moment only, and once: after one has waited that long for it, none waits again.
+#[test]
+fn the_others_go_on_when_the_first_lookup_takes_too_long() {
+    use std::sync::mpsc::channel;
+    use std::time::{Duration, Instant};
+    let first = Arc::new(win::First::new());
+    let (begun, has_begun) = channel();
+    let (go_on, may_go_on) = channel::<()>();
+    let stuck = {
+        let first = first.clone();
+        std::thread::spawn(move || {
+            first.alone(|| {
+                begun.send(()).unwrap();
+                may_go_on.recv().unwrap();
+            });
+        })
+    };
+    has_begun.recv().unwrap();
+    let asked = Instant::now();
+    assert_eq!(first.alone(|| 7), 7);
+    let waited = asked.elapsed();
+    let asked = Instant::now();
+    assert_eq!(first.alone(|| 8), 8);
+    let waited_again = asked.elapsed();
+    go_on.send(()).unwrap();
+    stuck.join().unwrap();
+    assert!(waited + Duration::from_millis(20) >= win::First::LONGEST, "{waited:?}");
+    assert!(waited_again < win::First::LONGEST / 2, "{waited_again:?}");
+}
+
+/// A first lookup that panics (its thread goes on: `settle` catches it) leaves the next one to be the first.
+#[test]
+fn a_first_lookup_that_panics_holds_up_none_after_it() {
+    use std::sync::atomic::Ordering;
+    let first = win::First::new();
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| first.alone(|| panic!("a bug"))));
+    assert!(panicked.is_err());
+    assert!(!first.done.load(Ordering::Acquire));
+    assert_eq!(first.alone(|| 7), 7);
+    assert!(first.done.load(Ordering::Acquire));
+    assert_eq!(first.alone(|| 8), 8);
+}
+
 /// A program that is gone can leave its thumbnail handler behind, which then shows nothing of any file.
 #[test]
 fn what_windows_handler_fails_to_show_glint_shows_itself() {

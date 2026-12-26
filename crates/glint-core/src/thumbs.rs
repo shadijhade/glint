@@ -626,7 +626,7 @@ impl Thumbs {
         let shared = self.0.clone();
         crate::named_thread("thumbs-warm-up", move || {
             std::thread::sleep(std::time::Duration::from_secs(1));
-            start(&shared);
+            start(&shared, true);
         });
     }
 }
@@ -644,14 +644,17 @@ fn workers() -> (usize, usize) {
     (2, (cores / 2).clamp(2, 8))
 }
 
-fn start(shared: &Arc<Shared>) {
+/// Starts the threads, `ahead` of the first request or for it. Ahead of it there is time for one of them to make
+/// lookups that nobody asked for ([`win::warm_up`]); a request is itself the first lookup, which is sooner than after
+/// those.
+fn start(shared: &Arc<Shared>, ahead: bool) {
     shared.started.call_once(|| {
         let (lookups, makers) = workers();
         for n in 0..lookups + makers {
             let shared = shared.clone();
             let makes_thumbs = n >= lookups;
             crate::spawn_or_note(&format!("thumbs-{n}"), move || {
-                work(&shared, makes_thumbs);
+                work(&shared, makes_thumbs, ahead && n == 0);
             });
         }
     });
@@ -710,9 +713,11 @@ fn settle(shared: &Arc<Shared>, key: &Key, find: impl FnOnce() -> Outcome) {
     }
 }
 
-fn work(shared: &Arc<Shared>, makes: bool) -> ! {
+fn work(shared: &Arc<Shared>, makes: bool, warms: bool) -> ! {
     win::init_thread(makes);
-    win::warm_up();
+    if warms {
+        win::warm_up();
+    }
     loop {
         let task = {
             let mut queue = shared.lock();
@@ -835,7 +840,7 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
         );
         answer
     };
-    start(shared);
+    start(shared, false);
     // Each request wakes a thread that only looks up and one that makes thumbnails, which looks up first
     // (`Queue::next`): a view asks for a screenful at once, and the two that only look up take it one after the other.
     shared.work.notify_one();
