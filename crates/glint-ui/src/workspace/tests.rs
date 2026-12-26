@@ -400,6 +400,47 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
     assert_eq!(tone(&mut visual), last);
 }
 
+/// The main window is drawn before it is shown, when it has no folder yet: its light does not turn from that frame's.
+#[gpui_kit::test]
+fn the_light_of_a_window_that_nobody_sees_turns_to_another_at_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    // C:\Work is this PC's Documents.
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.set_known(vec![explorer::KnownFolder {
+            id: explorer::KnownId::Documents,
+            name: "Documents",
+            path: "C:\\Work".into(),
+        }]);
+    });
+    let go = |visual: &mut VisualTestContext, path: &str| {
+        let location = Location::parse(path);
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| e.navigate(location, explorer::NavOptions::default(), cx));
+        });
+        for _ in 0..3 {
+            visual.update(TestWindowExt::render_frame);
+            visual.run_until_parked();
+        }
+    };
+    let light = |visual: &VisualTestContext| workspace.read_with(visual, |workspace, _| workspace.light);
+    go(&mut visual, "C:\\Work");
+    let (documents, turns) = (light(&visual).now, light(&visual).turn);
+    visual.simulate_visibility_change(WindowVisibility::Hidden);
+    visual.run_until_parked();
+    go(&mut visual, glint_model::paths::THIS_PC);
+    let unseen = light(&visual);
+    assert!(unseen.now.is_some() && unseen.now != documents);
+    assert_eq!((unseen.from, unseen.turn), (None, turns));
+    // Shown with that light, it turns from it as ever.
+    visual.simulate_visibility_change(WindowVisibility::Visible);
+    visual.run_until_parked();
+    go(&mut visual, glint_model::paths::THIS_PC);
+    assert_eq!(light(&visual).turn, turns);
+    go(&mut visual, "C:\\Work");
+    let seen = light(&visual);
+    assert_eq!((seen.now, seen.from, seen.turn), (documents, unseen.now, turns + 1));
+}
+
 #[gpui_kit::test]
 fn the_sheet_is_headed_by_the_folder_and_not_by_this_pc(cx: &mut TestAppContext) {
     let _guard = testing::lock();

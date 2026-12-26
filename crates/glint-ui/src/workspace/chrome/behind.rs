@@ -16,7 +16,7 @@ pub(in crate::workspace) struct Light {
     /// None until the first frame, and while there is no light.
     pub now: Option<crate::art::Light>,
     pub from: Option<crate::art::Light>,
-    /// Whether a frame was drawn: the first light is there at once.
+    /// Whether the last frame was drawn in a window that is shown: the light turns only from one that was seen.
     seen: bool,
     /// Counts the turns, so each one's fade is its own animation.
     pub turn: usize,
@@ -24,21 +24,26 @@ pub(in crate::workspace) struct Light {
 }
 
 impl Light {
-    /// Takes in that `wanted` is to light the window now.
-    fn follow(&mut self, wanted: Option<crate::art::Light>) {
+    /// Takes in that `wanted` is to light the window now. In a window that is not `shown` nobody saw the light before
+    /// it: the main window is drawn before it comes up, when it has no folder yet, and a turn from that light to its
+    /// folder's was about 26 frames more at every start.
+    fn follow(&mut self, wanted: Option<crate::art::Light>, shown: bool) {
         // What went is drawn no longer than it takes to go, so that at rest there is one light.
         if self.turned_at.is_some_and(|at| at.elapsed() >= LIGHT_TURNS_IN) {
             (self.from, self.turned_at) = (None, None);
         }
         if self.now != wanted {
             let left = std::mem::replace(&mut self.now, wanted);
-            if self.seen {
+            if self.seen && shown {
                 self.from = left;
                 self.turn += 1;
                 self.turned_at = Some(Instant::now());
+            } else {
+                // Nothing to turn from, and no turn to go on with.
+                (self.from, self.turned_at) = (None, None);
             }
         }
-        self.seen = true;
+        self.seen = shown;
     }
 }
 
@@ -139,13 +144,10 @@ impl Workspace {
         // What comes from a corner is fullest over the rail, whatever side that is at.
         let (tone, right) = (self.place_tone(cx), Self::rail_is_right(cx));
         let t = Region::Window.within(|| theme::settled(cx));
-        self.light.follow(crate::art::Light::of(
-            theme::glow(cx),
-            theme::glow_colors(cx),
-            tone,
-            t,
-            right,
-        ));
+        self.light.follow(
+            crate::art::Light::of(theme::glow(cx), theme::glow_colors(cx), tone, t, right),
+            window.is_visible(),
+        );
         let Light { now, from, turn, .. } = self.light;
 
         let picture = |light: crate::art::Light| layer().child(light.over_all(Corners::default()));
@@ -190,14 +192,27 @@ mod tests {
             let (blue, green) = (of(0.6), of(0.33));
             assert_ne!(blue, green);
             let mut light = Light::default();
-            light.follow(blue);
+            light.follow(blue, true);
             assert_eq!((light.now, light.from, light.turn), (blue, None, 0));
-            light.follow(blue);
+            light.follow(blue, true);
             assert_eq!(light.turn, 0);
-            light.follow(green);
+            light.follow(green, true);
             assert_eq!((light.now, light.from, light.turn), (green, blue, 1));
-            light.follow(None);
+            light.follow(None, true);
             assert_eq!((light.now, light.from, light.turn), (None, green, 2));
+            // Until its window is shown a light turns to no other: the one of the first frame seen is there at once.
+            let mut light = Light::default();
+            light.follow(blue, false);
+            light.follow(green, false);
+            assert_eq!((light.now, light.from, light.turn), (green, None, 0));
+            light.follow(green, true);
+            assert_eq!(light.turn, 0);
+            light.follow(blue, true);
+            assert_eq!((light.now, light.from, light.turn), (blue, green, 1));
+            // A window that goes out of sight half way through a turn does not go on with it.
+            light.follow(green, false);
+            assert_eq!((light.now, light.from, light.turn), (green, None, 1));
+            assert!(light.turned_at.is_none());
         });
     }
 }
