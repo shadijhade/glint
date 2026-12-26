@@ -73,6 +73,14 @@ impl Workspace {
             }))
             .on_action(cx.listener(|_, _: &actions::DualPane, _, cx| Self::explorer(cx, Explorer::toggle_dual)))
             .on_action(cx.listener(|_, _: &actions::OtherPane, _, cx| Self::explorer(cx, Explorer::switch_pane)))
+            .on_action(cx.listener(|this, _: &actions::OtherPaneFromFiles, window, cx| {
+                if this.has_files_beside_others(window, cx) {
+                    Self::explorer(cx, Explorer::switch_pane);
+                } else {
+                    // Tab does what it does everywhere.
+                    cx.propagate();
+                }
+            }))
             .on_action(cx.listener(|_, _: &actions::SwapPanes, _, cx| Self::explorer(cx, Explorer::swap_panes)))
             .on_action(cx.listener(|_, _: &actions::ArrangePanes, _, cx| Self::explorer(cx, Explorer::arrange_next)))
             .on_action(cx.listener(|_, _: &actions::ZoomPane, _, cx| {

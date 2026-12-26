@@ -99,7 +99,7 @@ pub fn group_of(binding: &Binding) -> Group {
         "AddressFind" => Group::Text,
         "QuickLook" | "Preview" => Group::QuickLook,
         "Compare" => Group::Compare,
-        "FileList" if binding.keys == "ctrl-enter" => Group::Tabs,
+        "FileList" if matches!(binding.keys, "ctrl-enter" | "tab") => Group::Tabs,
         "FileList" => Group::Files,
         _ if TAB_KEYS.contains(&binding.keys) => Group::Tabs,
         _ if ANYWHERE_KEYS.contains(&binding.keys) => Group::Anywhere,
@@ -852,6 +852,7 @@ mod tests {
             Some("Ctrl+F / Ctrl+E / F3 / Ctrl+Shift+F")
         );
         assert_eq!(row("Refresh").as_deref(), Some("F5 / Ctrl+R"));
+        assert_eq!(row("The other pane").as_deref(), Some("F6 / Tab"));
         assert_eq!(row("Columns").as_deref(), Some("Ctrl+Shift+9"));
         assert_eq!(
             row("The menu of what's selected (or the menu key)").as_deref(),

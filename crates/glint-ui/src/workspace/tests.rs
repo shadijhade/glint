@@ -3336,6 +3336,48 @@ fn f7_puts_the_file_in_a_new_folder_that_takes_the_name_typed(cx: &mut TestAppCo
     assert_eq!(disk.names(r"C:\Work\gamma"), ["notes.txt"]);
 }
 
+/// Tab goes from the files of one pane to those of the other and back, in the list and in the grid
+/// ([#131](https://github.com/shadijhade/glint/issues/131)). With one pane it goes on to the next control.
+#[gpui_kit::test]
+fn tab_goes_from_the_files_to_the_other_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, _disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    let active = |visual: &VisualTestContext| visual.read(|cx| explorer::explorer(cx).read(cx).active_pane());
+    testing::press(&mut visual, "tab");
+    assert!(!keys_reach(&mut visual, "FileList"), "one pane: on to the next control");
+    testing::press(&mut visual, "shift-tab");
+
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    settle(&mut visual);
+    for view in [ViewMode::List, ViewMode::Grid] {
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                for pane in [0, 1] {
+                    let tab = e.pane_tab(pane).map(|tab| tab.id);
+                    e.set_view(view, tab, cx);
+                }
+            });
+        });
+        testing::press(&mut visual, "f6");
+        let first = active(&visual);
+        assert!(keys_reach(&mut visual, "FileList"), "{view:?}");
+        testing::press(&mut visual, "tab");
+        assert_eq!(active(&visual), 1 - first, "{view:?}");
+        assert!(
+            keys_reach(&mut visual, "FileList"),
+            "{view:?}: its files have the keyboard"
+        );
+        testing::press(&mut visual, "tab");
+        assert_eq!(active(&visual), first, "{view:?}");
+        // The way out to the controls, and from one of them Tab leaves the panes alone.
+        testing::press(&mut visual, "shift-tab");
+        assert_eq!(active(&visual), first, "{view:?}");
+        assert!(!keys_reach(&mut visual, "FileList"), "{view:?}");
+        testing::press(&mut visual, "tab");
+        assert_eq!(active(&visual), first, "{view:?}");
+    }
+}
+
 /// Tab in the list's rename box: the name is taken and the next item's is edited, in the list's box again.
 #[gpui_kit::test]
 fn tab_in_the_lists_rename_box_goes_on_to_the_next_name(cx: &mut TestAppContext) {

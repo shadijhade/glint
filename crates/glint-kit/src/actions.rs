@@ -34,6 +34,7 @@ mod commands {
             CompareFiles,
             ComparePanes,
             OtherPane,
+            OtherPaneFromFiles,
             SwapPanes,
             // The next way to lay the panes out; and the pane in the whole room, or back in its place
             ArrangePanes,
@@ -460,6 +461,8 @@ pub static BINDINGS: &[Binding] = &[
     ),
     bind!("ctrl-shift-m", "Workspace", ComparePanes, "Compare the panes"),
     bind!("f6", "Workspace", OtherPane, "The other pane"),
+    // Tab too, from the files. With one pane, and from anything else, it goes on to the next control as everywhere.
+    bind!("tab", "FileList", OtherPaneFromFiles, "The other pane"),
     bind!("ctrl-shift-u", "Workspace", SwapPanes, "Swap the panes"),
     bind!(
         "ctrl-alt-left",

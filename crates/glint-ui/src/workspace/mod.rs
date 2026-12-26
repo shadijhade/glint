@@ -892,6 +892,18 @@ impl Workspace {
         }
     }
 
+    /// Whether the active pane's files have the keyboard themselves, and not a control among them, while there is another
+    /// pane to go to.
+    fn has_files_beside_others(&self, window: &Window, cx: &App) -> bool {
+        let explorer = explorer::explorer(cx).read(cx);
+        explorer.is_split()
+            && self.views(explorer.active_pane()).is_some_and(|views| {
+                views.list.focus_handle(cx).is_focused(window)
+                    || views.grid.read(cx).focus_handle().is_focused(window)
+                    || views.usage.read(cx).focus_handle().is_focused(window)
+            })
+    }
+
     /// Makes the window a drop target; what is dragged over it goes to the views as GPUI's file drops (drops.rs).
     fn take_drops(window: &Window, cx: &App) -> Option<dragdrop::DropTarget> {
         let hwnd = core_bridge::hwnd_of(window)?;
