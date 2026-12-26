@@ -978,4 +978,11 @@ fn a_search_finds_an_i_with_or_without_its_dot_but_a_path_names_one_folder() {
     assert_eq!(tree.resolve(r"users\me\İSTANBUL"), Some(50));
     assert_eq!(tree.resolve(r"users\me\ıSTANBUL"), Some(52));
     assert_eq!(tree.resolve(r"users\me\ISTANBUL"), Some(53));
+    // An exclusion names one of them, too.
+    tree.set_record(54, &file(1, &[(52, "x.log")]));
+    tree.set_record(55, &file(1, &[(53, "y.log")]));
+    assert_eq!(
+        find(&tree, "*.log", ROOT, false, &["istanbul"]),
+        [r"Users\me\ıstanbul\x.log"]
+    );
 }

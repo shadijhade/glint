@@ -218,6 +218,17 @@ fn excludes_names_and_paths() {
 }
 
 #[test]
+fn an_exclusion_tells_the_letters_i_apart() {
+    // A search finds each of them by the others, but what is left out is the folder named, as with fd.
+    let excludes = Excludes::new(&["ilik".into(), "İzmir*".into(), "a/ışık".into()]);
+    let name = |name: &str| excludes.name(name.as_bytes(), Some(fold(name).as_bytes()));
+    assert!(name("ilik") && name("ILIK"));
+    assert!(!name("ılık") && !name("İLİK") && !name("i\u{307}li\u{307}k"));
+    assert!(name("İzmir") && name("İZMIR 2026") && !name("ızmir") && !excludes.name(b"izmir", None));
+    assert!(excludes.path(r"A\ışık") && !excludes.path(r"a\isik") && !excludes.path(r"a\işik"));
+}
+
+#[test]
 fn hidden_by_attribute_or_dot() {
     assert!(is_hidden(0x2, b"AppData"));
     assert!(is_hidden(0, b".git"));
