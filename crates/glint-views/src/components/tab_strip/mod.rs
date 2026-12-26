@@ -17,8 +17,8 @@ use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::file_grid::{SmallFolders, labeled_folder};
 use crate::components::held_files::SPRING_DELAY;
 use crate::components::menus::{Entry, Node};
-use crate::components::mosaic::Carried;
 use crate::components::mosaic::miniature::as_icon;
+use crate::components::mosaic::{Carried, MosaicHand};
 use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::PeekHost;
 use crate::components::places::KnownPlace;
@@ -589,6 +589,8 @@ pub struct TabStrip {
     /// The places the shown folders are in.
     places: [KnownPlace; 2],
     slim: SlimCell,
+    /// The panes that two lists in a row stand over.
+    panes: MosaicHand,
     /// The labels of the folders its tabs are on.
     folders: SmallFolders,
     _subscriptions: Vec<Subscription>,
@@ -633,6 +635,7 @@ impl TabStrip {
             under: Vec::new(),
             places: Default::default(),
             slim: SlimCell::default(),
+            panes: MosaicHand::default(),
             folders: SmallFolders::default(),
             _subscriptions: subscriptions,
         }
@@ -642,6 +645,11 @@ impl TabStrip {
     #[must_use]
     pub fn slim(&self) -> &SlimCell {
         &self.slim
+    }
+
+    /// Has two lists in a row stand over the panes that `hand` draws, each over its own.
+    pub fn stand_over(&mut self, hand: &MosaicHand) {
+        self.panes = hand.follow();
     }
 
     /// What to draw, from the explorer; also makes the scroll handles and focus handles it needs.
@@ -1109,9 +1117,15 @@ impl TabStrip {
     }
 
     /// The tabs in a row: each list with its buttons after its last tab, and two lists beside each other as their panes
-    /// are.
-    fn row_of_lists(&mut self, lists: &[ListData], slot: Option<Slot>, t: &Tokens, cx: &mut Context<Self>) -> Div {
-        let mut row = row_start().w_full().gap(space(2.));
+    /// are, each from where its pane begins ([#125](https://github.com/shadijhade/glint/issues/125)).
+    fn row_of_lists(
+        &mut self,
+        lists: &[ListData],
+        slot: Option<Slot>,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut rows = Vec::with_capacity(lists.len());
         for data in lists {
             let index = data.index;
             if self.scrolled_to[index] != Some(data.active) {
@@ -1120,9 +1134,36 @@ impl TabStrip {
                     self.scrolls[index].scroll_to_item(child_of(true, at, data.tabs.len()));
                 }
             }
-            row = row.child(self.tab_row(data, lists.len() > 1, slot, t, cx));
+            rows.push(self.tab_row(data, lists.len() > 1, slot, t, cx));
         }
-        row
+        match <[_; 2]>::try_from(rows) {
+            Ok([one, other]) => {
+                let (edge, is_swapped) = self.edge_of_lists(lists, cx);
+                let (first, second) = if is_swapped { (other, one) } else { (one, other) };
+                beside::beside(first, second, edge).into_any_element()
+            }
+            Err(rows) => row_start().w_full().children(rows).into_any_element(),
+        }
+    }
+
+    /// Where the panes of the list begin that is second in the row, where they are beside those of the other, and whether
+    /// that is the first of the two `lists`.
+    fn edge_of_lists(&self, lists: &[ListData], cx: &App) -> (Option<Pixels>, bool) {
+        let e = self.explorer.read(cx);
+        let mosaic = e.mosaic();
+        let panes_of = |list: usize| {
+            let lead = lists.get(list).map(|list| list.pane);
+            let panes = mosaic.panes().into_iter();
+            panes.filter(|&pane| Some(e.list_of(pane)) == lead).collect::<Vec<_>>()
+        };
+        let (one, other) = (panes_of(0), panes_of(1));
+        if let Some(edge) = self.panes.edge_between(mosaic, &one, &other) {
+            return (Some(edge), false);
+        }
+        if let Some(edge) = self.panes.edge_between(mosaic, &other, &one) {
+            return (Some(edge), true);
+        }
+        (None, false)
     }
 }
 
@@ -1157,7 +1198,7 @@ impl Render for TabStrip {
         let more = settling("tab-strips", lists.len(), !across, window, cx);
         let mut strips = Vec::with_capacity(lists.len());
         if across {
-            strips.push(self.row_of_lists(&lists, slot, &t, cx).into_any_element());
+            strips.push(self.row_of_lists(&lists, slot, &t, cx));
         }
         for data in lists.iter().filter(|_| !across) {
             let index = data.index;
@@ -1341,6 +1382,7 @@ fn pane_menu(e: &Explorer, pane: usize) -> Vec<Node> {
     .collect()
 }
 
+mod beside;
 mod draw;
 pub mod menu;
 

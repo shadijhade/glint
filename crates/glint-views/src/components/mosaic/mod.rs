@@ -206,6 +206,8 @@ struct Held {
     seam: Option<Seam>,
     /// The pane that had the whole room last, until it is back in its place: the others go to the edges as it grows.
     over: Option<usize>,
+    /// Something outside the mosaic stands where its panes do ([`MosaicHand::follow`]).
+    followed: bool,
 }
 
 /// One pane in a frame.
@@ -278,6 +280,34 @@ impl MosaicHand {
     #[must_use]
     pub fn carried(&self) -> Option<usize> {
         self.0.borrow().carry.as_ref().map(Carry::pane)
+    }
+
+    /// The hand for something that is drawn before the mosaic and stands where its panes do ([`MosaicHand::edge_between`]):
+    /// when the room is another one, the window is drawn once more, as that had the room of the frame before.
+    #[must_use]
+    pub(crate) fn follow(&self) -> Self {
+        self.0.borrow_mut().followed = true;
+        self.clone()
+    }
+
+    /// Where the panes `second` begin in the window, across, if all of `first` are before them: at their left, and in the
+    /// mirrored interface at their right. `mosaic` is what is to be drawn, in the room of the last frame. None before the
+    /// first one, and for panes that aren't beside each other.
+    pub(crate) fn edge_between(&self, mosaic: &Mosaic<usize>, first: &[usize], second: &[usize]) -> Option<Pixels> {
+        let room = self.0.borrow().last.as_ref()?.1;
+        let laid = mosaic.laid(&room);
+        // How far each pane is from where a line starts, there and at its other side.
+        let reach = |pane: &usize| {
+            let rect = laid.rect_of(*pane)?;
+            Some(if room.rtl {
+                (-rect.right(), -rect.x)
+            } else {
+                (rect.x, rect.right())
+            })
+        };
+        let begins = second.iter().filter_map(reach).map(|(from, _)| from).reduce(f32::min)?;
+        let ends = first.iter().filter_map(reach).map(|(_, to)| to).reduce(f32::max)?;
+        (ends <= begins + THERE).then(|| px(if room.rtl { -begins } else { begins }))
     }
 
     /// Whether a seam is held now.
@@ -729,8 +759,12 @@ impl Element for MosaicEl {
         let now = cx.background_executor().now();
         let (still, dragging) = (cx.reduce_motion(), cx.has_active_drag());
         self.hand.keep_what_closed(&self.mosaic, room, &self.shows, window);
+        let is_behind = {
+            let held = self.hand.0.borrow();
+            held.followed && held.last.as_ref().is_none_or(|(_, before)| *before != room)
+        };
         let plan = self.hand.plan(&self.mosaic, room, &self.shows, now, still, dragging);
-        if plan.moving {
+        if plan.moving || is_behind {
             window.request_animation_frame();
         }
 

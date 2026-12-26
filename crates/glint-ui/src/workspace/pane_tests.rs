@@ -7,6 +7,7 @@ use crate::kit::prelude::*;
 use crate::testing;
 use glint_model::location::Location;
 use glint_model::mosaic::{Arrangement, Side, Spot};
+use glint_model::style::TabsAt;
 use gpui_kit::test::TestWindowExt as _;
 
 /// A window on one folder of a fake disk.
@@ -124,6 +125,66 @@ fn a_pane_carried_by_its_head_is_laid_out_where_it_lands(cx: &mut TestAppContext
         first.size.height * 2. < second.size.height,
         "a quarter of the height: {first:?} and {second:?}"
     );
+}
+
+/// Where a list of tabs is drawn.
+fn list_at(visual: &mut VisualTestContext, list: &'static str) -> Bounds<Pixels> {
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(list).bounds()
+    })
+}
+
+/// Bug: with the tabs in a row, each pane's list had half of it, wherever the seam between the panes was
+/// ([#125](https://github.com/shadijhade/glint/issues/125)).
+#[gpui_kit::test]
+fn the_tabs_of_the_second_pane_go_along_with_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx);
+    visual.simulate_resize(size(px(2200.), px(800.)));
+    act(&mut visual, Explorer::toggle_dual);
+    for &tabs in TabsAt::ALL.iter().filter(|&&tabs| tabs != TabsAt::Sidebar) {
+        for (rtl, share) in [(false, 0.3), (false, 0.7), (true, 0.3), (true, 0.7)] {
+            testing::set_rtl(rtl);
+            visual.update(|_, cx| {
+                crate::state::update(cx, |settings| {
+                    settings.style.tabs = tabs;
+                    settings.dual_split = Some(share);
+                });
+            });
+            visual.run_until_parked();
+            let (list, pane) = (list_at(&mut visual, "tab-strip-1"), pane_at(&mut visual, "pane", 1));
+            let after = if rtl {
+                pane.right() - list.right()
+            } else {
+                list.left() - pane.left()
+            };
+            assert!(
+                after >= px(0.) && after < px(40.),
+                "{tabs:?}, {share}, rtl {rtl}: {list:?} over {pane:?}"
+            );
+        }
+        testing::set_rtl(false);
+        // The panes change places, and their tabs with them.
+        act(&mut visual, Explorer::swap_panes);
+        let (list, pane) = (list_at(&mut visual, "tab-strip-0"), pane_at(&mut visual, "pane", 0));
+        let other = list_at(&mut visual, "tab-strip-1");
+        assert!(pane.left() > pane_at(&mut visual, "pane", 1).left());
+        assert!(
+            list.left() >= pane.left() && list.left() < pane.left() + px(40.) && other.right() <= list.left(),
+            "{tabs:?}: {list:?} over {pane:?}, after {other:?}"
+        );
+        act(&mut visual, Explorer::swap_panes);
+        // So they do when the window gets another size.
+        visual.simulate_resize(size(px(1900.), px(800.)));
+        visual.run_until_parked();
+        let (list, pane) = (list_at(&mut visual, "tab-strip-1"), pane_at(&mut visual, "pane", 1));
+        assert!(
+            list.left() >= pane.left() && list.left() < pane.left() + px(40.),
+            "{tabs:?}: {list:?} over {pane:?}"
+        );
+        visual.simulate_resize(size(px(2200.), px(800.)));
+    }
 }
 
 /// Runs `f` on the explorer and draws the frame after it.

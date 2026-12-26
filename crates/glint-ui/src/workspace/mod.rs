@@ -319,7 +319,12 @@ impl Workspace {
             drive_events::follow(hwnd, &explorer::explorer(cx), cx);
         }
 
-        let tabs = cx.new(|cx| TabStrip::new(window, cx));
+        let mosaic = MosaicHand::default();
+        let tabs = cx.new(|cx| {
+            let mut tabs = TabStrip::new(window, cx);
+            tabs.stand_over(&mosaic);
+            tabs
+        });
         let address = cx.new(|cx| AddressBar::new(window, cx));
         let sidebar = cx.new(|cx| Sidebar::new(window, cx));
         let status = cx.new(|cx| StatusBar::new(window, cx));
@@ -384,7 +389,7 @@ impl Workspace {
             mark_menu: None,
             mark_bounds: Rc::default(),
             dual_split_seen: state::settings(cx).dual_split,
-            mosaic: MosaicHand::default(),
+            mosaic,
             active_line: ActiveLine::default(),
             files_at: FilesAt::default(),
             beside: Beside {
