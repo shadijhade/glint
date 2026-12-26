@@ -1,6 +1,6 @@
 //! The lines a drawing is made of: path data read and written anew, and gone along to measure it.
 
-use super::numbers::{Scan, listed, written};
+use super::numbers::{Scan, listed, write};
 use std::f64::consts::TAU;
 
 /// A place in a drawing: how far right and how far down.
@@ -119,7 +119,7 @@ struct Pen {
     /// The letter the next step can go without.
     implied: Option<char>,
     /// What a number can follow the last thing written with, and no space between them.
-    joins: &'static [char],
+    joins: &'static [u8],
     /// Whether anything can follow it so.
     free: bool,
 }
@@ -134,25 +134,32 @@ impl Pen {
         self.implied = implied(letter);
         let kind = letter.to_ascii_lowercase();
         for (at, number) in numbers.iter().enumerate().take(taken(kind).unwrap_or_default()) {
-            self.number(&written(*number));
+            self.number(*number);
             // A flag is one digit: whatever is next can stand right after it.
             self.free = is_flag(kind, at);
         }
     }
 
     /// Writes a number.
-    fn number(&mut self, number: &str) {
-        if !self.free && !number.starts_with(self.joins) {
-            self.text.push(' ');
+    fn number(&mut self, number: f64) {
+        let start = self.text.len();
+        write(&mut self.text, number);
+        let written = self.text.as_bytes().get(start..).unwrap_or_default();
+        let joined = written.first().is_some_and(|first| self.joins.contains(first));
+        self.joins = if written.contains(&b'.') { b"-." } else { b"-" };
+        if !self.free && !joined {
+            self.text.insert(start, ' ');
         }
-        self.text.push_str(number);
-        self.joins = if number.contains('.') { &['-', '.'] } else { &['-'] };
     }
 }
 
 /// The path data `text` has, written anew. `None` when it draws nothing.
 pub(super) fn path(text: &str) -> Option<String> {
-    let mut pen = Pen::default();
+    // What is written is about as long as what is read: it grows once.
+    let mut pen = Pen {
+        text: String::with_capacity(text.len()),
+        ..Pen::default()
+    };
     let mut draws = false;
     for step in steps(text) {
         draws |= !step.0.eq_ignore_ascii_case(&'m');

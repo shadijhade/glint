@@ -6,6 +6,7 @@ use super::numbers::written;
 use super::parts::{Coat, Link, Part, SVG};
 use super::place::View;
 use crate::num::saturating_u8;
+use std::borrow::Cow;
 
 /// How the element begins that says where a sign goes. No other has a name this long.
 pub(super) const MARK: &str = "<rect id=\"mark\"";
@@ -128,28 +129,33 @@ fn spelled(mut place: usize) -> String {
 }
 
 /// All that `part` says, in the order it is written. What it doesn't say is empty. It is called `name`, and `names` are
-/// those of all the parts.
-fn said(part: &Part, name: Option<&str>, names: &[Option<String>], view: View) -> Vec<(&'static str, String)> {
+/// those of all the parts. What it says as it is written is lent: the lines of a path are long.
+fn said<'a>(
+    part: &'a Part,
+    name: Option<&'a str>,
+    names: &'a [Option<String>],
+    view: View,
+) -> Vec<(&'static str, Cow<'a, str>)> {
     let link = |link: &Link| link.to.and_then(|to| names[to].as_deref());
-    let place = |to: &Link| link(to).map_or(String::new(), |name| format!("url(#{name})"));
+    let place = |to: &Link| link(to).map_or(Cow::Borrowed(""), |name| format!("url(#{name})").into());
     let paint = |coat: &Coat| match coat.flat {
         _ if coat.gradient.to.is_some() => place(&coat.gradient),
-        Some(flat) => flat.text(),
-        None => String::new(),
+        Some(flat) => flat.text().into(),
+        None => Cow::Borrowed(""),
     };
-    let share = |coat: &Coat| coat.share.map_or(String::new(), written);
+    let share = |coat: &Coat| coat.share.map_or(Cow::Borrowed(""), |share| written(share).into());
     let (first, id) = match part.kind {
-        Kind::Svg => ([("xmlns", SVG.to_owned()), ("viewBox", view.text())], None),
-        Kind::Mark => (<[(&str, String); 2]>::default(), Some("mark")),
-        _ => (<[(&str, String); 2]>::default(), name),
+        Kind::Svg => ([("xmlns", SVG.into()), ("viewBox", view.text().into())], None),
+        Kind::Mark => (<[(&str, Cow<str>); 2]>::default(), Some("mark")),
+        _ => (<[(&str, Cow<str>); 2]>::default(), name),
     };
     let mut all = Vec::from(first);
-    all.push(("id", id.unwrap_or_default().to_owned()));
+    all.push(("id", id.unwrap_or_default().into()));
     all.push((
         "href",
-        link(&part.href).map_or(String::new(), |name| format!("#{name}")),
+        link(&part.href).map_or(Cow::Borrowed(""), |name| format!("#{name}").into()),
     ));
-    all.extend(part.kind.says().map(|(name, _)| (name, part.said(name).to_owned())));
+    all.extend(part.kind.says().map(|(name, _)| (name, part.said(name).into())));
     if part.kind == Kind::Stop {
         all.push(("stop-color", paint(&part.fill)));
         all.push(("stop-opacity", share(&part.fill)));

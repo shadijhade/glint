@@ -274,13 +274,12 @@ pub(super) fn can_be_drawn(
         let data = nearest_f64(part.said("d").len() + part.said("points").len());
         let one = 1. + data / BYTES_FOR_AN_ELEMENT + sheets * COST_OF_A_SHEET * sheet.sqrt().max(1.);
         work.elements += place.times * one;
-        let steps = part.steps(view);
         if pen.draws && pen.dashes > 0. {
-            let long = place.times * length(steps.iter().copied());
+            let long = place.times * length(part.steps(view));
             work.dashes += long * pen.dashes;
             work.dashed += long * scale / whole;
         }
-        let bent = part.is_rounded() || steps.iter().any(|(letter, _)| bends(*letter));
+        let bent = part.is_rounded() || part.steps(view).any(|(letter, _)| bends(letter));
         let line = if pen.draws { pen.width } else { 0. };
         if part.kind.is_shape() {
             let over = |side: f64| ((side + line) * scale / whole).min(1.);

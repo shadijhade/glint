@@ -1,9 +1,15 @@
 //! The numbers of a drawing: read as SVG and CSS write them, and written anew as short as they can be.
 
+use crate::num::saturating_u64;
+use std::fmt::Write as _;
+
 /// How far from nothing a number can be. Nobody draws past that.
 pub(super) const FARTHEST: f64 = 1e6;
 /// The pixels in an inch, which the other units go by.
 const INCH: f64 = 96.;
+/// Past how many parts a number isn't written digit by digit: an integer holds every whole number up to there, and
+/// they have the fifteen digits at most that a number keeps for certain.
+const MOST_PARTS: f64 = 1e15;
 
 /// A walk through a text of numbers with words and signs between them.
 #[derive(Debug, Clone)]
@@ -97,32 +103,87 @@ fn number_end(text: &str) -> Option<usize> {
     Some(end)
 }
 
-/// `number` with seven digits, and no more than seven after the point: more can't be seen in any drawing.
-pub(super) fn rounded(number: f64) -> f64 {
-    let mut places = 1e7;
+/// `number` in parts of one, how many of them make one, and how many digits that puts after the point: a whole number
+/// of parts, so that it has seven digits, and no more than seven after the point. More can't be seen in any drawing.
+fn in_parts(number: f64) -> (f64, f64, usize) {
+    let (mut places, mut after) = (1e7, 7);
     let mut left = number.abs();
     while left >= 1. && places > 1. {
         left /= 10.;
         places /= 10.;
+        after -= 1;
     }
-    let number = (number * places).round() / places;
+    ((number * places).round(), places, after)
+}
+
+/// `number` with seven digits, and no more than seven after the point.
+pub(super) fn rounded(number: f64) -> f64 {
+    let (parts, places, _) = in_parts(number);
+    let number = parts / places;
     // Nothing has no sign.
     if number == 0. { 0. } else { number }
 }
 
-/// `number` as it is written: rounded, and without the zero before the point.
-pub(super) fn written(number: f64) -> String {
-    let text = rounded(number).to_string();
-    match text.split_once("0.") {
-        Some((sign @ ("" | "-"), fraction)) => format!("{sign}.{fraction}"),
-        _ => text,
+/// Writes `number` after `text`: rounded, and without the zero before the point. A path has thousands of them, so
+/// none gets a text of its own on the way, and its digits are those of its parts: the shortest text that reads back
+/// as the number, which is what a number is written as by itself.
+pub(super) fn write(text: &mut String, number: f64) {
+    let (parts, places, after) = in_parts(number);
+    if parts.is_nan() || parts.abs() >= MOST_PARTS {
+        let _ = write!(text, "{}", rounded(number));
+        return;
     }
+    let (all, places) = (saturating_u64(parts.abs()), saturating_u64(places));
+    let (whole, part) = (all / places, all % places);
+    if parts < 0. && all > 0 {
+        text.push('-');
+    }
+    if whole > 0 || part == 0 {
+        digits(text, whole, 1);
+    }
+    if part > 0 {
+        text.push('.');
+        digits(text, part, after);
+        // Zeros at the end say nothing.
+        while text.ends_with('0') {
+            text.pop();
+        }
+    }
+}
+
+/// Writes the digits of `number` after `text`, with zeros before them where it has fewer than `least`.
+fn digits(text: &mut String, mut number: u64, least: usize) {
+    // A number of this kind has twenty at most.
+    let mut all = [b'0'; 20];
+    let mut count = 0;
+    for digit in all.iter_mut().rev() {
+        if number == 0 && count >= least {
+            break;
+        }
+        *digit = b'0' + u8::try_from(number % 10).unwrap_or_default();
+        number /= 10;
+        count += 1;
+    }
+    text.extend(all.iter().skip(all.len() - count).map(|digit| char::from(*digit)));
+}
+
+/// `number` as it is written.
+pub(super) fn written(number: f64) -> String {
+    let mut text = String::new();
+    write(&mut text, number);
+    text
 }
 
 /// `numbers` as they are written, with a space between them.
 pub(super) fn listed(numbers: &[f64]) -> String {
-    let all: Vec<String> = numbers.iter().copied().map(written).collect();
-    all.join(" ")
+    let mut all = String::new();
+    for (at, number) in numbers.iter().enumerate() {
+        if at > 0 {
+            all.push(' ');
+        }
+        write(&mut all, *number);
+    }
+    all
 }
 
 /// How long something is, or how far away.

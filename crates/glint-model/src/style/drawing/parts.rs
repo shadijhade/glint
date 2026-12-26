@@ -254,13 +254,14 @@ impl Part {
         }
     }
 
-    /// The way along the lines of a shape, in a drawing that shows `view`.
-    pub(super) fn steps(&self, view: View) -> Vec<Step> {
+    /// The way along the lines of a shape, in a drawing that shows `view`. The steps of a path are read as they are
+    /// asked for: it can have thousands, and who looks for one that bends has it after a few.
+    pub(super) fn steps(&self, view: View) -> impl Iterator<Item = Step> {
         let across = |name: &str| self.long(name, view.size.0).unwrap_or_default();
         let down = |name: &str| self.long(name, view.size.1).unwrap_or_default();
         let step = |letter: char, first: f64, second: f64| (letter, [first, second, 0., 0., 0., 0., 0.]);
-        match self.kind {
-            Kind::Path => steps(self.said("d")).collect(),
+        let path = (self.kind == Kind::Path).then(|| steps(self.said("d")));
+        let other = match self.kind {
             Kind::Polyline => steps(&format!("M{}", self.said("points"))).collect(),
             Kind::Polygon => steps(&format!("M{}z", self.said("points"))).collect(),
             Kind::Line => vec![step('M', across("x1"), down("y1")), step('L', across("x2"), down("y2"))],
@@ -284,7 +285,8 @@ impl Part {
                 ]
             }
             _ => Vec::new(),
-        }
+        };
+        path.into_iter().flatten().chain(other)
     }
 }
 

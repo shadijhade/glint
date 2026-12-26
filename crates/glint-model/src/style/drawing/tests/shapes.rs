@@ -72,6 +72,73 @@ fn numbers_are_written_as_short_as_they_go() {
     }
 }
 
+/// A number as it is written by itself: the shortest text that reads back as it, without the zero before the point.
+fn by_itself(number: f64) -> String {
+    let text = rounded(number).to_string();
+    match text.split_once("0.") {
+        Some((sign @ ("" | "-"), fraction)) => format!("{sign}.{fraction}"),
+        _ => text,
+    }
+}
+
+#[test]
+fn a_number_written_digit_by_digit_is_the_one_that_is_written_by_itself() {
+    // Where the rounding goes over to another place, where the digits end, and where none are written.
+    let edges = [
+        0.,
+        1.,
+        0.5,
+        0.05,
+        1e-7,
+        4e-8,
+        0.999_999_96,
+        9.999_999_9,
+        99_999.995,
+        123_456.789,
+        9_999_999.5,
+        1e7,
+        1e9,
+        123_456_789_012_345.,
+        999_999_999_999_999.4,
+        1e15,
+        1e16,
+        1e22,
+        f64::MAX,
+        f64::MIN_POSITIVE,
+        f64::INFINITY,
+        f64::NAN,
+    ];
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut next = move || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    // Numbers as drawings have them: some digits, the point anywhere.
+    let mut drawn = Vec::new();
+    for _ in 0..20_000 {
+        let digits = f64::from(u32::try_from(next() % 1_000_000_000).unwrap());
+        let places = i32::try_from(next() % 19).unwrap() - 12;
+        drawn.push(digits * 10_f64.powi(places));
+    }
+    // And whatever a number can be.
+    let any: Vec<f64> = (0..20_000).map(|_| f64::from_bits(next())).collect();
+    for number in edges
+        .into_iter()
+        .chain(drawn)
+        .chain(any)
+        .flat_map(|number| [number, -number])
+    {
+        assert_eq!(numbers::written(number), by_itself(number), "{number:e}");
+    }
+    // One is written after what is there, and takes nothing of it away.
+    let mut text = String::from("100");
+    numbers::write(&mut text, 0.25);
+    numbers::write(&mut text, -20.);
+    assert_eq!(text, "100.25-20");
+}
+
 #[test]
 fn what_is_no_number_is_not_there() {
     for said in [
