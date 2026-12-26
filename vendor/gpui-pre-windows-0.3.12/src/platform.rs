@@ -93,6 +93,8 @@ struct WindowsPlatformInner {
 }
 
 pub(crate) struct WindowsPlatformState {
+    /// Glint: the message being handled is one that wakes the foreground tasks, and GPUI's own loop took it (`run`).
+    woken_by_own_loop: Cell<bool>,
     callbacks: PlatformCallbacks,
     menus: RefCell<Vec<OwnedMenu>>,
     jump_list: RefCell<JumpList>,
@@ -129,6 +131,7 @@ impl WindowsPlatformState {
         let current_cursor = load_cursor(CursorStyle::Arrow);
 
         Self {
+            woken_by_own_loop: Cell::new(false),
             callbacks,
             jump_list: RefCell::new(jump_list),
             current_cursor: Cell::new(current_cursor),
@@ -635,6 +638,9 @@ impl Platform for WindowsPlatform {
         unsafe {
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 if !self.inner.translate_accelerator(&msg) {
+                    // Glint: `run_foreground_task` takes the waiting input only then.
+                    let wakes_tasks = msg.message == WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD;
+                    self.inner.state.woken_by_own_loop.set(wakes_tasks);
                     _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
@@ -1361,6 +1367,9 @@ impl WindowsPlatformInner {
     fn run_foreground_task(&self) -> Option<isize> {
         const MAIN_TASK_TIMEOUT: u128 = 10;
 
+        // Glint: a loop that runs inside GPUI's, as Windows' own does while files are dragged or a menu is open, reads
+        // the input itself. What is taken here is lost to it: the button goes up, and the drag never hears of it.
+        let own_loop = self.state.woken_by_own_loop.take();
         let start = std::time::Instant::now();
         'tasks: loop {
             'timeout_loop: loop {
@@ -1384,7 +1393,7 @@ impl WindowsPlatformInner {
                     if peek_msg(&mut msg, PM_QS_PAINT) {
                         process_message(&msg);
                     }
-                    while peek_msg(&mut msg, PM_QS_INPUT) {
+                    while own_loop && peek_msg(&mut msg, PM_QS_INPUT) {
                         process_message(&msg);
                     }
                     // Allow the main loop to process other gpui events before going back into `run_foreground_task`
