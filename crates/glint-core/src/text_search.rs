@@ -674,42 +674,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn an_i_is_found_in_files_and_in_documents_with_or_without_its_dot() {
-        let folder = Scratch::new("inside-dotted-i");
-        let lines = [
-            "İstanbul",
-            "I\u{307}stanbul",
-            "ISTANBUL",
-            "ıstanbul",
-            "Işık",
-            "IŞIK",
-            "ALI\u{307} geldi",
-            "Alize",
-        ];
+    /// Checks what each search marks in `lines`: ripgrep in a file of them, and the search in documents.
+    fn each_marks(name: &str, lines: &[&str], searches: &[(TextSearch, &[&str])]) {
+        let folder = Scratch::new(name);
         std::fs::write(folder.path().join("a.txt"), lines.join("\r\n")).unwrap();
-        let asked = |query, case_sensitive, whole_word, regex| TextSearch {
-            matching: MatchOptions {
-                case_sensitive,
-                whole_word,
-                regex,
-            },
-            ..asked(query)
-        };
-        for (search, marked) in [
-            (
-                asked("istanbul", false, false, false),
-                &["İstanbul", "I\u{307}stanbul", "ISTANBUL", "ıstanbul"][..],
-            ),
-            (asked("ışık", false, false, false), &["Işık", "IŞIK"]),
-            // A word ends after the dot of its i.
-            (asked("ali", false, true, false), &["ALI\u{307}"]),
-            // A letter whose case counts is just that one, and a regular expression is taken as it's written.
-            (asked("İstanbul", false, false, false), &["İstanbul"]),
-            (asked("istanbul", true, false, false), &[]),
-            (asked("istanb.l", false, false, true), &["ISTANBUL"]),
-        ] {
-            let args = rg_args(&search, &[into_text(folder.path())]);
+        for &(ref search, marked) in searches {
+            let args = rg_args(search, &[into_text(folder.path())]);
             let output = proc::tool("rg").unwrap().args(args).output().unwrap();
             let said = String::from_utf8(output.stdout).unwrap();
             let in_files: Vec<String> = said
@@ -742,6 +712,78 @@ mod tests {
                 .map(|hit| hit.as_str());
             assert_eq!(in_documents.collect::<Vec<_>>(), marked, "in documents: {search:?}");
         }
+    }
+
+    #[test]
+    fn an_i_is_found_in_files_and_in_documents_with_or_without_its_dot() {
+        let asked = |query, case_sensitive, whole_word, regex| TextSearch {
+            matching: MatchOptions {
+                case_sensitive,
+                whole_word,
+                regex,
+            },
+            ..asked(query)
+        };
+        each_marks(
+            "inside-dotted-i",
+            &[
+                "İstanbul",
+                "I\u{307}stanbul",
+                "ISTANBUL",
+                "ıstanbul",
+                "Işık",
+                "IŞIK",
+                "ALI\u{307} geldi",
+                "Alize",
+            ],
+            &[
+                (
+                    asked("istanbul", false, false, false),
+                    &["İstanbul", "I\u{307}stanbul", "ISTANBUL", "ıstanbul"],
+                ),
+                (asked("ışık", false, false, false), &["Işık", "IŞIK"]),
+                // A word ends after the dot of its i.
+                (asked("ali", false, true, false), &["ALI\u{307}"]),
+                // A letter whose case counts is just that one, and a regular expression is taken as it's written.
+                (asked("İstanbul", false, false, false), &["İstanbul"]),
+                (asked("istanbul", true, false, false), &[]),
+                (asked("istanb.l", false, false, true), &["ISTANBUL"]),
+            ],
+        );
+    }
+
+    #[test]
+    fn documents_ignore_the_case_of_a_regular_expression_as_ripgrep_does() {
+        let regex = |query| {
+            let mut search = asked(query);
+            search.matching.regex = true;
+            search
+        };
+        each_marks(
+            "inside-smart-case",
+            &[
+                "GLINT rocks",
+                "glint rocks",
+                "ABC",
+                "abc",
+                "ABC-1",
+                "abc-1",
+                r"C:\Windows",
+                r"c:\windows",
+            ],
+            &[
+                (regex(r"glint\W"), &["GLINT ", "glint "]),
+                (regex(r"\S+t\pZ"), &["GLINT ", "glint "]),
+                (regex(r"(?<Name>gl\p{L}+)[\xA0 ]"), &["GLINT ", "glint "]),
+                // The case that a class is about counts only when there is nothing else to find.
+                (regex(r"^\p{Lu}{3}$"), &["ABC"]),
+                (regex("^[[:upper:]]{3}$"), &["ABC"]),
+                (regex(r"\p{Lu}{3}-\d"), &["ABC-1", "abc-1"]),
+                // A capital to find means just that letter, also after a `\` that is one to find itself.
+                (regex(r":\\Windows"), &[r":\Windows"]),
+                (regex("[G]lint"), &[]),
+            ],
+        );
     }
 
     #[test]

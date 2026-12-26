@@ -8,10 +8,12 @@ use super::worker::{Reader, WorkerError};
 use glint_model::find::in_any_case;
 use glint_model::paths::into_text;
 use glint_model::store::MatchOptions;
+use regex::Regex;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// A Documents search as Text mode asks for it.
@@ -34,14 +36,34 @@ pub struct DocSearch {
     pub ocr: bool,
 }
 
+/// What in a regular expression isn't a character to find: an escape such as `\W` or `\p{Lu}`, a class by its name
+/// (`[:upper:]`), the flags or the name of a group, an operator. An escape that is one to find, such as `\.` or
+/// `\xA0`, leaves its `\` (`$1`).
+static SYNTAX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(\\)(?:[^\w<>]|x[[:xdigit:]]{2}|u[[:xdigit:]]{4}|U[[:xdigit:]]{8}|[xuU]\{[^}]*\})",
+        r"|\\(?:[pP][^{]|[pPb]\{[^}]*\}|[bBAzdDsSwW<>])",
+        r"|\[:\^?[a-z]+:\]",
+        r"|\(\?(?:P?<[^>]*>|[[:alpha:]-]*[:)])",
+        r"|\{[\d,]*\}|[\^$.|?*+()\[\]]",
+    ))
+    .expect("a pattern that compiles")
+});
+
 /// The pattern as ripgrep would take it: smart case unless case-sensitive, a literal unless a regular
 /// expression, whole words when asked.
 ///
 /// # Errors
 ///
 /// When the query isn't a valid regular expression, or is too large to compile.
-pub fn pattern(search: &DocSearch) -> Result<regex::Regex, regex::Error> {
-    let any_case = !search.matching.case_sensitive && !search.query.contains(char::is_uppercase);
+pub fn pattern(search: &DocSearch) -> Result<Regex, regex::Error> {
+    let to_find = if search.matching.regex {
+        SYNTAX.replace_all(&search.query, "$1")
+    } else {
+        Cow::from(&search.query)
+    };
+    // Case is ignored when there is a character to find and none is a capital.
+    let any_case = !search.matching.case_sensitive && !to_find.is_empty() && !to_find.contains(char::is_uppercase);
     let body = if search.matching.regex {
         search.query.clone()
     } else if any_case {
@@ -202,7 +224,7 @@ pub fn search(
     run: u64,
     roots: &[String],
     request: &DocSearch,
-    pattern: &regex::Regex,
+    pattern: &Regex,
     max: usize,
     send: impl Fn(crate::TextSaid),
 ) {
