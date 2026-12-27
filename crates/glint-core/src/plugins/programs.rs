@@ -8,18 +8,17 @@ use super::talk::Answer;
 use crate::fsx::file_error;
 use crate::proc::locate;
 use crate::shell::find_program;
-use crate::{media_tools, named_thread, said};
+use crate::{media_tools, named_thread, ordinary, said};
 use glint_model::english;
 use glint_model::plugins::wire::Failure;
 use glint_model::plugins::{Grant, Permission};
 use glint_win::job_objects::Job;
+use glint_win::process::launch::{Child, Launch, Stream};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::io::{self, Read};
-use std::os::windows::process::CommandExt as _;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore};
@@ -184,19 +183,12 @@ fn find(name: &str) -> Option<PathBuf> {
 /// When Windows can't start it.
 pub(super) fn open_with(program: &Path, args: &[String], item: &Path, folder: &Path) -> Result<(), Failure> {
     let args = args.iter().map(OsStr::new).chain([item.as_os_str()]);
-    start_apart(program, args, folder).map_err(|error| Failure::Said(file_error(&error)))
+    let started = ordinary::start(apart(program, args, folder));
+    started.map(drop).map_err(|error| Failure::Said(file_error(&error)))
 }
 
-/// Starts `program` in the folder at `folder`. It has nothing to do with Glint any more.
-///
-/// # Errors
-///
-/// When Windows can't start it.
-pub(super) fn start_apart(
-    program: &Path,
-    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
-    folder: &Path,
-) -> io::Result<()> {
+/// What starts `program` in the folder at `folder`. It has nothing to do with Glint any more then.
+pub(super) fn apart(program: &Path, args: impl IntoIterator<Item = impl AsRef<OsStr>>, folder: &Path) -> Launch {
     // What starts a program in a window of its own is often a script, whose console nobody wants to see.
     let is_script = program
         .extension()
@@ -206,13 +198,14 @@ pub(super) fn start_apart(
     } else {
         CREATE_NEW_CONSOLE
     };
-    Command::new(program)
-        .args(args)
-        .current_dir(folder)
-        .stdin(Stdio::null())
-        .creation_flags(console.0)
-        .spawn()
-        .map(drop)
+    Launch {
+        program: program.into(),
+        args: args.into_iter().map(|arg| arg.as_ref().into()).collect(),
+        folder: Some(folder.into()),
+        flags: console.0,
+        input: Stream::Nothing,
+        ..Launch::default()
+    }
 }
 
 impl Program {
@@ -223,23 +216,27 @@ impl Program {
     /// When Windows can't start it, or can't hold it.
     pub(super) fn start(about: About, turn: Option<OwnedSemaphorePermit>) -> Result<Self, Failure> {
         let failed = |error: io::Error| Failure::Said(file_error(&error));
-        let mut command = Command::new(about.program);
-        for name in about.without {
-            command.env_remove(name);
-        }
-        let mut child = command
-            .args(about.args)
-            .envs(about.env)
-            .current_dir(about.folder)
-            .stdin(if about.reads { Stdio::piped() } else { Stdio::null() })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .creation_flags(CREATE_NO_WINDOW.0 | BELOW_NORMAL_PRIORITY_CLASS.0)
-            .spawn()
-            .map_err(failed)?;
+        let without = about.without.into_iter().map(|name| (name.into(), None));
+        let with = about
+            .env
+            .into_iter()
+            .map(|(name, value)| (name.into(), Some(value.into())));
+        let launch = Launch {
+            program: about.program,
+            args: about.args.into_iter().map(Into::into).collect(),
+            folder: Some(about.folder),
+            env: without.chain(with).collect(),
+            flags: CREATE_NO_WINDOW.0 | BELOW_NORMAL_PRIORITY_CLASS.0,
+            input: if about.reads { Stream::Pipe } else { Stream::Nothing },
+            output: Stream::Pipe,
+            errors: Stream::Pipe,
+            ..Launch::default()
+        };
+        let started = ordinary::start(launch).map_err(failed)?;
+        let child = started.child;
         let now = Now {
             open: 2,
-            job: if about.to_end { None } else { hold(&mut child)? },
+            job: if about.to_end { None } else { hold(&child)? },
             is_loose: about.to_end,
             ..Now::default()
         };
@@ -247,9 +244,8 @@ impl Program {
             now: Mutex::new(now),
             ..Said::default()
         });
-        let (stdin, stdout, stderr) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
-        said.hear(Pipe::Out, stdout);
-        said.hear(Pipe::Errors, stderr);
+        said.hear(Pipe::Out, started.output);
+        said.hear(Pipe::Errors, started.errors);
         let ends = said.clone();
         named_thread("plugin-program", move || {
             let code = child.wait().ok().and_then(|status| status.code());
@@ -257,7 +253,7 @@ impl Program {
             drop(turn);
         });
         Ok(Self {
-            input: stdin.map_or(Input::none(), Input::to),
+            input: started.input.map_or(Input::none(), Input::to),
             said,
         })
     }
@@ -316,9 +312,9 @@ impl Drop for Program {
 /// # Errors
 ///
 /// When Windows can't hold it. It is ended then.
-fn hold(child: &mut Child) -> Result<Option<Job>, Failure> {
-    let job = Job::ending().and_then(|job| job.assign(&*child).map(|()| job));
-    if job.is_err() && matches!(child.try_wait(), Ok(None)) {
+fn hold(child: &Child) -> Result<Option<Job>, Failure> {
+    let job = Job::ending().and_then(|job| job.assign(child).map(|()| job));
+    if job.is_err() && !child.has_ended() {
         let _ = child.kill();
         return Err(Failure::Broken("Windows can't hold the program".into()));
     }

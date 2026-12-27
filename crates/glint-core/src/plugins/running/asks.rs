@@ -110,11 +110,9 @@ impl Hears for Process {
     }
 
     fn ended(self: Arc<Self>, how: Result<(), NoMessage>) {
-        let mut child = self.child();
         // It may go on, though it says nothing more.
-        let _ = child.kill();
-        let status = child.wait();
-        drop(child);
+        let _ = self.child.kill();
+        let status = self.child.wait();
         let ran_full = self.ran_full();
         let mut now = self.now();
         if now.stage != Stage::Ending {

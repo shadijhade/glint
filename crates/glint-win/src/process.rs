@@ -1,8 +1,11 @@
 //! Processes: whether this one runs as administrator, the package it runs from, how long ago Windows made it and the
-//! memory it uses, the processes running and the program another runs, starting one in a folder, and waiting for one to
-//! end.
+//! memory it uses, the processes running and the program another runs, starting one in a folder or with an ordinary
+//! program's rights, and waiting for one to end.
+
+pub mod launch;
 
 use crate::error::{CallError, Named};
+use crate::security::ordinary;
 use crate::sync::wait;
 use crate::text::{until_zero, wide};
 use glint_num::size_u32;
@@ -37,6 +40,14 @@ pub use crate::system_information::windows_build;
 pub fn is_admin() -> bool {
     // SAFETY: no arguments.
     unsafe { IsUserAnAdmin() }.as_bool()
+}
+
+/// Whether this process runs with an administrator's rights only because every program of the user does: Windows has no
+/// others for them. So it is where User Account Control is off, and for the Administrator account that comes with
+/// Windows. Not so where it was started as administrator, beside programs that aren't.
+#[must_use]
+pub fn is_always_admin() -> bool {
+    is_admin() && ordinary::has_one_token().unwrap_or_default()
 }
 
 /// The family name (`Name_PublisherId`) of the MSIX package this process runs from. `None` when it runs from none.

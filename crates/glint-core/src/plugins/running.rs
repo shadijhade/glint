@@ -21,7 +21,7 @@ use super::wish::{AskedLook, Wish};
 use super::{Error, Part};
 use crate::host::async_runtime::{spawn, spawn_blocking};
 use crate::host::ipc::Channel;
-use crate::{named_thread, said};
+use crate::{named_thread, ordinary, said};
 use glint_model::custom::Target;
 use glint_model::english;
 use glint_model::format::{format_count, format_number};
@@ -35,13 +35,12 @@ use glint_model::plugins::wire::{Failure, PROTOCOL, Press, Spot, Start};
 use glint_model::plugins::{Grant, Permission, Version};
 use glint_win::job_objects::Job;
 use glint_win::locale::{Locale, Setting};
+use glint_win::process::launch::{Child, Launch, Stream};
 use serde_json::{Value as Json, json};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::ffi::OsString;
 use std::io::{self, BufRead as _, BufReader, Read as _};
-use std::os::windows::process::CommandExt as _;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
 use std::time::{Duration, Instant};
@@ -84,22 +83,29 @@ pub(super) struct Engine {
 
 impl Engine {
     /// What starts it, without a window.
-    pub(super) fn command(&self) -> Command {
+    pub(super) fn launch(&self) -> Launch {
         let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
         let known = ["TEMP", "TMP"].map(|name| std::env::var_os(name).map(|value| (name, value)));
-        let mut command = Command::new(&self.program);
-        command
-            .args(&self.arguments)
-            .env_clear()
-            .env("SystemRoot", &windows)
-            .env("windir", &windows)
-            .env("NO_COLOR", "1")
-            .envs(known.into_iter().flatten())
-            .envs(self.environment.iter().map(|(name, value)| (name, value)))
+        let own = [
+            ("SystemRoot", windows.clone()),
+            ("windir", windows.clone()),
+            ("NO_COLOR", "1".into()),
+        ];
+        let own = own.into_iter().chain(known.into_iter().flatten());
+        let env = own.map(|(name, value)| (name.into(), value));
+        Launch {
+            program: self.program.clone(),
+            args: self.arguments.clone(),
             // The plugin's own folder couldn't be renamed or deleted while a process is in it.
-            .current_dir(&windows)
-            .creation_flags(CREATE_NO_WINDOW.0 | BELOW_NORMAL_PRIORITY_CLASS.0);
-        command
+            folder: Some(windows.into()),
+            env: env
+                .chain(self.environment.iter().cloned())
+                .map(|(name, value)| (name, Some(value)))
+                .collect(),
+            is_env_bare: true,
+            flags: CREATE_NO_WINDOW.0 | BELOW_NORMAL_PRIORITY_CLASS.0,
+            ..Launch::default()
+        }
     }
 }
 
@@ -298,7 +304,7 @@ struct Process {
     log: Arc<Mutex<Log>>,
     /// Hears, once all is in the log, whether that says that the memory ran out.
     last_words: Mutex<mpsc::Receiver<bool>>,
-    child: Mutex<Child>,
+    child: Child,
     /// Ends the process with Glint, however that ends.
     _job: Job,
     patience: Patience,
@@ -473,7 +479,7 @@ pub(crate) fn end_idle() {
         let is_idle = process.now().is_idle();
         if is_idle {
             process.end(Some(Stopped::Ended));
-            let _ = process.child().wait();
+            let _ = process.child.wait();
         }
     }
 }
@@ -796,14 +802,15 @@ impl Process {
     ///
     /// When Windows can't start it, or can't hold it to its limits.
     fn start(engine: &Engine, code: Code, log: Arc<Mutex<Log>>) -> io::Result<Arc<Self>> {
-        let mut child = engine
-            .command()
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+        let started = ordinary::start(Launch {
+            input: Stream::Pipe,
+            output: Stream::Pipe,
+            errors: Stream::Pipe,
+            ..engine.launch()
+        })?;
+        let child = started.child;
         let held = Job::limited(MEMORY).and_then(|job| job.assign(&child).map(|()| job));
-        let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
+        let pipes = (started.input, started.output, started.errors);
         let (Ok(job), (Some(stdin), Some(stdout), Some(stderr))) = (held, pipes) else {
             let _ = child.kill();
             return Err(io::Error::other("the process couldn't be held to its limits"));
@@ -831,7 +838,7 @@ impl Process {
             parts: code.parts,
             log: log.clone(),
             last_words: Mutex::new(last_words),
-            child: Mutex::new(child),
+            child,
             _job: job,
             patience: engine.patience,
             ready: Semaphore::new(0),
@@ -1239,7 +1246,7 @@ impl Process {
         }
         drop(now);
         // It can have ended by itself meanwhile.
-        let _ = self.child().kill();
+        let _ = self.child.kill();
     }
 
     /// Whether the process, which has ended, said with its last words that its memory ran out.
@@ -1277,10 +1284,6 @@ impl Process {
 
     fn log(&self) -> MutexGuard<'_, Log> {
         self.log.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn child(&self) -> MutexGuard<'_, Child> {
-        self.child.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn now(&self) -> MutexGuard<'_, Now> {

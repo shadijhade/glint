@@ -1,19 +1,18 @@
 //! Named pipes that no other user's programs get to, and none on another PC.
 
 use crate::error::{CallError, Named};
-use crate::security::user_sid;
+use crate::security::{Descriptor, user_sid};
 use crate::text::wide;
 use glint_num::size_u32;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-use windows::Win32::Foundation::{HANDLE, HLOCAL, INVALID_HANDLE_VALUE};
-use windows::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
-use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
+use windows::Win32::Foundation::{HANDLE, INVALID_HANDLE_VALUE};
+use windows::Win32::Security::SECURITY_ATTRIBUTES;
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_DUPLEX};
 use windows::Win32::System::Pipes::{
     CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
     PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
-use windows::core::{Owned, PCWSTR};
+use windows::core::PCWSTR;
 
 /// How many bytes Windows keeps for each end of a pipe until they are read.
 const BUFFER: u32 = 1 << 16;
@@ -50,23 +49,10 @@ impl HeldName {
 ///
 /// When there is one already, or Windows can't make it.
 fn instance(name: &str, security: &str) -> Result<OwnedHandle, CallError> {
-    let (name, written) = (wide(name), wide(security));
-    let mut security = PSECURITY_DESCRIPTOR::default();
-    // SAFETY: `written` ends in a zero and outlives the call, and `security` is a live local that it fills in.
-    unsafe {
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            PCWSTR(written.as_ptr()),
-            SDDL_REVISION_1,
-            &raw mut security,
-            None,
-        )
-    }
-    .named("ConvertStringSecurityDescriptorToSecurityDescriptorW")?;
-    // SAFETY: the call allocated the descriptor with `LocalAlloc`, and nothing else frees it.
-    let _memory = unsafe { Owned::new(HLOCAL(security.0)) };
+    let (name, security) = (wide(name), Descriptor::read(security)?);
     let attributes = SECURITY_ATTRIBUTES {
         nLength: size_u32::<SECURITY_ATTRIBUTES>(),
-        lpSecurityDescriptor: security.0,
+        lpSecurityDescriptor: security.as_ptr().0,
         bInheritHandle: false.into(),
     };
     // SAFETY: `name` ends in a zero, and it and `attributes`, with the descriptor in that, outlive the call.
@@ -95,12 +81,12 @@ mod tests {
     use crate::security::{has_medium_integrity, owner_of};
     use std::fs::{File, OpenOptions};
     use std::io::{self, Read as _, Write as _};
-    use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY};
+    use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HLOCAL};
     use windows::Win32::Security::Authorization::{
-        ConvertSecurityDescriptorToStringSecurityDescriptorW, GetSecurityInfo, SE_KERNEL_OBJECT,
+        ConvertSecurityDescriptorToStringSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
     };
-    use windows::Win32::Security::{DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION};
-    use windows::core::PWSTR;
+    use windows::Win32::Security::{DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR};
+    use windows::core::{Owned, PWSTR};
 
     /// The name of a pipe that only the test `of` has.
     fn name(of: &str) -> String {

@@ -5,12 +5,13 @@ use super::running::Engine;
 use super::{Error, engine, folder, real};
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
+use crate::ordinary;
 use glint_model::plugins::check::{Looked, Step};
 use glint_model::text::shortened;
 use glint_win::job_objects::Job;
+use glint_win::process::launch::{Child, Launch, Stream};
 use std::io::{self, BufRead as _, BufReader, PipeReader};
 use std::path::Path;
-use std::process::{Child, Stdio};
 
 /// The most characters of what went wrong that are said.
 const LONGEST_WHY: usize = 300;
@@ -28,7 +29,7 @@ pub async fn check(id: String, steps: &'static [Step], made: Channel<Looked>) ->
         begin(&engine::for_checks()?, &folder, steps).map_err(Error::Start)
     });
     let (job, child, says) = begun.await??;
-    let heard = spawn_blocking(move || hear(child, says, &made)).await;
+    let heard = spawn_blocking(move || hear(&child, says, &made)).await;
     // Held until here: all that still runs ends with it.
     drop(job);
     heard?
@@ -42,16 +43,20 @@ pub async fn check(id: String, steps: &'static [Step], made: Channel<Looked>) ->
 /// When Windows can't start it.
 fn begin(engine: &Engine, folder: &Path, steps: &[Step]) -> io::Result<(Job, Child, PipeReader)> {
     let (says, told) = io::pipe()?;
-    let mut command = engine.command();
-    command.arg(folder);
+    let mut launch = Launch {
+        input: Stream::Nothing,
+        // What it can't say as a step comes the same way.
+        output: Stream::To(told.try_clone()?.into()),
+        errors: Stream::To(told.into()),
+        ..engine.launch()
+    };
+    launch.args.push(folder.into());
     if !steps.is_empty() {
         let names: Vec<_> = steps.iter().map(|step| step.id()).collect();
-        command.arg(names.join(","));
+        launch.args.push(names.join(",").into());
     }
-    // What it can't say as a step comes the same way.
-    command.stdin(Stdio::null()).stdout(told.try_clone()?).stderr(told);
     let job = Job::ending().map_err(io::Error::other)?;
-    let mut child = command.spawn()?;
+    let child = ordinary::start(launch)?.child;
     if let Err(error) = job.assign(&child) {
         // It goes on as long as Glint waits for what it says, and nobody will.
         let _ = child.kill();
@@ -65,7 +70,7 @@ fn begin(engine: &Engine, folder: &Path, steps: &[Step]) -> io::Result<(Job, Chi
 /// # Errors
 ///
 /// When it ended by a fault of its own.
-fn hear(mut child: Child, says: PipeReader, made: &Channel<Looked>) -> Result<(), Error> {
+fn hear(child: &Child, says: PipeReader, made: &Channel<Looked>) -> Result<(), Error> {
     let mut last = String::new();
     for line in BufReader::new(says).split(b'\n') {
         let line = line.map_err(Error::Start)?;
@@ -116,7 +121,7 @@ mod tests {
             tells.lock().unwrap().push(looked);
             Ok(())
         });
-        let end = hear(child, says, &made);
+        let end = hear(&child, says, &made);
         let steps = std::mem::take(&mut *steps_made.lock().unwrap());
         (steps, end)
     }
@@ -154,7 +159,7 @@ mod tests {
         let scratch = Scratch::new("plugin check ends");
         let engine = made_up(&scratch, "ping -n 60 127.0.0.1 >nul");
         let (job, child, says) = begin(&engine, scratch.path(), &[]).unwrap();
-        let hears = std::thread::spawn(move || hear(child, says, &Channel::new(|_| Ok(()))));
+        let hears = std::thread::spawn(move || hear(&child, says, &Channel::new(|_| Ok(()))));
         drop(job);
         let until = Instant::now() + Duration::from_secs(20);
         while !hears.is_finished() {

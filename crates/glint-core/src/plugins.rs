@@ -99,7 +99,7 @@ const GIT: &str = ".git";
 /// Why the plugins couldn't be listed, or a command of one didn't run. The window shows the text.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// What a plugin starts would have an administrator's rights too.
+    /// Glint was started as administrator, and what a plugin starts would have these rights too, or could get them.
     #[error("{}", said(english!("Plugins don't run while Glint runs as administrator."), &[]))]
     Administrator,
     /// The plugin's manifest is gone, or something is wrong in it. [`list`] says what.

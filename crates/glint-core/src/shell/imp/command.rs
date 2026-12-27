@@ -2,13 +2,13 @@
 
 use super::super::Error;
 use super::open::CREATE_NEW_CONSOLE;
+use crate::ordinary;
 use glint_model::custom::{self, CustomCommand, Run, Target, TooManyRuns};
+use glint_win::process::launch::Launch;
 use std::ffi::{OsStr, OsString};
 use std::iter::once;
 use std::os::windows::ffi::OsStrExt;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// The extensions of what starts by its name alone, in the order a prompt tries them.
 const RUNNABLE: [&str; 4] = ["com", "exe", "bat", "cmd"];
@@ -39,9 +39,14 @@ pub(crate) fn run_custom_command(
         return Err(Error::NoProgram(name));
     };
     for run in &runs {
-        let started = command_for(&program, command, run)?
-            .creation_flags(CREATE_NEW_CONSOLE)
-            .spawn();
+        let launch = Launch {
+            flags: CREATE_NEW_CONSOLE,
+            ..launch_for(&program, command, run)?
+        };
+        let started = match plugin {
+            Some(_) => ordinary::start(launch),
+            None => launch.start(),
+        };
         started.map_err(|error| Error::Program {
             name: name.clone(),
             error,
@@ -81,7 +86,7 @@ pub(crate) fn find_program(name: &str, path: &[PathBuf]) -> Option<PathBuf> {
 /// # Errors
 ///
 /// When its line would be longer than the program can be given, or it would start in another folder than it should.
-fn command_for(program: &Path, command: &CustomCommand, run: &Run) -> Result<Command, Error> {
+fn launch_for(program: &Path, command: &CustomCommand, run: &Run) -> Result<Launch, Error> {
     let is_prompt = program
         .file_name()
         .is_some_and(|name| name.eq_ignore_ascii_case("cmd.exe"));
@@ -113,15 +118,16 @@ fn command_for(program: &Path, command: &CustomCommand, run: &Run) -> Result<Com
     if length > longest {
         return Err(Error::LongCommandLine);
     }
-    let mut start = Command::new(program);
-    start.args(&run.args).current_dir(&run.folder);
-    if !run.prompt_line.is_empty() {
-        start.raw_arg(&run.prompt_line);
-    }
-    if is_prompt && names_its_own_line(&run.prompt_line) {
-        start.env(ITS_OWN_LINE, "cmd.exe");
-    }
-    Ok(start)
+    let its_own_line = is_prompt && names_its_own_line(&run.prompt_line);
+    let env = its_own_line.then(|| (ITS_OWN_LINE.into(), Some("cmd.exe".into())));
+    Ok(Launch {
+        program: program.into(),
+        args: run.args.clone(),
+        rest: run.prompt_line.clone(),
+        folder: Some(run.folder.clone()),
+        env: env.into_iter().collect(),
+        ..Launch::default()
+    })
 }
 
 /// The variable in which Command Prompt has the line it was started with, unless there is an ordinary one of that name.
@@ -141,7 +147,9 @@ mod tests {
     use super::*;
     use crate::testing::name_with;
     use glint_model::plugins::Plugin;
-    use std::fs;
+    use glint_win::process::launch::{Started, Stream};
+    use std::process::ExitStatus;
+    use std::{fs, io};
 
     /// Keeps a console program's window off the screen.
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -179,19 +187,30 @@ mod tests {
     }
 
     /// What `run_custom_command` starts for `targets`, in one run.
-    fn command_of(program: &str, args: &[&str], targets: &[Target]) -> Command {
+    fn launch_of(program: &str, args: &[&str], targets: &[Target]) -> Launch {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let path: Vec<PathBuf> = std::env::split_paths(&path).collect();
         let found = find_program(program, &path).expect("it is there");
         let custom = custom(program, args);
         let runs = custom::runs(&custom, targets, None).expect("few enough");
-        command_for(&found, &custom, &runs[0]).expect("it can run")
+        launch_for(&found, &custom, &runs[0]).expect("it can run")
     }
 
-    /// Runs `program` as `run_custom_command` does, out of sight, and waits for it to end.
+    /// How what `launch` says has ended, once `start` has started it out of sight.
+    fn end_of(launch: Launch, start: fn(Launch) -> io::Result<Started>) -> ExitStatus {
+        let started = start(Launch {
+            flags: CREATE_NO_WINDOW,
+            input: Stream::Nothing,
+            output: Stream::Nothing,
+            errors: Stream::Nothing,
+            ..launch
+        });
+        started.expect("it starts").child.wait().expect("it ends")
+    }
+
+    /// Runs `program` as `run_custom_command` does, and waits for it to end.
     fn run(program: &str, args: &[&str], targets: &[Target]) {
-        let mut command = command_of(program, args, targets);
-        let ended = command.creation_flags(CREATE_NO_WINDOW).status().expect("it starts");
+        let ended = end_of(launch_of(program, args, targets), Launch::start);
         assert!(ended.success(), "{program} {args:?} {targets:?}: {ended}");
     }
 
@@ -280,8 +299,8 @@ mod tests {
             "cmd /c type {name} | findstr .",
             "type {path} | findstr .",
         ] {
-            let mut command = command_of("cmd.exe", &["/C", line], std::slice::from_ref(&file));
-            command.creation_flags(CREATE_NO_WINDOW).output().expect("it starts");
+            let launch = launch_of("cmd.exe", &["/C", line], std::slice::from_ref(&file));
+            end_of(launch, Launch::start);
             assert!(!dir.0.join("ran").exists(), "{line}");
         }
     }
@@ -308,9 +327,8 @@ mod tests {
         let program = find_program(&command.program_in(plugin), &[]).expect("it is there");
         assert_eq!(program, dir.0.join("where am i.cmd"));
         let runs = custom::runs(&command, &[dir.file("a.txt", "")], plugin).expect("few enough");
-        let mut start = command_for(&program, &command, &runs[0]).expect("it can run");
-        let ended = start.creation_flags(CREATE_NO_WINDOW).status().expect("it starts");
-        assert!(ended.success());
+        let launch = launch_for(&program, &command, &runs[0]).expect("it can run");
+        assert!(end_of(launch, ordinary::start).success());
         assert_eq!(read(&dir, "told.txt").trim(), format!(r#""{}/data""#, dir.0.display()));
 
         let missing = custom("{plugin}/no such.exe", &[]);
@@ -340,8 +358,8 @@ mod tests {
             let read = Plugin::read("tools", &manifest).expect("a manifest without a fault");
             let command = &read.commands[0].command;
             let filled = custom::runs(command, &file, Some(&plugin)).expect("few enough");
-            let mut start = command_for(&prompt, command, &filled[0]).expect("it can run");
-            start.creation_flags(CREATE_NO_WINDOW).output().expect("it starts");
+            let launch = launch_for(&prompt, command, &filled[0]).expect("it can run");
+            end_of(launch, ordinary::start);
             let told = fs::read_to_string(dir.0.join("told.txt")).ok();
             let folder = runs.then(|| format!(r#""{}""#, dir.0.display()));
             assert_eq!(told.as_deref().map(str::trim), folder.as_deref(), "{line}");
@@ -413,7 +431,7 @@ mod tests {
                 prompt_line: OsString::new(),
                 folder: folder.into(),
             };
-            match command_for(Path::new(program), &command, &run) {
+            match launch_for(Path::new(program), &command, &run) {
                 Ok(_) => true,
                 Err(Error::PromptInNetworkFolder) => false,
                 Err(other) => panic!("{other}"),
@@ -464,7 +482,7 @@ mod tests {
             prompt_line: "x".repeat(prompt_line).into(),
             folder: PathBuf::new(),
         };
-        let fits = |program: &str, run: &Run| command_for(Path::new(program), &custom(program, &[]), run).is_ok();
+        let fits = |program: &str, run: &Run| launch_for(Path::new(program), &custom(program, &[]), run).is_ok();
         assert!(fits(r"C:\code.exe", &run(32_000, 0)) && !fits(r"C:\code.exe", &run(32_767, 0)));
         for program in [r"C:\code.cmd", r"C:\code.BAT"] {
             assert!(
@@ -493,7 +511,7 @@ mod tests {
         let command = custom(&*script, &["{names}"]);
         let fits = |count: usize| {
             let run = custom::runs(&command, &named(count), None).expect("one run").remove(0);
-            command_for(&path, &command, &run).is_ok()
+            launch_for(&path, &command, &run).is_ok()
         };
         let most = (1..500).take_while(|count| fits(*count)).count();
         assert!(most > 50, "{most}");
@@ -515,7 +533,7 @@ mod tests {
             let run = custom::runs(&command, std::slice::from_ref(target), None)
                 .expect("one run")
                 .remove(0);
-            command_for(prompt, &command, &run)
+            launch_for(prompt, &command, &run)
         };
         assert!(matches!(check(&["/E:OFF"], &named), Err(Error::PromptNeedsExtensions)));
         // With extensions on, or a name with no `%`, it runs.

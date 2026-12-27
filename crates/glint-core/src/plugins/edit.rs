@@ -1,6 +1,6 @@
 //! Opens a plugin where its maker writes it.
 
-use super::programs::start_apart;
+use super::programs::apart;
 use super::{Error, folder, real};
 use crate::host::async_runtime::spawn_blocking;
 use crate::openers;
@@ -33,7 +33,8 @@ pub async fn edit(id: String, spot: Option<Spot>, editor: Option<PathBuf>) -> Re
             .collect();
         let program = find_program(&named, &folders).unwrap_or(editor);
         let args = work_args(&named, &folder, &file, line);
-        start_apart(&program, &args, &folder).map_err(|error| {
+        let started = apart(&program, &args, &folder).start();
+        started.map(drop).map_err(|error| {
             let name = program.file_stem().map_or(named, into_text);
             Error::Editor { name, error }
         })

@@ -1,21 +1,24 @@
 //! Security: the user this process runs as and a file's or a pipe's owner, the integrity level of a pipe and of this
-//! process, which decides where Windows lets it write, the rights a folder gives its items, CNG's hashes, the
-//! credentials Credential Manager keeps, passwords that are encrypted in memory, and Authenticode signatures.
+//! process, which decides where Windows lets it write, the rights of an ordinary program, the rights a folder gives its
+//! items, CNG's hashes, the credentials Credential Manager keeps, passwords that are encrypted in memory, and
+//! Authenticode signatures.
 
 pub mod credentials;
 pub mod cryptography;
 pub mod inheritance;
+pub(crate) mod ordinary;
 pub mod secret;
 pub mod trust;
 
 use crate::error::{CallError, Named};
-use crate::text::wide_path;
+use crate::text::{wide, wide_path};
 use glint_num::size_u32;
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 use windows::Win32::Foundation::{HANDLE, HLOCAL};
 use windows::Win32::Security::Authorization::{
-    ConvertSidToStringSidW, GetNamedSecurityInfoW, GetSecurityInfo, SE_FILE_OBJECT, SE_KERNEL_OBJECT,
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetNamedSecurityInfoW,
+    GetSecurityInfo, SDDL_REVISION_1, SE_FILE_OBJECT, SE_KERNEL_OBJECT,
 };
 use windows::Win32::Security::{
     ACL, GetAce, GetTokenInformation, LABEL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR,
@@ -41,6 +44,38 @@ fn process_token(access: TOKEN_ACCESS_MASK) -> Result<OwnedHandle, CallError> {
     unsafe { OpenProcessToken(GetCurrentProcess(), access, &raw mut token) }.named("OpenProcessToken")?;
     // SAFETY: a handle just opened, which nothing else owns or closes.
     Ok(unsafe { OwnedHandle::from_raw_handle(token.0) })
+}
+
+/// Who owns something and who may do what with it, as Windows' calls take that. It is freed when dropped.
+pub(crate) struct Descriptor(Owned<HLOCAL>);
+
+impl Descriptor {
+    /// The one that `text` says, in the language Windows writes them in: `O:SYD:(A;;GA;;;SY)`.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't read it.
+    pub(crate) fn read(text: &str) -> Result<Self, CallError> {
+        let text = wide(text);
+        let mut descriptor = PSECURITY_DESCRIPTOR::default();
+        // SAFETY: `text` ends in a zero and outlives the call, and `descriptor` is a live local that it fills in.
+        unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                PCWSTR(text.as_ptr()),
+                SDDL_REVISION_1,
+                &raw mut descriptor,
+                None,
+            )
+        }
+        .named("ConvertStringSecurityDescriptorToSecurityDescriptorW")?;
+        // SAFETY: the call allocated the descriptor with `LocalAlloc`, and nothing else frees it.
+        Ok(Self(unsafe { Owned::new(HLOCAL(descriptor.0)) }))
+    }
+
+    /// Where it is, for as long as this lives.
+    pub(crate) fn as_ptr(&self) -> PSECURITY_DESCRIPTOR {
+        PSECURITY_DESCRIPTOR(self.0.0)
+    }
 }
 
 /// `sid` as text, such as `S-1-5-18`.
@@ -209,19 +244,27 @@ pub fn has_medium_integrity(pipe: impl AsHandle) -> Result<bool, CallError> {
 ///
 /// When the process's token can't be opened or lowered to low integrity.
 pub fn lower_integrity() -> Result<(), CallError> {
-    let mut low = SID {
+    set_integrity(&process_token(TOKEN_ADJUST_DEFAULT)?, SECURITY_MANDATORY_LOW_RID)
+}
+
+/// Gives `token` the integrity `level`, one of Windows' `SECURITY_MANDATORY_…_RID`.
+///
+/// # Errors
+///
+/// When the token wasn't opened for that, or has less now.
+fn set_integrity(token: &OwnedHandle, level: i32) -> Result<(), CallError> {
+    let mut sid = SID {
         Revision: SID_REVISION.to_le_bytes()[0],
         SubAuthorityCount: 1,
         IdentifierAuthority: SECURITY_MANDATORY_LABEL_AUTHORITY,
-        SubAuthority: [SECURITY_MANDATORY_LOW_RID.cast_unsigned()],
+        SubAuthority: [level.cast_unsigned()],
     };
     let label = TOKEN_MANDATORY_LABEL {
         Label: SID_AND_ATTRIBUTES {
-            Sid: PSID((&raw mut low).cast()),
+            Sid: PSID((&raw mut sid).cast()),
             Attributes: SE_GROUP_INTEGRITY.cast_unsigned(),
         },
     };
-    let token = process_token(TOKEN_ADJUST_DEFAULT)?;
     // SAFETY: `token` is open. `label` and the SID it points to (whole, with its one sub-authority) outlive the call,
     // which only reads them.
     unsafe {
