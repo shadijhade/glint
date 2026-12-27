@@ -14,10 +14,10 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
   - Where one element has the keyboard for all its rows, it needs a role, or Windows hears of the window alone, and the row that the keyboard is on says `aria_active_descendant`. Where the keyboard stays in a box beside the rows, that row says `read_out` instead, and so does what comes up by itself: what went wrong is said with `tells(Role::Alert, …)`. A test asks `testing::heard` what a screen reader would say.
   - Keyboard-only use must work: focus order, Enter, Escape, the arrows.
 - **Layouts stay direction-neutral, and right-to-left text works:**
-  - No left/right assumptions: use the kit's start/end helpers and row direction. Arabic is written right to left, and the window mirrors itself for it (`i18n::is_rtl()`). The tests mirror layouts too (`testing::set_rtl`); look at a new view with `GLINT_LANGUAGE=ar`.
+  - No left/right assumptions: use the kit's start/end helpers and row direction. Arabic and Hebrew are written right to left, and the window mirrors itself for them (`i18n::is_rtl()`). The tests mirror layouts too (`testing::set_rtl`); look at a new view with `GLINT_LANGUAGE=ar` or `he`.
   - Never assume x grows with the text index. Use `LineLayout`'s caret functions, and `x_ranges_for_index_range` for highlights.
   - Test with an Arabic name in every text you lay out: file names, folders and documents are often Arabic or Hebrew.
-- **Strings go through `t!`:** every user-visible string is `t!("English text")`, with English as the key; the catalogs in `locales/` translate it (Chinese, German, Arabic, Russian, Spanish, Polish). A table's text is `english!("…")` where it's written and `i18n::translate` where it's shown, and a count is `plural(n, "file")` with the noun written there, so `node scripts/i18n.mjs` finds every text for the translators. Never build a sentence out of translated pieces, and never compare a translated text with an English one. Look at a new view with `GLINT_LANGUAGE=qps-ploc`: what stays plain skips the catalog, and what loses its `]` gets cut off. [docs/translating.md](../translating.md) has the rest.
+- **Strings go through `t!`:** every user-visible string is `t!("English text")`, with English as the key; the catalogs in `locales/` translate it (Chinese, German, Arabic, Russian, Spanish, Turkish, Polish, Brazilian Portuguese, Hebrew). A table's text is `english!("…")` where it's written and `i18n::translate` where it's shown, and a count is `plural(n, "file")` with the noun written there, so `node scripts/i18n.mjs` finds every text for the translators. Never build a sentence out of translated pieces, and never compare a translated text with an English one. Look at a new view with `GLINT_LANGUAGE=qps-ploc`: what stays plain skips the catalog, and what loses its `]` gets cut off. [docs/translating.md](../translating.md) has the rest.
 - **Strings handed to GPUI** are indexed by UTF-8 byte offsets on char boundaries. Lowercase names with `to_lowercase()`, not ASCII-only lowercasing. Anything that reaches disk keeps its JSON shape (`#[serde(rename_all = "camelCase")]`, `#[serde(default)]` so older files still load).
 - **The UI thread never waits:**
   - File system, index service, process work and hashing go to `cx.background_spawn`, with results coming back to the entity.
@@ -37,7 +37,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 **Imports.** `use crate::kit::prelude::*; use crate::{t, theme};`. The prelude re-exports the std `test` macro on purpose: GPUI's own `test` would otherwise shadow `#[test]` once test-support is on.
 
 **Icons:**
-- The app embeds `gpui_kit::assets::AllAssets`, the full Lucide set. A missing icon draws nothing and raises no error.
+- The app embeds `art::Assets` (`crates/glint-kit/src/art/strokes.rs`), which serves themed icon styles on top of `gpui_kit::assets::AllAssets`, the full Lucide set. A missing icon draws nothing and raises no error.
 - Add every `IconName` a view uses to the test list in glint-kit's `kit/tests.rs` (`every_icon_the_skeleton_draws_is_in_the_embedded_assets`).
 
 **Accessibility:**
@@ -81,7 +81,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 
 **Keys:**
 - Add a row to `actions::BINDINGS` (keys, context, action, English description) and the action to the `actions!` list.
-- Contexts: Workspace, FileList, AddressFind (the search box), QuickLook, Compare.
+- Contexts: Workspace, FileList, AddressFind (the search box), QuickLook, Preview, Compare.
 - Never bind Ctrl+A/C/X/V/Z/Y, Ctrl+Shift+Z, Backspace, Ctrl+Backspace or Delete outside FileList (a test enforces it): text boxes need them. Quick Look listens for Delete and Ctrl+Z itself, and only while the box has the keyboard, not something in it (`preview/look.rs`).
 - An action isn't told that its key is held or let go of. A key that needs to know is a listener (Space in `preview/look.rs`), and its row of the sheet is in `DOCUMENTED` (`dialogs/shortcuts.rs`).
 - Use `KeyBinding::load` for strings built at runtime; `KeyBinding::new` panics on bad text.

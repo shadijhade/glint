@@ -22,7 +22,7 @@ Every file has the seven labels Red to Grey (version 3's has nine), the extra fi
 | :--- | :--- | :--- | :--- | :--- |
 | `C:\ops\bond0.conf` | 1 (Red) | `bond, netplan` | `mode 4¶LACP rate fast` | `, ` between tags; `¶` is a line break |
 | `C:\ops\pipes.txt` | 0 | `a,b` | `left \| right \|\| end` | `,` alone between tags; the comment, last, keeps its own `\|` |
-| `C:\ops\review.docx` | 5 (Blue) | | | extras: `In review`, `4`, `1`, `2026-11-30`, which 7.4 makes the tags `Status: In review`, `Stars: 4`, `Reviewed` and the comment line `Due: 2026-11-30` |
+| `C:\ops\review.docx` | 5 (Blue) | | | extras: `In review`, `4`, `1`, `2026-11-30`, which import turns into the tags `Status: In review`, `Stars: 4`, `Reviewed` and the comment line `Due: 2026-11-30` |
 | `C:\ops\past.txt` | 9 | `x` | `label 9 of 7` | a label number past the list: no label, and the preview says so |
 | `C:\ops\archive` | 7 (Grey) | `old` | | a folder; *Grey* is Glint's *Gray* |
 | `C:\ops\تقرير.pdf` | 2 (Orange) | `مهم, عمل` | `ملاحظة¶سطر ثان` | an Arabic name, tags and comment |

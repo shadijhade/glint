@@ -10,7 +10,7 @@ Glint's interface is written in English, and each language's translation is a ge
 | `ar.po` | Arabic, written right to left: the window mirrors itself for it |
 | `ru.po` | Russian, begun by macxrus ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `es.po` | Spanish, translated by Trsitamskull ([#30](https://github.com/shadijhade/glint/issues/30)) |
-| `tr.po` | Turkish |
+| `tr.po` | Turkish, translated by alkank ([#50](https://github.com/shadijhade/glint/issues/50)) |
 | `pl.po` | Polish, translated by uxandai ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `pt-BR.po` | Portuguese (Brazil), translated by PortgasDev ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `he.po` | Hebrew, written right to left as Arabic is, translated by Amlaach ([#65](https://github.com/shadijhade/glint/issues/65)) |
@@ -23,7 +23,7 @@ and the website are in English only.
 ## Translating
 
 1. **Get the catalog up to date with the code.** Fork and clone the repository, then run
-   `node scripts/i18n.mjs update zh-CN` (Node 18 or later). It adds the texts that came in since the catalog was
+   `node scripts/i18n.mjs update zh-CN` (Node 22 or newer). It adds the texts that came in since the catalog was
    last updated. Where an English text changed, it keeps your old translation as a *fuzzy* guess. It moves the
    texts the code no longer has to the end of the file as obsolete (`#~`).
 2. **Translate `locales/zh-CN.po`** in [Poedit](https://poedit.net/), any other PO editor, or a text editor.
@@ -183,3 +183,4 @@ forms are keyed `few\u{4}{n} files` in the same table, and `count_form` says whi
 
    CLDR's names are `zero`, `one`, `two`, `few` and `many`. 1 always has the text for 1, so `one` is only for a
    language where other numbers take that form too.
+5. Add the new `Language` to the per-language layout, palette, and accessibility test lists (`crates/glint-kit/src/i18n.rs`, `crates/glint-views/src/components/` under `copy_queue`, `menus/view/fit.rs`, `palette`, `preview`, `status_bar`, `crates/glint-views/src/dialogs/password.rs`, and `crates/glint-ui/src/a11y_tests.rs`).

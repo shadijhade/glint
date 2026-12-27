@@ -40,9 +40,9 @@ look is `look.nsh` and `art/` (the pictures `scripts/installer-art.mjs` draws fr
 Switches (all as in the Tauri build, which is what the updater relies on): `/S` silent, `/P` passive (no pages,
 closes itself), `/UPDATE` (install over the running version without asking, keep the shortcuts as they are),
 `/NS` (no shortcuts), `/R` and `/ARGS <args>` (start Glint when a silent or passive install is done),
-`/D=<folder>` (install folder), `/TOOLS=jaq,uv` and `/INSTANTSEARCH` (tools.nsh). tauri-plugin-updater's
-passive mode passes `/P /UPDATE /R /ARGS <the arguments Glint was started with>` (checked against
-`tauri-plugin-updater` 2.14's `updater_parameters`: the install mode's `/P`, then `/UPDATE`, then, when it restarts
+`/D=<folder>` (install folder), `/TOOLS=difftastic,jaq` and `/INSTANTSEARCH` (tools.nsh). The updater's
+passive mode passes `/P /UPDATE /R /ARGS <the arguments Glint was started with>` (compatible with
+`tauri-plugin-updater` 2.14's `updater_parameters` from pre-0.10 installs: `/P`, then `/UPDATE`, then, when it restarts
 the app, `/R` and `/ARGS`, in that order); the app's `updater/installer.rs` builds and tests the same line, and `installer.nsi` reads each of the
 flags with `GetOptions`, so it finds them wherever they are. `/S` is NSIS's own silent switch (winget's `Silent`; `/P` is
 its `SilentWithProgress`). Nothing else has to agree.
@@ -107,9 +107,3 @@ service for the instant search self-update, and runs this script with both and t
 `scripts/release.mjs` signs the setup for the in-app updater and writes `latest.json`. Once the release is published,
 the packages workflow writes the winget and Scoop manifests and packs the Store's package from the released setup
 ([crates/glint/msix](../msix/README.md)). The artwork comes from `npm run installer-art`.
-
-## What is left
-
-- **Not tried for real:** the setup itself was never run (by rule): it compiles with no warnings, and its
-  contents were listed, but the pages, the in-place update over a Tauri 0.9.x install, silent and passive
-  installs, the Extra tools page and the uninstaller need a test run on a spare account or machine.

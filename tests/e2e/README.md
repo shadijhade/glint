@@ -78,7 +78,7 @@ lines say which.
 | `rename-undo` | Right-click a row, **Rename** from the *Item menu* opens the real rename box, the new name reaches the disk; an Arabic name typed into the box (F2) arrives intact; two presses of Ctrl+Z put both names back |
 | `rename-cancel-focus` | After Escape closes the rename box, Ctrl+L still opens the address box |
 | `rename-enter` | Enter in the rename box commits the name and does nothing else |
-| `smart-menu` | An archive's *Item menu* starts with a head named after it and puts **Extract here** above Open; typing "ren" in the open menu leaves the rows that match, and Enter runs the first (the rename box opens) |
+| `smart-menu` | An archive's *Item menu* starts with a head named after it and puts Open first with **Extract here** right under it; typing "ren" in the open menu leaves the rows that match, and Enter runs the first (the rename box opens) |
 | `drag-copy-ctrl` | A real mouse drag of a file onto a folder row with Ctrl held copies it into the folder; the original stays, the contents match |
 | `drag-move` | The same drag with no key held moves it, as both folders are on one drive |
 | `drop-from-explorer` | A file dragged out of a real File Explorer window (opened on the scratch folder) onto a folder row of Glint is moved in, and leaves the Explorer folder |
@@ -88,8 +88,9 @@ lines say which.
 | `zoom-layout` | Ctrl and the real wheel over a folder's row lay the folder out in tiles (the grid, at its smallest), and a notch back out is the list again; the folder and its items stay as they were each time, and out from the list goes nowhere (0.13.0 opened the folder under the pointer, and went to the one above) |
 | `dual-pane-compare` | Ctrl+Shift+D shows two named panes, a second pane can be taken elsewhere, Ctrl+Shift+M marks "Only here" items in both and unmarks, Ctrl+Shift+D closes the second pane |
 | `search-inside` | Ctrl+Shift+F, a typed word, Enter: the file that holds the word is a row of the results under "Inside files", with the matching line and its number under it; Escape returns to the folder |
+| `search-history` | A folder opened from search results: Backspace brings the results back with it selected, the mouse's back button returns to the folder searched, and its forward button returns to the results |
 | `escape-minimize` | Escape clears a search typed in the box and leaves the keyboard there (what is typed next goes in); with the box empty it minimizes the window. After F3, with nothing typed, it goes back to the list. There it clears the selection, then minimizes |
-| `marks` | Alt+1 puts the first label (Red) on the selected file and its row says "label Red" (in its description, UI Automation's FullDescription); `label:red` in the search box finds it; a rename made by `ren` outside Glint keeps the label on the row with the new name. Fails on a dev build whose version is the installed instant search service's while that service is older than marks (0.16.1 before the bump to 0.17.0): the search goes to the service, which reads `label:red` as a name |
+| `marks` | Alt+1 puts the first label (Red) on the selected file and its row says "label Red" (in its description, UI Automation's FullDescription); `label:red` in the search box finds it; a rename made by `ren` outside Glint keeps the label on the row with the new name |
 | `settings` | Ctrl+, opens Settings (it is a dialog inside the main window), a section can be chosen, Escape closes it |
 | `custom-menu` | A command of one's own: the search in Settings finds **Right-click menu**, **Add a command** makes one and its boxes take a name and a line, the *Folder menu* and a folder's *Item menu* both have it, and choosing it on a folder runs `cmd.exe` in that folder with its name filled in |
 | `tabs-sidebar` | Ctrl+T adds a tab, a sidebar place opens in it, Ctrl+W closes it |
@@ -113,7 +114,7 @@ A fourth was found by a check that failed one run in four:
 ## What it can't check yet
 
 - **Screen readers.** The tree's names and roles are checked, not what Narrator or NVDA say.
-- **The Arabic UI** (`GLINT_LANGUAGE=ar`): the checks run in English. Arabic is only exercised as a file name in the
+- **Right-to-left interfaces** (`GLINT_LANGUAGE=ar`, `GLINT_LANGUAGE=he`): the checks run in English. Arabic is only exercised as a file name in the
   list and as text typed into the rename box. Caret movement and selection with Arabic input in the address bar, and
   the mirrored layout, still need a pass.
 - **The shell menu** ("Show more options"), drag *out* of Glint onto a File Explorer window, the Jump List, the tray
@@ -121,7 +122,7 @@ A fourth was found by a check that failed one run in four:
   the harness doesn't drive yet.
 - **Delete and the Recycle Bin**, undo of a delete, and the copy queue: deliberately not touched (they would leave
   items in your Recycle Bin).
-- **Previews that draw natively** (video, PDF pages, 3D): the checks see their frame, not their pixels.
+- **Previews that draw natively** (video, PDF pages): the checks see their frame, not their pixels.
 - **A release build, elevation, other DPI scales and several monitors, touch and pen.** It ran at 125% on one
   display; the geometry is read from the tree, but nothing varies it.
 - **Updater, installer and MSIX**: never run (the run installs and uninstalls nothing).

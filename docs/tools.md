@@ -16,8 +16,8 @@ ripgrep and fd are the official Windows x64 releases, unmodified, installed next
 
 | Tool | In Glint | From (winget only when the release can't be downloaded) |
 | :--- | :--- | :--- |
-| [FFmpeg](https://ffmpeg.org/) | A video the preview can't play gets a copy that plays (with the PC's hardware encoder when it has one) | winget `Gyan.FFmpeg.Essentials`, else its release, 9.0.2 (with ffprobe) |
-| [Difftastic](https://github.com/Wilfred/difftastic) | Compare two files, and a changed file's **Changes**: code compared by its structure | winget `Wilfred.difftastic`, else its release, 0.72.0 |
+| [FFmpeg](https://ffmpeg.org/) | A video the preview can't play gets a copy that plays (with the PC's hardware encoder when it has one) | its release, 9.0.2 (with ffprobe); else winget `Gyan.FFmpeg.Essentials` |
+| [Difftastic](https://github.com/Wilfred/difftastic) | Compare two files, and a changed file's **Changes**: code compared by its structure | its release, 0.72.0; else winget `Wilfred.difftastic` |
 | [jaq](https://github.com/01mf02/jaq) | jq filters over JSON, YAML and TOML in their preview | its GitHub release, v3.1.2 |
 | [7-Zip](https://7-zip.org) | Disk images, installers and packages opened like folders: ISO, IMG, VHD(X), VMDK, DMG, WIM, ext4/APFS images, NSIS installers, DEB, RPM | its release's installer, 26.06, whose 7z payload Glint unpacks itself (nothing in it runs); a 7-Zip installed in Program Files is used too |
 | [Deno](https://deno.com) | The code of [plugins](plugins.md), each in a process of its own that reaches nothing by itself. It comes with the first plugin that has some, and Glint uses no other copy of it | its GitHub release, 2.9.10 |

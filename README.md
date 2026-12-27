@@ -540,15 +540,55 @@ npm run test:signing
 
 ## Roadmap
 
--   [ ] Code-signed installers (the SignPath Foundation invited a new application once Glint is better known)
--   [x] 0.17: a label, tags and a comment on every file and folder, XYplorer's brought along, and a sidebar that is all in sight
--   [x] 0.16: a quieter window, right-click menus by importance, Hop mode, named workspaces, the basket's drawer, and a faster Time Machine
--   [x] 0.15: Time Machine, rename by example, and File Lego
--   [x] 0.14: quicker, sharper and lighter: Back that remembers searches, Flat view, matched checksums, and 11 MB less
--   [x] 0.13: a right-click menu and a dock that know what you picked, and Settings reworked
--   [x] 0.12: smaller and quieter, with what the move to a native window had stopped running again
--   [x] 0.11: a window of its own (one bar, tabs in a rail, a dock) and one search for names and contents
--   [x] 0.10: a native app in Rust and GPUI, with no web view
+Glint 1.0 made it a fast, native explorer with themes and plugins on Windows x64. Looking ahead, the goal is to grow Glint into a trusted, cross-platform file platform — still pure Rust on GPUI, still local-first, and still without accounts or telemetry.
+
+### Platforms & trust
+
+-   [ ] **Code-signed installers** — free open-source code signing through [SignPath Foundation](https://signpath.org) (application in progress) so `Glint-setup.exe` installs without SmartScreen warnings and works under Smart App Control, alongside GitHub build attestations.
+-   [ ] **Windows on ARM64** — native `aarch64` builds of `Glint.exe`, the instant search service, bundled `rg`/`fd`, installer, portable zip, and Microsoft Store package for Snapdragon X and Windows ARM devices.
+-   [ ] **Linux** — native GPUI build for Wayland and X11, building on Glint's platform-neutral core (`glint-model`, `glint-query`, GPUI): `fanotify`/`inotify` watching and fast local indexing, FreeDesktop Trash, extended attributes (`xattr`) so labels, tags, and comments stay with files, and native packaging (`AppImage`, Flatpak, distro packages).
+-   [ ] **macOS** — native GPUI build for Apple Silicon and Intel Macs: FSEvents/Spotlight-backed search, APFS instant clones, extended attributes for marks, Quick Look parity, and native drag-and-drop and Services integration.
+
+### Files, search & everyday power
+
+-   [ ] **Customizable keyboard shortcuts** ([#131](https://github.com/shadijhade/glint/issues/131)) — remap any command in Settings, import and export keymaps, and switchable presets for people coming from Total Commander, Directory Opus, or Vim.
+-   [ ] **Built-in Properties & deep media inspection** ([#73](https://github.com/shadijhade/glint/issues/73), [#138](https://github.com/shadijhade/glint/issues/138)) — a fast native properties view (permissions, NTFS streams, marks, hashes, video/audio codecs, bitrates, and camera EXIF) without waiting on the OS sheet.
+-   [ ] **Photo & creative layouts** ([#121](https://github.com/shadijhade/glint/issues/121), [#91](https://github.com/shadijhade/glint/issues/91), [#108](https://github.com/shadijhade/glint/issues/108)) — an aspect-ratio "Photos" masonry view, custom folder icon styles, and built-in HEIC/AVIF decoding without needing external Store codecs.
+-   [ ] **Duplicate finder & zero-copy deduplication** — fast size → partial-hash → BLAKE3 duplicate discovery across folders or whole indexed drives, with side-by-side preview and optional hard-link or ReFS/APFS block-clone deduplication to reclaim space safely.
+-   [ ] **Live smart folders & local rules** — saved searches in the sidebar that stay live as files change, plus optional user-approved folder rules (auto-label, auto-tag, sort downloads, or clean stale artifacts on demand).
+-   [ ] **Faster network, ReFS & portable search** ([#126](https://github.com/shadijhade/glint/issues/126)) — smarter directory and thumbnail caching for SMB/NAS shares, full ReFS/Dev Drive verification, and optional integration with an existing Everything index when running Glint in portable mode.
+-   [ ] **Pinyin sorting & initial search, plus more languages** ([#30](https://github.com/shadijhade/glint/issues/30)) — Chinese pinyin collation and initial-letter matching alongside the 10 existing interface languages.
+
+### Ecosystem & workflows
+
+-   [ ] **Virtual filesystems & richer Plugin SDK** — let capability-sandboxed plugins mount remote and virtual locations (SFTP, S3, WebDAV, cloud drives, Android/MTP devices) as native browsable folders with full preview, search, and copy-queue support, plus richer sidebar widgets and batch actions.
+-   [ ] **Encrypted vaults & local setup sync** — browse encrypted containers natively using the same zero-pagefile memory hygiene built for archive passwords, and optionally sync themes, workspaces, labels, and settings across your own machines through a synced folder or local peer — no cloud account required.
+-   [ ] **First-class CLI & workspace automation** — script Glint from terminals and tools: open named workspaces or tiled pane groups, query the instant search index, inspect or edit marks, and run reproducible batch operations.
+
+<details>
+<summary><b>Shipped (0.10 – 1.0)</b></summary>
+
+-   [x] **1.0**: whole-window themes with a 92-theme gallery, capability-sandboxed plugins and marketplace, Quick Look photo sorting and animated GIFs, `F7` / `Ctrl+Shift+S` / `Ctrl+Y` / `Ctrl+J`, smart `F2` rename suggestions, sidebar program pins and hover-expand, Brazilian Portuguese and Hebrew
+-   [x] **0.27**: several folders tiled in one tab (mosaic & pinned groups), portable mode (`Glint-portable.zip`), rebuilt Settings
+-   [x] **0.26**: Glint standing in for other programs' Open and Save dialogs
+-   [x] **0.25**: fast native delete-by-rename and restore, Turkish and Polish
+-   [x] **0.24**: larger text and interface scaling for 4K/5K, custom fonts and text weight, folder cover previews, offline Office/PSD/AI previews, customizable sidebar, Russian and Spanish
+-   [x] **0.23**: interactive previews (search, go to line, table cell selection, Markdown outlines, native PDF text & OCR)
+-   [x] **0.22**: compress to 7z / tar.zst with passwords, drop to add to zip/7z, unpaired-surrogate path safety, and `GlintIndex` service rename
+-   [x] **0.21**: richer smart right-click menu and Windows' menu on hover beside Glint's
+-   [x] **0.20**: everyday moves made easier (faster copies/moves, improved SMB shares, copy queue polish)
+-   [x] **0.19**: smaller and simpler core
+-   [x] **0.18**: localization framework with Chinese, German, and right-to-left Arabic
+-   [x] **0.17**: a label, tags and a comment on every file and folder, XYplorer's brought along, and a sidebar that is all in sight
+-   [x] **0.16**: a quieter window, right-click menus by importance, Hop mode, named workspaces, the basket's drawer, and a faster Time Machine
+-   [x] **0.15**: Time Machine, rename by example, and File Lego
+-   [x] **0.14**: quicker, sharper and lighter: Back that remembers searches, Flat view, matched checksums, and 11 MB less
+-   [x] **0.13**: a right-click menu and a dock that know what you picked, and Settings reworked
+-   [x] **0.12**: smaller and quieter, with what the move to a native window had stopped running again
+-   [x] **0.11**: a window of its own (one bar, tabs in a rail, a dock) and one search for names and contents
+-   [x] **0.10**: a native app in Rust and GPUI, with no web view
+
+</details>
 
 <details>
 <summary><b>Shipped before 0.10</b></summary>

@@ -21,13 +21,13 @@ Download `Glint-portable.zip` from the [latest release](https://github.com/shadi
 | `tools\` | the tools Glint downloaded ([tools.md](tools.md)) |
 | `plugins\` | the plugins you installed, made or put there ([plugins.md](plugins.md)) |
 | `plugin-data\` | what plugins keep, such as the folders you picked for them |
-| `imports\` | what taking back an import from XYplorer needs |
+| `imports\`, `xyplorer.json`, `marks-settled.json` | XYplorer import undo journals and following state, and the one-time 0.16 color-tag migration marker |
 | `window.json`, `startup.json`, `updater.json` | where the window was, and other small things Glint remembers |
-| `gallery-meta.bin`, `shares.json`, `plugin-market\`, `plugin-thumbnails\`, `plugin-engine\`, `plugin-agents\` | caches, made again when they are gone: the last four have the plugin marketplace as it was seen last, the thumbnails that plugins drew, what Glint writes for the program that runs plugins, and the folders in which your own agents work for plugins |
+| `gallery-meta.bin`, `shares.json`, `themes.json`, `themes.tag`, `themes-whole\`, `plugin-market\`, `plugin-thumbnails\`, `plugin-engine\`, `plugin-agents\` | caches, made again when they are gone: the gallery dates, sleeping-NAS addresses, cached community themes, the plugin marketplace as it was seen last, the thumbnails that plugins drew, what Glint writes for the program that runs plugins, and the folders in which your own agents work for plugins |
 | `panics.log` | the crash log |
 | `glint.lock` | nothing: the Glint that saves here holds it open |
 
-**Settings → About** shows where this folder is and opens it. You can copy it while Glint runs. The setup program's and Scoop's Glint show `%APPDATA%\com.shado.shadui-ripgrep` there, with `state.json`, `updater.json`, `plugins\` and `plugin-data\`. The rest of what they keep is in `%LOCALAPPDATA%\com.shado.shadui-ripgrep`.
+**Settings → About** shows where this folder is and opens it. You can copy it while Glint runs. The setup program's and Scoop's Glint show `%APPDATA%\com.shado.shadui-ripgrep` there, with `state.json`, `updater.json`, `plugins\` and `plugin-data\`. The rest of what they keep is in `%LOCALAPPDATA%\com.shado.shadui-ripgrep`. The Microsoft Store copy uses its own `com.shado.glint.store` folders instead ([msix/README.md](../crates/glint/msix/README.md)).
 
 ## Folders on another PC
 

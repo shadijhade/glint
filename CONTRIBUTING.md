@@ -12,11 +12,12 @@ Thanks for helping make Glint faster and better! Bug reports, ideas, docs fixes 
 
 ## Set up
 
-You need Windows 10 or 11 and [Rust](https://www.rust-lang.org/tools/install) (stable, MSVC toolchain, with the Visual Studio C++ build tools). [Node.js](https://nodejs.org/) 22 or newer is needed for `scripts/fetch-tools.mjs`, which downloads the bundled `rg` and `fd` (run it once after cloning), and for the release scripts in `scripts/` (they use Node's own modules, so there is no `npm install`), and [NSIS](https://nsis.sourceforge.io/) 3 only to pack an installer.
+You need Windows 10 or 11 and [Rust](https://www.rust-lang.org/tools/install) (stable, MSVC toolchain, with the Visual Studio C++ build tools; minimum supported version is `rust-version` in `Cargo.toml`, currently 1.95). [Node.js](https://nodejs.org/) 22 or newer is needed for `scripts/fetch-tools.mjs`, which downloads the bundled `rg` and `fd` (run it once after cloning), and for the release scripts in `scripts/` (they use Node's own modules, so there is no `npm install`), and [NSIS](https://nsis.sourceforge.io/) 3 only to pack an installer.
 
 ```bash
 git clone https://github.com/shadijhade/glint.git
 cd glint
+node scripts/fetch-tools.mjs
 cargo run -p glint
 ```
 
@@ -45,7 +46,10 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 | `crates/glint-model/src/store.rs`, `crates/glint-model/src/paths.rs`, `crates/glint-model/src/entries/`, `crates/glint-model/src/collate.rs`, `crates/glint-model/src/format.rs`, `crates/glint-model/src/rank.rs`, `crates/glint-model/src/plain.rs`, `crates/glint-model/src/grid.rs` | Pure logic: settings and saved things, paths and places (`shell:RecycleBinFolder`), listings, natural sort, how sizes and times read, ranking folders by how often and recently they're opened, plain words in the search box read as filters, the grid's tile sizes |
 | `crates/glint-core/src/fsx.rs` | Folder listing (Win32 `FindFirstFileExW`), with cloud files' (OneDrive's) states |
 | `crates/glint-core/src/queue.rs`, `crates/glint-views/src/components/copy_queue/` | The copy queue: one job at a time with CopyFileEx, paused in its progress routine, names taken asked about, each copy read back past the cache and compared (BLAKE3), moves that rename or copy and then delete |
-| `crates/glint-core/src/gallery.rs` | Gallery, a place listed like a folder: the photos and videos below its folders (from the index, else walked), dated by when each was taken, kept in gallery-dates.json |
+| `crates/glint-views/src/components/mosaic/`, `crates/glint-model/src/mosaic.rs` | Tiling several folders inside one tab and pinned folder groups |
+| `crates/glint-views/src/components/theme_gallery/`, `crates/glint-views/src/components/style/`, `crates/glint-views/src/components/miniature/`, `crates/glint-core/src/themes.rs`, `crates/glint-model/src/style/` | Whole-window themes, the theme gallery, style controls, miniature window previews, and fetching community themes ([docs/themes.md](docs/themes.md)) |
+| `crates/glint-core/src/file_dialog.rs`, `crates/glint-explorer/src/platform/file_dialog.rs`, `crates/glint-views/src/components/settings/file_dialogs.rs` | Standing in for other programs' Open, Save As and Browse For Folder dialogs |
+| `crates/glint-core/src/gallery.rs` | Gallery, a place listed like a folder: the photos and videos below its folders (from the index, else walked), dated by when each was taken, kept in `gallery-meta.bin` |
 | `crates/glint-core/src/recent.rs` | Recent, a place listed like a folder: Windows' Recent Items, each shortcut's file at its own path |
 | `crates/glint-core/src/newmenu.rs` | Windows' New menu: the kinds of file the PC's apps registered (`ShellNew`), made from their templates, bytes or commands |
 | `crates/glint-core/src/archive/` | Archives opened like folders (zip, 7z, RAR, cabinets, installer packages, tar, compressed files): reading their list of entries, the folder tree, extracting on demand and into staging folders, safety limits ([docs/archives.md](docs/archives.md)) |
@@ -76,7 +80,7 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 | `crates/glint/binaries/` | `pinned.json`: the versions and SHA-256 digests of the bundled `rg` and `fd`. `node scripts/fetch-tools.mjs` downloads the programs here; they are not in git |
 | `crates/glint/installer/` | The NSIS installer: its pages, hooks, look and artwork, and the **Extra tools** page ([crates/glint/installer/README.md](crates/glint/installer/README.md)) |
 | `crates/glint/msix/` | The Microsoft Store package and the app's page in the Store ([crates/glint/msix/README.md](crates/glint/msix/README.md)) |
-| `crates/glint-core/src/tools.rs`, `crates/glint-core/src/proc.rs`, `crates/glint-views/src/components/settings/tools.rs` | Every program Glint drives: the bundled ones, and optional ones installed on demand with winget or from their GitHub release (pinned by SHA-256) ([docs/tools.md](docs/tools.md)); finding and running them, a lane per tab; Settings → Tools, and the install card a feature shows when its tool is missing |
+| `crates/glint-core/src/tools.rs`, `crates/glint-core/src/proc.rs`, `crates/glint-views/src/components/settings/tools.rs` | Every program Glint drives: the bundled ones, and optional ones installed on demand from their GitHub release (pinned by SHA-256) or winget as fallback ([docs/tools.md](docs/tools.md)); finding and running them, a lane per tab; Settings → Tools, and the install card a feature shows when its tool is missing |
 | `vendor/` | The patched GPUI crates ([docs/gpui/VENDOR.md](docs/gpui/VENDOR.md)) |
 | `tests/e2e/` | End-to-end checks that drive the real debug `Glint.exe` with clicks and keys ([tests/e2e/README.md](tests/e2e/README.md)) |
 | `.github/workflows/`, `scripts/` | CI and [releases](#releases), and what they run: the installer, the update's signatures, the Microsoft Store package and the winget and Scoop manifests. Also `npm run notes` (a release's notes, by git-cliff from `cliff.toml`) and `npm run licenses` (`THIRD_PARTY_CRATES.md`, by cargo-about) |
@@ -91,7 +95,7 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 
 ## Code style
 
--   **Formatting and lints.** `cargo fmt --all` formats everything (`rustfmt.toml` at the root sets the width, 120). Clippy is clean with `-D warnings`. Where a lint is wrong for a case, say so with `#[expect(clippy::…, reason = "…")]`, not `#[allow]`: the reason stays next to the code, and clippy says when the lint no longer fires there.
+-   **Formatting and lints.** `cargo fmt --all` formats everything (`rustfmt.toml` at the root sets the width, 120). Clippy runs with `clippy::pedantic` and `-D warnings`; `unwrap_used`, `string_slice`, `unsafe_op_in_unsafe_fn`, `undocumented_unsafe_blocks`, and `missing_safety_doc` are denied, and `std::env::args` is disallowed (`clippy.toml`: use `args_os`). Where a lint is wrong for a case, say so with `#[expect(clippy::…, reason = "…")]`, not `#[allow]`: the reason stays next to the code, and clippy says when the lint no longer fires there.
 -   **Never panic on input.** No `unwrap()`, `expect()`, indexing that can go out of bounds, or `as` cast that can truncate, on anything that comes from outside: what a person typed, file names, file contents, settings files, the index service. Return `Option` or `Result`, or clamp. `expect("…")` is for an invariant that is local and obvious, with a message saying why it holds; clippy refuses `unwrap()` everywhere but in tests.
 -   **`unsafe` is for Win32 calls.** Every `unsafe` block gets a `// SAFETY:` note that says why it is sound: what it relies on (the buffer is as long as the call is told, the handle is still open, the callback only runs during the call), not what the code does. Every `unsafe fn` gets a `# Safety` section saying what its caller owes it. Clippy refuses either without one.
 -   **Where code goes.** `glint-model` is logic: no GPUI, no window, and no I/O beyond reading what it's given and the user's locale (`collate` and `format`, through glint-win), so it builds and tests fast. `glint-core` is the engine and has no window. The window is four crates, and each names only those below it: `glint-kit` (controls, theme, text and keys), `glint-explorer` (the window's model and its calls into Windows), `glint-views` (the views) and `glint-ui` (start-up, the workspace, About and the updater). `glint-query` parses search text and has no Windows code and no I/O. `glint-num` holds the number conversions that `From` can't make and depends on no other Glint crate. `glint-win` wraps calls into Windows in safe types and, of Glint's crates, depends only on `glint-num`. The service in `glint-index` runs as LocalSystem and keeps few dependencies.
@@ -129,11 +133,16 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace -- -D warnings   # the code as it ships, without the tests' test-support features
 cargo rustc -p glint-index --lib --profile check -- --cfg fuzzing -D warnings   # the index as the fuzz targets build it
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items   # the docs, as CI builds them
+cargo deny check                           # if Cargo.toml or Cargo.lock changed
+node scripts/licenses.mjs --check          # if Cargo.toml or Cargo.lock changed
+npm run check-imports                      # after cargo build --release -p glint -p glint-index, if Win32 imports or bundled tools changed
 npm run test:signing                       # if you touched scripts/lib/minisign.mjs
 npm run test:store                         # if you touched scripts/store.mjs or scripts/lib/store-submission.mjs
 npm run test:i18n                          # if you touched scripts/i18n.mjs or scripts/lib/i18n.mjs
 npm run test:bench                         # if you touched scripts/lib/bench-report.mjs
 npm run test:plugins                       # if you touched crates/glint-core/plugin-sdk/, the module of plugins
+# With GLINT_PLUGIN_ENGINE set to deno.exe, when touching plugin runtime code (also run in CI):
+cargo test -p glint-core --lib --locked -- --ignored plugins::check plugins::make plugins::running::tests::deno
 node scripts/i18n.mjs status               # if you touched locales/: the translations Glint can't use
 powershell -STA -File tests\e2e\run.ps1    # the real app, driven by real clicks: leave the mouse and keyboard alone while it runs
 ```

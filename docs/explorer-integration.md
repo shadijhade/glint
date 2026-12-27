@@ -59,7 +59,7 @@ Glint knows Scoop installed it when its folder is `<scoop>\apps\<app>\<version>`
 -   `crates/glint-core/src/verbs.rs`: the registry entries, their tests (on a scratch key, compared before and after), telling a Scoop copy apart, and the check at start. A test also runs the Scoop manifest's uninstaller script on the scratch key, as Scoop runs it.
 -   `crates/glint-core/src/win_e.rs`: when a running Glint takes Win+E itself, following the registry entry.
 -   `scripts/package-manifests.mjs`: the Scoop manifest, whose uninstaller script (`removeExplorerVerbs`) does what `GLINT_REMOVE_EXPLORER_VERBS` in `crates/glint/installer/hooks.nsh` does for the setup's copies.
--   `crates/glint-explorer/src/explorer/requested.rs`: `open_requested` puts the folders in tabs. `crates/glint-views/src/components/settings/integration.rs`: the three switches.
+-   `crates/glint-explorer/src/explorer/requested.rs`: `open_requested` puts the folders in tabs. `crates/glint-views/src/components/settings/integration.rs`: the master switch and the three File Explorer switches (`file_dialogs.rs` beside it has the Open and Save dialogs switch).
 
 ## Trying it without touching your Glint
 

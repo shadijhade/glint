@@ -20,4 +20,4 @@ Nothing watches the Recycle Bin. Glint reads it again after it deletes, restores
 
 ## What doesn't happen there
 
-What's in the Recycle Bin is restored or deleted for good, and nothing else. It isn't opened (`Enter` shows it in Quick Look), renamed, cut, copied or dragged out where it is, since it would land named as Windows keeps it (`$RXXXXXX.ext`). Nothing is pasted or made in the Recycle Bin, and files dropped on it are deleted, as in File Explorer. Folder sizes, disk usage, Git, text search and the terminal leave it out, and it isn't added to folder history.
+What's in the Recycle Bin is restored or deleted for good, and nothing else. It isn't opened (`Enter` shows it in Quick Look), renamed, cut, copied or dragged out where it is, since it would land named as Windows keeps it (`$RXXXXXX.ext`). Nothing is pasted or made in the Recycle Bin, and files dropped on it are deleted, as in File Explorer. Folder sizes, disk usage, text search and the terminal leave it out, and it isn't added to folder history.

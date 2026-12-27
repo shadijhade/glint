@@ -2,7 +2,7 @@
 
 A **label** (one named color that says a status), **tags** (several words) and a **comment** (free text) can be put on any file or folder. Together they are called *marks*. They are kept **in the file itself** wherever the drive allows, so a file renamed in a terminal, moved by another program or copied to another PC keeps them. [features.md](features.md) says how they are set and shown; this page says where they live, what each format is, what follows a file and what doesn't, how to read and write them from a script, and how XYplorer's come along.
 
-Written for 0.17 from the code as it is. Three things have **not yet been tried**, and the page says where they matter: *not yet tried against a real XYplorer*, *not yet tried on an exFAT drive*, *not yet tried on a NAS*.
+Three things have **not yet been tried**, and the page says where they matter: *not yet tried against a real XYplorer*, *not yet tried on an exFAT drive*, *not yet tried on a NAS*.
 
 ## Where marks live
 
@@ -61,7 +61,7 @@ Glint's *Move* and *Rename* keep the lines with the names. Moving a folder takes
 
 ### The ledger
 
-`marks.jsonl` in Glint's data folder (`%LOCALAPPDATA%\com.shado.shadui-ripgrep`): the same lines with `"path"` in place of `"name"`, and `"why"`:
+`marks.jsonl` in Glint's data folder (`%LOCALAPPDATA%\com.shado.shadui-ripgrep`, `%LOCALAPPDATA%\com.shado.glint.store` for the Microsoft Store copy, or `data\marks.jsonl` for a [portable Glint](portable.md)): the same lines with `"path"` in place of `"name"`, and `"why"`:
 
 - `"away"`: an import waiting for an item that wasn't there (a drive that isn't connected, a file not found). The first time Glint lists the folder the item is in, its marks move from the ledger into the file. The ledger's file keeps the line until the item has them.
 - `"shut"`: the marks can't be written where the item is.
@@ -147,7 +147,6 @@ XYplorer keeps all marks in one file, `tag.dat` (UTF-16 text), in its data folde
 | `.glint-marks` read | 4 MB, 100,000 lines |
 | The ledger, read and written | 64 MB |
 | A `tag.dat` read | 64 MB |
-| Tags an agent may set in one call | 100 |
 | Items whose marks the preview pane's block reads | 1,000 |
 
 ## Not yet tried
