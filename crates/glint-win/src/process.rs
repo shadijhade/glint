@@ -341,6 +341,7 @@ impl Process {
 mod tests {
     use super::*;
     use std::process::{Command, Stdio};
+    use std::sync::{Mutex, PoisonError};
 
     /// A path longer than the buffer it is first read into comes back whole. It came back as none.
     #[test]
@@ -350,9 +351,14 @@ mod tests {
         assert_eq!(Some(own), image_path(std::process::id()));
     }
 
+    /// The tests that read the process's memory, one at a time: each takes and gives back a block that the other
+    /// would count as its own.
+    static MEMORY: Mutex<()> = Mutex::new(());
+
     #[test]
     fn memory_in_use_is_counted() {
         const BLOCK: usize = 64 << 20;
+        let _alone = MEMORY.lock().unwrap_or_else(PoisonError::into_inner);
         let before = memory().expect("Windows says");
         let block = std::hint::black_box(vec![1u8; BLOCK]);
         let with = memory().expect("Windows says");
@@ -365,6 +371,7 @@ mod tests {
     #[test]
     fn rested_memory_is_out_of_ram_and_all_there() {
         const BLOCK: usize = 32 << 20;
+        let _alone = MEMORY.lock().unwrap_or_else(PoisonError::into_inner);
         let block = std::hint::black_box(vec![7u8; BLOCK]);
         let before = memory().expect("Windows says");
         rest_memory();
