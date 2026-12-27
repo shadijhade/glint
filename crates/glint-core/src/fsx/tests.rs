@@ -627,7 +627,7 @@ fn lists_subfolders_for_the_tree() {
 
 #[test]
 fn lists_and_stats_a_folder() {
-    let dir = std::env::temp_dir().join(format!("shadui-fsx-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-fsx-test-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("sub")).unwrap();
     std::fs::write(dir.join("a.txt"), b"hello").unwrap();
     let mut entries = read_dir(&dir).unwrap();

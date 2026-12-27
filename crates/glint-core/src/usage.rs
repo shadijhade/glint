@@ -416,7 +416,7 @@ mod tests {
     /// hold, is kept whole: what pdu shows without contents is read, and so known for a folder.
     #[test]
     fn a_folder_named_with_an_unpaired_surrogate_is_mapped_with_what_is_in_it() {
-        let dir = std::env::temp_dir().join(format!("shadui-usage-surrogate-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("glint-usage-surrogate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (_, folder) = crate::testing::surrogate_names(&dir);
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn reads_what_pdu_leaves_out() {
-        let dir = std::env::temp_dir().join(format!("shadui-usage-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("glint-usage-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("a.txt"), b"hello").unwrap();
         let path = |name: &str| dir.join(name);
