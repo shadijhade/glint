@@ -415,6 +415,10 @@ impl Explorer {
             self.toggle_dual(cx);
         }
         let sides = self.pair();
+        // Now and not once the folders are in: by then something else can have the keyboard.
+        if let Some([_, right]) = sides {
+            self.focus_pane(right, cx);
+        }
         let panes: Vec<TabId> = sides.iter().flatten().map(|&pane| self.pane_tab_id(pane)).collect();
         cx.spawn(async move |this, cx| {
             let Some(&left) = panes.first() else {
@@ -446,9 +450,6 @@ impl Explorer {
                 this.dual_view.compare = sides.is_some();
                 this.compare.sides = sides;
                 this.dual_view.diff_only = false;
-                if let Some([_, then]) = sides.filter(|sides| sides.iter().all(|&side| this.is_on_screen(side))) {
-                    this.give_keyboard(then);
-                }
                 this.settle_comparison(cx);
             })
             .ok();

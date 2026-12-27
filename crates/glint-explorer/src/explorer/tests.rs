@@ -2238,6 +2238,9 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
     let task = h.explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx));
     cx.foreground_executor().block_test(task);
     cx.run_until_parked();
+    // The window has given the left pane the keyboard by then. It isn't drawn before the session is back, so it doesn't
+    // see by itself that the keyboard is nowhere now.
+    assert!(h.events().contains(&ExplorerEvent::PaneFocused));
     h.read(cx, |e| {
         assert!(e.is_dual());
         assert_eq!(e.active_pane(), 1);

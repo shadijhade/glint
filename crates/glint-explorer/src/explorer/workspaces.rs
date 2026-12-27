@@ -58,6 +58,7 @@ impl Explorer {
         if wanted.is_empty() {
             return false;
         }
+        let before = self.active_pane;
         // The tabs on screen that have their folder, or are getting it.
         let shows = |id: &TabId| self.tabs.get(id).is_some_and(|tab| tab.ready || tab.loading);
         let was_shown: HashSet<TabId> = self.visible_tabs().into_iter().filter(shows).collect();
@@ -139,6 +140,7 @@ impl Explorer {
         self.sync_watches();
         self.remember_current_folder(cx);
         cx.emit(ExplorerEvent::TabsChanged);
+        self.tell_of_keyboard(before, cx);
         self.changed(cx);
         true
     }

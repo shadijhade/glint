@@ -99,6 +99,7 @@ impl Explorer {
 
     /// Sets up the tabs the app starts with, and says which folders to open (the first half of `init`).
     fn begin(&mut self, launch: &[LaunchTarget], cx: &mut Context<Self>) -> Start {
+        let before = self.active_pane;
         let prefs = Prefs::read(cx);
         let home = self.home_folder();
         let session = self.memory.session().cloned();
@@ -136,6 +137,7 @@ impl Explorer {
             }
         };
         cx.emit(ExplorerEvent::TabsChanged);
+        self.tell_of_keyboard(before, cx);
         cx.notify();
         start
     }

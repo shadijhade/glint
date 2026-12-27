@@ -139,7 +139,7 @@ impl Explorer {
             })
     }
 
-    /// Gives `pane` the keyboard. Nothing is told of it here.
+    /// Gives `pane` the keyboard. Nobody hears of it here: [`Self::settle`] and [`Self::tell_of_keyboard`] tell.
     pub(super) fn give_keyboard(&mut self, pane: usize) {
         self.active_pane = pane;
         self.visited.retain(|&visited| visited != pane);
@@ -178,10 +178,16 @@ impl Explorer {
             self.remember_current_folder(cx);
         }
         cx.emit(ExplorerEvent::TabsChanged);
-        if before.pane != self.active_pane {
+        self.tell_of_keyboard(before.pane, cx);
+        self.changed(cx);
+    }
+
+    /// Tells the window if another pane than `before` has the keyboard now. It gives the keyboard to that pane's files
+    /// only when it is told: until then the keys go to a pane that isn't in use, or that is gone.
+    pub(super) fn tell_of_keyboard(&self, before: usize, cx: &mut Context<Self>) {
+        if before != self.active_pane {
             cx.emit(ExplorerEvent::PaneFocused);
         }
-        self.changed(cx);
     }
 
     /// Keeps `tab` as the one left last, if another has the keyboard now.

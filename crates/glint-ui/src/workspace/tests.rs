@@ -28,7 +28,7 @@ use glint_model::aware::Clip;
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{GALLERY, into_text};
-use glint_model::store::{AppState, FolderViewPatch, SavedSearch, ViewMode};
+use glint_model::store::{AppState, FolderViewPatch, SavedSearch, Session, SessionPane, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
 use crate::testing::{self, Board, Scratch, bounds_of, on_letter, role_of};
@@ -3586,6 +3586,48 @@ fn the_second_panes_files_have_the_keyboard_once_dual_view_opens(cx: &mut TestAp
     settle(&mut visual);
     testing::press(&mut visual, "down");
     assert_eq!(place_shown(&mut visual).2, Some(PathBuf::from("C:\\Work\\src")));
+}
+
+/// Two panes, on C:\Work and on C:\Work\src, with the second one in use.
+fn second_pane_in_use() -> Session {
+    let on = |path: &str| SessionPane {
+        paths: vec![Location::from_path(path)],
+        ..SessionPane::default()
+    };
+    Session {
+        dual: true,
+        active_pane: 1,
+        panes: vec![on("C:\\Work"), on("C:\\Work\\src")],
+        ..Session::default()
+    }
+}
+
+/// Bug: the keyboard stayed in the first pane, though the second one was the one in use.
+#[gpui_kit::test]
+fn the_second_panes_files_have_the_keyboard_once_a_workspace_or_a_comparison_puts_it_to_use(cx: &mut TestAppContext) {
+    type PutToUse = fn(&mut Explorer, &mut Context<Explorer>);
+    let _guard = testing::lock();
+    let workspace: PutToUse = |e, cx| {
+        let kept = glint_model::store::Workspace {
+            session: second_pane_in_use(),
+            ..glint_model::store::Workspace::default()
+        };
+        assert!(e.apply_workspace(&kept, cx));
+    };
+    let comparison: PutToUse = |e, cx| {
+        e.toggle_dual(cx);
+        e.focus_pane(0, cx);
+        let [now, then] = ["C:\\Work", "C:\\Work\\src"].map(Location::from_path);
+        e.compare_with_version(now, then, cx).detach();
+    };
+    for (way, put_to_use) in [("workspace", workspace), ("comparison", comparison)] {
+        let mut visual = open(cx, false);
+        visual.update(|_, cx| Workspace::explorer(cx, put_to_use));
+        settle(&mut visual);
+        testing::press(&mut visual, "down");
+        let first = PathBuf::from("C:\\Work\\src").join(DEEP);
+        assert_eq!(place_shown(&mut visual).2, Some(first), "{way}");
+    }
 }
 
 /// The bar for one file selected in each pane comes with a click on a file, which has to stay under the pointer.
