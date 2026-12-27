@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 fn object(pairs: Vec<(&str, JsonValue)>) -> JsonValue {
-    JsonValue::Object(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+    JsonValue::Object(pairs.into_iter().map(|(k, v)| (k.into(), v)).collect())
 }
 
 fn text(s: &str) -> JsonValue {

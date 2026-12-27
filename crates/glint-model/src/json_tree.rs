@@ -9,12 +9,15 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::hash::BuildHasher;
 use std::iter;
+use std::sync::Arc;
 
 use crate::format::number_text;
 use crate::text::utf16_len;
 
 /// How deep the parser follows arrays and objects before it fails with an error instead of crashing.
 pub const MAX_DEPTH: usize = 512;
+/// How many different keys of a document are shared among its objects ([`Parser::shared`]).
+const MOST_KEYS: usize = 4096;
 
 /// A number as written, where a JavaScript number would change it: a big integer, 1.50, 1e400.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,8 +50,12 @@ pub enum JsonValue {
     /// An array's items, in order.
     Array(Vec<JsonValue>),
     /// Key and value pairs, already in `Object.keys` order, each key once.
-    Object(Vec<(String, JsonValue)>),
+    Object(Pairs),
 }
+
+/// An object's pairs. The objects of a document that was read share the text of a key they have in common: a file of
+/// a million records has each key's text once, not a million times.
+pub type Pairs = Vec<(Arc<str>, JsonValue)>;
 
 /// Why a document did not parse, and the byte offset where it failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -75,28 +82,28 @@ fn array_index(key: &str) -> Option<u32> {
 
 /// Whether two of `pairs` have the same key. A few pairs are compared with each other, which is what nearly every
 /// object is; more are looked up in a set of their keys.
-fn repeats_a_key(pairs: &[(String, JsonValue)]) -> bool {
+fn repeats_a_key(pairs: &[(Arc<str>, JsonValue)]) -> bool {
     const FEW: usize = 16;
     if pairs.len() <= FEW {
         let met_before =
-            |(at, (key, _)): (usize, &(String, JsonValue))| pairs.iter().take(at).any(|(earlier, _)| earlier == key);
+            |(at, (key, _)): (usize, &(Arc<str>, JsonValue))| pairs.iter().take(at).any(|(earlier, _)| earlier == key);
         return pairs.iter().enumerate().any(met_before);
     }
     let mut met: HashSet<&str> = HashSet::with_capacity(pairs.len());
-    pairs.iter().any(|(key, _)| !met.insert(key))
+    pairs.iter().any(|(key, _)| !met.insert(&**key))
 }
 
 /// `pairs` with each key once: a repeated key keeps its first place and its last value.
-fn without_repeats(pairs: Vec<(String, JsonValue)>) -> Vec<(String, JsonValue)> {
-    let mut places: HashMap<String, usize> = HashMap::with_capacity(pairs.len());
-    let mut unique: Vec<(String, JsonValue)> = Vec::with_capacity(pairs.len());
+fn without_repeats(pairs: Pairs) -> Pairs {
+    let mut places: HashMap<Arc<str>, usize> = HashMap::with_capacity(pairs.len());
+    let mut unique: Pairs = Vec::with_capacity(pairs.len());
     for (key, value) in pairs {
         if let Some(&at) = places.get(&key) {
             if let Some(slot) = unique.get_mut(at) {
                 slot.1 = value;
             }
         } else {
-            places.insert(key.clone(), unique.len());
+            places.insert(Arc::clone(&key), unique.len());
             unique.push((key, value));
         }
     }
@@ -105,7 +112,7 @@ fn without_repeats(pairs: Vec<(String, JsonValue)>) -> Vec<(String, JsonValue)> 
 
 /// Puts an object's pairs in `Object.keys` order: a repeated key keeps its first place and its last value. An object
 /// that repeats no key and has no whole-number key is as it was written, which a big file has a million times.
-fn finish_object(pairs: Vec<(String, JsonValue)>) -> Vec<(String, JsonValue)> {
+fn finish_object(pairs: Pairs) -> Pairs {
     let unique = if repeats_a_key(&pairs) {
         without_repeats(pairs)
     } else {
@@ -129,7 +136,9 @@ struct Parser<'a> {
     /// one block of just their size: it isn't grown item by item, and keeps no room it doesn't fill.
     items: Vec<JsonValue>,
     /// The pairs of the objects being read, as `items` has the arrays' items.
-    pairs: Vec<(String, JsonValue)>,
+    pairs: Pairs,
+    /// The keys met so far, [`MOST_KEYS`] of them at most ([`Parser::shared`]).
+    keys: HashSet<Arc<str>>,
 }
 
 impl Parser<'_> {
@@ -243,7 +252,7 @@ impl Parser<'_> {
             if self.peek() != Some(b'"') {
                 return self.fail("expected a string key");
             }
-            let key = self.string()?;
+            let key = self.key()?;
             self.skip_space();
             if self.peek() != Some(b':') {
                 return self.fail("expected ':'");
@@ -262,6 +271,42 @@ impl Parser<'_> {
                 _ => return self.fail("expected ',' or '}'"),
             }
         }
+    }
+
+    /// An object's key, from its opening quote. One written without an escape, as nearly all are, is looked up as it
+    /// stands in the text, so a key met before costs no memory of its own.
+    ///
+    /// # Errors
+    ///
+    /// As [`Parser::string`].
+    fn key(&mut self) -> Result<Arc<str>, ParseError> {
+        let (whole, start) = (self.text, self.pos + 1);
+        let ends = |b: &u8| *b == b'"' || *b == b'\\' || *b < 0x20;
+        let plain = self.bytes.get(start..).and_then(|rest| {
+            let len = rest.iter().position(ends)?;
+            (rest.get(len) == Some(&b'"')).then_some(len)
+        });
+        // The run ends at the closing quote, an ASCII byte, so it is on char boundaries.
+        if let Some((len, plain)) = plain.and_then(|len| Some((len, whole.get(start..start + len)?))) {
+            self.pos = start + len + 1;
+            return Ok(self.shared(plain));
+        }
+        let escaped = self.string()?;
+        Ok(self.shared(&escaped))
+    }
+
+    /// `key` as the text every object with that key shares. Past [`MOST_KEYS`] different keys a new one is its
+    /// object's own, as each was before: a document that is one big map of names is not looked up key by key in a
+    /// set that grows as long as it is read.
+    fn shared(&mut self, key: &str) -> Arc<str> {
+        if let Some(known) = self.keys.get(key) {
+            return Arc::clone(known);
+        }
+        let key: Arc<str> = Arc::from(key);
+        if self.keys.len() < MOST_KEYS {
+            self.keys.insert(Arc::clone(&key));
+        }
+        key
     }
 
     /// Four hexadecimal digits at the current position, as a number.
@@ -426,6 +471,7 @@ pub fn parse_json(text: &str) -> Result<JsonValue, ParseError> {
         pos: 0,
         items: Vec::new(),
         pairs: Vec::new(),
+        keys: HashSet::new(),
     };
     let value = parser.value(0)?;
     parser.skip_space();
@@ -705,7 +751,7 @@ pub fn initially_open(values: &[JsonValue]) -> Vec<(String, usize)> {
         }
         let children: Vec<(RowKey<'_>, &JsonValue)> = match value {
             JsonValue::Array(items) => items.iter().enumerate().map(|(i, v)| (RowKey::Index(i), v)).collect(),
-            JsonValue::Object(pairs) => pairs.iter().map(|(k, v)| (RowKey::Name(k.as_str()), v)).collect(),
+            JsonValue::Object(pairs) => pairs.iter().map(|(k, v)| (RowKey::Name(k.as_ref()), v)).collect(),
             _ => Vec::new(),
         };
         for (key, child) in children {
@@ -750,7 +796,7 @@ pub fn preview(value: &JsonValue, room: usize) -> String {
             let array = matches!(value, JsonValue::Array(_));
             let items: Vec<(Option<&str>, &JsonValue)> = match value {
                 JsonValue::Array(items) => items.iter().take(20).map(|v| (None, v)).collect(),
-                JsonValue::Object(pairs) => pairs.iter().take(20).map(|(k, v)| (Some(k.as_str()), v)).collect(),
+                JsonValue::Object(pairs) => pairs.iter().take(20).map(|(k, v)| (Some(k.as_ref()), v)).collect(),
                 _ => Vec::new(),
             };
             let mut parts: Vec<String> = Vec::new();
@@ -798,7 +844,7 @@ mod tests {
 
     fn field<'a>(value: &'a JsonValue, name: &str) -> Option<&'a JsonValue> {
         match value {
-            JsonValue::Object(pairs) => pairs.iter().find(|(k, _)| k == name).map(|(_, v)| v),
+            JsonValue::Object(pairs) => pairs.iter().find(|(k, _)| **k == *name).map(|(_, v)| v),
             _ => None,
         }
     }
@@ -960,7 +1006,7 @@ mod tests {
         let v = parse_json(r#"{"b":1,"2":2,"a":3,"1":4,"b":5}"#).expect("valid");
         match v {
             JsonValue::Object(pairs) => {
-                let keys: Vec<&str> = pairs.iter().map(|(k, _)| k.as_str()).collect();
+                let keys: Vec<&str> = pairs.iter().map(|(k, _)| k.as_ref()).collect();
                 assert_eq!(keys, vec!["1", "2", "b", "a"]);
                 assert_eq!(pairs[2].1, JsonValue::Number(5.0));
             }
@@ -984,10 +1030,53 @@ mod tests {
     }
 
     #[test]
+    fn the_objects_of_a_document_share_the_text_of_a_key() {
+        let keys = |item: &JsonValue| match item {
+            JsonValue::Object(pairs) => pairs.iter().map(|(key, _)| Arc::clone(key)).collect::<Vec<_>>(),
+            other => panic!("not an object: {other:?}"),
+        };
+        let value = parse_json(r#"[{"name":1,"k\u0065y":2},{"name":3,"key":{"name":4}}]"#).expect("valid");
+        let JsonValue::Array(items) = &value else {
+            panic!("not an array: {value:?}");
+        };
+        let (first, second) = (keys(&items[0]), keys(&items[1]));
+        assert_eq!(first, ["name".into(), "key".into()]);
+        assert_eq!(first, second);
+        assert!(Arc::ptr_eq(&first[0], &second[0]), "one text for both");
+        assert!(
+            Arc::ptr_eq(&first[1], &second[1]),
+            "written with an escape, it is the same key"
+        );
+        let JsonValue::Object(inner) = field(&items[1], "key").expect("there") else {
+            panic!("not an object");
+        };
+        assert!(Arc::ptr_eq(&inner[0].0, &first[0]), "and for an object in another");
+    }
+
+    #[test]
+    fn a_document_of_more_keys_than_are_shared_keeps_every_one_of_them() {
+        let pairs: Vec<String> = (0..MOST_KEYS + 50).map(|n| format!(r#""k{n}":{n}"#)).collect();
+        let text = format!("[{{{}}},{{{}}}]", pairs.join(","), pairs.join(","));
+        let value = parse_json(&text).expect("valid");
+        assert_eq!(to_json(&value, Layout::OneLine), text);
+    }
+
+    #[test]
+    fn a_key_that_is_not_closed_or_holds_a_line_break_is_refused_as_a_string_is() {
+        for bad in ["{\"open", "{\"two\nlines\":1}", "{\"bad \\x escape\":1}"] {
+            assert!(parse_json(bad).is_err(), "{bad:?}");
+        }
+        assert!(
+            parse_json("{\"\":1,\"caf\u{e9}\":2}").is_ok(),
+            "an empty key, and one beyond ASCII"
+        );
+    }
+
+    #[test]
     fn a_key_repeated_among_many_keeps_its_first_place_and_its_last_value() {
         let written: Vec<String> = (0..20).map(|n| format!(r#""k{n}":{n}"#)).collect();
         let keys = |value: &JsonValue| match value {
-            JsonValue::Object(pairs) => pairs.iter().map(|(key, _)| key.clone()).collect::<Vec<_>>(),
+            JsonValue::Object(pairs) => pairs.iter().map(|(key, _)| key.to_string()).collect::<Vec<_>>(),
             other => panic!("not an object: {other:?}"),
         };
         let as_written: Vec<String> = (0..20).map(|n| format!("k{n}")).collect();

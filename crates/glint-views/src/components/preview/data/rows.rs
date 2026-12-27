@@ -181,7 +181,7 @@ pub(super) fn walk_open(
         JsonValue::Object(pairs) => pairs
             .iter()
             .take(PAGE)
-            .map(|(k, v)| (RowKey::Name(k.as_str()), v))
+            .map(|(k, v)| (RowKey::Name(k.as_ref()), v))
             .collect(),
         _ => Vec::new(),
     };

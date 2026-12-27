@@ -10,6 +10,7 @@ use glint_model::json_tree::{JsonValue, Layout, parse_json, to_json};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 /// The most of a file that is read as a table, in bytes.
@@ -179,7 +180,7 @@ fn json_lines(text: &str) -> Result<TablePreview, Error> {
         _ => None,
     });
     // The column of each key, in the order they come in.
-    let mut places: HashMap<String, usize> = HashMap::new();
+    let mut places: HashMap<Arc<str>, usize> = HashMap::new();
     let mut rows = Vec::new();
     let mut total_rows = 0;
     for pairs in objects {
@@ -206,7 +207,7 @@ fn json_lines(text: &str) -> Result<TablePreview, Error> {
     let total_columns = places.len();
     let mut names = vec![String::new(); total_columns];
     for (name, place) in places {
-        names[place] = name;
+        names[place] = name.to_string();
     }
     Ok(table_of("JSONL", names, rows, total_rows, total_columns))
 }
