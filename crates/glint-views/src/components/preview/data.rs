@@ -172,8 +172,18 @@ impl DataTree {
             jaq_missing: false,
             tools_watch: Keep::default(),
         };
+        cx.on_release(|this, cx| this.free_values(cx)).detach();
         this.query(window, cx);
         this
+    }
+
+    /// Has the values freed on a background thread. A big file has millions of them and each is freed on its own,
+    /// which held the window up when the tree was left or read again.
+    fn free_values(&mut self, cx: &App) {
+        if let Answer::Values { values, .. } = &mut self.answer {
+            let values = std::mem::take(values);
+            cx.background_spawn(async move { drop(values) }).detach();
+        }
     }
 
     /// The values the filter gave.
@@ -223,6 +233,7 @@ impl DataTree {
             .await;
             this.update_in(cx, |this, window, cx| {
                 let wrong = result.as_ref().ok().and_then(|answer| answer.line);
+                this.free_values(cx);
                 match result {
                     Ok(answer) => {
                         // The same filter over the file as it is now leaves the tree as it was looked at. One saved

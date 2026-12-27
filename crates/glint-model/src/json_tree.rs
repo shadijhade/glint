@@ -5,7 +5,7 @@
 //! `1e400`), which `serde_json` without `arbitrary_precision` would round. It never panics and rejects nesting
 //! deeper than [`MAX_DEPTH`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::hash::BuildHasher;
 use std::iter;
@@ -73,8 +73,21 @@ fn array_index(key: &str) -> Option<u32> {
     u32::try_from(n).ok().filter(|&n| n != u32::MAX)
 }
 
-/// Puts an object's pairs in `Object.keys` order: a repeated key keeps its first place and its last value.
-fn finish_object(pairs: Vec<(String, JsonValue)>) -> Vec<(String, JsonValue)> {
+/// Whether two of `pairs` have the same key. A few pairs are compared with each other, which is what nearly every
+/// object is; more are looked up in a set of their keys.
+fn repeats_a_key(pairs: &[(String, JsonValue)]) -> bool {
+    const FEW: usize = 16;
+    if pairs.len() <= FEW {
+        let met_before =
+            |(at, (key, _)): (usize, &(String, JsonValue))| pairs.iter().take(at).any(|(earlier, _)| earlier == key);
+        return pairs.iter().enumerate().any(met_before);
+    }
+    let mut met: HashSet<&str> = HashSet::with_capacity(pairs.len());
+    pairs.iter().any(|(key, _)| !met.insert(key))
+}
+
+/// `pairs` with each key once: a repeated key keeps its first place and its last value.
+fn without_repeats(pairs: Vec<(String, JsonValue)>) -> Vec<(String, JsonValue)> {
     let mut places: HashMap<String, usize> = HashMap::with_capacity(pairs.len());
     let mut unique: Vec<(String, JsonValue)> = Vec::with_capacity(pairs.len());
     for (key, value) in pairs {
@@ -87,6 +100,17 @@ fn finish_object(pairs: Vec<(String, JsonValue)>) -> Vec<(String, JsonValue)> {
             unique.push((key, value));
         }
     }
+    unique
+}
+
+/// Puts an object's pairs in `Object.keys` order: a repeated key keeps its first place and its last value. An object
+/// that repeats no key and has no whole-number key is as it was written, which a big file has a million times.
+fn finish_object(pairs: Vec<(String, JsonValue)>) -> Vec<(String, JsonValue)> {
+    let unique = if repeats_a_key(&pairs) {
+        without_repeats(pairs)
+    } else {
+        pairs
+    };
     if unique.iter().any(|(k, _)| array_index(k).is_some()) {
         // Stable: whole-number keys ascending first, the rest keep their written order.
         let (mut indexed, rest): (Vec<_>, Vec<_>) = unique.into_iter().partition(|(k, _)| array_index(k).is_some());
@@ -101,6 +125,11 @@ struct Parser<'a> {
     text: &'a str,
     bytes: &'a [u8],
     pos: usize,
+    /// The items of the arrays being read, the innermost array's last. An array takes its own off when it ends, into
+    /// one block of just their size: it isn't grown item by item, and keeps no room it doesn't fill.
+    items: Vec<JsonValue>,
+    /// The pairs of the objects being read, as `items` has the arrays' items.
+    pairs: Vec<(String, JsonValue)>,
 }
 
 impl Parser<'_> {
@@ -171,20 +200,21 @@ impl Parser<'_> {
             return self.fail("nested too deeply");
         }
         self.pos += 1; // [
-        let mut items = Vec::new();
         self.skip_space();
         if self.peek() == Some(b']') {
             self.pos += 1;
-            return Ok(JsonValue::Array(items));
+            return Ok(JsonValue::Array(Vec::new()));
         }
+        let from = self.items.len();
         loop {
-            items.push(self.value(depth + 1)?);
+            let item = self.value(depth + 1)?;
+            self.items.push(item);
             self.skip_space();
             match self.peek() {
                 Some(b',') => self.pos += 1,
                 Some(b']') => {
                     self.pos += 1;
-                    return Ok(JsonValue::Array(items));
+                    return Ok(JsonValue::Array(self.items.drain(from..).collect()));
                 }
                 _ => return self.fail("expected ',' or ']'"),
             }
@@ -202,12 +232,12 @@ impl Parser<'_> {
             return self.fail("nested too deeply");
         }
         self.pos += 1; // {
-        let mut pairs = Vec::new();
         self.skip_space();
         if self.peek() == Some(b'}') {
             self.pos += 1;
-            return Ok(JsonValue::Object(pairs));
+            return Ok(JsonValue::Object(Vec::new()));
         }
+        let from = self.pairs.len();
         loop {
             self.skip_space();
             if self.peek() != Some(b'"') {
@@ -220,12 +250,13 @@ impl Parser<'_> {
             }
             self.pos += 1;
             let value = self.value(depth + 1)?;
-            pairs.push((key, value));
+            self.pairs.push((key, value));
             self.skip_space();
             match self.peek() {
                 Some(b',') => self.pos += 1,
                 Some(b'}') => {
                     self.pos += 1;
+                    let pairs = self.pairs.drain(from..).collect();
                     return Ok(JsonValue::Object(finish_object(pairs)));
                 }
                 _ => return self.fail("expected ',' or '}'"),
@@ -393,6 +424,8 @@ pub fn parse_json(text: &str) -> Result<JsonValue, ParseError> {
         text,
         bytes: text.as_bytes(),
         pos: 0,
+        items: Vec::new(),
+        pairs: Vec::new(),
     };
     let value = parser.value(0)?;
     parser.skip_space();
@@ -933,6 +966,36 @@ mod tests {
             }
             other => panic!("not an object: {other:?}"),
         }
+    }
+
+    #[test]
+    fn arrays_and_objects_in_each_other_keep_their_own_items_and_no_room_they_do_not_fill() {
+        fn tight(value: &JsonValue) -> bool {
+            match value {
+                JsonValue::Array(items) => items.capacity() == items.len() && items.iter().all(tight),
+                JsonValue::Object(pairs) => pairs.capacity() == pairs.len() && pairs.iter().all(|(_, v)| tight(v)),
+                _ => true,
+            }
+        }
+        let text = r#"[[1,2,3,4,5],{"a":[6,{"b":7,"c":[8,9]},10],"d":{},"e":11},[[12],[13,[14]]],15]"#;
+        let value = parse_json(text).expect("valid");
+        assert_eq!(to_json(&value, Layout::OneLine), text);
+        assert!(tight(&value));
+    }
+
+    #[test]
+    fn a_key_repeated_among_many_keeps_its_first_place_and_its_last_value() {
+        let written: Vec<String> = (0..20).map(|n| format!(r#""k{n}":{n}"#)).collect();
+        let keys = |value: &JsonValue| match value {
+            JsonValue::Object(pairs) => pairs.iter().map(|(key, _)| key.clone()).collect::<Vec<_>>(),
+            other => panic!("not an object: {other:?}"),
+        };
+        let as_written: Vec<String> = (0..20).map(|n| format!("k{n}")).collect();
+        let plain = parse_json(&format!("{{{}}}", written.join(","))).expect("valid");
+        assert_eq!(keys(&plain), as_written);
+        let repeated = parse_json(&format!(r#"{{{},"k3":"again"}}"#, written.join(","))).expect("valid");
+        assert_eq!(keys(&repeated), as_written);
+        assert_eq!(field(&repeated, "k3"), Some(&JsonValue::String("again".into())));
     }
 
     #[test]
