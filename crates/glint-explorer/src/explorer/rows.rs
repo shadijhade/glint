@@ -48,12 +48,12 @@ impl PartialEq for RowSizes {
     }
 }
 
-/// The marks of the tab's entries (by the path the listing gave) and this PC's labels, which a sort or a group by
-/// a mark and the marks filters read. Equal when they are the very same maps, so a spec
+/// The marks of the tab's entries (by the path the listing gave; an item without any need not be in it) and this PC's
+/// labels, which a sort or a group by a mark and the marks filters read. Equal when they are the very same maps, so a spec
 /// compare walks nothing.
 #[derive(Clone, Debug)]
 pub struct RowFileMarks {
-    /// Each item's marks, by the path the listing gave it.
+    /// The marks of each item that has any, by the path the listing gave it.
     pub marks: Arc<HashMap<PathBuf, glint_model::marks::Marks>>,
     /// The labels this PC has defined.
     pub labels: Arc<[glint_model::marks::Label]>,

@@ -87,10 +87,13 @@ impl Kind {
             Kind::Marks => {
                 let map: HashMap<_, _> = {
                     let facts = facts.read(cx);
-                    job.entries
-                        .iter()
-                        .filter_map(|e| Some((e.path.clone(), facts.marks_of(&job.key, &e.path)?.clone())))
-                        .collect()
+                    // An item that isn't in the map has no marks, to all that read it: in a folder of 100,000 files
+                    // that is nearly every one.
+                    let marked = |e: &FileEntry| {
+                        let marks = facts.marks_of(&job.key, &e.path).filter(|marks| !marks.is_empty())?;
+                        Some((e.path.clone(), marks.clone()))
+                    };
+                    job.entries.iter().filter_map(marked).collect()
                 };
                 let marks = RowFileMarks {
                     marks: Arc::new(map),
@@ -482,6 +485,14 @@ mod tests {
         // The default labels' order: Red before Blue; the rest by name, then none.
         w.wait_for(cx, |w, cx| w.names(cx).first().map(String::as_str) == Some("a2.txt"));
         assert_eq!(w.names(cx), ["a2.txt", "a1.txt", "a3.txt", "a4.txt"]);
+        // The map that is handed for it has the items that are marked, and no other.
+        let mut handed = w.explorer.read_with(cx, |e, _| {
+            let held = e.active_tab().and_then(|tab| tab.row_marks()).expect("it is held");
+            let name = |path: &std::path::PathBuf| path.file_name().map(std::ffi::OsStr::to_owned);
+            held.marks.keys().filter_map(name).collect::<Vec<_>>()
+        });
+        handed.sort();
+        assert_eq!(handed, ["a1.txt", "a2.txt", "a3.txt"]);
         // Back to a name sort: the map is let go and nothing more is read.
         w.sort_by(cx, SortKey::Name);
         assert!(!w.held(cx) && !w.spec_has_marks(cx));

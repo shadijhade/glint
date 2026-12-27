@@ -22,7 +22,10 @@ use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
 use glint_model::marks::Marks;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// How many paths one `tags_read` call is given.
@@ -139,10 +142,29 @@ impl MediaSource for CoreMedia {
 
 /// A path's marks as read (its tags among them), and when.
 struct TagsRead {
-    marks: Marks,
+    /// None for an item that has none: most have none, and a folder that is read whole keeps one read for each item.
+    marks: Option<Box<Marks>>,
     /// The store's epoch when read. Fresh while it equals the store's; 0 never does (a mark change named this
     /// path), so the next ask reads it again while `marks` keeps showing.
     epoch: u64,
+}
+
+impl TagsRead {
+    fn new(marks: &Marks, epoch: u64) -> Self {
+        Self {
+            marks: (!marks.is_empty()).then(|| Box::new(marks.clone())),
+            epoch,
+        }
+    }
+
+    fn marks(&self) -> &Marks {
+        static NONE: Marks = Marks {
+            label: None,
+            tags: Vec::new(),
+            comment: None,
+        };
+        self.marks.as_deref().unwrap_or(&NONE)
+    }
 }
 
 /// Which version of a file it is: its modified time, which in the Gallery is when a photo was taken, and its size.
@@ -162,14 +184,14 @@ struct MediaRead {
 /// whose path isn't valid Unicode has none.
 struct Store {
     /// The marks read, by the path the listing gave (they began as tags: the name stayed).
-    tags: HashMap<String, TagsRead>,
+    tags: HashMap<Rc<str>, TagsRead>,
     /// Paths being read, with the ticket of the read that counts (a tag change cancels it by dropping it).
-    tags_inflight: HashMap<String, u64>,
+    tags_inflight: HashMap<Rc<str>, u64>,
     /// Paths whose read failed, and how many times: asked again up to [`READ_RETRIES`], then only after the folder
     /// is listed again or a mark in it changes.
     tags_failed: HashMap<String, u8>,
     /// The paths in `tags` and `tags_inflight` by their lowercase, for a tag change, which names paths in whatever
-    /// case.
+    /// case. The two have each path under the text that this holds of it.
     spellings: Spellings,
     media: HashMap<String, MediaRead>,
     /// Paths being read, and the version they were asked for.
@@ -233,14 +255,14 @@ impl Store {
 
     /// `path`'s tags are asked for, by the read with `ticket`.
     fn asking(&mut self, path: &str, ticket: u64) {
-        self.tags_inflight.insert(path.to_owned(), ticket);
-        self.spellings.add(path);
+        let path = self.spellings.add(path);
+        self.tags_inflight.insert(path, ticket);
     }
 
     /// Keeps what was read for `path`.
     fn keep_read(&mut self, path: &str, read: TagsRead) {
-        self.tags.insert(path.to_owned(), read);
-        self.spellings.add(path);
+        let path = self.spellings.add(path);
+        self.tags.insert(path, read);
     }
 
     /// `path`'s tags read brought nothing: it stays unread, and is asked again up to [`READ_RETRIES`] times.
@@ -273,22 +295,65 @@ fn gave_up_media(failed: &HashMap<String, (Version, u8)>, path: &str, version: V
         .is_some_and(|&(asked, tries)| asked == version && tries > READ_RETRIES)
 }
 
-/// Paths by their lowercase: each with the spellings it was met in (one, unless a folder holds names that differ
-/// only in case).
+/// The spellings that paths were met in (one each, unless a folder holds names that differ only in case), by a number
+/// made of the path in lowercase. A folder of 100,000 files has as many: so none of them is kept as text a second and
+/// a third time, as its lowercase and as its spelling, and what is kept by a path shares the text with this.
 #[derive(Default)]
-struct Spellings(HashMap<String, Vec<String>>);
+struct Spellings(HashMap<u64, Spelled>);
+
+/// The spellings under one number.
+enum Spelled {
+    One(Rc<str>),
+    Several(Vec<Rc<str>>),
+}
+
+impl Spelled {
+    fn all(&self) -> &[Rc<str>] {
+        match self {
+            Self::One(spelling) => std::slice::from_ref(spelling),
+            Self::Several(all) => all,
+        }
+    }
+}
 
 impl Spellings {
-    fn add(&mut self, path: &str) {
-        let known = self.0.entry(path.to_lowercase()).or_default();
-        if !known.iter().any(|spelling| spelling == path) {
-            known.push(path.to_owned());
+    /// The number that a path is kept under which is `low` in lowercase.
+    fn number(low: &str) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        low.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    /// `path` as it is kept: met now, unless it was before.
+    fn add(&mut self, path: &str) -> Rc<str> {
+        match self.0.entry(Self::number(&path.to_lowercase())) {
+            Entry::Vacant(new) => {
+                let spelling: Rc<str> = path.into();
+                new.insert(Spelled::One(spelling.clone()));
+                spelling
+            }
+            Entry::Occupied(mut known) => {
+                let known = known.get_mut();
+                if let Some(spelling) = known.all().iter().find(|spelling| spelling.as_ref() == path) {
+                    return spelling.clone();
+                }
+                let spelling: Rc<str> = path.into();
+                let mut all = known.all().to_vec();
+                all.push(spelling.clone());
+                *known = Spelled::Several(all);
+                spelling
+            }
         }
     }
 
     /// The spellings met of `path`, in any case.
-    fn of(&self, path: &str) -> &[String] {
-        self.0.get(&path.to_lowercase()).map(Vec::as_slice).unwrap_or_default()
+    fn of<'s>(&'s self, path: &str) -> impl Iterator<Item = &'s str> + use<'s> {
+        let low = path.to_lowercase();
+        let met = self.0.get(&Self::number(&low)).map_or(&[][..], Spelled::all);
+        // Two paths can have one number.
+        met.iter()
+            .map(|spelling| &**spelling)
+            .filter(move |spelling| spelling.to_lowercase() == low)
     }
 }
 
@@ -606,7 +671,7 @@ impl RowFacts {
             let Some(store) = self.stores.get_mut(&ask.folder) else {
                 continue;
             };
-            if store.tags_inflight.get(&ask.path) == Some(&ask.ticket) {
+            if store.tags_inflight.get(ask.path.as_str()) == Some(&ask.ticket) {
                 store.tags_lost(&ask.path);
             }
         }
@@ -633,6 +698,8 @@ impl RowFacts {
         {
             store.whole_inflight = None;
             store.whole = true;
+            // It held every path of the folder a moment ago.
+            store.tags_inflight.shrink_to_fit();
             true
         } else {
             false
@@ -663,7 +730,7 @@ impl RowFacts {
                 continue;
             };
             // Cancelled by a tag change, or asked for again since: another read is on its way.
-            if store.tags_inflight.get(&ask.path) != Some(&ask.ticket) {
+            if store.tags_inflight.get(ask.path.as_str()) != Some(&ask.ticket) {
                 continue;
             }
             let Some(marks) = marks else {
@@ -671,19 +738,18 @@ impl RowFacts {
                 store.tags_lost(&ask.path);
                 continue;
             };
-            store.tags_inflight.remove(&ask.path);
+            store.tags_inflight.remove(ask.path.as_str());
             store.tags_failed.remove(&ask.path);
             store.trim();
-            let shown = store.tags.get(&ask.path).map(|read| &read.marks);
+            let shown = store.tags.get(ask.path.as_str()).map(TagsRead::marks);
             // (Until its own were read, a folder drawn by itself was drawn with those another store has.)
             changed |= ask.folder == BY_THEMSELVES
                 || ask.folder == IN_PASSING
                 || shown.map_or_else(|| marks != Marks::default(), |shown| *shown != marks);
-            let epoch = store.epoch;
-            let read = marks.clone();
-            store.keep_read(&ask.path, TagsRead { marks, epoch });
+            let read = TagsRead::new(&marks, store.epoch);
+            store.keep_read(&ask.path, read);
             if ask.folder != IN_PASSING {
-                changed |= self.keep_in_passing(&ask.path, &read);
+                changed |= self.keep_in_passing(&ask.path, &marks);
             }
         }
         changed
@@ -698,9 +764,8 @@ impl RowFacts {
         let mut changed = false;
         for spelling in store.spellings.of(path) {
             if let Some(read) = store.tags.get_mut(spelling) {
-                changed |= read.marks != *marks;
-                read.marks = marks.clone();
-                read.epoch = store.epoch;
+                changed |= read.marks() != marks;
+                *read = TagsRead::new(marks, store.epoch);
             }
         }
         changed
@@ -818,7 +883,7 @@ impl RowFacts {
             .get(folder)?
             .tags
             .get(path.as_ref().to_str()?)
-            .map(|read| read.marks.tags.as_slice())
+            .map(|read| read.marks().tags.as_slice())
     }
 
     /// The marks read for `path` in `folder`, or None while they are unread (draw nothing).
@@ -827,7 +892,7 @@ impl RowFacts {
             .get(folder)?
             .tags
             .get(path.as_ref().to_str()?)
-            .map(|read| &read.marks)
+            .map(TagsRead::marks)
     }
 
     /// Whether every mark of `folder` was read in one go (`ask_all`) and is still good: false again once the
@@ -979,14 +1044,14 @@ impl RowFacts {
         let mut old = None;
         for store in self.order.iter().rev().filter_map(|folder| self.stores.get(folder)) {
             // In any case: the store keeps the spelling the listing gave.
-            let mut spellings = store.spellings.of(path).iter();
+            let mut spellings = store.spellings.of(path);
             let Some(read) = spellings.find_map(|spelling| store.tags.get(spelling)) else {
                 continue;
             };
             if read.epoch == store.epoch {
-                return Some(&read.marks);
+                return Some(read.marks());
             }
-            old = old.or(Some(&read.marks));
+            old = old.or_else(|| Some(read.marks()));
         }
         old
     }

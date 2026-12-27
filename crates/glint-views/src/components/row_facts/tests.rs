@@ -35,10 +35,13 @@ fn a_path_is_found_in_any_case_among_the_spellings_it_was_met_in() {
     // A folder can hold names that differ only in case: both are kept.
     spellings.add("C:\\x\\REPORT.txt");
     assert_eq!(
-        spellings.of("c:\\X\\report.TXT"),
+        spellings.of("c:\\X\\report.TXT").collect::<Vec<_>>(),
         ["C:\\x\\Report.txt", "C:\\x\\REPORT.txt"]
     );
-    assert!(spellings.of("C:\\x\\other.txt").is_empty(), "a path never met");
+    assert_eq!(spellings.of("C:\\x\\other.txt").count(), 0, "a path never met");
+    // Met again, a path is the text that was kept of it.
+    let (first, again) = (spellings.add("C:\\x\\a.txt"), spellings.add("C:\\x\\a.txt"));
+    assert!(Rc::ptr_eq(&first, &again));
 }
 
 #[test]
