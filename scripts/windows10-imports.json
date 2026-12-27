@@ -161,7 +161,9 @@
             "CertGetNameStringW",
             "CertOpenStore",
             "CertSetCertificateContextProperty",
-            "CertVerifyCertificateChainPolicy"
+            "CertVerifyCertificateChainPolicy",
+            "CryptProtectMemory",
+            "CryptUnprotectMemory"
         ],
         "d3d11.dll": [
             "D3D11CreateDevice"
@@ -366,6 +368,7 @@
             "GetSystemTimeAsFileTime",
             "GetSystemTimePreciseAsFileTime",
             "GetTempPathW",
+            "GetTickCount",
             "GetTickCount64",
             "GetTimeFormatEx",
             "GetTimeZoneInformation",
@@ -499,8 +502,10 @@
             "UpdateProcThreadAttribute",
             "VirtualAlloc",
             "VirtualFree",
+            "VirtualLock",
             "VirtualProtect",
             "VirtualQuery",
+            "VirtualUnlock",
             "WaitForMultipleObjects",
             "WaitForSingleObject",
             "WaitForSingleObjectEx",
@@ -691,6 +696,7 @@
             "GetKeyboardLayoutNameW",
             "GetKeyboardState",
             "GetLastActivePopup",
+            "GetLastInputInfo",
             "GetMenuItemCount",
             "GetMenuState",
             "GetMenuStringW",

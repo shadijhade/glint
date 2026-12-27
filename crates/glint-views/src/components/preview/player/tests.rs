@@ -551,6 +551,33 @@ fn a_recording_in_an_archive_is_played_and_shown_from_its_copy(cx: &mut TestAppC
     assert!(env.has("Waveform: click to play from there"));
 }
 
+/// Nothing is read from the archive while it plays, so Glint would forget the password in the middle of a long film.
+#[gpui_kit::test]
+fn what_plays_from_an_archive_has_its_password_in_use(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = open(cx, "film.mp4", Kind::Video);
+    env.say([Event::Playing(true)]);
+    assert!(env.read(|view| view.in_use.is_none()), "it isn't in one");
+
+    let mut archived = entry("inside.mp4", 1000);
+    archived.attrs |= attr::IN_ARCHIVE;
+    let mut env = open_entry(cx, archived, Kind::Video, |answers| {
+        *answers.extracted.borrow_mut() = Some(Ok("C:\\tmp\\inside.mp4".into()));
+    });
+    for (event, uses) in [
+        (Event::Loaded(fake::film(60., 640, 360)), false),
+        (Event::Playing(true), true),
+        (Event::Time(1.), true),
+        (Event::Playing(false), false),
+        (Event::Playing(true), true),
+        (Event::Ended, false),
+    ] {
+        env.say([event]);
+        assert_eq!(env.read(|view| view.in_use.is_some()), uses);
+    }
+}
+
 /// The card is given the copy that was made of the file in the archive, which FFmpeg can read.
 #[gpui_kit::test]
 fn a_video_in_an_archive_windows_cannot_play_offers_a_copy_too(cx: &mut TestAppContext) {

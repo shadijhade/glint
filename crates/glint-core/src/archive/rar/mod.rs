@@ -5,6 +5,7 @@
 mod reader;
 mod worker;
 
+use super::passwords::Kept;
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
 use super::{Bomb, Damage, Failure, Unreadable};
 use glint_model::paths::into_text;
@@ -13,6 +14,7 @@ use std::ffi::OsString;
 use std::io::{self, Read};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 pub(crate) use worker::worker;
 use worker::{Ask, Frame, Header, Link, Say, Trouble, What, Worker, stopped};
 
@@ -39,7 +41,7 @@ pub(crate) struct RarSource {
     unpacked: u64,
     /// Which entries are password-protected, and the password they're read with.
     encrypted: Vec<bool>,
-    password: Option<String>,
+    password: Option<Arc<Kept>>,
 }
 
 /// What a trouble means for something read with a password: that it's the wrong one, when the trouble says so, or for
@@ -108,12 +110,16 @@ fn first_volume(path: &Path) -> PathBuf {
 }
 
 /// What a worker is asked of the archive `first` begins.
-fn ask(first: &Path, password: Option<&str>, what: What) -> Ask {
-    Ask {
+///
+/// # Errors
+///
+/// When Windows can't encrypt the password for the worker.
+fn ask(first: &Path, password: Option<&Arc<Kept>>, what: What) -> Result<Ask, Failure> {
+    Ok(Ask {
         path: first.as_os_str().encode_wide().collect(),
-        password: password.map(str::to_string),
+        password: password.map(|kept| kept.to_hand_over()).transpose()?,
         what,
-    }
+    })
 }
 
 /// Marks the last file listed as one that can't be read, and says why.
@@ -209,9 +215,14 @@ impl Listing {
 ///
 /// When the archive can't be opened or read (not RAR, damaged, a password missing or wrong, a volume missing), or it
 /// has more than `max_entries` entries.
-pub(crate) fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(RarSource, Vec<Item>), Failure> {
+pub(crate) fn open(
+    path: &Path,
+    max_entries: usize,
+    password: Option<&Arc<Kept>>,
+) -> Result<(RarSource, Vec<Item>), Failure> {
     let first = first_volume(path);
-    let mut worker = Worker::start(&ask(&first, password, What::List))?;
+    let _in_use = password.map(Kept::in_use);
+    let mut worker = Worker::start(&ask(&first, password, What::List)?)?;
     let solid = match worker.next()? {
         Frame::Say(Say::Opened { solid }) => solid,
         Frame::Say(Say::NotOpened(why)) => return Err(not_opened(&why, password.is_some())),
@@ -260,7 +271,7 @@ pub(crate) fn open(path: &Path, max_entries: usize, password: Option<&str>) -> R
             packed: listing.packed,
             unpacked,
             encrypted: listing.encrypted,
-            password: password.map(str::to_string),
+            password: password.cloned(),
         },
         listing.items,
     ))
@@ -300,6 +311,11 @@ impl RarSource {
         skipped: &mut dyn FnMut(u64) -> bool,
     ) -> Vec<(usize, Failure)> {
         let mut failed = Vec::new();
+        let _in_use = self
+            .password
+            .as_ref()
+            .filter(|_| items.iter().any(|&item| self.encrypted(item)))
+            .map(Kept::in_use);
         // What each wanted item reads: (the header to serve, the item).
         let mut wanted: Vec<(usize, usize)> = Vec::new();
         for &item in items {
@@ -349,10 +365,10 @@ impl RarSource {
             headers,
             solid: self.solid,
         };
-        let ask = ask(&self.first, self.password.as_deref(), what);
+        let ask = ask(&self.first, self.password.as_ref(), what);
         let mut served = 0;
         // Why the entries past the last one served weren't, if any are left.
-        let why = match Worker::start(&ask) {
+        let why = match ask.and_then(|ask| Worker::start(&ask)) {
             Ok(mut worker) => loop {
                 match worker.next() {
                     Ok(Frame::Say(Say::Begin(place))) if place == served => {
@@ -444,6 +460,7 @@ impl Read for Entry<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_win::security::secret::Secret;
     use std::os::windows::ffi::OsStringExt;
 
     /// What the worker stopped an entry on reaches whoever extracts it as what it is: a missing next volume can't be
@@ -517,6 +534,37 @@ mod tests {
         let failed = source.read_each(&files, &mut each, &mut |_| true);
         assert!(failed.is_empty(), "{failed:?}");
         (items.into_iter().map(|i| (i.path, i.size, i.modified)).collect(), read)
+    }
+
+    /// The password goes to the worker encrypted, and the worker can decrypt it, whatever rights it has given up.
+    #[test]
+    fn a_worker_process_reads_with_a_password_that_was_encrypted_on_the_way() {
+        let dir = std::env::temp_dir().join(format!("glint-rar-password-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("names.rar");
+        std::fs::write(&path, include_bytes!("../fixtures/rar5-encrypted-names.rar")).unwrap();
+        let kept = |password| Arc::new(Kept::new(Secret::new(password).unwrap(), String::new()));
+        let right = kept("password");
+        let sent = ask(&path, Some(&right), What::List).unwrap().password.unwrap();
+        assert!(!sent.windows(8).any(|bytes| bytes == b"password"));
+
+        worker::tests::IN_A_PROCESS.set(true);
+        assert!(matches!(open(&path, 100, None), Err(Failure::EncryptedList(_))));
+        assert!(matches!(
+            open(&path, 100, Some(&kept("wrong"))),
+            Err(Failure::WrongPassword(_))
+        ));
+        let (source, items) = open(&path, 100, Some(&right)).unwrap();
+        let at = items.iter().position(|item| item.path == "b.txt").unwrap();
+        let mut text = String::new();
+        let failed = source.read_each(
+            &[at],
+            &mut |_, from| from.read_to_string(&mut text).is_ok(),
+            &mut |_| true,
+        );
+        assert!(failed.is_empty(), "{failed:?}");
+        assert_eq!(text, "This is from b.txt");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

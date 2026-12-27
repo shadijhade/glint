@@ -9,6 +9,7 @@ use super::*;
 use crate::testing;
 use glint_model::entries::{RawEntry, attr, with_details};
 use glint_model::location::Location;
+use glint_win::security::secret::Secret;
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -170,7 +171,7 @@ fn compress_makes_a_zip_next_to_the_item_named_after_it_selects_it_and_starts_re
     assert_eq!(request.folder, "C:\\a");
     assert_eq!(request.name, "one.zip", "named after the item, without its extension");
     assert_eq!(request.format, CompressFormat::Zip);
-    assert_eq!(request.password, None);
+    assert!(request.password.is_none());
     assert_eq!(lane, "tab1.1", "a job works in a lane of its own beside the tab's");
 
     assert!(h.disk.exists("C:\\a\\one.zip"));
@@ -214,25 +215,21 @@ fn compress_names_the_archive_after_the_first_item_in_the_format_asked_and_passe
         e.compress(
             vec!["C:\\a\\تقرير.pdf".into(), "C:\\a\\two.txt".into()],
             CompressFormat::SevenZ,
-            Some("سر".into()),
+            Some(Secret::new("سر").unwrap()),
             cx,
         )
     });
-    // A folder keeps the dots in its name; an empty password is no password; a tar takes none.
+    // A folder keeps the dots in its name.
     h.task(cx, |e, cx| {
-        e.compress(
-            vec!["C:\\a\\v1.2".into()],
-            CompressFormat::TarZst,
-            Some(String::new()),
-            cx,
-        )
+        e.compress(vec!["C:\\a\\v1.2".into()], CompressFormat::TarZst, None, cx)
     });
     let calls = h.disk.compressions();
     assert_eq!(calls[0].0.name, "تقرير.7z");
-    assert_eq!(calls[0].0.password.as_deref(), Some("سر"));
+    let password = calls[0].0.password.as_ref().unwrap();
+    assert_eq!(&*password.reveal().unwrap(), "سر");
     assert_eq!(calls[0].0.paths.len(), 2);
     assert_eq!(calls[1].0.name, "v1.2.tar.zst");
-    assert_eq!(calls[1].0.password, None);
+    assert!(calls[1].0.password.is_none());
     // Several items: undo says how many.
     assert!(h.disk.exists("C:\\a\\تقرير.7z") && h.disk.exists("C:\\a\\v1.2.tar.zst"));
 }
@@ -288,7 +285,7 @@ fn compress_inside_an_archive_or_a_closed_folder_says_why_and_asks_nothing(cx: &
     // Nothing at all does nothing.
     h.task(cx, |e, cx| e.compress(Vec::new(), CompressFormat::Zip, None, cx));
     assert_eq!(h.notices().len(), 2);
-    assert_eq!(h.disk.compressions(), []);
+    assert!(h.disk.compressions().is_empty());
     assert_eq!(h.said(), []);
 }
 
@@ -396,7 +393,7 @@ fn pack_archive_adds_to_the_archive_in_a_lane_of_its_own_and_selects_it_with_no_
         [(paths, PathBuf::from(ARCHIVE), "tab1.1".to_string())]
     );
     assert_eq!(h.disk.archive_names(ARCHIVE), ["readme.txt", "one.txt", "sub"]);
-    assert_eq!(h.disk.compressions(), []);
+    assert!(h.disk.compressions().is_empty());
     assert_eq!(h.names(cx), before, "no archive is made beside it");
     assert_eq!(h.selected(cx), [ARCHIVE]);
     assert_eq!(h.read(cx, |e| e.active_tab().and_then(|t| t.renaming.clone())), None);

@@ -1,4 +1,6 @@
+use super::icon::png;
 use super::*;
+use crate::archive::extract::{self, Extraction};
 
 fn key(path: &str) -> Key {
     Key {
@@ -524,6 +526,23 @@ fn straightens_alpha() {
     assert_eq!(straight, [200, 10, 10, 100]);
 }
 
+/// What only a password opens leaves no picture in Windows' thumbnail cache, which is on the disk.
+#[test]
+fn a_thumbnail_of_a_password_protected_file_is_not_in_windows_cache() {
+    win::init_thread(false);
+    let folder = extract::new_folder(Extraction::Protected).unwrap();
+    let picture = folder.join("a.png");
+    std::fs::write(&picture, png(300, [200, 30, 30, 255])).unwrap();
+    let made = win::outcome(&picture, 96, false);
+    let Outcome::Found { pixels, .. } = made else {
+        panic!("no thumbnail: {made:?}")
+    };
+    assert_eq!((pixels.width, pixels.height), (96, 96));
+    let looked_up = win::outcome(&picture, 96, true);
+    assert!(matches!(looked_up, Outcome::NotCached), "{looked_up:?}");
+    extract::remove_tree(&folder);
+}
+
 /// Windows' answers for real files: a wallpaper Windows ships (made once, then from its cache), and
 /// files that have no thumbnail.
 #[test]
@@ -722,7 +741,7 @@ fn a_first_lookup_that_panics_holds_up_none_after_it() {
 fn what_windows_handler_fails_to_show_glint_shows_itself() {
     use windows::Win32::Foundation::E_FAIL;
     use windows::Win32::UI::Shell::WTS_E_EXTRACTIONTIMEDOUT;
-    let dir = crate::archive::extract::testing::Scratch::new("thumbs-handler");
+    let dir = extract::testing::Scratch::new("thumbs-handler");
     let file = |name: &str, bytes: &[u8]| {
         let path = dir.join(name);
         std::fs::write(&path, bytes).unwrap();

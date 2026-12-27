@@ -324,6 +324,17 @@ impl Location {
         self.fold_key() == other.fold_key()
     }
 
+    /// Whether this is `folder` or in it, in any case and by whole names: `C:\Acme2` isn't in `C:\Acme`.
+    #[must_use]
+    pub fn is_in(&self, folder: &str) -> bool {
+        let folder = paths::path_key(folder);
+        let path = self.text().to_lowercase();
+        !folder.is_empty()
+            && path
+                .strip_prefix(&folder)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['\\', '/']))
+    }
+
     /// Whether a drop of `item` on this folder would do something with it, which is when `item` isn't in this folder
     /// already and is neither this folder nor a folder above it.
     #[must_use]

@@ -4,6 +4,7 @@ use super::{ArchiveFake, FakeDisk, StageCall, State, core_error, key};
 use crate::explorer::archive_types::{OpenHow, ProgressSink, StageProgress};
 use crate::explorer::errors::ArchiveError;
 use crate::explorer::source::CompressRequest;
+use glint_core::archive::Forgotten;
 use glint_model::archives::archive_in_path;
 use glint_model::entries::{FileEntry, InArchive, attr};
 use glint_model::location::Location;
@@ -11,6 +12,7 @@ use glint_model::paths::base_name;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 impl FakeDisk {
     /// Makes a folder inside an archive: listed like any folder, but read-only, with the archive it is in. Its
@@ -134,6 +136,26 @@ impl FakeDisk {
     #[must_use]
     pub fn stopped(&self) -> Vec<String> {
         self.state.borrow().arch.stopped.clone()
+    }
+
+    /// The next time passwords are forgotten, it is those of the archives `locked`, and `more` are left then.
+    pub fn forget_next(&self, locked: &[&str], more: bool) {
+        self.state.borrow_mut().arch.passwords.next = Forgotten {
+            locked: locked.iter().map(ToString::to_string).collect(),
+            more,
+        };
+    }
+
+    /// Each time passwords were to be forgotten: the places that somebody was looking at, and how long a password may have
+    /// been unused.
+    #[must_use]
+    pub fn forgettings(&self) -> Vec<(Vec<String>, Duration)> {
+        self.state.borrow().arch.passwords.asked.clone()
+    }
+
+    /// Nobody has touched the keyboard or the mouse for this long.
+    pub fn set_idle(&self, idle: Duration) {
+        self.state.borrow_mut().arch.passwords.idle = idle;
     }
 
     /// The staging folders removed.

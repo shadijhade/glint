@@ -36,7 +36,8 @@ const SAY: u8 = 1;
 pub(super) struct Ask {
     /// The archive's first volume, as Windows' UTF-16, which a file's name need not be valid in.
     pub path: Vec<u16>,
-    pub password: Option<String>,
+    /// The archive's password, encrypted for the person's own programs (`Secret::to_hand_over`).
+    pub password: Option<Vec<u8>>,
     pub what: What,
 }
 

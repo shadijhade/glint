@@ -11,11 +11,13 @@
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;
 use glint_model::text::{self, is_direction_control, is_line_break, is_rtl_letter};
+use glint_win::memory::{Wiping, wipe_stack};
 use gpui_kit::accesskit::{Live, Role};
 use gpui_kit::component::{h_flex, v_flex};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 mod edit_menu;
 mod follows;
@@ -70,8 +72,8 @@ pub mod prelude {
         CapacityTone, LineAt, Logical, Page, Picture, ReadOut, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon,
         bring_into_view, capacity_bar, clears_on_escape, col, drive_icon, edge_line, escape_clears, focus_ring,
         forward_icon, free_of, icon, is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep,
-        menu_max_height, release_images, release_images_everywhere, release_returned, row, row_start, rows_in_sight,
-        space, tooltip,
+        menu_max_height, password_box, release_images, release_images_everywhere, release_returned, row, row_start,
+        rows_in_sight, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -325,7 +327,7 @@ pub fn loading_sweep(id: impl Into<ElementId>, cx: &App) -> gpui_kit::AnyElement
                 .bg(theme::glint_fill(cx))
                 .with_animation(
                     id,
-                    Animation::new(std::time::Duration::from_millis(1100))
+                    Animation::new(Duration::from_millis(1100))
                         .repeat()
                         .with_easing(gpui_kit::ease_in_out),
                     move |bar, delta| {
@@ -946,6 +948,37 @@ pub fn escape_clears<V: 'static>(input: &gpui_kit::Entity<InputState>, cx: &mut 
             });
         }
     })
+}
+
+/// How long the heap goes on wiping once a [`password_box`] is gone: what the password was given to has let go of it by then,
+/// and the stack is wiped.
+const WIPES_ON: Duration = Duration::from_secs(1);
+
+/// A text box for a password, whose letters it doesn't show. While there is one, and for a moment after, the heap wipes what
+/// it takes back ([`Wiping`]): a password is copied many times on its way from the keyboard through the box and its undo.
+///
+/// The stack is wiped each time that what is in the box changes, and once it is gone. What is made next is put together on
+/// the stack and moved from there with the bytes in it that nothing has set: a piece of a password that was still there
+/// would go along, and stay for as long as that lives.
+pub fn password_box(
+    placeholder: impl Into<SharedString>,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui_kit::Entity<InputState> {
+    let wiping = Wiping::start();
+    let input = cx.new(|cx| InputState::new(window, cx).masked(true).placeholder(placeholder));
+    cx.observe(&input, |_, _| wipe_stack()).detach();
+    let gone = cx.observe_release(&input, move |_, cx| {
+        wipe_stack();
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(WIPES_ON).await;
+            wipe_stack();
+            drop(wiping);
+        })
+        .detach();
+    });
+    gone.detach();
+    input
 }
 
 /// Takes `images` out of `window`'s GPU atlas: pictures no view draws any more, such as those a cache let go of.

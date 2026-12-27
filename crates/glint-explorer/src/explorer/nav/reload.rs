@@ -196,21 +196,12 @@ impl Explorer {
 
     /// Sends those of `tabs` that show `folder` or a folder in it to This PC. No tab has a way back down to there.
     fn leave(&mut self, folder: &str, tabs: Vec<TabId>, cx: &mut Context<Self>) {
-        let top = folder.trim_end_matches('\\').to_lowercase();
-        if top.is_empty() {
-            return;
-        }
-        let is_inside = |location: &Location| {
-            // The folder comes as text, so the tab's location is compared as text.
-            let path = location.text().to_lowercase();
-            path == top || path.strip_prefix(&top).is_some_and(|rest| rest.starts_with('\\'))
-        };
         for tab in self.tabs.values_mut() {
-            tab.below.take_if(|below| is_inside(below));
+            tab.below.take_if(|below| below.is_in(folder));
         }
         cx.notify();
         for tab in tabs {
-            let Some(inside) = self.tabs.get_mut(&tab).filter(|t| is_inside(&t.location)) else {
+            let Some(inside) = self.tabs.get_mut(&tab).filter(|t| t.location.is_in(folder)) else {
                 continue;
             };
             inside.nav.gone = true;

@@ -9,6 +9,7 @@
 use super::super::read::zip_name;
 use super::worker::{Ask, Header, Link, Say, Trouble, What, data, say};
 use glint_model::paths::into_text;
+use glint_win::security::secret::{Plain, Secret};
 use rars::read_session::ReadSession;
 use rars::volume_name::{self, VolumeNaming};
 use rars::{
@@ -38,9 +39,21 @@ const MAX_NAME: usize = 32 << 10;
 ///
 /// When `out` can't be written to (whoever asked is gone).
 pub(super) fn answer<W: Write + Send + 'static>(ask: &Ask, mut out: W) -> io::Result<()> {
+    // Plain only in the process that reads with it, which ends with the answer.
+    let password = ask
+        .password
+        .as_ref()
+        .map(|sealed| Secret::received(sealed.clone()).reveal());
+    let archive = match password.transpose() {
+        Ok(password) => Asked {
+            first: PathBuf::from(OsString::from_wide(&ask.path)),
+            password,
+        },
+        Err(error) => return say(&mut out, &Say::NotOpened(Trouble::Windows(error.code().0))),
+    };
     match &ask.what {
         What::List => {
-            let last = list(ask, &mut out)?;
+            let last = list(&archive, &mut out)?;
             say(&mut out, &last)
         }
         What::Read { headers, solid } => {
@@ -50,7 +63,7 @@ pub(super) fn answer<W: Write + Send + 'static>(ask: &Ask, mut out: W) -> io::Re
                 now: Now::Between,
                 gone: false,
             }));
-            let last = read(ask, headers, *solid, &serving)?;
+            let last = read(&archive, headers, *solid, &serving)?;
             lock(&serving).say(&last)
         }
     }
@@ -61,8 +74,8 @@ pub(super) fn answer<W: Write + Send + 'static>(ask: &Ask, mut out: W) -> io::Re
 /// # Errors
 ///
 /// When `out` can't be written to.
-fn list(ask: &Ask, out: &mut dyn Write) -> io::Result<Say> {
-    let mut volumes = Volumes::of(ask);
+fn list(archive: &Asked, out: &mut dyn Write) -> io::Result<Say> {
+    let mut volumes = Volumes::of(archive);
     let mut damage = None;
     let mut counted = Counted::default();
     // The last header read: it waits for the parts of its file in later volumes, the last of which knows its size.
@@ -121,7 +134,7 @@ fn list(ask: &Ask, out: &mut dyn Write) -> io::Result<Say> {
 ///
 /// When the output can't be written to.
 fn read<W: Write + Send + 'static>(
-    ask: &Ask,
+    archive: &Asked,
     headers: &[usize],
     solid: bool,
     serving: &Arc<Mutex<Serving<W>>>,
@@ -129,7 +142,7 @@ fn read<W: Write + Send + 'static>(
     let Some(&last) = headers.last() else {
         return Ok(Say::Done(None));
     };
-    let mut volumes = Volumes::of(ask);
+    let mut volumes = Volumes::of(archive);
     let mut set: Vec<Volume> = Vec::new();
     let mut counted = Counted::default();
     // Why the set's volumes ended before the last entry wanted, if they did.
@@ -172,7 +185,12 @@ fn read<W: Write + Send + 'static>(
         let empty = set.iter().take_while(|volume| volume.entries.is_empty()).count();
         set.drain(..empty);
         let archives: Vec<Archive> = set.iter().map(|volume| volume.archive.clone()).collect();
-        let Err(error) = unpack(&archives, options(ask).with_salvage(salvage), serving, ended.as_ref()) else {
+        let Err(error) = unpack(
+            &archives,
+            archive.options().with_salvage(salvage),
+            serving,
+            ended.as_ref(),
+        ) else {
             return Ok(Say::Done(ended));
         };
         let mut serving = lock(serving);
@@ -401,12 +419,13 @@ struct Volumes<'a> {
 }
 
 impl<'a> Volumes<'a> {
-    fn of(ask: &'a Ask) -> Volumes<'a> {
-        let first = PathBuf::from(OsString::from_wide(&ask.path));
-        let options = options(ask);
+    fn of(archive: &'a Asked) -> Volumes<'a> {
+        let options = archive.options();
         Volumes {
-            place: volume_name::parse(&first).and_then(|name| name.index).unwrap_or(0),
-            first,
+            place: volume_name::parse(&archive.first)
+                .and_then(|name| name.index)
+                .unwrap_or(0),
+            first: archive.first.clone(),
             options,
             session: ReadSession::new(options),
             read: 0,
@@ -490,12 +509,21 @@ impl<'a> Volumes<'a> {
     }
 }
 
-/// How `ask`'s archive is read.
-fn options(ask: &Ask) -> ArchiveReadOptions<'_> {
-    ArchiveReadOptions::with_optional_password(ask.password.as_deref().map(str::as_bytes))
-        .with_max_header_count(MAX_HEADERS as u64)
-        .with_max_rar50_dictionary_bytes(MAX_DICTIONARY)
-        .with_max_reader_workspace_bytes(MAX_WORKSPACE)
+/// The archive that is asked about.
+struct Asked {
+    /// Its first volume.
+    first: PathBuf,
+    password: Option<Plain>,
+}
+
+impl Asked {
+    /// How it's read.
+    fn options(&self) -> ArchiveReadOptions<'_> {
+        ArchiveReadOptions::with_optional_password(self.password.as_deref().map(str::as_bytes))
+            .with_max_header_count(MAX_HEADERS as u64)
+            .with_max_rar50_dictionary_bytes(MAX_DICTIONARY)
+            .with_max_reader_workspace_bytes(MAX_WORKSPACE)
+    }
 }
 
 /// Whether an entry needs the ones before it. The files' own headers say so too, when the archive's doesn't.

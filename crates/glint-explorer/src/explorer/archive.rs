@@ -24,6 +24,7 @@ use super::undo_types::{UndoAction, UndoWhat};
 use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, parent_path, same_path, server_alone};
+use glint_win::security::secret::Secret;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -358,7 +359,7 @@ impl Explorer {
         &mut self,
         paths: Vec<String>,
         format: CompressFormat,
-        password: Option<String>,
+        password: Option<Secret>,
         cx: &mut Context<Self>,
     ) -> Task<()> {
         let tab = self.active_tab_id();
@@ -405,7 +406,7 @@ impl Explorer {
             folder: folder.clone(),
             name,
             format,
-            password: password.filter(|p| !p.is_empty()),
+            password,
         };
         cx.spawn(async move |this, cx| {
             let staged = staging(
@@ -660,6 +661,24 @@ impl Explorer {
     /// "downloaded" mark that their archive had when they were extracted. The next drag extracts them again.
     pub fn forget_ready_drag(&mut self) {
         self.archives.ready_drag = None;
+    }
+
+    /// Deletes the copies kept by [`Explorer::drag_released`], when they are of something in `archives`.
+    pub(super) fn drop_ready_drag_of(&mut self, archives: &[String], cx: &mut Context<Self>) {
+        let is_of_them = |(paths, _): &mut (String, Vec<String>)| {
+            let mut paths = paths.lines().map(Location::parse);
+            paths.any(|path| archives.iter().any(|archive| path.is_in(archive)))
+        };
+        let Some((_, copies)) = self.archives.ready_drag.take_if(is_of_them) else {
+            return;
+        };
+        let source = self.source.clone();
+        cx.spawn(async move |_, _| {
+            for copy in copies {
+                unstage(&*source, &copy).await;
+            }
+        })
+        .detach();
     }
 
     /// The drag of the extracted copies failed: says `Couldn't drag these items` with the message.

@@ -12,7 +12,10 @@ use glint_model::english;
 use glint_model::i18n::{self, Language, speaking};
 use glint_model::page_text::PageText;
 use glint_model::paths::into_text;
+use glint_win::CallError;
 use glint_win::job_objects::Job;
+use glint_win::memory::{Wiping, wipe_stack};
+use glint_win::security::secret::Secret;
 use serde::{Deserialize, Serialize};
 use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead, BufReader, Write};
@@ -45,9 +48,9 @@ struct Ask {
     /// Asks for the document as Markdown, in place of its lines.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     as_markdown: bool,
-    /// What opens that PDF. Empty for one that isn't locked.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    password: String,
+    /// What opens that PDF if it is locked, encrypted for the person's own programs (`Secret::to_hand_over`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    password: Option<Vec<u8>>,
     /// The interface's language, by its code ("de"). The worker is a process of its own, which speaks English
     /// unless it's told otherwise.
     language: String,
@@ -61,7 +64,7 @@ impl Ask {
             path_wide: Some(path.as_os_str().encode_wide().collect()),
             page: None,
             as_markdown: false,
-            password: String::new(),
+            password: None,
             language: i18n::current().code().to_string(),
         }
     }
@@ -138,7 +141,7 @@ fn answer(line: &str, open: &mut Option<(PathBuf, Pdf)>) -> Answer {
                     lines,
                     ..Answer::default()
                 }),
-                Some(page) => read_page(ask.path(), &ask.password, page, open).map(|page| Answer {
+                Some(page) => read_page(ask.path(), ask.password, page, open).map(|page| Answer {
                     page,
                     ..Answer::default()
                 }),
@@ -151,25 +154,43 @@ fn answer(line: &str, open: &mut Option<(PathBuf, Pdf)>) -> Answer {
     })
 }
 
-/// What is written on the page `page` of the PDF at `path`, which is `open` already or is from now on, with `password`.
+/// What is written on the page `page` of the PDF at `path`, which is `open` already or is from now on, with `password` as it
+/// was handed over.
 ///
 /// # Errors
 ///
-/// When the file can't be read, is too big or is no PDF that can be read.
-fn read_page(path: PathBuf, password: &str, page: usize, open: &mut Option<(PathBuf, Pdf)>) -> Result<PageText, Error> {
+/// When the file can't be read, is too big or is no PDF that can be read, or the password isn't one that was handed over.
+fn read_page(
+    path: PathBuf,
+    password: Option<Vec<u8>>,
+    page: usize,
+    open: &mut Option<(PathBuf, Pdf)>,
+) -> Result<PageText, Error> {
     let pdf = match open {
         Some((of, pdf)) if *of == path => pdf,
         _ => {
             if std::fs::metadata(&path)?.len() > MAX_FILE {
                 return Err(Error::TooBig);
             }
-            let pdf = Pdf::open(&path, password)?;
-            &mut open.insert((path, pdf)).1
+            // The PDF reader makes copies of the password.
+            let wiping = password.is_some().then(Wiping::start);
+            let password = password.map(|sealed| Secret::received(sealed).reveal()).transpose();
+            let password = password.map_err(windows_error)?;
+            let pdf = Pdf::open(&path, password.as_deref().unwrap_or_default());
+            if wiping.is_some() {
+                wipe_stack();
+            }
+            &mut open.insert((path, pdf?)).1
         }
     };
     // The words that are missing from a broken page would be taken for words it doesn't have.
     let page = pdf.page(page).filter(|page| !page.broken);
     Ok(page.map(|page| page.text).unwrap_or_default())
+}
+
+/// What Windows says of a password that it couldn't encrypt or decrypt.
+fn windows_error(error: CallError) -> io::Error {
+    windows::core::Error::from(error).into()
 }
 
 /// Why a worker process gave no lines for a document.
@@ -214,7 +235,8 @@ pub async fn read_markdown(path: PathBuf, goes_on: impl Fn() -> bool + Send + 's
 /// next ones, and ends with this.
 pub struct PdfPages {
     path: PathBuf,
-    password: String,
+    /// What opens it, if it is locked.
+    password: Option<Secret>,
     reader: Option<Reader>,
     /// How many workers ended on it.
     ended: usize,
@@ -223,10 +245,10 @@ pub struct PdfPages {
 impl PdfPages {
     /// The pages of the PDF at `path`, with the password that opens it if it is locked. Nothing is read yet.
     #[must_use]
-    pub fn new(path: PathBuf, password: Option<String>) -> Self {
+    pub fn new(path: PathBuf, password: Option<Secret>) -> Self {
         Self {
             path,
-            password: password.unwrap_or_default(),
+            password,
             reader: None,
             ended: 0,
         }
@@ -240,19 +262,21 @@ impl PdfPages {
     ///
     /// # Errors
     ///
-    /// When a worker can't be started ([`WorkerError::Start`]), can't read the document ([`WorkerError::Unread`]), or when
-    /// several ended on it or it was told to stop ([`WorkerError::Ended`]).
+    /// When a worker can't be started or given the password ([`WorkerError::Start`]), can't read the document
+    /// ([`WorkerError::Unread`]), or when several ended on it or it was told to stop ([`WorkerError::Ended`]).
     pub fn read(&mut self, page: usize, goes_on: impl Fn() -> bool) -> Result<PageText, WorkerError> {
         if self.ended == MOST_ENDED {
             return Err(WorkerError::Ended);
         }
+        let password = self.password.as_ref().map(Secret::to_hand_over).transpose();
+        let password = password.map_err(|error| WorkerError::Start(windows_error(error)))?;
         let mut reader = match self.reader.take() {
             Some(reader) => reader,
             None => Reader::start().map_err(WorkerError::Start)?,
         };
         let ask = Ask {
             page: Some(page),
-            password: self.password.clone(),
+            password,
             ..Ask::new(&self.path)
         };
         match reader.read_page(&ask, &goes_on) {
@@ -535,7 +559,10 @@ mod tests {
     #[test]
     fn a_locked_pdf_is_read_with_its_password() {
         let file = Scratch::new("locked", &locked("secret", &["one", "two"]));
-        let read = |password: Option<&str>| PdfPages::new(file.0.clone(), password.map(Into::into)).read(1, || true);
+        let read = |password: Option<&str>| {
+            let password = password.map(|password| Secret::new(password).unwrap());
+            PdfPages::new(file.0.clone(), password).read(1, || true)
+        };
         assert_eq!(read(Some("secret")).unwrap().as_str(), "two");
         for password in [None, Some("wrong")] {
             let refused = read(password);

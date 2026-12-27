@@ -1,6 +1,7 @@
 //! Counts the allocations each thread makes, in this crate's own tests: for work that must not allocate at every frame,
-//! key or row.
+//! key or row. The heap that counts them wipes what passwords were in, as Glint's own does.
 
+use glint_win::memory::WipingHeap;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -29,7 +30,7 @@ unsafe impl GlobalAlloc for Counting {
 }
 
 #[global_allocator]
-static COUNTING: Counting = Counting;
+static COUNTING: WipingHeap<Counting> = WipingHeap(Counting);
 
 /// How many allocations `work` makes on this thread, and what it gives.
 pub fn allocations_of<T>(work: impl FnOnce() -> T) -> (u64, T) {

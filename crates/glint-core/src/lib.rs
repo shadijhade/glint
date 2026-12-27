@@ -80,6 +80,11 @@ pub mod watch;
 pub mod win_e;
 pub mod xray;
 
+/// Glint's own heap, for the tests that look for a password in memory. The program has it, and not this library.
+#[cfg(test)]
+#[global_allocator]
+static HEAP: glint_win::memory::WipingHeap = glint_win::memory::WipingHeap(std::alloc::System);
+
 pub(crate) use fsx::through_temp;
 pub use fsx::{replace_contents, write_whole};
 pub use report::diagnostics;

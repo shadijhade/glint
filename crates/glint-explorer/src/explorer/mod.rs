@@ -74,6 +74,7 @@
 //! | `requested.rs` | folders a later launch hands over |
 //! | `archive_types.rs` | archives' types: [`CompressFormat`], [`Staged`], [`Doing`], [`ArchiveNotice`]… |
 //! | `archive.rs` | compress, extract here, copy out, drag out, open from an archive, mount, previous versions |
+//! | `passwords.rs` | the passwords of archives: when Glint forgets them, and what is on screen then |
 //! | `ops_types.rs` | file operations' types: [`FileOp`], [`OpNotice`], [`Ask`], [`Failing`]… |
 //! | `ops.rs` | copy, move, delete, drops, the busy toast |
 //! | `gone.rs` | what a move or a delete took, out of the lists at once, and back in with Undo |
@@ -127,6 +128,7 @@ mod ops;
 mod ops_state;
 mod ops_types;
 mod pages;
+mod passwords;
 mod plan;
 mod queue;
 mod recycle;
@@ -189,6 +191,8 @@ mod ops_tests;
 #[cfg(test)]
 mod pages_tests;
 #[cfg(test)]
+mod passwords_tests;
+#[cfg(test)]
 mod sets_tests;
 #[cfg(test)]
 mod sizes_tests;
@@ -221,6 +225,7 @@ pub use nav::{Opening, Refresh};
 pub use open::{OPENED_UNASKED, is_disk_image};
 pub use ops::{droppable, is_bin};
 pub use ops_types::*;
+pub use passwords::KEPT_FOR;
 pub use plan::{Plan, PlanDone};
 pub use rows::{HitLine, Line, RowCells, RowFileMarks, RowFileMedia, Rows};
 pub use rows::{RowSpec, build_rows};

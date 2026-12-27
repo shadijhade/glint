@@ -4,6 +4,7 @@
 use super::copies::check_ratio;
 use super::extract::Extraction;
 use super::open::spot;
+use super::passwords::Text;
 use super::read::ItemIndex;
 use super::tree::{ROOT, Tree};
 use super::{
@@ -17,6 +18,7 @@ use crate::xray::DownloadMark;
 use glint_model::archives::CompressFormat;
 use glint_model::better_names::without_number;
 use glint_model::paths::into_text;
+use glint_win::security::secret::Secret;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -129,7 +131,7 @@ pub async fn archive_compress(
     name: String,
     lane: String,
     format: CompressFormat,
-    password: Option<String>,
+    password: Option<Secret>,
     on_progress: Channel<StageProgress>,
 ) -> Result<Staged, Error> {
     if is_read_only(&folder) || paths.iter().any(|p| is_inside(p)) {
@@ -139,6 +141,7 @@ pub async fn archive_compress(
         return Err(Error::TarPassword);
     }
     in_lane(lane, move |cancel| {
+        let password = password.as_ref().map(Text::of).transpose()?;
         let zip = fsx::create_numbered(&folder, &name, fsx::NewItem::File)?;
         let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
         match compress::compress_as(

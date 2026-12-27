@@ -18053,8 +18053,10 @@ msgid "Make a copy that plays"
 msgstr "制作可播放的副本"
 
 #: crates/glint-views/src/dialogs/password.rs
-msgid "Its password stays in memory until Glint closes."
-msgstr "其密码保留在内存中，直到 Glint 关闭。"
+msgid ""
+"The password is forgotten when Glint's window closes, when the PC sleeps, "
+"and after 15 minutes without use."
+msgstr "当 Glint 窗口关闭、电脑进入睡眠状态，或密码 15 分钟未被使用时，Glint 会忘记该密码。"
 
 #: crates/glint-views/src/dialogs/password.rs
 msgid "“{name}” is password-protected"
@@ -18073,6 +18075,10 @@ msgid "The password again"
 msgstr "再次输入密码"
 
 #: crates/glint-views/src/dialogs/password.rs
+msgid "The two aren't the same."
+msgstr "两者不相同。"
+
+#: crates/glint-views/src/dialogs/password.rs
 msgid "Compress with a password"
 msgstr "带密码压缩"
 
@@ -18081,10 +18087,6 @@ msgid ""
 "AES-256. Glint doesn't keep the password: without it, nothing in the archive "
 "can be read."
 msgstr "AES-256。Glint 不保留密码：没有它，压缩包中的任何内容都无法读取。"
-
-#: crates/glint-views/src/dialogs/password.rs
-msgid "The two aren't the same."
-msgstr "两者不相同。"
 
 #: crates/glint-views/src/dialogs/password.rs
 msgid "Compress"
@@ -21080,6 +21082,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Its password stays in memory until Glint closes."
+#~ msgstr "其密码保留在内存中，直到 Glint 关闭。"
 
 #~ msgid "Hide sections and places, or put them in another order"
 #~ msgstr "隐藏分区和位置，或调整它们的顺序"

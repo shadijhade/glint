@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::components::preview::{cards, pane};
+use crate::explorer::ExplorerEvent;
 
 #[gpui_kit::test]
 fn a_folder_shows_what_is_directly_inside_it(cx: &mut TestAppContext) {
@@ -181,6 +182,23 @@ fn an_archive_says_what_it_holds_and_opens_like_a_folder(cx: &mut TestAppContext
     env.select("pack.zip");
     assert!(env.has("9.5 MB as a TAR file"));
     assert!(env.has("Opening it reads it from start to end once, to list what's in it."));
+}
+
+/// A password opened its list of files, which stayed on screen when Glint had forgotten that.
+#[gpui_kit::test]
+fn an_archive_is_read_again_once_its_password_is_forgotten(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("pack.zip");
+    assert!(env.has("3 items"));
+    *env.fake.archive.borrow_mut() = Some(Err(|| glint_core::archive::Error::from(Failure::Encrypted).into()));
+    let [this, other] = ["PACK.ZIP", "pack.zip.7z"].map(|name| env.path(name));
+    for (forgotten, is_shown) in [(other, true), (this, false)] {
+        env.explorer
+            .update(&mut env.visual, |_, cx| cx.emit(ExplorerEvent::Locked(vec![forgotten])));
+        env.settle();
+        assert_eq!(env.has("3 items"), is_shown);
+    }
 }
 
 #[gpui_kit::test]

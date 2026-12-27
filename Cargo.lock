@@ -2619,6 +2619,7 @@ dependencies = [
  "embed-resource",
  "glint-core",
  "glint-ui",
+ "glint-win",
 ]
 
 [[package]]

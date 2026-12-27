@@ -6,7 +6,7 @@ use super::locate::is_inside;
 use super::open::spot;
 use super::read::{ItemIndex, Source};
 use super::{
-    Bomb, COPIES_KEPT, Error, Failure, MAX_RATIO, NESTED_MAX, Opened, PREVIEW_BUDGET, RATIO_FLOOR, Refused,
+    Bomb, COPIES_KEPT, Copied, Error, Failure, MAX_RATIO, NESTED_MAX, Opened, PREVIEW_BUDGET, RATIO_FLOOR, Refused,
     THUMB_BUDGET, extract, guarded, state,
 };
 use crate::host::async_runtime::spawn_blocking;
@@ -113,7 +113,12 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
     check_ratio(&archive.source, item, n.size)?;
     let mark = DownloadMark::on(Path::new(&archive.outer));
     let key = |node: u32| key_of(archive, node, mark.is_some());
-    let cached = |key: &str| state().copies.get(key).filter(|p| p.exists()).cloned();
+    let cached = |key: &str| {
+        let mut state = state();
+        let copied = state.copies.get_mut(key).filter(|copied| copied.file.exists())?;
+        copied.given |= purpose == Purpose::Open;
+        Some(copied.file.clone())
+    };
     if let Some(path) = cached(&key(node)) {
         return Ok(path);
     }
@@ -139,8 +144,10 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
     let total = wanted
         .iter()
         .fold(0u64, |total, &w| total.saturating_add(archive.tree.node(w).size));
+    let is_protected = |node: u32| archive.is_protected(archive.tree.node(node).item as ItemIndex);
     let extraction = match purpose {
         Purpose::Nested => Extraction::Nested,
+        _ if wanted.iter().any(|&w| is_protected(w)) => Extraction::Protected,
         Purpose::Thumbnail | Purpose::Preview | Purpose::Open => Extraction::Open,
     };
     let folder = extract::new_folder(extraction)?;
@@ -178,23 +185,38 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
         },
         &mut |_| true,
     );
-    let mut state = state();
-    for (w, dest) in done {
-        let k = key(w);
-        state.copy_order.push(k.clone());
-        state.copies.insert(k, dest);
-    }
-    // Old copies are forgotten (not deleted: one may be open in another app); they go when the app closes.
-    let extra = state.copy_order.len().saturating_sub(COPIES_KEPT);
-    for k in state.copy_order.drain(..extra).collect::<Vec<_>>() {
-        state.copies.remove(&k);
-    }
-    drop(state);
+    keep(done.into_iter().map(|(w, file)| {
+        let copied = Copied {
+            file,
+            protected: is_protected(w),
+            given: purpose == Purpose::Open,
+            nested: purpose == Purpose::Nested,
+        };
+        (key(w), copied)
+    }));
     done_reading();
     if let Some(e) = failure.or_else(|| failed.into_iter().find(|(i, _)| *i == item).map(|(_, e)| e)) {
         return Err(e);
     }
     cached(&key(node)).ok_or(Failure::NotFound)
+}
+
+/// Keeps `copies`, each with its key, for the next time they're wanted. Old ones are forgotten (not deleted: one may be
+/// open in another app); they go when the app closes, or before that with their archive's password.
+fn keep(copies: impl Iterator<Item = (String, Copied)>) {
+    let mut state = state();
+    for (key, copied) in copies {
+        state.copy_order.push(key.clone());
+        state.copies.insert(key, copied);
+    }
+    let extra = state.copy_order.len().saturating_sub(COPIES_KEPT);
+    for key in state.copy_order.drain(..extra).collect::<Vec<_>>() {
+        if let Some(copied) = state.copies.remove(&key)
+            && copied.goes_when_locked()
+        {
+            state.astray.push((key, copied));
+        }
+    }
 }
 
 /// Types Windows makes thumbnails of that are worth keeping while reading through a solid block.

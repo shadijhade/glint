@@ -206,7 +206,7 @@ fn the_text_of_a_locked_pdf_is_read_with_its_password(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| matches!(v.state(), State::Password { .. }))
     });
     visual.update(|window, cx| {
-        let input = view.read(cx).password.clone();
+        let input = view.read(cx).password.as_ref().unwrap().input.clone();
         input.update(cx, |input, cx| input.set_value("secret", window, cx));
     });
     click(&mut visual, "pdf-password-open");

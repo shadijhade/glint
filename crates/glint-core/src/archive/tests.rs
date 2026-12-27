@@ -2,7 +2,7 @@ use super::copies::{Purpose, copy_of, key_of};
 use super::listing::prefix;
 use super::locate::named_inside;
 use super::open::spot;
-use super::unlock::unlock;
+use super::passwords::{delete, forget_in};
 use super::*;
 use crate::fsx::ms_since;
 use crate::host::ipc::Channel;
@@ -10,11 +10,13 @@ use crate::xray::DownloadMark;
 use codec::Codec;
 use glint_index::proto::NO_PARENT;
 use glint_model::cut::Cut;
+use glint_win::security::secret::Secret;
 use read::ItemIndex;
 use staging::{extract_beside, stage};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
+use std::os::windows::fs::OpenOptionsExt;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant, SystemTime};
 use tree::{ENCRYPTED, IN_ARCHIVE, UNREADABLE};
@@ -349,6 +351,7 @@ fn extracts_one_file_for_previews_once() {
         thumbnail_source(&format!("{z}\\sub\\note.txt")).unwrap().unwrap(),
         text(&first)
     );
+    assert!(!extract::is_protected(&first));
     assert!(thumbnail_source(&z).is_none());
 }
 
@@ -2021,6 +2024,170 @@ fn reads_a_rar_split_over_volumes() {
     assert!(error.contains("in the volume before this one"), "{error}");
 }
 
+/// Gives `password` for the archive that locks `path`.
+///
+/// # Errors
+///
+/// When it doesn't open it.
+fn unlock(path: &str, password: &str) -> Result<(), Failure> {
+    unlock::unlock(path, Secret::new(password).unwrap())
+}
+
+/// [`forget_passwords`] for the archives in `dir` alone, as other tests give passwords for theirs meanwhile, and the copies
+/// it finds deleted when it returns.
+fn forget(dir: &Path, shown: &[String], unused: Duration) -> Forgotten {
+    let dir = text(dir).to_lowercase();
+    let (forgotten, orphans) = forget_in(&mut state(), shown, unused, &|path| path.starts_with(&dir));
+    delete(orphans);
+    forgotten
+}
+
+/// Makes the password kept for the archive at `path` one that nothing has used for `time`.
+fn let_rest(path: &str, time: Duration) {
+    let kept = state().passwords[&path.to_lowercase()].clone();
+    kept.rest(time);
+}
+
+#[test]
+fn a_password_nothing_uses_is_forgotten_with_what_was_read() {
+    let dir = scratch("forget");
+    let minutes = |n| Duration::from_mins(n);
+    for name in ["aes.zip", "zipcrypto.zip", "encrypted.7z", "encrypted-list.7z"] {
+        let archive = fixture(name, &dir);
+        let readme = format!("{archive}\\docs\\readme.txt");
+        let locked = Forgotten {
+            locked: vec![archive.clone()],
+            more: true,
+        };
+        unlock(if name == "encrypted-list.7z" { &archive } else { &readme }, "secret").unwrap();
+        let preview = copy(&readme, Purpose::Preview).unwrap();
+        assert!(preview.exists() && extract::is_protected(&preview), "{name}");
+
+        // A read uses it, and so does somebody who looks at the archive.
+        let_rest(&archive, minutes(20));
+        assert_eq!(read_prefix(&readme, 5).unwrap().unwrap().0, b"hello", "{name}");
+        assert_eq!(forget(&dir, &[], minutes(15)).locked, [""; 0], "{name}: just read");
+        let_rest(&archive, minutes(20));
+        let shown = [format!("{}\\DOCS", archive.to_uppercase())];
+        assert_eq!(forget(&dir, &shown, minutes(15)).locked, [""; 0], "{name}: on screen");
+        let plays = PasswordsInUse::of(&readme);
+        let_rest(&archive, minutes(20));
+        assert_eq!(forget(&dir, &[], minutes(15)).locked, [""; 0], "{name}: it plays");
+        drop(plays);
+        let_rest(&archive, minutes(14));
+        assert_eq!(
+            forget(&dir, &[text(&dir)], minutes(15)).locked,
+            [""; 0],
+            "{name}: not yet"
+        );
+        assert!(
+            preview.exists() && copy(&readme, Purpose::Preview).unwrap() == preview,
+            "{name}"
+        );
+
+        // Then it goes, and with it the copy in the temp folder: the file is as locked as it was at first.
+        let_rest(&archive, minutes(15));
+        assert_eq!(forget(&dir, &[text(&dir)], minutes(15)), locked, "{name}");
+        assert!(!preview.exists() && !preview.parent().unwrap().exists(), "{name}");
+        assert!(
+            copy(&readme, Purpose::Preview).is_err() && read_prefix(&readme, 5).unwrap().is_err(),
+            "{name}"
+        );
+        assert_eq!(
+            forget(&dir, &[], minutes(15)),
+            Forgotten::default(),
+            "{name}: nothing is left"
+        );
+
+        // With no time at all, even one that is on screen.
+        unlock(if name == "encrypted-list.7z" { &archive } else { &readme }, "secret").unwrap();
+        assert_eq!(
+            forget(&dir, &shown, Duration::ZERO),
+            Forgotten { more: false, ..locked },
+            "{name}"
+        );
+        assert!(copy(&readme, Purpose::Preview).is_err(), "{name}");
+    }
+}
+
+#[test]
+fn a_file_opened_in_another_program_stays_when_its_password_is_forgotten() {
+    let dir = scratch("forget-given");
+    let archive = fixture("aes.zip", &dir);
+    let readme = format!("{archive}\\docs\\readme.txt");
+    unlock(&readme, "secret").unwrap();
+    // It was previewed first, and the copy is the same one.
+    let preview = copy(&readme, Purpose::Preview).unwrap();
+    assert_eq!(copy(&readme, Purpose::Open).unwrap(), preview);
+    let forgotten = forget(&dir, &[], Duration::ZERO);
+    assert_eq!((forgotten.locked, forgotten.more), (vec![archive], false));
+    assert!(preview.exists());
+    assert!(copy(&readme, Purpose::Open).is_err(), "it's locked for Glint");
+}
+
+#[test]
+fn a_copy_that_is_open_goes_the_next_time() {
+    let dir = scratch("forget-open");
+    let archive = fixture("aes.zip", &dir);
+    let readme = format!("{archive}\\docs\\readme.txt");
+    unlock(&readme, "secret").unwrap();
+    let preview = copy(&readme, Purpose::Preview).unwrap();
+    // As a previewer has it that lets nobody delete it.
+    let open = fs::OpenOptions::new().read(true).share_mode(1).open(&preview).unwrap();
+    assert!(forget(&dir, &[], Duration::ZERO).more);
+    assert!(preview.exists());
+    drop(open);
+    assert_eq!(
+        forget(&dir, &[], Duration::from_mins(15)),
+        Forgotten {
+            locked: Vec::new(),
+            more: true
+        }
+    );
+    assert!(!preview.exists());
+    assert_eq!(forget(&dir, &[], Duration::from_mins(15)), Forgotten::default());
+}
+
+#[test]
+fn an_archive_in_a_password_protected_one_is_forgotten_with_it() {
+    let dir = scratch("forget-nested");
+    let inner = dir.join("inner.zip");
+    write_zip(&inner, &[("note.txt", b"a note")], zip::CompressionMethod::Deflated);
+    let outer = dir.join("outer.zip");
+    compress::compress_as(
+        &[inner],
+        &outer,
+        glint_model::archives::CompressFormat::Zip,
+        Some("secret"),
+        &AtomicBool::new(false),
+        &|_, _| {},
+    )
+    .unwrap();
+    let outer = text(&outer);
+    let note = format!("{outer}\\inner.zip\\note.txt");
+    unlock(&format!("{outer}\\inner.zip"), "secret").unwrap();
+    let preview = copy(&note, Purpose::Preview).unwrap();
+    assert_eq!(fs::read(&preview).unwrap(), b"a note");
+    let nested = spot(&note).unwrap().unwrap().archive.file.clone();
+    assert!(nested.exists());
+    // Nothing in the inner archive is password-protected itself, but only the password leads to it.
+    assert!(extract::is_protected(&preview));
+
+    // A copy may still be reading from the inner archive.
+    let lane = "a test that copies out of an archive";
+    state().stages.insert(lane.into(), Arc::default());
+    assert_eq!(forget(&dir, &[], Duration::ZERO).locked, [outer]);
+    assert!(!preview.exists() && nested.exists());
+    state().stages.remove(lane);
+    // Other tests copy out of archives too.
+    let waited = Instant::now();
+    while forget(&dir, &[], Duration::ZERO).more {
+        assert!(waited.elapsed() < Duration::from_secs(60), "the inner archive stays");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!nested.exists());
+}
+
 #[test]
 fn says_when_entries_are_password_protected() {
     let dir = scratch("encrypted");
@@ -2616,6 +2783,7 @@ fn read_in(dir: &Path, name: &str, read_ms: f64) -> Arc<Opened> {
         path: name.to_string(),
         outer: name.to_string(),
         stamp: (0, 0),
+        protected: false,
         file,
         format,
         source,

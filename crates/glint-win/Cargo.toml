@@ -13,8 +13,9 @@ workspace = true
 [features]
 # For the tests of the crates above: a previewer and a menu of the shell's that they play (`preview::stage`,
 # `shell::menu_stage`), and a clipboard and a screen that aren't the user's (`clipboard::testing`,
-# `desktop::leave_the_screen`), which take a window station and a desktop, and an Open dialog of the look from before
-# Vista (`file_dialog::testing`), which takes the call a program asks for one with. The app is built without them.
+# `desktop::leave_the_screen`), which take a window station and a desktop, an Open dialog of the look from before Vista
+# (`file_dialog::testing`), which takes the call a program asks for one with, and a search of all the memory of the
+# process (`memory::testing`). The app is built without them.
 test-support = ["windows/Win32_System_StationsAndDesktops", "windows/Win32_UI_Controls_Dialogs"]
 
 [dependencies]

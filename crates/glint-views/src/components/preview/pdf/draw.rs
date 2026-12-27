@@ -2,7 +2,7 @@
 //! document.
 
 use super::select::Drag;
-use super::{PdfView, State, Zoom};
+use super::{PasswordBox, PdfView, State, Zoom};
 use crate::actions::FindInPreview;
 use crate::components::preview::cards::password_card;
 use crate::components::preview::find::{FindCommand, FindStatus, Searched};
@@ -117,7 +117,10 @@ impl Render for PdfView {
                 let told = Told::new(&trouble).or_again(cx.listener(|this, _, window, cx| this.start(window, cx)));
                 return root.child(cant_show(&self.entry, told, cx));
             }
-            State::Password { wrong } => return root.child(self.password_card(wrong, &t, cx)),
+            State::Password { wrong } => {
+                let asked = self.password.as_ref();
+                return root.children(asked.map(|password| Self::password_card(password, wrong, &t, cx)));
+            }
             State::Ready => {}
         }
         self.sync(window, cx);
@@ -286,8 +289,14 @@ impl PdfView {
 
 impl PdfView {
     /// A PDF that needs a password: the sentence and the form (the viewer asked for one itself).
-    fn password_card(&self, wrong: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let empty = self.password.read(cx).value().is_empty();
+    fn password_card(
+        password: &PasswordBox,
+        wrong: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let PasswordBox { input, busy, .. } = password;
+        let empty = input.read(cx).value().is_empty();
         let form = col()
             .id("pdf-password")
             .w_full()
@@ -301,16 +310,16 @@ impl PdfView {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .on_key_down(clears_on_escape(&self.password))
-                            .child(Input::new(&self.password).aria_label(t!("Password"))),
+                            .on_key_down(clears_on_escape(input))
+                            .child(Input::new(input).aria_label(t!("Password"))),
                     )
                     .child(
                         Button::new("pdf-password-open")
                             .primary()
                             .label(t!("Open"))
-                            .when(!self.password_busy, |b| b.icon(IconName::KeyRound))
-                            .loading(self.password_busy)
-                            .disabled(empty || self.password_busy)
+                            .when(!busy, |b| b.icon(IconName::KeyRound))
+                            .loading(*busy)
+                            .disabled(empty || *busy)
                             .on_click(cx.listener(|this, _, window, cx| this.submit_password(window, cx))),
                     ),
             )

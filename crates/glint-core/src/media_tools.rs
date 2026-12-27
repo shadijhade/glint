@@ -5,6 +5,7 @@
 //! a test frame goes through, else x264. It's found once a session.
 
 use crate::actions::{self, ToolError};
+use crate::archive::extract;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::{said, tools};
@@ -324,7 +325,7 @@ fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Resu
         return Err(Error::NothingToPlay);
     }
     let key = copy_name(path, &meta);
-    let dir = crate::host::PathResolver.temp_dir().join("playable");
+    let dir = copies_of(path);
     fs::create_dir_all(&dir)?;
     let audio_only = info.video.is_empty();
     let out = dir.join(format!("{key}.{}", if audio_only { "m4a" } else { "mp4" }));
@@ -363,6 +364,15 @@ fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Resu
     }
     finish(&partial, &out)?;
     Ok(into_text(out))
+}
+
+/// The folder that copies of `path` are made in: one for all of them, where they are kept for a while. Those of a file that
+/// only a password opens go with it, so they are beside it.
+fn copies_of(path: &Path) -> PathBuf {
+    match path.parent() {
+        Some(beside) if extract::is_protected(path) => beside.join("playable"),
+        _ => crate::host::PathResolver.temp_dir().join("playable"),
+    }
 }
 
 /// Counts the copies this process has started, so that each writes a partial of its own. Process-wide, because every
@@ -473,6 +483,7 @@ pub(crate) fn seahash(bytes: &[u8]) -> u64 {
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
+    use crate::archive::extract::Extraction;
 
     #[test]
     fn files_whose_names_differ_only_in_an_unpaired_surrogate_get_copies_of_their_own() {
@@ -495,6 +506,19 @@ mod tests {
         let text = format!("{}|4|{secs}", plain.to_str().unwrap().to_lowercase());
         assert_eq!(name(&plain), format!("{:x}", seahash(text.as_bytes())));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_copy_of_a_password_protected_file_goes_with_it() {
+        let folder = extract::new_folder(Extraction::Protected).unwrap();
+        assert!(copies_of(&folder.join("film.mkv")).starts_with(&folder));
+        let open = extract::new_folder(Extraction::Open).unwrap();
+        assert_eq!(
+            copies_of(&open.join("film.mkv")),
+            copies_of(Path::new(r"C:\a\film.mkv"))
+        );
+        extract::remove_tree(&folder);
+        extract::remove_tree(&open);
     }
 
     #[test]

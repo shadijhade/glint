@@ -105,6 +105,8 @@ pub(crate) enum Extraction {
     Copy,
     /// A file to open, preview or make a thumbnail of.
     Open,
+    /// The same, of a file that only a password opens.
+    Protected,
     /// An archive inside an archive.
     Nested,
     /// Whatever a plugin needs a folder for while it does something: this is no extraction at all.
@@ -117,6 +119,7 @@ impl Extraction {
         match self {
             Self::Copy => "copy",
             Self::Open => "open",
+            Self::Protected => "protected",
             Self::Nested => "nested",
             Self::Plugin => "plugin",
         }
@@ -151,6 +154,12 @@ pub(crate) fn new_out_folder() -> Result<PathBuf, Failure> {
 pub(crate) fn is_ours(path: &Path) -> bool {
     let root = root();
     path.starts_with(&root) && path != root && !path.components().any(|c| matches!(c, Component::ParentDir))
+}
+
+/// Whether the file at `path` was extracted by this run and only a password opens it where it came from
+/// ([`Extraction::Protected`]): nothing that is made of it may stay on the disk.
+pub(crate) fn is_protected(path: &Path) -> bool {
+    ours().is_some_and(|session| path.starts_with(session.join(Extraction::Protected.folder())))
 }
 
 /// Deletes a folder (or file) and everything in it, read-only copies included. What's in use

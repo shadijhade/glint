@@ -1,20 +1,23 @@
-//! Passwords for archives, kept in memory once one opens what it was given for.
+//! Passwords for archives, kept once one opens what it was given for.
 
 use super::copies::head_of;
 use super::open::{enter, spot};
+use super::passwords::Kept;
 use super::read::ItemIndex;
 use super::{Error, Failure, Spot, guarded, state};
 use crate::host::async_runtime::spawn_blocking;
+use glint_win::security::secret::Secret;
+use std::sync::Arc;
 
 /// Keeps `password` for the archive `path` goes into, once it opens what's there: the archive's list
 /// of files when that's encrypted, or the password-protected file `path` is. One that doesn't is
-/// forgotten again. Passwords stay in memory, until Glint closes.
+/// forgotten again. It's kept until `forget_passwords` forgets it.
 ///
 /// # Errors
 ///
 /// When `path` isn't in an archive, or `password` doesn't open what it's kept for.
-pub async fn archive_unlock(path: String, password: String) -> Result<(), Error> {
-    Ok(spawn_blocking(move || guarded(|| unlock(&path, &password))).await??)
+pub async fn archive_unlock(path: String, password: Secret) -> Result<(), Error> {
+    Ok(spawn_blocking(move || guarded(|| unlock(&path, password))).await??)
 }
 
 /// Keeps `password` for the archive that locks `path`, when it opens what's there.
@@ -22,7 +25,7 @@ pub async fn archive_unlock(path: String, password: String) -> Result<(), Error>
 /// # Errors
 ///
 /// When `path` isn't in an archive, or `password` doesn't open it.
-pub(super) fn unlock(path: &str, password: &str) -> Result<(), Failure> {
+pub(super) fn unlock(path: &str, password: Secret) -> Result<(), Failure> {
     let archive = match spot(path).ok_or(Failure::NotFound)? {
         Err(Failure::EncryptedList(archive) | Failure::WrongPassword(archive)) if !archive.is_empty() => archive,
         Err(e) => return Err(e),
@@ -32,8 +35,9 @@ pub(super) fn unlock(path: &str, password: &str) -> Result<(), Failure> {
         },
     };
     let key = archive.to_lowercase();
-    let before = state().passwords.insert(key.clone(), password.to_string());
-    forget(&key);
+    let kept = Arc::new(Kept::new(password, archive));
+    let before = state().passwords.insert(key.clone(), kept);
+    state().drop_archive(&key);
     if spot(path)
         .ok_or(Failure::NotFound)?
         .and_then(|spot| opens(&spot, &key))
@@ -43,7 +47,7 @@ pub(super) fn unlock(path: &str, password: &str) -> Result<(), Failure> {
             Some(before) => state().passwords.insert(key.clone(), before),
             None => state().passwords.remove(&key),
         };
-        forget(&key);
+        state().drop_archive(&key);
         return Err(Failure::WrongPassword(String::new()));
     }
     Ok(())
@@ -84,14 +88,4 @@ fn opens(spot: &Spot, key: &str) -> Result<(), Failure> {
     } else {
         enter(&spot.archive, spot.node).map(|_| ())
     }
-}
-
-/// Drops the archive at `key` (lowercase), and archives in it, from memory: they're read again, with
-/// the password they have now.
-fn forget(key: &str) {
-    let inside = format!("{key}\\");
-    state().opened.retain(|o| {
-        let path = o.path.to_lowercase();
-        path != key && !path.starts_with(&inside)
-    });
 }

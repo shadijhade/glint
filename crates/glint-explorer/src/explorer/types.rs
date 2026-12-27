@@ -584,6 +584,9 @@ pub enum ExplorerEvent {
     /// Views that list folders by themselves are to list them again: Glint did something to files, or F5 was pressed.
     /// Windows tells of what changed too, but later, and on a USB stick not at all.
     ListAgain,
+    /// Glint forgot the passwords of these archives. What a view made of one of them, or of something in it, was made with
+    /// its password, and is to be made again.
+    Locked(Vec<String>),
     /// A tab's rows (sorted, filtered, grouped) were rebuilt: a new listing, a new sort, a setting.
     RowsChanged(TabId),
     /// A tab's selection, focus or anchor changed.

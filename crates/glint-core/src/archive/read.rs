@@ -6,6 +6,7 @@ mod sevenz;
 use super::cab::{self, Cabinet};
 use super::codec::{Codec, Crc32Checked, Fused, Zstd};
 use super::msi::{self, MsiSource};
+use super::passwords::Kept;
 use super::rar::{self, RarSource};
 use super::stream::{self, Kind, Scan, StreamSource};
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
@@ -13,6 +14,7 @@ use super::{Bomb, Damage, Failure, Unreadable};
 use glint_model::calendar::days_from_civil;
 use glint_model::num::usize_from_u64;
 use glint_model::paths::into_text;
+pub(super) use sevenz::KeyInUse;
 use sevenz::open_7z;
 use sevenz_rust2::Archive as SevenZ;
 use std::collections::BTreeMap;
@@ -223,7 +225,7 @@ pub(super) struct ZipSource {
     /// compressed data) that real archives never use.
     pub overlapping: bool,
     /// What password-protected entries are decrypted with.
-    password: Option<String>,
+    password: Option<Arc<Kept>>,
 }
 
 pub(super) struct SevenZSource {
@@ -233,7 +235,7 @@ pub(super) struct SevenZSource {
     /// Each block's unpacked and packed sizes, and what keeps it from being read (a method).
     blocks: Vec<BlockInfo>,
     /// What encrypted blocks are decrypted with.
-    password: Option<String>,
+    password: Option<Arc<Kept>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -264,7 +266,7 @@ impl Source {
         path: &Path,
         format: Format,
         scan: &Scan,
-        password: Option<&str>,
+        password: Option<&Arc<Kept>>,
     ) -> Result<(Source, Vec<Item>, Format), Failure> {
         let format = match File::open(path).and_then(|f| {
             let mut head = Vec::with_capacity(4096);
@@ -581,7 +583,7 @@ fn zip_method_name(method: u16) -> String {
 /// # Errors
 ///
 /// When it isn't a readable zip, has more than `MAX_ENTRIES` entries, or can't be read.
-fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), Failure> {
+fn open_zip(path: &Path, password: Option<&Arc<Kept>>) -> Result<(Source, Vec<Item>), Failure> {
     let tail = ZipTail::open(path)?;
     let archive = ZipArchive::new(tail).map_err(zip_failure)?;
     let meta = archive.metadata();
@@ -640,7 +642,7 @@ fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), 
         Source::Zip(ZipSource {
             meta,
             overlapping,
-            password: password.map(str::to_string),
+            password: password.cloned(),
         }),
         items,
     ))
@@ -781,12 +783,16 @@ impl ZipSource {
         each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
     ) -> Vec<(ItemIndex, Failure)> {
         let mut failed = Vec::new();
+        let encrypted = |item: ItemIndex| self.meta.entry(item).is_ok_and(|e| e.encrypted());
+        let all_failed = |failure: Failure| items.iter().map(|&i| (i, failure.clone())).collect();
+        let password = self.password.as_ref().filter(|_| items.iter().any(|&i| encrypted(i)));
+        let password = match password.map(Kept::read).transpose() {
+            Ok(password) => password,
+            Err(failure) => return all_failed(failure),
+        };
         let reader = match File::open(file) {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
-            Err(e) => {
-                let failure = Failure::from(e);
-                return items.iter().map(|&i| (i, failure.clone())).collect();
-            }
+            Err(e) => return all_failed(Failure::from(e)),
         };
         #[expect(unsafe_code, reason = "zip's constructor that reuses metadata read before")]
         // SAFETY: `self.meta` was parsed from the archive file at `file`, and is used again only while that file is
@@ -809,17 +815,13 @@ impl ZipSource {
                 continue;
             }
             let zstd = self.meta.entry(item).is_ok_and(|e| is_zstd(e.compression()));
-            let password = self
-                .password
-                .as_deref()
-                .filter(|_| self.meta.entry(item).is_ok_and(|e| e.encrypted()));
             let read = if zstd {
                 // The stored bytes, decoded here, then checked against the entry's CRC32.
                 zip.by_index_raw(item).map(|raw| {
                     let crc = raw.crc32();
                     stopped = !each(item, &mut Crc32Checked::new(Zstd::new(BufReader::new(raw)), crc));
                 })
-            } else if let Some(password) = password {
+            } else if let Some(password) = password.as_deref().filter(|_| encrypted(item)) {
                 zip.by_index_decrypt(item, password.as_bytes())
                     .map(|mut entry| stopped = !each(item, &mut entry))
             } else {

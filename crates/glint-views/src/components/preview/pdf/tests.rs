@@ -149,8 +149,8 @@ struct FakeText {
 }
 
 impl PdfText for FakeText {
-    fn pages(&self, _: PathBuf, password: Option<String>) -> Box<dyn PageReader> {
-        lock(&self.passwords).push(password);
+    fn pages(&self, _: PathBuf, password: Option<Secret>) -> Box<dyn PageReader> {
+        lock(&self.passwords).push(password.map(|password| password.reveal().unwrap().to_string()));
         Box::new(self.clone())
     }
 
@@ -714,7 +714,7 @@ fn a_password_protected_pdf_says_so_asks_for_the_password_and_opens_with_the_rig
     assert!(!has(&mut visual, "That password didn't open it."));
     let type_password = |visual: &mut VisualTestContext, text: &'static str| {
         visual.update(|window, cx| {
-            let input = view.read(cx).password.clone();
+            let input = view.read(cx).password.as_ref().unwrap().input.clone();
             input.update(cx, |input, cx| input.set_value(text, window, cx));
         });
         frames(visual);
@@ -739,11 +739,8 @@ fn a_password_protected_pdf_says_so_asks_for_the_password_and_opens_with_the_rig
         fake.tried(),
         [None, Some("nope".to_string()), Some("secret".to_string())]
     );
-    // The password isn't left in the box.
-    assert_eq!(
-        view.read_with(&visual, |v, cx| v.password.read(cx).value().to_string()),
-        ""
-    );
+    // The box is gone, and what was typed in it.
+    assert!(view.read_with(&visual, |v, _| v.password.is_none()));
 }
 
 const TOO_BIG: &str = "Can't show this file · Too big to preview here: open it to read it.";

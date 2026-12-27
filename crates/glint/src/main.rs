@@ -13,8 +13,15 @@
 // No console window in release builds on Windows (the debug build keeps one for its logs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// Glint.exe takes its memory from Windows' own heap. mimalloc listed a folder of 100,000 files 9 ms faster (48 against
-// 57 ms in `Glint.exe bench`), and held on to what was freed: 170 MB more after a look at the gallery of themes.
+use glint_win::memory::WipingHeap;
+use std::alloc::System;
+
+/// Windows' own heap, where what is freed while a password is typed or used goes back wiped. mimalloc listed a folder
+/// of 100,000 files 9 ms faster (48 against 57 ms in `Glint.exe bench`), and held on to what was freed: 170 MB more
+/// after a look at the gallery of themes.
+#[global_allocator]
+static HEAP: WipingHeap = WipingHeap(System);
+
 fn main() {
     glint_core::startup::mark("main");
     // A worker answers and exits before anything of the app starts: no window, no GPUI.

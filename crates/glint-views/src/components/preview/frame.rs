@@ -41,6 +41,7 @@ use crate::{actions, state, t, theme};
 use find::FindBar;
 use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::format::format_count;
+use glint_model::location::Location;
 use glint_model::num::nearest_f32;
 use glint_model::paths::into_text;
 use glint_model::style::SheetShape;
@@ -292,17 +293,14 @@ impl EntryView {
                 // The item can have other views, whichever of them is shown.
                 cx.notify();
             }),
-            // The pair Compare opens follows the selection (and the other pane's).
-            cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
-                if matches!(
-                    event,
-                    ExplorerEvent::SelectionChanged(_)
-                        | ExplorerEvent::TabChanged(_)
-                        | ExplorerEvent::TabsChanged
-                        | ExplorerEvent::PaneFocused
-                ) {
-                    this.read_pair(cx);
-                }
+            cx.subscribe_in(&explorer, window, |this, _, event, window, cx| match event {
+                // The pair Compare opens follows the selection (and the other pane's).
+                ExplorerEvent::SelectionChanged(_)
+                | ExplorerEvent::TabChanged(_)
+                | ExplorerEvent::TabsChanged
+                | ExplorerEvent::PaneFocused => this.read_pair(cx),
+                ExplorerEvent::Locked(archives) => this.lock(archives, window, cx),
+                _ => {}
             }),
         ];
         // Once the marks are known, the whole may be there.
@@ -528,9 +526,22 @@ impl EntryView {
     fn rebuild(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let key = self.deciding.key(&self.entry, cx);
         if self.built.key != key {
-            self.built = Built::new(key, &self.entry, self.place, window, cx);
-            self.begin_find(window, cx);
-            cx.notify();
+            self.build(key, window, cx);
+        }
+    }
+
+    /// Shows the item with the previewer that `key` calls for, which reads it anew.
+    fn build(&mut self, key: Key, window: &mut Window, cx: &mut Context<Self>) {
+        self.built = Built::new(key, &self.entry, self.place, window, cx);
+        self.begin_find(window, cx);
+        cx.notify();
+    }
+
+    /// The passwords of `archives` are forgotten: what is shown of one of them was read with it, and asks for it now.
+    fn lock(&mut self, archives: &[String], window: &mut Window, cx: &mut Context<Self>) {
+        let item = Location::from_path(&self.entry.path);
+        if archives.iter().any(|archive| item.is_in(archive)) {
+            self.build(self.built.key, window, cx);
         }
     }
 }

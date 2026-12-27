@@ -3437,7 +3437,12 @@ impl<M: InputModeKind> Element for TextElement<M> {
             };
 
             let longest_row = state.display_map.longest_row();
-            let longest_line = state.text.slice_line(longest_row);
+            // Glint: a masked value is as wide as what is drawn of it. Its own letters would stay among the shaped lines.
+            let longest_line = if state.masked && !is_empty {
+                display_text.slice_line(0)
+            } else {
+                state.text.slice_line(longest_row)
+            };
             let key = LongestLineKey {
                 document_revision: state.document_revision,
                 row: longest_row,

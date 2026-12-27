@@ -7,6 +7,7 @@ use super::Skipped;
 use super::pack::{
     Counted, HIDDEN_ENTRY, Item, Tally, check_read, items_of, left_out, marks_entries, marks_lines, zip_time,
 };
+use super::read::KeyInUse;
 use crate::said;
 use glint_model::archives::CompressFormat;
 use glint_model::english;
@@ -230,6 +231,10 @@ pub(super) fn zip_marks<W: Write + Seek>(
     Ok(())
 }
 
+/// How often a 7z's password is hashed to make its key, as a power of two: half a million times, as 7-Zip does it. That
+/// is what a guess at the password costs, and sevenz-rust2 on its own hashes it 256 times.
+const KEY_CYCLES: u8 = 19;
+
 /// A 7z (LZMA2), its contents and its list of files encrypted with AES-256 when there's a password.
 ///
 /// # Errors
@@ -245,12 +250,12 @@ fn seven_z(
 ) -> Result<Vec<Skipped>, Error> {
     use sevenz_rust2::EncoderMethod;
     use sevenz_rust2::encoder_options::AesEncoderOptions;
+    let _key = password.map(|_| KeyInUse::new());
     let mut archive = ArchiveWriter::new(BufWriter::new(File::create(dest)?))?;
     if let Some(password) = password {
-        archive.set_content_methods(vec![
-            AesEncoderOptions::new(password.into()).into(),
-            EncoderMethod::LZMA2.into(),
-        ]);
+        let mut encryption = AesEncoderOptions::new(password.into());
+        encryption.num_cycles_power = KEY_CYCLES;
+        archive.set_content_methods(vec![encryption.into(), EncoderMethod::LZMA2.into()]);
         archive.set_encrypt_header(true);
     }
     let written = seven_z_items(&mut archive, items, tally, &mut skipped)?;
@@ -1003,6 +1008,13 @@ mod tests {
             assert_eq!((bytes, skipped.len()), (100_005, 0), "{name}");
             assert!(fs::metadata(&dest).unwrap().len() > 0, "{name}");
         }
+        // Its key costs what 7-Zip's cost, so guessing at the password isn't any cheaper.
+        let locked = fs::read(dir.join("locked.7z")).unwrap();
+        let properties: Vec<&[u8]> = locked
+            .windows(6)
+            .filter(|bytes| bytes.starts_with(&[0x06, 0xF1, 0x07, 0x01, 34]))
+            .collect();
+        assert!(!properties.is_empty() && properties.iter().all(|bytes| bytes[5] & 0x3F == 19));
         // The 7z reads back with its password, and not without it.
         let plain = sevenz_rust2::ArchiveReader::open(dir.join("plain.7z"), sevenz_rust2::Password::empty()).unwrap();
         assert!(plain.archive().files.iter().any(|f| f.name().ends_with("b.bin")));

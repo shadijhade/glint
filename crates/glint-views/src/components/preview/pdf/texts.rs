@@ -8,6 +8,7 @@ use async_channel::{Receiver, Sender};
 use glint_core::doctext::{PdfPages, WorkerError};
 use glint_core::ocr;
 use glint_model::page_text::PageText;
+use glint_win::security::secret::Secret;
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::path::PathBuf;
@@ -20,7 +21,7 @@ const MOST: usize = 256 << 20;
 pub trait PdfText: Send + Sync + 'static {
     /// The way to the text of the PDF at `path`, opened with `password` when it needs one. Nothing is read before the
     /// first page is asked for. It is made, and used, on a thread of its own.
-    fn pages(&self, path: PathBuf, password: Option<String>) -> Box<dyn PageReader>;
+    fn pages(&self, path: PathBuf, password: Option<Secret>) -> Box<dyn PageReader>;
 
     /// The words Windows recognizes in the picture of a page. It blocks: ask in the background.
     ///
@@ -45,7 +46,7 @@ pub trait PageReader {
 pub struct CoreText;
 
 impl PdfText for CoreText {
-    fn pages(&self, path: PathBuf, password: Option<String>) -> Box<dyn PageReader> {
+    fn pages(&self, path: PathBuf, password: Option<Secret>) -> Box<dyn PageReader> {
         Box::new(PdfPages::new(path, password))
     }
 
@@ -145,7 +146,7 @@ pub(super) struct Texts {
 
 impl Texts {
     /// The text of the PDF at `path`, which `password` opens when it needs one. `pictures` draws its pages.
-    pub(super) fn of(source: Arc<dyn PdfText>, path: PathBuf, password: Option<String>, pictures: Pictures) -> Self {
+    pub(super) fn of(source: Arc<dyn PdfText>, path: PathBuf, password: Option<Secret>, pictures: Pictures) -> Self {
         let kept = Arc::new(Mutex::new(Kept::new(MOST)));
         let (asks, asked) = async_channel::unbounded();
         let started = glint_core::spawn_named("glint-pdf-text", {

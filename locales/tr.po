@@ -18733,8 +18733,12 @@ msgid "Make a copy that plays"
 msgstr "Oynatılabilen bir kopya oluştur"
 
 #: crates/glint-views/src/dialogs/password.rs
-msgid "Its password stays in memory until Glint closes."
-msgstr "Parolası, Glint kapanana kadar bellekte kalır."
+msgid ""
+"The password is forgotten when Glint's window closes, when the PC sleeps, "
+"and after 15 minutes without use."
+msgstr ""
+"Parola; Glint penceresi kapandığında, bilgisayar uyku moduna geçtiğinde ve "
+"15 dakika boyunca kullanılmadığında unutulur."
 
 #: crates/glint-views/src/dialogs/password.rs
 msgid "“{name}” is password-protected"
@@ -18753,6 +18757,10 @@ msgid "The password again"
 msgstr "Parolayı doğrula"
 
 #: crates/glint-views/src/dialogs/password.rs
+msgid "The two aren't the same."
+msgstr "İkisi aynı değil."
+
+#: crates/glint-views/src/dialogs/password.rs
 msgid "Compress with a password"
 msgstr "Parolayle sıkıştır"
 
@@ -18763,10 +18771,6 @@ msgid ""
 msgstr ""
 "AES-256. Glint parolayı saklamaz: parola olmadan arşivdeki hiçbir şey "
 "okunamaz."
-
-#: crates/glint-views/src/dialogs/password.rs
-msgid "The two aren't the same."
-msgstr "İkisi aynı değil."
 
 #: crates/glint-views/src/dialogs/password.rs
 msgid "Compress"
@@ -21860,6 +21864,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Its password stays in memory until Glint closes."
+#~ msgstr "Parolası, Glint kapanana kadar bellekte kalır."
 
 #~ msgid "Hide sections and places, or put them in another order"
 #~ msgstr "Bölümleri ve konumları gizleyin veya sıralarını değiştirin"

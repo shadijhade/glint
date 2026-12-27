@@ -8,6 +8,7 @@ use super::find_types::{FindOptions, Found, SearchIndex};
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
 use super::source::{CompressRequest, Effect, Resolved};
 use super::types::{Drive, KnownFolder, ListKind};
+use glint_core::archive::Forgotten;
 use glint_core::index::Elsewhere;
 use glint_core::marks::carry::Uncarried;
 use glint_core::shell::Mover;
@@ -20,6 +21,7 @@ use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 mod actions;
 mod archives;
@@ -273,6 +275,18 @@ struct ArchiveFake {
     contents: HashMap<String, Vec<(String, u64)>>,
     /// A single compressed file (lower-case path) extracts as this one file.
     single: HashMap<String, String>,
+    passwords: PasswordFake,
+}
+
+/// What the fake keeps for the passwords of archives.
+#[derive(Default)]
+struct PasswordFake {
+    /// Each time some were to be forgotten: the places looked at, and how long one may have been unused.
+    asked: Vec<(Vec<String>, Duration)>,
+    /// What the next time forgets, and whether others are left then.
+    next: Forgotten,
+    /// How long nobody has touched the keyboard or the mouse.
+    idle: Duration,
 }
 
 /// A staging the fake was asked for.

@@ -2,12 +2,13 @@
 //! Windows' PDF renderer.
 
 use super::{Outcome, Pixels, from_smaller_size, icon, own, straighten_alpha};
+use crate::archive::extract;
 use crate::postscript;
 use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::paths::into_text;
 use glint_win::CallError;
 use glint_win::pdf::PageRenderer;
-use glint_win::shell::{PictureKind, ShellItem, ThumbnailCache, associations};
+use glint_win::shell::{Making, PictureKind, ShellItem, ThumbnailCache, associations};
 use std::cell::{OnceCell, RefCell};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -164,10 +165,14 @@ pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
         };
     }
     let started = Instant::now();
+    let here = photo_provider(path);
     let made = if lookup {
         cached(path, size)
-    } else if photo_provider(path) {
-        made_here(path, size)
+    } else if extract::is_protected(path) {
+        // Windows' cache keeps its thumbnails on the disk, where nobody asks for the password.
+        from_cache(path, size, Making { here, kept: false })
+    } else if here {
+        from_cache(path, size, Making { here, kept: true })
     } else {
         from_shell(path, size, false)
     };
@@ -295,23 +300,27 @@ pub(super) fn icon_of(item: &ShellItem, size: u32) -> Result<Pixels, Failed> {
     finish(item.picture(edge, PictureKind::ICON_ONLY)?.pixels(MAX_SIDE), false)
 }
 
-/// A photo's thumbnail made on this thread by Windows' own photo provider (`WTS_EXTRACTINPROC`), and
-/// cached by Windows as if Explorer had made it. One thread makes as many a second as the
+/// A thumbnail through Windows' cache, made as `making` says when it isn't there. A photo's is made on this thread by
+/// Windows' own photo provider, and cached as if Explorer had made it. One thread makes as many a second as the
 /// isolated process does; each thread more adds as many again.
 ///
 /// # Errors
 ///
-/// When Windows can't open the item or its photo provider can't make a thumbnail.
-pub(crate) fn made_here(path: &Path, size: u32) -> Result<Pixels, Failed> {
+/// When Windows can't open the item, or its thumbnail handler can't make one.
+fn from_cache(path: &Path, size: u32, making: Making) -> Result<Pixels, Failed> {
     thread_local! {
         /// Each thread's own, as COM objects stay on the thread that made them; `None` where COM can't make one.
         static CACHE: OnceCell<Option<ThumbnailCache>> = const { OnceCell::new() };
     }
     let Some(cache) = CACHE.with(|c| c.get_or_init(|| ThumbnailCache::new().ok()).clone()) else {
-        return from_shell(path, size, false);
+        return if making.kept {
+            from_shell(path, size, false)
+        } else {
+            Err(Failed::NoPixels)
+        };
     };
     let item = item_at(path)?;
-    let thumbnail = cache.thumbnail(&item, size)?.ok_or(Failed::NoPixels)?;
+    let thumbnail = cache.thumbnail(&item, size, making)?.ok_or(Failed::NoPixels)?;
     let opaque = thumbnail.opaque();
     finish(thumbnail.pixels(MAX_SIDE), opaque)
 }

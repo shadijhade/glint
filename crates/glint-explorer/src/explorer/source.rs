@@ -17,6 +17,7 @@ use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, NewKind, Performed};
 use super::types::{Drive, KnownFolder, ListError, Listed};
 use glint_core::access::Access;
+use glint_core::archive::Forgotten;
 use glint_core::fsx::Fingerprint;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
@@ -27,11 +28,13 @@ use glint_core::shell::Mover;
 use glint_model::better_names::Told;
 use glint_model::covers::Covers;
 use glint_model::location::Location;
+use glint_win::security::secret::Secret;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 /// A future the model awaits on the UI thread (so it needn't be `Send`).
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
@@ -177,6 +180,11 @@ pub trait Source {
     fn is_staged(&self, path: &Path) -> bool;
     /// Deletes a staging folder once its contents are copied.
     fn unstage(&self, folder: &Path) -> Fut<Result<(), ArchiveError>>;
+    /// Forgets the passwords of archives that nothing has used for `unused`, with all that was read with them. Somebody is
+    /// looking at the places `shown`, which uses the passwords of the archives they are in.
+    fn forget_passwords(&self, shown: &[String], unused: Duration) -> Forgotten;
+    /// How long nobody has touched the PC's keyboard or mouse.
+    fn idle(&self) -> Duration;
     /// One file in an archive extracted to a read-only temporary copy, made once and reused: its
     /// path.
     fn extract_file(&self, path: &str) -> Fut<Result<PathBuf, ArchiveError>>;
@@ -251,7 +259,7 @@ pub trait Source {
 }
 
 /// What Compress to is asked.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct CompressRequest {
     /// The files and folders on disk to pack.
     pub paths: Vec<String>,
@@ -261,5 +269,5 @@ pub struct CompressRequest {
     pub name: String,
     pub format: CompressFormat,
     /// A zip's or a 7z's password (AES-256; a 7z's file names too).
-    pub password: Option<String>,
+    pub password: Option<Secret>,
 }

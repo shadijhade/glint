@@ -19347,8 +19347,12 @@ msgid "Make a copy that plays"
 msgstr "Utwórz kopię do odtwarzania"
 
 #: crates/glint-views/src/dialogs/password.rs
-msgid "Its password stays in memory until Glint closes."
-msgstr "Hasło pozostaje w pamięci do zamknięcia aplikacji Glint."
+msgid ""
+"The password is forgotten when Glint's window closes, when the PC sleeps, "
+"and after 15 minutes without use."
+msgstr ""
+"Hasło jest zapominane po zamknięciu okna aplikacji Glint, po uśpieniu "
+"komputera oraz po 15 minutach bez użycia."
 
 #: crates/glint-views/src/dialogs/password.rs
 msgid "“{name}” is password-protected"
@@ -19367,6 +19371,10 @@ msgid "The password again"
 msgstr "Powtórz hasło"
 
 #: crates/glint-views/src/dialogs/password.rs
+msgid "The two aren't the same."
+msgstr "Hasła nie są takie same."
+
+#: crates/glint-views/src/dialogs/password.rs
 msgid "Compress with a password"
 msgstr "Spakuj z hasłem"
 
@@ -19377,10 +19385,6 @@ msgid ""
 msgstr ""
 "AES-256. Glint nie przechowuje hasła: bez niego nie da się odczytać "
 "zawartości archiwum."
-
-#: crates/glint-views/src/dialogs/password.rs
-msgid "The two aren't the same."
-msgstr "Hasła nie są takie same."
 
 #: crates/glint-views/src/dialogs/password.rs
 msgid "Compress"
@@ -22919,6 +22923,9 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Its password stays in memory until Glint closes."
+#~ msgstr "Hasło pozostaje w pamięci do zamknięcia aplikacji Glint."
 
 #~ msgid "Hide sections and places, or put them in another order"
 #~ msgstr "Ukryj sekcje i miejsca lub zmień ich kolejność"

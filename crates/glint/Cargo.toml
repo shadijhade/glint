@@ -17,6 +17,8 @@ path = "src/main.rs"
 [dependencies]
 glint-ui = { path = "../glint-ui" }
 glint-core = { path = "../glint-core" }
+# The program's heap, which wipes what passwords were in.
+glint-win = { path = "../glint-win" }
 
 [build-dependencies]
 # Glint.exe's icon, version info and manifest (the same crate GPUI uses for its manifest).

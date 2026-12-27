@@ -1,10 +1,11 @@
 //! Security: the user this process runs as and a file's or a pipe's owner, the integrity level of a pipe and of this
 //! process, which decides where Windows lets it write, the rights a folder gives its items, CNG's hashes, the
-//! credentials Credential Manager keeps, and Authenticode signatures.
+//! credentials Credential Manager keeps, passwords that are encrypted in memory, and Authenticode signatures.
 
 pub mod credentials;
 pub mod cryptography;
 pub mod inheritance;
+pub mod secret;
 pub mod trust;
 
 use crate::error::{CallError, Named};

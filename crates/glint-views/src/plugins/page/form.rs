@@ -339,7 +339,7 @@ impl Row {
                 Holds::Line(input)
             }
             Filling::Secret { value, placeholder } => {
-                let input = cx.new(|cx| InputState::new(window, cx).masked(true));
+                let input = password_box("", window, cx);
                 fill_line(&input, value, placeholder.as_deref(), window, cx);
                 heard.push(cx.subscribe(&input, move |form, _, event, cx| form.line(&id, event, cx)));
                 Holds::Secret(input)

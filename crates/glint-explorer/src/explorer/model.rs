@@ -13,6 +13,7 @@ use super::freeze::Freezes;
 use super::memory::Memory;
 use super::mosaic::side_by_side;
 use super::ops_state::OpsState;
+use super::passwords::Forgetting;
 use super::rows::{RowCells, RowFileMarks, RowFileMedia, RowSpec, Rows, build_rows, build_rows_while};
 use super::sets::TabSet;
 use super::source::Source;
@@ -320,6 +321,8 @@ pub struct Explorer {
     pub(super) searching: Searching,
     /// Archive work in progress (compressing, extracting, staging copy-outs) and the drag that is ready.
     pub(super) archives: ArchiveState,
+    /// Forgets the passwords of archives, while Glint keeps any (`passwords.rs`).
+    pub(super) forgetting: Option<Forgetting>,
     /// The menu actions' state: the folder sizes measured.
     pub(super) actions: ActionState,
     /// Compare panes: each pane's answer ([`Explorer::comparison_of`]).
@@ -394,6 +397,7 @@ impl Explorer {
             ops: OpsState::new(),
             searching: Searching::default(),
             archives: ArchiveState::default(),
+            forgetting: None,
             actions: ActionState::default(),
             compare: CompareState::default(),
             freezes: Freezes::default(),

@@ -56,3 +56,5 @@ gpui-kit = { version = "=0.9.1", features = ["test-support"] }
 glint-kit = { path = "../glint-kit", features = ["test-support"] }
 # The explorer's test helpers (`glint_explorer::testing`), its fake disk and its test-only items, likewise.
 glint-explorer = { path = "../glint-explorer", features = ["test-support"] }
+# What is left of a password in memory (`memory::testing`).
+glint-win = { path = "../glint-win", features = ["test-support"] }

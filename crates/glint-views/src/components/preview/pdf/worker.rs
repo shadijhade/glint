@@ -12,6 +12,7 @@ use glint_core::shell::WindowsError;
 use glint_model::num::nearest_f32;
 use glint_win::CallError;
 use glint_win::pdf::PageRenderer;
+use glint_win::security::secret::Secret;
 use gpui_kit::RenderImage;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -305,7 +306,7 @@ impl Session {
     pub(super) fn start(
         engine: Arc<dyn PdfEngine>,
         path: PathBuf,
-        password: Option<String>,
+        password: Option<Secret>,
     ) -> (Session, Receiver<Reply>) {
         let orders = Arc::new(Orders::default());
         // Each drawn page is some megabytes, so the thread waits for the view to take them.
@@ -313,7 +314,7 @@ impl Session {
         let session = Session(orders.clone());
         // If the thread can't start, `replies` closes unanswered: the view says the PDF can't be read.
         let started = std::thread::Builder::new().name("glint-pdf".into()).spawn(move || {
-            work(engine.as_ref(), &path, password.as_deref(), &session, &reply);
+            work(engine.as_ref(), &path, password, &session, &reply);
         });
         if let Err(error) = started {
             glint_core::crash::note(format_args!("couldn't start the PDF reader's thread: {error}"));
@@ -349,8 +350,8 @@ impl Pictures {
 
 /// The worker: opens the PDF, tells how many pages and how big, reads the other pages' sizes between orders, and draws
 /// what is wanted. Ends when the view lets go of its session.
-fn work(engine: &dyn PdfEngine, path: &Path, password: Option<&str>, session: &Session, replies: &Sender<Reply>) {
-    let mut document = match engine.open(path, password) {
+fn work(engine: &dyn PdfEngine, path: &Path, password: Option<Secret>, session: &Session, replies: &Sender<Reply>) {
+    let mut document = match open(engine, path, password) {
         Ok(document) => document,
         Err(e) => {
             // A view that let go of the session meanwhile has no one to tell.
@@ -404,6 +405,17 @@ fn work(engine: &dyn PdfEngine, path: &Path, password: Option<&str>, session: &S
             return;
         }
     }
+}
+
+/// Opens the PDF at `path`. Its password is decrypted for no longer than that.
+///
+/// # Errors
+///
+/// As [`PdfEngine::open`], and when Windows can't decrypt the password.
+fn open(engine: &dyn PdfEngine, path: &Path, password: Option<Secret>) -> Result<Box<dyn Document>, OpenError> {
+    let password = password.map(|password| password.reveal()).transpose();
+    let password = password.map_err(|error| OpenError::Unreadable(windows::core::Error::from(error).into()))?;
+    engine.open(path, password.as_deref())
 }
 
 /// Page `page`'s size as it is laid out with, if it can be told.

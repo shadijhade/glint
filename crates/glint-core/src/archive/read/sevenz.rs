@@ -2,6 +2,7 @@
 //! Glint can decode it, and the entries of a block read through in order.
 
 use super::super::codec::{Crc32Checked, Fused, Zstd};
+use super::super::passwords::Kept;
 use super::super::stream;
 use super::super::tree::{ENCRYPTED, Item, UNREADABLE};
 use super::super::{Bomb, Damage, Failure, Unreadable};
@@ -9,12 +10,14 @@ use super::{BlockInfo, ItemIndex, MAX_7Z_HEADER, MAX_ENTRIES, SevenZSource, Sour
 use glint_model::num::usize_from_u64;
 use lzma_rust2::filter::bcj::BcjReader;
 use lzma_rust2::filter::delta::DeltaReader;
-use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, Block, BlockDecoder, EncoderMethod, Password};
+use sevenz_rust2::encoder_options::AesEncoderOptions;
+use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, ArchiveWriter, Block, BlockDecoder, EncoderMethod, Password};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// The 7z methods this build can decompress (and filters it can undo).
 fn sevenz_supported(id: &[u8]) -> bool {
@@ -149,11 +152,18 @@ fn places(files: &[ArchiveEntry], file_block: &[Option<usize>]) -> Vec<Option<(u
 ///
 /// When it isn't a readable 7z, has more than `MAX_ENTRIES` entries, or needs a password it wasn't given, or was given
 /// wrong.
-pub(super) fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), Failure> {
+pub(super) fn open_7z(path: &Path, password: Option<&Arc<Kept>>) -> Result<(Source, Vec<Item>), Failure> {
     let mut reader = BufReader::new(File::open(path)?);
     let encrypted_list = check_7z_header(&mut reader, password.is_some())?;
     reader.seek(SeekFrom::Start(0))?;
-    let archive = SevenZ::read(&mut reader, &password.map_or_else(Password::empty, Password::from)).map_err(|e| {
+    let used = password.filter(|_| encrypted_list);
+    let text = used.map(Kept::read).transpose()?;
+    let _key = used.map(|_| KeyInUse::new());
+    let archive = SevenZ::read(
+        &mut reader,
+        &text.as_deref().map_or_else(Password::empty, Password::from),
+    )
+    .map_err(|e| {
         // A wrong password unpacks the list of entries to noise, which fails however it fails.
         if encrypted_list {
             Failure::WrongPassword(String::new())
@@ -206,10 +216,58 @@ pub(super) fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Ve
             archive,
             place,
             blocks,
-            password: password.map(str::to_string),
+            password: password.cloned(),
         })),
         items,
     ))
+}
+
+/// Held while a 7z is read or written with a password. sevenz-rust2 keeps the last key it made of one for as long as the
+/// app runs, for the archive's next block; once there is none of these any more, it keeps it no longer.
+pub(in super::super) struct KeyInUse(());
+
+/// How many there are.
+static KEYS_IN_USE: Mutex<usize> = Mutex::new(0);
+
+fn keys_in_use() -> MutexGuard<'static, usize> {
+    KEYS_IN_USE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl KeyInUse {
+    pub(in super::super) fn new() -> Self {
+        *keys_in_use() += 1;
+        Self(())
+    }
+}
+
+impl Drop for KeyInUse {
+    fn drop(&mut self) {
+        let mut left = keys_in_use();
+        *left -= 1;
+        // Whoever comes now waits until it's done.
+        if *left == 0 {
+            // It has no reason to fail: the archive is in memory, and nobody reads it.
+            let _ = forget_key();
+        }
+    }
+}
+
+/// Has sevenz-rust2 make the key of a password that is no secret. It keeps one key, so that one takes the last one's place.
+///
+/// # Errors
+///
+/// When the archive it's made for can't be written.
+fn forget_key() -> Result<(), sevenz_rust2::Error> {
+    let no_secret = AesEncoderOptions {
+        password: Password::from("-"),
+        iv: [0; 16],
+        salt: [0; 16],
+        num_cycles_power: 0,
+    };
+    let mut archive = ArchiveWriter::new(io::Cursor::new(Vec::new()))?;
+    archive.set_content_methods(vec![no_secret.into()]);
+    archive.push_archive_entry(ArchiveEntry::new_file("-"), Some(&b"-"[..]))?;
+    Ok(())
 }
 
 fn sevenz_failure(e: sevenz_rust2::Error) -> Failure {
@@ -466,15 +524,18 @@ impl SevenZSource {
     ) -> Vec<(ItemIndex, Failure)> {
         let mut failed = Vec::new();
         let by_block = self.by_block(items, each, &mut failed);
-        let mut source = match File::open(file) {
-            Ok(f) => BufReader::with_capacity(256 << 10, f),
-            Err(e) => {
-                let failure = Failure::from(e);
+        let encrypted = |block: &usize| self.blocks.get(*block).is_some_and(|b| b.encrypted);
+        let used = self.password.as_ref().filter(|_| by_block.keys().any(encrypted));
+        let opened = used.map(Kept::read).transpose();
+        let (text, mut source) = match opened.and_then(|text| Ok((text, File::open(file)?))) {
+            Ok((text, file)) => (text, BufReader::with_capacity(256 << 10, file)),
+            Err(failure) => {
                 failed.extend(by_block.into_values().flatten().map(|i| (i, failure.clone())));
                 return failed;
             }
         };
-        let password = self.password.as_deref().map_or_else(Password::empty, Password::from);
+        let _key = used.map(|_| KeyInUse::new());
+        let password = text.as_deref().map_or_else(Password::empty, Password::from);
         let mut stopped = false;
         for (block, mut wanted) in by_block {
             if stopped {

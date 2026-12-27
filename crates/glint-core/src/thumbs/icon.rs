@@ -27,6 +27,9 @@ mod file;
 pub(super) mod of_type;
 mod picture;
 
+#[cfg(test)]
+pub(super) use picture::testing::png;
+
 /// The most bytes that are read of an internet shortcut, which has a few lines.
 const MOST_OF_A_LINK: u64 = 64 << 10;
 
@@ -249,7 +252,6 @@ fn resources_of(path: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::file::testing::{icon_file, program};
-    use super::picture::testing::png;
     use super::*;
     use crate::archive::extract::testing::Scratch;
 

@@ -18,7 +18,7 @@ use crate::core_bridge;
 use crate::platform::launch;
 use crate::unheard::{Unheard, unheard};
 use glint_core::access::Access;
-use glint_core::archive::ExtractPurpose;
+use glint_core::archive::{ExtractPurpose, Forgotten};
 use glint_core::fsx::{Fingerprint, fingerprint};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
@@ -36,6 +36,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 /// [`Source`] backed by glint-core.
 pub struct CoreSource {
@@ -415,6 +416,14 @@ impl Source for CoreSource {
 
     fn cancel_stage(&self, lane: &str) {
         glint_core::archive::cancel_archive_stage(lane);
+    }
+
+    fn forget_passwords(&self, shown: &[String], unused: Duration) -> Forgotten {
+        glint_core::archive::forget_passwords(shown, unused)
+    }
+
+    fn idle(&self) -> Duration {
+        glint_win::input::idle()
     }
 
     fn clipboard_promises(&self) -> bool {

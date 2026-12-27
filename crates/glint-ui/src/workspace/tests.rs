@@ -1229,7 +1229,7 @@ fn a_file_dropped_on_an_archive_goes_into_that_archive_and_no_new_one_is_made(cx
         ["photos.zip", "report.pdf"],
         "no new archive beside it"
     );
-    assert_eq!(disk.compressions(), []);
+    assert!(disk.compressions().is_empty());
 }
 
 #[gpui_kit::test]
@@ -1694,6 +1694,19 @@ fn disk_usage_shows_the_map_in_the_pane_and_the_list_again(cx: &mut TestAppConte
     assert_eq!(shown(&mut visual), Some(Shown::List));
     let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
     assert!(!visual.update(|_, cx| disk_usage::shows(cx, tab)));
+}
+
+/// Bug: with Glint in the tray, the password of an archive stayed in memory for days.
+#[gpui_kit::test]
+fn a_window_put_away_keeps_no_password(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the fake disk");
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::password_given));
+    workspace.update(&mut visual, |workspace, cx| workspace.put_away(cx));
+    let every_one = (Vec::new(), std::time::Duration::ZERO);
+    assert_eq!(disk.forgettings(), [every_one], "whatever is on screen");
 }
 
 #[gpui_kit::test]

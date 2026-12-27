@@ -1,5 +1,7 @@
 use crate::root::WindowState;
-use gpui::{App, Bounds, Entity, FocusHandle, Focusable as _, Pixels, SharedString, Window};
+use gpui::{
+    App, Bounds, Entity, FocusHandle, Focusable as _, Pixels, SharedString, WeakEntity, Window,
+};
 use gpui_base::OtpState;
 use ropey::Rope;
 
@@ -366,6 +368,39 @@ impl From<Entity<OtpState>> for AnyInputState {
     }
 }
 
+// Glint: this enum and what makes it and reads it.
+/// An [`AnyInputState`] that something else keeps, or nothing any more.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum WeakInputState {
+    Input(WeakEntity<InputState>),
+    Textarea(WeakEntity<TextareaState>),
+    Editor(WeakEntity<EditorState>),
+    Otp(WeakEntity<OtpState>),
+}
+
+impl From<&AnyInputState> for WeakInputState {
+    fn from(state: &AnyInputState) -> Self {
+        match state {
+            AnyInputState::Input(state) => Self::Input(state.downgrade()),
+            AnyInputState::Textarea(state) => Self::Textarea(state.downgrade()),
+            AnyInputState::Editor(state) => Self::Editor(state.downgrade()),
+            AnyInputState::Otp(state) => Self::Otp(state.downgrade()),
+        }
+    }
+}
+
+impl WeakInputState {
+    /// The state, unless nothing keeps it any more.
+    pub(crate) fn upgrade(&self) -> Option<AnyInputState> {
+        Some(match self {
+            Self::Input(state) => AnyInputState::Input(state.upgrade()?),
+            Self::Textarea(state) => AnyInputState::Textarea(state.upgrade()?),
+            Self::Editor(state) => AnyInputState::Editor(state.upgrade()?),
+            Self::Otp(state) => AnyInputState::Otp(state.upgrade()?),
+        })
+    }
+}
+
 /// Registers `state` as the window's focused input while it holds focus, and
 /// unregisters it once focus moves elsewhere.
 pub(super) fn sync_focused_input_registry(
@@ -375,6 +410,8 @@ pub(super) fn sync_focused_input_registry(
 ) {
     let state = state.into();
     let focused = state.focus_handle(cx).is_focused(window);
+    // Glint: the window doesn't keep an input that is gone.
+    let state = WeakInputState::from(&state);
     // Every input syncs as it renders; only one that gains or loses focus
     // changes the registry, and notifying the window state otherwise would
     // draw the whole window again on every frame an input renders in.

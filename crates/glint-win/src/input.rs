@@ -1,11 +1,13 @@
 //! The state of the mouse's buttons and of the Shift, Ctrl, Alt and Windows keys, the time a double click has, whether a
-//! press is a pen's, and what the keys type on each of the person's keyboards.
+//! press is a pen's, how long nobody has used any of them, and what the keys type on each of the person's keyboards.
 
+use glint_num::size_u32;
 use std::time::Duration;
+use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetDoubleClickTime, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutList, HKL,
-    MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, ToUnicodeEx, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU,
-    VK_RBUTTON, VK_RWIN, VK_SHIFT,
+    GetAsyncKeyState, GetDoubleClickTime, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutList, GetLastInputInfo, HKL,
+    LASTINPUTINFO, MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, ToUnicodeEx, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN,
+    VK_MENU, VK_RBUTTON, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageExtraInfo, GetSystemMetrics, SM_SWAPBUTTON};
 
@@ -22,6 +24,28 @@ pub fn primary_button_down() -> bool {
 pub fn double_click_time() -> Duration {
     // SAFETY: a number only.
     Duration::from_millis(u64::from(unsafe { GetDoubleClickTime() }))
+}
+
+/// How long ago somebody last used the mouse, the keyboard, a pen or a finger, in whatever program that was.
+#[must_use]
+pub fn idle() -> Duration {
+    let mut last = LASTINPUTINFO {
+        cbSize: size_u32::<LASTINPUTINFO>(),
+        dwTime: 0,
+    };
+    // SAFETY: the structure is this function's own, and says how big it is.
+    if !unsafe { GetLastInputInfo(&raw mut last) }.as_bool() {
+        return Duration::ZERO;
+    }
+    // SAFETY: a number only.
+    since(last.dwTime, unsafe { GetTickCount() })
+}
+
+/// How long before `now` the input at `then` came, both in milliseconds of Windows' clock. It starts over at zero every
+/// 49.7 days, and an input that a program makes says itself when it came, which can be a little after `now`.
+fn since(then: u32, now: u32) -> Duration {
+    let ago = now.wrapping_sub(then);
+    Duration::from_millis(if ago > u32::MAX / 2 { 0 } else { ago.into() })
 }
 
 /// Whether the mouse message this thread is handling was made by a pen. A tablet's driver can also move the mouse itself,
@@ -183,6 +207,22 @@ mod tests {
             unsafe { SetMessageExtraInfo(LPARAM(maker)) };
             assert_eq!((by_pen(), by_pen_or_finger()), (pen, pen || finger), "{maker:#x}");
         }
+    }
+
+    #[test]
+    fn how_long_nobody_has_used_the_pc_counts_over_the_clocks_start() {
+        for (then, now, ago) in [
+            (1_000, 1_000, 0),
+            (1_000, 61_000, 60_000),
+            (u32::MAX - 499, 500, 1_000),
+            // An input that says it came later than now.
+            (1_015, 1_000, 0),
+            (5, u32::MAX - 5, 0),
+        ] {
+            assert_eq!(since(then, now), Duration::from_millis(ago), "{then} {now}");
+        }
+        // Whatever it is here, it began after the PC did, and time only adds to it as long as nobody uses it.
+        assert!(idle() < Duration::from_hours(25 * 24));
     }
 
     #[test]

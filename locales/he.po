@@ -18966,8 +18966,12 @@ msgid "Make a copy that plays"
 msgstr "צור עותק שמתנגן"
 
 #: crates/glint-views/src/dialogs/password.rs
-msgid "Its password stays in memory until Glint closes."
-msgstr "הסיסמה שלו נשארת בזיכרון עד ש-Glint נסגר."
+msgid ""
+"The password is forgotten when Glint's window closes, when the PC sleeps, "
+"and after 15 minutes without use."
+msgstr ""
+"הסיסמה נשכחת כשהחלון של Glint נסגר, כשהמחשב עובר למצב שינה ואחרי 15 דקות ללא "
+"שימוש."
 
 #: crates/glint-views/src/dialogs/password.rs
 msgid "“{name}” is password-protected"
@@ -18986,6 +18990,10 @@ msgid "The password again"
 msgstr "הסיסמה שוב"
 
 #: crates/glint-views/src/dialogs/password.rs
+msgid "The two aren't the same."
+msgstr "השתיים אינן זהות."
+
+#: crates/glint-views/src/dialogs/password.rs
 msgid "Compress with a password"
 msgstr "דחוס עם סיסמה"
 
@@ -18994,10 +19002,6 @@ msgid ""
 "AES-256. Glint doesn't keep the password: without it, nothing in the archive "
 "can be read."
 msgstr "AES-256. Glint אינו שומר את הסיסמה: בלעדיה, לא ניתן לקרוא דבר בארכיון."
-
-#: crates/glint-views/src/dialogs/password.rs
-msgid "The two aren't the same."
-msgstr "השתיים אינן זהות."
 
 #: crates/glint-views/src/dialogs/password.rs
 msgid "Compress"
@@ -22489,6 +22493,9 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "Its password stays in memory until Glint closes."
+#~ msgstr "הסיסמה שלו נשארת בזיכרון עד ש-Glint נסגר."
 
 #~ msgid "Hide sections and places, or put them in another order"
 #~ msgstr "הסתר מקטעים ומיקומים, או סדר אותם מחדש"

@@ -165,6 +165,18 @@ fn equal_locations_hold_the_same_units_and_same_ones_name_the_same_folder() {
 }
 
 #[test]
+fn a_location_is_in_a_folder_by_whole_names_and_in_any_case() {
+    let inside = Location::parse(r"C:\Acme\Pack.zip\docs");
+    for folder in [r"C:\Acme\Pack.zip\docs", r"c:\acme\pack.ZIP\", r"C:\Acme", r"C:\"] {
+        assert!(inside.is_in(folder), "{folder}");
+    }
+    for folder in [r"C:\Acme\Pack.zip\docs\a", r"C:\Acm", r"C:\Acme\Pack", r"D:\", ""] {
+        assert!(!inside.is_in(folder), "{folder}");
+    }
+    assert!(!Location::parse(r"\\nas\share").is_in("") && !Location::Place(Place::ThisPc).is_in(""));
+}
+
+#[test]
 fn a_path_that_is_not_valid_unicode_keeps_every_unit() {
     let path = with_lone(r"C:\a|b\c", &[0xD800]);
     let location = Location::from_path(path.clone());

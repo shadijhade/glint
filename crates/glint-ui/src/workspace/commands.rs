@@ -129,9 +129,8 @@ impl Workspace {
             &explorer::Subject::of(&paths),
             explorer::CompressFormat::SevenZ,
             move |format, password, _, cx| {
-                let password = (!password.is_empty()).then_some(password);
                 let paths = paths.clone();
-                Self::explorer(cx, |e, cx| e.compress(paths, format, password, cx).detach());
+                Self::explorer(cx, |e, cx| e.compress(paths, format, Some(password), cx).detach());
             },
         );
     }

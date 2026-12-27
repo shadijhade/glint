@@ -469,6 +469,8 @@ fn open_menu(
             let selection_input =
                 WindowState::try_update(window, cx, |state, _, _| state.focused_input.clone())
                     .flatten()
+                    // Glint: `WeakInputState`.
+                    .and_then(|input| input.upgrade())
                     .filter(|input| input.focus_handle(cx).is_focused(window))
                     .or(previous_selection_input);
             let menu = PopupMenu::build(window, cx, move |menu, window, cx| {
