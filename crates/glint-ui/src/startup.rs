@@ -28,6 +28,7 @@ use std::sync::OnceLock;
 
 mod dialog;
 mod jump_list;
+mod rest;
 mod toasts;
 mod tray_settings;
 
@@ -369,6 +370,8 @@ fn start_after_first_folder(
             if services.contains(&Service::DialogJump) {
                 glint_core::dialogs::listen();
             }
+            // Out of sight for a while, this process's memory rests: a secondary window's too.
+            rest::start(cx);
         });
     })
     .detach();

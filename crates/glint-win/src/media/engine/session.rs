@@ -8,6 +8,7 @@ use crate::error::{CallError, Named};
 use crate::media;
 use std::fmt::Write as _;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
@@ -29,6 +30,14 @@ use windows::core::{BSTR, Interface, create_instance};
 const TIME_EVERY: Duration = Duration::from_millis(50);
 /// After a seek, a resize or the first frame, the engine is asked for a fresh picture for this long.
 const SETTLE: Duration = Duration::from_millis(1500);
+
+/// How many sessions of this process play now ([`plays`]).
+static PLAYING: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether a session plays now, anywhere in this process.
+pub(super) fn plays() -> bool {
+    PLAYING.load(Ordering::Relaxed) > 0
+}
 
 /// One file being played.
 pub(super) struct Session<'a> {
@@ -172,6 +181,19 @@ impl<'a> Session<'a> {
         self.settle_until = Some(Instant::now() + SETTLE);
     }
 
+    /// Notes that it plays or stands still, for [`plays`] too.
+    fn set_playing(&mut self, playing: bool) {
+        if playing == self.playing {
+            return;
+        }
+        self.playing = playing;
+        if playing {
+            PLAYING.fetch_add(1, Ordering::Relaxed);
+        } else {
+            PLAYING.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+
     fn handle(&mut self, msg: Msg) {
         match msg {
             Msg::Close => self.closing = true,
@@ -232,17 +254,17 @@ impl<'a> Session<'a> {
                 self.show(true);
             }
             MF_MEDIA_ENGINE_EVENT_PLAYING => {
-                self.playing = true;
+                self.set_playing(true);
                 self.listener.heard(Event::Waiting(false));
                 self.listener.heard(Event::Playing(true));
             }
             MF_MEDIA_ENGINE_EVENT_PAUSE => {
-                self.playing = false;
+                self.set_playing(false);
                 self.listener.heard(Event::Playing(false));
                 self.tell_time();
             }
             MF_MEDIA_ENGINE_EVENT_ENDED => {
-                self.playing = false;
+                self.set_playing(false);
                 self.listener.heard(Event::Playing(false));
                 self.tell_time();
                 self.listener.heard(Event::Ended);
@@ -366,6 +388,7 @@ impl<'a> Session<'a> {
 
 impl Drop for Session<'_> {
     fn drop(&mut self) {
+        self.set_playing(false);
         // SAFETY: the engine is alive; pausing and shutting it down stops the sound before it is released.
         unsafe {
             let _ = self.engine.Pause();

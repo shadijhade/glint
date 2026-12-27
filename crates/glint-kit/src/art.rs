@@ -299,7 +299,7 @@ thread_local! {
 }
 
 /// A frame of the window, for [`let_go_since`].
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Moment(u64);
 
 /// The frame that was drawn last.

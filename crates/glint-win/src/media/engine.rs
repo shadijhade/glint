@@ -20,6 +20,13 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
+/// Whether anything plays now, in any of this process's sessions. A sound goes on behind a window that is hidden or
+/// minimized, where nothing is drawn for it.
+#[must_use]
+pub fn plays() -> bool {
+    session::plays()
+}
+
 /// Video, or sound alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -387,6 +394,7 @@ mod tests {
         .expect("the sound loads");
         assert!(facts.has_audio && !facts.has_video, "{facts:?}");
         assert!(wait_for(&events, 5, |e| matches!(e, Event::Playing(true)).then_some(())).is_some());
+        assert!(plays(), "what plays is known of while it does");
         std::thread::sleep(Duration::from_millis(1000));
         let mut last = Duration::ZERO;
         while let Ok(event) = events.try_recv() {
