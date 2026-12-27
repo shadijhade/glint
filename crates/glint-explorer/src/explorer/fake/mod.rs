@@ -13,7 +13,9 @@ use glint_core::index::Elsewhere;
 use glint_core::marks::carry::Uncarried;
 use glint_core::shell::Mover;
 use glint_model::better_names::Told;
-use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
+use glint_model::entries::{
+    FileEntry, FoldersAt, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details,
+};
 use glint_model::paths::into_text;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -354,7 +356,7 @@ fn sorted(entries: Vec<FileEntry>) -> Vec<FileEntry> {
             key: SortKey::Name,
             desc: false,
         },
-        true,
+        FoldersAt::First,
         false,
         None,
         None,

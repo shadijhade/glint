@@ -205,9 +205,10 @@ impl ColumnsView {
                 .test_support()
                 .child(reading);
             calm::after_a_beat("columns-loading", reading, cx.reduce_motion())
-        } else if which == Which::Next && side.raw.is_some() && side.shown.is_empty() {
-            let only_hidden = side.raw.as_ref().is_some_and(|raw| !raw.is_empty());
-            let (picture, text) = if only_hidden {
+        } else if which == Which::Next
+            && let Some(rows) = side.rows.as_ref().filter(|rows| rows.is_empty())
+        {
+            let (picture, text) = if rows.hidden > 0 {
                 (IconName::EyeOff, t!("This folder only has hidden items."))
             } else {
                 (IconName::Folder, t!("It's empty"))
@@ -229,7 +230,7 @@ impl ColumnsView {
     /// the keyboard isn't lost while a folder is read, and files can be dropped.
     pub(super) fn list(&mut self, which: Which, cx: &mut Context<Self>) -> AnyElement {
         let side = self.side(which);
-        let count = side.shown.len();
+        let count = side.count();
         let (scroll, typed) = (side.scroll.clone(), side.typed.clone());
         let (id, list_id, drop_id, label) = match which {
             Which::Parent => (
@@ -371,8 +372,8 @@ impl ColumnsView {
         let body: AnyElement = match self.focused.clone() {
             Some(entry) if entry.dir => {
                 let mut title = entry.name.clone();
-                if self.next.raw.is_some() {
-                    title = format!("{title} ({})", format_count(self.next.shown.len()));
+                if let Some(rows) = &self.next.rows {
+                    title = format!("{title} ({})", format_count(rows.len()));
                 }
                 let is_headed = !state::settings(cx).hides.column_heads;
                 // The tip shows the folder's path as text.

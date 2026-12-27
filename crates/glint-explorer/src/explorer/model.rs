@@ -23,7 +23,7 @@ use crate::core_bridge::{self, CoreEvent};
 use crate::state::UiState;
 use glint_core::shell::Mover;
 use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
-use glint_model::entries::{FileEntry, Sort, ready_query};
+use glint_model::entries::{FileEntry, FoldersAt, Sort, ready_query};
 use glint_model::format::now_ms;
 use glint_model::grid::{GridRoom, TileSize};
 use glint_model::groups::GroupBy;
@@ -137,7 +137,7 @@ pub(super) struct Prefs {
 /// How a folder's items are arranged and which are shown.
 #[derive(Clone, Debug)]
 pub(super) struct ListPrefs {
-    pub folders_first: bool,
+    pub folders_at: FoldersAt,
     pub show_hidden: bool,
     pub per_folder_views: bool,
     pub group_by: GroupBy,
@@ -177,7 +177,7 @@ impl Prefs {
     fn of(settings: &Settings) -> Prefs {
         Prefs {
             list: ListPrefs {
-                folders_first: settings.folders_first,
+                folders_at: settings.folders_at,
                 show_hidden: settings.show_hidden,
                 per_folder_views: settings.folder.per_folder_views,
                 group_by: settings.group_by,
@@ -682,13 +682,33 @@ impl Explorer {
     /// Sorts the active tab's list by `sort` (a click on a column header). With Settings → "Each folder keeps
     /// its own view" the folder keeps it; otherwise every folder sorts so.
     pub fn set_sort(&mut self, sort: Sort, cx: &mut Context<Self>) {
-        let id = self.active_tab_id();
-        // Asking for an order is asking for the list sorted: the freeze ends (and the list sorts once).
-        self.set_frozen(Some(id), false, cx);
         let own = FolderViewPatch {
             sort: Some(sort),
             ..Default::default()
         };
+        self.set_order(own, |settings| settings.sort = sort, cx);
+    }
+
+    /// Puts the folders of the active tab's list before its files, after them or among them (Sort by in the header's
+    /// menu, the folder's and the palette). It is kept as the sort is ([`Explorer::set_sort`]). Nothing when they are
+    /// there already.
+    pub fn set_folders_at(&mut self, at: FoldersAt, cx: &mut Context<Self>) {
+        if self.active_tab().is_none_or(|tab| tab.folders_at == at) {
+            return;
+        }
+        let own = FolderViewPatch {
+            folders_at: Some(at),
+            ..Default::default()
+        };
+        self.set_order(own, |settings| settings.folders_at = at, cx);
+    }
+
+    /// Orders the active tab's list: `own` is what its folder keeps, and `shared` what every folder takes where none
+    /// keeps its own.
+    fn set_order(&mut self, own: FolderViewPatch, shared: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        let id = self.active_tab_id();
+        // Asking for an order is asking for the list sorted: the freeze ends (and the list sorts once).
+        self.set_frozen(Some(id), false, cx);
         if self.keep_in_folder(id, own, cx) {
             self.refresh_views(cx);
             // What draws from the explorer as a whole, such as a bar that says the order, draws it again, as
@@ -696,7 +716,7 @@ impl Explorer {
             cx.notify();
         } else {
             // `state::update` notifies `UiState` observers (`on_settings_changed` → `refresh_views`).
-            crate::state::update(cx, |settings| settings.sort = sort);
+            crate::state::update(cx, shared);
         }
     }
 
@@ -818,7 +838,7 @@ impl Explorer {
         }
     }
 
-    /// Works out a tab's effective sort, group and columns (the folder's own view, else its kind's, else Settings').
+    /// Works out a tab's effective order, group and columns (the folder's own view, else its kind's, else Settings').
     /// Returns whether anything changed.
     pub(super) fn resolve_view(&mut self, id: TabId, cx: &App) -> bool {
         let prefs = Prefs::read(cx);
@@ -830,7 +850,7 @@ impl Explorer {
         let kept = (per_folder && !tab.location.is_page())
             .then(|| self.memory.folder_view(&tab.location))
             .flatten();
-        // The folder's own columns and sort (and list or grid), or, until it has its own, its kind's.
+        // The folder's own columns and order (and list or grid), or, until it has its own, its kind's.
         let own = kept.filter(|_| !find);
         let bin = tab.location.is_recycle_bin() && !find;
         let columns = if find || bin {
@@ -846,15 +866,17 @@ impl Explorer {
             .then(|| own.and_then(|v| v.sort).or_else(|| tab.kind.def().sort))
             .flatten()
             .unwrap_or(prefs.list.sort);
+        let folders_at = own.and_then(|v| v.folders_at).unwrap_or(prefs.list.folders_at);
         // A search's results are grouped as the folder is, until a grouping is chosen for them.
         let group = tab
             .results_group
             .filter(|_| find && per_folder)
             .or_else(|| kept.and_then(|v| v.group_by))
             .unwrap_or(prefs.list.group_by);
-        let changed = tab.sort != sort || tab.group != group || tab.columns != columns;
+        let changed = tab.sort != sort || tab.folders_at != folders_at || tab.group != group || tab.columns != columns;
         self.update_tab(id, |t| {
             t.sort = sort;
+            t.folders_at = folders_at;
             t.group = group;
             t.columns = columns;
         });
@@ -930,7 +952,8 @@ impl Explorer {
         };
         Some(RowSpec {
             sort,
-            folders_first: held || prefs.list.folders_first,
+            folders_at: tab.folders_at,
+            held,
             show_hidden: prefs.list.show_hidden,
             choosing: self.narrowed_to(),
             filter,
@@ -1189,11 +1212,7 @@ const KIND_SAMPLE: usize = 8_192;
 /// A spec the engine's own order already satisfies and that cuts nothing out: building it is O(n) at most,
 /// and so never worth a background thread.
 fn is_plain(spec: &RowSpec) -> bool {
-    use glint_model::entries::SortKey;
-    spec.presorted
-        && spec.folders_first
-        && spec.sort.key == SortKey::Name
-        && !spec.sort.desc
+    spec.is_as_listed()
         && spec.filter.trim().is_empty()
         && spec.group == GroupBy::None
         && spec.choosing.is_none()

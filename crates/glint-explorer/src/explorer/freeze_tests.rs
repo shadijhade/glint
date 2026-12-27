@@ -4,7 +4,8 @@
 use super::fake::*;
 use super::*;
 use crate::testing;
-use glint_model::entries::{FileEntry, Sort, SortKey};
+use glint_model::entries::{FileEntry, FoldersAt, Sort, SortKey};
+use glint_model::groups::GroupBy;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::path::Path;
 
@@ -248,6 +249,40 @@ fn a_column_header_sort_ends_the_freeze_and_a_search_or_this_pc_cannot_be_frozen
     assert!(!h.explorer.read_with(cx, |e, _| e.can_freeze(None)));
     h.run(cx, |e, cx| e.set_frozen(None, true, cx));
     assert!(!h.frozen(cx));
+}
+
+#[gpui_kit::test]
+fn a_frozen_list_with_its_files_first_stays_so_until_another_place_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let there = |files: &[&str]| {
+        let files = files.iter().map(|name| file(DIR, name, 10, 1));
+        h.disk
+            .folder(DIR, std::iter::once(folder(DIR, "sub")).chain(files).collect());
+    };
+    there(&["a.txt", "b.txt"]);
+    h.go(cx, DIR);
+    h.run(cx, |e, cx| e.set_folders_at(FoldersAt::Last, cx));
+    h.run(cx, |e, cx| e.set_frozen(None, true, cx));
+    assert_eq!(h.names(cx), names(&["a.txt", "b.txt", "sub"]), "freezing moves nothing");
+    there(&["a.txt", "aa.txt", "b.txt"]);
+    h.reread(cx);
+    assert_eq!(
+        h.names(cx),
+        names(&["a.txt", "b.txt", "sub", "aa.txt"]),
+        "what came is at the end"
+    );
+    h.run(cx, |e, cx| e.set_group(GroupBy::Kind, cx));
+    assert!(h.frozen(cx));
+    assert_eq!(
+        h.names(cx),
+        names(&["a.txt", "b.txt", "aa.txt", "sub"]),
+        "the folders' group is the last"
+    );
+    h.run(cx, |e, cx| e.set_group(GroupBy::None, cx));
+    h.run(cx, |e, cx| e.set_folders_at(FoldersAt::First, cx));
+    assert!(!h.frozen(cx), "asking for an order ends the freeze");
+    assert_eq!(h.names(cx), names(&["sub", "a.txt", "aa.txt", "b.txt"]));
 }
 
 #[gpui_kit::test]

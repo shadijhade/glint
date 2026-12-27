@@ -18,7 +18,7 @@ use crate::explorer::{NoAccess, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
 use glint_model::custom::Menu;
-use glint_model::entries::{InArchive, Sort, SortKey};
+use glint_model::entries::{FoldersAt, InArchive, Sort, SortKey};
 use glint_model::format::plural_sentence;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
@@ -53,6 +53,8 @@ pub struct FolderView {
 pub struct Look {
     pub view: ViewMode,
     pub sort: Sort,
+    /// Where the folders are among the files. None where there are never any.
+    pub folders_at: Option<FoldersAt>,
     pub group: GroupBy,
     pub hidden: bool,
     pub preview: bool,
@@ -67,6 +69,7 @@ impl Default for Look {
                 key: SortKey::Name,
                 desc: false,
             },
+            folders_at: Some(FoldersAt::First),
             group: GroupBy::None,
             hidden: false,
             preview: true,
@@ -271,7 +274,7 @@ pub fn folder_menu(place: &Location, current: bool, c: &FolderCtx) -> Vec<Node> 
     // How the folder is shown, sorted and grouped: the dock's and the header's choices, by the same actions.
     if let Some(look) = &look {
         m.push(Some(view_menu(look)));
-        m.push(Some(sort_menu(look.sort)));
+        m.push(Some(sort_menu(look)));
         m.push(Some(group_menu(look.group)));
         m.push(Some(separator()));
     }
@@ -825,8 +828,14 @@ fn view_menu(look: &Look) -> Node {
     Node::menu(t!("View"), IconName::LayoutGrid, items)
 }
 
-/// Sort by: the columns the list's header sorts by, then which way.
-fn sort_menu(sort: Sort) -> Node {
+/// Sort by: the columns the list's header sorts by, which way, then where the folders are.
+fn sort_menu(look: &Look) -> Node {
+    let sort = look.sort;
+    let choice = |label: SharedString, task: Task, on: bool| {
+        let mut entry = Entry::task(label, IconName::Check, task).checked(on);
+        entry.icon = None;
+        Some(Node::Item(entry))
+    };
     let mut items: Vec<Option<Node>> = Vec::new();
     for (key, label) in [
         (SortKey::Name, t!("Name")),
@@ -835,15 +844,17 @@ fn sort_menu(sort: Sort) -> Node {
         (SortKey::Size, t!("Size")),
         (SortKey::Taken, t!("Date taken")),
     ] {
-        let mut entry = Entry::task(label, IconName::Check, Task::SortBy(key)).checked(sort.key == key);
-        entry.icon = None;
-        items.push(Some(Node::Item(entry)));
+        items.push(choice(label, Task::SortBy(key), sort.key == key));
     }
     items.push(Some(separator()));
     for (desc, label) in [(false, t!("Ascending")), (true, t!("Descending"))] {
-        let mut entry = Entry::task(label, IconName::Check, Task::SortOrder { desc }).checked(sort.desc == desc);
-        entry.icon = None;
-        items.push(Some(Node::Item(entry)));
+        items.push(choice(label, Task::SortOrder { desc }, sort.desc == desc));
+    }
+    if let Some(now) = look.folders_at {
+        items.push(Some(separator()));
+        for at in FoldersAt::ALL {
+            items.push(choice(i18n::translate(at.label()), Task::FoldersAt(at), at == now));
+        }
     }
     Node::menu(t!("Sort by"), IconName::ArrowUpDown, items)
 }

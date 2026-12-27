@@ -265,7 +265,7 @@ impl SettingsView {
             "themes" => self.themes.clone().into_any_element(),
             "wallpaper" => self.wallpaper.clone().into_any_element(),
             "files" => Self::starting(&s, t, cx),
-            "listing" => Self::listing(&s, t),
+            "listing" => Self::listing(&s, t, cx),
             "grid" => Self::grid(&s, t, cx),
             "file-icons" => self.file_icons(&s, t),
             "sidebar" => Self::sidebar(&s, t),

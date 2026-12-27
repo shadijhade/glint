@@ -55,7 +55,7 @@ pub const MAX_FOLDER_VIEWS: usize = 500;
 pub const MAX_VISITS: usize = 300;
 
 use crate::columns::ColumnId;
-use crate::entries::Sort;
+use crate::entries::{FoldersAt, Sort};
 use crate::file_dialog::DialogMemory;
 use crate::groups::GroupBy;
 use crate::location::Location;
@@ -63,8 +63,8 @@ use crate::plugins::Agreed;
 use crate::rank::{Visit, frecency};
 use crate::sidebar::SidebarSection;
 
-/// A folder's own view as last set there: its columns, sort, grouping, list or grid, and when it was set. The least
-/// recently set views are forgotten first.
+/// A folder's own view as last set there: its columns, sort, where its folders are, grouping, list or grid, and when it
+/// was set. The least recently set views are forgotten first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderView {
@@ -74,6 +74,9 @@ pub struct FolderView {
     /// The sort. `None` means the folder uses `Settings::sort`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort: Option<Sort>,
+    /// Where its folders are among its files. `None` means the folder uses `Settings::folders_at`.
+    #[serde(rename = "foldersFirst", skip_serializing_if = "Option::is_none")]
+    pub folders_at: Option<FoldersAt>,
     /// What the list is grouped by, `GroupBy::None` for no headers. `None` means the folder uses `Settings::group_by`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group_by: Option<GroupBy>,
@@ -91,6 +94,8 @@ pub struct FolderViewPatch {
     pub columns: Option<Vec<ColumnId>>,
     /// The sort to set, or `None` to leave the folder's as it is.
     pub sort: Option<Sort>,
+    /// The place of its folders to set, or `None` to leave it as it is.
+    pub folders_at: Option<FoldersAt>,
     /// The grouping to set, or `None` to leave the folder's as it is.
     pub group_by: Option<GroupBy>,
     /// The view to set, or `None` to leave the folder's as it is.
@@ -221,6 +226,7 @@ impl Default for AppState {
 lenient_deserialize!(FolderView {
     "columns" => columns,
     "sort" => sort,
+    "foldersFirst" => folders_at,
     "groupBy" => group_by,
     "view" => view,
     "at" => at,
@@ -607,6 +613,9 @@ impl AppState {
                 }
                 if change.sort.is_some() {
                     next.sort = change.sort;
+                }
+                if change.folders_at.is_some() {
+                    next.folders_at = change.folders_at;
                 }
                 if change.group_by.is_some() {
                     next.group_by = change.group_by;

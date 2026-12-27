@@ -4,6 +4,7 @@
 use super::{Added, FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
 use crate::components::menus::{Entry, Glyph, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
 use crate::dialogs::plugin::allow;
+use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::plugins::Stands;
 use crate::plugins::draw::is_at_its_end;
@@ -11,7 +12,7 @@ use crate::plugins::showing::waits_for_engine;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
 use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING, FolderKind};
-use glint_model::entries::{Sort, SortKey};
+use glint_model::entries::{FoldersAt, Sort, SortKey};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::num::nearest_f32;
 use glint_model::plugins::{OfPlugin, Plugin};
@@ -329,8 +330,7 @@ impl FileList {
     /// A click on a header button: the first click sorts by it (the biggest, longest or newest first where that is what
     /// is wanted), the next turns the order round.
     pub(super) fn sort_by(&mut self, key: SortKey, cx: &mut Context<Self>) {
-        let pane = self.pane;
-        let Some(current) = self.explorer.read(cx).pane_tab(pane).map(|tab| tab.sort) else {
+        let Some(current) = self.explorer.read(cx).pane_tab(self.pane).map(|tab| tab.sort) else {
             return;
         };
         let next = Sort {
@@ -344,10 +344,15 @@ impl FileList {
                 _ => DESCENDING.contains(&key),
             },
         };
+        self.arrange(cx, |explorer, cx| explorer.set_sort(next, cx));
+    }
+
+    /// Sorts or groups this list. That acts on the pane the keyboard is in: a choice at this header makes it that pane.
+    fn arrange(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut Explorer, &mut Context<Explorer>)) {
+        let pane = self.pane;
         self.explorer.update(cx, |explorer, cx| {
-            // Sorting acts on the pane the keyboard is in: a click on this header makes it that pane.
             explorer.focus_pane(pane, cx);
-            explorer.set_sort(next, cx);
+            change(explorer, cx);
         });
     }
 
@@ -371,6 +376,7 @@ impl FileList {
                 .collect(),
             columns: view.columns.clone(),
             sort: view.sort,
+            folders_at: view.folders_at,
             group: view.group,
             // A search's or the Recycle Bin's columns are fixed; so is Group by in the grid.
             fixed: view.find.is_some() || view.source.recycled(),
@@ -462,14 +468,8 @@ impl FileList {
                 }
             }
             HeaderPick::LikeOthers => cx.emit(FileListEvent::ResetFolderView),
-            HeaderPick::Group(by) => {
-                let pane = self.pane;
-                self.explorer.update(cx, |explorer, cx| {
-                    // As a sort does: it acts on the pane the keyboard is in.
-                    explorer.focus_pane(pane, cx);
-                    explorer.set_group(by, cx);
-                });
-            }
+            HeaderPick::Group(by) => self.arrange(cx, |explorer, cx| explorer.set_group(by, cx)),
+            HeaderPick::Folders(at) => self.arrange(cx, |explorer, cx| explorer.set_folders_at(at, cx)),
             HeaderPick::Sort { key, column } => {
                 if data.sort.key != key {
                     self.sort_by(key, cx);
@@ -545,6 +545,8 @@ enum HeaderPick {
         key: SortKey,
         column: Option<ColumnId>,
     },
+    /// Puts the folders there among the files.
+    Folders(FoldersAt),
 }
 
 /// The columns of one plugin.
@@ -564,6 +566,7 @@ struct HeaderMenu {
     added: Vec<OfOne>,
     columns: Vec<ColumnId>,
     sort: Sort,
+    folders_at: Option<FoldersAt>,
     group: GroupBy,
     fixed: bool,
     like_others: Option<SharedString>,
@@ -657,6 +660,18 @@ impl HeaderMenu {
                 HeaderPick::Sort { key, column },
             );
         }
+        if let Some(now) = self.folders_at {
+            sorting.push(Node::Separator);
+            for at in FoldersAt::ALL {
+                row(
+                    &mut sorting,
+                    i18n::translate(at.label()),
+                    IconName::Check,
+                    Some(at == now),
+                    HeaderPick::Folders(at),
+                );
+            }
+        }
         nodes.push(submenu(t!("Sort by"), IconName::ArrowUpDown.into(), sorting));
         nodes.push(submenu(t!("Group by"), IconName::Layers.into(), grouping));
         nodes
@@ -684,6 +699,7 @@ mod tests {
                 key: SortKey::Name,
                 desc: false,
             },
+            folders_at: None,
             group: GroupBy::None,
             fixed: false,
             like_others: None,

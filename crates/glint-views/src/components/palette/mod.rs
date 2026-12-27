@@ -897,6 +897,7 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
                 }
             });
         }
+        C::FoldersAt(at) => explorer(cx).update(cx, |e, cx| e.set_folders_at(at, cx)),
         C::Tiles(size) => {
             explorer(cx).update(cx, |e, cx| e.set_tile_size(size, None, cx));
             choose_view(glint_model::store::ViewMode::Grid, cx);
@@ -1062,6 +1063,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
         view: View {
             can_flat: e.can_flatten(tab.id),
             mode: tab.view,
+            folders_at: tab.place_of_folders(),
             mapped: disk_usage::shows(cx, tab.id),
             covered: cover(tab.id, cx).is_some(),
         },

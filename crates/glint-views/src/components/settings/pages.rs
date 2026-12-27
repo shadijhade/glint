@@ -854,8 +854,8 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
-        glint_model::english!("Folders first"),
-        "sort order folders on top",
+        glint_model::english!("Folders and files"),
+        "folders first files first mixed together sort order on top bottom",
     ),
     entry(
         Page::Files,

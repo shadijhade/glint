@@ -7,7 +7,8 @@ use crate::components::tab_strip::Glyph;
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::platform::pickers;
-use crate::{actions, core_bridge, state, t, theme};
+use crate::{actions, core_bridge, i18n, state, t, theme};
+use glint_model::entries::FoldersAt;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::store::{PreviewPlace, Settings, StartFolder};
 
@@ -49,7 +50,7 @@ impl SettingsView {
     }
 
     /// What a folder lists, and how.
-    pub(super) fn listing(s: &Settings, t: &theme::Tokens) -> AnyElement {
+    pub(super) fn listing(s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
         let rows = vec![
             Self::flag(
                 "show-hidden",
@@ -59,13 +60,19 @@ impl SettingsView {
                 |s, v| s.show_hidden = v,
                 t,
             ),
-            Self::flag(
-                "folders-first",
-                t!("Folders first"),
-                None,
-                s.folders_first,
-                |s, v| s.folders_first = v,
+            Self::choice(
+                named(
+                    "folders-at",
+                    t!("Folders and files"),
+                    s.folder.per_folder_views.then(|| {
+                        t!("In every folder. Sort by, in a folder's right-click menu, changes it for that folder alone")
+                    }),
+                ),
+                &s.folders_at,
+                FoldersAt::ALL.map(|at| (at, i18n::translate(at.label()))).to_vec(),
+                |s, v| s.folders_at = v,
                 t,
+                cx,
             ),
             Self::flag(
                 "per-folder-views",

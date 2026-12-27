@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use chrono::{Datelike, Days, Local, NaiveDate, TimeZone};
 
-use crate::entries::{FileEntry, MarkReads};
+use crate::entries::{FileEntry, FoldersAt, MarkReads};
 use crate::file_types::{TYPE_GROUPS, kind_of, type_label};
 use crate::marks::{Marks, shown};
 
@@ -19,7 +19,7 @@ use crate::marks::{Marks, shown};
 pub enum GroupBy {
     /// No headers.
     None,
-    /// By the disk-usage map's color groups, folders first.
+    /// By the disk-usage map's color groups, with the folders before them, or after them where files come first.
     Kind,
     /// By how long ago the item was modified.
     Date,
@@ -203,6 +203,13 @@ impl DateBounds {
     }
 }
 
+/// The group of the folders, in a grouping that has one for them: before the others, or after them where files come
+/// first.
+fn folders_group(folders_at: FoldersAt) -> Group {
+    let rank = if folders_at == FoldersAt::Last { i64::MAX } else { -1 };
+    group(rank, crate::english!("Folders"))
+}
+
 fn size_group(size: u64) -> Group {
     if size == 0 {
         group(0, crate::english!("Empty"))
@@ -222,6 +229,7 @@ fn size_group(size: u64) -> Group {
 fn group_in(
     entry: &FileEntry,
     by: GroupBy,
+    folders_at: FoldersAt,
     bounds: Option<&DateBounds>,
     size_of: Option<&SizeOf<'_>>,
     marks: Option<MarkReads<'_, '_>>,
@@ -229,7 +237,7 @@ fn group_in(
     match by {
         GroupBy::Kind => {
             if entry.dir {
-                return group(-1, crate::english!("Folders"));
+                return folders_group(folders_at);
             }
             let name = kind_of(entry).group.name;
             let rank = kind_order()
@@ -240,7 +248,7 @@ fn group_in(
         }
         GroupBy::Type => {
             if entry.dir {
-                group(-1, crate::english!("Folders"))
+                folders_group(folders_at)
             } else {
                 Group {
                     rank: 0,
@@ -262,7 +270,7 @@ fn group_in(
             let size = if entry.dir {
                 match size_of.and_then(|f| f(entry)) {
                     Some(size) => size,
-                    None => return group(-1, crate::english!("Folders")),
+                    None => return folders_group(folders_at),
                 }
             } else {
                 entry.size
@@ -302,7 +310,7 @@ pub fn group_of(entry: &FileEntry, by: GroupBy, now: i64, size_of: Option<&SizeO
     } else {
         None
     };
-    group_in(entry, by, bounds.as_ref(), size_of, None)
+    group_in(entry, by, FoldersAt::First, bounds.as_ref(), size_of, None)
 }
 
 /// A header: its label, how many items it has and their size, and where its first row is.
@@ -353,7 +361,7 @@ pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&Si
         headers,
         lines,
         line_of,
-    } = group_order_marked(rows, by, now, size_of, None);
+    } = group_order_marked(rows, by, FoldersAt::First, now, size_of, None);
     Grouped {
         rows: order.iter().filter_map(|&at| rows.get(at).cloned()).collect(),
         headers,
@@ -542,11 +550,13 @@ fn order_buckets(mut buckets: Vec<Bucket>, row_count: usize) -> GroupedOrder {
     }
 }
 
-/// `rows` (sorted, entries or references to them) grouped `by`, as an order ([`GroupedOrder`]). `marks` gives
-/// each row's label for `GroupBy::Label`; without them the rows are one nameless group.
+/// `rows` (sorted, entries or references to them) grouped `by`, as an order ([`GroupedOrder`]). `folders_at` is where
+/// the rows have their folders, and so where a group of folders goes. `marks` gives each row's label for
+/// `GroupBy::Label`; without them the rows are one nameless group.
 pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
     rows: &[E],
     by: GroupBy,
+    folders_at: FoldersAt,
     now: i64,
     size_of: Option<&SizeOf<'_>>,
     marks: Option<MarkReads<'_, '_>>,
@@ -578,12 +588,12 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
                 computed_dir_size = Some(measured);
                 match measured {
                     Some(sz) => size_group(sz),
-                    None => group(-1, crate::english!("Folders")),
+                    None => folders_group(folders_at),
                 }
             }
             (GroupBy::Label, Some(m)) => label_group(entry, m),
             (GroupBy::Date, _) => date_group(entry, bounds.as_ref(), &mut labels),
-            _ => group_in(entry, by, bounds.as_ref(), size_of, marks),
+            _ => group_in(entry, by, folders_at, bounds.as_ref(), size_of, marks),
         };
         let entry_size = if entry.dir {
             match computed_dir_size {
@@ -744,7 +754,7 @@ mod tests {
         let refs: Vec<&FileEntry> = rows.iter().collect();
         for by in [GroupBy::Date, GroupBy::Kind, GroupBy::Type, GroupBy::None] {
             let copied = group_rows(&rows, by, now, None);
-            let ordered = group_order_marked(&refs, by, now, None, None);
+            let ordered = group_order_marked(&refs, by, FoldersAt::First, now, None, None);
             let names: Vec<&str> = ordered.order.iter().map(|&at| rows[at].name.as_str()).collect();
             let copied_names: Vec<&str> = copied.rows.iter().map(|r| r.name.as_str()).collect();
             assert_eq!(names, copied_names, "{by:?}");
@@ -871,7 +881,7 @@ mod tests {
             entry("jan.txt", local_ms(2026, 1, 5, 9, 0)),
             entry("dec.txt", local_ms(2025, 12, 20, 9, 0)),
         ];
-        let g = group_order_marked(&rows, GroupBy::Date, now, None, None);
+        let g = group_order_marked(&rows, GroupBy::Date, FoldersAt::First, now, None, None);
         let headers: Vec<&str> = g.headers.iter().map(|h| h.label.as_str()).collect();
         assert_eq!(headers, ["Last week", "Last month"]);
         let g = group_of(&entry("f", local_ms(2025, 11, 20, 9, 0)), GroupBy::Date, now, None);
@@ -936,6 +946,26 @@ mod tests {
     }
 
     #[test]
+    fn the_folders_have_the_last_group_where_files_come_first() {
+        let rows = [entry("a.txt", 1), entry("z.png", 1), entry("docs/", 1)];
+        for by in [GroupBy::Kind, GroupBy::Type, GroupBy::Size] {
+            let heads = |folders_at| {
+                let g = group_order_marked(&rows, by, folders_at, now(), None, None);
+                let at = g.headers.iter().position(|h| h.label == "Folders");
+                (at, g.headers.len() - 1)
+            };
+            assert_eq!(heads(FoldersAt::First).0, Some(0), "{by:?}");
+            assert_eq!(
+                heads(FoldersAt::Among).0,
+                Some(0),
+                "{by:?}: a group can't be among the others"
+            );
+            let (at, last) = heads(FoldersAt::Last);
+            assert_eq!(at, Some(last), "{by:?}");
+        }
+    }
+
+    #[test]
     fn rows_keep_their_order_inside_a_group() {
         let rows = vec![
             entry("c.png", 1),
@@ -994,7 +1024,7 @@ mod tests {
             of: &of,
             labels: &labels,
         };
-        let g = group_order_marked(&rows, GroupBy::Label, now(), None, Some(reads));
+        let g = group_order_marked(&rows, GroupBy::Label, FoldersAt::First, now(), None, Some(reads));
         let heads: Vec<(&str, usize)> = g.headers.iter().map(|h| (h.label.as_str(), h.count)).collect();
         assert_eq!(
             heads,
@@ -1012,7 +1042,7 @@ mod tests {
     #[test]
     fn grouping_by_label_without_marks_is_one_nameless_group() {
         let rows = [entry("a", 1), entry("b", 1)];
-        let g = group_order_marked(&rows, GroupBy::Label, now(), None, None);
+        let g = group_order_marked(&rows, GroupBy::Label, FoldersAt::First, now(), None, None);
         assert_eq!(g.headers.len(), 1);
         assert_eq!(g.headers[0].label, "");
     }

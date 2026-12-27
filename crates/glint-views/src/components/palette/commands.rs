@@ -16,7 +16,7 @@ use crate::plugins::Opens;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
 use glint_model::custom::CustomCommand;
-use glint_model::entries::{FileEntry, SortKey};
+use glint_model::entries::{FileEntry, FoldersAt, SortKey};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
@@ -75,6 +75,8 @@ pub enum Change {
     Sort(SortKey),
     /// Sort the tab by the key it is sorted by: up (false) or down (true).
     SortOrder(bool),
+    /// Put the tab's folders before its files, after them or among them.
+    FoldersAt(FoldersAt),
     /// Tiles of this size, in the grid.
     Tiles(TileSize),
     /// Dark or light theme.
@@ -287,6 +289,8 @@ pub struct View {
     pub can_flat: bool,
     /// The view the tab shows it in.
     pub mode: ViewMode,
+    /// Where its folders are among its files. None where there are never any.
+    pub folders_at: Option<FoldersAt>,
     /// The tab shows its disk usage map.
     pub mapped: bool,
     /// That map, or Time Machine, is on screen in the place of the files.
@@ -298,6 +302,7 @@ impl Default for View {
         Self {
             can_flat: false,
             mode: ViewMode::List,
+            folders_at: None,
             mapped: false,
             covered: false,
         }

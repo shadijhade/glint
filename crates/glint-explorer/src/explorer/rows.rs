@@ -12,8 +12,9 @@
 use super::choose::Choosing;
 use super::types::{Hit, Hits};
 use glint_model::entries::{
-    CellOf, DiffStatus, EntryTest, FactsOf, FileEntry, MarkReads, MarksOf, MediaFacts, Reads, SizeOf, Sort, SortKey,
-    TakenOf, by_name, entry_order_by, is_filter_term, is_hidden, is_marks_term, matcher, matcher_marks, typed_without,
+    CellOf, DiffStatus, EntryTest, FactsOf, FileEntry, FoldersAt, MarkReads, MarksOf, MediaFacts, Reads, SizeOf, Sort,
+    SortKey, TakenOf, by_name, entry_order_by, is_filter_term, is_hidden, is_marks_term, matcher, matcher_marks,
+    typed_without,
 };
 use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
 use glint_model::natural::NameKeys;
@@ -161,8 +162,11 @@ impl PartialEq for RowInside {
 pub struct RowSpec {
     /// The sort key and its direction.
     pub sort: Sort,
-    /// Settings → Files → Folders first.
-    pub folders_first: bool,
+    /// Where the folders are among the files.
+    pub folders_at: FoldersAt,
+    /// Whether the listing is in the order to show, as a frozen tab holds it: the sort and the folders' place are not
+    /// asked then, and only a group of the folders still goes by that place.
+    pub held: bool,
     /// Settings → Files → Show hidden items.
     pub show_hidden: bool,
     /// What another program's dialog asks for, in a window that answers it: the files it doesn't are left out.
@@ -199,7 +203,8 @@ impl Default for RowSpec {
                 key: SortKey::Name,
                 desc: false,
             },
-            folders_first: true,
+            folders_at: FoldersAt::First,
+            held: false,
             show_hidden: false,
             choosing: None,
             filter: String::new(),
@@ -212,6 +217,16 @@ impl Default for RowSpec {
             media: None,
             cells: None,
         }
+    }
+}
+
+impl RowSpec {
+    /// Whether the rows are in the order that the listing is in: the engine's, by name with the folders first, or the one
+    /// that a frozen tab holds.
+    pub(super) fn is_as_listed(&self) -> bool {
+        let by_engine =
+            self.presorted && self.folders_at == FoldersAt::First && self.sort.key == SortKey::Name && !self.sort.desc;
+        by_engine || self.held
     }
 }
 
@@ -334,15 +349,6 @@ impl Rows {
             other_kinds: 0,
             found: Hint::default(),
             id: new_id(),
-        }
-    }
-
-    /// The rows of `entries` that `order` picks, in its order.
-    #[must_use]
-    pub fn picked(entries: Arc<[FileEntry]>, order: Arc<[u32]>) -> Self {
-        Rows {
-            order: Some(order),
-            ..Rows::identity(entries)
         }
     }
 
@@ -511,7 +517,7 @@ impl Rows {
     }
 
     /// The entries the rows are drawn from, shared: the listing's own, or the grouped copy.
-    pub(super) fn shared(&self) -> &Arc<[FileEntry]> {
+    pub fn shared(&self) -> &Arc<[FileEntry]> {
         &self.entries
     }
 
@@ -584,7 +590,7 @@ pub(super) fn marks_reader(map: &HashMap<PathBuf, glint_model::marks::Marks>) ->
 
 /// Makes the rows for `entries` under `spec`. `now` is the time for Group by date (ms since the epoch).
 ///
-/// The steps, in order: sort (skipped for the engine's own order), hide hidden items, narrow by the filter, then group.
+/// The steps, in order: sort (skipped for the listing's own order), hide hidden items, narrow by the filter, then group.
 #[must_use]
 pub fn build_rows(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64) -> Rows {
     build_rows_while(entries, spec, now, &|| true)
@@ -599,7 +605,7 @@ pub(super) fn build_rows_while(
     now: i64,
     wanted: &dyn Fn() -> bool,
 ) -> Rows {
-    let by_default = spec.presorted && spec.folders_first && spec.sort.key == SortKey::Name && !spec.sort.desc;
+    let as_listed = spec.is_as_listed();
     // `matcher` is `None` for text that filters nothing (empty, or asking the models).
     let of = spec.marked.as_ref().map(|m| marks_reader(&m.marks));
     let mark_reads = spec
@@ -628,11 +634,11 @@ pub(super) fn build_rows_while(
             return Rows::identity(entries.clone());
         };
         (hidden, other_kinds) = (kept.hidden, kept.other_kinds);
-        // Nothing was left out and the order is the engine's: the listing is the rows.
-        if kept.order.len() != entries.len() || !by_default {
+        // Nothing was left out and the order is the listing's: the listing is the rows.
+        if kept.order.len() != entries.len() || !as_listed {
             order = Some(kept.order);
         }
-    } else if !by_default {
+    } else if !as_listed {
         order = Some(
             (0..entries.len())
                 .map(|i| u32::try_from(i).unwrap_or(u32::MAX))
@@ -652,7 +658,7 @@ pub(super) fn build_rows_while(
             }
         }
     });
-    if !by_default {
+    if !as_listed {
         if !wanted() {
             return Rows::identity(entries.clone());
         }
@@ -701,6 +707,7 @@ fn grouped(sorted: &Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads
     } = group_order_marked(
         &shown,
         spec.group,
+        spec.folders_at,
         now,
         group_size.as_ref().map(|f| -> &GroupSizeOf { f }),
         mark_reads,
@@ -843,7 +850,7 @@ fn sort_order<'s>(
     };
     let compare = entry_order_by(
         spec.sort,
-        spec.folders_first,
+        spec.folders_at,
         spec.presorted,
         reads,
         |slot: &Slot| slot.entry,

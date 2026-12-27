@@ -86,7 +86,14 @@ fn order_by(key: SortKey, desc: bool, with: Option<&HashMap<String, Marks>>, nam
         marks: of.as_deref().map(|f| MarkReads { of: f, labels: &labels }),
         ..Reads::default()
     };
-    let cmp = entry_order_by(Sort { key, desc }, false, false, reads, entry_itself, by_name);
+    let cmp = entry_order_by(
+        Sort { key, desc },
+        FoldersAt::Among,
+        false,
+        reads,
+        entry_itself,
+        by_name,
+    );
     let mut list: Vec<FileEntry> = names.iter().map(|n| entry(n)).collect();
     list.sort_by(&cmp);
     list.iter().map(|e| e.name.clone()).collect()
@@ -176,7 +183,7 @@ fn a_sort_by_label_asks_for_a_rows_marks_once_a_row_not_once_a_comparison() {
             key: SortKey::Label,
             desc: false,
         },
-        false,
+        FoldersAt::Among,
         false,
         reads,
         entry_itself,
@@ -209,7 +216,7 @@ fn how_long_ten_thousand_marked_rows_take_to_sort_by_label() {
             key: SortKey::Label,
             desc: false,
         },
-        false,
+        FoldersAt::Among,
         false,
         reads,
         entry_itself,

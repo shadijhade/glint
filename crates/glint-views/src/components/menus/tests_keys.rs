@@ -83,6 +83,7 @@ fn task_key(task: &Task) -> String {
                 "task:sort-ascending"
             }
         }
+        Task::FoldersAt(at) => return format!("task:folders-at:{}", format!("{at:?}").to_lowercase()),
         Task::GroupBy(by) => return format!("task:group-by:{}", format!("{by:?}").to_lowercase()),
         Task::TileSize(size) => return format!("task:tile-size:{}", size.as_str()),
     };

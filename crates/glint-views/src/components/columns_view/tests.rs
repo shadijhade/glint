@@ -142,7 +142,7 @@ impl Rig {
     fn names(&self, which: Which) -> Vec<String> {
         self.view.read_with(&self.visual, |v, _| {
             let side = v.side(which);
-            (0..side.shown.len())
+            (0..side.count())
                 .filter_map(|i| side.entry(i).map(|e| e.name.clone()))
                 .collect()
         })
@@ -462,6 +462,57 @@ fn hidden_items_show_only_when_the_setting_says_so_without_listing_again(cx: &mu
         .update(|_, cx| state::update(cx, |settings| settings.show_hidden = false));
     settle(&mut rig.visual);
     assert!(!rig.names(Which::Next).contains(&".secret".to_string()));
+}
+
+#[gpui_kit::test]
+fn the_folders_are_where_each_folder_has_them_without_listing_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    rig.focus_item(REPORTS);
+    let (above, inside) = (rig.names(Which::Parent), rig.names(Which::Next));
+    assert_eq!(above, ["Downloads", "Projects", "الصور", "ملاحظات.txt"]);
+    assert_eq!(inside, ["أرشيف", "تقرير الربع الأول.pdf", "ملخص.txt"]);
+    let listed = rig.disk.listed().len();
+    // Settings' choice is for every folder without one of its own.
+    rig.visual
+        .update(|_, cx| state::update(cx, |settings| settings.folders_at = FoldersAt::Last));
+    settle(&mut rig.visual);
+    assert_eq!(
+        rig.names(Which::Parent),
+        ["ملاحظات.txt", "Downloads", "Projects", "الصور"]
+    );
+    assert_eq!(rig.names(Which::Next), ["تقرير الربع الأول.pdf", "ملخص.txt", "أرشيف"]);
+    assert_eq!(rig.disk.listed().len(), listed, "put in order again, not listed again");
+    // The keyboard is still on the open folder in the one above, and at the start of the other.
+    assert_eq!(rig.cursor(Which::Parent), rig.index_of(Which::Parent, "Projects"));
+    assert_eq!(rig.cursor(Which::Next), 0);
+    // The folder above has its own from here on.
+    rig.navigate(ME);
+    rig.visual.update(|_, cx| {
+        let explorer = rig.explorer.clone();
+        explorer.update(cx, |e, cx| e.set_folders_at(FoldersAt::Among, cx));
+    });
+    rig.navigate(PROJECTS);
+    rig.focus_item(REPORTS);
+    assert_eq!(
+        rig.names(Which::Parent),
+        ["Downloads", "Projects", "الصور", "ملاحظات.txt"]
+    );
+    assert_eq!(rig.names(Which::Next), ["تقرير الربع الأول.pdf", "ملخص.txt", "أرشيف"]);
+}
+
+/// The order can change while a folder is read, and while what was read is put in order.
+#[gpui_kit::test]
+fn a_listing_shows_in_the_order_that_was_chosen_meanwhile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let gate = rig.disk.hold(REPORTS);
+    rig.focus_item(REPORTS);
+    rig.visual
+        .update(|_, cx| state::update(cx, |settings| settings.folders_at = FoldersAt::Last));
+    gate.send_blocking(()).ok();
+    settle(&mut rig.visual);
+    assert_eq!(rig.names(Which::Next), ["تقرير الربع الأول.pdf", "ملخص.txt", "أرشيف"]);
 }
 
 #[gpui_kit::test]
@@ -1065,13 +1116,8 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
     let elsewhere = vec![PathBuf::from(r"D:\Elsewhere\a.txt")];
     let (over_folder, over_empty, same_place) = rig.visual.update(|window, cx| {
         window.render_frame(cx);
-        let index = view.read(cx).side(which).shown.iter().position(|&i| {
-            view.read(cx)
-                .side(which)
-                .raw
-                .as_ref()
-                .is_some_and(|r| r[i].name == "الصور")
-        });
+        let rows = view.read(cx).side(which).rows.clone().unwrap_or_default();
+        let index = rows.iter().position(|entry| entry.name == "الصور");
         let list = window.find("columns-parent-drop").bounds();
         view.update(cx, |v, _| v.side_mut(which).list_at = list);
         let height = f32::from(space(7.).to_pixels(window.rem_size()));
@@ -1242,11 +1288,10 @@ fn a_drop_above_a_rows_first_pixel_goes_to_the_row_above(cx: &mut TestAppContext
         let inner_top = window.find(row_id(which, 0)).bounds().origin.y;
         let height = f32::from(space(7.).to_pixels(window.rem_size()));
         let view = view.read(cx);
-        let side = view.side(which);
-        let row = side
-            .shown
+        let rows = view.side(which).rows.as_ref().expect("it was read");
+        let row = rows
             .iter()
-            .position(|&i| side.raw.as_ref().is_some_and(|raw| raw[i].name == "الصور"))
+            .position(|entry| entry.name == "الصور")
             .expect("the pictures folder");
         let probe = |dy: f32| {
             let at = point(

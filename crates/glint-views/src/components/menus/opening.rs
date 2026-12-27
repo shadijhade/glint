@@ -320,6 +320,7 @@ impl MenuHost {
             let look = folder::Look {
                 view: tab.view,
                 sort: tab.sort,
+                folders_at: tab.place_of_folders(),
                 group: tab.group,
                 hidden: settings.show_hidden,
                 preview: settings.preview.show_preview_pane,

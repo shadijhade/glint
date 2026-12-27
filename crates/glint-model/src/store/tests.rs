@@ -1,6 +1,6 @@
 use super::*;
 use crate::custom::CustomCommand;
-use crate::entries::SortKey;
+use crate::entries::{FoldersAt, SortKey};
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::paths::KnownId;
@@ -893,6 +893,57 @@ fn a_folders_grouping_is_kept_beside_its_sort_and_nothing_is_one_too() {
     assert_eq!(read(r#"{"view":"grid","at":5}"#).group_by, None);
     let newer = read(r#"{"view":"grid","groupBy":"project","at":5}"#);
     assert_eq!((newer.group_by, newer.view), (None, Some(ViewMode::Grid)));
+}
+
+/// Up to version 1.0 it was a switch, on for folders first and off for folders among the files.
+#[test]
+fn the_place_of_folders_is_saved_as_the_switch_it_was_and_files_first_beside_that() {
+    let read = |saved: &str| {
+        let mut settings = Settings {
+            folders_at: FoldersAt::Among,
+            ..Settings::default()
+        };
+        let map = serde_json::from_str(&format!(r#"{{"foldersFirst":{saved}}}"#)).expect("an object");
+        let unread = settings.read_fields(map);
+        (settings.folders_at, unread)
+    };
+    for (at, saved) in [
+        (FoldersAt::First, "true"),
+        (FoldersAt::Among, "false"),
+        (FoldersAt::Last, r#""last""#),
+    ] {
+        assert_eq!(serde_json::to_string(&at).expect("JSON"), saved);
+        assert_eq!(read(saved), (at, vec![]));
+    }
+    // What a later version may have, or an edited file, changes nothing.
+    for unknown in [r#""middle""#, "1", "null", "{}"] {
+        assert_eq!(read(unknown), (FoldersAt::Among, vec!["foldersFirst"]), "{unknown}");
+    }
+    // A folder keeps its own beside its sort, and one that has none says nothing of it.
+    let mut s = AppState::default();
+    let set = |s: &mut AppState, change: FolderViewPatch| s.set_folder_view(&place("C:\\Downloads"), Some(change), 10);
+    let grid = Some(ViewMode::Grid);
+    set(
+        &mut s,
+        FolderViewPatch {
+            view: grid,
+            ..Default::default()
+        },
+    );
+    let text = |s: &AppState| serde_json::to_string(s.folder_view(&place("C:\\Downloads")).expect("a view"));
+    assert_eq!(text(&s).expect("JSON"), r#"{"view":"grid","at":10}"#);
+    let folders_at = Some(FoldersAt::Last);
+    set(
+        &mut s,
+        FolderViewPatch {
+            folders_at,
+            ..Default::default()
+        },
+    );
+    let text = text(&s).expect("JSON");
+    assert_eq!(text, r#"{"foldersFirst":"last","view":"grid","at":10}"#);
+    let kept: FolderView = serde_json::from_str(&text).expect("a view");
+    assert_eq!((kept.folders_at, kept.view), (folders_at, grid));
 }
 
 #[test]

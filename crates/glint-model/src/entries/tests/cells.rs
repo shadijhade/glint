@@ -16,7 +16,14 @@ fn sorted(rows: &[(&str, Value)], desc: bool) -> String {
         key: SortKey::Plugin(column),
         desc,
     };
-    list.sort_by(entry_order_by(sort, true, false, reads, entry_itself, by_name));
+    list.sort_by(entry_order_by(
+        sort,
+        FoldersAt::First,
+        false,
+        reads,
+        entry_itself,
+        by_name,
+    ));
     names(&list)
 }
 
@@ -54,7 +61,7 @@ fn a_column_nobody_fills_keeps_the_order_of_the_names() {
             key: SortKey::Plugin(column),
             desc,
         };
-        let by = sort_entries(list.clone(), sort, true, false, None, None, None);
+        let by = sort_entries(list.clone(), sort, FoldersAt::First, false, None, None, None);
         assert_eq!(names(&by), "a,b,c");
     }
 }

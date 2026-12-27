@@ -31,8 +31,8 @@ const BY_NAME: Sort = Sort {
     desc: false,
 };
 
-fn sorted(list: &[FileEntry], sort: Sort, folders_first: bool, presorted: bool) -> Vec<FileEntry> {
-    sort_entries(list.to_vec(), sort, folders_first, presorted, None, None, None)
+fn sorted(list: &[FileEntry], sort: Sort, folders_at: FoldersAt, presorted: bool) -> Vec<FileEntry> {
+    sort_entries(list.to_vec(), sort, folders_at, presorted, None, None, None)
 }
 
 /// The core's `natural_cmp` and `natural_key` (glint-core's fsx.rs), copied to check this module's order against
@@ -329,18 +329,18 @@ fn the_listing() -> Vec<FileEntry> {
 
 #[test]
 fn sorting_by_every_key() {
-    let presorted = sorted(&the_listing(), BY_NAME, true, false);
+    let presorted = sorted(&the_listing(), BY_NAME, FoldersAt::First, false);
     assert_eq!(names(&presorted), "b,a.txt,B.txt,c.md");
     let again = presorted.clone();
     let pointer = presorted.as_ptr();
-    let kept = sort_entries(presorted, BY_NAME, true, true, None, None, None);
+    let kept = sort_entries(presorted, BY_NAME, FoldersAt::First, true, None, None, None);
     assert_eq!(kept.as_ptr(), pointer, "default view must not copy");
     assert_eq!(kept, again);
-    let sort = |key, desc, first| names(&sorted(&again, Sort { key, desc }, first, true));
-    assert_eq!(sort(SortKey::Name, true, true), "b,c.md,B.txt,a.txt");
-    assert_eq!(sort(SortKey::Size, true, true), "b,a.txt,B.txt,c.md");
-    assert_eq!(sort(SortKey::Modified, false, false), "b,c.md,B.txt,a.txt");
-    assert_eq!(sort(SortKey::Type, false, true), "b,c.md,a.txt,B.txt");
+    let sort = |key, desc, at| names(&sorted(&again, Sort { key, desc }, at, true));
+    assert_eq!(sort(SortKey::Name, true, FoldersAt::First), "b,c.md,B.txt,a.txt");
+    assert_eq!(sort(SortKey::Size, true, FoldersAt::First), "b,a.txt,B.txt,c.md");
+    assert_eq!(sort(SortKey::Modified, false, FoldersAt::Among), "b,c.md,B.txt,a.txt");
+    assert_eq!(sort(SortKey::Type, false, FoldersAt::First), "b,c.md,a.txt,B.txt");
     let folder_size = |e: &FileEntry| if e.dir { 100 } else { e.size };
     let by_size = sort_entries(
         again,
@@ -348,13 +348,35 @@ fn sorting_by_every_key() {
             key: SortKey::Size,
             desc: true,
         },
-        true,
+        FoldersAt::First,
         true,
         Some(&folder_size),
         None,
         None,
     );
     assert_eq!(names(&by_size), "b,a.txt,B.txt,c.md");
+}
+
+#[test]
+fn folders_come_before_the_files_after_them_or_among_them_whatever_the_sort() {
+    let mut list = the_listing();
+    list.push(entry("d/"));
+    let by = |key, desc, at| names(&sorted(&list, Sort { key, desc }, at, false));
+    assert_eq!(by(SortKey::Name, false, FoldersAt::First), "b,d,a.txt,B.txt,c.md");
+    assert_eq!(by(SortKey::Name, false, FoldersAt::Last), "a.txt,B.txt,c.md,b,d");
+    assert_eq!(by(SortKey::Name, false, FoldersAt::Among), "a.txt,b,B.txt,c.md,d");
+    // Descending turns each part round, and neither changes its place.
+    assert_eq!(by(SortKey::Name, true, FoldersAt::First), "d,b,c.md,B.txt,a.txt");
+    assert_eq!(by(SortKey::Name, true, FoldersAt::Last), "c.md,B.txt,a.txt,d,b");
+    // The biggest files at the top, and the folders at the foot.
+    assert_eq!(by(SortKey::Size, true, FoldersAt::Last), "a.txt,B.txt,c.md,b,d");
+    assert_eq!(by(SortKey::Type, false, FoldersAt::Last), "c.md,a.txt,B.txt,b,d");
+    // What the engine lists comes with its folders first: only that order is taken as it is.
+    let listed = sorted(&list, BY_NAME, FoldersAt::First, false);
+    for at in FoldersAt::ALL {
+        let again = names(&sorted(&listed, BY_NAME, at, true));
+        assert_eq!(again, by(SortKey::Name, false, at), "{at:?}");
+    }
 }
 
 #[test]
@@ -369,13 +391,13 @@ fn date_taken_is_when_a_photo_says_else_the_date_modified() {
         desc: false,
     };
     let five = |e: &FileEntry| (e.name == "a.jpg").then_some(5);
-    let by = sort_entries(shots.to_vec(), taken, true, false, None, Some(&five), None);
+    let by = sort_entries(shots.to_vec(), taken, FoldersAt::First, false, None, Some(&five), None);
     assert_eq!(names(&by), "a.jpg,b.jpg,c.txt");
     let desc = Sort {
         key: SortKey::Taken,
         desc: true,
     };
-    let by = sort_entries(shots.to_vec(), desc, true, false, None, Some(&five), None);
+    let by = sort_entries(shots.to_vec(), desc, FoldersAt::First, false, None, Some(&five), None);
     assert_eq!(names(&by), "c.txt,b.jpg,a.jpg");
 }
 
@@ -413,7 +435,8 @@ fn sorting_by_what_songs_and_photos_say() {
     .collect();
     let of = |e: &FileEntry| said.get(&e.path);
     let by = |key, desc| {
-        let sorted = sort_entries(songs.clone(), Sort { key, desc }, true, false, None, None, Some(&of));
+        let first = FoldersAt::First;
+        let sorted = sort_entries(songs.clone(), Sort { key, desc }, first, false, None, None, Some(&of));
         sorted.iter().map(|e| e.name.clone()).collect::<Vec<_>>()
     };
     assert_eq!(by(SortKey::Duration, false), ["b.mp3", "a.mp3", "c.mp3"]);
@@ -454,7 +477,7 @@ fn sorting_by_dimensions_and_missing_facts() {
         names(&sort_entries(
             pictures.clone(),
             sort,
-            true,
+            FoldersAt::First,
             false,
             None,
             None,
@@ -543,7 +566,14 @@ fn order_reading(list: &[FileEntry], sort: Sort, said: Option<&HashMap<String, M
         ..Reads::default()
     };
     let mut sorted = list.to_vec();
-    sorted.sort_by(entry_order_by(sort, true, false, reads, entry_itself, by_name));
+    sorted.sort_by(entry_order_by(
+        sort,
+        FoldersAt::First,
+        false,
+        reads,
+        entry_itself,
+        by_name,
+    ));
     names(&sorted)
 }
 
@@ -621,7 +651,7 @@ fn a_sort_by_artist_or_album_reads_a_rows_facts_once_a_row_not_once_a_comparison
         let mut sorted = list.clone();
         sorted.sort_by(entry_order_by(
             Sort { key, desc: false },
-            false,
+            FoldersAt::Among,
             false,
             reads,
             entry_itself,
@@ -672,7 +702,7 @@ fn a_sort_by_size_or_date_taken_reads_a_rows_value_once_a_row_not_once_a_compari
             key: SortKey::Size,
             desc: false,
         },
-        false,
+        FoldersAt::Among,
         false,
         reads,
         entry_itself,
@@ -696,7 +726,7 @@ fn a_sort_by_size_or_date_taken_reads_a_rows_value_once_a_row_not_once_a_compari
             key: SortKey::Taken,
             desc: false,
         },
-        false,
+        FoldersAt::Among,
         false,
         reads,
         entry_itself,
@@ -728,7 +758,7 @@ fn rows_that_share_an_empty_path_do_not_share_a_cached_value() {
             key: SortKey::Size,
             desc: false,
         },
-        false,
+        FoldersAt::Among,
         false,
         reads,
         entry_itself,
@@ -752,7 +782,7 @@ fn how_long_ten_thousand_songs_take_to_sort_by_artist() {
             key: SortKey::Artist,
             desc: false,
         },
-        false,
+        FoldersAt::Among,
         false,
         reads,
         entry_itself,

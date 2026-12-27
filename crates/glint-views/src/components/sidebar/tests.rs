@@ -12,6 +12,7 @@ use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_w
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, DropPlace};
 use crate::platform::file_dialog::testing::{FakeDialog, asked_with};
 use crate::testing;
+use glint_model::entries::FoldersAt;
 use glint_model::file_dialog::Wants;
 use glint_model::location::{Location, Place};
 use glint_model::marks::{Marks, default_labels};
@@ -991,7 +992,7 @@ fn an_explorer_change_the_sidebar_does_not_show_rebuilds_nothing(cx: &mut TestAp
     w.explorer.update(&mut w.cx, |e, cx| {
         e.set_selection([format!("{HOME}\\readme.txt")], None, None, cx);
     });
-    w.cx.update(|_, cx| state::update(cx, |s| s.folders_first = !s.folders_first));
+    w.cx.update(|_, cx| state::update(cx, |s| s.folders_at = FoldersAt::Among));
     w.cx.run_until_parked();
     assert_eq!(built(&mut w), before);
     // Another folder does.

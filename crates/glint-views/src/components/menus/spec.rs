@@ -588,6 +588,8 @@ pub enum Task {
     SortBy(glint_model::entries::SortKey),
     /// Turns the list's order round to this one, keeping the column.
     SortOrder { desc: bool },
+    /// Puts the list's folders before its files, after them or among them.
+    FoldersAt(glint_model::entries::FoldersAt),
     /// Groups the list (Group by).
     GroupBy(glint_model::groups::GroupBy),
     /// Shows the grid with tiles of this size.

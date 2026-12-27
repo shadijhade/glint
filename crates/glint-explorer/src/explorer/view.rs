@@ -8,11 +8,12 @@ use super::tab::{PathSet, Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
 use super::view_mode::views_per_folder;
 use glint_model::columns::ColumnId;
+use glint_model::entries::FoldersAt;
 use glint_model::format::now_ms;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::store::FolderViewPatch;
-use gpui_kit::{Context, Task};
+use gpui_kit::{App, Context, Task};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -114,6 +115,14 @@ impl Explorer {
         cx.notify();
     }
 
+    /// Where `folder` has its folders among its files when it is open: its own place for them, else Settings'.
+    #[must_use]
+    pub fn folders_at(&self, folder: &Location, cx: &App) -> FoldersAt {
+        let own = self.memory.folder_view(folder).filter(|_| views_per_folder(cx));
+        own.and_then(|own| own.folders_at)
+            .unwrap_or_else(|| Prefs::one(cx, |settings| settings.folders_at))
+    }
+
     /// Keeps `change` in the own view of the folder that tab `id` shows. Returns false, having changed nothing, where
     /// no folder keeps one: without Settings → "Each folder keeps its own view", on a page and in a search's results.
     pub(super) fn keep_in_folder(&mut self, id: TabId, change: FolderViewPatch, cx: &mut Context<Self>) -> bool {
@@ -126,7 +135,7 @@ impl Explorer {
         true
     }
 
-    /// "Like other folders again": clears the columns, sort, grouping and view kept for `folder`.
+    /// "Like other folders again": clears the columns, order, grouping and view kept for `folder`.
     pub fn reset_folder_view(&mut self, folder: &Location, cx: &mut Context<Self>) {
         self.memory.set_folder_view(folder, None, now_ms());
         cx.emit(ExplorerEvent::MemoryChanged);

@@ -15,7 +15,7 @@ use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
 use glint_model::aware::Algo;
-use glint_model::entries::{SortKey, is_closed};
+use glint_model::entries::{FoldersAt, SortKey, is_closed};
 use glint_model::format::format_date_shared;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
@@ -121,7 +121,7 @@ pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: 
             || Box::new(actions::ChooseColumns),
         ),
     );
-    sort_rows(shape, push);
+    sort_rows(inputs, shape, push);
     push(
         on_disk && !inputs.listing.in_archive,
         Command::action(
@@ -143,8 +143,8 @@ pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: 
     );
 }
 
-/// The columns view, the sort keys and the order, where a tab lists something.
-fn sort_rows(shape: Shape, push: &mut impl FnMut(bool, Command)) {
+/// The columns view, the sort keys, the order and the place of the folders, where a tab lists something.
+fn sort_rows(inputs: &Inputs, shape: Shape, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
         matches!(shape, Shape::List | Shape::Grid | Shape::Covered),
@@ -177,6 +177,16 @@ fn sort_rows(shape: Shape, push: &mut impl FnMut(bool, Command)) {
             shape != Shape::ListOnly,
             Command::change(id, label, icon, Change::SortOrder(desc)),
         );
+    }
+    let Some(now) = inputs.view.folders_at else { return };
+    for (id, label, at) in [
+        ("folders-first", t!("Sort folders first"), FoldersAt::First),
+        ("files-first", t!("Sort files first"), FoldersAt::Last),
+        ("folders-among", t!("Sort folders and files together"), FoldersAt::Among),
+    ] {
+        let mut command = Command::change(id, label, I::ArrowUpDown, Change::FoldersAt(at));
+        command.search_only = true;
+        push(shape != Shape::ListOnly && at != now, command);
     }
 }
 

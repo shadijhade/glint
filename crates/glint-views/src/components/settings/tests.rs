@@ -21,6 +21,8 @@ use crate::testing::{self, Host};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::index::{VolumeSource, VolumeState};
 use glint_core::{openers, verbs};
+#[cfg(test)]
+use glint_model::entries::FoldersAt;
 use glint_model::store::{AppState, Backdrop};
 #[cfg(test)]
 use glint_model::store::{Theme, ThemeMemory};
@@ -734,10 +736,15 @@ fn a_switch_and_its_label_change_the_settings(cx: &mut TestAppContext) {
     // The label toggles it too.
     click(&mut visual, "settings-label-show-hidden");
     assert!(!settings(&mut visual).show_hidden);
-    // "Folders first" is on by default.
-    assert!(settings(&mut visual).folders_first);
-    click(&mut visual, "settings-switch-folders-first");
-    assert!(!settings(&mut visual).folders_first);
+    // "Each folder keeps its own view" is on by default.
+    assert!(settings(&mut visual).folder.per_folder_views);
+    click(&mut visual, "settings-switch-per-folder-views");
+    assert!(!settings(&mut visual).folder.per_folder_views);
+    // The folders have three places.
+    for (i, at) in FoldersAt::ALL.into_iter().enumerate().rev() {
+        click(&mut visual, &format!("settings-choice-folders-at-{i}"));
+        assert_eq!(settings(&mut visual).folders_at, at);
+    }
 }
 
 #[gpui_kit::test]

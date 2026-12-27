@@ -3294,6 +3294,20 @@ msgstr "Musik"
 msgid "Downloads"
 msgstr "Downloads"
 
+#: crates/glint-model/src/entries/sort.rs
+msgid "Folders first"
+msgstr "Ordner zuerst"
+
+#. a list has its files before its folders.
+#: crates/glint-model/src/entries/sort.rs
+msgid "Files first"
+msgstr "Dateien zuerst"
+
+#. a list has its folders and files in one order, with neither of them first.
+#: crates/glint-model/src/entries/sort.rs
+msgid "Mixed"
+msgstr "Gemischt"
+
 #: crates/glint-model/src/file_types.rs
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Images"
@@ -10085,6 +10099,18 @@ msgid "Sort descending"
 msgstr "Absteigend sortieren"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort folders first"
+msgstr "Ordner zuerst sortieren"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort files first"
+msgstr "Dateien zuerst sortieren"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort folders and files together"
+msgstr "Ordner und Dateien zusammen sortieren"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Zoom in: larger tiles"
 msgstr "Vergrößern: größere Kacheln"
 
@@ -12726,8 +12752,16 @@ msgstr "Dateien und Ordner, die Windows als ausgeblendet kennzeichnet · Ctrl+H"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Folders first"
-msgstr "Ordner zuerst"
+msgid "Folders and files"
+msgstr "Ordner und Dateien"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In every folder. Sort by, in a folder's right-click menu, changes it for "
+"that folder alone"
+msgstr ""
+"In jedem Ordner. „Sortieren nach“ im Kontextmenü eines Ordners ändert es nur "
+"für diesen Ordner"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

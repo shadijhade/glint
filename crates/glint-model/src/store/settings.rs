@@ -4,7 +4,7 @@ use super::saved_paths::PathOut;
 use super::{PathsOut, read_paths};
 use crate::columns::ColumnId;
 use crate::custom::{CustomCommand, read_commands};
-use crate::entries::{Sort, SortKey};
+use crate::entries::{FoldersAt, Sort, SortKey};
 use crate::file_dialog::FileDialogSettings;
 use crate::file_types::brings_an_icon;
 use crate::grid::TileSize;
@@ -260,8 +260,9 @@ pub struct Settings {
     pub start_folder: StartFolder,
     /// Whether the list shows items that Windows marks as hidden, off by default.
     pub show_hidden: bool,
-    /// Whether folders sort before files whatever the sort key, on by default.
-    pub folders_first: bool,
+    /// Where folders are among files whatever the sort key, in a folder that has no place for them of its own. First by
+    /// default.
+    pub folders_at: FoldersAt,
     /// Group by in the list, headers over each kind, date, size, type or label, in a folder that has no grouping of
     /// its own. Nothing by default.
     pub group_by: GroupBy,
@@ -741,7 +742,7 @@ impl Default for Settings {
             max_history_items: 1000,
             start_folder: StartFolder::Home,
             show_hidden: false,
-            folders_first: true,
+            folders_at: FoldersAt::First,
             group_by: GroupBy::None,
             list_columns: vec![ColumnId::Modified, ColumnId::Type, ColumnId::Size],
             gallery_folders: Vec::new(),
@@ -948,7 +949,7 @@ impl Serialize for Settings {
         out.serialize_field("startFolder", &self.start_folder)?;
         out.serialize_field("restoreTabs", &self.startup.restore_tabs)?;
         out.serialize_field("showHidden", &self.show_hidden)?;
-        out.serialize_field("foldersFirst", &self.folders_first)?;
+        out.serialize_field("foldersFirst", &self.folders_at)?;
         out.serialize_field("groupBy", &self.group_by)?;
         out.serialize_field("showPreviewPane", &self.preview.show_preview_pane)?;
         out.serialize_field("folderTree", &self.sidebar.folder_tree)?;
@@ -1063,7 +1064,7 @@ lenient_deserialize!(Settings {
     "startFolder" => start_folder,
     "restoreTabs" => startup.restore_tabs,
     "showHidden" => show_hidden,
-    "foldersFirst" => folders_first,
+    "foldersFirst" => folders_at,
     "groupBy" => group_by,
     "showPreviewPane" => preview.show_preview_pane,
     "folderTree" => sidebar.folder_tree,

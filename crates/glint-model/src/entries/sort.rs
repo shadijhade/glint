@@ -1,4 +1,4 @@
-//! Sort orders: the sort keys, natural comparison, and ordering a list of entries.
+//! Sort orders: the sort keys, where folders are, natural comparison, and ordering a list of entries.
 
 use super::{FileEntry, MediaFacts};
 use crate::collate::sort_key;
@@ -6,7 +6,7 @@ use crate::marks::{Label, Marks, shown};
 use crate::natural::trim_zeros;
 use crate::plugins::OfPlugin;
 use crate::plugins::value::Value;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -53,6 +53,78 @@ pub struct Sort {
     pub key: SortKey,
     /// Whether the order is reversed, so descending.
     pub desc: bool,
+}
+
+/// Where the folders of a list are among its files, whatever it is sorted by.
+///
+/// It is saved as the switch it was up to version 1.0, which only knew the first and the last of these: `true` and
+/// `false`. [`FoldersAt::Last`] is `"last"`, which those versions read as no answer, and put folders first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FoldersAt {
+    /// Before the files.
+    #[default]
+    First,
+    /// After the files.
+    Last,
+    /// Among the files, all of them in one order.
+    Among,
+}
+
+impl FoldersAt {
+    /// Every place, in the order the menus have them.
+    pub const ALL: [FoldersAt; 3] = [FoldersAt::First, FoldersAt::Last, FoldersAt::Among];
+
+    /// What it is called in English, which the window translates.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            FoldersAt::First => crate::english!("Folders first"),
+            // For translators: a list has its files before its folders.
+            FoldersAt::Last => crate::english!("Files first"),
+            // For translators: a list has its folders and files in one order, with neither of them first.
+            FoldersAt::Among => crate::english!("Mixed"),
+        }
+    }
+
+    /// Whether `entry` is of the kind that comes after the other.
+    const fn is_after(self, entry: &FileEntry) -> bool {
+        match self {
+            FoldersAt::First => !entry.dir,
+            FoldersAt::Last => entry.dir,
+            FoldersAt::Among => false,
+        }
+    }
+}
+
+impl Serialize for FoldersAt {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            FoldersAt::First => serializer.serialize_bool(true),
+            FoldersAt::Among => serializer.serialize_bool(false),
+            FoldersAt::Last => serializer.serialize_str("last"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for FoldersAt {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Saved {
+            Switch(bool),
+            Word(Word),
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "lowercase")]
+        enum Word {
+            Last,
+        }
+        Ok(match Saved::deserialize(deserializer)? {
+            Saved::Switch(true) => FoldersAt::First,
+            Saved::Switch(false) => FoldersAt::Among,
+            Saved::Word(Word::Last) => FoldersAt::Last,
+        })
+    }
 }
 
 /// Natural order for lowercased names: "file2" before "file10".
@@ -137,23 +209,23 @@ impl std::fmt::Debug for MarkReads<'_, '_> {
 pub fn sort_entries<'a, 'f: 'a>(
     mut entries: Vec<FileEntry>,
     sort: Sort,
-    folders_first: bool,
+    folders_at: FoldersAt,
     presorted: bool,
     size_of: Option<&'a SizeOf<'a>>,
     taken_of: Option<&'a TakenOf<'a>>,
     facts_of: Option<&'a FactsOf<'f>>,
 ) -> Vec<FileEntry> {
-    if presorted && folders_first && sort.key == SortKey::Name && !sort.desc {
+    if presorted && folders_at == FoldersAt::First && sort.key == SortKey::Name && !sort.desc {
         return entries;
     }
-    entries.sort_by(entry_order(sort, folders_first, presorted, size_of, taken_of, facts_of));
+    entries.sort_by(entry_order(sort, folders_at, presorted, size_of, taken_of, facts_of));
     entries
 }
 
 /// How `sort_entries` orders two entries.
 pub fn entry_order<'a, 'f: 'a>(
     sort: Sort,
-    folders_first: bool,
+    folders_at: FoldersAt,
     presorted: bool,
     size_of: Option<&'a SizeOf<'a>>,
     taken_of: Option<&'a TakenOf<'a>>,
@@ -165,7 +237,7 @@ pub fn entry_order<'a, 'f: 'a>(
         facts_of,
         ..Reads::default()
     };
-    entry_order_by(sort, folders_first, presorted, reads, entry_itself, by_name)
+    entry_order_by(sort, folders_at, presorted, reads, entry_itself, by_name)
 }
 
 pub(super) fn entry_itself(entry: &FileEntry) -> &FileEntry {
@@ -352,7 +424,7 @@ impl CellOrder<'_, '_> {
 /// the names' keys ([`crate::natural::NameKeys`]) compares those instead of reading each name again.
 pub fn entry_order_by<'a, 'f: 'a, T, E, N>(
     sort: Sort,
-    folders_first: bool,
+    folders_at: FoldersAt,
     presorted: bool,
     reads: Reads<'a, 'f>,
     entry: E,
@@ -375,7 +447,6 @@ where
         text_keys: PerRow::new(),
     };
     let facts = FactOrder::new(facts_of, sort.key);
-    let group = move |e: &FileEntry| usize::from(!(folders_first && e.dir));
     // A row's size and taken time are asked of its closures once, like the facts and the marks: a sort
     // compares a row many times, and each ask is a hash lookup by path in the app.
     let sizes = PerRow::<u64>::new();
@@ -385,8 +456,9 @@ where
         move |e: &FileEntry| taken_of.map_or(e.modified, |f| *takens.get(e, || Rc::new(f(e).unwrap_or(e.modified))));
     move |item_a, item_b| {
         let (a, b) = (entry(item_a), entry(item_b));
-        group(a)
-            .cmp(&group(b))
+        folders_at
+            .is_after(a)
+            .cmp(&folders_at.is_after(b))
             .then_with(|| {
                 let by = match sort.key {
                     SortKey::Name => name_order(item_a, item_b),

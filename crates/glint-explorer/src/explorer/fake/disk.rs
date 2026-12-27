@@ -5,7 +5,7 @@ use crate::explorer::source::{Effect, Resolved, Source};
 use crate::explorer::types::{Drive, KnownFolder, ListKind};
 use glint_core::index::Elsewhere;
 use glint_model::better_names::Told;
-use glint_model::entries::{FileEntry, Sort, SortKey, sort_entries};
+use glint_model::entries::{FileEntry, FoldersAt, Sort, SortKey, sort_entries};
 use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
 use std::path::PathBuf;
@@ -35,7 +35,7 @@ impl FakeDisk {
                 key: SortKey::Name,
                 desc: false,
             },
-            true,
+            FoldersAt::First,
             false,
             None,
             None,

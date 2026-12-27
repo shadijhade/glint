@@ -3313,6 +3313,20 @@ msgstr "Музыка"
 msgid "Downloads"
 msgstr "Загрузки"
 
+#: crates/glint-model/src/entries/sort.rs
+msgid "Folders first"
+msgstr "Сначала папки"
+
+#. a list has its files before its folders.
+#: crates/glint-model/src/entries/sort.rs
+msgid "Files first"
+msgstr "Сначала файлы"
+
+#. a list has its folders and files in one order, with neither of them first.
+#: crates/glint-model/src/entries/sort.rs
+msgid "Mixed"
+msgstr "Вперемешку"
+
 #: crates/glint-model/src/file_types.rs
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Images"
@@ -10292,6 +10306,18 @@ msgid "Sort descending"
 msgstr "Сортировать по убыванию"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort folders first"
+msgstr "Сортировать: сначала папки"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort files first"
+msgstr "Сортировать: сначала файлы"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort folders and files together"
+msgstr "Сортировать папки и файлы вместе"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Zoom in: larger tiles"
 msgstr "Увеличить: плитки крупнее"
 
@@ -13089,8 +13115,16 @@ msgstr "Файлы и папки, которые Windows помечает как
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Folders first"
-msgstr "Сначала папки"
+msgid "Folders and files"
+msgstr "Папки и файлы"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In every folder. Sort by, in a folder's right-click menu, changes it for "
+"that folder alone"
+msgstr ""
+"Во всех папках. «Сортировка» в контекстном меню папки меняет это только для "
+"неё"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

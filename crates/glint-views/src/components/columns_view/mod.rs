@@ -2,10 +2,10 @@
 //!
 //! One per pane: give it the pane's file list with `ColumnsView::set_center` and place it where the pane draws its
 //! list while the tab's view is `ViewMode::Columns`. It reads the pane's tab, lists the two side folders itself
-//! through glint-core (filtering again, not listing again, when "show hidden" changes; and again when they change on
-//! disk), opens things through the explorer, and emits no events. Each side column is a tab stop, and its rows are named with their column
-//! ("name, in the folder above") so a name in two columns can be told apart. For a file, the last column is its
-//! inspector.
+//! through glint-core (again when they change on disk, but not when "show hidden" or the place of the folders changes:
+//! what was listed is put in order again), opens things through the explorer, and emits no events. Each side column is a
+//! tab stop, and its rows are named with their column ("name, in the folder above") so a name in two columns can be told
+//! apart. For a file, the last column is its inspector.
 
 mod columns;
 mod drag;
@@ -26,18 +26,18 @@ use crate::components::menus::{self, Tone};
 use crate::components::type_ahead::{self, TypeAhead};
 use crate::core_bridge::{self, CoreEvent};
 use crate::explorer::{
-    CoreSource, Explorer, ExplorerEvent, Fut, ListError, Listed, NavOptions, Rows, Source, Tab, ViewMode, droppable,
-    explorer, is_bin, same_item,
+    CoreSource, Explorer, ExplorerEvent, Fut, ListError, Listed, NavOptions, RowSpec, Rows, Source, Tab, ViewMode,
+    build_rows, droppable, explorer, is_bin, same_item,
 };
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
 use crate::{aware, drops, i18n, state, t, theme};
-use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_hidden, is_recycled};
+use glint_model::entries::{FileEntry, FoldersAt, is_archive_file, is_archived, is_recycled};
 use glint_model::format::format_count;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
 use glint_model::paths::{in_archive_path, into_text, same_path};
-use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
+use gpui_kit::{AsyncApp, ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -109,18 +109,37 @@ enum Which {
     Next,
 }
 
+/// Which items of its folder a side column shows, and in which order. They always go by name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Order {
+    /// The hidden ones too.
+    show_hidden: bool,
+    folders_at: FoldersAt,
+}
+
+impl Order {
+    /// What shows of `listed`.
+    fn rows(self, listed: &Arc<[FileEntry]>) -> Rows {
+        let spec = RowSpec {
+            show_hidden: self.show_hidden,
+            folders_at: self.folders_at,
+            ..RowSpec::default()
+        };
+        // Only groups by date ask for the time.
+        build_rows(listed, &spec, 0)
+    }
+}
+
 /// One side column's folder and what it lists.
 struct Side {
     /// The folder shown (not necessarily a real one: a search or the Recycle Bin lists nothing).
     location: Option<Location>,
-    /// As listed, until the next listing replaces it. `None` while it is read.
-    raw: Option<Arc<[FileEntry]>>,
+    /// What shows of its listing, until the next one replaces it. `None` while it is read.
+    rows: Option<Rows>,
+    /// The order that `rows` are in.
+    order: Order,
     /// Why the last listing failed, when it did: the column says so instead of looking empty.
     failure: Option<SharedString>,
-    /// The indices into `raw` that show: hidden items only when the setting says so.
-    shown: Vec<usize>,
-    /// What shows, as the rows that typed letters are looked for in: made at the first letter.
-    rows: Option<Rows>,
     /// Letters typed here go to the next name with them.
     typed: Entity<TypeAhead>,
     /// Each listing is numbered; a result that comes back with an older number is dropped.
@@ -138,10 +157,9 @@ impl Side {
     fn new(cx: &mut Context<ColumnsView>) -> Self {
         Side {
             location: None,
-            raw: None,
-            failure: None,
-            shown: Vec::new(),
             rows: None,
+            order: Order::default(),
+            failure: None,
             typed: cx.new(|_| TypeAhead::new(glint_win::input::keyboards)),
             seq: 0,
             reread: Reread::Idle,
@@ -152,40 +170,35 @@ impl Side {
         }
     }
 
-    fn entry(&self, shown_index: usize) -> Option<&FileEntry> {
-        self.shown.get(shown_index).and_then(|&i| self.raw.as_ref()?.get(i))
+    fn entry(&self, row: usize) -> Option<&FileEntry> {
+        self.rows.as_ref()?.get(row)
+    }
+
+    /// How many items show.
+    fn count(&self) -> usize {
+        self.rows.as_ref().map_or(0, Rows::len)
     }
 
     /// Whether its folder is being read, and nothing of it is there yet.
     fn is_reading(&self) -> bool {
         let is_folder = self.location.as_ref().is_some_and(Location::is_folder_path);
-        is_folder && self.raw.is_none() && self.failure.is_none()
+        is_folder && self.rows.is_none() && self.failure.is_none()
     }
 
-    /// The items that show, as [`Rows`].
-    fn rows(&mut self) -> Rows {
-        let (raw, shown) = (&self.raw, &self.shown);
-        let rows = self.rows.get_or_insert_with(|| {
-            let all = raw.clone().unwrap_or_default();
-            if shown.len() == all.len() {
-                return Rows::identity(all);
-            }
-            let order = shown.iter().filter_map(|&i| u32::try_from(i).ok());
-            Rows::picked(all, order.collect())
-        });
-        rows.clone()
+    /// Shows `rows`, which are in `order`, and gives back the ones before. The cursor stays on its item, or where that
+    /// was.
+    fn show(&mut self, rows: Rows, order: Order) -> Option<Rows> {
+        let at = self.entry(self.cursor).and_then(|entry| rows.position_of(&entry.path));
+        self.cursor = at.unwrap_or_else(|| self.cursor.min(rows.len().saturating_sub(1)));
+        self.order = order;
+        self.failure = None;
+        self.rows.replace(rows)
     }
+}
 
-    /// Which items show, for `show_hidden`.
-    fn filter(&mut self, show_hidden: bool) {
-        self.rows = None;
-        self.shown = match &self.raw {
-            Some(raw) => (0..raw.len())
-                .filter(|&i| show_hidden || raw.get(i).is_some_and(|e| !is_hidden(e)))
-                .collect(),
-            None => Vec::new(),
-        };
-    }
+/// Lets go of what a column listed (see [`crate::explorer::let_go`]).
+fn let_go(rows: Option<Rows>, cx: &App) {
+    crate::explorer::let_go(rows.map(|rows| rows.shared().clone()), cx);
 }
 
 /// The columns view of one pane.
@@ -200,7 +213,6 @@ pub struct ColumnsView {
     tab_location: Option<Location>,
     /// The list's focused item: what the last column shows.
     focused: Option<FileEntry>,
-    show_hidden: bool,
     press: Option<Press>,
     /// Whether a press is under way: the window-level listeners painted each frame do nothing otherwise.
     tracking: Rc<Cell<bool>>,
@@ -268,7 +280,6 @@ impl ColumnsView {
             next: Side::new(cx),
             tab_location: None,
             focused: None,
-            show_hidden: state::settings(cx).show_hidden,
             press: None,
             tracking: Rc::new(Cell::new(false)),
             autoscroll: None,
@@ -361,15 +372,45 @@ impl ColumnsView {
         side.failure = None;
         side.seq += 1;
         side.reread = Reread::Idle;
-        side.shown.clear();
-        side.rows = None;
         side.cursor = 0;
-        let raw = side.raw.take();
+        let before = side.rows.take();
         side.typed.clone().update(cx, |typed, _| typed.clear());
-        crate::explorer::let_go(raw, cx);
+        let_go(before, cx);
     }
 
-    /// Reads the pane's tab and the setting, and lists again what changed.
+    /// The order that a side column's folder is to be shown in.
+    fn order_of(&self, which: Which, cx: &App) -> Order {
+        let folder = self.side(which).location.as_ref();
+        let folders_at = folder.map(|folder| explorer(cx).read(cx).folders_at(folder, cx));
+        Order {
+            show_hidden: state::settings(cx).show_hidden,
+            folders_at: folders_at.unwrap_or_default(),
+        }
+    }
+
+    /// Puts what a side column shows in another order, if its folder is to be shown in another one by now. Returns
+    /// whether it did.
+    fn order_again(&mut self, which: Which, cx: &App) -> bool {
+        let order = self.order_of(which, cx);
+        let side = self.side_mut(which);
+        let Some(rows) = side.rows.as_ref().filter(|_| side.order != order) else {
+            return false;
+        };
+        let rows = order.rows(rows.shared());
+        let moved = side.order.folders_at != order.folders_at;
+        side.show(rows, order);
+        if moved {
+            // It begins where it would have begun in this order.
+            side.cursor = 0;
+            side.scroll.scroll_to_item(0, ScrollStrategy::Top);
+            if which == Which::Parent {
+                self.follow_open();
+            }
+        }
+        true
+    }
+
+    /// Reads the pane's tab and the settings, and lists again what changed.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let (location, focused) = {
             let explorer = explorer(cx);
@@ -387,7 +428,6 @@ impl ColumnsView {
                     .cloned(),
             )
         };
-        let show_hidden = state::settings(cx).show_hidden;
         let moved = self.tab_location.as_ref() != Some(&location);
         let mut changed = moved;
 
@@ -395,15 +435,6 @@ impl ColumnsView {
             self.tab_location = Some(location.clone());
             // The columns are other folders now: the middle button's scrolling was for the ones before.
             self.autoscroll = None;
-        }
-        if self.show_hidden != show_hidden {
-            self.show_hidden = show_hidden;
-            for which in [Which::Parent, Which::Next] {
-                let side = self.side_mut(which);
-                side.filter(show_hidden);
-                side.cursor = side.cursor.min(side.shown.len().saturating_sub(1));
-            }
-            changed = true;
         }
         let parent = parent_of(&location);
         if self.parent.location != parent {
@@ -424,6 +455,9 @@ impl ColumnsView {
         } else if next.is_some() && date(&self.focused) != date(&focused) {
             // A folder's own date is that of the last change in it.
             self.read_again(Which::Next, cx);
+        }
+        for which in [Which::Parent, Which::Next] {
+            changed |= self.order_again(which, cx);
         }
         let same = match (&self.focused, &focused) {
             (Some(a), Some(b)) => {
@@ -497,15 +531,35 @@ impl ColumnsView {
         };
         let seq = self.side(which).seq;
         let listing = (self.lister)(&folder);
-        cx.spawn(async move |this, cx| {
-            let listed = listing.await;
-            this.update(cx, |this, cx| match listed {
-                Ok(listed) => this.loaded(which, seq, listed.entries, cx),
-                Err(error) => this.failed(which, seq, error.message, cx),
-            })
+        cx.spawn(async move |this, cx| Self::arrives(&this, which, seq, listing, cx).await)
+            .detach();
+    }
+
+    /// Waits for what a side column's folder lists, and shows it, or says why it can't be read. It is put in order on a
+    /// background thread: in a big folder that takes longer than a frame.
+    async fn arrives(
+        this: &WeakEntity<Self>,
+        which: Which,
+        seq: u64,
+        listing: Fut<Result<Listed, ListError>>,
+        cx: &mut AsyncApp,
+    ) {
+        let entries = match listing.await {
+            Ok(listed) => listed.entries,
+            Err(error) => {
+                this.update(cx, |this, cx| this.failed(which, seq, error.message, cx))
+                    .ok();
+                return;
+            }
+        };
+        let order = this.update(cx, |this, cx| {
+            let is_wanted = this.side(which).seq == seq;
+            is_wanted.then(|| this.order_of(which, cx))
+        });
+        let Ok(Some(order)) = order else { return };
+        let rows = cx.background_spawn(async move { order.rows(&entries) }).await;
+        this.update(cx, |this, cx| this.loaded(which, seq, rows, order, cx))
             .ok();
-        })
-        .detach();
     }
 
     /// Core says that a folder changed on disk: the column that lists it reads it again. Only the folder above is
@@ -540,12 +594,7 @@ impl ColumnsView {
         let seq = side.seq;
         let listing = (self.lister)(&folder);
         cx.spawn(async move |this, cx| {
-            let listed = listing.await;
-            this.update(cx, |this, cx| match listed {
-                Ok(listed) => this.loaded(which, seq, listed.entries, cx),
-                Err(error) => this.failed(which, seq, error.message, cx),
-            })
-            .ok();
+            Self::arrives(&this, which, seq, listing, cx).await;
             cx.background_executor().timer(REREAD_PAUSE).await;
             this.update(cx, |this, cx| {
                 let side = this.side_mut(which);
@@ -558,26 +607,21 @@ impl ColumnsView {
         .detach();
     }
 
-    /// A listing arrived (unless a newer one was asked for meanwhile).
-    fn loaded(&mut self, which: Which, seq: u64, entries: Arc<[FileEntry]>, cx: &mut Context<Self>) {
-        let show_hidden = self.show_hidden;
+    /// A listing arrived, and is in `order` (unless a newer one was asked for meanwhile).
+    fn loaded(&mut self, which: Which, seq: u64, rows: Rows, order: Order, cx: &mut Context<Self>) {
         let side = self.side_mut(which);
         if side.seq != seq {
             return;
         }
-        let under_cursor = side.entry(side.cursor).map(|entry| entry.path.clone());
-        let before = side.raw.replace(entries);
-        side.failure = None;
-        side.filter(show_hidden);
-        if let Some(path) = under_cursor {
-            // Read again: the cursor stays on its item, or where that was.
-            let at = (0..side.shown.len()).find(|&at| side.entry(at).is_some_and(|entry| entry.path == path));
-            side.cursor = at.unwrap_or_else(|| side.cursor.min(side.shown.len().saturating_sub(1)));
-        } else if which == Which::Parent {
+        let was_empty = side.entry(side.cursor).is_none();
+        let before = side.show(rows, order);
+        if was_empty && which == Which::Parent {
             // The folder above starts on the open folder, and shows it.
             self.follow_open();
         }
-        crate::explorer::let_go(before, cx);
+        // Another order can have been chosen since this one was asked for.
+        self.order_again(which, cx);
+        let_go(before, cx);
         cx.notify();
     }
 
@@ -587,12 +631,10 @@ impl ColumnsView {
         if side.seq != seq {
             return;
         }
-        let raw = side.raw.take();
+        let before = side.rows.take();
         side.failure = Some(why.into());
-        side.shown.clear();
-        side.rows = None;
         side.cursor = 0;
-        crate::explorer::let_go(raw, cx);
+        let_go(before, cx);
         cx.notify();
     }
 
@@ -602,7 +644,7 @@ impl ColumnsView {
             return;
         };
         let side = &mut self.parent;
-        let at = (0..side.shown.len()).find(|&i| side.entry(i).is_some_and(|e| same_item(&e.path, &open)));
+        let at = (0..side.count()).find(|&i| side.entry(i).is_some_and(|e| same_item(&e.path, &open)));
         if let Some(at) = at {
             side.cursor = at;
             side.scroll.scroll_to_item(at, ScrollStrategy::Center);
@@ -731,8 +773,8 @@ impl ColumnsView {
             return;
         }
         if event.keystroke.key == "space" {
-            let side = self.side_mut(which);
-            let rows = side.rows();
+            let side = self.side(which);
+            let rows = side.rows.clone().unwrap_or_default();
             if side.typed.read(cx).takes_space(&rows, cx) {
                 self.type_on(which, " ", cx);
                 cx.stop_propagation();
@@ -740,7 +782,7 @@ impl ColumnsView {
             }
         }
         let side = self.side(which);
-        let count = side.shown.len();
+        let count = side.count();
         let last = count.saturating_sub(1);
         let page_rows = 8;
         let key = event.keystroke.key.as_str();
@@ -798,8 +840,9 @@ impl ColumnsView {
 
     /// `typed` goes on with the name being typed.
     fn type_on(&mut self, which: Which, typed: &str, cx: &mut Context<Self>) {
-        let side = self.side_mut(which);
-        let (rows, ahead, at) = (side.rows(), side.typed.clone(), side.cursor);
+        let side = self.side(which);
+        let (ahead, at) = (side.typed.clone(), side.cursor);
+        let rows = side.rows.clone().unwrap_or_default();
         if let Some(to) = ahead.update(cx, |ahead, cx| ahead.typed(typed, Some(at), &rows, cx)) {
             self.cursor_to(which, to, cx);
         }

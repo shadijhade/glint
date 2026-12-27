@@ -10,7 +10,7 @@ use super::rows::{RowCells, RowFileMarks, RowFileMedia, RowSpec, Rows};
 use super::types::{FindRun, Listed, LoadState, NoAccess, TabId, ViewMode};
 use super::view_mode::Usual;
 use glint_model::columns::{ColumnId, FolderKind};
-use glint_model::entries::{FileEntry, Sort, SortKey, ready_query, terms};
+use glint_model::entries::{FileEntry, FoldersAt, Sort, SortKey, ready_query, terms};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::location::{Crumb, Location};
@@ -520,6 +520,9 @@ pub struct Tab {
     pub tiles: Option<TileSize>,
     /// The sort in force here: the folder's own, else its kind's, else Settings' (resolved, not stored).
     pub sort: Sort,
+    /// Where the folders are among the files here: the folder's own place for them, else Settings' (resolved like
+    /// [`Tab::sort`]).
+    pub folders_at: FoldersAt,
     /// Group by in force (the list only): the folder's own, else Settings' (resolved like [`Tab::sort`]).
     pub group: GroupBy,
     /// The grouping chosen for its search's results, if one was: else they are grouped as the folder is. The next search
@@ -615,6 +618,7 @@ impl Tab {
                 key: SortKey::Name,
                 desc: false,
             },
+            folders_at: FoldersAt::default(),
             group: GroupBy::None,
             results_group: None,
             columns: Vec::new(),
@@ -799,6 +803,12 @@ impl Tab {
     /// search's results have their files' own dates.
     pub fn is_gallery(&self) -> bool {
         self.location.is_gallery() && self.find.is_none()
+    }
+
+    /// Where its list has its folders among its files. None in the Gallery, which has no folders.
+    #[must_use]
+    pub fn place_of_folders(&self) -> Option<FoldersAt> {
+        (!self.is_gallery()).then_some(self.folders_at)
     }
 
     /// Whether the tab is on This PC.

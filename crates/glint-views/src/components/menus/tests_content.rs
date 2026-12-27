@@ -7,7 +7,8 @@ use super::*;
 use crate::explorer::QuarterTurn;
 use crate::explorer::fake::{file_at, folder, path_with_unit};
 use glint_model::aware::{Inside, Probed};
-use glint_model::entries::attr;
+use glint_model::entries::{FoldersAt, attr};
+use glint_model::location::Place;
 
 /// The rows a menu has at its top level (not the strip's buttons, headings or lines).
 fn top(nodes: &[Node]) -> Vec<String> {
@@ -638,6 +639,16 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
     assert_eq!(run(sort, "Descending"), Some(Run::Do(Task::SortOrder { desc: true })));
     assert_eq!(find(sort, "Name").and_then(|e| e.check), Some(true));
     assert_eq!(find(sort, "Ascending").and_then(|e| e.check), Some(true));
+    let places = [
+        ("Folders first", FoldersAt::First),
+        ("Files first", FoldersAt::Last),
+        ("Mixed", FoldersAt::Among),
+    ];
+    for (label, at) in places {
+        assert_eq!(run(sort, label), Some(Run::Do(Task::FoldersAt(at))));
+        let is_ticked = find(sort, label).and_then(|e| e.check);
+        assert_eq!(is_ticked, Some(at == FoldersAt::First), "{label}");
+    }
     let group = submenu(&menu, "Group by");
     assert_eq!(
         run(group, "Kind"),
@@ -655,6 +666,14 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
         run(view, "Small"),
         Some(Run::Do(Task::TileSize(glint_model::grid::TileSize::Small)))
     );
+    // The Gallery has no folders.
+    if let Some(v) = &mut grid.view {
+        v.look.folders_at = None;
+    }
+    let menu = folder_menu(&Location::Place(Place::Gallery), true, &grid);
+    let sort = submenu(&menu, "Sort by");
+    assert!(find(sort, "Size").is_some());
+    assert!(places.iter().all(|(label, _)| find(sort, label).is_none()));
 }
 
 #[test]

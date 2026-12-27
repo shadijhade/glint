@@ -66,7 +66,7 @@ use crate::plugins::{self, Columns, PluginMarks, Signs};
 use crate::theme::{self, Tokens};
 use crate::{state, t};
 use glint_model::columns::{ColumnId, FolderKind, GridTrack};
-use glint_model::entries::{FileEntry, Sort};
+use glint_model::entries::{FileEntry, FoldersAt, Sort};
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
@@ -233,6 +233,8 @@ pub(crate) struct TabView {
     pub selection: Selection,
     pub columns: Vec<ColumnId>,
     pub sort: Sort,
+    /// Where the folders are among the files. None where there are never any.
+    pub folders_at: Option<FoldersAt>,
     pub group: GroupBy,
     pub kind: FolderKind,
     pub load: LoadState,
@@ -891,6 +893,7 @@ impl FileList {
             selection: tab.selection.clone(),
             columns: tab.columns.clone(),
             sort: tab.sort,
+            folders_at: tab.place_of_folders(),
             group: tab.group,
             kind: tab.kind,
             load: tab.load.clone(),

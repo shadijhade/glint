@@ -9,7 +9,7 @@ use crate::actions as keys;
 use crate::components::menus::MenuEvent;
 use crate::explorer::fake::file;
 use crate::explorer::{QuarterTurn, TabId, UndoWhat, ViewMode};
-use glint_model::entries::{FileEntry, SortKey};
+use glint_model::entries::{FileEntry, FoldersAt, SortKey};
 use glint_model::location::{Location, Place};
 use gpui_kit::Action;
 use std::path::PathBuf;
@@ -387,12 +387,26 @@ fn the_columns_view_and_the_sorts_are_offered_where_a_list_is() {
     for id in ["sort-size", "sort-ascending", "sort-descending"] {
         assert!(find(&typed, id).is_some(), "{id} is found by \"sort\"");
     }
+    // Where the folders are too, but not where they are now.
+    inputs.view.folders_at = Some(FoldersAt::First);
+    let typed = rank(&actions(&inputs), "sort f");
+    assert!(find(&typed, "folders-first").is_none());
+    let places = ["files-first", "folders-among"].map(|id| find(&typed, id).map(|command| command.run.clone()));
+    assert!(matches!(
+        places[0],
+        Some(Run::Change(Change::FoldersAt(FoldersAt::Last)))
+    ));
+    assert!(matches!(
+        places[1],
+        Some(Run::Change(Change::FoldersAt(FoldersAt::Among)))
+    ));
     // This PC lists nothing to sort, to group or to show another way, unless it is searched.
     inputs.path = Location::default();
     for id in [
         "view-columns",
         "sort-name",
         "sort-ascending",
+        "files-first",
         "group-kind",
         "group-none",
     ] {

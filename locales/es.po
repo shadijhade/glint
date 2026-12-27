@@ -3266,6 +3266,20 @@ msgstr "Música"
 msgid "Downloads"
 msgstr "Descargas"
 
+#: crates/glint-model/src/entries/sort.rs
+msgid "Folders first"
+msgstr "Carpetas primero"
+
+#. a list has its files before its folders.
+#: crates/glint-model/src/entries/sort.rs
+msgid "Files first"
+msgstr "Archivos primero"
+
+#. a list has its folders and files in one order, with neither of them first.
+#: crates/glint-model/src/entries/sort.rs
+msgid "Mixed"
+msgstr "Mezclados"
+
 #: crates/glint-model/src/file_types.rs
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Images"
@@ -10034,6 +10048,18 @@ msgid "Sort descending"
 msgstr "Orden descendente"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort folders first"
+msgstr "Ordenar con las carpetas primero"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort files first"
+msgstr "Ordenar con los archivos primero"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort folders and files together"
+msgstr "Ordenar carpetas y archivos juntos"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Zoom in: larger tiles"
 msgstr "Acercar: mosaicos más grandes"
 
@@ -12661,8 +12687,16 @@ msgstr "Archivos y carpetas que Windows marca como ocultos · Ctrl+H"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Folders first"
-msgstr "Carpetas primero"
+msgid "Folders and files"
+msgstr "Carpetas y archivos"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In every folder. Sort by, in a folder's right-click menu, changes it for "
+"that folder alone"
+msgstr ""
+"En todas las carpetas. «Ordenar por», en el menú contextual de una carpeta, "
+"lo cambia solo en esa carpeta"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

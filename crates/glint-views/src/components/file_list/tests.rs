@@ -2018,6 +2018,12 @@ fn the_headers_menu_chooses_columns_group_by_and_what_to_sort_by(cx: &mut TestAp
     ui.header_menu(&["Sort by", "Type"]);
     let sort = ui.explorer.read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.sort));
     assert_eq!(sort.map(|s| (s.key, s.desc)), Some((SortKey::Type, false)));
+    // Under what to sort by: where the folders are.
+    ui.header_menu(&["Sort by", "Files first"]);
+    let place = ui
+        .explorer
+        .read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.folders_at));
+    assert_eq!(place, Some(FoldersAt::Last));
 }
 
 #[gpui_kit::test]

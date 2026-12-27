@@ -123,28 +123,29 @@ fn hidden_items_are_left_out_and_counted() {
 #[test]
 fn sorting_matches_sort_entries_which_the_web_list_used() {
     let entries = listing();
-    for (key, desc, folders_first) in [
-        (SortKey::Size, false, true),
-        (SortKey::Size, true, true),
-        (SortKey::Modified, true, false),
-        (SortKey::Type, false, true),
-        (SortKey::Name, true, true),
-        (SortKey::Name, false, false),
+    for (key, desc, folders_at) in [
+        (SortKey::Size, false, FoldersAt::First),
+        (SortKey::Size, true, FoldersAt::Last),
+        (SortKey::Modified, true, FoldersAt::Among),
+        (SortKey::Type, false, FoldersAt::First),
+        (SortKey::Name, true, FoldersAt::First),
+        (SortKey::Name, false, FoldersAt::Among),
+        (SortKey::Name, false, FoldersAt::Last),
     ] {
         let sort = Sort { key, desc };
         let spec = RowSpec {
             sort,
-            folders_first,
+            folders_at,
             show_hidden: true,
             ..Default::default()
         };
         let ours = names(&build_rows(&entries, &spec, 0));
         let theirs: Vec<String> =
-            glint_model::entries::sort_entries(entries.to_vec(), sort, folders_first, true, None, None, None)
+            glint_model::entries::sort_entries(entries.to_vec(), sort, folders_at, true, None, None, None)
                 .into_iter()
                 .map(|e| e.name)
                 .collect();
-        assert_eq!(ours, theirs, "{key:?} desc={desc} folders_first={folders_first}");
+        assert_eq!(ours, theirs, "{key:?} desc={desc} {folders_at:?}");
     }
 }
 
@@ -160,6 +161,30 @@ fn sort_by_size_descending_puts_folders_first_then_the_biggest() {
     };
     let rows = build_rows(&listing(), &spec, 0);
     assert_eq!(names(&rows), ["docs", "src", "a2.txt", "zed.md", "a10.txt", ".secret"]);
+}
+
+/// A frozen tab hands over its listing in the order on screen, whatever that came from.
+#[test]
+fn a_held_listing_is_taken_as_it_is_and_its_group_of_folders_goes_where_folders_are() {
+    let entries: Arc<[FileEntry]> = vec![file("b.txt", 1, 1), folder("sub"), file("a.png", 2, 2)].into();
+    let held = RowSpec {
+        folders_at: FoldersAt::Last,
+        held: true,
+        ..Default::default()
+    };
+    assert!(build_rows(&entries, &held, 0).is_identity());
+    let grouped = |folders_at| {
+        let spec = RowSpec {
+            folders_at,
+            group: GroupBy::Kind,
+            ..held.clone()
+        };
+        names(&build_rows(&entries, &spec, 0))
+    };
+    let last = grouped(FoldersAt::Last);
+    assert_eq!(last.last().map(String::as_str), Some("sub"), "{last:?}");
+    let first = grouped(FoldersAt::First);
+    assert_eq!(first.first().map(String::as_str), Some("sub"), "{first:?}");
 }
 
 #[test]
@@ -737,7 +762,7 @@ fn tricky_listing(count: usize) -> Arc<[FileEntry]> {
 
 /// What the rows were before they used name keys: `entry_order` over the indices.
 fn order_by_comparing_names(entries: &Arc<[FileEntry]>, spec: &RowSpec) -> Vec<usize> {
-    let compare = glint_model::entries::entry_order(spec.sort, spec.folders_first, spec.presorted, None, None, None);
+    let compare = glint_model::entries::entry_order(spec.sort, spec.folders_at, spec.presorted, None, None, None);
     let mut order: Vec<usize> = (0..entries.len()).filter(|&i| !is_hidden(&entries[i])).collect();
     order.sort_by(|&a, &b| compare(&entries[a], &entries[b]));
     order
@@ -749,17 +774,17 @@ fn sorted_by_comparing_names(entries: &Arc<[FileEntry]>, spec: &RowSpec) -> Vec<
 }
 
 /// Rows sort exactly as comparing the names did, for every key, either direction, with and without the
-/// engine's presorting, folders first or not.
+/// engine's presorting, wherever the folders are.
 #[test]
 fn rows_sorted_with_name_keys_are_in_the_order_comparing_names_gives() {
     let entries = tricky_listing(1_500);
     for key in [SortKey::Name, SortKey::Modified, SortKey::Size, SortKey::Type] {
         for desc in [false, true] {
             for presorted in [false, true] {
-                for folders_first in [false, true] {
+                for folders_at in FoldersAt::ALL {
                     let spec = RowSpec {
                         sort: Sort { key, desc },
-                        folders_first,
+                        folders_at,
                         presorted,
                         ..RowSpec::default()
                     };
@@ -767,12 +792,12 @@ fn rows_sorted_with_name_keys_are_in_the_order_comparing_names_gives() {
                     let rows = build_rows(&entries, &spec, 0);
                     let got: Vec<PathBuf> = rows.iter().map(|entry| entry.path.clone()).collect();
                     assert_eq!(got.len(), want.len());
-                    // Without the engine's order the listing here is not in it, so the by-default shortcut
+                    // Without the engine's order the listing here is not in it, so the shortcut
                     // (which keeps the listing as it is) is not what is being compared.
-                    if !(presorted && folders_first && key == SortKey::Name && !desc) {
+                    if !spec.is_as_listed() {
                         assert_eq!(
                             got, want,
-                            "{key:?} desc={desc} presorted={presorted} folders={folders_first}"
+                            "{key:?} desc={desc} presorted={presorted} folders={folders_at:?}"
                         );
                     }
                 }

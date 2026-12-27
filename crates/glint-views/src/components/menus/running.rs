@@ -232,6 +232,11 @@ impl MenuHost {
             }
             Task::SortBy(key) => Self::sort_by(explorer, key, cx),
             Task::SortOrder { desc } => Self::sort_order(explorer, desc, cx),
+            Task::FoldersAt(at) => {
+                if let Some(explorer) = explorer {
+                    explorer.update(cx, |e, cx| e.set_folders_at(at, cx));
+                }
+            }
             Task::GroupBy(by) => {
                 if let Some(explorer) = explorer {
                     explorer.update(cx, |e, cx| e.set_group(by, cx));

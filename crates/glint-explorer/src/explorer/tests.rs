@@ -6,7 +6,7 @@ use super::tab::Rereading;
 use super::*;
 use crate::{aware, testing};
 use glint_model::aware::Clip;
-use glint_model::entries::{Sort, SortKey, attr};
+use glint_model::entries::{FoldersAt, Sort, SortKey, attr};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
@@ -1483,8 +1483,8 @@ fn the_sort_in_settings_orders_the_rows_and_follows_changes(cx: &mut TestAppCont
     h.read(cx, |e| {
         assert_eq!(e.active_tab().expect("a tab").sort, sort_by(SortKey::Size, true));
     });
-    // Folders first off: the folder is sorted among the files (size 0, last when descending).
-    cx.update(|cx| crate::state::update(cx, |s| s.folders_first = false));
+    // Mixed: the folder is sorted among the files (size 0, last when descending).
+    cx.update(|cx| crate::state::update(cx, |s| s.folders_at = FoldersAt::Among));
     cx.run_until_parked();
     assert_eq!(h.names(cx), ["file2.txt", "notes.md", "file10.txt", "sub"]);
     // Show hidden items: the hidden file joins the rows (size 0).
@@ -1493,6 +1493,52 @@ fn the_sort_in_settings_orders_the_rows_and_follows_changes(cx: &mut TestAppCont
     assert_eq!(h.names(cx).len(), 5);
     assert!(h.names(cx).contains(&".secret".to_string()));
     h.read(cx, |e| assert_eq!(e.active_tab().expect("a tab").rows.hidden, 0));
+}
+
+/// Issue 137: the files at the top of the list, whatever it is sorted by.
+#[gpui_kit::test]
+fn a_folder_keeps_the_place_chosen_for_its_folders(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    h.disk
+        .folder("C:\\b", vec![folder("C:\\b", "sub"), file("C:\\b", "b1.txt", 1, 1)]);
+    let shared = |cx: &mut TestAppContext| cx.update(|cx| crate::state::settings(cx).folders_at);
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| e.set_folders_at(FoldersAt::Last, cx));
+    assert_eq!(h.names(cx), ["file2.txt", "file10.txt", "notes.md", "sub"]);
+    h.run(cx, |e, cx| e.set_sort(sort_by(SortKey::Size, true), cx));
+    assert_eq!(h.names(cx), ["file2.txt", "notes.md", "file10.txt", "sub"]);
+    assert_eq!(shared(cx), FoldersAt::First, "it is this folder's own");
+    assert!(h.go(cx, "C:\\b"));
+    assert_eq!(h.names(cx), ["sub", "b1.txt"]);
+    // Settings' is for the folders that have none of their own.
+    cx.update(|cx| crate::state::update(cx, |s| s.folders_at = FoldersAt::Among));
+    cx.run_until_parked();
+    assert_eq!(h.names(cx), ["b1.txt", "sub"]);
+    let at = |h: &Harness, cx: &mut TestAppContext, path: &str| {
+        let place = Location::parse(path);
+        cx.update(|cx| h.explorer.read(cx).folders_at(&place, cx))
+    };
+    assert_eq!(at(&h, cx, "C:\\b"), FoldersAt::Among);
+    assert_eq!(at(&h, cx, "c:\\A"), FoldersAt::Last);
+    assert!(h.go(cx, "C:\\a"));
+    assert_eq!(h.names(cx), ["file2.txt", "notes.md", "file10.txt", "sub"]);
+    h.run(cx, |e, cx| e.reset_folder_view(&Location::parse("C:\\a"), cx));
+    assert_eq!(
+        h.names(cx),
+        ["file2.txt", "file10.txt", "notes.md", "sub"],
+        "by name again"
+    );
+    h.read(cx, |e| {
+        assert_eq!(e.active_tab().expect("a tab").folders_at, FoldersAt::Among);
+    });
+    // With one view for every folder, a choice in one is every folder's.
+    cx.update(|cx| crate::state::update(cx, |s| s.folder.per_folder_views = false));
+    cx.run_until_parked();
+    h.run(cx, |e, cx| e.set_folders_at(FoldersAt::First, cx));
+    assert_eq!(shared(cx), FoldersAt::First);
+    assert_eq!(h.names(cx), ["sub", "file2.txt", "file10.txt", "notes.md"]);
 }
 
 #[gpui_kit::test]
