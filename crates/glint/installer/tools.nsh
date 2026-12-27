@@ -61,7 +61,7 @@ Var GlintAbout
 Var GlintCount
 ; An LVITEM for setting check boxes, allocated once, so handlers need no registers.
 Var GlintItem
-; The ids picked, each between spaces (" jaq uv "), and the rows that have no check box, as they're on
+; The ids picked, each between spaces (" difftastic jaq "), and the rows that have no check box, as they're on
 ; this PC already (" 3 7 ").
 Var GlintPicks
 Var GlintInstalled
@@ -243,7 +243,7 @@ Var GlintFailed
     SendMessage $GlintList ${LVM_GETITEMCOUNT} 0 0 $GlintRows
     SendMessage $GlintList ${LVM_SETCOLUMNWIDTH} 1 ${LVSCW_AUTOSIZE_USEHEADER}
 
-    ${NSD_CreateLabel} 0 99u 100% 28u "Tools install for your account: with winget where this PC has it, else from their own releases, checked against their published checksums. Select one to see what it is."
+    ${NSD_CreateLabel} 0 99u 100% 28u "Tools install for your account: from their own releases, checked against their published checksums, and with winget when a release can't be downloaded. Select one to see what it is."
     Pop $GlintAbout
     ${NSD_CreateLink} 0 129u 44u 10u "Select all"
     Pop $0
@@ -375,7 +375,7 @@ Var GlintFailed
 !macroend
 
 ; A tool that comes with Glint, once Glint is in place: a security program can take one out as it lands,
-; and Glint then puts it back (with winget, or from its own release), as Settings → Tools would.
+; and Glint then puts it back (from its own release, or with winget when that can't be downloaded), as Settings → Tools would.
 !macro GLINT_CHECK_BUNDLED EXE ID
   ${IfNot} ${FileExists} "$INSTDIR\${EXE}.exe"
     DetailPrint "${EXE}.exe isn't there (a security program may have removed it): putting ${ID} back…"

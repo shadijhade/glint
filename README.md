@@ -319,7 +319,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 ### For developers
 
--   **Open in** VS Code, Cursor, Zed or your terminal.
+-   **Open in** VS Code, Cursor, Zed, Antigravity, Windows Terminal, WezTerm or yazi.
 
 [More for developers →](docs/features.md#for-developers)
 
@@ -367,7 +367,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+F` | Search: typing filters the folder, `Enter` searches below it |
 | `Ctrl+Alt+F` | Quick search over every drive, from any app |
 | `Ctrl+T` · `Ctrl+W` · `Ctrl+Shift+T` | New tab · close it · bring the last one back |
-| `Ctrl+Shift+D` · `F6` | Two panes · switch between them |
+| `Ctrl+Shift+D` · `F6` / `Tab` | Two panes · switch between them |
 | `F2` | Rename (several selected: batch rename) |
 | `Alt+1`…`Alt+9` · `Alt+T` · `Alt+N` | A label (`Alt+0`: none) · the tags · the comment |
 | `Ctrl+Z` · `Ctrl+Y` | Undo the last copy, move, rename, delete or new item · Redo it |
@@ -383,7 +383,8 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | :--- | :--- |
 | `Enter` | Open the selection (an archive opens like a folder) |
 | `Space` | Quick Look: the focused item full size. Arrows move through the folder, `PageUp`/`PageDown` scroll it; `Space` or `Esc` closes |
-| `Ctrl+F` · `Ctrl+G` in a preview | Find in what's previewed (in a table or a tree, filter its rows) · Go to a line of a text |
+| `Ctrl+F` · `Ctrl+G` in a preview | Find in what's previewed (in a table or a tree, filter its rows) · Go to a line of a text, a page of a PDF or an offset in hex |
+| `Shift+F10` / `Menu` | Open the right-click menu for the selection (or what's previewed) |
 | `Ctrl+K` / `Ctrl+P` | Command palette: folders you use, paths and every command |
 | `Shift`+right-click | Windows' own context menu (also **Show more options** in Glint's) |
 | `Tab` in the search box | Put in the filters the plain words stand for (`pdfs over 5 mb` → `ext:pdf size:>5mb`) |
@@ -396,8 +397,10 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+Shift+D` | Dual pane on or off |
 | `Ctrl+Shift+M` | Compare the two panes |
 | `Ctrl+Shift+U` | Swap the panes |
+| `Ctrl+Alt+← → ↑ ↓` · `Ctrl+Alt+Shift+← → ↑ ↓` | Go to the tiled pane on that side · move the current pane there |
+| `Ctrl+Shift+Enter` · `Ctrl+Shift+G` | Zoom one tiled pane to fill the tab (again: put it back) · cycle pane layouts |
 | `Ctrl+M` | Compare two selected files (or one selected in each pane) |
-| `F6` | Switch to the other pane |
+| `F6` / `Tab` | Switch to the other pane (`Tab` from the list, grid or disk usage map) |
 | `Alt+Left` / `Backspace` / mouse button 4 · `Alt+Right` / mouse button 5 · `Alt+Up` / `Ctrl+Backspace` | Back · Forward · Up, a folder a press as far as This PC |
 | `Alt+Down` | Back down, toward the folder you came out of |
 | `Ctrl+L` / `Alt+D` / `F4` | Type a path in the address bar |
@@ -436,6 +439,26 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Alt+F` | Freeze order: keep the folder's rows where they are while files change (again: sort once) |
 | `Alt+1`…`Alt+9` · `Alt+0` | Give the selection the first nine labels (on items that all have it already: take it off) · no label |
 | `Alt+T` · `Alt+N` | Edit the selection's tags · its comment (`Ctrl+Enter` saves) |
+| `Shift+Alt+↑` / `Shift+Alt+↓` | Move a section or a pin in the sidebar |
+
+#### Quick Look
+
+| Key | Action |
+| :--- | :--- |
+| `Space` (tap / hold) · `Esc` | Close Quick Look (hold `Space` to peek while held) · leave a box or view, then close |
+| `Enter` | Open the item |
+| `Arrows`, `Home`, `End` · `PageUp`/`PageDown` | Move through the folder (or selection) · scroll the preview |
+| `Ctrl+←` / `Ctrl+→` | Seek backward / forward in a video or song |
+| `Ctrl+C` · `Delete` · `Ctrl+Z` | Copy · move to the Recycle Bin and advance to the next item · undo |
+| `Alt+1`…`Alt+9` · `Alt+0` | Label the item · clear its label |
+| `Ctrl+F` · `Ctrl+G` · `Shift+F10` / `Menu` | Find · go to a line, page or offset · item's menu |
+
+#### Compare two files
+
+| Key | Action |
+| :--- | :--- |
+| `Alt+↑` / `Alt+↓` | Previous / next change |
+| `Ctrl+F` | Find text in both files |
 
 #### Disk usage map
 
@@ -475,11 +498,17 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 
 | Crate | What it is |
 | :--- | :--- |
-| [`crates/glint`](crates/glint) | `Glint.exe`: a thin `main.rs`, its resources, the bundled tools and the installer |
-| [`crates/glint-ui`](crates/glint-ui) | Everything on screen, on GPUI |
-| [`crates/glint-core`](crates/glint-core) | The engine, with no window: files, search, archives, media and tools |
-| [`crates/glint-model`](crates/glint-model) | Pure logic: entries, sorting and grouping, search terms, paths, the saved state, words |
-| [`crates/glint-index`](crates/glint-index) | The instant search service: each NTFS drive's Master File Table and USN journal, for name search, folder sizes and disk-usage maps |
+| [`crates/glint`](crates/glint) | `Glint.exe`: a thin `main.rs`, worker entry points, resources, bundled tools and the installer |
+| [`crates/glint-ui`](crates/glint-ui) | The app shell on GPUI: startup, windows, workspace chrome and updater |
+| [`crates/glint-views`](crates/glint-views) | Every view on screen: panes, bars, file lists, previews, settings, dialogs and notices |
+| [`crates/glint-explorer`](crates/glint-explorer) | Window state and services with no views: panes, tabs, listings, selection, live settings and saved state |
+| [`crates/glint-kit`](crates/glint-kit) | Lowest UI layer with no app state: controls, layout helpers, theme tokens, icons, i18n (`t!`) and actions |
+| [`crates/glint-core`](crates/glint-core) | The engine, with no window: file operations, search, archives, media, previews, plugins and tools |
+| [`crates/glint-win`](crates/glint-win) | Safe Rust wrappers over Win32, COM, shell, GDI, clipboard, credentials and memory hygiene |
+| [`crates/glint-model`](crates/glint-model) | Pure logic with no GPUI or engine: entries, sorting and grouping, paths, marks, saved state and formatting |
+| [`crates/glint-query`](crates/glint-query) | Search query syntax (`ext:`, `size:`, `dm:`, media and mark filters) shared across the index, window and engine |
+| [`crates/glint-num`](crates/glint-num) | Checked and saturating number conversions shared across every crate |
+| [`crates/glint-index`](crates/glint-index) | The instant search service (`glint-index.exe`): each NTFS drive's Master File Table and USN journal, for name search, folder sizes and disk-usage maps |
 
 <details>
 <summary><b>Under the hood, part by part</b></summary>
@@ -528,13 +557,7 @@ cargo run -p glint
 
 The first build compiles GPUI and all the other dependencies, which takes several minutes; later ones take seconds. Everything builds into `target\ui` (set in `.cargo/config.toml`). `cargo build --release -p glint -p glint-index` makes `Glint.exe` and the instant search service in `target\ui\release`, and `npm run installer` packs them into `Glint-setup.exe`. `node scripts/fetch-tools.mjs` downloads the official Windows x64 builds of ripgrep and fd into `crates/glint/binaries/` and verifies them against the SHA-256 digests in `pinned.json` there; `crates/glint/build.rs` copies them next to the built `Glint.exe`. The release workflow builds a release on top of that: the update package the app installs, code signing, and the winget and Scoop manifests ([CONTRIBUTING.md](CONTRIBUTING.md#releases)).
 
-The checks to run before you commit:
-
-```bash
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-npm run test:signing
-```
+Run the formatting, lint, test, and script checks listed in [CONTRIBUTING.md](CONTRIBUTING.md#checks) before committing.
 
 `powershell -STA -File tests\e2e\run.ps1` drives a debug `Glint.exe` the way a person does, with real clicks and keys ([tests/e2e/README.md](tests/e2e/README.md)). A release build hands its folders to an installed Glint that's running, so try one under a name and identifier of its own ([how](docs/explorer-integration.md#trying-it-without-touching-your-glint)). The index's tests (MFT record parsing, queries, disk-usage maps, folder totals under random changes, snapshots, the wire format, and a real named-pipe round trip with its ACL) run without administrator rights.
 
