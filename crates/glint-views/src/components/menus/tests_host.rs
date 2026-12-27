@@ -496,7 +496,7 @@ fn a_file_the_internet_marked_has_unblock_and_one_with_no_answer_hasnt(cx: &mut 
     assert_eq!(
         unblock.run,
         Run::Ask(MenuEvent::Unblock {
-            paths: vec![PathBuf::from(ALPHA)]
+            paths: [PathBuf::from(ALPHA)].into()
         })
     );
 }
@@ -545,7 +545,7 @@ fn unblock_takes_every_chosen_file_known_to_be_marked_and_nothing_else() {
         assert!(rows.len() <= 1, "one Unblock row: {:?}", labels(nodes));
         rows.into_iter().next()
     };
-    let paths = |names: &[&str]| -> Vec<PathBuf> { names.iter().map(|name| text(name).path).collect() };
+    let paths = |names: &[&str]| -> Arc<[PathBuf]> { names.iter().map(|name| text(name).path).collect() };
     // Two of the three are marked, so one row takes off both marks and only theirs.
     let two = item_menu(&chosen, &blocked_ctx(&["a.exe", "b.pdf"]));
     assert_eq!(
@@ -604,7 +604,7 @@ fn a_selections_menu_unblocks_the_files_known_to_be_marked(cx: &mut TestAppConte
     assert_eq!(
         unblock.run,
         Run::Ask(MenuEvent::Unblock {
-            paths: vec![PathBuf::from(ALPHA), PathBuf::from(PACK)]
+            paths: [PathBuf::from(ALPHA), PathBuf::from(PACK)].into()
         })
     );
 }
@@ -653,7 +653,7 @@ fn a_selections_menu_asks_about_its_files_at_once_and_waits_for_their_marks(cx: 
     assert_eq!(
         unblock.run,
         Run::Ask(MenuEvent::Unblock {
-            paths: vec![PathBuf::from(ALPHA), PathBuf::from(PACK)]
+            paths: [PathBuf::from(ALPHA), PathBuf::from(PACK)].into()
         })
     );
 }

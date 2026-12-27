@@ -363,7 +363,7 @@ impl Sources {
             unblock: Rc::new(|path, cx| {
                 menus::run(
                     MenuEvent::Unblock {
-                        paths: vec![path.to_path_buf()],
+                        paths: [path.to_path_buf()].into(),
                     },
                     cx,
                 );

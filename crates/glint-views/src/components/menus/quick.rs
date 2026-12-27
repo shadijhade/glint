@@ -10,6 +10,7 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::FileEntry;
 use std::collections::HashSet;
+use std::sync::Arc;
 
 /// "Rename as" for `targets`: a row for each saved pattern, named by what the first item would be called (or by the
 /// pattern, when it reads something inside the files), then the way to Settings. `None` without targets or patterns.
@@ -17,7 +18,7 @@ pub fn rename_as_menu(targets: &[FileEntry], data: &MenuData) -> Option<Node> {
     if data.quick_renames.is_empty() {
         return None;
     }
-    let items: Vec<Item> = targets.iter().map(Item::from_entry).collect();
+    let items: Arc<[Item]> = targets.iter().map(Item::from_entry).collect();
     let first = items.first()?;
     let mut rows: Vec<Option<Node>> = data
         .quick_renames

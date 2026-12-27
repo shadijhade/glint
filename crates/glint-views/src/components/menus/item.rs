@@ -30,7 +30,9 @@ use glint_model::entries::{
 };
 use glint_model::location::Location;
 use glint_model::paths::{into_text, same_path};
+use std::cell::OnceCell;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// The facts about the pane the items are in. Built by the host from the explorer, the saved state and
 /// [`MenuData`]; tests build it by hand.
@@ -56,7 +58,7 @@ pub struct ItemCtx {
     /// The files chosen in the other pane, on disk.
     pub other_selected: Vec<FileEntry>,
     /// The other pane's folder and the files in it, when it has no search or archive shown.
-    pub other_listing: Option<(String, std::sync::Arc<[FileEntry]>)>,
+    pub other_listing: Option<(String, Arc<[FileEntry]>)>,
     /// What is pinned to the sidebar, folders and files.
     pub pinned: Vec<Location>,
     /// The editor Settings names (`editorPath`), empty when none is named.
@@ -80,7 +82,10 @@ struct Facts<'a> {
     targets: &'a [FileEntry],
     c: &'a ItemCtx,
     one: Option<&'a FileEntry>,
-    paths: Vec<String>,
+    /// The items' paths as text: one list, which every row for all of them shares.
+    paths: Arc<[String]>,
+    /// [`Facts::target_paths`], once a row asked for it.
+    target_paths: OnceCell<Arc<[PathBuf]>>,
     folders: Vec<&'a FileEntry>,
     archived: Option<InArchive>,
     closed: bool,
@@ -102,6 +107,8 @@ struct Facts<'a> {
     n: usize,
     archive_file: Option<&'a FileEntry>,
     folder_one: Option<&'a FileEntry>,
+    /// [`Facts::in_shell_menu`], once a row asked for it.
+    in_shell_menu: OnceCell<bool>,
 }
 
 /// What a cloud-synced selection is, as far as its menu goes.
@@ -120,7 +127,7 @@ impl<'a> Facts<'a> {
             [only] => Some(only),
             _ => None,
         };
-        let paths: Vec<String> = targets.iter().map(path_text).collect();
+        let paths: Arc<[String]> = targets.iter().map(path_text).collect();
         // Archives open like folders: in a new tab too.
         let folders: Vec<&FileEntry> = targets.iter().filter(|e| e.dir || is_archive_file(e)).collect();
         // Inside an archive nothing changes: what would is greyed out, and opening a file extracts it.
@@ -188,6 +195,7 @@ impl<'a> Facts<'a> {
             c,
             one,
             paths,
+            target_paths: OnceCell::new(),
             folders,
             archived,
             closed,
@@ -206,6 +214,7 @@ impl<'a> Facts<'a> {
             n,
             archive_file,
             folder_one,
+            in_shell_menu: OnceCell::new(),
         }
     }
 
@@ -214,9 +223,15 @@ impl<'a> Facts<'a> {
         self.c.other_folder.is_some()
     }
 
-    /// The items' paths, for the events that act on the items themselves.
-    fn target_paths(&self) -> Vec<PathBuf> {
-        self.targets.iter().map(|e| e.path.clone()).collect()
+    /// Whether Windows' own menu takes the items ([`shell_menu_fits`]): asked once, as it looks at each of them.
+    fn in_shell_menu(&self) -> bool {
+        *self.in_shell_menu.get_or_init(|| shell_menu_fits(self.targets))
+    }
+
+    /// The items' paths, for the events that act on the items themselves: one list, which the rows share.
+    fn target_paths(&self) -> Arc<[PathBuf]> {
+        let all = || self.targets.iter().map(|e| e.path.clone()).collect();
+        self.target_paths.get_or_init(all).clone()
     }
 
     /// The one item is a folder or an archive, which open in place.

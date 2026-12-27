@@ -133,8 +133,8 @@ impl Workspace {
             MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),
             MenuEvent::BasketRemove { path } => Self::explorer(cx, |e, cx| e.remove_from_basket(path, cx)),
             MenuEvent::BasketZip => Self::zip_basket(window, cx),
-            MenuEvent::CopyToOtherPane { paths, kind } => Self::to_other_pane(paths.clone(), *kind, cx),
-            MenuEvent::ChooseSendTo { paths, kind } => Self::choose_send_to(paths.clone(), *kind, window, cx),
+            MenuEvent::CopyToOtherPane { paths, kind } => Self::to_other_pane(paths.to_vec(), *kind, cx),
+            MenuEvent::ChooseSendTo { paths, kind } => Self::choose_send_to(paths.to_vec(), *kind, window, cx),
             // New items and renames.
             MenuEvent::NewTextDocument => Self::new_of_kind(".txt", cx),
             MenuEvent::NewOfKind { ext } => Self::new_of_kind(ext, cx),
@@ -143,23 +143,25 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.put_in_new_folder(Some(items), cx).detach());
             }
             MenuEvent::TakeOut { folder } => Self::explorer(cx, |e, cx| e.take_out(folder, cx).detach()),
-            MenuEvent::RenameAs { items, pattern, now } => quick::rename_as(window, cx, items.clone(), pattern, *now),
+            MenuEvent::RenameAs { items, pattern, now } => quick::rename_as(window, cx, items.to_vec(), pattern, *now),
             MenuEvent::BatchRenameFolder => Self::explorer(cx, Explorer::batch_rename_folder),
             MenuEvent::EditQuickNames => Self::open_settings_at(Some("quick-names"), window, cx),
             // Marks.
-            MenuEvent::SetLabel { paths, label } => crate::marking::set_label(paths.clone(), label.clone(), window, cx),
-            MenuEvent::EditTags { paths } => dialogs::tags::open(window, cx, paths.clone()),
-            MenuEvent::EditComment { paths } => dialogs::comment::open(window, cx, paths.clone()),
+            MenuEvent::SetLabel { paths, label } => {
+                crate::marking::set_label(paths.to_vec(), label.clone(), window, cx);
+            }
+            MenuEvent::EditTags { paths } => dialogs::tags::open(window, cx, paths.to_vec()),
+            MenuEvent::EditComment { paths } => dialogs::comment::open(window, cx, paths.to_vec()),
             MenuEvent::CopyMarks { path } => crate::marking::copy_marks(path, window, cx),
-            MenuEvent::PasteMarks { paths } => crate::marking::paste_marks(paths.clone(), window, cx),
-            MenuEvent::ClearMarks { paths } => crate::marking::clear_marks(paths.clone(), window, cx),
+            MenuEvent::PasteMarks { paths } => crate::marking::paste_marks(paths.to_vec(), window, cx),
+            MenuEvent::ClearMarks { paths } => crate::marking::clear_marks(paths.to_vec(), window, cx),
             MenuEvent::ImportMarks { source } => dialogs::marks_import::open(window, cx, source.clone()),
             MenuEvent::ExportMarks { folder } => dialogs::marks_export::open(window, cx, folder.clone()),
             // Archives and disk images.
             MenuEvent::ExtractHere { path } => Self::explorer(cx, |e, cx| e.extract_here(path, cx).detach()),
             MenuEvent::Mount { path } => Self::explorer(cx, |e, cx| e.mount_image(path, None, cx).detach()),
-            MenuEvent::Compress { paths, format } => Self::compress(paths.clone(), *format, cx),
-            MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
+            MenuEvent::Compress { paths, format } => Self::compress(paths.to_vec(), *format, cx),
+            MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.to_vec(), window, cx),
             // Opening, showing, searching, Recent.
             MenuEvent::OpenWithItsApp { path, extract_first } => {
                 Self::open_item(path, *extract_first, explorer::OpenHow::Default, cx);
@@ -173,10 +175,10 @@ impl Workspace {
             MenuEvent::OpenInNewWindow { folder } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(folder), cx)),
             MenuEvent::OpenFileLocation { path } => Self::explorer(cx, |e, cx| e.reveal_in_app(path, cx).detach()),
             MenuEvent::ForgetRecent { paths } => {
-                Self::explorer(cx, |e, cx| e.forget_recent(paths.clone(), cx).detach());
+                Self::explorer(cx, |e, cx| e.forget_recent(paths.to_vec(), cx).detach());
             }
             MenuEvent::RevealInFileExplorer { paths } => {
-                Self::explorer(cx, |e, cx| e.reveal_in_file_explorer(paths.clone(), cx).detach());
+                Self::explorer(cx, |e, cx| e.reveal_in_file_explorer(paths.to_vec(), cx).detach());
             }
             MenuEvent::RevealArchive { archive } => Self::explorer(cx, |e, cx| {
                 e.reveal_in_file_explorer(vec![archive.clone()], cx).detach();
@@ -193,17 +195,17 @@ impl Workspace {
             MenuEvent::Compare { left, right } => dialogs::compare_files::open(window, cx, left.clone(), right.clone()),
             // Doing things to files and folders.
             MenuEvent::FolderSizes => Self::explorer(cx, toggle_sizes),
-            MenuEvent::Share { paths } => Self::windows_share(paths.clone(), window, cx),
-            MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
+            MenuEvent::Share { paths } => Self::windows_share(paths.to_vec(), window, cx),
+            MenuEvent::Unblock { paths } => Self::unblock(paths.to_vec(), window, cx),
             MenuEvent::CopyPicture { path } => preview::picture::copy_picture(path, window, cx).detach(),
             MenuEvent::CopyTextIn { path } => Self::copy_text_in(path, window, cx),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
-            MenuEvent::SetOwnWallpaper { paths } => crate::components::wallpaper::set(paths.clone(), window, cx),
+            MenuEvent::SetOwnWallpaper { paths } => crate::components::wallpaper::set(paths.to_vec(), window, cx),
             MenuEvent::Rotate { paths, turn } => {
-                Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *turn, cx).detach());
+                Self::explorer(cx, |e, cx| e.rotate_pictures(paths.to_vec(), *turn, cx).detach());
             }
             MenuEvent::CloudPin { paths, state } => {
-                Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), pin_state(*state), cx).detach());
+                Self::explorer(cx, |e, cx| e.cloud_pin(paths.to_vec(), pin_state(*state), cx).detach());
             }
             // Connections to other machines.
             MenuEvent::EditConnection { id } => dialogs::remote::open_edit(window, cx, id),

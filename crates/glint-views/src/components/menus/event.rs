@@ -1,7 +1,8 @@
 //! What the menus tell the window when an item is chosen whose work belongs to another part of the app.
 //!
-//! Each variant names what was chosen and for which paths. The host ([`MenuHost`](super::MenuHost)) emits them; the
-//! workspace subscribes and hands each to its part. Everything that is a file operation the workspace already has
+//! Each variant names what was chosen and for which paths. What is for all that is selected has it as a shared list:
+//! a menu has a row for each such command, and a copy for each row is a copy of every path selected. The host
+//! ([`MenuHost`](super::MenuHost)) emits them; the workspace subscribes and hands each to its part. Everything that is a file operation the workspace already has
 //! (Copy, Cut, Paste, Delete, Rename, Undo, Properties, Copy path) is a dispatched action instead, and navigation is
 //! done by the menus themselves.
 
@@ -30,7 +31,7 @@ pub enum CloudPin {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuEvent {
     /// "Restore": these entries go back where they were deleted from.
-    Restore { paths: Vec<PathBuf> },
+    Restore { paths: Arc<[PathBuf]> },
     /// "Empty the Recycle Bin"; the window confirms.
     EmptyRecycleBin,
 
@@ -41,7 +42,7 @@ pub enum MenuEvent {
     /// "Paste with the copy queue".
     PasteQueued { folder: PathBuf },
     /// "Add to basket" (Ctrl+Shift+B): these items join what the basket holds.
-    BasketAdd { paths: Vec<String> },
+    BasketAdd { paths: Arc<[String]> },
     /// The basket's "Move here": what it holds moves into the folder shown.
     BasketMove,
     /// The basket's "Copy here".
@@ -77,31 +78,34 @@ pub enum MenuEvent {
     /// "Open file location": the folder the item is in, with it selected.
     OpenFileLocation { path: PathBuf },
     /// "Remove from Recent".
-    ForgetRecent { paths: Vec<String> },
+    ForgetRecent { paths: Arc<[String]> },
     /// "Show in File Explorer".
-    RevealInFileExplorer { paths: Vec<PathBuf> },
+    RevealInFileExplorer { paths: Arc<[PathBuf]> },
     /// "Show the archive in File Explorer": the archive file on disk.
     RevealArchive { archive: PathBuf },
     /// "Search here" on a folder: it opens, with the search box ready (names, and inside the files).
     SearchText { folder: String },
 
     /// "Copy to the other pane" / "Move to the other pane".
-    CopyToOtherPane { paths: Vec<PathBuf>, kind: JobKind },
+    CopyToOtherPane { paths: Arc<[PathBuf]>, kind: JobKind },
     /// "Compare…" two files: left then right as the panes have them.
     Compare { left: String, right: String },
 
     /// "Edit tags…".
-    EditTags { paths: Vec<String> },
+    EditTags { paths: Arc<[String]> },
     /// One of the labels' dots pressed, or none.
-    SetLabel { paths: Vec<String>, label: Option<String> },
+    SetLabel {
+        paths: Arc<[String]>,
+        label: Option<String>,
+    },
     /// "Comment…": Edit comment….
-    EditComment { paths: Vec<String> },
+    EditComment { paths: Arc<[String]> },
     /// "Copy marks": the item's marks, as text.
     CopyMarks { path: String },
     /// "Paste marks": the copied marks given to the items.
-    PasteMarks { paths: Vec<String> },
+    PasteMarks { paths: Arc<[String]> },
     /// "Clear marks": no label, no tags, no comment.
-    ClearMarks { paths: Vec<String> },
+    ClearMarks { paths: Arc<[String]> },
     /// "Import marks…": from this file, or one asked for.
     ImportMarks { source: Option<String> },
     /// "Export marks…": everything marked below this folder.
@@ -119,30 +123,33 @@ pub enum MenuEvent {
     /// items are the menu's own, as its rows were named by them: the folder on screen may not list them (a side
     /// column's, the disk usage map's).
     RenameAs {
-        items: Vec<Item>,
+        items: Arc<[Item]>,
         pattern: String,
         now: i64,
     },
     /// One of New's quick folders: a folder of this name made in the open folder.
     NewFolderNamed { name: String },
     /// "Put in a new folder": these items go into a folder made beside them.
-    PutInNewFolder { items: Vec<FileEntry> },
+    PutInNewFolder { items: Arc<[FileEntry]> },
     /// "Take everything out of" this folder: what is in it goes up one level, and the empty folder goes.
     TakeOut { folder: FileEntry },
     /// "Edit quick renames…" and "Edit quick folders…": Settings, at the quick names.
     EditQuickNames,
     /// "Compress to" a format.
-    Compress { paths: Vec<String>, format: CompressFormat },
+    Compress {
+        paths: Arc<[String]>,
+        format: CompressFormat,
+    },
     /// "Compress to > With a password…".
-    CompressWithPassword { paths: Vec<String> },
+    CompressWithPassword { paths: Arc<[String]> },
     /// "Set as desktop background".
     SetWallpaper { path: PathBuf },
     /// "Set as Glint's wallpaper": these pictures, and no others, behind Glint's own window.
-    SetOwnWallpaper { paths: Vec<PathBuf> },
+    SetOwnWallpaper { paths: Arc<[PathBuf]> },
     /// "Rotate right" / "Rotate left".
-    Rotate { paths: Vec<PathBuf>, turn: QuarterTurn },
+    Rotate { paths: Arc<[PathBuf]>, turn: QuarterTurn },
     /// "Always keep on this device" / "Free up space".
-    CloudPin { paths: Vec<PathBuf>, state: CloudPin },
+    CloudPin { paths: Arc<[PathBuf]>, state: CloudPin },
 
     /// "File X-Ray".
     XRay { path: String },
@@ -158,7 +165,7 @@ pub enum MenuEvent {
     /// "Clean up…".
     Cleanup { folder: String },
     /// "Share…": Windows' own Share flyout, for these files.
-    Share { paths: Vec<String> },
+    Share { paths: Arc<[String]> },
 
     /// "Edit the connection…".
     EditConnection { id: String },
@@ -166,13 +173,13 @@ pub enum MenuEvent {
     RemoveConnection { id: String },
 
     /// "Unblock": takes Windows' "downloaded" mark off these files.
-    Unblock { paths: Vec<PathBuf> },
+    Unblock { paths: Arc<[PathBuf]> },
     /// "Copy picture": the picture itself, to the clipboard.
     CopyPicture { path: PathBuf },
     /// "Copy the text in it": the text Windows reads in a picture, to the clipboard.
     CopyTextIn { path: String },
     /// "Choose a folder…" under "Move or copy to": asks where these items go.
-    ChooseSendTo { paths: Vec<PathBuf>, kind: JobKind },
+    ChooseSendTo { paths: Arc<[PathBuf]>, kind: JobKind },
     /// A command the person added to the menus, by its id in Settings. The rows of one menu share what they run on.
     CustomCommand { id: String, targets: Arc<[Target]> },
     /// The command called `label` of the plugin in the folder called `plugin`, whose row says `title`.

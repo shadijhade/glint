@@ -70,7 +70,7 @@ fn rename_as_carries_the_items_its_rows_were_named_by() {
         let Run::Ask(MenuEvent::RenameAs { items, pattern, now }) = &row.run else {
             panic!("a rename: {:?}", row.run);
         };
-        assert_eq!(items, &[Item::from_entry(&entry)]);
+        assert_eq!(items[..], [Item::from_entry(&entry)]);
         assert_eq!((items[0].dir, items[0].modified), (entry.dir, entry.modified));
         assert_eq!(preview(&items[0], pattern, *now).as_deref(), Some(row.label.as_ref()));
     }

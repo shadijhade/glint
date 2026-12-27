@@ -150,16 +150,16 @@ fn each_command_runs_what_it_names_on_the_selected_paths() {
     let paths = inputs.selected.clone();
     assert!(matches!(
         event(find(&all, "label-1")),
-        MenuEvent::SetLabel { paths: p, label: Some(l) } if p == paths && l == "Orange"
+        MenuEvent::SetLabel { paths: p, label: Some(l) } if p[..] == paths[..] && l == "Orange"
     ));
     assert!(matches!(
         event(find(&all, "label-none")),
-        MenuEvent::SetLabel { paths: p, label: None } if p == paths
+        MenuEvent::SetLabel { paths: p, label: None } if p[..] == paths[..]
     ));
-    assert!(matches!(event(find(&all, "edit-tags")), MenuEvent::EditTags { paths: p } if p == paths));
-    assert!(matches!(event(find(&all, "edit-comment")), MenuEvent::EditComment { paths: p } if p == paths));
-    assert!(matches!(event(find(&all, "paste-marks")), MenuEvent::PasteMarks { paths: p } if p == paths));
-    assert!(matches!(event(find(&all, "clear-marks")), MenuEvent::ClearMarks { paths: p } if p == paths));
+    assert!(matches!(event(find(&all, "edit-tags")), MenuEvent::EditTags { paths: p } if p[..] == paths[..]));
+    assert!(matches!(event(find(&all, "edit-comment")), MenuEvent::EditComment { paths: p } if p[..] == paths[..]));
+    assert!(matches!(event(find(&all, "paste-marks")), MenuEvent::PasteMarks { paths: p } if p[..] == paths[..]));
+    assert!(matches!(event(find(&all, "clear-marks")), MenuEvent::ClearMarks { paths: p } if p[..] == paths[..]));
     // Copy marks takes the focused item, else the first selected.
     assert!(matches!(
         event(find(&all, "copy-marks")),

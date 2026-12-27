@@ -1015,7 +1015,7 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     assert_eq!(
         entry(&nodes, "Share the selection…").run,
         Run::Ask(MenuEvent::Share {
-            paths: vec![into_text(one.path.clone())]
+            paths: [into_text(one.path.clone())].into()
         })
     );
     // Two items: they are shared together (one path checks are for one thing).
@@ -1024,7 +1024,7 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     assert_eq!(
         entry(&nodes, "Share the selection…").run,
         Run::Ask(MenuEvent::Share {
-            paths: vec![into_text(one.path), into_text(two[1].path.clone())]
+            paths: [into_text(one.path), into_text(two[1].path.clone())].into()
         })
     );
 }

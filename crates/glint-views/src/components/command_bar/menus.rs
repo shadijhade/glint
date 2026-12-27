@@ -529,7 +529,7 @@ pub(super) fn tools_menu(f: &Facts, selected: &[FileEntry], fold: Fold, sizing: 
         nodes.push(Node::Item(Entry::ask(
             t!("Share the selection…"),
             IconName::Share2,
-            MenuEvent::Share { paths },
+            MenuEvent::Share { paths: paths.into() },
         )));
     }
     without_empty_headings(&nodes)

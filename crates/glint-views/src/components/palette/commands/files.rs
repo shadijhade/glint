@@ -14,6 +14,7 @@ use glint_model::file_types::PreviewKind;
 use glint_model::paths::into_text;
 use glint_model::plugins::{Plugin, PluginCommand, Search};
 use std::cell::LazyCell;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Whether "Convert the selected text files to UTF-8" is offered. It is for a selection of text files on disk, none a
@@ -36,6 +37,7 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let entries = inputs.chosen_entries.as_slice();
     let all = paths_of(entries);
+    let shared: Arc<[String]> = all.as_slice().into();
     let on_disk_only = !inputs.listing.in_archive && !place.closed_items && !place.bin;
     let mut out: Vec<Command> = Vec::new();
     let mut add = |condition: bool, command: Command| {
@@ -50,7 +52,7 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
             "share",
             t!("Share the selection…"),
             I::Share2,
-            MenuEvent::Share { paths: all.clone() },
+            MenuEvent::Share { paths: shared.clone() },
         ),
     );
     // The zip file goes beside what is in it, where a server's shares have no room for one.
@@ -61,7 +63,7 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
             t!("Compress the selection to a zip file"),
             I::FileArchive,
             MenuEvent::Compress {
-                paths: all.clone(),
+                paths: shared,
                 format: CompressFormat::Zip,
             },
         ),
@@ -131,7 +133,7 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
         return Vec::new();
     }
     // These commands' events carry paths as text.
-    let paths: Vec<String> = inputs.selected.iter().map(into_text).collect();
+    let paths: Arc<[String]> = inputs.selected.iter().map(into_text).collect();
     let with_key = |mut command: Command, key: Option<SharedString>| {
         command.shortcut = key;
         command
@@ -269,12 +271,13 @@ pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> 
     let Some(goes) = goes_elsewhere(inputs, place).filter(|_| place.other.is_some()) else {
         return out;
     };
+    let selected: Arc<[PathBuf]> = inputs.selected.as_slice().into();
     out.push(menu(
         "copy-other",
         t!("Copy the selection to the other pane"),
         IconName::CopyPlus,
         MenuEvent::CopyToOtherPane {
-            paths: inputs.selected.clone(),
+            paths: selected.clone(),
             kind: JobKind::Copy,
         },
     ));
@@ -284,7 +287,7 @@ pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> 
             t!("Move the selection to the other pane"),
             IconName::FolderOutput,
             MenuEvent::CopyToOtherPane {
-                paths: inputs.selected.clone(),
+                paths: selected,
                 kind: JobKind::Move,
             },
         ));

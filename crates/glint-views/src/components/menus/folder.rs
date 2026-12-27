@@ -398,7 +398,9 @@ fn recycle_bin_menu(place: &Location, current: bool, c: &FolderCtx, view: Option
             Entry::ask(
                 label.clone(),
                 IconName::RotateCcw,
-                MenuEvent::Restore { paths: paths.clone() },
+                MenuEvent::Restore {
+                    paths: paths.as_slice().into(),
+                },
             )
             .node()
         }),

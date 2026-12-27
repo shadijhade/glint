@@ -124,14 +124,14 @@ fn a_new_folder_for_the_items_is_among_the_rows_of_several_and_in_more_for_one()
     let menu = item_menu(&both, &ctx());
     in_order(&top(&menu), &["Move or copy to>", row, "Compress to>"]);
     let gather = find(&menu, row).expect("the row");
-    let items = both.to_vec();
+    let items = both.as_slice().into();
     assert_eq!(gather.run, Run::Ask(MenuEvent::PutInNewFolder { items }));
     assert_eq!((gather.disabled, gather.hint.as_deref()), (false, Some("F7")));
     for one in both {
         let menu = item_menu(std::slice::from_ref(&one), &ctx());
         assert!(!top(&menu).contains(&row.to_string()));
         let gather = find(submenu(&menu, "More"), row).expect("More has it");
-        assert_eq!(gather.run, Run::Ask(MenuEvent::PutInNewFolder { items: vec![one] }));
+        assert_eq!(gather.run, Run::Ask(MenuEvent::PutInNewFolder { items: [one].into() }));
     }
 }
 
@@ -491,7 +491,7 @@ fn the_rows_that_open_or_show_an_item_carry_its_exact_path() {
     assert_eq!(
         run(&menu, "Show in File Explorer"),
         Some(Run::Ask(MenuEvent::RevealInFileExplorer {
-            paths: vec![odd.clone()]
+            paths: [odd.clone()].into()
         }))
     );
     c.find = true;
@@ -511,7 +511,7 @@ fn pictures_go_behind_glints_own_window_from_more_one_or_several_that_take_turns
     assert_eq!(
         run(submenu(&one, "More"), "Set as Glint's wallpaper"),
         Some(Run::Ask(MenuEvent::SetOwnWallpaper {
-            paths: vec![text("a.gif").path]
+            paths: [text("a.gif").path].into()
         }))
     );
     assert!(find(&one, "Set as Glint's wallpapers").is_none());
@@ -519,7 +519,7 @@ fn pictures_go_behind_glints_own_window_from_more_one_or_several_that_take_turns
     assert_eq!(
         run(submenu(&two, "More"), "Set as Glint's wallpapers"),
         Some(Run::Ask(MenuEvent::SetOwnWallpaper {
-            paths: vec![text("a.jpg").path, text("b.webp").path]
+            paths: [text("a.jpg").path, text("b.webp").path].into()
         }))
     );
     assert!(find(&two, "Set as Glint's wallpaper").is_none());
@@ -551,14 +551,14 @@ fn the_rows_for_a_picture_carry_its_exact_path() {
     assert_eq!(
         run(&menu, "Rotate right"),
         Some(Run::Ask(MenuEvent::Rotate {
-            paths: vec![picture.clone()],
+            paths: [picture.clone()].into(),
             turn: QuarterTurn::Clockwise
         }))
     );
     assert_eq!(
         run(&menu, "Rotate left"),
         Some(Run::Ask(MenuEvent::Rotate {
-            paths: vec![picture],
+            paths: [picture].into(),
             turn: QuarterTurn::Counterclockwise
         }))
     );

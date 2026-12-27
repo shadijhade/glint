@@ -475,11 +475,17 @@ fn pressing_a_dot_asks_for_that_label_with_the_menus_paths_and_no_label_asks_for
     assert_eq!(
         dots[4].run,
         Run::Ask(MenuEvent::SetLabel {
-            paths: paths.clone(),
+            paths: paths.clone().into(),
             label: Some("Blue".into())
         })
     );
-    assert_eq!(dots[7].run, Run::Ask(MenuEvent::SetLabel { paths, label: None }));
+    assert_eq!(
+        dots[7].run,
+        Run::Ask(MenuEvent::SetLabel {
+            paths: paths.into(),
+            label: None
+        })
+    );
 }
 
 #[test]
@@ -497,11 +503,21 @@ fn more_has_marks_with_its_five_rows_each_asking_its_event() {
     let run = |label: &str| find(marks, label).map(|e| (e.run.clone(), e.disabled));
     assert_eq!(
         run("Tags…"),
-        Some((Run::Ask(MenuEvent::EditTags { paths: paths.clone() }), false))
+        Some((
+            Run::Ask(MenuEvent::EditTags {
+                paths: paths.clone().into()
+            }),
+            false
+        ))
     );
     assert_eq!(
         run("Comment…"),
-        Some((Run::Ask(MenuEvent::EditComment { paths: paths.clone() }), false))
+        Some((
+            Run::Ask(MenuEvent::EditComment {
+                paths: paths.clone().into()
+            }),
+            false
+        ))
     );
     // Copy marks names the first item the menu was opened on.
     assert_eq!(
@@ -510,11 +526,16 @@ fn more_has_marks_with_its_five_rows_each_asking_its_event() {
     );
     assert_eq!(
         run("Paste marks"),
-        Some((Run::Ask(MenuEvent::PasteMarks { paths: paths.clone() }), false))
+        Some((
+            Run::Ask(MenuEvent::PasteMarks {
+                paths: paths.clone().into()
+            }),
+            false
+        ))
     );
     assert_eq!(
         run("Clear marks"),
-        Some((Run::Ask(MenuEvent::ClearMarks { paths }), false))
+        Some((Run::Ask(MenuEvent::ClearMarks { paths: paths.into() }), false))
     );
     assert!(find(&menu, "Tags").is_none(), "the seven color rows are gone");
 }
@@ -1922,7 +1943,7 @@ fn a_submenu_opens_beside_the_menu_and_choosing_in_it_tells_the_window(cx: &mut 
     assert_eq!(
         ui.events(),
         [MenuEvent::Compress {
-            paths: vec![ALPHA.to_string()],
+            paths: [ALPHA.to_string()].into(),
             format: CompressFormat::SevenZ,
         }]
     );

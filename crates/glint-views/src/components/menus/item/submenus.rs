@@ -9,6 +9,7 @@ use glint_model::location::Location;
 use glint_model::marks::shown;
 use glint_model::paths::into_text;
 use std::path::Path;
+use std::sync::Arc;
 
 /// In the Recycle Bin: back where it was deleted from, a look at it, or gone for good.
 pub(super) fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
@@ -106,7 +107,7 @@ pub(crate) fn open_in_menu(path: &Path, data: &MenuData) -> Node {
 /// The labels' dots: one entry a label, in the settings' order, checked when every item is
 /// shown with it (a 0.16 color tag counts), then "No label". Pressing a dot only says which label: the workspace
 /// takes it off when every item has it. An item whose marks aren't read yet counts as having none.
-pub(super) fn swatches(paths: &[String], data: &MenuData) -> Node {
+pub(super) fn swatches(paths: &Arc<[String]>, data: &MenuData) -> Node {
     let has = |path: &String, name: &str| {
         data.marks
             .get(&path.to_lowercase())
@@ -121,7 +122,7 @@ pub(super) fn swatches(paths: &[String], data: &MenuData) -> Node {
                 label.name.clone().into(),
                 IconName::Circle,
                 MenuEvent::SetLabel {
-                    paths: paths.to_vec(),
+                    paths: paths.clone(),
                     label: Some(label.name.clone()),
                 },
             )
@@ -133,7 +134,7 @@ pub(super) fn swatches(paths: &[String], data: &MenuData) -> Node {
         t!("No label"),
         IconName::Circle,
         MenuEvent::SetLabel {
-            paths: paths.to_vec(),
+            paths: paths.clone(),
             label: None,
         },
     ));
@@ -142,25 +143,18 @@ pub(super) fn swatches(paths: &[String], data: &MenuData) -> Node {
 
 /// The Marks submenu: Tags… and Comment…, then Copy, Paste and Clear marks. The rows are always there; Copy and
 /// Clear are greyed out when no item of the menu is known to have a mark. The workspace handles the events.
-pub(super) fn marks_menu(paths: &[String], data: &MenuData) -> Node {
+pub(super) fn marks_menu(paths: &Arc<[String]>, data: &MenuData) -> Node {
     let marked = paths
         .iter()
         .any(|p| data.marks.get(&p.to_lowercase()).is_some_and(|marks| !marks.is_empty()));
     let why = Some(t!("Nothing here is marked"));
     let items = vec![
-        Some(
-            Entry::ask(
-                t!("Tags…"),
-                IconName::Tag,
-                MenuEvent::EditTags { paths: paths.to_vec() },
-            )
-            .node(),
-        ),
+        Some(Entry::ask(t!("Tags…"), IconName::Tag, MenuEvent::EditTags { paths: paths.clone() }).node()),
         Some(
             Entry::ask(
                 t!("Comment…"),
                 IconName::MessageSquare,
-                MenuEvent::EditComment { paths: paths.to_vec() },
+                MenuEvent::EditComment { paths: paths.clone() },
             )
             .node(),
         ),
@@ -178,7 +172,7 @@ pub(super) fn marks_menu(paths: &[String], data: &MenuData) -> Node {
             Entry::ask(
                 t!("Paste marks"),
                 IconName::ClipboardPaste,
-                MenuEvent::PasteMarks { paths: paths.to_vec() },
+                MenuEvent::PasteMarks { paths: paths.clone() },
             )
             .node(),
         ),
@@ -186,7 +180,7 @@ pub(super) fn marks_menu(paths: &[String], data: &MenuData) -> Node {
             Entry::ask(
                 t!("Clear marks"),
                 IconName::Eraser,
-                MenuEvent::ClearMarks { paths: paths.to_vec() },
+                MenuEvent::ClearMarks { paths: paths.clone() },
             )
             .disabled_because(!marked, why.as_ref())
             .node(),

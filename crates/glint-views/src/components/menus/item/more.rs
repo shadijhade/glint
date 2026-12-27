@@ -2,8 +2,7 @@
 
 use super::{
     Command, Entry, Facts, IconName, MenuEvent, Node, Task, can_backdrop, closed_note, is_archive_file, is_browsable,
-    is_recycled, marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shared_note,
-    shell_menu_fits, t,
+    is_recycled, marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shared_note, t,
 };
 use crate::components::menus::kinds::windows_reads;
 use crate::components::menus::{NoCleanup, why_not_clean_up};
@@ -282,7 +281,6 @@ impl Facts<'_> {
     /// The end of the menu: Properties, Windows' own menu and the note on why things are greyed out.
     pub(super) fn end_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
-            targets,
             ref archived,
             closed,
             server,
@@ -293,7 +291,7 @@ impl Facts<'_> {
                 Entry::command(t!("Properties"), IconName::Info, Command::Properties).node(),
             ));
         }
-        if shell_menu_fits(targets) {
+        if self.in_shell_menu() {
             m.push(Some(
                 Entry::task(
                     t!("Show more options"),

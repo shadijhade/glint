@@ -562,7 +562,7 @@ pub enum Task {
     /// Windows' "Continue": asks for access to a folder that is closed.
     GetAccess(Option<crate::explorer::TabId>),
     /// "Show more options": Windows' own menu for these paths, at the point the menu opened.
-    WindowsMenu { paths: Vec<PathBuf> },
+    WindowsMenu { paths: Arc<[PathBuf]> },
     /// A terminal in a folder.
     OpenTerminal(Location),
     /// Windows' "Open with" picker.

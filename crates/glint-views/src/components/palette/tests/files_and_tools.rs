@@ -99,7 +99,7 @@ fn a_video_is_offered_compress() {
     assert_eq!(
         menu_event(find(&commands, "compress").unwrap()),
         MenuEvent::Compress {
-            paths: vec![p],
+            paths: [p].into(),
             format: CompressFormat::Zip
         }
     );
@@ -295,7 +295,7 @@ fn the_other_pane_gets_copies_and_moves_of_the_selection() {
     inputs.panes.dual = true;
     inputs.other_pane = Some(Location::from_path("D:\\Elsewhere"));
     let commands = actions(&inputs);
-    let both: Vec<PathBuf> = vec![path("a.txt").into(), path("b.txt").into()];
+    let both: Arc<[PathBuf]> = [path("a.txt").into(), path("b.txt").into()].into();
     assert_eq!(
         menu_event(find(&commands, "copy-other").unwrap()),
         MenuEvent::CopyToOtherPane {
@@ -702,7 +702,7 @@ fn connections_are_always_there_and_share_follows_the_selection() {
     assert_eq!(
         menu_event(share),
         MenuEvent::Share {
-            paths: vec![path("a.txt")]
+            paths: [path("a.txt")].into()
         }
     );
 }

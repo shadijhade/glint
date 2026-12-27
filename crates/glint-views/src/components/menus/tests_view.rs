@@ -538,7 +538,7 @@ fn dotted(names: &[&str]) -> Vec<Node> {
                 (*name).into(),
                 IconName::Circle,
                 MenuEvent::SetLabel {
-                    paths: vec!["C:\\x\\a.txt".into()],
+                    paths: ["C:\\x\\a.txt".to_string()].into(),
                     label: Some((*name).into()),
                 },
             )
@@ -550,7 +550,7 @@ fn dotted(names: &[&str]) -> Vec<Node> {
         "No label".into(),
         IconName::Circle,
         MenuEvent::SetLabel {
-            paths: vec!["C:\\x\\a.txt".into()],
+            paths: ["C:\\x\\a.txt".to_string()].into(),
             label: None,
         },
     ));

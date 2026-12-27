@@ -24,6 +24,7 @@ use glint_model::num::nearest_f64;
 use glint_model::paths::into_text;
 use glint_model::store::{PreviewPlace, Theme};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Shape {
@@ -76,7 +77,7 @@ pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: 
             t!("Restore the selection where it was deleted from"),
             I::RotateCcw,
             MenuEvent::Restore {
-                paths: inputs.selected.clone(),
+                paths: inputs.selected.as_slice().into(),
             },
         ),
     );
@@ -623,7 +624,7 @@ fn item_commands(inputs: &Inputs, place: &Place, push: &mut impl FnMut(bool, Com
     if place.bin {
         return;
     }
-    let turnable: Vec<PathBuf> = inputs
+    let turnable: Arc<[PathBuf]> = inputs
         .chosen_entries
         .iter()
         .filter(|e| can_rotate(e))

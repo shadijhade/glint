@@ -1,6 +1,6 @@
 //! The rows of an item's menu above More: the quick strip, Open, the kind's own rows, Organize and Compress.
 
-use super::{Cloud, Facts, entry_node, is_program, path_text, shell_menu_fits};
+use super::{Cloud, Facts, entry_node, is_program, path_text};
 use crate::components::menus::folder::why_find;
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk, windows_reads};
 use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
@@ -391,7 +391,7 @@ impl Facts<'_> {
             } else {
                 t!("Picture")
             })));
-            let rotate_paths: Vec<PathBuf> = rotatable.iter().map(|e| e.path.clone()).collect();
+            let rotate_paths: Arc<[PathBuf]> = rotatable.iter().map(|e| e.path.clone()).collect();
             sections.push(when(!rotatable.is_empty(), || {
                 entry_node(Entry::ask(
                     t!("Rotate right"),
@@ -585,15 +585,13 @@ impl Facts<'_> {
     pub(super) fn new_folder_row(&self) -> Option<Node> {
         let Facts { c, targets, .. } = *self;
         let why = self.why_not_moved();
-        let together = shell_menu_fits(targets) && !is_recent(&c.folder) && !is_gallery(&c.folder);
+        let together = self.in_shell_menu() && !is_recent(&c.folder) && !is_gallery(&c.folder);
         when(together || why.is_some(), || {
             Entry::ask(
                 // For translators: a command for the selected files and folders: a folder is made, and they go into it.
                 t!("Put in a new folder"),
                 IconName::FolderPlus,
-                MenuEvent::PutInNewFolder {
-                    items: targets.to_vec(),
-                },
+                MenuEvent::PutInNewFolder { items: targets.into() },
             )
             .hinted("F7")
             .disabled_because(why.is_some(), why.as_ref())

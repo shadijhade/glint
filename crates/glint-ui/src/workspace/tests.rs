@@ -1325,7 +1325,7 @@ fn opening_and_showing_a_name_with_an_unpaired_surrogate_reach_the_disk_as_it_is
             extract_first: false,
         },
         MenuEvent::RevealInFileExplorer {
-            paths: vec![odd.clone()],
+            paths: [odd.clone()].into(),
         },
     ];
     for event in &events {
@@ -1454,7 +1454,7 @@ fn the_menu_puts_its_items_in_a_new_folder_and_takes_everything_out_of_one(cx: &
         visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
         settle(&mut visual);
     };
-    let items = vec![file("C:\\Work", "notes.txt", 120, 0)];
+    let items = [file("C:\\Work", "notes.txt", 120, 0)].into();
     choose(MenuEvent::PutInNewFolder { items });
     assert_eq!(disk.names("C:\\Work\\notes"), ["notes.txt"]);
     let folder = folder("C:\\Work", "notes");
@@ -1482,7 +1482,7 @@ fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut Test
         })
     });
     let event = MenuEvent::Unblock {
-        paths: vec![file.clone()],
+        paths: [file.clone()].into(),
     };
     visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
     testing::settle(&mut visual, "the previews are told", |_| !told.borrow().is_empty());
@@ -1508,7 +1508,7 @@ fn unblock_takes_the_mark_off_the_file_with_a_lone_surrogate_and_not_its_twin(cx
     assert_eq!(glint_core::xray::zone_of(&odd).unwrap(), Some(3));
     assert_eq!(glint_core::xray::zone_of(&twin).unwrap(), Some(3));
     let event = MenuEvent::Unblock {
-        paths: vec![odd.clone()],
+        paths: [odd.clone()].into(),
     };
     visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
     testing::settle(&mut visual, "the mark is off the unblocked file", |_| {
@@ -1545,7 +1545,7 @@ fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_fo
         })
     });
     let event = MenuEvent::Unblock {
-        paths: vec![file.clone()],
+        paths: [file.clone()].into(),
     };
     // The window goes before the unblock's task first runs, so it is gone when the marks are off.
     visual.update(|window, cx| {
@@ -1601,7 +1601,7 @@ fn choosing_where_items_go_says_why_the_picker_failed(cx: &mut TestAppContext) {
     let (mut visual, workspace) = open_workspace(cx, false);
     pickers::fake::answer_with(vec![Err(PickerError::Unanswered(RecvError))]);
     let event = MenuEvent::ChooseSendTo {
-        paths: vec![PathBuf::from("C:\\Work\\scan.png")],
+        paths: [PathBuf::from("C:\\Work\\scan.png")].into(),
         kind: JobKind::Move,
     };
     visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
@@ -1622,7 +1622,7 @@ fn rotate_right_and_left_reach_the_disk_as_the_turns_they_name(cx: &mut TestAppC
         explorer::QuarterTurn::Counterclockwise,
     ] {
         let event = MenuEvent::Rotate {
-            paths: vec![picture.clone()],
+            paths: [picture.clone()].into(),
             turn,
         };
         visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));

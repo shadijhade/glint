@@ -5,8 +5,8 @@ use super::*;
 use crate::explorer::JobKind;
 use glint_model::entries::attr;
 
-fn paths() -> Vec<PathBuf> {
-    vec![PathBuf::from(r"C:\x\a.pdf")]
+fn paths() -> std::sync::Arc<[PathBuf]> {
+    [PathBuf::from(r"C:\x\a.pdf")].into()
 }
 
 fn menu_items() -> Vec<Node> {

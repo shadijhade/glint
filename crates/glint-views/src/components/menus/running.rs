@@ -208,7 +208,7 @@ impl MenuHost {
                     explorer.update(cx, |e, cx| e.get_access(tab, cx).detach());
                 }
             }
-            Task::WindowsMenu { paths } => self.show_windows_menu(paths, at, window, cx),
+            Task::WindowsMenu { paths } => self.show_windows_menu(paths.to_vec(), at, window, cx),
             Task::OpenTerminal(folder) => {
                 let work = glint_core::shell::open_terminal(folder.to_path_buf());
                 report(t!("Couldn't open a terminal"), work, window, cx);

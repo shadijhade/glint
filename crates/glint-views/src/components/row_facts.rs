@@ -346,12 +346,25 @@ impl Spellings {
         }
     }
 
+    /// The spellings kept under the number of `low`.
+    fn under(&self, low: &str) -> &[Rc<str>] {
+        self.0.get(&Self::number(low)).map_or(&[][..], Spelled::all)
+    }
+
     /// The spellings met of `path`, in any case.
     fn of<'s>(&'s self, path: &str) -> impl Iterator<Item = &'s str> + use<'s> {
         let low = path.to_lowercase();
-        let met = self.0.get(&Self::number(&low)).map_or(&[][..], Spelled::all);
         // Two paths can have one number.
-        met.iter()
+        self.under(&low)
+            .iter()
+            .map(|spelling| &**spelling)
+            .filter(move |spelling| spelling.to_lowercase() == low)
+    }
+
+    /// [`Self::of`] the path that is `low` in lowercase: a path asked of every folder is lowered once.
+    fn of_lowered<'s>(&'s self, low: &'s str) -> impl Iterator<Item = &'s str> {
+        self.under(low)
+            .iter()
             .map(|spelling| &**spelling)
             .filter(move |spelling| spelling.to_lowercase() == low)
     }
@@ -1041,10 +1054,15 @@ impl RowFacts {
     /// them the ones of the folder asked about last.
     #[must_use]
     pub fn marks_anywhere(&self, path: &str) -> Option<&Marks> {
+        self.marks_of_lowered(&path.to_lowercase())
+    }
+
+    /// [`Self::marks_anywhere`] for the path that is `low` in lowercase.
+    fn marks_of_lowered(&self, low: &str) -> Option<&Marks> {
         let mut old = None;
         for store in self.order.iter().rev().filter_map(|folder| self.stores.get(folder)) {
             // In any case: the store keeps the spelling the listing gave.
-            let mut spellings = store.spellings.of(path);
+            let mut spellings = store.spellings.of_lowered(low);
             let Some(read) = spellings.find_map(|spelling| store.tags.get(spelling)) else {
                 continue;
             };
@@ -1060,7 +1078,11 @@ impl RowFacts {
     pub fn marks_among<'a>(&self, paths: impl IntoIterator<Item = &'a str>) -> HashMap<String, Marks> {
         paths
             .into_iter()
-            .filter_map(|path| Some((path.to_lowercase(), self.marks_anywhere(path)?.clone())))
+            .filter_map(|path| {
+                let low = path.to_lowercase();
+                let marks = self.marks_of_lowered(&low)?.clone();
+                Some((low, marks))
+            })
             .collect()
     }
 

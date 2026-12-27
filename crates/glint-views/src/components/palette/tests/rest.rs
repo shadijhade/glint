@@ -133,7 +133,7 @@ fn the_recycle_bin_restores_and_deletes_the_selection_for_good() {
     assert_eq!(
         menu_event(&inputs, "restore"),
         MenuEvent::Restore {
-            paths: inputs.selected.clone()
+            paths: inputs.selected.clone().into()
         }
     );
     let Some(Run::Action(make)) = run_of(&inputs, "purge") else {
@@ -460,7 +460,7 @@ fn turning_pictures_mounting_checking_and_previous_versions_follow_the_selection
         assert!(!listed(&none, id), "{id} with nothing selected");
     }
     let picture = choosing(named("a.jpg"));
-    let turned = vec![PathBuf::from("C:\\work\\a.jpg")];
+    let turned: std::sync::Arc<[PathBuf]> = [PathBuf::from("C:\\work\\a.jpg")].into();
     assert_eq!(
         menu_event(&picture, "rotate-right"),
         MenuEvent::Rotate {
