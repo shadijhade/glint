@@ -21,7 +21,9 @@ use super::marks::MarksBlock;
 use super::more;
 use super::pane::is_in_sidebar;
 use super::picture::release_retired;
-use super::previewer::AnyPreviewer;
+use super::player::Kind as PlayerKind;
+use super::plugin::PluginPreview;
+use super::previewer::{AnyPreviewer, Previewer as _};
 use super::sources::{Media, sources};
 use super::toolbar::ZoomCommand;
 use super::{FoundAt, Spot};
@@ -37,16 +39,19 @@ use crate::explorer::{self, ExplorerEvent};
 use crate::kit::joined::body_fill;
 use crate::kit::prelude::*;
 use crate::plugins::{self, Known};
-use crate::{actions, state, t, theme};
+use crate::theme::Ground;
+use crate::theme::glass::{OnPane as _, Pane};
+use crate::{actions, i18n, state, t, theme};
 use find::FindBar;
 use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::format::format_count;
 use glint_model::location::Location;
 use glint_model::num::nearest_f32;
 use glint_model::paths::into_text;
+use glint_model::plugins::OfPlugin;
 use glint_model::style::SheetShape;
 use gpui_kit::accesskit::Live;
-use gpui_kit::{IsZero as _, MouseButton, Subscription, Task, canvas, size};
+use gpui_kit::{EntityId, IsZero as _, MouseButton, Subscription, Task, canvas, size};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -133,10 +138,12 @@ pub enum EntryEvent {
 
 impl EventEmitter<EntryEvent> for EntryView {}
 
-/// The view chosen for files that have it. None is chosen where each shows as it does by itself.
+/// The view chosen for files that have it, and the plugin view layered over a video, recording or picture. None is
+/// chosen where each shows as it does by itself.
 #[derive(Default)]
 pub struct Chosen {
     pub view: Option<View>,
+    pub overlay: Option<OfPlugin>,
 }
 
 struct SharedChosen(Entity<Chosen>);
@@ -224,12 +231,30 @@ impl Built {
     }
 }
 
+/// A plugin preview layered over a video, recording or picture.
+struct Overlay {
+    of: OfPlugin,
+    label: SharedString,
+    view: Entity<PluginPreview>,
+    /// Where the overlay card was drawn last in the window, so clicks on it don't drag Quick Look.
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+    /// Available height inside the card for the plugin page before scrolling.
+    budget: Rc<Cell<Pixels>>,
+    _watch: Subscription,
+}
+
+/// Whether `entry`'s native preview is a visual or media preview that a plugin can float over.
+fn takes_overlay(entry: &FileEntry) -> bool {
+    matches!(choose(entry, View::File), Body::Player(_) | Body::Picture)
+}
+
 /// An item's preview: header, previewer, details.
 pub struct EntryView {
     entry: FileEntry,
     place: Place,
     deciding: Deciding,
     built: Built,
+    overlay: Option<Overlay>,
     media: Option<Media>,
     /// What the details read is in (or nothing was asked for): the rows are all there.
     media_done: bool,
@@ -320,8 +345,9 @@ impl EntryView {
             })
         });
         let key = deciding.key(&entry, cx);
-        EntryView {
+        let mut view = EntryView {
             built: Built::new(key, &entry, place, window, cx),
+            overlay: None,
             entry,
             place,
             deciding,
@@ -339,7 +365,9 @@ impl EntryView {
             find: None,
             _media: media,
             _subscriptions: subscriptions,
-        }
+        };
+        view.sync_overlay(window, cx);
+        view
     }
 
     /// The two files Compare would open now.
@@ -416,6 +444,10 @@ impl EntryView {
         if let Some(marks) = &self.marks {
             marks.update(cx, |marks, cx| marks.renew(window, cx));
         }
+        if self.overlay.is_some() {
+            self.overlay = None;
+            self.sync_overlay(window, cx);
+        }
         cx.notify();
         true
     }
@@ -429,6 +461,30 @@ impl EntryView {
     #[must_use]
     pub fn body(&self) -> Body {
         self.built.key.body
+    }
+
+    /// Whether a plugin preview is currently layered over this preview.
+    #[must_use]
+    pub fn has_overlay(&self) -> bool {
+        self.overlay.is_some()
+    }
+
+    /// Toggles the plugin preview overlay over the native preview when this item offers one. Returns whether it acted.
+    pub fn toggle_overlay(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some((target, _)) = self.overlay_target(cx) else {
+            return false;
+        };
+        let active = self.overlay.is_some();
+        self.deciding.chosen.update(cx, |chosen, cx| {
+            if active {
+                chosen.overlay = None;
+            } else {
+                chosen.view = None;
+                chosen.overlay = Some(target);
+            }
+            cx.notify();
+        });
+        true
     }
 
     /// That previewer's view.
@@ -490,6 +546,11 @@ impl EntryView {
 
     /// Page Down and Page Up. Returns whether the previewer had further to scroll.
     pub fn page(&self, page: Page, cx: &mut App) -> bool {
+        if let Some(overlay) = &self.overlay
+            && overlay.view.update(cx, |view, cx| view.page(page, cx))
+        {
+            return true;
+        }
         self.built.previewer.page(page, cx)
     }
 
@@ -528,6 +589,74 @@ impl EntryView {
         if self.built.key != key {
             self.build(key, window, cx);
         }
+        self.sync_overlay(window, cx);
+    }
+
+    /// The plugin previews that can float over this item's native preview.
+    fn overlay_options(&self, cx: &App) -> Vec<(OfPlugin, SharedString)> {
+        if !takes_overlay(&self.entry) {
+            return Vec::new();
+        }
+        self.deciding
+            .views(&self.entry, cx)
+            .into_iter()
+            .filter_map(|choice| match choice.view {
+                View::Plugin(of) => Some((of, choice.label)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The plugin preview that the overlay toggle button opens or closes for this item.
+    fn overlay_target(&self, cx: &App) -> Option<(OfPlugin, SharedString)> {
+        let options = self.overlay_options(cx);
+        if options.is_empty() {
+            return None;
+        }
+        let wanted = self.deciding.chosen.read(cx).overlay;
+        if let Some(hit) = wanted.and_then(|of| options.iter().find(|(opt, _)| *opt == of).cloned()) {
+            return Some(hit);
+        }
+        if let View::Plugin(of) = self.built.key.view
+            && let Some(hit) = options.iter().find(|(opt, _)| *opt == of).cloned()
+        {
+            return Some(hit);
+        }
+        options.into_iter().next()
+    }
+
+    /// The plugin preview currently layered over the active native preview, if any.
+    fn active_overlay(&self, cx: &App) -> Option<(OfPlugin, SharedString)> {
+        if !matches!(self.built.key.body, Body::Player(_) | Body::Picture) {
+            return None;
+        }
+        let wanted = self.deciding.chosen.read(cx).overlay?;
+        self.overlay_options(cx).into_iter().find(|(of, _)| *of == wanted)
+    }
+
+    /// Keeps [`Self::overlay`] in step with the chosen overlay and the active previewer.
+    fn sync_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let wanted = self.active_overlay(cx);
+        if self.overlay.as_ref().map(|overlay| overlay.of) == wanted.as_ref().map(|(of, _)| *of) {
+            if let (Some(overlay), Some((_, label))) = (&mut self.overlay, wanted) {
+                overlay.label = label;
+            }
+            return;
+        }
+        self.overlay = wanted.map(|(of, label)| {
+            let budget = Rc::new(Cell::new(Pixels::ZERO));
+            let view = cx.new(|cx| PluginPreview::overlay(self.entry.clone(), of, budget.clone(), window, cx));
+            let watch = cx.observe(&view, |_, _, cx| cx.notify());
+            Overlay {
+                of,
+                label,
+                view,
+                bounds: Rc::default(),
+                budget,
+                _watch: watch,
+            }
+        });
+        cx.notify();
     }
 
     /// Shows the item with the previewer that `key` calls for, which reads it anew.
@@ -547,12 +676,14 @@ impl EntryView {
 }
 
 impl EntryView {
-    /// The switch between the views of the entry (text, hex, …), when there is more than one.
+    /// The switch between the views of the entry (text, hex, …), when there is more than one, plus the overlay toggle
+    /// when a plugin preview can float over a video, recording or picture.
     fn views_switch(&self, prefix: &'static str, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let choices = self.deciding.views(&self.entry, cx);
         let first = choices.first()?.view;
-        // With little room the switch isn't there, unless another view than the file's own was chosen: the way back.
-        if choices.len() < 2 || self.place.has_little_room(cx) && self.built.key.view == first {
+        let active_overlay = self.overlay.is_some();
+        // With little room the switch isn't there, unless another view or an overlay is active: the way back.
+        if choices.len() < 2 || self.place.has_little_room(cx) && self.built.key.view == first && !active_overlay {
             return None;
         }
         let options = choices
@@ -567,12 +698,210 @@ impl EntryView {
             move |view, _, cx| {
                 chosen.update(cx, |chosen, cx| {
                     chosen.view = Some(view).filter(|view| *view != first);
+                    if matches!(view, View::Plugin(_)) {
+                        chosen.overlay = None;
+                    }
                     cx.notify();
                 });
             },
             cx,
         );
-        Some(row_start().flex_none().ms(2.).child(switch))
+        let overlay_toggle = self.overlay_target(cx).map(|(target, target_label)| {
+            let label = if active_overlay {
+                t!("Hide “{name}” overlay", name = target_label)
+            } else {
+                t!("Show “{name}” over preview", name = target_label)
+            };
+            let chosen = self.deciding.chosen.clone();
+            Button::new(format!("{prefix}-overlay"))
+                .ghost()
+                .small()
+                .icon(IconName::Layers)
+                .selected(active_overlay)
+                .aria_expanded(active_overlay)
+                .accessibility_label(label.clone())
+                .tooltip(label)
+                .on_click(move |_, _, cx| {
+                    chosen.update(cx, |chosen, cx| {
+                        if active_overlay {
+                            chosen.overlay = None;
+                        } else {
+                            chosen.view = None;
+                            chosen.overlay = Some(target);
+                        }
+                        cx.notify();
+                    });
+                })
+        });
+        Some(
+            row_start()
+                .flex_none()
+                .items_center()
+                .gap(space(1.))
+                .ms(2.)
+                .child(switch)
+                .children(overlay_toggle),
+        )
+    }
+
+    /// Compact header bar at the top of a floating plugin overlay card.
+    fn overlay_header(
+        &self,
+        prefix: &'static str,
+        overlay: &Overlay,
+        header_h: Pixels,
+        t: &theme::Tokens,
+    ) -> impl IntoElement + use<> {
+        let of = overlay.of;
+        let chosen_expand = self.deciding.chosen.clone();
+        let expand_label = t!("Open full view");
+        let expand = Button::new(format!("{prefix}-overlay-expand"))
+            .ghost()
+            .xsmall()
+            .icon(IconName::Maximize2)
+            .accessibility_label(expand_label.clone())
+            .tooltip(expand_label)
+            .on_click(move |_, _, cx| {
+                chosen_expand.update(cx, |chosen, cx| {
+                    chosen.view = Some(View::Plugin(of));
+                    chosen.overlay = None;
+                    cx.notify();
+                });
+            });
+
+        let chosen_close = self.deciding.chosen.clone();
+        let close_label = t!("Hide overlay");
+        let close = Button::new(format!("{prefix}-overlay-close"))
+            .ghost()
+            .xsmall()
+            .icon(IconName::X)
+            .accessibility_label(close_label.clone())
+            .tooltip(close_label)
+            .on_click(move |_, _, cx| {
+                chosen_close.update(cx, |chosen, cx| {
+                    chosen.overlay = None;
+                    cx.notify();
+                });
+            });
+
+        row_start()
+            .flex_none()
+            .h(header_h)
+            .w_full()
+            .items_center()
+            .gap(space(1.5))
+            .ps(2.5)
+            .pe(1.)
+            .border_b_1()
+            .border_color(theme::ruling(t))
+            .child(
+                icon(IconName::Layers)
+                    .size_3p5()
+                    .flex_none()
+                    .text_color(t.muted_foreground),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(theme::size::XS)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(isolate(overlay.label.clone())),
+            )
+            .child(row_start().flex_none().gap(space(0.5)).child(expand).child(close))
+    }
+
+    /// Floating plugin preview layered over a video, recording or picture, adapting cleanly to every theme and size.
+    fn overlay_layer(
+        &self,
+        prefix: &'static str,
+        t: &theme::Tokens,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let overlay = self.overlay.as_ref()?;
+        let rem = theme::rem_size(cx);
+        let measured_body = self.body.get().size;
+        let body_w = if measured_body.width > px(0.) {
+            measured_body.width
+        } else {
+            self.across.unwrap_or(rem * 40.)
+        };
+        let body_h = if measured_body.height > px(0.) {
+            measured_body.height
+        } else {
+            (window.viewport_size().height * 0.65).max(rem * 14.)
+        };
+        let narrow = body_w < rem * 30.;
+        let inset = space(if narrow { 2. } else { 3. }).to_pixels(rem);
+        let little = self.place.has_little_room(cx);
+        let bottom_gap = match self.built.key.body {
+            Body::Player(PlayerKind::Video) if !little => space(19.).to_pixels(rem),
+            Body::Picture if !little && body_h >= rem * 18. => space(14.).to_pixels(rem),
+            _ => inset,
+        };
+        let bottom_gap = bottom_gap.min((body_h - rem * 10.).max(inset));
+        let width = (body_w * 0.42)
+            .clamp(rem * 21., rem * 26.)
+            .min((body_w - inset * 2.).max(rem * 12.));
+        let header_h = space(8.).to_pixels(rem);
+        let card_max = (body_h - inset - bottom_gap).max(rem * 8.);
+        // Subtract the overlay header, card border, and PluginPreview's top/bottom padding (`space(2.5)` each).
+        let padding = space(5.).to_pixels(rem);
+        overlay
+            .budget
+            .set((card_max - header_h - padding - px(2.)).max(rem * 5.));
+        let header = self.overlay_header(prefix, overlay, header_h, t);
+
+        // Subtle translucency on soft/deep themes lets the video breathe behind the card; Glass themes apply real GPU
+        // blur via Pane::Floating, and Hard/None themes stay solid so ink shadows and contrast stay crisp.
+        let shadows = theme::elevation::floating(cx);
+        let soft = shadows.iter().any(|shadow| shadow.blur_radius > px(0.));
+        let fill = if soft {
+            t.popover.opacity(if t.dark { 0.88 } else { 0.92 })
+        } else {
+            t.popover
+        };
+        let radius = theme::size::RADIUS_LG;
+
+        Some(
+            div()
+                .id(format!("{prefix}-overlay-card"))
+                .role(Role::Region)
+                .aria_label(overlay.label.clone())
+                .test_support()
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .absolute()
+                .top(inset)
+                .map(|card| {
+                    if narrow {
+                        card.left(inset).right(inset)
+                    } else if i18n::is_rtl() {
+                        card.right(inset).w(width)
+                    } else {
+                        card.left(inset).w(width)
+                    }
+                })
+                .max_h(card_max)
+                .rounded(radius)
+                .border_1()
+                .border_color(t.stroke)
+                .text_color(t.popover_foreground)
+                .shadow(shadows)
+                .pane(Pane::Floating, Ground::plain(fill), cx)
+                .child(measured(overlay.bounds.clone()))
+                .child(
+                    col()
+                        .w_full()
+                        .max_h(card_max)
+                        .overflow_hidden()
+                        .rounded(radius)
+                        .child(header)
+                        .child(div().w_full().min_h_0().child(overlay.view.clone())),
+                ),
+        )
     }
 
     /// The header's buttons: compare, restore, open, the item's menu, maximize and close, as far as each applies. One in
@@ -755,7 +1084,9 @@ impl Render for EntryView {
         let prefix = self.place.prefix();
         let header = self.header(prefix, &t, cx);
         let find = self.find_bar(&t, cx);
+        let overlay = self.overlay_layer(prefix, &t, window, cx);
         let (whole, body) = (self.whole.clone(), self.body.clone());
+        let entity = cx.entity_id();
 
         col()
             .id(format!("{prefix}-entry"))
@@ -798,13 +1129,18 @@ impl Render for EntryView {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                            if this.built.previewer.holds_box(event.position, cx) {
+                            let on_overlay = this
+                                .overlay
+                                .as_ref()
+                                .is_some_and(|overlay| overlay.bounds.get().contains(&event.position));
+                            if !on_overlay && this.built.previewer.holds_box(event.position, cx) {
                                 cx.emit(EntryEvent::Hold(event.position));
                             }
                         }),
                     )
-                    .child(measured(body))
-                    .child(self.built.previewer.view()),
+                    .child(measured_sized(body, entity))
+                    .child(self.built.previewer.view())
+                    .children(overlay),
             )
             .child(self.strip(prefix, &t, cx))
             .children(self.menu_layer())
@@ -816,6 +1152,21 @@ fn measured(bounds: Rc<Cell<Bounds<Pixels>>>) -> impl IntoElement {
     canvas(move |drawn, _, _| bounds.set(drawn), |_, (), _, _| {})
         .absolute()
         .size_full()
+}
+
+/// Like [`measured`], notifying `entity` on the next frame whenever the measured size changes.
+fn measured_sized(bounds: Rc<Cell<Bounds<Pixels>>>, entity: EntityId) -> impl IntoElement {
+    canvas(
+        move |drawn, window, _| {
+            let prev = bounds.replace(drawn);
+            if prev.size != drawn.size {
+                window.on_next_frame(move |_, cx| cx.notify(entity));
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .size_full()
 }
 
 impl EntryView {

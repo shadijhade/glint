@@ -8182,6 +8182,7 @@ msgstr "تعذّر رسم خريطة «{title}»"
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/plugin.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
@@ -11764,6 +11765,22 @@ msgid "Couldn't copy the name"
 msgstr "تعذر نسخ الاسم"
 
 #: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide “{name}” overlay"
+msgstr "إخفاء تراكب «{name}»"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Show “{name}” over preview"
+msgstr "عرض «{name}» فوق المعاينة"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Open full view"
+msgstr "فتح العرض الكامل"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide overlay"
+msgstr "إخفاء التراكب"
+
+#: crates/glint-views/src/components/preview/frame.rs
 msgid "Compare “{a}” and “{b}” (Ctrl+M)"
 msgstr "مقارنة «{a}» و«{b}» (Ctrl+M)"
 
@@ -12415,6 +12432,11 @@ msgstr "عند {time}"
 #: crates/glint-views/src/components/preview/plugin.rs
 msgid "The plugin “{name}” shows this file once you allow it."
 msgstr "يعرض المكون الإضافي «{name}» هذا الملف بمجرد أن تسمح به."
+
+#: crates/glint-views/src/components/preview/plugin.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "جارٍ العمل…"
 
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
@@ -25182,10 +25204,6 @@ msgstr "تشغيل مجددًا"
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "The plugin has changed since this began."
 msgstr "تغيّر المكون الإضافي منذ بدء هذا التشغيل."
-
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Working…"
-msgstr "جارٍ العمل…"
 
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "{what} · {n}%"

@@ -7919,6 +7919,7 @@ msgstr "לא ניתן למפות את \"{title}\""
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/plugin.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
@@ -11142,6 +11143,22 @@ msgid "Couldn't copy the name"
 msgstr "לא ניתן היה להעתיק את השם"
 
 #: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide “{name}” overlay"
+msgstr "הסתר שכבת “{name}”"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Show “{name}” over preview"
+msgstr "הצג “{name}” מעל התצוגה המקדימה"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Open full view"
+msgstr "פתח תצוגה מלאה"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide overlay"
+msgstr "הסתר שכבה"
+
+#: crates/glint-views/src/components/preview/frame.rs
 msgid "Compare “{a}” and “{b}” (Ctrl+M)"
 msgstr "השווה בין \"{a}\" ל-\"{b}\" (Ctrl+M)"
 
@@ -11778,6 +11795,11 @@ msgstr "ב-{time}"
 #: crates/glint-views/src/components/preview/plugin.rs
 msgid "The plugin “{name}” shows this file once you allow it."
 msgstr "התוסף \"{name}\" יציג קובץ זה לאחר שתאפשר אותו."
+
+#: crates/glint-views/src/components/preview/plugin.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "עובד…"
 
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
@@ -22648,10 +22670,6 @@ msgstr "הפעל שוב"
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "The plugin has changed since this began."
 msgstr "התוסף השתנה מאז ההפעלה הזו."
-
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Working…"
-msgstr "עובד…"
 
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "{what} · {n}%"

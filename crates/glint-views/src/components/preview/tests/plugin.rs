@@ -16,7 +16,7 @@ use std::sync::atomic::Ordering;
 
 /// "data" shows the rows of three types, which it has to read, and "sums" the columns of a table.
 const DATA: &str = r#"{"name": "Data", "main": "main.js", "may": [{"read": "chosen", "why": "To show it"}],
-    "previews": [{"label": "Rows", "call": "rows", "types": ["parquet", "zzqq", "csv"]}]}"#;
+    "previews": [{"label": "Rows", "call": "rows", "types": ["parquet", "zzqq", "csv", "mp4", "bmp"]}]}"#;
 const SUMS: &str = r#"{"name": "Sums", "main": "main.js",
     "previews": [{"label": "Columns", "call": "columns", "types": ["csv"]}]}"#;
 
@@ -283,4 +283,94 @@ fn the_keys_of_the_pane_reach_a_plugins_page(cx: &mut TestAppContext) {
     assert_eq!(has_keyboard(&mut env), Some(true));
     assert!(!passes_on(&mut env.visual, "escape"));
     assert_eq!(code.pressed(), ["back"]);
+}
+
+/// A plugin preview can be toggled right on top of a live video or picture without replacing it, persists across media
+/// files, expands into the full view, and closes cleanly.
+#[gpui_kit::test]
+fn a_plugin_preview_toggles_over_video_and_picture_previews(cx: &mut TestAppContext) {
+    use super::super::player::Kind;
+
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    env.select("movie.mp4");
+    assert_eq!(env.body(), Some(Body::Player(Kind::Video)));
+    assert!(env.has_id("preview-overlay"));
+    assert!(!env.has_id("preview-overlay-card"));
+    assert!(lock(&plugins.codes).is_empty(), "off by default");
+
+    // Toggle overlay on top of the video player.
+    env.click("preview-overlay");
+    env.until("the overlay's code runs", |_| !lock(&plugins.codes).is_empty());
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert_eq!(env.body(), Some(Body::Player(Kind::Video)), "player stays mounted");
+    assert!(env.has_id("preview-overlay-card"));
+    assert!(env.has("Three rows"));
+
+    // Overlay persists across another supported media file (a picture), hides on plain text, and returns on video.
+    let before = lock(&plugins.codes).len();
+    env.select("photo.bmp");
+    env.until("overlay runs for the picture", |_| lock(&plugins.codes).len() > before);
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert_eq!(env.body(), Some(Body::Picture));
+    assert!(env.has_id("preview-overlay-card"));
+
+    env.select("notes.txt");
+    assert_eq!(env.body(), Some(Body::Text));
+    assert!(!env.has_id("preview-overlay"));
+    assert!(!env.has_id("preview-overlay-card"));
+
+    let before = lock(&plugins.codes).len();
+    env.select("movie.mp4");
+    env.until("overlay returns on video", |_| lock(&plugins.codes).len() > before);
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert!(env.has_id("preview-overlay-card"));
+
+    // Expand from overlay into the full plugin tab, then toggle back to overlay over video.
+    let before = lock(&plugins.codes).len();
+    env.click("preview-overlay-expand");
+    env.until("full view runs", |_| lock(&plugins.codes).len() > before);
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert!(matches!(env.body(), Some(Body::Plugin(_))));
+    assert!(!env.has_id("preview-overlay-card"));
+
+    let before = lock(&plugins.codes).len();
+    env.click("preview-overlay");
+    env.until("overlay runs again over video", |_| lock(&plugins.codes).len() > before);
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert_eq!(env.body(), Some(Body::Player(Kind::Video)));
+    assert!(env.has_id("preview-overlay-card"));
+
+    // Closing from inside the card leaves the video unobstructed.
+    env.click("preview-overlay-close");
+    env.settle();
+    assert_eq!(env.body(), Some(Body::Player(Kind::Video)));
+    assert!(!env.has_id("preview-overlay-card"));
+}
+
+/// Pressing I in Quick Look toggles the plugin preview overlay over the active picture or video.
+#[gpui_kit::test]
+fn quick_look_toggles_the_plugin_overlay_with_i(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    env.select("photo.bmp");
+    env.look();
+    assert!(env.has_id("quick-look-overlay"));
+    assert!(!env.has_id("quick-look-overlay-card"));
+
+    env.press("i");
+    env.until("overlay runs in Quick Look", |_| !lock(&plugins.codes).is_empty());
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert!(env.has_id("quick-look-overlay-card"));
+    assert!(env.has("Three rows"));
+
+    env.press("i");
+    env.settle();
+    assert!(!env.has_id("quick-look-overlay-card"));
 }

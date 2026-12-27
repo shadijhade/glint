@@ -13,6 +13,8 @@ use crate::{core_bridge, plugins, t};
 use glint_core::plugins::{Error, Event, Question, Shows};
 use glint_core::tools::ENGINE;
 use glint_model::custom::Target;
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,6 +27,8 @@ pub(crate) struct Showing {
     shows: (Shows, String),
     targets: Arc<[Target]>,
     room: Room,
+    /// Height budget forwarded to pages drawn in [`Room::Overlay`].
+    limit: Option<Rc<Cell<Pixels>>>,
     state: State,
     /// Whether the person sees it: they are asked for nothing before they do.
     is_in_sight: bool,
@@ -84,6 +88,7 @@ impl Showing {
             shows,
             targets,
             room,
+            limit: None,
             state: State::nothing(),
             is_in_sight: false,
             is_late: false,
@@ -97,6 +102,14 @@ impl Showing {
 
     pub(crate) fn state(&self) -> &State {
         &self.state
+    }
+
+    /// Sets the available height for pages drawn inside a preview overlay.
+    pub(crate) fn set_limit(&mut self, limit: Rc<Cell<Pixels>>, cx: &mut Context<Self>) {
+        self.limit = Some(limit.clone());
+        if let State::Runs { page, .. } = &self.state {
+            page.update(cx, |page, _| page.set_limit(limit));
+        }
     }
 
     /// The page, once there is something to see on it.
@@ -240,7 +253,14 @@ impl Showing {
                     return cx.notify();
                 }
                 let room = self.room;
-                let page = cx.new(|cx| PluginPage::new(*plugin, name, room, session, heard, window, cx));
+                let limit = self.limit.clone();
+                let page = cx.new(|cx| {
+                    let mut page = PluginPage::new(*plugin, name, room, session, heard, window, cx);
+                    if let Some(limit) = limit {
+                        page.set_limit(limit);
+                    }
+                    page
+                });
                 if !self.is_in_sight {
                     let way_back = self.way_back();
                     page.update(cx, |page, cx| page.goes_out_of_sight(way_back, window, cx));

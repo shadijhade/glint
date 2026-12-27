@@ -34,7 +34,7 @@ use menu::Opened;
 use moves::Moved;
 use picture::{Draws, Shown, Tallest};
 use sight::Sight;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -75,6 +75,8 @@ pub(crate) enum Room {
     Dialog,
     /// In a part of the window, which it fills.
     Pane,
+    /// Floating over another preview, such as a video, recording or picture.
+    Overlay,
     /// At the side of the window, beside all that it is about.
     Beside,
     /// All that this tab shows. What the page opens is a step on from it, which Back returns from.
@@ -106,6 +108,8 @@ pub(crate) struct PluginPage {
     /// What the person knows it as while it has no title of its own.
     name: SharedString,
     room: Room,
+    /// How tall the page may grow inside an overlay card before scrolling.
+    limit: Option<Rc<Cell<Pixels>>>,
     sight: Sight,
     /// What goes on between its code and it. The pictures on it are made through whatever is in here.
     session: Rc<RefCell<Rc<dyn Session>>>,
@@ -291,6 +295,7 @@ impl PluginPage {
             plugin,
             name,
             room,
+            limit: None,
             sight: Sight::Seen,
             session: Rc::new(RefCell::new(Rc::from(session))),
             code: Code::There { is_old: false },
@@ -325,6 +330,11 @@ impl PluginPage {
     pub(crate) fn only_once(mut self) -> Self {
         self.can_begin = false;
         self
+    }
+
+    /// Sets how tall an overlay page may grow before its body scrolls.
+    pub(crate) fn set_limit(&mut self, limit: Rc<Cell<Pixels>>) {
+        self.limit = Some(limit);
     }
 
     /// Hears what is new in `heard`.
@@ -1093,10 +1103,20 @@ impl PluginPage {
         })
     }
 
-    /// How tall a picture can be here: half the window in a dialog, and else nearly all of the room that the page has.
+    /// How tall a picture can be here: half the window in a dialog, capped in an overlay, and else nearly all of the
+    /// room that the page has.
     fn tallest(&self) -> Tallest {
-        let (room, scrolled) = (self.room, self.scrolled.clone());
+        let (room, scrolled, limit) = (self.room, self.scrolled.clone(), self.limit.clone());
         Rc::new(move |window| {
+            if room == Room::Overlay {
+                let budget = limit.as_ref().map_or(Pixels::ZERO, |limit| limit.get());
+                let cap = window.viewport_size().height * 0.35;
+                return if budget > Pixels::ZERO {
+                    (budget * 0.45).min(cap)
+                } else {
+                    cap
+                };
+            }
             let whole = scrolled.bounds().size.height * 0.92;
             if !room.is_dialog() && whole > Pixels::ZERO {
                 whole
@@ -1164,7 +1184,7 @@ impl Room {
     fn reveal(self, path: &Path, cx: &mut App) {
         let options = match self {
             Self::Tab(tab) => NavOptions::in_tab(tab),
-            Self::Dialog | Self::Pane | Self::Beside => NavOptions::default(),
+            Self::Dialog | Self::Pane | Self::Overlay | Self::Beside => NavOptions::default(),
         };
         if let Some(explorer) = try_explorer(cx) {
             let folder = Location::from_path(path).parent();
@@ -1181,7 +1201,7 @@ impl Room {
         explorer.update(cx, |explorer, cx| match self {
             _ if !is_folder => explorer.open_file(path, None, cx).detach(),
             Self::Tab(tab) => explorer.navigate(Location::from_path(path), NavOptions::in_tab(tab), cx),
-            Self::Dialog | Self::Pane | Self::Beside => {
+            Self::Dialog | Self::Pane | Self::Overlay | Self::Beside => {
                 explorer.new_tab(Some(Location::from_path(path)), cx);
             }
         });

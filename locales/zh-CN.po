@@ -7681,6 +7681,7 @@ msgstr "无法绘制“{title}”"
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/plugin.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
@@ -10694,6 +10695,22 @@ msgid "Couldn't copy the name"
 msgstr "无法复制名称"
 
 #: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide “{name}” overlay"
+msgstr "隐藏“{name}”浮层"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Show “{name}” over preview"
+msgstr "在预览上方显示“{name}”"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Open full view"
+msgstr "打开完整视图"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide overlay"
+msgstr "隐藏浮层"
+
+#: crates/glint-views/src/components/preview/frame.rs
 msgid "Compare “{a}” and “{b}” (Ctrl+M)"
 msgstr "比较“{a}”和“{b}”（Ctrl+M）"
 
@@ -11315,6 +11332,11 @@ msgstr "在 {time}"
 #: crates/glint-views/src/components/preview/plugin.rs
 msgid "The plugin “{name}” shows this file once you allow it."
 msgstr "你允许后，插件“{name}”会显示此文件。"
+
+#: crates/glint-views/src/components/preview/plugin.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "正在处理…"
 
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
@@ -21236,10 +21258,6 @@ msgstr "重新运行"
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "The plugin has changed since this began."
 msgstr "插件在此操作开始后发生了更改。"
-
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Working…"
-msgstr "正在处理…"
 
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "{what} · {n}%"

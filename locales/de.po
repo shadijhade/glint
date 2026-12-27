@@ -8094,6 +8094,7 @@ msgstr "„{title}“ konnte nicht abgebildet werden"
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/plugin.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
@@ -11232,6 +11233,22 @@ msgid "Couldn't copy the name"
 msgstr "Der Name konnte nicht kopiert werden"
 
 #: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide “{name}” overlay"
+msgstr "„{name}“-Overlay ausblenden"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Show “{name}” over preview"
+msgstr "„{name}“ über der Vorschau anzeigen"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Open full view"
+msgstr "Vollansicht öffnen"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide overlay"
+msgstr "Overlay ausblenden"
+
+#: crates/glint-views/src/components/preview/frame.rs
 msgid "Compare “{a}” and “{b}” (Ctrl+M)"
 msgstr "„{a}“ und „{b}“ vergleichen (Ctrl+M)"
 
@@ -11870,6 +11887,11 @@ msgstr "Bei {time}"
 #: crates/glint-views/src/components/preview/plugin.rs
 msgid "The plugin “{name}” shows this file once you allow it."
 msgstr "Das Plugin „{name}“ zeigt diese Datei, sobald Sie es zulassen."
+
+#: crates/glint-views/src/components/preview/plugin.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "Wird ausgeführt…"
 
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
@@ -22277,10 +22299,6 @@ msgstr "Erneut ausführen"
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "The plugin has changed since this began."
 msgstr "Das Plugin hat sich inzwischen geändert."
-
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Working…"
-msgstr "Wird ausgeführt…"
 
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "{what} · {n}%"

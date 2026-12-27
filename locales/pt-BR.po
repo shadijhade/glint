@@ -7997,6 +7997,7 @@ msgstr "Não foi possível mapear “{title}”"
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/plugin.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
@@ -11115,6 +11116,22 @@ msgid "Couldn't copy the name"
 msgstr "Não foi possível copiar o nome"
 
 #: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide “{name}” overlay"
+msgstr "Ocultar sobreposição de “{name}”"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Show “{name}” over preview"
+msgstr "Mostrar “{name}” sobre a prévia"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Open full view"
+msgstr "Abrir visualização completa"
+
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Hide overlay"
+msgstr "Ocultar sobreposição"
+
+#: crates/glint-views/src/components/preview/frame.rs
 msgid "Compare “{a}” and “{b}” (Ctrl+M)"
 msgstr "Comparar “{a}” e “{b}” (Ctrl+M)"
 
@@ -11750,6 +11767,11 @@ msgstr "Em {time}"
 #: crates/glint-views/src/components/preview/plugin.rs
 msgid "The plugin “{name}” shows this file once you allow it."
 msgstr "O plugin “{name}” mostrará este arquivo quando você permitir."
+
+#: crates/glint-views/src/components/preview/plugin.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "Trabalhando…"
 
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
@@ -22067,10 +22089,6 @@ msgstr "Executar novamente"
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "The plugin has changed since this began."
 msgstr "O plugin mudou desde que isto começou."
-
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Working…"
-msgstr "Trabalhando…"
 
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "{what} · {n}%"

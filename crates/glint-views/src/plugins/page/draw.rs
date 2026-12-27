@@ -30,7 +30,7 @@ impl PluginPage {
                 block.what,
                 What::Table(_) | What::Tiles(_) | What::Picture(..) | What::Compare(..) | What::Columns(_)
             );
-            if takes_all || self.room.is_dialog() {
+            if takes_all || self.room.is_dialog() || self.room == Room::Overlay {
                 return drawn;
             }
             let narrow = div().w_full().max_w(rems(WIDEST)).child(drawn);
@@ -46,7 +46,7 @@ impl PluginPage {
     /// they are the only ones: one thing scrolls then, and not the page too.
     fn tall(&self, around: Stateful<Div>, heights: (Pixels, Pixels), window: &Window, cx: &App) -> Stateful<Div> {
         let (least, all) = heights;
-        if self.room == Room::Beside {
+        if matches!(self.room, Room::Beside | Room::Overlay) {
             // So narrow a page is one thing from its top to its end, and all of it scrolls. Only what goes on for long does so
             // by itself.
             let whole = self.scrolled.bounds().size.height.max(least);
@@ -70,9 +70,10 @@ impl PluginPage {
         match &block.what {
             What::Note(tone, words) => note(&block.id, *tone, words.clone().into(), t).into_any_element(),
             What::Facts(facts) => {
+                let compact = self.room == Room::Overlay;
                 let each = facts.iter().enumerate();
                 let each = each.map(|(at, (name, value))| {
-                    let fact = fact(&block.id, at, name, value, t, cx);
+                    let fact = fact(&block.id, at, name, value, compact, t, cx);
                     Self::with_menu(fact, &block.id, at, value, cx)
                 });
                 col()
@@ -81,7 +82,7 @@ impl PluginPage {
                     .children(each.collect::<Vec<_>>())
                     .into_any_element()
             }
-            What::Bars(each) => bars(&block.id, each, t, cx).into_any_element(),
+            What::Bars(each) => bars(&block.id, each, self.room == Room::Overlay, t, cx).into_any_element(),
             What::Progress(progress) => how_far(&block.id, Some(progress), t).into_any_element(),
             What::Columns(columns) => row_start()
                 .flex_none()
@@ -134,6 +135,7 @@ impl PluginPage {
         cx: &mut Context<Self>,
     ) -> Vec<Button> {
         let is_long = self.is_long();
+        let is_overlay = self.room == Room::Overlay;
         let draw = |(at, button): (usize, &page::Button)| {
             let pressed = button.clone();
             let keys = self.keys.get(&(block.to_owned(), at));
@@ -152,6 +154,8 @@ impl PluginPage {
                 .map(|drawn| {
                     if button.is_small {
                         drawn.ghost().small()
+                    } else if is_overlay {
+                        drawn.small().label(name)
                     } else {
                         drawn.label(name)
                     }
@@ -294,13 +298,20 @@ impl PluginPage {
         let again = Button::new("plugin-again")
             .label(if is_over { t!("Try again") } else { t!("Run again") })
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PageEvent::Again)));
+        let is_overlay = self.room == Room::Overlay;
         let line = row_start()
             .flex_none()
             .flex_wrap()
             // Buttons that need another line end where those of the first do.
             .pack_end()
-            .gap(space(2.))
-            .pt(space(1.))
+            .gap(space(if is_overlay { 1.5 } else { 2. }))
+            .map(|row| {
+                if is_overlay {
+                    row.border_t_1().border_color(theme::ruling(t)).pt(space(2.))
+                } else {
+                    row.pt(space(1.))
+                }
+            })
             .capture_any_mouse_down(cx.listener(Self::hold))
             .children(small)
             .child(
@@ -410,7 +421,9 @@ impl PluginPage {
     /// The page's title, where nothing round it has that. All of a tab has one like the head over a folder's files.
     fn heading(&self, cx: &App) -> Option<impl IntoElement + use<>> {
         let title = self.page.as_ref()?.title.clone();
-        let title = SharedString::from(title.filter(|_| !self.room.is_dialog() && self.room != Room::Beside)?);
+        let title = SharedString::from(
+            title.filter(|_| !self.room.is_dialog() && !matches!(self.room, Room::Beside | Room::Overlay))?,
+        );
         let heading = div()
             .id("plugin-page-title")
             .role(Role::Heading)
@@ -481,13 +494,31 @@ impl Render for PluginPage {
         let (body, buttons) = self.body(&t, window, cx);
         let is_picture = self.page.as_ref().is_some_and(|page| {
             let is_picture = |block: &Block| matches!(block.what, What::Picture(..) | What::Compare(..));
-            page.blocks.iter().all(is_picture) && self.room != Room::Beside
+            page.blocks.iter().all(is_picture) && !matches!(self.room, Room::Beside | Room::Overlay)
         });
         let notes = self.notes(&t, cx);
         let last_line = self.last_line(buttons, &t, cx);
-        let is_dialog = self.room.is_dialog();
+        let is_overlay = self.room == Room::Overlay;
+        let hugs = self.room.is_dialog() || is_overlay;
         let rem = window.rem_size();
-        let tallest = (window.viewport_size().height * 0.88 - rem * OTHER_REMS).max(rem * 8.);
+        let overlay_budget = is_overlay.then(|| {
+            let budget = self.limit.as_ref().map_or(Pixels::ZERO, |limit| limit.get());
+            if budget > Pixels::ZERO {
+                budget
+            } else {
+                (window.viewport_size().height * 0.55).max(rem * 10.)
+            }
+        });
+        let tallest = if let Some(budget) = overlay_budget {
+            let chrome = rem
+                * (if first_line.is_some() { 2.5 } else { 0. }
+                    + if last_line.is_some() { 2.75 } else { 0. }
+                    + if notes.is_empty() { 0. } else { 2.0 }
+                    + 1.5);
+            (budget - chrome).max(rem * 2.)
+        } else {
+            (window.viewport_size().height * 0.88 - rem * OTHER_REMS).max(rem * 8.)
+        };
         // Room for the ring around a box at the edge, and for the scrollbar beside the page. All rooms have as much of a
         // margin.
         let (ring, bar) = (px(3.), space(3.).to_pixels(rem));
@@ -501,8 +532,9 @@ impl Render for PluginPage {
             .track_focus(&self.body)
             .on_key_down(cx.listener(Self::key))
             .on_action(cx.listener(Self::menu_key))
-            .when(!is_dialog, Styled::size_full)
-            .gap(space(3.))
+            .when(!hugs, Styled::size_full)
+            .when_some(overlay_budget, |page, budget| page.w_full().max_h(budget))
+            .gap(space(if is_overlay { 2. } else { 3. }))
             .text_size(theme::size::SM)
             .text_start()
             .children(first_line)
@@ -510,7 +542,9 @@ impl Render for PluginPage {
                 col()
                     .relative()
                     .map(|page| {
-                        if is_dialog {
+                        if is_overlay {
+                            page.flex_shrink(1.).min_h_0().max_h(tallest)
+                        } else if hugs {
                             page.max_h(tallest)
                         } else {
                             page.flex_1().min_h_0()
@@ -523,9 +557,9 @@ impl Render for PluginPage {
                         col()
                             .id("plugin-page-scrolled")
                             .min_h_0()
-                            .when(!is_dialog, Styled::h_full)
-                            .when(!is_dialog && is_picture, Styled::justify_center)
-                            .gap(space(3.))
+                            .when(!hugs, Styled::h_full)
+                            .when(!hugs && is_picture, Styled::justify_center)
+                            .gap(space(if is_overlay { 2. } else { 3. }))
                             .py(ring)
                             .pl(left)
                             .pr(right)
@@ -572,6 +606,7 @@ fn fact(
     at: usize,
     name: &str,
     value: &Value,
+    compact: bool,
     t: &theme::Tokens,
     cx: &App,
 ) -> impl InteractiveElement + ParentElement + IntoElement + use<> {
@@ -597,9 +632,9 @@ fn fact(
         .aria_label(label_and_value(name, &words))
         .test_support()
         .items_start()
-        .gap(space(3.))
+        .gap(space(if compact { 2.5 } else { 3. }))
         .text_size(theme::size::XS)
-        .child(name_of(name, t))
+        .child(name_of(name, compact, t))
         .child(shown.flex_1().min_w_0())
         .when(!words.trim().is_empty(), |fact| {
             fact.child(
@@ -623,16 +658,17 @@ pub(super) fn to_copy(words: String) -> String {
 }
 
 /// What stands before a value, on a line with it.
-fn name_of(name: &str, t: &theme::Tokens) -> Div {
-    div()
-        .w(space(32.))
-        .flex_none()
-        .text_color(t.muted_foreground)
-        .child(isolate(name.to_owned()))
+fn name_of(name: &str, compact: bool, t: &theme::Tokens) -> Div {
+    let label = div().text_color(t.muted_foreground).child(isolate(name.to_owned()));
+    if compact {
+        label.w(space(26.)).flex_shrink(1.).min_w(space(18.))
+    } else {
+        label.w(space(32.)).flex_none()
+    }
 }
 
 /// Bars under one another, each between what it is of and how much that is.
-fn bars(block: &str, each: &[Bar], t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> {
+fn bars(block: &str, each: &[Bar], compact: bool, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> {
     let bar = |(at, bar): (usize, &Bar)| {
         row_start()
             .id(SharedString::from(format!("plugin-bar-{block}-{at}")))
@@ -640,10 +676,10 @@ fn bars(block: &str, each: &[Bar], t: &theme::Tokens, cx: &App) -> impl IntoElem
             .aria_label(spoken(bar.name.clone()))
             .aria_value(spoken(bar.value.words()))
             .test_support()
-            .gap(space(3.))
+            .gap(space(if compact { 2.5 } else { 3. }))
             .text_size(theme::size::XS)
             // In a narrow room the bar has its share.
-            .child(name_of(&bar.name, t).flex_shrink(1.).min_w(space(12.)))
+            .child(name_of(&bar.name, compact, t).flex_shrink(1.).min_w(space(12.)))
             .child(div().flex_1().min_w(space(12.)).child(filled(bar.part, t)))
             .child(
                 row_start()

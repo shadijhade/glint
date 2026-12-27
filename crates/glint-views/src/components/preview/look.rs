@@ -177,7 +177,8 @@ impl Look {
 
     /// Whether it is a card over the list, for what it shows now.
     fn is_card(&self, cx: &App) -> bool {
-        !self.maximized && self.view(cx).read(cx).body() == Body::Player(Kind::Audio)
+        let view = self.view(cx).read(cx);
+        !self.maximized && view.body() == Body::Player(Kind::Audio) && !view.has_overlay()
     }
 
     /// Shows `entry` in place of the item before it, once its preview is ready.
@@ -359,6 +360,13 @@ impl Look {
             }
             cx.stop_propagation();
             return;
+        }
+        if own && !event.is_held && event.keystroke.key == "i" && !event.keystroke.modifiers.modified() {
+            let view = self.view(cx).clone();
+            if view.update(cx, EntryView::toggle_overlay) {
+                cx.stop_propagation();
+                return;
+            }
         }
         if own && let Some(command) = ZoomCommand::of(&event.keystroke) {
             let view = self.view(cx).clone();
