@@ -42,7 +42,7 @@ Glint goes by a file's first bytes, not its name. A renamed zip (`data.bin`), or
 -   **Folder sizes and the disk usage map** come from the archive's own list of entries, at once.
 -   **Live.** An archive that changes on disk while it's open (a download finishing, a backup tool rewriting it) is read again.
 -   **Extract here** (right-click an archive on disk) extracts all of it, with every check below, straight into a new folder next to it named after it (`photos` for `photos.zip` or `photos.tar.gz`, `photos (2)` if that's taken). An archive that holds nothing but one folder of that name comes out as that folder, not as a folder in a folder. It shows its progress and can be stopped; stopped or failed, the folder goes. Files that can't be extracted are left out and named.
--   **Compress to zip file** (right-click files and folders on disk) writes a zip next to them, named after the first one: Deflate, the files' dates, zip64 only for an entry that needs it, junctions and symlinked folders not followed. Progress and stopping work the same; a file that can't be read is left out and named. `Ctrl+Z` takes back either.
+-   **Compress to** (right-click files and folders on disk) writes a **Zip file** (Deflate, zip64 only for an entry that needs it), a **7z file** (LZMA2) or a **tar.zst file** (Zstandard) next to them, named after the first one, with the files' dates and without following junctions or symlinked folders. **With a password…** encrypts a zip or a 7z with AES-256 (a 7z's file names are encrypted too). Progress and stopping work the same; a file that can't be read is left out and named. `Ctrl+Z` takes back either.
 
 ## How it's read
 
@@ -114,17 +114,21 @@ The status bar shows it for every folder in an archive: *zip · 54,001 items rea
 
 ## In the code
 
--   `crates/glint-core/src/archive/mod.rs`:
-    -   where a path goes into an archive (`locate`), and finding one by its first bytes (`sniff`);
-    -   the archives read (`opened`, by path, size and date);
-    -   the operations the UI calls (`archive_extract`, and for first reads `archive_progress`, `cancel_archive_read` and `archive_peek`; until 0.10 they were Tauri commands);
-    -   what `list_folder`, `resolve_path`, `read_text_preview`, `folder_sizes`, `disk_usage`, `find_files` and `thumbnail` ask of an archive.
+-   `crates/glint-core/src/archive/mod.rs`: shared limits (`CACHE_NODES`, `PREVIEW_BUDGET`, `THUMB_BUDGET`, `NESTED_MAX`), `Failure`, archive cache state and cleanup (`sweep`, `finish`, `is_staged`, `gunzip`), and the public archive API re-exports.
+-   `locate.rs`: where a path goes into an archive (`locate`), finding one by its first bytes (`sniff`), `is_archive_name`, `is_inside`, `maybe_inside` and `is_read_only`.
+-   `open.rs`: the archives read into memory (`opened`, by path, size and date, kept while in use), entering nested archives (`enter`, `spot`), and first-read progress and cancellation (`archive_progress`, `cancel_archive_read`).
+-   `listing.rs`: listing a folder (`list`), resolving a typed path (`resolve`), and summarizing an archive for the preview pane (`archive_peek`).
+-   `copies.rs`: single entries extracted on demand (`archive_extract`, `read_prefix` for text previews, and `thumbnail_source`).
+-   `sizes.rs`: `folder_sizes` and disk-usage maps (`usage`) from an archive's own sizes.
+-   `search.rs`: `search` inside archives, matching fd's query rules.
+-   `unlock.rs`: `archive_unlock`, testing a password against the archive before keeping it.
 -   `staging.rs`: the operations a tab runs with progress and Cancel (`archive_stage`, `archive_extract_here`, `archive_compress`, `archive_add`, `cancel_archive_stage`, `archive_unstage`).
 -   `read.rs`:
     -   the formats (`Format`: what a name claims, what the first bytes say, the code the UI knows each by);
     -   every format behind one interface (`Source`);
     -   names and dates.
 -   `read/sevenz.rs`: 7z: the header check, what each block holds, and a block's entries read in order.
+-   `image.rs`: disk images and installers read through 7-Zip (`7z.exe` with `7z.dll`: ISO, IMG, VHD/VHDX, VMDK, QCOW2, VDI, DMG, WIM/ESD, ext, APFS, HFS, squashfs, NSIS, DEB, RPM, CPIO and CHM).
 -   `stream.rs`: tars and single compressed files (`StreamSource`); the first read of a whole stream, with its progress, Stop and bomb check (`Scan`); entries read in one pass.
 -   `tar.rs`: the tar header walker, with its limits.
 -   `cab.rs`: cabinets: the header, folders and files, the block checksum, and a folder's stream decompressed block by block (`FolderReader`).
@@ -136,10 +140,13 @@ The status bar shows it for every folder in an archive: *zip · 54,001 items rea
 -   `codec.rs`: the codecs by their first bytes, the sizes xz, Zstandard and LZ4 files state, Zstandard frames, fused decoders and the CRC32 check.
 -   `tree.rs`: safe names, the folder tree, totals and natural order.
 -   `extract.rs`: temp folders and their cleanup, and writing an entry within its declared size.
+-   `damage.rs`: localized `Damage` and `Bomb` error messages.
 -   `passwords.rs`: the passwords kept, what uses them, and forgetting them with what was read (`forget_passwords`). `crates/glint-explorer/src/explorer/passwords.rs` says when, and shows what's locked again. The encryption is `glint-win`'s `security/secret.rs`, and what wipes memory its `memory.rs`.
--   `compress.rs`: writing a zip (Compress to zip file).
+-   `compress.rs`: writing a zip (Deflate), 7z (LZMA2) or tar.zst (Zstandard), with optional AES-256 passwords for zip and 7z.
+-   `pack.rs`: shared helpers for gathering disk files, generating `.glint-marks`, dating entries, and reading with progress and Cancel when writing archives.
 -   `add.rs` and `add/sevenz.rs`: adding files to a zip or 7z: the entries already there copied as they are stored, the new ones packed as Compress packs them, and the archive's marks merged with theirs.
--   `tests.rs` and `fixtures/` (made with 7-Zip 26.04: encrypted zips and 7z files, a solid 7z and a zip with non-ASCII names, a zip with names in the OEM code page): listings, nesting, previews, staging, zip slip, bombs, encrypted, damaged and real-world archives; tars in every codec (written in the tests), their links, single compressed files, Extract here, stream bombs and Stop; 7z files in Zstandard (alone, after BCJ, after Delta) and LZ4, written by sevenz-rust2 in the tests (with the C Zstandard library, which only the tests build); cabinets with 300 files in an MSZIP folder and a stored one (written by the cab crate in the tests), a damaged block, Quantum; installer packages written with the msi crate (standard folders, "." folders, a loop in the parents, embedded, external and missing cabinets, loose files of the wrong size or missing, a merge module, a patch, one found by its bytes). `cargo test --release -- --ignored --nocapture lists_50000` times a 50,000-entry zip.
+-   `promised.rs`: virtual/promised files from the clipboard or drag-and-drop without disk paths (`clipboard_promises`, `clipboard_stage`, `dropped_stage`, `receive`).
+-   `tests.rs`, `proptests.rs` and `fixtures/` (made with 7-Zip 26.04: encrypted zips and 7z files, a solid 7z and a zip with non-ASCII names, a zip with names in the OEM code page): listings, nesting, previews, staging, zip slip, bombs, encrypted, damaged and real-world archives; tars in every codec (written in the tests), their links, single compressed files, Extract here, stream bombs and Stop; 7z files in Zstandard (alone, after BCJ, after Delta) and LZ4, written by sevenz-rust2 in the tests (with the C Zstandard library, which only the tests build); cabinets with 300 files in an MSZIP folder and a stored one (written by the cab crate in the tests), a damaged block, Quantum; installer packages written with the msi crate (standard folders, "." folders, a loop in the parents, embedded, external and missing cabinets, loose files of the wrong size or missing, a merge module, a patch, one found by its bytes). `proptests.rs` runs property tests damaging sample archives and format prefixes to verify reading never panics. `cargo test --release -- --ignored --nocapture lists_50000` times a 50,000-entry zip.
 -   The RAR fixtures are from [libarchive](https://github.com/libarchive/libarchive)'s tests (BSD 2-clause; made with WinRAR), uudecoded: `rar4.rar` (`test_read_format_rar`), `rar4-encrypted.rar` and `rar4-encrypted-names.rar` (`…rar4_encrypted`, `…rar4_encrypted_filenames`), `rar5.rar` (`…rar5_compressed`), `rar5-solid.rar` (`…rar5_multiple_files_solid`), `rar5-encrypted.rar` and `rar5-encrypted-names.rar`, `rar5-hardlink.rar`, and `rar4-volumes.part1.rar` to `part3` (`test_rar_multivolume_single_file`). The tests check their files against what 7-Zip extracts from them.
 -   The cabinet fixtures were made with Windows' `makecab`: `cab-lzx.cab` from `docs\readme.txt` (60 lines) and `config.ini` (40) with `CompressionType=LZX` and `CompressionMemory=21`; `cab-split1.cab` and `cab-split2.cab` from `whole.txt` (exactly 32 KB, one MSZIP block), `noise.bin` (5,000 bytes that don't compress) and `config.ini` with `CompressionType=MSZIP` and `MaxDiskSize=4096`. The tests rebuild the same text to compare.
 -   The UI side:
