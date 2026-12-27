@@ -1154,6 +1154,14 @@ mod lines {
         }
         assert_eq!(broken.concat().replace('\u{200B}', ""), path);
         assert_eq!(breaks_at_folders("Copied 2 items".into()), "Copied 2 items");
+        // A row that has room for one or both of the backslashes before a server's name ends before them.
+        let share = r"They are now in \\server\Letters";
+        let whole = rows(breaks_at_folders(share.into()));
+        assert!(
+            whole.iter().any(|row| row.starts_with("\\\u{2060}\\server")),
+            "{whole:?}"
+        );
+        assert_eq!(whole.concat().replace(['\u{200B}', '\u{2060}'], ""), share);
     }
 
     #[gpui_kit::test]

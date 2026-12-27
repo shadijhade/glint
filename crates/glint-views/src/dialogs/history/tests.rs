@@ -512,7 +512,7 @@ fn an_index_that_is_off_offers_to_turn_it_on_and_then_reads_it(cx: &mut TestAppC
     assert_eq!(on, Some(IndexState::On));
 }
 
-/// A portable copy can't turn it on or update it: it says whose service it uses instead.
+/// A portable copy can't turn on or update an installed Glint's service: it says whose it is instead.
 #[gpui_kit::test]
 fn a_portable_copy_offers_no_instant_search_for_the_history(cx: &mut TestAppContext) {
     let _guard = testing::lock();

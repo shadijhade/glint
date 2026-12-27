@@ -5,8 +5,8 @@
 use std::io;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_VALUE_TYPE, RRF_NOEXPAND, RRF_RT_ANY, RegGetValueW,
-    RegQueryInfoKeyW,
+    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, REG_VALUE_TYPE, RRF_NOEXPAND, RRF_RT_ANY,
+    RegGetValueW, RegQueryInfoKeyW,
 };
 use windows::core::HSTRING;
 use windows_registry::{CURRENT_USER, Key, Type};
@@ -18,6 +18,30 @@ pub struct Value {
     pub kind: REG_VALUE_TYPE,
     /// Its bytes.
     pub data: Vec<u8>,
+}
+
+impl Value {
+    /// A string, as [`get`] reads one.
+    #[must_use]
+    pub fn string(text: &str) -> Self {
+        Self {
+            kind: REG_SZ,
+            data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(),
+        }
+    }
+
+    /// The text of a string, up to its first NUL.
+    #[must_use]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a text value, as `set_string` writes it, and one that may be a path is read whole from `data`"
+    )]
+    pub fn text(&self) -> String {
+        let (units, _) = self.data.as_chunks::<2>();
+        let units: Vec<u16> = units.iter().map(|b| u16::from_le_bytes(*b)).collect();
+        let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
+        String::from_utf16_lossy(&units[..end])
+    }
 }
 
 /// Missing is fine for deleting.
@@ -141,21 +165,8 @@ pub fn get_expanded(root: &Key, path: &str, name: &str) -> Option<Value> {
 
 /// The value `name` of the key `path` as text, up to its first NUL.
 #[must_use]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a text value, as `set_string` writes it, and a value that may be a path is read whole with `get`"
-)]
 pub fn get_string(path: &str, name: &str) -> Option<String> {
-    let value = get(path, name)?;
-    let units: Vec<u16> = value
-        .data
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|b| u16::from_le_bytes(*b))
-        .collect();
-    let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
-    Some(String::from_utf16_lossy(&units[..end]))
+    get(path, name).map(|value| value.text())
 }
 
 /// Opens the key to write values, making it (and any above it) if needed.
@@ -183,6 +194,18 @@ pub fn set(path: &str, name: &str, value: &Value) -> io::Result<()> {
 /// When the key can't be created or the value can't be written.
 pub fn set_string(path: &str, name: &str, text: &str) -> io::Result<()> {
     Ok(create(path)?.set_string(name, text)?)
+}
+
+/// Writes a string value. The key and those above it that aren't there yet are made as ones that Windows drops when the
+/// user signs out. Nothing that lasts can be made under them.
+///
+/// # Errors
+///
+/// When the key can't be created or the value can't be written.
+pub fn set_passing_string(path: &str, name: &str, text: &str) -> io::Result<()> {
+    let mut options = CURRENT_USER.options();
+    let key = options.access(KEY_SET_VALUE.0).create().volatile().open(path)?;
+    Ok(key.set_string(name, text)?)
 }
 
 /// Deletes a registry value; one that isn't there is fine.
@@ -269,6 +292,22 @@ mod tests {
         delete_tree(&key).expect("a key that isn't there is fine");
         assert!(!exists(&key));
         delete_if_empty(r"Software\GlintWinTests").expect("the parent deleted when no other test uses it");
+    }
+
+    #[test]
+    fn nothing_that_lasts_can_be_made_under_a_passing_key() {
+        // Not under Software\GlintWinTests, which the test above deletes whole once it looks empty.
+        let key = format!(r"Software\GlintWinTests-passing-{}", std::process::id());
+        create(&key).expect("a key that lasts");
+        let passing = format!(r"{key}\passing\command");
+        set_passing_string(&passing, "", "text").expect("a value written");
+        let read = get_string(&passing, "");
+        let lasting = create(&format!(r"{key}\passing\lasting"));
+        let beside = create(&format!(r"{key}\beside"));
+        delete_tree(&key).expect("the test key deleted");
+        assert_eq!(read.as_deref(), Some("text"));
+        assert!(lasting.is_err(), "which tells that the key above it goes");
+        assert!(beside.is_ok(), "the key above that one stays as it is");
     }
 
     /// `text` as the registry stores a string: UTF-16 with a closing NUL, in little-endian bytes.

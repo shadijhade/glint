@@ -417,6 +417,9 @@ fn requests() -> Vec<Vec<u8>> {
         },
         Request::History(history),
         Request::Claim,
+        Request::Portable {
+            program: r"E:\Glint.exe".into(),
+        },
         Request::Update {
             signature: "sig".into(),
             size: 1024,

@@ -246,8 +246,8 @@ pub(super) enum Button {
 }
 
 /// The card for what the service said, or None when there is nothing to offer or say: the service wasn't asked
-/// yet, Settings explains the states a click can't fix (another account's service, an impostor, a service that a
-/// portable copy can't turn on), or all is well.
+/// yet, Settings explains the states a click can't fix (another account's service, an impostor, an installed Glint's
+/// that a portable copy can't turn on), or all is well.
 pub(super) fn card(index: Option<&Index>) -> Option<Card> {
     let index = index?;
     let can_change = glint_core::index::can_change();

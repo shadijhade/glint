@@ -635,7 +635,7 @@ impl RemoteDialog {
             fields = fields.child(Self::test_row(test, t));
         }
 
-        let safe = if glint_core::portable::is_portable() {
+        let safe = if glint_core::remote::forgets_passwords() {
             t!(
                 "Windows' own SMB client opens it, without a drive letter or a place in File Explorer. Windows Credential Manager keeps the password until you sign out of Windows. It's never in Glint's folder."
             )

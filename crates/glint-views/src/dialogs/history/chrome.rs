@@ -68,7 +68,7 @@ impl HistoryDialog {
     }
 
     /// What the service said when it gave no history: the off or too-old notice with its button, or the reason. A portable
-    /// copy has no button for it, and says whose service it uses.
+    /// copy has no button for an installed Glint's service, and says that it is that one's.
     pub(super) fn problem_view(problem: &Problem, t: &theme::Tokens, cx: &Context<Self>) -> AnyElement {
         match problem {
             Problem::Off | Problem::TooOld => {

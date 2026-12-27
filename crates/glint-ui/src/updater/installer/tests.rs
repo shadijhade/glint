@@ -13,13 +13,13 @@ fn name_with(head: &str, unit: u16, tail: &str) -> OsString {
 }
 
 fn parameters(relaunch: Relaunch) -> String {
-    String::from_utf16(&installer_parameters(relaunch)).expect("utf-16")
+    String::from_utf16(&installer_parameters(relaunch, None)).expect("utf-16")
 }
 
 /// Restart now's command line with `args` passed on to Glint.
 fn quoted(args: &[&str]) -> String {
     let args: Vec<Vec<u16>> = args.iter().map(|arg| wide(arg)).collect();
-    String::from_utf16(&command_line("/P", Some(&args))).expect("utf-16")
+    String::from_utf16(&command_line("/P", Some(&args), None)).expect("utf-16")
 }
 
 #[test]
@@ -27,6 +27,24 @@ fn the_installer_shows_its_progress_to_restart_now_and_is_silent_otherwise() {
     assert_eq!(parameters(Relaunch::Window), "/P /UPDATE /R /ARGS");
     assert_eq!(parameters(Relaunch::Tray), "/S /UPDATE /R /ARGS --tray");
     assert_eq!(parameters(Relaunch::No), "/S /UPDATE");
+}
+
+#[test]
+fn a_portable_copys_folder_comes_last_and_without_quotes() {
+    let parameters = |relaunch, folder: &OsStr| installer_parameters(relaunch, Some(Path::new(folder)));
+    let said = |relaunch, folder: &str| String::from_utf16(&parameters(relaunch, OsStr::new(folder))).expect("utf-16");
+    assert_eq!(
+        said(Relaunch::Window, r"E:\Apps (mine)\Glint"),
+        r"/P /UPDATE /UNPACK /R /ARGS /D=E:\Apps (mine)\Glint\glint-update"
+    );
+    assert_eq!(
+        said(Relaunch::Tray, r"\\nas\tools\Glint"),
+        r"/S /UPDATE /UNPACK /R /ARGS --tray /D=\\nas\tools\Glint\glint-update"
+    );
+    // At the top of a stick.
+    assert_eq!(said(Relaunch::No, r"E:\"), r"/S /UPDATE /UNPACK /D=E:\glint-update");
+    let odd = name_with(r"E:\Glint", 0xD800, "");
+    assert!(parameters(Relaunch::No, &odd).contains(&0xD800), "as Windows has it");
 }
 
 #[test]

@@ -91,7 +91,7 @@ pub fn take(path: &str) -> Option<crate::fsx::Listing> {
 
 /// The folders shown now (the panes' tabs), for the next start to read ahead.
 pub fn startup_hint(paths: Vec<String>) {
-    if crate::portable::held_elsewhere() {
+    if crate::data_folder::held_elsewhere() {
         return;
     }
     let Some(file) = hint_file() else { return };

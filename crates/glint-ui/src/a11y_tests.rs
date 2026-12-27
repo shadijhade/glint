@@ -298,7 +298,7 @@ fn go(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, path: &str) {
 
 /// Sweeps the window as it is, checking first that the sweep sees a window worth sweeping.
 #[track_caller]
-fn sweep(cx: &mut VisualTestContext, view: &str, at_least: usize) {
+pub(crate) fn sweep(cx: &mut VisualTestContext, view: &str, at_least: usize) {
     let seen = interactive_count(cx);
     assert!(seen >= at_least, "{view}: the sweep sees the controls, saw only {seen}");
     assert_all_named(cx, view);

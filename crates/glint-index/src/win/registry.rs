@@ -139,6 +139,18 @@ impl Key {
             .collect())
     }
 
+    /// A `REG_MULTI_SZ` value's strings, none when there is no such value.
+    ///
+    /// # Errors
+    ///
+    /// As `strings`, but for a value that isn't there.
+    pub(crate) fn listed(&self, name: &str) -> io::Result<Vec<String>> {
+        match self.strings(name) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            other => other,
+        }
+    }
+
     /// Sets a `REG_SZ` value.
     ///
     /// # Errors

@@ -61,6 +61,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `fd-stderr`, `tool-stdout`, `tool-stderr`, `doc-reader`, `difftastic-out`, `jq-values`, `jq-text`, `jq-stdin` | Read or feed a child process's pipes, so that none fills up and stalls it. |
 | `reap` | Waits for a child that was killed, which can take a minute. |
 | `drive-info` | One per drive letter, with 800 ms for all: a sleeping share doesn't hold the others up. A letter whose thread is still out isn't asked again; what it says goes to each list that didn't wait for it. |
+| `data-folder` | At start, looks whether the [data folder](../data-folder.md) is there when it is on a server, for at most five seconds. |
 | `connection-cost` | Reads Windows' network cost API (`glint-win`) to check whether the connection is metered. |
 | `smb-resolve`, `smb-probe`, `smb-learn` | A server's addresses, whether its ports answer, and its network card. The first two have a deadline. |
 | `shell-sta`, `shell-dialogs` | A shell call in its own apartment, and its dialogs brought to the front. |
@@ -80,7 +81,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `agent-reader`, `agent-server` | In the process that an agent starts as its MCP server (`agent-reader`) and its pipe server (`agent-server`). |
 | `marks-open`, `marks-wake`, `marks-roots` | The ledger's first read; waiting marks given back to a folder's items; which of an import's roots can be reached. |
 | `warm-folders`, `thumbs-warm-up` | At start: reads the last session's folders ahead, and starts the thumbnail workers. |
-| `glint-background`, `glint-verbs`, `glint-archive-sweep` | Soon after start: removes what retired features, tool installs and old extractions left, and repairs the shell's entries (release builds only). |
+| `glint-background`, `glint-verbs`, `glint-archive-sweep` | Soon after start: removes what retired features, tool installs and old extractions left, and repairs the shell's entries, or adds those of a portable copy (release builds only). |
 | `glint-pdf`, `glint-pdf-text`, `glint-player`, `glint-player-work` | One PDF preview and its text/OCR worker; one player and its decoding. |
 | `glint-shell-window` | The stand-in among the shell's windows, for as long as it is held. |
 | `glint-follow`, `glint-main-watch` | A second window follows the main window's settings, and notices when the main Glint ends. |

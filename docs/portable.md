@@ -1,6 +1,6 @@
 # Portable mode
 
-A portable Glint keeps everything in its own folder and registers nothing with Windows. Copy the folder to back Glint up, or to take it to another PC with its settings, pinned folders, tabs and tools. It runs beside an installed Glint, and neither touches the other's settings.
+A portable Glint keeps everything in its own folder and leaves the PC as it is, unless you turn on something there that needs more ([below](#on-each-pc)). It can do what an installed Glint can. Copy the folder to back Glint up, or to take it to another PC with its settings, pinned folders, tabs and tools. It runs beside an installed Glint, and neither touches the other's settings.
 
 ## Getting it
 
@@ -25,9 +25,10 @@ Download `Glint-portable.zip` from the [latest release](https://github.com/shadi
 | `window.json`, `startup.json`, `updater.json` | where the window was, and other small things Glint remembers |
 | `gallery-meta.bin`, `shares.json`, `themes.json`, `themes.tag`, `themes-whole\`, `plugin-market\`, `plugin-thumbnails\`, `plugin-engine\`, `plugin-agents\` | caches, made again when they are gone: the gallery dates, sleeping-NAS addresses, cached community themes, the plugin marketplace as it was seen last, the thumbnails that plugins drew, what Glint writes for the program that runs plugins, and the folders in which your own agents work for plugins |
 | `panics.log` | the crash log |
+| `pcs.json` | what you turned on for each PC ([below](#on-each-pc)). The PCs are in it as digests, not by name |
 | `glint.lock` | nothing: the Glint that saves here holds it open |
 
-**Settings → About** shows where this folder is and opens it. You can copy it while Glint runs. The setup program's and Scoop's Glint show `%APPDATA%\com.shado.shadui-ripgrep` there, with `state.json`, `updater.json`, `plugins\` and `plugin-data\`. The rest of what they keep is in `%LOCALAPPDATA%\com.shado.shadui-ripgrep`. The Microsoft Store copy uses its own `com.shado.glint.store` folders instead ([msix/README.md](../crates/glint/msix/README.md)).
+**Settings → About** shows where this folder is and opens it. You can copy it while Glint runs. [data-folder.md](data-folder.md) says where the other copies of Glint have theirs, and how to move it.
 
 ## Folders on another PC
 
@@ -40,21 +41,29 @@ A stick is `E:` on one PC and `F:` on the next, and your own folder has another 
 Pinned folders, tabs, history, saved searches, each folder's own view and the programs of your commands all follow. Any other folder stays as it is, on a PC that doesn't have it too. When the stick is `D:` at work, and you pinned both its `Work` and `D:\Work` of the PC at home, the two are one folder there, and Glint keeps the stick's.
 A path inside a longer argument of a command is left as it is. **Export…** writes every path as this PC has it.
 
+## On each PC
+
+These reach outside Glint's folder. Glint remembers them for each PC and each account there, so what you turn on at home changes nothing at work.
+
+-   ***Open in Glint* on File Explorer's menu, opening folders in Glint, and Win+E** ([explorer-integration.md](explorer-integration.md)) work while Glint runs. It adds its entries when it starts and takes them out when it quits, and folders then open as they did before. If Glint can't quit properly, because its process is ended or the drive is pulled out, the entries stay until you sign out of Windows or start Glint there again.
+-   **Start with Windows** starts Glint from where it is. When the folder has moved, start it once from the new place. Of several portable copies with it on, the one that ran last starts.
+-   **Instant search** is a service that Glint puts in Program Files, with your approval as administrator ([instant-search.md](instant-search.md)). It removes itself about two hours after Glint's folder is deleted. Where the folder is on a USB stick or a network drive, which the service can't look into, it goes after a week in which Glint didn't use it. When an installed Glint has turned it on already, the portable one uses it and leaves turning it off to the installed one.
+-   **Keep passwords on this PC**, in Settings → About, is for the passwords of network shares and those that plugins keep. They are in Windows Credential Manager, never in the folder. Without this, Windows forgets them when you sign out. On another PC you type them again.
+
+**To leave a PC**, turn off *Start with Windows* and *Keep passwords on this PC*, turn off instant search where Glint turned it on, and quit Glint. If you only delete the folder, the service removes itself, and the entry for *Start with Windows* stays, with nothing left to start.
+
 ## What is different
 
--   **Start with Windows, File Explorer's *Open in Glint*, opening folders in Glint and Win+E** are greyed out. What an installed Glint set there stays as it is.
--   **Instant search** answers when an installed Glint has turned it on for your account ([instant-search.md](instant-search.md)). A portable Glint can't turn it on, update it or turn it off: the service runs from Program Files and starts with Windows, so it would stay on the PC when the folder is gone. Without it, fd finds the names and pdu measures the folders.
--   **Passwords of network shares, and those that plugins keep,** stay in Windows Credential Manager until you sign out of Windows, and are never in the folder. On another PC you type them again.
 -   **Tools** are downloaded into `data\tools`. When a download fails, Glint doesn't turn to winget, which would install the tool on the PC.
 -   **The quick search shortcut** is off until you choose one.
 -   **Files opened from an archive**, and what Glint converts to show it, are in a folder of their own in `%TEMP%`, which Glint removes when it quits. A copy that you can still paste, that another program has open, or that Glint gave to a program's Open dialog after you quit it, stays until Glint quits there the next time.
--   **Updates**: Glint says when a new version is out. Quit it, and unpack the new `Glint-portable.zip` over its folder. `data` isn't in the zip, so it stays.
+-   **Updates** come in by themselves, as in an installed Glint, and only the program's own files in Glint's folder change. On a stick or a network drive they wait for **Restart now**, so that nothing is being written when you quit Glint to take the stick out. You can always update by hand as well: quit Glint, and unpack the new `Glint-portable.zip` over its folder. `data` isn't in the zip, so it stays. A portable Glint from before 1.1 is updated only that way.
 
 Windows still remembers the files and folders you opened, in its recent items and in Glint's Jump List, as it does for any program.
 
 ## Two at once
 
--   **Beside an installed Glint**, each has its own window, settings and tray icon. The portable one's says *Glint (portable)*.
+-   **Beside an installed Glint**, each has its own window, settings and tray icon. The portable one's says *Glint (portable)*. When both open the folders of File Explorer, the portable one does while it runs.
 -   **Windows has one sign-in to a server for all programs.** When you remove or change a network connection in one Glint, the other one is signed out too, until you start it again.
 -   **The same folder opened twice**, from another PC or another Windows session: the Glint that started first saves. The other one says that its changes won't be saved, and leaves the settings, tabs and pinned folders as they are. Labels, tags and comments are kept from both. What it put in `%TEMP%` goes the next time Glint quits there.
 -   **In OneDrive, Dropbox or another folder that syncs**, two PCs can't see that Glint is open on both, and the settings saved last win. Quit Glint on one PC before you start it on the other.

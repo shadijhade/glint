@@ -343,6 +343,7 @@ pub(crate) struct Rig {
 
 /// How a rig's copy is set up.
 #[derive(Clone)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a switch of its own")]
 pub(super) struct Setup {
     pub(super) policy: Policy,
     pub(super) current: String,
@@ -351,6 +352,8 @@ pub(super) struct Setup {
     pub(super) auto: bool,
     pub(super) scoop: Option<scoop::Copy>,
     pub(super) sibling: Option<scoop::Copy>,
+    pub(super) portable: Option<PathBuf>,
+    pub(super) waits_for_restart: bool,
     /// The folder to use (another rig's, to start again over what it left); a fresh one when none.
     pub(super) dir: Option<Rc<Scratch>>,
 }
@@ -365,6 +368,8 @@ impl Setup {
             auto: false,
             scoop: None,
             sibling: None,
+            portable: None,
+            waits_for_restart: false,
             dir: None,
         }
     }
@@ -416,6 +421,17 @@ pub(crate) fn build_auto_rig(cx: &mut App, policy: Policy, current: &str) -> Rig
     )
 }
 
+/// A rig as [`build_auto_rig`]'s, of a copy whose updates wait for Restart now all the same.
+pub(crate) fn build_waiting_rig(cx: &mut App, current: &str) -> Rig {
+    build_rig_with(
+        cx,
+        Setup {
+            waits_for_restart: true,
+            ..Setup::new(Policy::SelfUpdating, current).auto()
+        },
+    )
+}
+
 pub(super) fn build_rig_with(cx: &mut App, setup: Setup) -> Rig {
     let fake = Fake::new();
     let recorded = Arc::new(Recorded::default());
@@ -459,6 +475,8 @@ pub(super) fn build_rig_with(cx: &mut App, setup: Setup) -> Rig {
         public_key: PUBKEY.to_string(),
         scoop: setup.scoop,
         sibling: setup.sibling,
+        portable: setup.portable,
+        waits_for_restart: setup.waits_for_restart,
         pid: 4242,
         clock,
     };

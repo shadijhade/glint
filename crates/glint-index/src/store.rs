@@ -2,8 +2,8 @@
 //!
 //! Uninstalling a Store app runs none of its code. A service installed by the Store copy records its package
 //! (`install --package`), checks periodically that the package exists, and removes itself once the package
-//! is gone for every account, as the setup program's uninstaller would. Any other copy that installs or uses
-//! the service (`Request::Claim`) keeps it.
+//! is gone for every account, as the setup program's uninstaller would. An installed copy that isn't the
+//! Store's and that installs or uses the service (`Request::Claim`) keeps it. A portable one doesn't (portable.rs).
 //!
 //! The package is gone when Windows has it installed for no account and no folder of it is left in
 //! `WindowsApps`, which an uninstall removes last. An archived app, whose files are gone until it is opened

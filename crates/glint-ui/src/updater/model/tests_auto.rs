@@ -340,6 +340,73 @@ fn a_ready_update_installs_silently_when_glint_quits(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_portable_copys_update_only_goes_into_its_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(
+        cx,
+        Setup {
+            portable: Some(PathBuf::from(r"D:\Apps\Glint")),
+            ..Setup::new(Policy::SelfUpdating, "0.9.5").auto()
+        },
+    );
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    assert!(matches!(quitting(cx, &rig), Ok(true)));
+    assert_eq!(runs(&rig)[0].1, r"/S /UPDATE /UNPACK /D=D:\Apps\Glint\glint-update");
+}
+
+/// A stick can be taken out as soon as Glint has quit.
+#[gpui_kit::test]
+fn an_update_that_is_to_wait_installs_only_when_the_person_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(
+        cx,
+        Setup {
+            portable: Some(PathBuf::from(r"E:\")),
+            waits_for_restart: true,
+            in_tray: true,
+            ..Setup::new(Policy::SelfUpdating, "0.9.5").auto()
+        },
+    );
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    turn_clock(SETTLE);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    idle(cx);
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Ready { version, waits: Some(Waits::Restart) }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    assert!(matches!(quitting(cx, &rig), Ok(false)));
+    assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(runs(&rig)[0].1, r"/P /UPDATE /UNPACK /R /ARGS /D=E:\glint-update");
+}
+
+#[test]
+fn an_update_from_another_computer_waits_for_restart_now() {
+    use super::waits_for_restart;
+    let here = Path::new(r"C:\Users\somebody\AppData\Local\com.shado.shadui-ripgrep\updates");
+    let there = Path::new(r"\\nas\glint\updates");
+    assert!(!waits_for_restart(None, here) && waits_for_restart(None, there));
+    let portable = |folder| Some(Path::new(folder));
+    assert!(!waits_for_restart(
+        portable(r"C:\Glint"),
+        Path::new(r"C:\Glint\data\updates")
+    ));
+    assert!(waits_for_restart(
+        portable(r"\\nas\tools\Glint"),
+        Path::new(r"\\nas\tools\Glint\data\updates")
+    ));
+}
+
+#[gpui_kit::test]
 fn an_update_that_came_in_after_automatic_updates_went_off_waits_for_restart_now(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());

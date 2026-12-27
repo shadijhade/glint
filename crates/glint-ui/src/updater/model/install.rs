@@ -149,7 +149,7 @@ impl Updater {
                 let (file, key, wanted) = (path.clone(), self.config.public_key.clone(), version.clone());
                 let (path, parameters, dir) = (
                     path.clone(),
-                    installer_parameters(relaunch),
+                    installer_parameters(relaunch, self.config.portable.as_deref()),
                     self.config.work_dir.clone(),
                 );
                 let start: Start = Box::new(move |launcher| {
@@ -218,10 +218,12 @@ impl Updater {
         }
     }
 
-    /// Whether `version` may install without anyone asking: not one whose install didn't take before, nor one whose
-    /// installing mark couldn't be saved.
+    /// Whether `version` may install without anyone asking: not in a copy whose updates wait for Restart now, not one
+    /// whose install didn't take before, nor one whose installing mark couldn't be saved.
     pub(super) fn unattended(&self, version: &str) -> bool {
-        self.failed_before.as_deref() != Some(version) && self.unmarked.as_deref() != Some(version)
+        !self.config.waits_for_restart
+            && self.failed_before.as_deref() != Some(version)
+            && self.unmarked.as_deref() != Some(version)
     }
 
     /// Glint is quitting (from `on_app_quit`, before the process ends): a checked update installs now, silently,

@@ -134,6 +134,29 @@ fn a_portable_copy_shows_instant_search_without_a_button(cx: &mut TestAppContext
     }
 }
 
+/// Where no installed Glint turned it on, a portable copy can, and the page says when the service goes again.
+#[gpui_kit::test]
+fn a_portable_copy_turns_instant_search_on_where_no_installed_glint_did(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    let _alone = glint_core::index::testing::without_an_installed_glint();
+    let fake = Arc::new(Fake::new());
+    lock(&fake.index).state = IndexState::Off;
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let instant = visual.update(|_, cx| view.read(cx).instant.clone());
+    settle(&mut visual, |cx| cx.update(|_, cx| instant.read(cx).info().is_some()));
+    go_to(&mut visual, "instant-search");
+    assert_eq!(
+        label_of(&mut visual, "settings-button-instant-on").as_deref(),
+        Some("Turn on")
+    );
+    let said = visual.update(|_, cx| instant.read(cx).explanation());
+    assert!(
+        said.contains("It removes itself a few hours after that folder is deleted"),
+        "{said}"
+    );
+}
+
 /// The page tells a portable copy's person who can turn the service on, as nothing there can.
 #[test]
 fn a_portable_copy_names_the_installed_glint_for_what_it_cannot_do() {
@@ -305,6 +328,24 @@ fn one_switch_makes_glint_the_main_explorer_and_gives_the_place_back(cx: &mut Te
     assert!(now.startup.keep_in_tray, "it stays in the tray");
     let now = testing::by_id(&mut visual, "settings-switch-main-explorer").bounds();
     assert_eq!(now, place);
+}
+
+/// It is said by the switch for all of them, which also a screen reader hears.
+#[gpui_kit::test]
+fn a_portable_copy_says_that_file_explorer_has_its_place_back_when_it_quits(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "file-explorer");
+    let hint = |visual: &mut VisualTestContext| {
+        reveal(visual, &view, "settings-switch-main-explorer");
+        let row = testing::by_id(visual, "settings-row-main-explorer");
+        row.description().unwrap_or_default().to_owned()
+    };
+    assert!(!hint(&mut visual).contains("quits"));
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    visual.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
+    assert!(hint(&mut visual).contains("File Explorer has everything back when it quits"));
 }
 
 #[gpui_kit::test]

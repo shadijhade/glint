@@ -1,12 +1,15 @@
 //! Remote connections: Windows shares (`\\nas\photos`) and servers (`\\nas`, which lists its shares), signed in to with
 //! Windows' own SMB client (smb.rs). The app sends its connections, without their passwords, at start and whenever they
 //! change ([`remote_configure`]); Windows Credential Manager keeps the passwords (`"<app>/remote/<id>"`). A portable
-//! copy's stay there only until the user signs out of Windows, as the PC may be somebody else's.
+//! copy's stay there only until the user signs out of Windows, as the PC may be somebody else's, unless they are to be
+//! kept on this one ([`keep_passwords`]).
 
 pub mod smb;
 
-use crate::host::async_runtime::spawn_blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::portable::{choose, is_portable, known_choices};
 use crate::shell::WindowsError;
+use std::io;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use windows::Win32::Foundation::ERROR_NOT_FOUND;
 
@@ -85,6 +88,48 @@ fn nothing_kept_is_fine(deleted: Result<(), WindowsError>) -> Result<(), Windows
     }
 }
 
+/// Whether Credential Manager forgets this Glint's passwords once the user signs out of Windows: a portable copy's,
+/// unless they are to be kept on this PC.
+#[must_use]
+pub fn forgets_passwords() -> bool {
+    is_portable() && !known_choices().keep_passwords
+}
+
+/// Has a portable copy's passwords, those of its connections and of its plugins, stay on this PC once the user has
+/// signed out of Windows, or not. It counts for those that Credential Manager has now as well.
+///
+/// # Errors
+///
+/// When this copy isn't portable, the choice can't be written down, or Credential Manager can't change how long it
+/// keeps one of them.
+pub async fn keep_passwords(keep: bool) -> Result<(), KeepError> {
+    spawn_blocking(move || keep_all(keep)).await?
+}
+
+/// [`keep_passwords`] on this thread.
+///
+/// # Errors
+///
+/// As that one, but for the task.
+fn keep_all(keep: bool) -> Result<(), KeepError> {
+    choose(|choices| choices.keep_passwords = keep).map_err(KeepError::Unwritten)?;
+    secrets::keep_all().map_err(KeepError::Unchanged)
+}
+
+/// Why passwords aren't kept for as long as was asked.
+#[derive(Debug, thiserror::Error)]
+pub enum KeepError {
+    /// The choice couldn't be written down.
+    #[error(transparent)]
+    Unwritten(io::Error),
+    /// Credential Manager couldn't change one.
+    #[error(transparent)]
+    Unchanged(WindowsError),
+    /// The task failed.
+    #[error(transparent)]
+    Failed(#[from] JoinError),
+}
+
 /// Whether Credential Manager's error says it keeps no such entry.
 fn is_not_found(error: &WindowsError) -> bool {
     error.code == ERROR_NOT_FOUND.to_hresult()
@@ -140,7 +185,7 @@ pub fn init(app: &str) {
 /// one of the same id.
 pub(crate) mod secrets {
     use super::{SecretError, WindowsError, is_not_found};
-    use crate::portable;
+    use crate::portable::{self, choices};
     use glint_win::security::credentials::{self, Lasting};
 
     /// A connection's credential's name.
@@ -191,12 +236,34 @@ pub(crate) mod secrets {
     /// When `secret` is too long for a credential, or Credential Manager can't keep it.
     pub(crate) fn write_target(target: &str, secret: &str) -> Result<(), WindowsError> {
         let user = target.rsplit('/').next().unwrap_or(target);
-        let lasting = if portable::is_portable() {
+        credentials::write(target, user, secret.as_bytes(), lasting()).map_err(WindowsError::from)
+    }
+
+    /// How long this Glint has them kept.
+    fn lasting() -> Lasting {
+        if portable::is_portable() && !choices().keep_passwords {
             Lasting::UntilSignOut
         } else {
             Lasting::UntilDeleted
-        };
-        credentials::write(target, user, secret.as_bytes(), lasting).map_err(WindowsError::from)
+        }
+    }
+
+    /// Has Credential Manager keep all of this Glint's for as long as it now has them kept.
+    ///
+    /// # Errors
+    ///
+    /// When Credential Manager can't change one of them.
+    pub(super) fn keep_all() -> Result<(), WindowsError> {
+        credentials::keep_all(&name_of(""), lasting()).map_err(WindowsError::from)
+    }
+
+    /// Deletes all of this Glint's from Credential Manager.
+    ///
+    /// # Errors
+    ///
+    /// When Credential Manager can't delete one of them. The others are deleted.
+    pub(crate) fn delete_all() -> Result<(), WindowsError> {
+        credentials::delete_all(&name_of("")).map_err(WindowsError::from)
     }
 
     /// The secret Credential Manager keeps under `target`; None when it keeps none.
@@ -258,6 +325,26 @@ mod tests {
         let portable = secrets::target("nas");
         assert!(portable.ends_with(" portable-test/remote/nas"), "{portable}");
         assert_ne!(portable, installed);
+    }
+
+    #[test]
+    fn a_portable_copys_passwords_are_forgotten_until_they_are_to_be_kept() {
+        assert!(
+            !forgets_passwords() && keep_all(true).is_err(),
+            "an installed copy's stay"
+        );
+        let folder = std::env::temp_dir().join(format!("glint-keep-{}", std::process::id()));
+        let _pretended = crate::portable::testing::as_portable(&folder);
+        let id = format!("keep-{}", std::process::id());
+        let read = || secrets::read(&id).ok().flatten();
+        assert!(forgets_passwords());
+        secrets::write(&id, "pa55").unwrap();
+        for keep in [true, false] {
+            keep_all(keep).unwrap();
+            assert_eq!((forgets_passwords(), read().as_deref()), (!keep, Some("pa55")));
+        }
+        secrets::delete(&id).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

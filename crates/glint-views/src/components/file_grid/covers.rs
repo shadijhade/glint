@@ -7,11 +7,12 @@
 
 use super::thumbnail::{Look, Lru, Thumbnails};
 use crate::art::Print;
-use crate::components::row_facts::{on_network, on_this_disk};
+use crate::components::row_facts::on_this_disk;
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use glint_model::covers::{CoverSort, Covers};
 use glint_model::entries::{FileEntry, attr, is_online_only};
+use glint_model::paths::server_alone;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -182,14 +183,14 @@ impl FolderCovers {
     }
 }
 
-/// Whether what is in `folder` is looked up. Only a folder on this PC: for each one of a share it would be a trip over
-/// the network, and reading one that is only online downloads what is in it. A link may lead to either.
+/// Whether what is in `folder` is looked up. Reading one that is only online downloads what is in it, and a link may
+/// lead to such a one. A computer on the network, listed as a folder, has only its shares.
 fn is_looked_into(folder: &FileEntry) -> bool {
     folder.dir
         && on_this_disk(folder)
         && !is_online_only(folder)
         && folder.attrs & attr::REPARSE_POINT == 0
-        && folder.path.to_str().is_some_and(|path| !on_network(path))
+        && folder.path.to_str().is_some_and(|path| server_alone(path).is_none())
 }
 
 /// The part of a picture that is seen when it stands in a folder, as [`Print::down`] says it: a page's head, where its

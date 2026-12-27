@@ -1331,7 +1331,7 @@ fn a_tight_map_keeps_what_is_in_its_bar_whole_and_leaves_the_name_out(cx: &mut T
     }
 }
 
-/// A portable copy can't change the service it uses, so its map has no button for that.
+/// A portable copy can't change an installed Glint's service, so its map has no button for that.
 #[gpui_kit::test]
 fn a_portable_copys_map_has_no_button_for_instant_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();

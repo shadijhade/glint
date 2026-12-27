@@ -6,6 +6,9 @@ use super::source::{CheckError, DownloadError, Source};
 use super::{CHECK_EVERY, LOOK_AGAIN_AFTER_AWAY, PUBLIC_KEY, RELEASES, RETRY_AFTER, TICK, scoop};
 use crate::kit::prelude::*;
 use crate::persistence;
+use glint_core::fsx::on_other_computer;
+use glint_core::portable;
+use glint_model::paths::into_text;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
@@ -31,12 +34,13 @@ const SIBLING_AGAIN: Duration = Duration::from_hours(6);
 /// Whether and how this copy updates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Policy {
-    /// The setup program installed it: it downloads, checks and installs updates itself.
+    /// The setup program installed it, or it is portable: it downloads, checks and installs updates itself, with the
+    /// setup program.
     SelfUpdating,
     /// Scoop installed it for this user: Scoop updates it, started by Glint once it has quit ([`scoop`]), so
     /// Scoop's record of the version stays right.
     Scoop,
-    /// A portable copy, or one Scoop installed for all users: it says a newer version exists and links to it.
+    /// One Scoop installed for all users, or that was only unpacked: it says a newer version exists and links to it.
     LinkOnly,
     /// The Microsoft Store's copy: the Store keeps it up to date, so it never looks.
     Store,
@@ -45,14 +49,15 @@ pub(crate) enum Policy {
 }
 
 impl Policy {
-    /// This copy's policy: the Store's first, then debug builds, then by how it was installed.
+    /// This copy's policy: the Store's first, then debug builds, then by how it was installed. `is_portable` says that
+    /// the setup program can update it as a portable copy.
     #[must_use]
-    fn detect() -> Policy {
+    fn detect(is_portable: bool) -> Policy {
         if glint_core::store_copy() {
             Policy::Store
         } else if cfg!(debug_assertions) {
             Policy::Off
-        } else if glint_core::installed_by_setup() {
+        } else if is_portable || glint_core::installed_by_setup() {
             Policy::SelfUpdating
         } else if std::env::current_exe()
             .ok()
@@ -267,6 +272,10 @@ pub(super) struct Config {
     pub(super) started_in_tray: bool,
     /// The minisign public key downloads are checked with: [`PUBLIC_KEY`] in the app, a throwaway key in tests.
     pub(super) public_key: String,
+    /// The folder of this copy when it is portable, which is all that the setup program changes then.
+    pub(super) portable: Option<PathBuf>,
+    /// Whether an update waits for Restart now however updates are to install ([`waits_for_restart`]).
+    pub(super) waits_for_restart: bool,
     /// This copy, when Scoop installed it ([`Policy::Scoop`]).
     pub(super) scoop: Option<scoop::Copy>,
     /// A Scoop copy beside this one (the setup program's), brought along after this one updates itself.
@@ -280,19 +289,24 @@ pub(super) struct Config {
 impl Config {
     /// This copy, for the app. Read it before the first state write: `returning` looks for the saved state.
     pub(super) fn for_app(started_in_tray: bool) -> Config {
-        let policy = Policy::detect();
         let exe = std::env::current_exe().ok();
         let exe_name = exe
             .as_deref()
             .and_then(Path::file_name)
             .unwrap_or_else(|| OsStr::new("Glint.exe"));
+        // The setup program doesn't know the program under another name, and would leave it as it is.
+        let portable = portable::folder()
+            .filter(|_| exe_name.eq_ignore_ascii_case("Glint.exe"))
+            .map(Path::to_path_buf);
+        let policy = Policy::detect(portable.is_some());
+        let work_dir = glint_core::host::PathResolver.app_local_data_dir().map_or_else(
+            |_| std::env::temp_dir().join("glint-updates"),
+            |dir| dir.join("updates"),
+        );
         Config {
             current: env!("CARGO_PKG_VERSION").to_string(),
             policy,
-            work_dir: glint_core::host::PathResolver.app_local_data_dir().map_or_else(
-                |_| std::env::temp_dir().join("glint-updates"),
-                |dir| dir.join("updates"),
-            ),
+            waits_for_restart: policy == Policy::SelfUpdating && waits_for_restart(portable.as_deref(), &work_dir),
             legacy_dir: Some(std::env::temp_dir()),
             marks: glint_core::host::PathResolver
                 .app_data_dir()
@@ -304,13 +318,22 @@ impl Config {
             scoop: (policy == Policy::Scoop)
                 .then(|| exe.as_deref().and_then(scoop::this_copy))
                 .flatten(),
-            sibling: (policy == Policy::SelfUpdating)
+            sibling: (policy == Policy::SelfUpdating && portable.is_none())
                 .then(|| scoop::installed("glint", exe_name))
                 .flatten(),
+            work_dir,
+            portable,
             pid: std::process::id(),
             clock: SystemTime::now,
         }
     }
+}
+
+/// Whether an update waits for Restart now even where updates install by themselves. Once Glint has quit, somebody can
+/// take the stick out that it is on, and Windows can ask before it starts the setup program of `work_dir` when that is
+/// on another computer.
+fn waits_for_restart(portable: Option<&Path>, work_dir: &Path) -> bool {
+    portable.is_some_and(portable::is_on_a_stick) || on_other_computer(&into_text(work_dir))
 }
 
 /// What is remembered between runs.
@@ -559,6 +582,12 @@ impl Updater {
     #[must_use]
     pub(crate) fn policy(&self) -> Policy {
         self.config.policy
+    }
+
+    /// Whether this copy's updates wait for Restart now, however they are to install.
+    #[must_use]
+    pub(crate) fn waits_for_restart(&self) -> bool {
+        self.config.waits_for_restart
     }
 
     /// The setup program waiting to be run, once downloaded and checked.

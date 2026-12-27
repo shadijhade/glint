@@ -407,9 +407,10 @@ pub enum Startup {
 /// How long a later launch waits for the running copy's window before it gives up and runs anyway.
 const FORWARD_PATIENCE: Duration = Duration::from_secs(3);
 
-/// Call first in `main`, before GPUI. Reads the command line, gives File Explorer what the app can't open,
-/// and decides who is first: the first copy returns [`Startup::Run`] (and starts listening for later
-/// launches), a later one hands its folders over and returns [`Startup::Exit`].
+/// Call first in `main`, before GPUI. Reads the command line, gives File Explorer what the app can't open, and decides
+/// who is first: the first copy returns [`Startup::Run`] (and starts listening for later launches), a later one hands
+/// its folders over and returns [`Startup::Exit`]. A start that another run asked for waits for that one first
+/// ([`crate::platform::restart`]).
 ///
 /// A secondary window's command line (`--window`, [`crate::platform::secondary`]) takes no name and hands nothing to
 /// File Explorer, so File Explorer's opens still go to the main instance. Debug builds use a name of their own, so a
@@ -435,6 +436,9 @@ pub fn begin() -> Startup {
             return Startup::Exit;
         }
     }
+    // Before anything reads the data: what the last run left to be done with it is done once that run is over.
+    super::restart::wait_for_the_last(glint_core::proc::args());
+    glint_core::data_folder::finish_move();
     let request = Request::from_env();
     if !request.explorer.is_empty() {
         hand_to_explorer(&request.explorer);
@@ -905,6 +909,14 @@ pub fn init(cx: &mut App) -> Entity<LaunchEvents> {
         .detach();
     }
     events
+}
+
+/// Whether a later launch has asked something of this copy that [`init`] hasn't given anybody yet.
+#[must_use]
+pub fn is_called() -> bool {
+    lock(&INSTANCE)
+        .as_ref()
+        .is_some_and(|endpoint| !endpoint.incoming.is_empty())
 }
 
 /// Win+E opens This PC here where Windows itself no longer lets it ([`glint_core::win_e`]), as a later launch asking

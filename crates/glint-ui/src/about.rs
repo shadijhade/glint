@@ -1,5 +1,5 @@
-//! Settings → About: Glint's name and version, updates, the shortcuts sheet, diagnostics, the settings' folder and file, and
-//! Reset.
+//! Settings → About: Glint's name and version, updates, the shortcuts sheet, diagnostics, the data folder, the
+//! settings' file and Reset.
 //!
 //! **Updates** are `crate::updater`'s model: the row shows "Check for updates" with how the last check went (and
 //! when it was), or the newer version with What's new and its button: Install (a percent while it downloads),
@@ -12,11 +12,8 @@ use crate::components::settings::widgets::{self, bad, good};
 use crate::components::settings::{AboutSlot, Backend};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{actions, clipboard, explorer, persistence, state, t, theme};
-use glint_model::location::Location;
-use glint_model::paths::into_text;
+use crate::{actions, clipboard, data_folder, persistence, state, t, theme};
 use gpui_kit::{Image, ImageFormat};
-use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use crate::i18n::{self, Separator};
@@ -36,6 +33,8 @@ pub(crate) fn init(cx: &mut App) {
 /// The About card.
 pub(crate) struct About {
     backend: Arc<dyn Backend>,
+    /// Where the data is. None in the Microsoft Store's copy.
+    folder: Option<Entity<data_folder::Row>>,
     transfer: Entity<Transfer>,
     version: SharedString,
     /// The Microsoft Store's copy: the Store keeps it up to date, so there is nothing to check.
@@ -53,6 +52,7 @@ impl About {
         // Only the updater feature changes it.
         let mut about = Self {
             backend,
+            folder: data_folder::Row::of_this_copy(cx),
             transfer,
             version: env!("CARGO_PKG_VERSION").into(),
             store,
@@ -278,8 +278,14 @@ impl About {
         if self.store || policy.is_some_and(|policy| !policy.installs()) {
             return None;
         }
+        let waits = self
+            .updater
+            .as_ref()
+            .is_some_and(|model| model.read(cx).waits_for_restart());
         let hint = if policy == Some(Policy::Scoop) {
             t!("Scoop updates Glint when you quit it, or when it starts with Windows")
+        } else if waits {
+            t!("New versions download in the background and wait for you to restart Glint")
         } else {
             t!(
                 "New versions download in the background and install when you quit Glint, or when it starts with Windows"
@@ -426,57 +432,6 @@ impl About {
         .into_any_element()
     }
 
-    /// The row that says where Glint keeps its settings, and opens the folder. A portable copy keeps everything there.
-    /// None when Windows doesn't say where, and in the Microsoft Store's copy, whose folder is one that only it can see.
-    fn folder_row(t: &theme::Tokens, cx: &App) -> Option<AnyElement> {
-        if glint_core::packaged() {
-            return None;
-        }
-        let folder = glint_core::host::PathResolver.app_data_dir().ok()?;
-        let read_only = persistence::unsaved(cx).contains(&persistence::Unsaved::ReadOnly);
-        let note = if read_only {
-            Some(t!("Changes won't be saved"))
-        } else if glint_core::portable::is_portable() {
-            Some(t!(
-                "A portable Glint keeps everything here. To back it up or take it along, copy the folder Glint is in"
-            ))
-        } else if glint_core::portable::mark_ignored() {
-            Some(t!(
-                "The .portable file beside Glint doesn't count, as an installer looks after this copy. The portable one is Glint-portable.zip, on GitHub"
-            ))
-        } else {
-            None
-        };
-        // The path has a line of its own: it reads left to right in every language.
-        let path = into_text(folder.clone());
-        let hint = match note {
-            Some(note) => format!("{path}\n{note}").into(),
-            None => path.into(),
-        };
-        // Where nothing can be written the folder may never have been made, so the one it would be in is opened.
-        let shown = glint_core::portable::folder()
-            .filter(|_| read_only)
-            .map_or(folder, Path::to_path_buf);
-        let open = widgets::button("about-folder", t!("Open"), Some(IconName::FolderOpen))
-            .accessibility_label(t!("Open the settings folder"))
-            .on_click(move |_, window, cx| Self::open_folder(&shown, window, cx));
-        Some(widgets::setting_row(
-            t!("Settings folder"),
-            Some(hint),
-            vec![open.into_any_element()],
-            t,
-        ))
-    }
-
-    /// Closes Settings, and shows `folder` in a tab of its own.
-    fn open_folder(folder: &Path, window: &mut Window, cx: &mut App) {
-        window.close_dialog(cx);
-        if let Some(tabs) = explorer::try_explorer(cx) {
-            let folder = Location::from_path(folder);
-            tabs.update(cx, |tabs, cx| tabs.new_tab(Some(folder), cx));
-        }
-    }
-
     /// Puts every setting back to its default, and says so with an Undo.
     fn reset(window: &mut Window, cx: &mut App) {
         let mut first = persistence::first_settings();
@@ -537,7 +492,7 @@ impl Render for About {
         rows.extend(self.auto_row(&t, cx));
         rows.push(Self::shortcuts_row(&t));
         rows.push(Self::diagnostics_row(&t, cx));
-        rows.extend(Self::folder_row(&t, cx));
+        rows.extend(self.folder.clone().map(IntoElement::into_any_element));
         rows.push(self.transfer.clone().into_any_element());
         rows.push(Self::reset_row(&t));
         widgets::section("about", t!("About"), None, rows, &t)

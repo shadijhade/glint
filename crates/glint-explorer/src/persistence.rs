@@ -1,10 +1,10 @@
 //! Loading and saving Glint's settings and session, and the settings file of Settings → About.
 //!
-//! The state is JSON in `<app data dir>/state.json`. Loading happens once at start. A file that is not a saved
-//! state is renamed aside (`state.corrupt-<time>.json`), never deleted. Saving is debounced, atomic and done by a
-//! worker thread ([`Saver`]). A portable copy's folder can be open in a Glint on another PC, or be one that can't be
-//! written: this run then reads the file and saves nothing ([`Unsaved`]). What it saves names its folders so that the
-//! next PC finds them (`glint_model::store::Travel`).
+//! The state is JSON in `<app data dir>/state.json`. Loading happens once at start. A file that is not a saved state is
+//! renamed aside (`state.corrupt-<time>.json`), never deleted. Saving is debounced, atomic and done by a worker thread
+//! ([`Saver`]). The folder of a portable copy, or one that the person chose for the data, can be open in a Glint on
+//! another PC, or be one that can't be written: this run then reads the file and saves nothing ([`Unsaved`]). What a
+//! portable copy saves names its folders so that the next PC finds them (`glint_model::store::Travel`).
 //!
 //! A secondary window (`platform::secondary`) never writes the file and follows the main window's changes
 //! (`follow_main`, [`apply_reloaded`]). What the main window keeps for every window, such as the pinned folders and
@@ -73,10 +73,13 @@ impl Global for Persistence {}
 pub enum Unsaved {
     /// The file was there but couldn't be read, or wasn't a saved state and couldn't be moved aside.
     Unreadable,
-    /// Another Glint has the folder of this portable copy open, on another PC or in another session of Windows.
+    /// Another Glint has the data folder open, on another PC or in another session of Windows. It is a portable copy's,
+    /// or one that the person chose.
     InUse,
-    /// The folder of this portable copy can't be written.
+    /// Such a folder can't be written.
     ReadOnly,
+    /// The folder that the person chose for the data isn't there: its drive is unplugged, or its server is off.
+    Missing,
 }
 
 /// The settings of a first start, which Reset goes back to: the defaults. A portable copy has no shortcut for Quick
@@ -95,15 +98,23 @@ pub fn first_settings() -> Settings {
 pub fn init(cx: &mut App) {
     let Some(path) = state_path() else {
         glint_core::crash::note(format_args!("no app data folder; settings won't be saved"));
+        if glint_core::data_folder::is_missing() {
+            let first = without_file(cx, AppState::default());
+            let is_told = !crate::platform::secondary::is_secondary();
+            cx.set_global(Persistence {
+                unsaved: is_told.then_some(Unsaved::Missing).into_iter().collect(),
+                ..first
+            });
+        }
         return;
     };
     load(cx, &path, folder_held());
 }
 
-/// Takes the data folder of a portable copy for this run. None when it may be written, and in a secondary window, whose
-/// main window has it.
+/// Takes the data folder for this run. None when it may be written, and in a secondary window, whose main window has
+/// it.
 fn folder_held() -> Option<Unsaved> {
-    use glint_core::portable::{Hold, hold};
+    use glint_core::data_folder::{Hold, hold};
     if crate::platform::secondary::is_secondary() {
         return None;
     }
@@ -214,6 +225,10 @@ fn load(cx: &mut App, path: &Path, folder: Option<Unsaved>) {
 /// saved or followed.
 fn without_file(cx: &mut App, mut app: AppState) -> Persistence {
     let secondary = crate::platform::secondary::is_secondary();
+    if glint_core::portable::is_portable() {
+        // The file may come from another PC, and Glint starts with the one on which that was turned on.
+        app.settings.startup.start_with_windows = glint_core::portable::choices().start_with_windows;
+    }
     let follows = secondary.then(|| app.clone());
     if secondary {
         // The tabs and the last folder are the main window's: this one opens on its own folder.

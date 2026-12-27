@@ -105,6 +105,7 @@ msgid "the compressor failed"
 msgstr "فشلت عملية الضغط"
 
 #: crates/glint-core/src/archive/compress.rs
+#: crates/glint-core/src/data_folder.rs
 msgid "Couldn't read “{path}”: {error}"
 msgstr "تعذرت قراءة «{path}»: {error}"
 
@@ -781,6 +782,59 @@ msgstr "لا يستطيع Glint التحقق من هذا النوع من ملف�
 msgid "Couldn't read the checksum file: {error}"
 msgstr "تعذرت قراءة ملف المجاميع الاختبارية: {error}"
 
+#: crates/glint-core/src/data_folder.rs
+msgid "This Glint keeps its data where it is."
+msgstr "تُبقي نسخة Glint هذه بياناتها في مكانها."
+
+#: crates/glint-core/src/data_folder.rs
+msgid "Glint's data is in this folder already."
+msgstr "بيانات Glint موجودة في هذا المجلد بالفعل."
+
+#: crates/glint-core/src/data_folder.rs
+msgid ""
+"This folder is in the one with Glint's data, or the other way round. Choose "
+"another folder."
+msgstr ""
+"هذا المجلد داخل المجلد الذي فيه بيانات Glint، أو العكس. اختر مجلدًا آخر."
+
+#: crates/glint-core/src/data_folder.rs
+msgid "Scoop deletes this folder when it updates Glint. Choose another folder."
+msgstr "يحذف Scoop هذا المجلد عندما يحدّث Glint. اختر مجلدًا آخر."
+
+#: crates/glint-core/src/data_folder.rs
+msgid "Glint can't save the name of this folder. Choose another folder."
+msgstr "لا يستطيع Glint حفظ اسم هذا المجلد. اختر مجلدًا آخر."
+
+#: crates/glint-core/src/data_folder.rs
+msgid ""
+"The folder “{folder}” in there has other files in it. Choose another folder."
+msgstr "يحتوي المجلد «{folder}» الموجود فيه على ملفات أخرى. اختر مجلدًا آخر."
+
+#: crates/glint-core/src/data_folder.rs
+msgid "Another Glint is using the data in this folder."
+msgstr "تستخدم نسخة أخرى من Glint البيانات الموجودة في هذا المجلد."
+
+#: crates/glint-core/src/data_folder.rs
+msgid "The folder isn't there any more, or has no data of Glint's in it."
+msgstr "لم يعد المجلد موجودًا، أو ليس فيه بيانات Glint."
+
+#: crates/glint-core/src/data_folder.rs crates/glint-core/src/shell/error.rs
+msgid "Couldn't copy {name}: {error}"
+msgstr "تعذر نسخ {name}: {error}"
+
+#: crates/glint-core/src/data_folder.rs
+msgid "Couldn't delete “{path}”: {error}"
+msgstr "تعذر حذف «{path}»: {error}"
+
+#: crates/glint-core/src/data_folder.rs
+msgid "Glint couldn't write down where its data is: {error}"
+msgstr "تعذر على Glint تسجيل مكان بياناته: {error}"
+
+#: crates/glint-core/src/data_folder.rs
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Cancelled"
+msgstr "أُلغي"
+
 #: crates/glint-core/src/data_lens.rs
 msgid "File is empty"
 msgstr "الملف فارغ"
@@ -938,6 +992,10 @@ msgid "Windows didn't set the {name} environment variable"
 msgstr "لم يعيّن Windows متغير البيئة {name}"
 
 #: crates/glint-core/src/host.rs
+msgid "Glint's data folder isn't there: {folder}"
+msgstr "مجلد بيانات Glint غير موجود: {folder}"
+
+#: crates/glint-core/src/host.rs
 msgid "The window that asked for this has closed"
 msgstr "أُغلقت النافذة التي طلبت ذلك"
 
@@ -952,11 +1010,11 @@ msgstr "توقف قبل أن ينتهي"
 
 #: crates/glint-core/src/index.rs
 msgid ""
-"A portable Glint uses instant search when an installed Glint has turned it "
-"on. It can't turn it on, update it or turn it off itself."
+"The Glint installed on this PC turned instant search on. A portable Glint "
+"uses it, but can't start it, update it or turn it off."
 msgstr ""
-"تستخدم نسخة Glint المحمولة البحث الفوري إذا شغّلته نسخة مثبّتة من Glint. ولا "
-"يمكنها تشغيله أو تحديثه أو إيقافه بنفسها."
+"شغّلت نسخة Glint المثبّتة على هذا الكمبيوتر البحث الفوري. تستخدمه نسخة Glint "
+"المحمولة، لكن لا يمكنها بدؤه أو تحديثه أو إيقافه."
 
 #. a count of one: {n} is 1
 #: crates/glint-core/src/jq.rs
@@ -1657,6 +1715,7 @@ msgid "It isn't there any more"
 msgstr "لم يعد موجودًا"
 
 #: crates/glint-core/src/queue/plan.rs
+#: crates/glint-ui/src/data_folder/dialog.rs
 msgid "Not enough space there: it needs {need}, and has {free}"
 msgstr "لا توجد مساحة كافية هناك: يحتاج إلى {need}، والمتاح {free}"
 
@@ -1974,10 +2033,6 @@ msgstr "أُغلقت النافذة قبل أن تتمكن من تنفيذ ذل�
 #: crates/glint-core/src/shell/error.rs
 msgid "{path} has no name"
 msgstr "ليس لـ {path} اسم"
-
-#: crates/glint-core/src/shell/error.rs
-msgid "Couldn't copy {name}: {error}"
-msgstr "تعذر نسخ {name}: {error}"
 
 #: crates/glint-core/src/shell/error.rs crates/glint-views/src/notices.rs
 msgid "Too big for the Recycle Bin"
@@ -2722,7 +2777,7 @@ msgstr "لأعلى"
 msgid "Folders"
 msgstr "المجلدات"
 
-#: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
+#: crates/glint-kit/src/actions.rs crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -4926,6 +4981,11 @@ msgstr "يحدّث Scoop برنامج Glint عند الخروج منه، أو ع
 
 #: crates/glint-ui/src/about.rs
 msgid ""
+"New versions download in the background and wait for you to restart Glint"
+msgstr "تُنزَّل الإصدارات الجديدة في الخلفية وتنتظر حتى تعيد تشغيل Glint"
+
+#: crates/glint-ui/src/about.rs
+msgid ""
 "New versions download in the background and install when you quit Glint, or "
 "when it starts with Windows"
 msgstr ""
@@ -5005,35 +5065,6 @@ msgstr "الإصدارات والأدوات وحالة البحث الفوري،
 msgid "Copy diagnostics"
 msgstr "نسخ معلومات التشخيص"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/startup.rs
-msgid "Changes won't be saved"
-msgstr "لن تُحفظ التغييرات"
-
-#: crates/glint-ui/src/about.rs
-msgid ""
-"A portable Glint keeps everything here. To back it up or take it along, copy "
-"the folder Glint is in"
-msgstr ""
-"تحفظ نسخة Glint المحمولة كل شيء هنا. لنسخها احتياطيًا أو أخذها معك، انسخ "
-"المجلد الذي فيه Glint"
-
-#: crates/glint-ui/src/about.rs
-msgid ""
-"The .portable file beside Glint doesn't count, as an installer looks after "
-"this copy. The portable one is Glint-portable.zip, on GitHub"
-msgstr ""
-"لا يؤثر ملف .portable الموجود بجانب Glint، لأن برنامج تثبيت يتولى هذه "
-"النسخة. النسخة المحمولة هي Glint-portable.zip على GitHub"
-
-#: crates/glint-ui/src/about.rs
-msgid "Open the settings folder"
-msgstr "فتح مجلد الإعدادات"
-
-#: crates/glint-ui/src/about.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Settings folder"
-msgstr "مجلد الإعدادات"
-
 #: crates/glint-ui/src/about.rs
 msgid "Settings reset"
 msgstr "أُعيد تعيين الإعدادات"
@@ -5071,6 +5102,332 @@ msgstr ""
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "About"
 msgstr "حول"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid ""
+"There is no data of Glint's in this folder, and none to copy to it while the "
+"old folder can't be found."
+msgstr ""
+"لا توجد بيانات Glint في هذا المجلد، ولا يوجد ما يُنسخ إليه ما دام المجلد "
+"القديم غير موجود."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "New data folder"
+msgstr "مجلد البيانات الجديد"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "Current data folder"
+msgstr "مجلد البيانات الحالي"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+msgid "Choose…"
+msgstr "اختيار…"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid ""
+"This is the old data folder. What is in it is older than what Glint has now."
+msgstr "هذا مجلد البيانات القديم. وما فيه أقدم مما لدى Glint الآن."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid ""
+"Glint starts again to finish this. The data also stays in the old folder "
+"until you delete it."
+msgstr ""
+"يُعاد تشغيل Glint لإنهاء ذلك. وتبقى البيانات في المجلد القديم أيضًا حتى "
+"تحذفها."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid ""
+"Glint starts again with the data in this folder. The data that it uses now "
+"stays where it is."
+msgstr ""
+"يُعاد تشغيل Glint بالبيانات الموجودة في هذا المجلد. وتبقى البيانات التي "
+"يستخدمها الآن في مكانها."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "Glint starts again with its default settings."
+msgstr "يُعاد تشغيل Glint بإعداداته الافتراضية."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid ""
+"Glint needs this folder at every start. Without it, Glint has its default "
+"settings and saves nothing."
+msgstr ""
+"يحتاج Glint إلى هذا المجلد في كل مرة يبدأ فيها. من دونه يستخدم Glint "
+"إعداداته الافتراضية ولا يحفظ شيئًا."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid ""
+"This folder is on another computer. Windows may ask you before it starts an "
+"update of Glint from there."
+msgstr ""
+"هذا المجلد موجود على كمبيوتر آخر. قد يسألك Windows قبل أن يبدأ تحديث Glint "
+"من هناك."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "The data in it goes to the Recycle Bin"
+msgstr "تُنقل البيانات الموجودة فيه إلى سلة المحذوفات"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "The data in it is deleted for good"
+msgstr "تُحذف البيانات الموجودة فيه نهائيًا"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "There is data of Glint's in this folder"
+msgstr "توجد بيانات Glint في هذا المجلد"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "Use the data in this folder"
+msgstr "استخدام البيانات الموجودة في هذا المجلد"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "With the settings and everything else it has"
+msgstr "مع الإعدادات وكل ما فيه"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "Copy the data of this Glint"
+msgstr "نسخ بيانات نسخة Glint هذه"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/file_list/cells.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/plugin_beside/aside.rs
+#: crates/glint-views/src/components/preview/data/draw.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+#: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Stop"
+msgstr "إيقاف"
+
+#. a button. The usual folder is the one in the person's AppData folder, where Glint keeps its data unless the person chose another one.
+#: crates/glint-ui/src/data_folder/dialog.rs crates/glint-ui/src/data_folder.rs
+msgid "Use the usual folder"
+msgstr "استخدام المجلد المعتاد"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "Use it and start again"
+msgstr "الاستخدام وإعادة التشغيل"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "Copy and start again"
+msgstr "النسخ وإعادة التشغيل"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+msgid "Choose a folder…"
+msgstr "اختيار مجلد…"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "{size} to copy, {free} free there"
+msgstr "المطلوب نسخه {size}، والمتاح هناك {free}"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid "{size} to copy"
+msgstr "المطلوب نسخه {size}"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copying"
+msgstr "جارٍ النسخ"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Data folder"
+msgstr "مجلد البيانات"
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid ""
+"Glint didn't find the folder with its data. Choose another one that has it, "
+"or use the usual folder."
+msgstr ""
+"لم يعثر Glint على المجلد الذي فيه بياناته. اختر مجلدًا آخر يحتويها، أو "
+"استخدم المجلد المعتاد."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+msgid ""
+"Your settings, the history and everything else that Glint keeps are in this "
+"folder. You can have them anywhere, such as on another drive."
+msgstr ""
+"إعداداتك والسجل وكل ما يحفظه Glint موجودة في هذا المجلد. يمكنك وضعها في أي "
+"مكان، مثل محرك أقراص آخر."
+
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Change the data folder"
+msgstr "تغيير مجلد البيانات"
+
+#: crates/glint-ui/src/data_folder/row.rs crates/glint-ui/src/data_folder.rs
+msgid "Couldn't change the data folder"
+msgstr "تعذر تغيير مجلد البيانات"
+
+#. a button beside the folder that Glint keeps its data in: chooses another folder for it.
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Change…"
+msgstr "تغيير…"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Open the data folder"
+msgstr "فتح مجلد البيانات"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Glint didn't find it when it started, so nothing is saved now"
+msgstr "لم يعثر Glint عليه عند بدء التشغيل، لذا لا يُحفظ شيء الآن"
+
+#: crates/glint-ui/src/data_folder/row.rs crates/glint-ui/src/startup.rs
+msgid "Changes won't be saved"
+msgstr "لن تُحفظ التغييرات"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid ""
+"A portable Glint keeps everything here. To back it up or take it along, copy "
+"the folder Glint is in"
+msgstr ""
+"تحفظ نسخة Glint المحمولة كل شيء هنا. لنسخها احتياطيًا أو أخذها معك، انسخ "
+"المجلد الذي فيه Glint"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid ""
+"The .portable file beside Glint doesn't count, as an installer looks after "
+"this copy. The portable one is Glint-portable.zip, on GitHub"
+msgstr ""
+"لا يؤثر ملف .portable الموجود بجانب Glint، لأن برنامج تثبيت يتولى هذه "
+"النسخة. النسخة المحمولة هي Glint-portable.zip على GitHub"
+
+#: crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keep passwords on this PC"
+msgstr "الاحتفاظ بكلمات المرور على هذا الكمبيوتر"
+
+#. a switch of a portable Glint, whose folder can be on a USB stick. The passwords are those of servers and plugins.
+#: crates/glint-ui/src/data_folder/row.rs
+msgid ""
+"They are in Windows Credential Manager, never in Glint's folder. With this "
+"off, Windows forgets them when you sign out"
+msgstr ""
+"توجد في إدارة بيانات الاعتماد في Windows، ولا تكون أبدًا في مجلد Glint. عند "
+"إيقاف هذا، ينساها Windows عندما تسجّل الخروج"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Couldn't change how long passwords are kept"
+msgstr "تعذر تغيير مدة الاحتفاظ بكلمات المرور"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Keep the old one"
+msgstr "الإبقاء على القديم"
+
+#: crates/glint-ui/src/data_folder/row.rs crates/glint-ui/src/data_folder.rs
+msgid "Start again"
+msgstr "إعادة التشغيل"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Glint has another data folder once it starts again"
+msgstr "سيكون لبرنامج Glint مجلد بيانات آخر بعد إعادة تشغيله"
+
+#: crates/glint-ui/src/data_folder/row.rs crates/glint-ui/src/data_folder.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/workspaces.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
+msgid "Delete"
+msgstr "حذف"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Delete the old data"
+msgstr "حذف البيانات القديمة"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Open the old data folder"
+msgstr "فتح مجلد البيانات القديم"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Old data folder"
+msgstr "مجلد البيانات القديم"
+
+#: crates/glint-ui/src/data_folder/row.rs
+msgid "Glint doesn't use it any more"
+msgstr "لم يعد Glint يستخدمه"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "A folder for Glint's data"
+msgstr "مجلد لبيانات Glint"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "Glint's data folder is the same as before"
+msgstr "مجلد بيانات Glint هو نفسه كما كان"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "It is {folder} now."
+msgstr "هو الآن {folder}."
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "Glint has another data folder"
+msgstr "أصبح لبرنامج Glint مجلد بيانات آخر"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "It is {folder} now. Glint doesn't use the old one any more."
+msgstr "هو الآن {folder}. ولم يعد Glint يستخدم القديم."
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "Delete the old one"
+msgstr "حذف القديم"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "The old data is in the Recycle Bin"
+msgstr "البيانات القديمة في سلة المحذوفات"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "The old data is deleted"
+msgstr "حُذفت البيانات القديمة"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "Couldn't delete the old data"
+msgstr "تعذر حذف البيانات القديمة"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "Delete the old data?"
+msgstr "هل تريد حذف البيانات القديمة؟"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid ""
+"Glint's old data in {folder} is deleted for good. The data that it uses now "
+"stays."
+msgstr ""
+"تُحذف بيانات Glint القديمة في {folder} نهائيًا. وتبقى البيانات التي يستخدمها "
+"الآن."
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "Glint can't find its data"
+msgstr "لا يعثر Glint على بياناته"
+
+#: crates/glint-ui/src/data_folder.rs
+msgid ""
+"Your settings and everything else that Glint keeps are in {folder}. Connect "
+"its drive or server, then start Glint again. Without that folder, Glint has "
+"its default settings and saves nothing."
+msgstr ""
+"إعداداتك وكل ما يحفظه Glint موجودة في {folder}. وصّل محرك الأقراص أو الخادم "
+"الذي يوجد عليه، ثم أعد تشغيل Glint. من دون هذا المجلد يستخدم Glint إعداداته "
+"الافتراضية ولا يحفظ شيئًا."
+
+#: crates/glint-ui/src/data_folder.rs
+msgid "Go on without it"
+msgstr "المتابعة بدونها"
 
 #: crates/glint-ui/src/marks_follow.rs
 msgid "{n} came from XYplorer"
@@ -5268,27 +5625,6 @@ msgstr "لا يحتفظ بقائمة بمحتوياته، لذا يُقرأ من
 msgid "Reading {name}… {percent}%"
 msgstr "جارٍ قراءة {name}… {percent}%"
 
-#: crates/glint-ui/src/startup/toasts.rs
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/file_list/cells.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/plugin_beside/aside.rs
-#: crates/glint-views/src/components/preview/data/draw.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/settings/tools.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/media_tools.rs
-#: crates/glint-views/src/dialogs/plugin/market/about.rs
-#: crates/glint-views/src/dialogs/plugin/market/rows.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-#: crates/glint-views/src/notices.rs
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Stop"
-msgstr "إيقاف"
-
 #: crates/glint-ui/src/startup/tray_settings.rs
 msgid "Couldn't show Glint in the tray"
 msgstr "تعذر عرض Glint في منطقة الإعلامات"
@@ -5346,13 +5682,12 @@ msgstr ""
 
 #: crates/glint-ui/src/startup.rs
 msgid ""
-"This portable Glint is also open elsewhere, on this PC or on another one, "
+"Another Glint has the same data folder open, on this PC or on another one, "
 "and that one does the saving. To save here, close it there and start Glint "
 "again."
 msgstr ""
-"نسخة Glint المحمولة هذه مفتوحة أيضًا في مكان آخر، على هذا الكمبيوتر أو على "
-"غيره، ولا تُحفظ التغييرات إلا هناك. لتُحفظ هنا، أغلقها هناك وابدأ Glint من "
-"جديد."
+"تفتح نسخة أخرى من Glint مجلد البيانات نفسه، على هذا الكمبيوتر أو على غيره، "
+"ولا تُحفظ التغييرات إلا هناك. لتُحفظ هنا، أغلقها هناك وابدأ Glint من جديد."
 
 #: crates/glint-ui/src/startup.rs
 msgid "Glint can't write in {folder}."
@@ -6960,16 +7295,6 @@ msgid "Rename"
 msgstr "إعادة تسمية"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-#: crates/glint-views/src/components/theme_gallery/menu.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-#: crates/glint-views/src/notices.rs
-msgid "Delete"
-msgstr "حذف"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Stop calculating folder sizes"
 msgstr "إيقاف حساب أحجام المجلدات"
 
@@ -7322,10 +7647,6 @@ msgid "Looking at what's to copy…"
 msgstr "جارٍ فحص ما سيُنسخ…"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Copying"
-msgstr "جارٍ النسخ"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Checking the copy"
 msgstr "جارٍ التحقق من النسخة"
 
@@ -7343,10 +7664,6 @@ msgstr "ينتظر ردك"
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Done"
 msgstr "تم"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Cancelled"
-msgstr "أُلغي"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Failed"
@@ -9993,10 +10310,6 @@ msgstr "تعذّر إظهار الخصائص"
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connecting…"
 msgstr "جارٍ الاتصال…"
-
-#: crates/glint-views/src/components/menus/send_to.rs
-msgid "Choose a folder…"
-msgstr "اختيار مجلد…"
 
 #: crates/glint-views/src/components/menus/send_to.rs
 msgid "Move or copy to"
@@ -13037,16 +13350,9 @@ msgid "Right-click menu"
 msgstr "القائمة المختصرة"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
-msgid ""
-"Other programs' Open, Save As and folder dialogs show Glint in their place "
-"while Glint is running. To keep that when its window is closed, turn on Keep "
-"running in the tray. Programs that run as administrator keep Windows' "
-"dialogs."
-msgstr ""
-"أثناء تشغيل Glint، تعرض مربعات حوار الفتح والحفظ باسم واختيار المجلد في "
-"البرامج الأخرى Glint مكانها. لتبقى كذلك بعد إغلاق نافذته، شغّل «مواصلة "
-"التشغيل في منطقة الإعلامات». وتبقى البرامج التي تعمل كمسؤول على مربعات حوار "
-"Windows."
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint in Open and Save dialogs"
+msgstr "استخدام Glint في مربعات حوار الفتح والحفظ"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid ""
@@ -13059,11 +13365,6 @@ msgstr ""
 "البرامج الأخرى Glint مكانها. ليعمل في أي وقت، شغّل «مواصلة التشغيل في منطقة "
 "الإعلامات» و«البدء مع Windows». وتبقى البرامج التي تعمل كمسؤول على مربعات "
 "حوار Windows."
-
-#: crates/glint-views/src/components/settings/file_dialogs.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Use Glint in Open and Save dialogs"
-msgstr "استخدام Glint في مربعات حوار الفتح والحفظ"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Programs that keep Windows' dialogs"
@@ -13211,10 +13512,9 @@ msgstr "الصور على المجلدات"
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
 "In the grid, the first pictures in a folder stand in its pocket, or its "
-"album's cover does. The folders of a network drive stay plain."
+"album's cover does."
 msgstr ""
-"في الشبكة، تظهر أولى الصور الموجودة في المجلد داخل جيبه، أو غلاف ألبومه. أما "
-"مجلدات محرك الأقراص على الشبكة فتبقى بلا صور."
+"في الشبكة، تظهر أولى الصور الموجودة في المجلد داخل جيبه، أو غلاف ألبومه."
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
@@ -13697,6 +13997,14 @@ msgstr "تعيين"
 msgid "A shortcut of your own"
 msgstr "اختصار خاص بك"
 
+#. under “Start with Windows” of a portable Glint, which goes from one PC to the next.
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"In the tray, when you sign in to this PC. Other PCs keep what you chose there"
+msgstr ""
+"في منطقة الإعلامات، عند تسجيل الدخول إلى هذا الكمبيوتر. وتحتفظ الأجهزة "
+"الأخرى بما اخترته عليها"
+
 #: crates/glint-views/src/components/settings/general.rs
 msgid "In the tray, when you sign in"
 msgstr "في منطقة الإعلامات، عند تسجيل الدخول"
@@ -13997,6 +14305,16 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/instant.rs
 msgid ""
+"The service is installed in Windows, not in Glint's folder. It removes "
+"itself a few hours after that folder is deleted, or after a week without "
+"Glint when the folder is on a USB stick or a network drive."
+msgstr ""
+"تُثبَّت الخدمة في Windows، لا في مجلد Glint. وتزيل نفسها بعد بضع ساعات من "
+"حذف ذلك المجلد، أو بعد أسبوع دون Glint إذا كان المجلد على محرك أقراص USB أو "
+"محرك أقراص على الشبكة."
+
+#: crates/glint-views/src/components/settings/instant.rs
+msgid ""
 "The service updates itself when it can; otherwise Windows asks for "
 "administrator approval"
 msgstr "تحدّث الخدمة نفسها عندما تستطيع؛ وإلا يطلب Windows موافقة المسؤول"
@@ -14037,6 +14355,14 @@ msgid ""
 msgstr ""
 "إيقافه يُبقي Glint في منطقة الإعلام ويُبقي بدءه مع Windows: خيارات ذلك في "
 "«البحث السريع»."
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"A portable Glint changes this PC only while it runs: File Explorer has "
+"everything back when it quits. Other PCs keep what you chose there."
+msgstr ""
+"لا تغيّر نسخة Glint المحمولة هذا الكمبيوتر إلا أثناء تشغيلها: عند إنهائها "
+"يستعيد مستكشف الملفات كل شيء. وتحتفظ الأجهزة الأخرى بما اخترته عليها."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -20051,10 +20377,6 @@ msgid "A file XYplorer's tagload brings in"
 msgstr "ملف يستورده الأمر tagload في XYplorer"
 
 #: crates/glint-views/src/dialogs/marks_export.rs
-msgid "Choose…"
-msgstr "اختيار…"
-
-#: crates/glint-views/src/dialogs/marks_export.rs
 msgid "Exporting…"
 msgstr "جارٍ التصدير…"
 
@@ -25059,6 +25381,61 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid ""
+#~ "Keep this drive connected. Without it, Glint has its default settings and "
+#~ "saves nothing."
+#~ msgstr ""
+#~ "أبقِ محرك الأقراص هذا متصلًا. من دونه يستخدم Glint إعداداته الافتراضية "
+#~ "ولا يحفظ شيئًا."
+
+#~ msgid ""
+#~ "Your settings and everything else that Glint keeps are in {folder}. "
+#~ "Connect that drive, then start Glint again. Without it, Glint has its "
+#~ "default settings and saves nothing."
+#~ msgstr ""
+#~ "إعداداتك وكل ما يحفظه Glint موجودة في {folder}. وصّل محرك الأقراص هذا، ثم "
+#~ "أعد تشغيل Glint. من دونه يستخدم Glint إعداداته الافتراضية ولا يحفظ شيئًا."
+
+#~ msgid ""
+#~ "A portable Glint uses instant search when an installed Glint has turned "
+#~ "it on. It can't turn it on, update it or turn it off itself."
+#~ msgstr ""
+#~ "تستخدم نسخة Glint المحمولة البحث الفوري إذا شغّلته نسخة مثبّتة من Glint. "
+#~ "ولا يمكنها تشغيله أو تحديثه أو إيقافه بنفسها."
+
+#~ msgid "Open the settings folder"
+#~ msgstr "فتح مجلد الإعدادات"
+
+#~ msgid "Settings folder"
+#~ msgstr "مجلد الإعدادات"
+
+#~ msgid ""
+#~ "This portable Glint is also open elsewhere, on this PC or on another one, "
+#~ "and that one does the saving. To save here, close it there and start "
+#~ "Glint again."
+#~ msgstr ""
+#~ "نسخة Glint المحمولة هذه مفتوحة أيضًا في مكان آخر، على هذا الكمبيوتر أو "
+#~ "على غيره، ولا تُحفظ التغييرات إلا هناك. لتُحفظ هنا، أغلقها هناك وابدأ "
+#~ "Glint من جديد."
+
+#~ msgid ""
+#~ "Other programs' Open, Save As and folder dialogs show Glint in their "
+#~ "place while Glint is running. To keep that when its window is closed, "
+#~ "turn on Keep running in the tray. Programs that run as administrator keep "
+#~ "Windows' dialogs."
+#~ msgstr ""
+#~ "أثناء تشغيل Glint، تعرض مربعات حوار الفتح والحفظ باسم واختيار المجلد في "
+#~ "البرامج الأخرى Glint مكانها. لتبقى كذلك بعد إغلاق نافذته، شغّل «مواصلة "
+#~ "التشغيل في منطقة الإعلامات». وتبقى البرامج التي تعمل كمسؤول على مربعات "
+#~ "حوار Windows."
+
+#~ msgid ""
+#~ "In the grid, the first pictures in a folder stand in its pocket, or its "
+#~ "album's cover does. The folders of a network drive stay plain."
+#~ msgstr ""
+#~ "في الشبكة، تظهر أولى الصور الموجودة في المجلد داخل جيبه، أو غلاف ألبومه. "
+#~ "أما مجلدات محرك الأقراص على الشبكة فتبقى بلا صور."
 
 #~ msgid "Its password stays in memory until Glint closes."
 #~ msgstr "تبقى كلمة مروره في الذاكرة حتى يُغلق Glint."

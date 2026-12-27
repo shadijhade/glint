@@ -460,10 +460,13 @@ mod tests {
         assert!(offered(IndexState::Stopped).can_turn_on());
         assert!(!offered(IndexState::On).can_turn_on());
         assert!(!offered(IndexState::Untrusted).can_turn_on());
-        // A portable copy only uses the service.
+        // A portable copy only uses the service of an installed Glint. With none on this PC, it can have its own.
         let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
         assert!(!offered(IndexState::Off).can_turn_on());
         assert!(!offered(IndexState::Stopped).can_turn_on());
+        let _alone = glint_core::index::testing::without_an_installed_glint();
+        assert!(offered(IndexState::Off).can_turn_on());
+        assert!(offered(IndexState::Stopped).can_turn_on());
     }
 
     #[test]

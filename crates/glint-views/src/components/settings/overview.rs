@@ -54,7 +54,7 @@ impl SettingsView {
     fn instant_line(&self, cx: &mut Context<Self>) -> Line {
         let instant = self.instant.read(cx);
         let working = instant.working(cx);
-        // A portable copy can't turn it on, so it asks for nothing.
+        // A portable copy can't turn on an installed Glint's, so it asks for nothing.
         let can_change = glint_core::index::can_change();
         let wants = if can_change { Tone::Wants } else { Tone::Plain };
         let (value, tone, offer) = match instant.info() {

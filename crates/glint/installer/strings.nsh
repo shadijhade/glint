@@ -18,4 +18,10 @@ LangString unableToUninstall ${LANG_ENGLISH} "Unable to uninstall!"
 LangString uninstallApp ${LANG_ENGLISH} "Uninstall ${PRODUCTNAME}"
 LangString uninstallBeforeInstalling ${LANG_ENGLISH} "Uninstall before installing"
 LangString unknown ${LANG_ENGLISH} "unknown"
-LangString deleteAppData ${LANG_ENGLISH} "Delete the application data"
+; Glint's own from here on. The uninstaller's page, where $0 is the folders that the person chose for the data.
+LangString keepData ${LANG_ENGLISH} "&Keep my ${PRODUCTNAME} data, such as the settings and the history"
+LangString keepDataNot ${LANG_ENGLISH} "If you don't keep it, everything that ${PRODUCTNAME} saved is deleted for good."
+LangString keepDataWhere ${LANG_ENGLISH} "That includes its data in:$\r$\n$0"
+LangString dataStays ${LANG_ENGLISH} "${PRODUCTNAME} couldn't delete all of your data:$\r$\n$\r$\n$0"
+; The update of a portable copy, whose folder is $INSTDIR.
+LangString notUpdated ${LANG_ENGLISH} "${PRODUCTNAME} couldn't be updated in this folder:$\r$\n$\r$\n$INSTDIR$\r$\n$\r$\nThe version that you had is still there. Check that the drive has enough free space and isn't write-protected, and that nobody else has this ${PRODUCTNAME} open. Then try again."

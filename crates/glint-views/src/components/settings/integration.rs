@@ -1,6 +1,7 @@
-//! Settings → Windows: one switch that has Glint wherever Windows would show File Explorer, and the switches it stands for:
-//! "Open in Glint" on File Explorer's right-click menu, opening folders here when they are double-clicked, and Win+E. Core
-//! does the registry work (verbs.rs).
+//! Settings → Windows: one switch that has Glint wherever Windows would show File Explorer, and the switches it stands
+//! for: "Open in Glint" on File Explorer's right-click menu, opening folders here when they are double-clicked, and
+//! Win+E. Core does the registry work (verbs.rs). A portable copy has all of it only while it runs, on the PCs where it
+//! is turned on.
 
 use super::SettingsView;
 use super::backend::Backend;
@@ -83,14 +84,9 @@ impl FileExplorerRows {
                 "Windows doesn't let apps from the Microsoft Store change File Explorer's settings. Glint's setup program, from glint.rafd.tech, can"
             )
         } else {
-            needs_installing()
+            t!("Needs Glint installed with its setup program or Scoop")
         }
     }
-}
-
-/// Why a switch that needs an installed Glint is greyed out.
-pub(super) fn needs_installing() -> SharedString {
-    t!("Needs Glint installed with its setup program or Scoop")
 }
 
 /// `hint` with `more` on a line of its own. It is there whether the switch is on or off: a row that grew as its switch is
@@ -113,7 +109,7 @@ impl SettingsView {
         let rows = self.integration.read(cx);
         let available = rows.flags().0;
         let hint = if available {
-            with_line(
+            let both = with_line(
                 &t!(
                     "Folders and Win+E open here, other programs' Open and Save dialogs show Glint, and Glint waits in the tray from when you sign in"
                 ),
@@ -122,7 +118,18 @@ impl SettingsView {
                 &t!(
                     "Turning it off leaves Glint in the tray and starting with Windows: Quick search has the switches for that."
                 ),
-            )
+            );
+            if glint_core::portable::is_portable() {
+                // For translators: about all that the page changes. A portable Glint goes from one PC to the next.
+                with_line(
+                    &both,
+                    &t!(
+                        "A portable Glint changes this PC only while it runs: File Explorer has everything back when it quits. Other PCs keep what you chose there."
+                    ),
+                )
+            } else {
+                both
+            }
         } else {
             rows.unavailable()
         };

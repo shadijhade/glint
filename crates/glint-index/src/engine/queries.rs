@@ -34,6 +34,15 @@ impl Engine {
             .cloned()
     }
 
+    /// Whether the file at `path`, in WTF-8, is there. None when the index can't tell: the drive isn't indexed or is
+    /// still being read, or a link on the way leads elsewhere.
+    pub(crate) fn has_file(&self, path: &[u8]) -> Option<bool> {
+        let (letter, rest) = split_drive(path)?;
+        let slot = self.ready_slot(letter)?;
+        let tree = tree_if_ready(&slot, slot.tree.read().unwrap_or_else(PoisonError::into_inner))?;
+        tree.has_file(rest)
+    }
+
     /// Every tag on the ready drives, with how many items have it, hidden ones included, most used first.
     pub(crate) fn tags(&self) -> Vec<(String, u64)> {
         let _req = self.begin_request();

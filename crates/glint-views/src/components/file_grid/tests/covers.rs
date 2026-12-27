@@ -157,7 +157,7 @@ fn a_picture_behind_waits_for_the_one_in_front(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn folders_elsewhere_and_links_are_not_looked_into(cx: &mut TestAppContext) {
+fn folders_on_the_network_are_looked_into_and_links_and_computers_are_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let with = |name: &str, attrs: u32| FileEntry {
         attrs: attr::DIRECTORY | attrs,
@@ -168,15 +168,22 @@ fn folders_elsewhere_and_links_are_not_looked_into(cx: &mut TestAppContext) {
         with("cloud", attr::RECALL_ON_DATA_ACCESS),
         with("here", 0),
         with("link", attr::REPARSE_POINT),
+        FileEntry {
+            path: "\\\\nas".into(),
+            ..with("nas", 0)
+        },
     ];
     disk.folder("C:\\x", entries);
     disk.folder("\\\\nas\\media", vec![folder("\\\\nas\\media", "films")]);
     let mut env = env(cx, &disk, plain());
     env.settle(|_| !disk.looked_into().is_empty());
+    env.rest();
+    assert_eq!(disk.looked_into(), [PathBuf::from("C:\\x\\here")]);
     env.go("\\\\nas\\media");
     env.rest();
     assert_eq!(env.tile_names(), ["films"]);
-    assert_eq!(disk.looked_into(), [PathBuf::from("C:\\x\\here")]);
+    let films = PathBuf::from("\\\\nas\\media\\films");
+    assert_eq!(disk.looked_into().last(), Some(&films));
 }
 
 #[gpui_kit::test]

@@ -8,7 +8,7 @@ A remote connection is a Windows share, or a whole server with all its shares (a
 
 The address can also be the server alone (`\\192.168.1.6`, or just `192.168.1.6` or its name). The connection then opens on the folders the server shares, unfolds into them in the sidebar, and each opens with the same user name and password. A share with a connection of its own goes by that one. The shares themselves are added, renamed and removed on the server.
 
-The sign-in has no drive letter and no place in File Explorer, and Windows doesn't restore it at the next logon: Glint signs in again the first time it lists, opens or changes something there in a session. The user name is in Glint's settings; the password is in Credential Manager (`Glint/remote/<id>`). With neither, Windows signs in as you, or with what it already keeps for that server. A NAS's own account can be written `NAS\name`. Removing the connection signs out of it, and so does changing its user name or password, so the next use signs in as it says now.
+The sign-in has no drive letter and no place in File Explorer, and Windows doesn't restore it at the next logon: Glint signs in again the first time it lists, opens or changes something there in a session. The user name is in Glint's settings; the password is in Credential Manager (`Glint/remote/<id>`), where a [portable Glint](portable.md#on-each-pc)'s stays only until you sign out of Windows, unless you have it kept. With neither, Windows signs in as you, or with what it already keeps for that server. A NAS's own account can be written `NAS\name`. Removing the connection signs out of it, and so does changing its user name or password, so the next use signs in as it says now.
 
 ### When Windows won't open a share
 

@@ -4,7 +4,7 @@ use glint_win::shell::open::{self, ProgramError};
 use glint_win::system_information;
 use std::ffi::{OsStr, OsString};
 use std::io;
-use std::os::windows::ffi::OsStringExt;
+use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
 use std::path::Path;
 
 /// NSIS reads `/x` as its own switch, so an argument with a slash, space or tab is quoted, and the rest follows the
@@ -59,15 +59,20 @@ impl Relaunch {
     }
 }
 
+/// Where the setup program unpacks the new files in a portable copy's folder. It has the same name for it in
+/// portable.nsh.
+const UNPACKED: &str = "glint-update";
+
 /// The setup program's command line for `relaunch`: passive (`/P`, a progress bar) or silent (`/S`), as an update
 /// (`/UPDATE`, which hooks.nsh and the installer template treat as "keep everything"), then `/R /ARGS …` when Glint
-/// starts again. The installer template reads this spelling and order.
+/// starts again. For the copy in the folder `portable` it only changes the files there (`/UNPACK`, and `/D=…` at the
+/// end). The installer template reads this spelling and order.
 #[must_use]
-pub(super) fn installer_parameters(relaunch: Relaunch) -> Vec<u16> {
+pub(super) fn installer_parameters(relaunch: Relaunch, portable: Option<&Path>) -> Vec<u16> {
     match relaunch {
-        Relaunch::Window => command_line("/P", Some(&[])),
-        Relaunch::Tray => command_line("/S", Some(&[wide("--tray")])),
-        Relaunch::No => command_line("/S", None),
+        Relaunch::Window => command_line("/P", Some(&[]), portable),
+        Relaunch::Tray => command_line("/S", Some(&[wide("--tray")]), portable),
+        Relaunch::No => command_line("/S", None, portable),
     }
 }
 
@@ -75,13 +80,27 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-/// `<mode> /UPDATE`, then `/R /ARGS <args>` when Glint starts again, each argument quoted the way NSIS wants.
-fn command_line(mode: &str, restart: Option<&[Vec<u16>]>) -> Vec<u16> {
+/// `<mode> /UPDATE`, with `/UNPACK` for the copy in the folder `portable`, then `/R /ARGS <args>` when Glint starts again,
+/// each argument quoted the way NSIS wants.
+fn command_line(mode: &str, restart: Option<&[Vec<u16>]>, portable: Option<&Path>) -> Vec<u16> {
     let mut parts = vec![wide(mode), wide("/UPDATE")];
+    if portable.is_some() {
+        parts.push(wide("/UNPACK"));
+    }
     if let Some(args) = restart {
         parts.push(wide("/R"));
         parts.push(wide("/ARGS"));
         parts.extend(args.iter().map(|arg| escape_nsis_arg(arg)));
+    }
+    if let Some(folder) = portable {
+        // NSIS takes all that follows for the folder: it has to be the last, and without quotes.
+        let folder = folder.join(UNPACKED);
+        parts.push(
+            wide("/D=")
+                .into_iter()
+                .chain(folder.as_os_str().encode_wide())
+                .collect(),
+        );
     }
     parts.join(&u16::from(b' '))
 }

@@ -44,6 +44,9 @@ pub enum Error {
     /// The environment variable a folder of the app's comes from isn't set. Holds the variable's name.
     #[error("{}", crate::said(glint_model::english!("Windows didn't set the {name} environment variable"), &[("name", .0)]))]
     Unset(&'static str),
+    /// The folder that the person chose for Glint's data couldn't be found when Glint started. Holds its path.
+    #[error("{}", crate::said(glint_model::english!("Glint's data folder isn't there: {folder}"), &[("folder", .0)]))]
+    NoDataFolder(String),
     /// Whoever listened on a channel has gone: the window that asked closed, or its search was left.
     #[error("{}", crate::said(glint_model::english!("The window that asked for this has closed"), &[]))]
     Gone,
@@ -170,30 +173,39 @@ impl PathResolver {
     fn known(var: &'static str) -> Result<PathBuf> {
         std::env::var_os(var).map(PathBuf::from).ok_or(Error::Unset(var))
     }
-    /// %APPDATA%\com.shado.shadui-ripgrep, or a portable copy's own.
+    /// %APPDATA%\com.shado.shadui-ripgrep, or the folder that a portable copy or the person has for all of Glint's
+    /// data. What is new here is named in `data_folder::home`, too.
     ///
     /// # Errors
     ///
-    /// When `APPDATA` isn't set.
+    /// When `APPDATA` isn't set, or the person's folder isn't there.
     pub fn app_data_dir(&self) -> Result<PathBuf> {
-        Self::beside_program_or("APPDATA")
+        Self::one_for_all_or("APPDATA")
     }
-    /// %LOCALAPPDATA%\com.shado.shadui-ripgrep, or a portable copy's own.
+    /// %LOCALAPPDATA%\com.shado.shadui-ripgrep, or the folder that a portable copy or the person has for all of Glint's
+    /// data.
     ///
     /// # Errors
     ///
-    /// When `LOCALAPPDATA` isn't set.
+    /// When `LOCALAPPDATA` isn't set, or the person's folder isn't there.
     pub fn app_local_data_dir(&self) -> Result<PathBuf> {
-        Self::beside_program_or("LOCALAPPDATA")
+        Self::one_for_all_or("LOCALAPPDATA")
     }
-    /// The data folder of a portable copy, or the one named for the app in the folder that `var` names.
+    /// The one folder of a portable copy or of the person's choice, or the one named for the app in the folder that
+    /// `var` names.
     ///
     /// # Errors
     ///
-    /// When `var` is needed and isn't set.
-    fn beside_program_or(var: &'static str) -> Result<PathBuf> {
-        match crate::portable::data() {
-            Some(data) => Ok(data.to_path_buf()),
+    /// When `var` is needed and isn't set, or the person's folder isn't there.
+    fn one_for_all_or(var: &'static str) -> Result<PathBuf> {
+        if let Some(data) = crate::portable::data() {
+            return Ok(data.to_path_buf());
+        }
+        match crate::data_folder::chosen() {
+            Some(folder) if crate::data_folder::is_missing() => {
+                Err(Error::NoDataFolder(glint_model::paths::into_text(folder)))
+            }
+            Some(folder) => Ok(folder.to_path_buf()),
             None => Ok(Self::known(var)?.join(identifier())),
         }
     }

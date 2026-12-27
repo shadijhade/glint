@@ -504,7 +504,8 @@ fn status_pill(slot: &str, text: SharedString, color: Hsla, t: &theme::Tokens) -
 
 /// The bar under an install: how much of the download has come, or the glint sweeping while it unpacks or winget
 /// works (nothing to measure).
-pub(crate) fn progress_bar(slot: &str, fetch: &Fetch, cx: &App) -> AnyElement {
+#[must_use]
+pub fn progress_bar(slot: &str, fetch: &Fetch, cx: &App) -> AnyElement {
     let Some(done) = fraction(fetch) else {
         return loading_sweep(widgets::id(&["settings-sweep", slot]), cx);
     };

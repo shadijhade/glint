@@ -28,6 +28,12 @@ fn requests_round_trip() {
             .contains(r#""op":"status""#)
     );
     assert_eq!(serde_json::to_string(&Request::Claim).unwrap(), r#"{"op":"claim"}"#);
+    let portable = Request::Portable {
+        program: "E:Glint.exe".into(),
+    };
+    let json = r#"{"op":"portable","program":"E:Glint.exe"}"#;
+    assert_eq!(serde_json::to_string(&portable).unwrap(), json);
+    assert_eq!(serde_json::from_str::<Request>(json).unwrap(), portable);
     let update = Request::Update {
         signature: "c2ln".into(),
         size: 1_368_576,

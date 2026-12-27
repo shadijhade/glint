@@ -98,7 +98,7 @@ pub(crate) fn init(
 
 /// The version in `GLINT_UPDATE_DRY_RUN`, read in a debug build only.
 ///
-/// With it the updater acts as the setup program's copy of that version, with the real feed, download, signature
+/// With it the updater acts as a copy of that version that updates itself, with the real feed, download, signature
 /// check, notices and quitting, but it starts nothing and prints what it would have run.
 #[must_use]
 pub(crate) fn dry_run() -> Option<String> {

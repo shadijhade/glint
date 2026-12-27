@@ -741,20 +741,20 @@ impl ShareButtons {
 
 /// What signing in to `share`, or to `server` on its own for everything it shares, takes, and how long the password is
 /// kept. A password that was typed once is asked for again (`NoPassword`) when the settings came from another PC, without
-/// it, or a portable copy kept it until the person signed out of Windows.
+/// it, or a portable copy had it kept until the person signed out of Windows.
 fn sign_in_words(trouble: Trouble, server: &str, share: &str, alone: bool) -> SharedString {
-    let portable = glint_core::portable::is_portable();
-    if trouble == Trouble::NoPassword && !portable {
+    let forgets = glint_core::remote::forgets_passwords();
+    if trouble == Trouble::NoPassword && !forgets {
         t!(
             "Glint knows your user name for “{share}”, but no password is kept on this PC. Type it to sign in.",
             share = share
         )
-    } else if portable && alone {
+    } else if forgets && alone {
         t!(
             "{server} wants a user name and password. A portable Glint keeps the password until you sign out of Windows, and never in its folder.",
             server = server
         )
-    } else if portable {
+    } else if forgets {
         t!(
             "{server} wants a user name and password for “{share}”. A portable Glint keeps the password until you sign out of Windows, and never in its folder.",
             server = server,

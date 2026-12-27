@@ -328,6 +328,32 @@ fn about_says_an_update_came_in_by_itself_and_restarts_into_it(cx: &mut TestAppC
     assert!(!visual.update(|_, cx| state::settings(cx).app.auto_update));
 }
 
+/// A Glint on a stick, or with its data on a server.
+#[gpui_kit::test]
+fn about_says_when_updates_wait_for_a_restart_however_they_are_to_install(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let rig = visual.update(|_, cx| {
+        let rig = crate::updater::tests::build_waiting_rig(cx, "0.9.5");
+        crate::updater::set_shared(cx, rig.updater.clone());
+        rig
+    });
+    rig.fake.serve("0.99.0", crate::updater::tests::SIG_GOOD);
+    go_to(&mut visual, "about");
+    assert_eq!(
+        hint_of(&mut visual, "auto-update").as_deref(),
+        Some("New versions download in the background and wait for you to restart Glint")
+    );
+    reveal(&mut visual, &view, "settings-button-about-update");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| has(cx, "Version 0.99.0 is ready to install"));
+    assert_eq!(
+        hint_of(&mut visual, "Version 0.99.0 is ready to install").as_deref(),
+        Some("Restart Glint to install it")
+    );
+}
+
 #[gpui_kit::test]
 fn an_update_says_what_it_waits_for_to_install(cx: &mut TestAppContext) {
     use crate::updater::{Install, Policy, Waits};
@@ -450,7 +476,7 @@ fn about_says_where_the_settings_are_and_opens_the_folder(cx: &mut TestAppContex
     go_to(&mut visual, "about");
     reveal(&mut visual, &view, "settings-button-about-folder");
     assert_eq!(
-        hint_of(&mut visual, "Settings folder").as_deref(),
+        hint_of(&mut visual, "Data folder").as_deref(),
         Some(concat!(
             r"E:\Glint\data",
             "\n",
@@ -487,7 +513,7 @@ fn about_promises_nothing_where_nothing_can_be_saved(cx: &mut TestAppContext) {
     go_to(&mut visual, "about");
     reveal(&mut visual, &view, "settings-button-about-folder");
     assert_eq!(
-        hint_of(&mut visual, "Settings folder").as_deref(),
+        hint_of(&mut visual, "Data folder").as_deref(),
         Some("E:\\Glint\\data\nChanges won't be saved")
     );
     click(&mut visual, "settings-button-about-folder");
@@ -508,21 +534,18 @@ fn about_says_when_the_portable_mark_does_not_count(cx: &mut TestAppContext) {
     go_to(&mut visual, "about");
     let folder = glint_core::host::PathResolver.app_data_dir().expect("a data folder");
     let folder = into_text(folder);
-    assert_eq!(
-        hint_of(&mut visual, "Settings folder").as_deref(),
-        Some(folder.as_str())
-    );
+    assert_eq!(hint_of(&mut visual, "Data folder").as_deref(), Some(folder.as_str()));
     let _pretended = with_ignored_mark();
-    let hint = hint_of(&mut visual, "Settings folder").unwrap_or_default();
+    let hint = hint_of(&mut visual, "Data folder").unwrap_or_default();
     assert!(
         hint.starts_with(&folder) && hint.contains("doesn't count"),
         "the same folder, and why: {hint}"
     );
 }
 
-/// A portable copy is the person's to update: nothing of it is installed.
+/// GitHub's own answer names no setup program, which could update it.
 #[gpui_kit::test]
-fn a_portable_copy_is_updated_by_unpacking_the_new_one(cx: &mut TestAppContext) {
+fn a_portable_copy_is_updated_by_hand_where_no_setup_program_is_known(cx: &mut TestAppContext) {
     use crate::updater::{Install, Policy};
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

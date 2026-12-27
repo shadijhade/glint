@@ -40,7 +40,9 @@ look is `look.nsh` and `art/` (the pictures `scripts/installer-art.mjs` draws fr
 Switches (all as in the Tauri build, which is what the updater relies on): `/S` silent, `/P` passive (no pages,
 closes itself), `/UPDATE` (install over the running version without asking, keep the shortcuts as they are),
 `/NS` (no shortcuts), `/R` and `/ARGS <args>` (start Glint when a silent or passive install is done),
-`/D=<folder>` (install folder), `/TOOLS=difftastic,jaq` and `/INSTANTSEARCH` (tools.nsh). The updater's
+`/D=<folder>` (install folder), `/TOOLS=difftastic,jaq` and `/INSTANTSEARCH` (tools.nsh). One came later: `/UNPACK`
+(`portable.nsh`) updates the portable copy in the folder above the one that `/D=` names, and changes nothing else on
+the PC. The updater's
 passive mode passes `/P /UPDATE /R /ARGS <the arguments Glint was started with>` (compatible with
 `tauri-plugin-updater` 2.14's `updater_parameters` from pre-0.10 installs: `/P`, then `/UPDATE`, then, when it restarts
 the app, `/R` and `/ARGS`, in that order); the app's `updater/installer.rs` builds and tests the same line, and `installer.nsi` reads each of the
@@ -65,8 +67,11 @@ All under the current user:
 - The uninstaller (not when updating) removes the files above, the shortcuts, Glint's "Open in Glint" entries
   in File Explorer (`HKCU\Software\Classes\Directory\shell\Glint` and the Background and Drive ones, and Win+E's
   `CLSID\{52205fd8-...}` key) where they run this copy, the `Run` value that starts Glint with Windows, and the
-  instant search service. "Delete the application data" also removes `%APPDATA%\com.shado.shadui-ripgrep`,
-  `%LOCALAPPDATA%\com.shado.shadui-ripgrep` and the keys under `HKCU\Software\shado`.
+  instant search service. What Glint saved stays, unless the person clears "Keep my Glint data" on the first page. Then
+  it also removes `%APPDATA%\com.shado.shadui-ripgrep`, `%LOCALAPPDATA%\com.shado.shadui-ripgrep` and the keys under
+  `HKCU\Software\shado`, and `Glint.exe data-folder remove` deletes the data in a folder that the person chose for it
+  and the passwords in Windows Credential Manager (`data_folder/uninstall.rs` in glint-core). A silent or passive
+  uninstall (`/S`, `/P`) always keeps the data.
 
 No file associations or deep links are registered at install time: the Tauri build registered none either.
 File Explorer's entries and the default-folder-handler are written by the app from its settings
@@ -84,6 +89,7 @@ before), and no language chooser (English only, as before).
 | `installer.nsi` | the script (Tauri's template without the handlebars, the WebView2 section or the plugin) |
 | `hooks.nsh` | Glint's install and uninstall steps: the old-name migration, Explorer entries, the service, the tools |
 | `look.nsh` | font, welcome and finish words, artwork picked for the screen's scaling |
+| `portable.nsh` | `/UNPACK`, the update of a portable copy |
 | `tools.nsh` | the Extra tools page (a test in `crates/glint-core/src/tools.rs` checks it against the tool list) |
 | `logo.svg` | the logo `scripts/installer-art.mjs` draws the pictures from |
 | `utils.nsh` | Tauri's helper macros (shortcuts, the "close it first" check) minus the plugin call |

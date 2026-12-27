@@ -672,19 +672,25 @@ impl Source for CoreSource {
     }
 
     fn covers(&self, folder: &Path) -> Fut<Covers> {
-        let folder = folder.to_path_buf();
+        let path = folder.to_path_buf();
+        let look = move || {
+            // A folder that can't be read shows nothing of what is in it.
+            let first = glint_core::fsx::read_some(&path, covers::LOOKED_AT).unwrap_or_default();
+            let rows = first
+                .into_iter()
+                .map(|entry| core_bridge::file_entry(entry, &path, None));
+            covers::covers(rows)
+        };
+        if folder.to_str().is_some_and(glint_core::fsx::on_other_computer) {
+            let folder = folder.to_path_buf();
+            return Box::pin(async move { glint_core::fsx::look_far(&folder, look).await });
+        }
         let (found, finding) = async_channel::bounded(1);
         glint_core::aware::pool::spawn(glint_core::aware::Lane::Quiet, move || {
             // Nobody waits for it any more: the folder was scrolled past before its turn came.
-            if found.is_closed() {
-                return;
+            if !found.is_closed() {
+                let _ = found.try_send(look());
             }
-            // A folder that can't be read shows nothing of what is in it.
-            let first = glint_core::fsx::read_some(&folder, covers::LOOKED_AT).unwrap_or_default();
-            let rows = first
-                .into_iter()
-                .map(|entry| core_bridge::file_entry(entry, &folder, None));
-            let _ = found.try_send(covers::covers(rows));
         });
         Box::pin(async move { finding.recv().await.unwrap_or_default() })
     }

@@ -562,6 +562,29 @@ fn a_run_that_the_folder_is_not_for_reads_the_state_and_writes_nothing(cx: &mut 
     }
 }
 
+/// The folder that the person chose for the data is on a drive that is unplugged.
+#[gpui_kit::test]
+fn a_run_whose_folder_isnt_there_has_the_defaults_and_makes_nothing(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    let dir = temp_dir("missing");
+    let folder = dir.join("Glint data");
+    let _chosen = glint_core::data_folder::testing::as_chosen(&folder, false);
+    cx.update(|cx| {
+        crate::testing::init(cx);
+        init(cx);
+        assert_eq!(unsaved(cx), [Unsaved::Missing]);
+        assert_eq!(
+            app(cx).map(|app| app.pinned.len()),
+            Some(0),
+            "there is a state to go on with"
+        );
+        crate::state::update(cx, |s| s.show_hidden = true);
+        save_now(cx);
+    });
+    assert!(!folder.exists(), "an empty one would be taken for it the next time");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_portable_copys_first_start_leaves_the_quick_search_shortcut_to_the_pcs_own_glint() {
     let dir = temp_dir("first-start");
@@ -615,6 +638,33 @@ fn what_is_in_a_portable_copys_folder_is_found_where_the_folder_is_next(cx: &mut
     assert_eq!(load_from(&path).state.pinned, pinned(&there));
     assert_eq!(read_saved(&path).map(|state| state.pinned), Some(pinned(&there)));
     drop(copy);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The settings go along with a portable copy, but not that it starts with Windows: each PC has what was chosen there.
+#[gpui_kit::test]
+fn a_portable_copy_starts_with_windows_where_that_was_turned_on(cx: &mut gpui_kit::TestAppContext) {
+    use glint_core::portable::{choose, testing::as_portable};
+    let _guard = crate::testing::lock();
+    let dir = temp_dir("starts");
+    let path = dir.join(STATE_FILE);
+    let mut elsewhere = sample();
+    elsewhere.settings.startup.start_with_windows = true;
+    save_to(&path, &elsewhere);
+    let starts = || {
+        cx.update(|cx| {
+            crate::testing::init(cx);
+            init_at(cx, &path);
+            let settings = crate::state::settings(cx);
+            assert_eq!(settings.theme, Theme::Dark, "the rest is as it was saved");
+            settings.startup.start_with_windows
+        })
+    };
+    assert!(starts(), "an installed Glint has it in its settings");
+    let _pretended = as_portable(&dir);
+    assert!(!starts());
+    choose(|choices| choices.start_with_windows = true).expect("writes");
+    assert!(starts());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

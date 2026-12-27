@@ -791,16 +791,15 @@ impl<'a> ClientGone<'a> {
     }
 }
 
-/// Answers a `Claim`: a copy of Glint that isn't the Store's uses the service, so it stays when the Store's goes.
+/// Answers a `Claim` or a `Portable`, once `recorded` says whether the copy of Glint that uses the service changed what
+/// the service goes with. `now` is what the log says then.
 ///
 /// # Errors
 ///
 /// When the answer can't be written to the client.
-fn answer_claim(io: &mut impl Write, engine: &Engine) -> io::Result<()> {
-    match crate::service::claim() {
-        Ok(true) => engine
-            .log
-            .line("a copy of Glint that isn't the Microsoft Store's uses the service: it stays when the Store's goes"),
+fn answer_user(io: &mut impl Write, engine: &Engine, recorded: io::Result<bool>, now: &str) -> io::Result<()> {
+    match recorded {
+        Ok(true) => engine.log.line(now),
         Ok(false) => {}
         Err(e) => engine
             .log
@@ -872,6 +871,7 @@ fn answer_connection(
         let Ok(request) = proto::read_request(&mut io) else {
             break;
         };
+        engine.asked.store(true, Ordering::Relaxed);
         let mut close_after = false;
         let result = match request {
             Request::Status => proto::write_message(&mut io, &Message::Status(engine.status())),
@@ -889,7 +889,18 @@ fn answer_connection(
             Request::Usage { usage, wtf8 } => engine.usage(&usage, wtf8, &mut io),
             Request::List { path, wide, wtf8 } => engine.list(folder_named(path, wide).as_bytes(), wtf8, &mut io),
             Request::History(request) => proto::write_message(&mut io, &Message::History(engine.history(&request))),
-            Request::Claim => answer_claim(&mut io, engine),
+            Request::Claim => answer_user(
+                &mut io,
+                engine,
+                crate::service::claim(),
+                "an installed Glint uses the service: it stays until it is turned off",
+            ),
+            Request::Portable { program } => answer_user(
+                &mut io,
+                engine,
+                crate::service::used_by(&program, engine),
+                &format!("the portable Glint {program} uses the service"),
+            ),
             Request::Tags => proto::write_message(&mut io, &Message::Tags { tags: engine.tags() }),
             Request::Marks { hidden, exclude } => {
                 proto::write_message(&mut io, &Message::Marks(engine.marks(hidden, &exclude)))

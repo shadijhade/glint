@@ -412,21 +412,25 @@ pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), HotkeyError> {
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// The Run value's name (the app's name, which the uninstallers expect to take out).
 const RUN_NAME: &str = "Glint";
+/// The Run value of a portable copy. All of them have one name, so that a copy whose folder has moved takes its own
+/// over.
+const RUN_PORTABLE: &str = "Glint (portable)";
 /// The Store package's startup task (`AppxManifest`), which starts Glint with --tray.
 const STARTUP_TASK: &str = "GlintTray";
 
 /// Starts Glint in the tray when this user signs in, or stops doing so. The Microsoft Store copy uses its
 /// package's startup task; every other copy the Run key, under the app's name, running the exe File Explorer's
-/// entries run, as the uninstallers expect. A portable copy changes nothing: the entry is an installed Glint's, and
-/// its own would stay on the PC after it. Blocking (the Store's task waits on Windows): call it off the UI
-/// thread, as with `async_runtime::spawn_blocking(move || tray::set_start_with_windows(on))`.
+/// entries run, as the uninstallers expect. A portable copy has a value of its own there, which starts nothing once
+/// the copy is gone. Blocking (the Store's task waits on Windows): call it off the UI thread, as with
+/// `async_runtime::spawn_blocking(move || tray::set_start_with_windows(on))`.
 ///
 /// # Errors
 ///
-/// When the Run key or the Store's startup task can't be changed.
+/// When the Run key or the Store's startup task can't be changed, or a portable copy can't write down that it is to
+/// start.
 pub fn set_start_with_windows(enabled: bool) -> Result<(), StartupError> {
     // What starts with Windows is the main process's to decide.
-    if crate::platform::secondary::is_secondary() || glint_core::portable::is_portable() {
+    if crate::platform::secondary::is_secondary() {
         return Ok(());
     }
     // A debug build runs from a target folder: it must never change what an installed Glint starts with.
@@ -435,6 +439,10 @@ pub fn set_start_with_windows(enabled: bool) -> Result<(), StartupError> {
     }
     if glint_core::packaged() {
         return startup_task(enabled);
+    }
+    if glint_core::portable::is_portable() {
+        let exe = std::env::current_exe().map_err(StartupError::NoExe)?;
+        return start_portable(RUN_KEY, &exe, enabled);
     }
     let changed = if enabled {
         let exe = if let Some(exe) = installed_exe() {
@@ -454,6 +462,34 @@ pub fn set_start_with_windows(enabled: bool) -> Result<(), StartupError> {
     changed.map_err(|error| StartupError::Registry(error.into()))
 }
 
+/// Has Windows start this portable copy, the one at `exe`, when this user signs in, or not, by its value of the Run key
+/// `key`. That is written down for this PC first, as the next start does as is written there. The value of another
+/// portable copy stays, unless that one is gone.
+///
+/// # Errors
+///
+/// When that can't be written down, or the registry refuses the change.
+fn start_portable(key: &str, exe: &std::path::Path, enabled: bool) -> Result<(), StartupError> {
+    use glint_core::portable::{choices, choose};
+    let remember = |on| choose(|choices| choices.start_with_windows = on);
+    let before = choices().start_with_windows;
+    remember(enabled).map_err(StartupError::Registry)?;
+    let command = run_command(exe);
+    let is_anothers = |value: String| value != command && runs(&value).is_some_and(std::path::Path::exists);
+    let changed = if enabled {
+        write_run(key, RUN_PORTABLE, &command)
+    } else if read_run(key, RUN_PORTABLE).is_some_and(is_anothers) {
+        Ok(())
+    } else {
+        delete_run(key, RUN_PORTABLE)
+    };
+    changed.map_err(|error| {
+        // Nothing more can be done where that fails as well: the error is told.
+        let _ = remember(before);
+        StartupError::Registry(error.into())
+    })
+}
+
 /// The Run value: the exe, quoted, and `--tray` so it starts hidden.
 fn run_command(exe: &std::path::Path) -> String {
     format!("\"{}\" --tray", exe.display())
@@ -462,11 +498,13 @@ fn run_command(exe: &std::path::Path) -> String {
 /// Whether `command`, a Run value as [`run_command`] writes it, starts a Glint that is still there and that an installer
 /// looks after.
 fn runs_installed(command: &str) -> bool {
-    let quoted = command.strip_prefix('"').and_then(|rest| rest.split_once('"'));
-    quoted.is_some_and(|(exe, _)| {
-        let exe = std::path::Path::new(exe);
-        exe.is_file() && looked_after(exe)
-    })
+    runs(command).is_some_and(|exe| exe.is_file() && looked_after(exe))
+}
+
+/// The exe that `command` starts, a Run value as [`run_command`] writes it.
+fn runs(command: &str) -> Option<&std::path::Path> {
+    let (exe, _) = command.strip_prefix('"')?.split_once('"')?;
+    Some(std::path::Path::new(exe))
 }
 
 /// The exe File Explorer's entries run: this one when the setup program installed it, or a Scoop copy's `current`
@@ -727,6 +765,44 @@ mod tests {
             Ok(()),
             "so is a missing key"
         );
+    }
+
+    #[test]
+    fn a_portable_copy_starts_with_the_pc_it_was_told_to_start_with() {
+        use glint_core::portable::{choices, testing::as_portable};
+        let key = TestKey::new("portable");
+        let folder = std::env::temp_dir().join(format!("glint-tray-portable-{}", std::process::id()));
+        let (here, there) = (folder.join("Glint.exe"), folder.join("other").join("Glint.exe"));
+        std::fs::create_dir_all(folder.join("other")).expect("makes");
+        let _pretended = as_portable(&folder);
+        let value = || read_run(&key.0, RUN_PORTABLE);
+        let start = |exe: &std::path::Path, on| start_portable(&key.0, exe, on).expect("the registry takes it");
+        write_run(&key.0, RUN_NAME, "the installed one").expect("writes");
+        start(&here, false);
+        assert_eq!((value(), choices().start_with_windows), (None, false));
+        start(&here, true);
+        assert_eq!(
+            (value(), choices().start_with_windows),
+            (Some(run_command(&here)), true)
+        );
+
+        // The value of another copy, which is there or isn't.
+        std::fs::write(&there, "").expect("writes");
+        write_run(&key.0, RUN_PORTABLE, &run_command(&there)).expect("writes");
+        start(&here, false);
+        assert_eq!(
+            (value(), choices().start_with_windows),
+            (Some(run_command(&there)), false)
+        );
+        std::fs::remove_file(&there).expect("deletes");
+        start(&here, false);
+        assert_eq!(value(), None);
+        assert_eq!(read_run(&key.0, RUN_NAME).as_deref(), Some("the installed one"));
+
+        // Refused by the registry: it is off for the next start as well.
+        assert!(start_portable("\\0", &here, true).is_err());
+        assert!(!choices().start_with_windows);
+        std::fs::remove_dir_all(&folder).expect("deletes");
     }
 
     #[test]

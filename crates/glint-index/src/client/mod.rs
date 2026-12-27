@@ -15,7 +15,7 @@ use crate::proto::{
 };
 use crate::win::{self, Handle};
 pub(crate) use elevated::run_elevated;
-pub use elevated::{ElevatedError, disable, enable, installed};
+pub use elevated::{ElevatedError, TurnedOnBy, disable, enable, installed, is_portable_copies};
 use pool::{call_pooled, pool_clear};
 pub use search::{Cancel, Event, EventOf, PathEvent, search, search_paths, search_paths_until, search_until};
 #[cfg(test)]
@@ -240,9 +240,9 @@ pub(crate) fn status_on(pipe: Handle) -> Result<Status, Error> {
     answer
 }
 
-/// Declares that this copy of Glint, which isn't the Microsoft Store's, uses the service, so it stays when the
-/// Store copy that installed it is removed. Answers the status, as `status` does. `None` from an older
-/// service, which closes the pipe without a reply, where `reply` would report it as not running.
+/// Declares that this copy of Glint, which is installed and isn't the Microsoft Store's, uses the service, so it stays
+/// when the Store copy that installed it is removed, or the portable copies. Answers the status, as `status` does.
+/// `None` from an older service, which closes the pipe without a reply, where `reply` would report it as not running.
 ///
 /// # Errors
 ///
@@ -250,7 +250,28 @@ pub(crate) fn status_on(pipe: Handle) -> Result<Status, Error> {
 /// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
 /// error (`Service`).
 pub fn claim() -> Result<Option<Status>, Error> {
-    let pipe = ask(connect()?, &Request::Claim)?;
+    introduce(&Request::Claim)
+}
+
+/// Declares that the portable copy of Glint whose program is `program` uses the service, which stays for it when it
+/// goes with such copies. The rest is as for `claim`.
+///
+/// # Errors
+///
+/// As `claim`.
+pub fn use_as_portable(program: &str) -> Result<Option<Status>, Error> {
+    introduce(&Request::Portable {
+        program: program.to_owned(),
+    })
+}
+
+/// Sends `Claim` or `Portable`, which are answered with the status, and by an older service not at all.
+///
+/// # Errors
+///
+/// As `claim`.
+fn introduce(request: &Request) -> Result<Option<Status>, Error> {
+    let pipe = ask(connect()?, request)?;
     match proto::read_frame(&mut Watched::new(&pipe, STALL_LIMIT), MAX_FRAME).map_err(Error::Io)? {
         None => Ok(None),
         Some((kind, payload)) => match message(kind, &payload)? {

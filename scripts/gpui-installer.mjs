@@ -99,7 +99,7 @@ if (nsisHome) {
 }
 
 // 3. What the installer is made of: its own files, the art, the icon.
-const own = ["installer.nsi", "hooks.nsh", "look.nsh", "tools.nsh", "utils.nsh", "strings.nsh"];
+const own = ["installer.nsi", "hooks.nsh", "look.nsh", "tools.nsh", "utils.nsh", "strings.nsh", "portable.nsh"];
 for (const file of own) if (!existsSync(join(installerDir, file))) problem(`crates/glint/installer/${file} is missing.`);
 const art = [];
 for (const kind of ["header", "sidebar"]) for (const scale of [100, 125, 150, 175, 200, 225, 250, 300]) art.push(`${kind}-${scale}.bmp`);
@@ -227,6 +227,11 @@ if (service) {
         if (formerSig) copyFileSync(formerSig, join(stage, "shadui-index.exe.sig"));
     }
 }
+
+// A portable copy's update puts each file in its place by its name.
+const unpacked = readFileSync(join(installerDir, "portable.nsh"), "utf8").replaceAll("${MAINBINARYNAME}", "Glint");
+const unnamed = readdirSync(stage).filter((name) => !unpacked.includes(`!insertmacro \${DO} "${name}"`));
+if (unnamed.length) fail(`crates/glint/installer/portable.nsh doesn't name ${unnamed.join(", ")}, so a portable copy would be updated without it.`);
 
 // Windows 10 has to be able to start what's packed: Windows refuses a program whose DLLs or functions it lacks
 // before any of its code runs (scripts/lib/windows-imports.mjs, issue #6).

@@ -87,47 +87,28 @@ fn the_sidebar_expands_on_hover_by_a_switch_and_what_that_overrules_waits(cx: &m
     assert_eq!(settings(&mut visual), before);
 }
 
-/// Nothing on the PC starts a portable copy: Start with Windows shows off, whatever its settings came with, and says why.
+/// A portable copy goes from one PC to the next: it is told that Start with Windows is this one's.
 #[gpui_kit::test]
-fn a_portable_copy_cant_start_with_windows(cx: &mut TestAppContext) {
+fn a_portable_copy_starts_with_windows_on_the_pc_where_that_is_turned_on(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
     let fake = Arc::new(Fake::new());
     let (mut visual, _) = open_settings(cx, &fake, None);
-    visual.update(|_, cx| {
-        state::update(cx, |s| {
-            s.startup.keep_in_tray = true;
-            s.startup.start_with_windows = true;
-        });
-    });
+    visual.update(|_, cx| state::update(cx, |s| s.startup.keep_in_tray = true));
     go_to(&mut visual, "quick-search");
-    let switch = "settings-switch-start-with-windows";
-    assert_eq!(disabled(&mut visual, switch), Some(true));
-    let on = visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.find(switch).checked()
-    });
-    assert_eq!(on, Some(false), "it shows off");
-    // It shows off, so that a label that worked would turn it on.
-    visual.update(|_, cx| state::update(cx, |s| s.startup.start_with_windows = false));
-    click(&mut visual, "settings-label-start-with-windows");
-    assert!(
-        !settings(&mut visual).startup.start_with_windows,
-        "its label does nothing"
-    );
-    assert_eq!(disabled(&mut visual, "settings-switch-keep-in-tray"), Some(false));
+    let row = testing::by_id(&mut visual, "settings-row-start-with-windows");
+    let hint = row.description().unwrap_or_default();
+    assert!(hint.contains("this PC"), "{hint}");
+    click(&mut visual, "settings-switch-start-with-windows");
+    assert!(settings(&mut visual).startup.start_with_windows);
 }
 
-/// What a portable copy can't do isn't advised or promised: starting with Windows, and winget.
+/// A portable copy's tools are in its own folder, never winget's.
 #[test]
-fn a_portable_copys_hints_name_nothing_it_has_not_got() {
-    let hints = || [file_dialogs::when_it_stands_in(), tools::where_from()];
-    let [dialogs, tools] = hints();
-    assert!(dialogs.contains("Keep running in the tray and Start with Windows"));
-    assert!(tools.contains("winget"));
+fn a_portable_copy_promises_no_tools_from_winget() {
+    assert!(tools::where_from().contains("winget"));
     let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
-    let [dialogs, tools] = hints();
-    assert!(dialogs.contains("Keep running in the tray") && !dialogs.contains("Start with Windows"));
+    let tools = tools::where_from();
     assert!(tools.contains("in this Glint's own folder") && !tools.contains("winget"));
 }
 

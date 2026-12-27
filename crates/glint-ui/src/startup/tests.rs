@@ -358,7 +358,7 @@ fn a_failed_save_says_why_in_a_whole_sentence_for_each_kind(cx: &mut TestAppCont
 fn a_run_that_saves_nothing_says_why() {
     let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
     let said = |why| {
-        let (title, text) = unsaved_words(why);
+        let (title, text) = unsaved_words(why).expect("it is told");
         (title.to_string(), text.to_string())
     };
     let (title, text) = said(persistence::Unsaved::Unreadable);
@@ -373,6 +373,11 @@ fn a_run_that_saves_nothing_says_why() {
             "Changes won't be saved".into(),
             r"Glint can't write in E:\Glint\data.".into()
         )
+    );
+    assert_eq!(
+        unsaved_words(persistence::Unsaved::Missing),
+        None,
+        "that is asked about"
     );
 }
 

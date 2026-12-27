@@ -4,7 +4,7 @@
 use crate::engine::{Engine, Stop};
 use crate::update::Updater;
 use crate::win::{self, os_error, wide};
-use crate::{Names, pipe, store};
+use crate::{Names, pipe, portable, store};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -66,14 +66,94 @@ pub(crate) fn store_package() -> Option<String> {
         .filter(|family| !family.is_empty())
 }
 
-/// A copy of Glint that isn't the Store's uses the service: it stays when the Store's copy goes. True
-/// if the Store's copy had installed it.
+/// Held while what the service goes with is read and written, as each connection has a thread of its own.
+static GOES_WITH: Mutex<()> = Mutex::new(());
+
+/// An installed Glint uses the service: it stays when the Store's copy goes, or the portable ones. True if it went with
+/// one of those until now.
 ///
 /// # Errors
 ///
-/// When the service's registry key can't be opened for writing, or its value can't be deleted.
+/// When the service's registry key can't be opened for writing, or its values can't be deleted.
 pub(crate) fn claim() -> io::Result<bool> {
-    win::Key::create(&Names::CURRENT.parameters_key(), true)?.delete(store::VALUE)
+    let _held = GOES_WITH.lock().unwrap_or_else(PoisonError::into_inner);
+    let key = win::Key::create(&Names::CURRENT.parameters_key(), true)?;
+    let went_with = [key.delete(store::VALUE)?, key.delete(portable::COPIES)?];
+    key.delete(portable::UNSEEN)?;
+    Ok(went_with.contains(&true))
+}
+
+/// The portable copy of Glint whose program is `program` uses the service. It is recorded when the service goes with
+/// such copies, and true then, unless it was already.
+///
+/// # Errors
+///
+/// When the service's registry key can't be opened for writing, or its values can't be read or written.
+pub(crate) fn used_by(program: &str, engine: &Engine) -> io::Result<bool> {
+    let _held = GOES_WITH.lock().unwrap_or_else(PoisonError::into_inner);
+    let key = win::Key::create(&Names::CURRENT.parameters_key(), true)?;
+    let copies = key.listed(portable::COPIES)?;
+    if copies.is_empty() {
+        return Ok(false);
+    }
+    let gone = |copy: &str| engine.has_file(copy.as_bytes()) == Some(false);
+    let now = portable::with(copies.clone(), program, gone);
+    if now == copies {
+        return Ok(false);
+    }
+    key.set_strings(portable::COPIES, &now)?;
+    Ok(true)
+}
+
+/// Looks once for the portable copies that the service goes with, and counts the looks in a row without a sign of any.
+/// True when that is enough, and the service removes itself.
+///
+/// # Errors
+///
+/// As [`used_by`].
+fn look_for_copies(engine: &Engine) -> io::Result<bool> {
+    let _held = GOES_WITH.lock().unwrap_or_else(PoisonError::into_inner);
+    let key = win::Key::create(&Names::CURRENT.parameters_key(), true)?;
+    let copies = key.listed(portable::COPIES)?;
+    let was_asked = engine.asked.swap(false, Ordering::Relaxed);
+    if copies.is_empty() {
+        return Ok(false);
+    }
+    let before = key
+        .string(portable::UNSEEN)
+        .map_or(0, |looks| looks.parse().unwrap_or(0));
+    let there = if was_asked {
+        Some(true)
+    } else {
+        portable::any(copies.iter().map(|copy| engine.has_file(copy.as_bytes())))
+    };
+    let unseen = if there == Some(true) { 0 } else { before + 1 };
+    if unseen != before {
+        key.set_string(portable::UNSEEN, &unseen.to_string())?;
+    }
+    Ok(portable::goes(there, unseen))
+}
+
+/// Once no portable copy of Glint is left that the service goes with (portable.rs), sets `remove` and stops the
+/// service.
+fn watch_copies(engine: Arc<Engine>, stop: Arc<Stop>, remove: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        while !stop.sleep(portable::EVERY) {
+            match look_for_copies(&engine) {
+                Ok(false) => {}
+                Ok(true) => {
+                    engine
+                        .log
+                        .line("no portable Glint uses the service any more: removing it");
+                    remove.store(true, Ordering::SeqCst);
+                    stop.set();
+                }
+                Err(e) => engine
+                    .log
+                    .line(&format!("couldn't look for the portable copies of Glint: {e}")),
+            }
+        }
+    });
 }
 
 /// Whether Windows has the package family installed for any account (which only an administrator, or
@@ -117,7 +197,7 @@ fn updater(stop: &Arc<Stop>) -> Option<Arc<Updater>> {
 
 /// Runs the index until `stop` is set: answers on the pipe once it's listening (the drives fill
 /// in as they're read), then stops the workers, which save their snapshots. `installed` when it's the
-/// Windows service, which can update itself.
+/// Windows service, which can update itself, and which stops and sets this when it is to be removed.
 ///
 /// # Errors
 ///
@@ -127,7 +207,7 @@ pub(crate) fn run(
     allowed: &Allowed,
     only: Option<Vec<char>>,
     echo: bool,
-    installed: bool,
+    installed: Option<&Arc<AtomicBool>>,
     ready: impl FnOnce(),
 ) -> io::Result<()> {
     // The pool's threads go through every name for each search: at high quality of service, so Windows
@@ -137,8 +217,8 @@ pub(crate) fn run(
         .build_global();
     let engine = Engine::start(win::data_dir(&Names::CURRENT)?, only, echo);
     engine.log.line(&allowed.line());
-    let updater = if installed { updater(stop) } else { None };
-    if installed && updater.is_none() {
+    let updater = installed.and_then(|_| updater(stop));
+    if installed.is_some() && updater.is_none() {
         engine
             .log
             .line("not running from Program Files: it won't update itself");
@@ -151,6 +231,9 @@ pub(crate) fn run(
             return Err(e);
         }
     };
+    if let Some(remove) = installed {
+        watch_copies(engine.clone(), stop.clone(), remove.clone());
+    }
     ready();
     stop.wait();
     server.stop();
@@ -229,7 +312,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     report(status, SERVICE_START_PENDING, 0, 10_000);
     let remove = Arc::new(AtomicBool::new(false));
     watch_package(stop.clone(), remove.clone());
-    let result = run(&stop, &allowed_users(), None, false, true, || {
+    let result = run(&stop, &allowed_users(), None, false, Some(&remove), || {
         report(status, SERVICE_RUNNING, 0, 0);
     });
     let exit = match result {

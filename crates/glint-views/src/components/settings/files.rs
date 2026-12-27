@@ -149,7 +149,7 @@ impl SettingsView {
                 "folder-pictures",
                 t!("Pictures on folders"),
                 Some(t!(
-                    "In the grid, the first pictures in a folder stand in its pocket, or its album's cover does. The folders of a network drive stay plain."
+                    "In the grid, the first pictures in a folder stand in its pocket, or its album's cover does."
                 )),
                 s.grid.folder_pictures,
                 |s, v| s.grid.folder_pictures = v,

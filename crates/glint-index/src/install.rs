@@ -6,7 +6,7 @@
 use crate::former::Former;
 use crate::service::ALLOWED_USERS;
 use crate::win::{self, Key, known_folder, os_error, wide};
-use crate::{Names, store};
+use crate::{Names, portable, store};
 use std::fs;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
@@ -86,14 +86,49 @@ impl StepError {
     }
 }
 
-/// What the service records in its registry key ([`Names::parameters_key`]): who may use it, and the Microsoft Store
-/// package it goes with, when that copy installed it (store.rs).
+/// Which copy of Glint turns the service on, which decides when the service removes itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TurnedOnBy<'a> {
+    /// One that an installer looks after. The service stays until it is turned off.
+    Installed,
+    /// The Microsoft Store's, by its package family. The service goes once that is uninstalled (store.rs).
+    Store(&'a str),
+    /// A portable one, by the path of its program. The service goes once no such copy is left (portable.rs), unless
+    /// it was another Glint's already.
+    Portable(&'a str),
+}
+
+impl TurnedOnBy<'_> {
+    /// What the service goes with once this copy has turned it on, from what the one that is there goes with (`had`,
+    /// whose users are left to the caller).
+    fn goes_with(self, had: Option<Parameters>) -> Parameters {
+        match self {
+            Self::Installed => Parameters::default(),
+            Self::Store(family) => Parameters {
+                package: store::split(family).map(|_| family.to_owned()),
+                ..Parameters::default()
+            },
+            Self::Portable(program) => match had {
+                Some(anothers) if anothers.copies.is_empty() => anothers,
+                had => Parameters {
+                    copies: portable::with(had.unwrap_or_default().copies, program, |_| false),
+                    ..Parameters::default()
+                },
+            },
+        }
+    }
+}
+
+/// What the service records in its registry key ([`Names::parameters_key`]): who may use it, and what it goes with, a
+/// Store package or portable copies of Glint, or else nothing.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct Parameters {
     /// The users (SIDs) who may use it; administrators always may.
     pub users: Vec<String>,
-    /// The Store package family whose removal removes the service.
+    /// The Store package family whose removal removes the service (store.rs).
     pub package: Option<String>,
+    /// The programs of the portable copies that the service goes with (portable.rs).
+    pub copies: Vec<String>,
 }
 
 /// What installing and moving the service ask of Windows' service manager and of the service's registry key:
@@ -280,21 +315,20 @@ fn with_users(mut users: Vec<String>, more: &[String]) -> Vec<String> {
 
 /// What an install records for the service, besides the users it had.
 pub(crate) enum Record<'a> {
-    /// Installing from the app: `allow` may use it too, and it goes with `package`'s removal, or with none's.
+    /// Installing from the app: `allow` may use it too, and it goes with the copy that turns it on, or with none.
     Install {
         /// The users added to those who may use it.
         allow: &'a [String],
-        /// The Store package family installing it, if the Store's copy is.
-        package: Option<&'a str>,
+        /// The copy of Glint that turns it on.
+        by: TurnedOnBy<'a>,
     },
-    /// Moving a former service: who may use it and its package stay as they were.
+    /// Moving a former service: who may use it and what it goes with stay as they were.
     Keep,
 }
 
-/// Installs (or updates) the service and starts it. `allow` users are added to those who may use it.
-/// `package` is the Microsoft Store copy's package family, when that's what installs it: the service
-/// then goes once that package does (store.rs). Any other install clears it, as that copy relies on
-/// the service too.
+/// Installs (or updates) the service and starts it. `allow` users are added to those who may use it. `by` is the copy
+/// of Glint that turns it on, which the service may go with. An installed Glint's service goes with none, whatever it
+/// went with before, as that copy relies on it too.
 ///
 /// # Errors
 ///
@@ -302,7 +336,7 @@ pub(crate) enum Record<'a> {
 /// executable in Program Files fails; `Register` when an explicitly allowed user isn't the one signed in, or reading,
 /// registering or configuring the service or recording its users fails; and `Start` when it isn't running within a
 /// minute.
-pub(crate) fn install(allow: &[String], package: Option<&str>) -> Result<(), StepError> {
+pub(crate) fn install(allow: &[String], by: TurnedOnBy) -> Result<(), StepError> {
     let fail = |step| move |e: io::Error| StepError::new(step, e);
     if !win::is_elevated() {
         return Err(StepError::new(Step::NotElevated, io::Error::from_raw_os_error(5)));
@@ -319,7 +353,7 @@ pub(crate) fn install(allow: &[String], package: Option<&str>) -> Result<(), Ste
     let places = Places::windows().map_err(fail(Step::Copy))?;
     let exe = std::env::current_exe().map_err(fail(Step::Copy))?;
     let note = |text: &str| eprintln!("{text}");
-    put_in_place(&manager, &places, &exe, &Record::Install { allow, package }, &note)
+    put_in_place(&manager, &places, &exe, &Record::Install { allow, by }, &note)
 }
 
 /// What `put_in_place` changed, to undo when a later step fails.
@@ -421,21 +455,16 @@ fn put_in_place_with<M: Manager>(
 
     let formerly = former.as_deref().map(Former::parameters);
     let users = with_users(had.users.clone(), formerly.map_or(&[][..], |p| &p.users));
+    // What the service there goes with, or for a new one what the former one did.
+    let had = if changes.created { formerly.cloned() } else { Some(had) };
     let parameters = match record {
-        Record::Install { allow, package } => Parameters {
+        Record::Install { allow, by } => Parameters {
             users: with_users(users, allow),
-            package: package
-                .filter(|family| store::split(family).is_some())
-                .map(str::to_string),
+            ..by.goes_with(had)
         },
-        // The package the service there went with, or for a new one the former one's.
         Record::Keep => Parameters {
             users,
-            package: if changes.created {
-                formerly.and_then(|p| p.package.clone())
-            } else {
-                had.package
-            },
+            ..had.unwrap_or_default()
         },
     };
     manager
@@ -693,8 +722,8 @@ fn move_file(from: &Path, to: Option<&Path>, flags: MOVE_FILE_FLAGS) -> io::Resu
     .map_err(os_error)
 }
 
-/// Removes the service from inside it, once the Microsoft Store package that installed it is gone
-/// (store.rs): Windows deletes the service as it stops, its snapshots go now, and its executable, which
+/// Removes the service from inside it, once the Microsoft Store package or the portable copies it goes with are gone
+/// (store.rs, portable.rs): Windows deletes the service as it stops, its snapshots go now, and its executable, which
 /// is running, is moved aside and deleted at the next restart (as is its folder, if nothing is in it
 /// by then: turning instant search on again before that puts a new one there).
 ///
@@ -855,24 +884,29 @@ impl Manager for Windows {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Parameters::default()),
             Err(e) => return Err(e),
         };
-        let missing = |e: &io::Error| e.kind() == io::ErrorKind::NotFound;
-        let users = match key.strings(ALLOWED_USERS) {
-            Err(e) if missing(&e) => Vec::new(),
-            other => other?,
-        };
         let package = match key.string(store::VALUE) {
-            Err(e) if missing(&e) => None,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
             other => Some(other?).filter(|family| !family.is_empty()),
         };
-        Ok(Parameters { users, package })
+        Ok(Parameters {
+            users: key.listed(ALLOWED_USERS)?,
+            package,
+            copies: key.listed(portable::COPIES)?,
+        })
     }
 
     fn set_parameters(&self, names: &Names, parameters: &Parameters) -> io::Result<()> {
         let key = Key::create(&names.parameters_key(), true)?;
         key.set_strings(ALLOWED_USERS, &parameters.users)?;
         match &parameters.package {
-            Some(family) => key.set_string(store::VALUE, family),
-            None => key.delete(store::VALUE).map(drop),
+            Some(family) => key.set_string(store::VALUE, family)?,
+            None => drop(key.delete(store::VALUE)?),
+        }
+        key.delete(portable::UNSEEN)?;
+        if parameters.copies.is_empty() {
+            key.delete(portable::COPIES).map(drop)
+        } else {
+            key.set_strings(portable::COPIES, &parameters.copies)
         }
     }
 }

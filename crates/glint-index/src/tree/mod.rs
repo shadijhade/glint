@@ -63,6 +63,8 @@ pub const LINK_FOLDED: u16 = 2;
 
 /// The attribute bit of folders (`FILE_ATTRIBUTE_DIRECTORY`).
 pub const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+/// The attribute of a junction, a symbolic link and the like, which lead elsewhere.
+const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
 /// A file record. There is one per MFT record, used or not, which is millions on a system drive, so it is
 /// packed into 24 bytes. The sequence number shares a word with the size, and the flags use the attributes'

@@ -1,6 +1,8 @@
 //! Paths of records, listing a folder, counting below it, and the disk usage of a folder.
 
-use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, ROOT, Tree, UsageItem};
+use super::{
+    FILE_ATTRIBUTE_REPARSE_POINT, FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, ROOT, Rec, Tree, UsageItem,
+};
 use crate::growth::RecordHasher;
 use crate::{num, wtf8};
 use glint_query::fold_lower;
@@ -8,6 +10,13 @@ use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::hash::BuildHasherDefault;
+
+/// The names in a path below a drive's root, whichever slashes are between them.
+fn parts(relative: &[u8]) -> impl DoubleEndedIterator<Item = &[u8]> {
+    relative
+        .split(|&b| b == b'\\' || b == b'/')
+        .filter(|part| !part.is_empty())
+}
 
 impl Tree {
     /// Path of folder `dir` below the root in WTF-8 (empty for the root), if it hangs off the root.
@@ -100,17 +109,51 @@ impl Tree {
     /// comes before one that matches only in another case or as text, where each unpaired surrogate is U+FFFD.
     #[must_use]
     pub fn resolve_wtf8(&self, relative: &[u8]) -> Option<u32> {
+        parts(relative).try_fold(ROOT, |dir, part| self.folder_in(dir, part))
+    }
+
+    /// The folder right inside `dir` that is named `part`, as `named` finds it.
+    fn folder_in(&self, dir: u32, part: &[u8]) -> Option<u32> {
+        let id = self.named(self.kids.of(dir), part)?;
+        Some(self.links[id as usize].rec)
+    }
+
+    /// The one of the names `ids` that is `part`, in WTF-8: exactly, or else in another case or as text.
+    fn named(&self, ids: &[u32], part: &[u8]) -> Option<u32> {
+        let exactly = ids.iter().find(|&&id| self.name_bytes(id) == part);
+        let found = exactly.or_else(|| {
+            let lower = wtf8::lossy(part).to_lowercase();
+            let folded = fold_lower(&lower);
+            ids.iter().find(|&&id| self.name_is(id, &lower, &folded))
+        });
+        found.copied()
+    }
+
+    /// Whether the file at `relative`, in WTF-8, is there. None when it isn't in the index and a folder on the way is a
+    /// link, as what that leads to is elsewhere.
+    #[must_use]
+    pub fn has_file(&self, relative: &[u8]) -> Option<bool> {
+        let mut folders = parts(relative);
+        let Some(name) = folders.next_back() else {
+            return Some(false);
+        };
         let mut dir = ROOT;
-        for part in relative.split(|&b| b == b'\\' || b == b'/').filter(|p| !p.is_empty()) {
-            let kids = self.kids.of(dir);
-            let id = kids.iter().find(|&&id| self.name_bytes(id) == part).or_else(|| {
-                let lower = wtf8::lossy(part).to_lowercase();
-                let folded = fold_lower(&lower);
-                kids.iter().find(|&&id| self.name_is(id, &lower, &folded))
-            })?;
-            dir = self.links[*id as usize].rec;
+        for part in folders {
+            match self.folder_in(dir, part) {
+                Some(next) => dir = next,
+                None => return self.absent_from(dir),
+            }
         }
-        Some(dir)
+        match self.named(&self.list(dir), name) {
+            Some(id) => Some(!self.recs[self.links[id as usize].rec as usize].dir()),
+            None => self.absent_from(dir),
+        }
+    }
+
+    /// What it means that something isn't in the folder `dir`: it isn't there, or `dir` is a link and it may be.
+    fn absent_from(&self, dir: u32) -> Option<bool> {
+        let is_link = |rec: &Rec| rec.attrs() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+        (!self.rec(dir).is_some_and(is_link)).then_some(false)
     }
 
     /// The folders right inside `dir`, with the total size of each.

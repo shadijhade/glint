@@ -11,6 +11,7 @@ pub mod launch;
 pub mod local_time;
 pub mod pickers;
 pub mod preview_host;
+pub mod restart;
 pub mod secondary;
 pub mod shell_window;
 pub mod tray;

@@ -8,17 +8,24 @@
 //! them, except a portable one, which leaves them alone: they are never its own. File Explorer is never left
 //! running a missing program. Turning an option off removes exactly what turning it on added, and puts back
 //! what folders opened with before.
+//!
+//! A portable copy has verbs of its own beside those, and only while it runs: it adds what was turned on for this PC
+//! ([`crate::portable::choices`]) as it starts and takes it out as it quits ([`leave`]). They are keys that Windows
+//! drops when the user signs out, for a copy that was killed. The folders' default names its verb before the one that
+//! was there, which Windows takes when the first is gone. It has no entry for Win+E, whose keys it takes itself
+//! (`win_e.rs`).
 
 use crate::host::AppHandle;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::said;
 use glint_model::english;
+use serde::{Deserialize, Serialize};
 use std::io;
 
 /// How File Explorer's entries stand, as whether this copy may change them and which are on.
 #[derive(Default, Debug, PartialEq, Eq)]
 pub struct Integration {
-    /// Whether this copy can turn them on: the setup program or Scoop installed it.
+    /// Whether this copy can turn them on: the setup program or Scoop installed it, or it is portable.
     pub available: bool,
     /// This copy is the Microsoft Store's, which Windows keeps out of File Explorer's settings.
     pub store: bool,
@@ -27,7 +34,8 @@ pub struct Integration {
 }
 
 /// The three things File Explorer can do with Glint, each on or off.
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Entries {
     /// "Open in Glint" is on File Explorer's menu.
     pub menu: bool,
@@ -40,13 +48,13 @@ pub struct Entries {
 /// Why File Explorer's entries couldn't be changed.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// This copy wasn't installed by the setup program or Scoop.
+    /// This copy wasn't installed by the setup program or Scoop, and isn't portable.
     #[error("{}", said(english!("Only a copy installed with the setup program or Scoop can do this."), &[]))]
     NotInstalled,
     /// The path of the running exe couldn't be read.
     #[error("{}", said(english!("Glint can't tell where its program is."), &[]))]
     NoExe,
-    /// An entry couldn't be read or changed in the registry.
+    /// An entry couldn't be read or changed in the registry, or a portable copy couldn't write down what it is to do.
     #[error(transparent)]
     Registry(#[from] io::Error),
     /// The blocking task panicked or ended without an answer.
@@ -91,12 +99,17 @@ pub async fn set_explorer_integration(
     .await?
 }
 
-/// At start: entries that run an exe that's gone (a copy deleted without its uninstaller, an install
-/// that moved) are pointed at this copy if the setup program or Scoop installed it, and removed
-/// otherwise. A portable copy leaves them as they are: the drive with that program may only be unplugged.
+/// At start: entries that run an exe that's gone (a copy deleted without its uninstaller, an install that moved) are
+/// pointed at this copy if the setup program or Scoop installed it, and removed otherwise. A portable copy leaves them
+/// as they are, as the drive with that program may only be unplugged, and adds its own.
 pub fn repair(app: &AppHandle) {
     imp::repair(app);
     crate::win_e::follow();
+}
+
+/// As the main window of a portable copy quits: what it had from File Explorer goes back. Any other copy keeps it.
+pub fn leave() {
+    imp::leave();
 }
 
 /// The current user's registry and the exe its entries run, for the Run key too (Start with Windows), the Jump
@@ -110,8 +123,8 @@ pub fn folders_open_here() -> bool {
     imp::folders_open_here()
 }
 
-/// Whether Win+E opens this copy, as its entry in the registry says. Newer builds of Windows 11 don't read the entry
-/// ([`crate::win_e`]).
+/// Whether Win+E opens this copy, as its entry in the registry says, or what was turned on for this PC in a portable
+/// one. Newer builds of Windows 11 don't read the entry ([`crate::win_e`]).
 #[must_use]
 pub fn win_e_opens_here() -> bool {
     imp::win_e_opens_here()
@@ -120,11 +133,12 @@ pub fn win_e_opens_here() -> bool {
 mod imp {
     use super::{Entries, Error, Integration};
     use crate::host::AppHandle;
-    use crate::portable::is_portable;
+    use crate::portable::{self, choices, choose, is_portable};
     use glint_model::paths::into_text;
-    use glint_win::registry;
+    use glint_win::registry::{self, Value};
     use std::io;
     use std::path::{Path, PathBuf};
+    use std::sync::{Mutex, PoisonError};
 
     /// Folders, the empty space in a folder, and drives.
     const PLACES: [&str; 3] = [r"Directory\shell", r"Directory\Background\shell", r"Drive\shell"];
@@ -164,9 +178,22 @@ mod imp {
         pub name: String,
         pub label: String,
         pub exe: PathBuf,
+        /// Whether the keys go when the user signs out: a portable copy's.
+        pub passing: bool,
     }
 
     impl Verbs {
+        /// A portable copy's own. None for any other.
+        fn of_portable() -> Option<Verbs> {
+            Some(Verbs {
+                classes: CLASSES.into(),
+                name: format!("Glint.{}", portable::name()?),
+                label: "Open in Glint (portable)".into(),
+                exe: std::env::current_exe().ok()?,
+                passing: true,
+            })
+        }
+
         /// Running the installed exe, or else this one (whose verbs are only ever taken out).
         fn for_app(app: &AppHandle) -> Option<Verbs> {
             Self::named(app.package_info().name)
@@ -180,6 +207,7 @@ mod imp {
                 label: format!("Open in {name}"),
                 name,
                 exe,
+                passing: false,
             })
         }
 
@@ -196,14 +224,35 @@ mod imp {
             format!(r#""{}" "%V""#, self.exe.display())
         }
 
+        /// Whether folders open with it: a portable copy's verb is the first of all, an installed one's the first after
+        /// those of portable copies, which come and go.
         fn is_default(&self) -> bool {
-            opens_folders(&self.classes, &self.name)
+            let (copies, others) = defaults(&self.classes);
+            is_first(if self.passing { &copies } else { &others }, &self.name)
         }
 
         /// (menu, by default)
         pub(super) fn status(&self) -> (bool, bool) {
             let menu = PLACES.iter().any(|place| registry::exists(&self.key(place)));
             (menu, menu && self.is_default())
+        }
+
+        /// Whether anything of a portable copy's is there: one that was killed can have left its name in the default.
+        fn is_there(&self) -> bool {
+            self.status().0 || defaults(&self.classes).0.contains(&self.name)
+        }
+
+        /// Writes a string under `key`, which is made if it isn't there.
+        ///
+        /// # Errors
+        ///
+        /// When the registry entry can't be written.
+        fn write(&self, key: &str, name: &str, text: &str) -> io::Result<()> {
+            if self.passing {
+                registry::set_passing_string(key, name, text)
+            } else {
+                registry::set_string(key, name, text)
+            }
         }
 
         /// Turns the folder menu entries and the default action on or off.
@@ -223,7 +272,9 @@ mod imp {
                     self.remove()?;
                 }
             }
-            if self.classes == CLASSES {
+            // File Explorer finds them without being told, which has it draw the desktop again. A portable copy would
+            // do that at every start.
+            if self.classes == CLASSES && !self.passing {
                 glint_win::shell::associations_changed();
             }
             Ok(())
@@ -236,11 +287,13 @@ mod imp {
         /// When a registry entry can't be written.
         fn add(&self) -> io::Result<()> {
             for place in PLACES {
+                // Where other apps put theirs, which they can't under a key that goes.
+                registry::create(&format!(r"{}\{place}", self.classes))?;
                 let key = self.key(place);
                 // The command first: an entry is never there without it.
-                registry::set_string(&format!(r"{key}\command"), "", &self.command())?;
-                registry::set_string(&key, "", &self.label)?;
-                registry::set_string(&key, "Icon", &format!("{},0", self.exe.display()))?;
+                self.write(&format!(r"{key}\command"), "", &self.command())?;
+                self.write(&key, "", &self.label)?;
+                self.write(&key, "Icon", &format!("{},0", self.exe.display()))?;
             }
             Ok(())
         }
@@ -261,39 +314,76 @@ mod imp {
         }
 
         /// Makes the folder entry the default, keeping what was the default (if anything) to put back, and takes
-        /// "explore" with it.
+        /// "explore" with it. A portable copy's goes before what is there.
         ///
         /// # Errors
         ///
         /// When a registry value can't be read or written.
         fn take_default(&self) -> io::Result<()> {
-            if !self.is_default() {
-                let verb = self.key(FOLDERS);
-                match registry::get(&self.folders(), "") {
-                    Some(previous) => registry::set(&verb, PREVIOUS, &previous)?,
-                    None => registry::delete_value(&verb, PREVIOUS)?,
-                }
-                registry::set_string(&self.folders(), "", &self.name)?;
+            if self.is_default() {
+                return self.take_explore();
             }
+            let (mut copies, others) = defaults(&self.classes);
+            if self.passing {
+                copies.retain(|copy| *copy != self.name);
+                copies.insert(0, self.name.clone());
+                registry::set_string(&self.folders(), "", &[copies, others].concat().join(","))?;
+                return self.take_explore();
+            }
+            let previous = if copies.is_empty() {
+                registry::get(&self.folders(), "")
+            } else {
+                (!others.is_empty()).then(|| Value::string(&others.join(",")))
+            };
+            let verb = self.key(FOLDERS);
+            match previous {
+                Some(previous) => registry::set(&verb, PREVIOUS, &previous)?,
+                None => registry::delete_value(&verb, PREVIOUS)?,
+            }
+            copies.push(self.name.clone());
+            registry::set_string(&self.folders(), "", &copies.join(","))?;
             self.take_explore()
         }
 
         /// Puts back the default from before, unless something else has changed it since, and gives "explore"
-        /// back.
+        /// back. A portable copy's only goes from before what is there.
         ///
         /// # Errors
         ///
         /// When a registry value can't be read, written or deleted.
         fn give_back_default(&self) -> io::Result<()> {
+            let (mut copies, others) = defaults(&self.classes);
             let verb = self.key(FOLDERS);
-            if self.is_default() {
+            if self.passing {
+                if copies.contains(&self.name) {
+                    copies.retain(|copy| *copy != self.name);
+                    self.set_default(&[copies, others].concat())?;
+                }
+            } else if self.is_default() {
                 match registry::get(&verb, PREVIOUS) {
-                    Some(previous) => registry::set(&self.folders(), "", &previous)?,
-                    None => registry::delete_value(&self.folders(), "")?,
+                    Some(previous) if copies.is_empty() => registry::set(&self.folders(), "", &previous)?,
+                    previous => {
+                        let previous = previous.map(|previous| previous.text());
+                        copies.extend(previous.filter(|previous| !previous.is_empty()));
+                        self.set_default(&copies)?;
+                    }
                 }
             }
             registry::delete_value(&verb, PREVIOUS)?;
             self.give_back_explore()
+        }
+
+        /// Has the folders' default name `verbs`, or nothing.
+        ///
+        /// # Errors
+        ///
+        /// When the registry value can't be written or deleted.
+        fn set_default(&self, verbs: &[String]) -> io::Result<()> {
+            if verbs.is_empty() {
+                registry::delete_value(&self.folders(), "")
+            } else {
+                registry::set_string(&self.folders(), "", &verbs.join(","))
+            }
         }
 
         fn explore_key(&self) -> String {
@@ -317,8 +407,8 @@ mod imp {
                 return Ok(());
             }
             // The command first: an entry is never there without it.
-            registry::set_string(&format!(r"{key}\command"), "", &self.command())?;
-            registry::set_string(&key, HIDDEN, "")
+            self.write(&format!(r"{key}\command"), "", &self.command())?;
+            self.write(&key, HIDDEN, "")
         }
 
         /// Removes "explore" where it runs a Glint, which gives it back to File Explorer.
@@ -361,8 +451,7 @@ mod imp {
         fn exes(&self) -> Vec<String> {
             PLACES
                 .iter()
-                .filter_map(|place| registry::get_string(&format!(r"{}\command", self.key(place)), ""))
-                .filter_map(|command| Some(command.strip_prefix('"')?.split('"').next()?.to_string()))
+                .filter_map(|place| exe_of(&format!(r"{}\command", self.key(place))))
                 .chain(self.explore_exe())
                 .chain(self.win_e_exe())
                 .collect()
@@ -378,16 +467,18 @@ mod imp {
         }
 
         /// The exe the command at `key` runs, when it is this app's by its name (so a copy since moved counts
-        /// too).
+        /// too). Between an installed Glint and a portable one, each has its own.
         fn own_exe(&self, key: &str) -> Option<String> {
-            let command = registry::get_string(key, "")?;
-            let exe = command.strip_prefix('"')?.split('"').next()?.to_string();
+            let exe = exe_of(key)?;
             // The command holds this exe as `display` wrote it.
             let name = into_text(self.exe.file_name()?);
-            Path::new(&exe)
-                .file_name()
-                .is_some_and(|n| n.eq_ignore_ascii_case(&name))
-                .then_some(exe)
+            let is_own = if self.passing {
+                exe.eq_ignore_ascii_case(&into_text(&self.exe))
+            } else {
+                let exe = Path::new(&exe);
+                exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case(&name)) && !portable::is_copy(exe)
+            };
+            is_own.then_some(exe)
         }
 
         pub(super) fn is_win_e(&self) -> bool {
@@ -483,24 +574,78 @@ mod imp {
         registry::delete_value(key, kept)
     }
 
-    /// The folders' default verb is the app's: its name, as `Verbs::for_app` gives it (`AppHandle::package_info`).
+    /// The exe that the command at `key` runs.
+    fn exe_of(key: &str) -> Option<String> {
+        let command = registry::get_string(key, "")?;
+        Some(command.strip_prefix('"')?.split('"').next()?.to_string())
+    }
+
+    /// The verbs that the folders' default names under `classes`, each of which Windows takes when those before it
+    /// aren't there: the ones of portable copies, and the others.
+    fn defaults(classes: &str) -> (Vec<String>, Vec<String>) {
+        let verbs = registry::get_string(&format!(r"{classes}\{FOLDERS}"), "").unwrap_or_default();
+        let verbs = verbs.split(',').filter(|verb| !verb.is_empty());
+        verbs.map(str::to_owned).partition(|verb| is_a_copys(verb))
+    }
+
+    /// Whether `verb` is a portable copy's, by its name ([`Verbs::of_portable`]).
+    fn is_a_copys(verb: &str) -> bool {
+        verb.starts_with("Glint") && verb.contains(".portable-")
+    }
+
+    fn is_first(verbs: &[String], name: &str) -> bool {
+        verbs.first().is_some_and(|verb| verb.eq_ignore_ascii_case(name))
+    }
+
+    /// Takes out what portable copies left that were killed and haven't run since: their names in the folders' default,
+    /// where their entries are gone or run a program that is.
+    ///
+    /// # Errors
+    ///
+    /// When a registry entry can't be written or deleted.
+    fn clear_gone_copies(classes: &str) -> io::Result<()> {
+        for name in defaults(classes).0 {
+            let mut copy = Verbs {
+                classes: classes.to_owned(),
+                name,
+                label: String::new(),
+                exe: PathBuf::new(),
+                passing: true,
+            };
+            if let Some(exe) = exe_of(&format!(r"{}\command", copy.key(FOLDERS))) {
+                copy.exe = exe.into();
+                if copy.exe.exists() {
+                    continue;
+                }
+            }
+            copy.set(false, false)?;
+        }
+        Ok(())
+    }
+
+    /// The folders' default verb is the app's: its name, as `Verbs::for_app` gives it (`AppHandle::package_info`), or a
+    /// portable copy's own.
     pub(super) fn folders_open_here() -> bool {
-        !is_portable() && opens_folders(CLASSES, "Glint")
+        if is_portable() {
+            return Verbs::of_portable().is_some_and(|verbs| verbs.is_default());
+        }
+        is_first(&defaults(CLASSES).1, "Glint")
     }
 
     pub(super) fn win_e_opens_here() -> bool {
-        !is_portable() && Verbs::named("Glint".into()).is_some_and(|verbs| verbs.is_win_e())
-    }
-
-    /// The folders' default verb under `classes` is `name`.
-    fn opens_folders(classes: &str, name: &str) -> bool {
-        registry::get_string(&format!(r"{classes}\{FOLDERS}"), "").is_some_and(|verb| verb.eq_ignore_ascii_case(name))
+        if is_portable() {
+            return choices().file_explorer.win_e;
+        }
+        Verbs::named("Glint".into()).is_some_and(|verbs| verbs.is_win_e())
     }
 
     pub(super) fn status(app: &AppHandle) -> Integration {
-        // Any entries there are another Glint's.
         if is_portable() {
-            return Integration::default();
+            return Integration {
+                available: true,
+                store: false,
+                on: choices().file_explorer,
+            };
         }
         let Some(verbs) = Verbs::for_app(app) else {
             return Integration::default();
@@ -525,6 +670,9 @@ mod imp {
     /// [`Error::NotInstalled`] for a copy that isn't installed, [`Error::NoExe`] when the app can't be found, or when
     /// a registry entry can't be written.
     pub(super) fn set(app: &AppHandle, menu: bool, by_default: bool, win_e: Option<bool>) -> Result<(), Error> {
+        if is_portable() {
+            return set_portable(menu, by_default, win_e);
+        }
         if installed_exe().is_none() {
             return Err(Error::NotInstalled);
         }
@@ -538,8 +686,71 @@ mod imp {
         Ok(())
     }
 
+    /// [`set`] for a portable copy, which does it again at each start on this PC.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NoExe`] when the app can't be found, or when what was asked for can't be written down or a registry
+    /// entry can't be written.
+    fn set_portable(menu: bool, by_default: bool, win_e: Option<bool>) -> Result<(), Error> {
+        let before = choices().file_explorer;
+        let on = Entries {
+            menu: menu || by_default,
+            by_default,
+            win_e: win_e.unwrap_or(before.win_e) && menu,
+        };
+        choose(|choices| choices.file_explorer = on)?;
+        let done = follow_choices();
+        if done.is_err() {
+            let _ = choose(|choices| choices.file_explorer = before);
+        }
+        done
+    }
+
+    /// Whether this copy is quitting. Its entries aren't added any more then, which a start that was cut short would
+    /// do.
+    static LEFT: Mutex<bool> = Mutex::new(false);
+
+    /// Adds a portable copy's entries, or takes them out, as was turned on for this PC. A debug build leaves the
+    /// registry alone, as at its start.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NoExe`] when the app can't be found, or when a registry entry can't be written.
+    fn follow_choices() -> Result<(), Error> {
+        let left = LEFT.lock().unwrap_or_else(PoisonError::into_inner);
+        if cfg!(debug_assertions) || *left {
+            return Ok(());
+        }
+        let verbs = Verbs::of_portable().ok_or(Error::NoExe)?;
+        let on = choices().file_explorer;
+        if on.menu || verbs.is_there() {
+            verbs.set(on.menu, on.by_default)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn leave() {
+        let mut left = LEFT.lock().unwrap_or_else(PoisonError::into_inner);
+        *left = true;
+        if let Some(verbs) = Verbs::of_portable()
+            && verbs.is_there()
+            && let Err(error) = verbs.set(false, false)
+        {
+            crate::crash::note(format_args!("File Explorer still has this copy's entries: {error}"));
+        }
+    }
+
     pub(super) fn repair(app: &AppHandle) {
+        if let Err(error) = clear_gone_copies(CLASSES) {
+            crate::crash::note(format_args!(
+                "a portable Glint's entries that are left can't be taken out: {error}"
+            ));
+        }
         if is_portable() {
+            if let Err(error) = follow_choices() {
+                crate::crash::note(format_args!("File Explorer didn't get this copy's entries: {error}"));
+            }
             return;
         }
         let Some(verbs) = Verbs::for_app(app) else { return };
@@ -562,7 +773,7 @@ mod imp {
     /// The exe the entries can run for as long as this copy is installed: the one the setup program
     /// installed, or a Scoop copy's through its `current` link. A portable copy, one that was only
     /// unpacked or a dev build has none, as it could be moved or deleted with nothing to take the
-    /// entries out.
+    /// entries out. (A portable copy's own entries go by themselves.)
     #[must_use]
     pub fn installed_exe() -> Option<PathBuf> {
         let exe = std::env::current_exe().ok()?;
@@ -619,7 +830,6 @@ mod imp {
     mod tests {
         use super::*;
         use glint_model::cut::Cut;
-        use std::sync::PoisonError;
         use windows::Win32::System::Registry::REG_EXPAND_SZ;
         use windows_registry::CURRENT_USER;
 
@@ -647,7 +857,7 @@ mod imp {
 
         /// How many tests hold a `Scratch`: the last one out removes Software\GlintTests, and one that
         /// starts meanwhile waits, so the key isn't deleted under a test making its own (`ERROR_KEY_DELETED`).
-        static RUNNING: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+        static RUNNING: Mutex<usize> = Mutex::new(0);
 
         /// A scratch HKCU\Software\GlintTests\… standing in for Software\Classes, removed afterwards.
         struct Scratch(String);
@@ -669,6 +879,18 @@ mod imp {
                     name: "GlintTest".into(),
                     label: "Open in GlintTest".into(),
                     exe: PathBuf::from(r"C:\Apps\Glint Test\Glint.exe"),
+                    passing: false,
+                }
+            }
+
+            /// A portable copy's, beside those.
+            fn portable(&self) -> Verbs {
+                Verbs {
+                    name: "GlintTest.portable-1".into(),
+                    label: "Open in GlintTest (portable)".into(),
+                    exe: PathBuf::from(r"D:\Tools\Glint\Glint.exe"),
+                    passing: true,
+                    ..self.verbs()
                 }
             }
         }
@@ -753,7 +975,7 @@ mod imp {
             assert_eq!(dump(&scratch.0), before);
 
             // Another default (with another app's verb, and an odd type): back as it was, type and all.
-            let other = registry::Value {
+            let other = Value {
                 kind: REG_EXPAND_SZ,
                 data: "OtherApp\0".encode_utf16().flat_map(u16::to_le_bytes).collect(),
             };
@@ -850,6 +1072,121 @@ mod imp {
             registry::delete_if_empty(&verbs.folders()).unwrap();
             registry::delete_if_empty(&format!(r"{}\Directory", verbs.classes)).unwrap();
             assert_eq!(dump(&scratch.0), before);
+        }
+
+        /// Drops a portable copy's keys as Windows does when the user signs out, and checks that it does.
+        fn sign_out(verbs: &Verbs) {
+            for key in PLACES
+                .map(|place| verbs.key(place))
+                .into_iter()
+                .chain([verbs.explore_key()])
+            {
+                let lasting = registry::create(&format!(r"{key}\lasting"));
+                assert!(lasting.is_err(), "{key} goes when the user signs out");
+                registry::delete_tree(&key).unwrap();
+            }
+        }
+
+        #[test]
+        fn a_portable_copys_entries_stand_before_those_of_an_installed_one() {
+            let scratch = Scratch::new("portable");
+            let (installed, portable) = (scratch.verbs(), scratch.portable());
+            let default = || registry::get_string(&installed.folders(), "").unwrap_or_default();
+            registry::set_string(&installed.folders(), "", "OtherApp").unwrap();
+            let before = dump(&scratch.0);
+            installed.set(true, true).unwrap();
+            let with_installed = dump(&scratch.0);
+
+            portable.set(true, false).unwrap();
+            assert_eq!(portable.status(), (true, false));
+            portable.set(true, true).unwrap();
+            assert_eq!(default(), "GlintTest.portable-1,GlintTest");
+            assert_eq!((portable.status(), installed.status()), ((true, true), (true, true)));
+            // On twice changes nothing, and "explore" stays the installed one's.
+            portable.set(true, true).unwrap();
+            assert_eq!(
+                installed.explore_exe().as_deref(),
+                Some(r"C:\Apps\Glint Test\Glint.exe")
+            );
+            assert_eq!(portable.explore_exe(), None);
+            portable.set(false, false).unwrap();
+            assert!(!portable.is_there());
+            assert_eq!(dump(&scratch.0), with_installed);
+
+            // The installed one is turned off and on while the other runs, which stays before it.
+            portable.set(true, true).unwrap();
+            installed.set(false, false).unwrap();
+            assert_eq!(default(), "GlintTest.portable-1,OtherApp");
+            installed.set(true, true).unwrap();
+            assert_eq!(default(), "GlintTest.portable-1,GlintTest");
+            installed.set(false, false).unwrap();
+            portable.set(false, false).unwrap();
+            assert_eq!(dump(&scratch.0), before);
+        }
+
+        #[test]
+        fn a_portable_copy_that_was_killed_leaves_folders_to_what_had_them() {
+            let scratch = Scratch::new("portable-killed");
+            let portable = scratch.portable();
+            let default = || registry::get_string(&portable.folders(), "");
+            for had in [None, Some("OtherApp")] {
+                if let Some(had) = had {
+                    registry::set_string(&portable.folders(), "", had).unwrap();
+                }
+                let before = dump(&scratch.0);
+                portable.set(true, true).unwrap();
+                assert!(portable.explore_exe().is_some());
+                sign_out(&portable);
+                assert!(portable.is_there(), "its name is still in the default");
+                // It runs again.
+                portable.set(true, true).unwrap();
+                portable.set(false, false).unwrap();
+                assert_eq!(default().as_deref(), had);
+                assert_eq!(dump(&scratch.0), before);
+
+                // It never does: the next Glint takes the name out, and one that still runs keeps its own.
+                portable.set(true, true).unwrap();
+                sign_out(&portable);
+                let running = Verbs {
+                    name: "GlintTest.portable-2".into(),
+                    exe: std::env::current_exe().unwrap(),
+                    ..scratch.portable()
+                };
+                running.set(true, true).unwrap();
+                clear_gone_copies(&portable.classes).unwrap();
+                let rest = had.map_or_else(String::new, |had| format!(",{had}"));
+                assert_eq!(default(), Some(format!("GlintTest.portable-2{rest}")));
+                running.set(false, false).unwrap();
+                assert_eq!(dump(&scratch.0), before);
+            }
+            // Its program is gone, and its entries aren't yet.
+            portable.set(true, true).unwrap();
+            clear_gone_copies(&portable.classes).unwrap();
+            assert!(!portable.is_there() && portable.explore_exe().is_none());
+        }
+
+        #[test]
+        fn a_portable_copy_does_on_a_pc_what_was_turned_on_there() {
+            let folder = std::env::temp_dir().join(format!("glint-verbs-portable-{}", std::process::id()));
+            let _pretended = portable::testing::as_portable(&folder);
+            let on = || choices().file_explorer;
+            assert_eq!(on(), Entries::default());
+            assert!(!win_e_opens_here());
+            // The two below the menu's need it.
+            set_portable(false, true, Some(false)).unwrap();
+            let folders = Entries {
+                menu: true,
+                by_default: true,
+                win_e: false,
+            };
+            assert_eq!(on(), folders);
+            set_portable(true, true, Some(true)).unwrap();
+            assert!(win_e_opens_here());
+            set_portable(true, false, None).unwrap();
+            assert!(on().win_e && !on().by_default, "what isn't named stays");
+            set_portable(false, false, None).unwrap();
+            assert_eq!(on(), Entries::default());
+            std::fs::remove_dir_all(&folder).unwrap();
         }
 
         #[test]
@@ -1034,7 +1371,7 @@ mod imp {
             registry::set(
                 &folders,
                 "",
-                &registry::Value {
+                &Value {
                     kind: REG_EXPAND_SZ,
                     data: "OtherApp\0".encode_utf16().flat_map(u16::to_le_bytes).collect(),
                 },

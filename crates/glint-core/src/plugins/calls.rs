@@ -372,7 +372,8 @@ pub(super) fn allowed<T>(
 fn code_of<T>(id: String, ready: &Ready<T>) -> Result<(running::Engine, running::Code), Error> {
     let main = ready.plugin.main.as_deref().ok_or(Error::NotRead)?;
     let engine = engine::for_code(&id, &ready.folder, main)?;
-    let own = vec![PathResolver.app_data_dir()?, PathResolver.app_local_data_dir()?];
+    let mut own = vec![PathResolver.app_data_dir()?, PathResolver.app_local_data_dir()?];
+    own.extend(crate::data_folder::usual_folders());
     let agents = agents::About {
         name: ready.plugin.name.clone(),
         kept: offered_by(&id)?,

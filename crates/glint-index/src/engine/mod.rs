@@ -206,6 +206,8 @@ pub(crate) struct Engine {
     /// Interactive requests now running. The hourly recount and compaction wait until it is zero, because they
     /// hold the tree's write lock. The count is only advisory, so `Relaxed` is enough.
     active_requests: std::sync::atomic::AtomicUsize,
+    /// A Glint asked something since the last look for portable copies (portable.rs), which clears it.
+    pub(crate) asked: AtomicBool,
     pub log: Log,
 }
 
@@ -228,6 +230,7 @@ impl Engine {
             stop: Stop::default(),
             workers: Mutex::default(),
             active_requests: std::sync::atomic::AtomicUsize::new(0),
+            asked: AtomicBool::new(false),
             log,
         });
         engine.log.line(&format!(
@@ -323,6 +326,7 @@ impl Engine {
             stop: Stop::default(),
             workers: Mutex::default(),
             active_requests: std::sync::atomic::AtomicUsize::new(0),
+            asked: AtomicBool::new(false),
             log,
         })
     }

@@ -267,7 +267,9 @@ const fn entry(page: Page, label: &'static str, words: &'static str) -> Entry {
 }
 
 /// The row of About that says where Glint keeps its settings.
-const SETTINGS_FOLDER: &str = glint_model::english!("Settings folder");
+const DATA_FOLDER: &str = glint_model::english!("Data folder");
+/// A portable copy's own row beside it.
+const KEEP_PASSWORDS: &str = glint_model::english!("Keep passwords on this PC");
 
 /// Every setting search finds. The labels are the rows' own (English is the key of the words drawn), so a
 /// row renamed in its page must be renamed here too, and a new switch needs an entry:
@@ -1169,8 +1171,13 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::About,
-        SETTINGS_FOLDER,
-        "portable data configuration config backup back up state.json appdata location path move another pc",
+        DATA_FOLDER,
+        "settings folder portable configuration config backup back up state.json appdata location path move change another pc drive",
+    ),
+    entry(
+        Page::About,
+        KEEP_PASSWORDS,
+        "portable password credential manager remember forget sign in out network share nas plugin",
     ),
     entry(
         Page::About,
@@ -1178,6 +1185,16 @@ pub const SEARCH: &[Entry] = &[
         "defaults restore factory original",
     ),
 ];
+
+/// The entries of [`SEARCH`] whose rows this copy of Glint has.
+pub fn searched() -> impl Iterator<Item = &'static Entry> {
+    SEARCH.iter().filter(|entry| match entry.label {
+        // The Microsoft Store's copy can't show its folder, so it has no such row.
+        DATA_FOLDER => !glint_core::packaged(),
+        KEEP_PASSWORDS => glint_core::portable::is_portable(),
+        _ => true,
+    })
+}
 
 /// What search found: each entry whose name or words have every word typed at the start of one of theirs, the
 /// ones named by the words first. In another language than English an entry is found by the name it has on screen as
@@ -1188,10 +1205,7 @@ pub fn find(query: &str) -> Vec<&'static Entry> {
     if wanted.is_empty() {
         return Vec::new();
     }
-    let mut found: Vec<(bool, &'static Entry)> = SEARCH
-        .iter()
-        // The Microsoft Store's copy can't show its folder, so it has no such row.
-        .filter(|entry| entry.label != SETTINGS_FOLDER || !glint_core::packaged())
+    let mut found: Vec<(bool, &'static Entry)> = searched()
         .filter_map(|entry| {
             // The name on screen, when it isn't the English one. A word is looked for anywhere in it: Chinese puts no
             // spaces between words, German joins them, and Arabic puts the article on them.
@@ -1275,6 +1289,11 @@ mod tests {
     fn a_setting_is_found_by_the_name_it_has_on_screen() {
         use glint_model::i18n::{Language, speaking};
 
+        let has_row = |label| find(label).iter().any(|entry| entry.label == label);
+        assert!(!has_row(KEEP_PASSWORDS), "only a portable copy has it");
+        // Which has all the others too.
+        let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+        assert!(has_row(KEEP_PASSWORDS));
         for language in [Language::De, Language::ZhHans, Language::Ar, Language::Ru] {
             speaking(language, || {
                 for entry in SEARCH {

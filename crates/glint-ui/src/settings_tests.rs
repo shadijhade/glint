@@ -93,7 +93,7 @@ fn the_search_index_names_rows_that_are_drawn(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());
     let (mut visual, view) = open_settings(cx, &fake, None);
-    for entry in pages::SEARCH {
+    let mut is_drawn = |entry: &pages::Entry| {
         visual.update(|window, cx| view.update(cx, |v, cx| v.show_page(entry.page, window, cx)));
         settle(&mut visual, |_| true);
         assert!(
@@ -102,5 +102,11 @@ fn the_search_index_names_rows_that_are_drawn(cx: &mut TestAppContext) {
             entry.label,
             entry.page
         );
-    }
+    };
+    pages::searched().for_each(&mut is_drawn);
+    // About has a row more in a portable copy.
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    pages::searched()
+        .filter(|entry| entry.page == pages::Page::About)
+        .for_each(is_drawn);
 }

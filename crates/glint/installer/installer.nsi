@@ -8,7 +8,7 @@
 ; and the Uninstall entry named Glint), the Start menu and desktop shortcuts, the page order (Welcome,
 ; reinstall question, folder, Extra tools), the Installed apps entry, and the switches the updater and
 ; scripted installs use: /S (silent), /P (passive), /UPDATE, /NS (no shortcuts), /R and /ARGS (start Glint
-; afterwards), /TOOLS= and /INSTANTSEARCH (tools.nsh).
+; afterwards), /TOOLS= and /INSTANTSEARCH (tools.nsh). /UNPACK came with 1.1: the update of a portable copy (portable.nsh).
 ;
 ; What is different: no WebView2 step (the GPUI app has no WebView), no nsis_tauri_utils plugin (a
 ; version compare from NSIS's own WordFunc, and Exec to start Glint, which is right as the installer runs
@@ -90,6 +90,9 @@ Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
 
+; Glint: what /UNPACK does before, after and in place of the rest.
+!include "${__FILEDIR__}\portable.nsh"
+
 Name "${PRODUCTNAME}"
 ; Glint: its name and version where NSIS would name itself.
 BrandingText "${PRODUCTNAME} ${VERSION}"
@@ -141,6 +144,9 @@ RequestExecutionLevel user
 Var ReinstallPageCheck
 Page custom PageReinstall PageLeaveReinstall
 Function PageReinstall
+  ; Glint: a portable copy's update has nothing to do with what is installed.
+  ${IfThen} $UnpackInto != "" ${|} Abort ${|}
+
   ; Uninstall previous WiX installation if exists.
   ;
   ; A WiX installer stores the installation info in registry
@@ -373,42 +379,45 @@ FunctionEnd
 
 ; Uninstaller Pages
 ; 1. Confirm uninstall page
-Var DeleteAppDataCheckbox
-Var DeleteAppDataCheckboxState
-!define /ifndef WS_EX_LAYOUTRTL         0x00400000
+Var KeepDataCheckbox
+Var KeepData ; 1 or 0, and nothing where this page isn't shown (/S, /P): the data stays then
+!define /ifndef SS_NOPREFIX 0x80
+
+; Puts a control with TEXT on the page: its window in $3. $1 is the page and $2 its DPI, and the numbers are pixels at
+; 100% scaling.
+!macro GLINT_UN_CONTROL KIND STYLE TEXT X Y WIDTH HEIGHT
+  IntOp $4 ${X} * $2
+  IntOp $4 $4 / 96
+  IntOp $5 ${Y} * $2
+  IntOp $5 $5 / 96
+  IntOp $6 ${WIDTH} * $2
+  IntOp $6 $6 / 96
+  IntOp $7 ${HEIGHT} * $2
+  IntOp $7 $7 / 96
+  System::Call 'user32::CreateWindowEx(i ${__NSD_${KIND}_EXSTYLE}, w "${__NSD_${KIND}_CLASS}", w "", i ${STYLE}, i r4, i r5, i r6, i r7, p r1, p 0, p 0, p 0) p .r3'
+  SendMessage $HWNDPARENT ${WM_GETFONT} 0 0 $4
+  SendMessage $3 ${WM_SETFONT} $4 1
+  SendMessage $3 ${WM_SETTEXT} 0 "STR:${TEXT}"
+!macroend
+
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ConfirmShow
-Function un.ConfirmShow ; Add add a `Delete app data` check box
-  ; $1 inner dialog HWND
-  ; $2 window DPI
-  ; $3 style
-  ; $4 x
-  ; $5 y
-  ; $6 width
-  ; $7 height
+Function un.ConfirmShow ; Glint: whether what it saved stays, and what goes otherwise
   FindWindow $1 "#32770" "" $HWNDPARENT ; Find inner dialog
   System::Call "user32::GetDpiForWindow(p r1) i .r2"
-  ${If} $(^RTL) = 1
-    StrCpy $3 "${__NSD_CheckBox_EXSTYLE} | ${WS_EX_LAYOUTRTL}"
-    IntOp $4 50 * $2
-  ${Else}
-    StrCpy $3 "${__NSD_CheckBox_EXSTYLE}"
-    IntOp $4 0 * $2
+  !insertmacro GLINT_UN_CONTROL CheckBox "${__NSD_CheckBox_STYLE}" "$(keepData)" 0 100 500 25
+  StrCpy $KeepDataCheckbox $3
+  SendMessage $KeepDataCheckbox ${BM_SETCHECK} ${BST_CHECKED} 0
+  !insertmacro GLINT_UN_CONTROL Label "${__NSD_Label_STYLE}" "$(keepDataNot)" 17 126 480 18
+  Push where
+  Call un.GlintAskAboutData
+  Pop $0
+  ${If} $0 != ""
+    !insertmacro GLINT_UN_CONTROL Label "${__NSD_Label_STYLE}|${SS_NOPREFIX}" "$(keepDataWhere)" 17 146 480 48
   ${EndIf}
-  IntOp $5 100 * $2
-  IntOp $6 400 * $2
-  IntOp $7 25 * $2
-  IntOp $4 $4 / 96
-  IntOp $5 $5 / 96
-  IntOp $6 $6 / 96
-  IntOp $7 $7 / 96
-  System::Call 'user32::CreateWindowEx(i r3, w "${__NSD_CheckBox_CLASS}", w "$(deleteAppData)", i ${__NSD_CheckBox_STYLE}, i r4, i r5, i r6, i r7, p r1, i0, i0, i0) i .s'
-  Pop $DeleteAppDataCheckbox
-  SendMessage $HWNDPARENT ${WM_GETFONT} 0 0 $1
-  SendMessage $DeleteAppDataCheckbox ${WM_SETFONT} $1 1
 FunctionEnd
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.ConfirmLeave
 Function un.ConfirmLeave
-  SendMessage $DeleteAppDataCheckbox ${BM_GETCHECK} 0 0 $DeleteAppDataCheckboxState
+  SendMessage $KeepDataCheckbox ${BM_GETCHECK} 0 0 $KeepData
 FunctionEnd
 !define MUI_PAGE_CUSTOMFUNCTION_PRE un.SkipIfPassive
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -439,6 +448,8 @@ Function .onInit
 
   !insertmacro SetContext
 
+  !insertmacro GLINT_UNPACK_INIT
+
   ${If} $INSTDIR == "${PLACEHOLDER_INSTALL_DIR}"
     ; Set default install location
     StrCpy $INSTDIR "$LOCALAPPDATA\${PRODUCTNAME}"
@@ -448,13 +459,18 @@ Function .onInit
 FunctionEnd
 
 Section Install
+  ClearErrors
   SetOutPath $INSTDIR
 
-  !insertmacro NSIS_HOOK_PREINSTALL
+  ${If} $UnpackInto == ""
+    !insertmacro NSIS_HOOK_PREINSTALL
 
-  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
-  ; rg and fd a closed Glint left running (hooks.nsh)
-  !insertmacro GLINT_CLOSE_TOOLS
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    ; rg and fd a closed Glint left running (hooks.nsh)
+    !insertmacro GLINT_CLOSE_TOOLS
+  ${Else}
+    Call GlintBeginUnpacking
+  ${EndIf}
 
   ; Copy main executable
   File "${STAGE}\${MAINBINARYNAME}.exe"
@@ -483,6 +499,10 @@ Section Install
   !ifdef HAVE_SERVICE_FORMER_SIG
     File /a "${STAGE}\shadui-index.exe.sig"
   !endif
+
+  ${If} $UnpackInto != ""
+    Call GlintEndUnpacking ; and the setup program with it
+  ${EndIf}
 
   ; Create uninstaller
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -579,6 +599,16 @@ Section Uninstall
   ; rg and fd a closed Glint left running (hooks.nsh)
   !insertmacro GLINT_CLOSE_TOOLS
 
+  ; Glint: what it saved goes when the person doesn't keep it. This is for what only Glint can find, and the two usual
+  ; folders go below. An answer says what is still there.
+  ${If} $KeepData == 0
+  ${AndIf} $UpdateMode <> 1
+    Push remove
+    Call un.GlintAskAboutData
+    Pop $0
+    ${IfThen} $0 != "" ${|} MessageBox MB_ICONEXCLAMATION "$(dataStays)" ${|}
+  ${EndIf}
+
   ; Delete the app directory and its content from disk
   ; Copy main executable
   Delete "$INSTDIR\${MAINBINARYNAME}.exe"
@@ -646,9 +676,9 @@ Section Uninstall
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${EndIf}
 
-  ; Delete app data if the checkbox is selected
+  ; Delete app data if the person doesn't keep it
   ; and if not updating
-  ${If} $DeleteAppDataCheckboxState = 1
+  ${If} $KeepData == 0
   ${AndIf} $UpdateMode <> 1
     ; Clear the install location $INSTDIR from registry
     DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
@@ -676,6 +706,32 @@ Section Uninstall
     SetAutoClose true
   ${EndIf}
 SectionEnd
+
+; Glint: asks it what the uninstaller doesn't know about its data (data_folder/uninstall.rs in glint-core). Push "where" or
+; "remove", call, and pop the answer. No register changes.
+Function un.GlintAskAboutData
+  Exch $0
+  Push $1 ; the file with the answer
+  Push $2 ; a line of it
+  InitPluginsDir
+  Delete "$PLUGINSDIR\data-folder.txt"
+  ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" data-folder $0 "$PLUGINSDIR\data-folder.txt"'
+  StrCpy $0 ""
+  ClearErrors
+  FileOpen $1 "$PLUGINSDIR\data-folder.txt" r
+  ${DoUntil} ${Errors}
+    FileReadUTF16LE $1 $2
+    ${IfNot} ${Errors}
+      StrCpy $0 "$0$2"
+    ${Else}
+      SetErrors
+    ${EndIf}
+  ${Loop}
+  FileClose $1
+  Pop $2
+  Pop $1
+  Exch $0
+FunctionEnd
 
 ; Glint: deletes the folder on top of the stack, and of each link in it only the link. RmDir /r goes on into the folder
 ; that a link leads to and empties it: the one that a plugin is written in, when Glint's plugins folder has a link to it

@@ -8,7 +8,7 @@
 //! meanwhile and every view shows how it went. The card reads the service again whenever the shared model changes,
 //! which asks while a drive is being read.
 //!
-//! A portable copy only shows how the service does ([`can_change`]).
+//! A portable copy only shows how an installed Glint's service does ([`can_change`]).
 
 use super::backend::{Backend, IndexInfo, IndexState, Volume};
 use super::widgets::{self, bad, good};
@@ -285,8 +285,8 @@ fn enable_label(state: IndexState) -> SharedString {
 }
 
 impl InstantSearch {
-    /// What turning it on does, and what removes it. A portable copy says whose service it uses.
-    fn explanation(&self) -> String {
+    /// What turning it on does, and what removes it. A portable copy says when it uses an installed Glint's service.
+    pub(super) fn explanation(&self) -> String {
         if !can_change() {
             return i18n::translate(ONLY_ASKS).to_string();
         }
@@ -298,6 +298,12 @@ impl InstantSearch {
             text.push(' ');
             text.push_str(&t!(
                 "Uninstalling Glint from the Microsoft Store removes it too, within the hour, unless another copy of Glint here uses it."
+            ));
+        }
+        if glint_core::portable::is_portable() {
+            text.push(' ');
+            text.push_str(&t!(
+                "The service is installed in Windows, not in Glint's folder. It removes itself a few hours after that folder is deleted, or after a week without Glint when the folder is on a USB stick or a network drive."
             ));
         }
         text

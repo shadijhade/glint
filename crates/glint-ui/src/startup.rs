@@ -86,6 +86,10 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     }
     glint_core::startup::mark("window placed");
     notify_settings_trouble(cx);
+    if let Some(main) = main_window(cx) {
+        main.update(cx, |_, window, cx| crate::data_folder::tell(window, cx))
+            .ok();
+    }
 
     // The first folders (last time's tabs, or what Glint was started with), then later launches: those wait
     // for the first ones, since the restored session would replace tabs placed before it. (A secondary window has
@@ -250,7 +254,10 @@ fn save_failed_words(why: &persistence::SaveError) -> SharedString {
 /// Tells the person when this run saves nothing, and why, and when what was saved couldn't be read and was set aside.
 fn notify_settings_trouble(cx: &mut App) {
     for why in persistence::unsaved(cx).to_vec() {
-        let (title, text) = unsaved_words(why);
+        // The start asks what to do without the folder instead (`crate::data_folder::tell`).
+        let Some((title, text)) = unsaved_words(why) else {
+            continue;
+        };
         // It is so until Glint ends, so the notice goes when it is closed.
         notify(cx, Notification::warning(text).title(title).autohide(false));
     }
@@ -274,26 +281,29 @@ fn notify_settings_trouble(cx: &mut App) {
     }
 }
 
-/// What the person is told when this run saves nothing: a title, and why.
-fn unsaved_words(why: persistence::Unsaved) -> (SharedString, SharedString) {
+/// What the person is told when this run saves nothing: a title, and why. None when the folder isn't there, which is a
+/// question.
+fn unsaved_words(why: persistence::Unsaved) -> Option<(SharedString, SharedString)> {
     let title = match why {
+        persistence::Unsaved::Missing => return None,
         persistence::Unsaved::Unreadable => t!("Your saved settings couldn't be read"),
         persistence::Unsaved::InUse | persistence::Unsaved::ReadOnly => t!("Changes won't be saved"),
     };
     let text = match why {
+        persistence::Unsaved::Missing => return None,
         persistence::Unsaved::Unreadable => {
             t!("Glint started with its defaults and left the file as it is. What you change now won't be saved.")
         }
         // On another PC, in another session of Windows, or one here that no longer answers.
         persistence::Unsaved::InUse => t!(
-            "This portable Glint is also open elsewhere, on this PC or on another one, and that one does the saving. To save here, close it there and start Glint again."
+            "Another Glint has the same data folder open, on this PC or on another one, and that one does the saving. To save here, close it there and start Glint again."
         ),
         persistence::Unsaved::ReadOnly => {
             let folder = glint_core::host::PathResolver.app_data_dir().unwrap_or_default();
             t!("Glint can't write in {folder}.", folder = into_text(folder))
         }
     };
-    (title, text)
+    Some((title, text))
 }
 
 /// The function that shows the main window once (when `wanted`), also called by a timer. The main window comes up
@@ -548,6 +558,15 @@ fn ask_before_quitting(window: &mut Window, cx: &mut App, then: AfterYes) {
     }
 }
 
+/// Has Glint start again, after the question that quitting asks.
+pub(crate) fn start_again(window: &mut Window, cx: &mut App) {
+    let again: AfterYes = Rc::new(|_, cx| {
+        crate::platform::restart::ask();
+        cx.quit();
+    });
+    ask_before_quitting(window, cx, again);
+}
+
 /// Closes the main window after the questions: the hidden Quick Search window goes too, and the app quits.
 fn quit_now(window: &mut Window, cx: &mut App) {
     quick_search::close(cx);
@@ -682,7 +701,11 @@ fn start_updater(cx: &mut App, in_tray: bool) {
     })
     .detach();
     cx.on_app_quit(|cx| {
-        crate::updater::on_quit(cx);
+        // The setup program closes the Glint that it finds, which is the one that starts now. The update waits for the
+        // next time that Glint quits.
+        if !crate::platform::restart::is_asked() {
+            crate::updater::on_quit(cx);
+        }
         async {}
     })
     .detach();

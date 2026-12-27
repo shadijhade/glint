@@ -2,10 +2,16 @@
 //! That folder is then all there is of it: a copy of it is a backup, and on a stick it goes from PC to PC.
 //!
 //! A file named `.portable` beside the program makes a copy portable. It is looked for once, the first time anything
-//! asks. Such a copy leaves the PC as it is: no entries of File Explorer's, no Start with Windows, nothing changed about
-//! the instant search service, and a temp folder of its own that goes with it. It runs beside an installed Glint, and
+//! asks. Such a copy leaves the PC as it is until it is told otherwise there ([`choices()`]), and what it then does
+//! to it doesn't outlast it: it takes File Explorer's entries only while it runs, the instant search service that it
+//! turned on goes once the copy is gone, and its temp folder goes with it. It runs beside an installed Glint, and
 //! neither reads what the other keeps.
 
+mod choices;
+
+pub use choices::{Choices, choices, choose, known_choices};
+
+use crate::data_folder::{held_elsewhere, take};
 use crate::fsx::lowercase;
 use crate::host::PathResolver;
 use crate::media_tools::seahash;
@@ -13,18 +19,16 @@ use glint_model::store::{Anchors, Volume};
 use glint_win::network::mapped_share;
 use glint_win::shell::KnownFolder;
 use glint_win::volumes::{DriveType, drive_type, volume_guid, volume_serial};
-use std::fs::File;
-use std::io;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The file that makes a copy portable, and the same as it comes out where Windows hides the extensions of files. What
 /// is in it is never read.
 const MARKS: [&str; 2] = [".portable", ".portable.txt"];
-/// The file of [`LOCK`], which every start of a portable copy leaves in its data folder: one that lost its mark stays
-/// portable, so that its settings don't seem to be gone. No other program that keeps a `data` folder has it.
+/// The file of [`crate::data_folder::hold`], which every start of a portable copy leaves in its data folder: one that
+/// lost its mark stays portable, so that its settings don't seem to be gone. No other program that keeps a `data`
+/// folder has it.
 const STARTED: &str = r"data\glint.lock";
 /// Any of these beside the program says that an installer looks after the copy: the setup program's uninstaller, or
 /// Scoop's record of what it installed (since its 0.6, and before).
@@ -78,6 +82,11 @@ impl Copy {
     }
 }
 
+/// Whether the program at `exe` is a portable copy.
+pub(crate) fn is_copy(exe: &Path) -> bool {
+    matches!(Copy::of(exe), Copy::Portable(_))
+}
+
 /// Whether an installer looks after the program at `exe`: the setup program or Scoop.
 #[must_use]
 pub fn looked_after(exe: &Path) -> bool {
@@ -121,6 +130,15 @@ pub fn mark_ignored() -> bool {
 #[must_use]
 pub fn folder() -> Option<&'static Path> {
     portable().map(|portable| portable.folder.as_path())
+}
+
+/// Whether the copy in `folder` is on a stick or another drive that somebody can take out of the PC.
+#[must_use]
+pub fn is_on_a_stick(folder: &Path) -> bool {
+    folder
+        .ancestors()
+        .last()
+        .is_some_and(|root| drive_type(root) == DriveType::Removable)
 }
 
 /// Where a portable copy keeps what it saves. None for any other copy.
@@ -172,81 +190,6 @@ fn volume(folder: &Path) -> Option<Volume> {
         id: format!("{serial:08X}"),
         removable: drive_type(&root) == DriveType::Removable,
     })
-}
-
-/// The file whose open handle says that a Glint has the data folder.
-const LOCK: &str = "glint.lock";
-/// How long the lock is waited for: a Glint that is just quitting holds it until it ends.
-const PATIENCE: Duration = Duration::from_millis(600);
-
-/// Whether this run may save in the data folder ([`hold`]).
-#[derive(Debug)]
-pub enum Hold {
-    /// It may: the folder is this run's, or this copy isn't portable.
-    Held,
-    /// A Glint on another PC or in another session of Windows has the folder open. Saving here would undo what it saves.
-    InUse,
-    /// The folder can't be written: a stick with its write protection on, a folder of an administrator's.
-    ReadOnly(io::Error),
-}
-
-/// Takes a portable copy's data folder for this run, which the main window does before it reads what is in it. Further
-/// windows are of the same Glint and don't ask. The folder can be read, and copied, all the while.
-pub fn hold() -> Hold {
-    // Kept open until the program ends, which is what holds the folder.
-    static HELD: OnceLock<File> = OnceLock::new();
-    let Some(data) = data() else {
-        return Hold::Held;
-    };
-    match take(data, PATIENCE) {
-        Ok(Some(lock)) => {
-            let _ = HELD.set(lock);
-            Hold::Held
-        }
-        Ok(None) => {
-            ELSEWHERE.store(true, Ordering::Relaxed);
-            Hold::InUse
-        }
-        Err(error) => Hold::ReadOnly(error),
-    }
-}
-
-/// Set once [`hold`] found that another Glint has the folder. Process-wide, as the folder is.
-static ELSEWHERE: AtomicBool = AtomicBool::new(false);
-
-/// Whether another Glint has this copy's data folder ([`Hold::InUse`]). What this run would keep there for its next start
-/// is then left as the other one has it.
-#[must_use]
-pub fn held_elsewhere() -> bool {
-    ELSEWHERE.load(Ordering::Relaxed)
-}
-
-/// The lock in `data`, waited for up to `patience`. None when another Glint has it.
-///
-/// # Errors
-///
-/// When the folder can't be made, or nothing can be written in it.
-fn take(data: &Path, patience: Duration) -> io::Result<Option<File>> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-    use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
-    std::fs::create_dir_all(data)?;
-    let start = Instant::now();
-    loop {
-        // Others may read it, so that the folder can be copied, but not open it to write, as this does.
-        let opened = File::options()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .share_mode(FILE_SHARE_READ.0)
-            .open(data.join(LOCK));
-        match opened {
-            // Windows opens a file to write on a write-protected stick as well, and refuses to change it.
-            Ok(lock) => return lock.set_len(0).map(|()| Some(lock)),
-            Err(error) if !crate::fsx::held_open(&error) => return Err(error),
-            Err(_) if start.elapsed() >= patience => return Ok(None),
-            Err(_) => std::thread::sleep(Duration::from_millis(20)),
-        }
-    }
 }
 
 /// As a window of a portable copy quits: its temp folder goes, so that nothing of it stays on this PC. What was copied
@@ -457,59 +400,17 @@ mod tests {
     }
 
     #[test]
-    fn one_glint_has_the_folder_and_it_can_be_copied_meanwhile() {
-        let scratch = Scratch::new("lock");
+    fn the_last_window_is_the_one_without_another_that_has_the_folder() {
+        let scratch = Scratch::new("last");
         let data = scratch.0.join("data");
         let held = take(&data, Duration::ZERO).unwrap().expect("nobody else has it");
-        assert!(
-            take(&data, Duration::ZERO).unwrap().is_none(),
-            "a second one is refused"
-        );
         assert!(!is_last(&data, true), "the main window still runs");
         assert!(is_last(&data, false), "which has the folder itself");
-        let copied = scratch.0.join("copied");
-        std::fs::copy(data.join(LOCK), &copied).expect("a copy of the folder takes the lock's file along");
         drop(held);
-        assert!(
-            take(&data, Duration::ZERO).unwrap().is_some(),
-            "and free again once it ended"
-        );
         assert!(is_last(&data, true));
-    }
-
-    #[test]
-    fn a_glint_that_is_just_quitting_is_waited_for() {
-        let scratch = Scratch::new("patience");
-        let data = scratch.0.join("data");
-        let held = take(&data, Duration::ZERO).unwrap().unwrap();
-        let quitting = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(60));
-            drop(held);
-        });
-        assert!(take(&data, Duration::from_secs(20)).unwrap().is_some());
-        quitting.join().unwrap();
-    }
-
-    #[test]
-    fn a_folder_that_cannot_be_written_is_an_error_and_not_another_glint() {
-        let scratch = Scratch::new("read-only");
-        // A file where the folder would be: nothing can be made in it, whoever asks.
+        // Where nothing can be written, nobody can tell.
         scratch.put("no folder");
-        assert!(take(&scratch.0.join("no folder"), Duration::ZERO).is_err());
-        // The folder is there, and Windows refuses to have its file written.
-        let data = scratch.0.join("data");
-        drop(take(&data, Duration::ZERO).unwrap());
-        let read_only = |on| {
-            let lock = data.join(LOCK);
-            let mut access = std::fs::metadata(&lock).unwrap().permissions();
-            access.set_readonly(on);
-            std::fs::set_permissions(&lock, access).unwrap();
-        };
-        read_only(true);
-        assert!(take(&data, Duration::ZERO).is_err());
-        assert!(!is_last(&data, true), "nobody can tell");
-        read_only(false);
-        assert!(take(&data, Duration::ZERO).unwrap().is_some());
+        assert!(!is_last(&scratch.0.join("no folder"), true));
     }
 
     #[test]
@@ -529,7 +430,7 @@ mod tests {
         assert!(!is_portable());
         assert_eq!((folder(), data(), name()), (None, None, None));
         assert_eq!(PathResolver.temp_dir(), std::env::temp_dir().join("Glint"));
-        assert!(matches!(hold(), Hold::Held));
+        assert!(matches!(crate::data_folder::hold(), crate::data_folder::Hold::Held));
         let _pretended = testing::with_ignored_mark();
         assert!(mark_ignored() && !is_portable());
         assert!(PathResolver.app_data_dir().unwrap().ends_with(crate::host::IDENTIFIER));

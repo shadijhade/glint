@@ -19,6 +19,7 @@ pub mod checksums;
 pub mod cleanup;
 pub mod compare;
 pub mod crash;
+pub mod data_folder;
 pub mod data_lens;
 pub mod dialogs;
 pub mod doctext;
@@ -150,8 +151,7 @@ pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), host::async_ru
 }
 
 /// Whether the setup program installed this copy (it leaves `uninstall.exe` next to the app; the Scoop
-/// manifest deletes the one 7-Zip extracts). Only those update themselves: a Scoop or [portable] copy, one that was only
-/// unpacked, or a dev build, is updated by whatever put it there, so the app just links to the new release.
+/// manifest deletes the one 7-Zip extracts).
 #[must_use]
 pub fn installed_by_setup() -> bool {
     std::env::current_exe().is_ok_and(|exe| exe.with_file_name("uninstall.exe").exists())
@@ -210,8 +210,8 @@ pub fn store_copy() -> bool {
 
 /// Glint started by itself as a helper: reading a JSON, YAML or TOML file for its tree (jq), measuring folder
 /// sizes (pdu's engine), the benchmark CLI, the document reader for Documents search, reading a RAR archive, the
-/// installer's tool installs, or being the MCP server of an agent. Its exit code once it has answered; `None` for the
-/// app.
+/// installer's tool installs, what the uninstaller asks about the data, or being the MCP server of an agent. Its exit
+/// code once it has answered; `None` for the app.
 pub fn worker() -> Option<i32> {
     jq::worker()
         .or_else(sizes::worker)
@@ -219,6 +219,7 @@ pub fn worker() -> Option<i32> {
         .or_else(doctext::worker)
         .or_else(archive::rar::worker)
         .or_else(tools::cli)
+        .or_else(data_folder::cli)
         .or_else(plugins::worker)
         .or_else(retired::cli)
 }

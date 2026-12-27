@@ -96,11 +96,14 @@ pub fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> gpui_ki
 }
 
 /// `text` with a place behind each backslash where a row can end. A path has no other, so a long one was cut in the
-/// middle of a folder's name. Visual text only, as with [`isolate`].
+/// middle of a folder's name. The two backslashes before a server's name stay with it. Visual text only, as with
+/// [`isolate`].
 #[must_use]
 pub fn breaks_at_folders(text: SharedString) -> SharedString {
     if text.contains('\\') {
-        text.replace('\\', "\\\u{200B}").into()
+        text.replace('\\', "\\\u{200B}")
+            .replace("\\\u{200B}\\\u{200B}", "\\\u{2060}\\")
+            .into()
     } else {
         text
     }

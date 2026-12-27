@@ -1229,7 +1229,8 @@ fn a_server_that_wants_a_password_is_signed_in_to_for_all_it_shares(cx: &mut Tes
 }
 
 /// A connection from another PC's settings has its user name and no password: that is said, not that the password was
-/// refused. A portable copy, which keeps a password until its person signs out of Windows, says so where it asks for one.
+/// refused. A portable copy, which has a password kept until its person signs out of Windows, says so where it asks for
+/// one, unless passwords are to be kept on this PC.
 #[gpui_kit::test]
 fn a_share_without_a_password_on_this_pc_asks_for_it(cx: &mut TestAppContext) {
     use glint_core::remote::smb::Trouble;
@@ -1243,19 +1244,25 @@ fn a_share_without_a_password_on_this_pc_asks_for_it(cx: &mut TestAppContext) {
         Some("Glint knows your user name for “photos”, but no password is kept on this PC. Type it to sign in.")
     );
     assert_eq!(ui.role_of("Sign in…"), Some(Role::Button));
-    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
-    for trouble in [Trouble::NoPassword, Trouble::SignIn] {
+    let folder = std::env::temp_dir().join(format!("glint-share-portable-{}", std::process::id()));
+    let _pretended = glint_core::portable::testing::as_portable(&folder);
+    let mut said = |trouble| {
         disk.refuse_share(share, trouble);
         ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
         ui.frame();
+        ui.described("Sign in to nas").unwrap_or_default()
+    };
+    for trouble in [Trouble::NoPassword, Trouble::SignIn] {
         assert_eq!(
-            ui.described("Sign in to nas").as_deref(),
-            Some(
-                "nas wants a user name and password for “photos”. A portable Glint keeps the password until you sign out of Windows, and never in its folder."
-            ),
+            said(trouble),
+            "nas wants a user name and password for “photos”. A portable Glint keeps the password until you sign out of Windows, and never in its folder.",
             "{trouble:?}"
         );
     }
+    glint_core::portable::choose(|choices| choices.keep_passwords = true).expect("the folder can be written");
+    assert!(said(Trouble::NoPassword).contains("no password is kept on this PC"));
+    assert!(said(Trouble::SignIn).contains("signs in by itself from then on"));
+    std::fs::remove_dir_all(&folder).expect("deleted");
 }
 
 #[gpui_kit::test]

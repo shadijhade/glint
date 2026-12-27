@@ -13,6 +13,7 @@
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 
 mod about;
+mod data_folder;
 mod marks_follow;
 mod selftest;
 mod startup;
@@ -45,6 +46,10 @@ pub fn run() -> i32 {
         platform::launch::Startup::Exit => return 0,
         platform::launch::Startup::Run(request) => request,
     };
+    // Windows starts Glint before it has every drive there, and the data can be on one of those.
+    if request.tray {
+        glint_core::data_folder::wait_for_it(platform::launch::is_called);
+    }
     // The last session's folders are read now, on a thread of their own, while GPUI and the GPU are made (that
     // takes 85-155 ms): a tab's first listing is then waiting for it. A secondary window leaves it to the main one.
     if !platform::secondary::is_secondary() {
@@ -104,5 +109,6 @@ pub fn run() -> i32 {
     platform::tray::shutdown();
     platform::preview_host::shutdown();
     perf::write_kept();
+    platform::restart::start_if_asked();
     core_bridge::exit_code()
 }

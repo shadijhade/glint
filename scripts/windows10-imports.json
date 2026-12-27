@@ -18,6 +18,7 @@
             "CreateRestrictedToken",
             "CreateServiceW",
             "CredDeleteW",
+            "CredEnumerateW",
             "CredFree",
             "CredReadW",
             "CredWriteW",

@@ -53,6 +53,8 @@ mod install;
 #[cfg(windows)]
 mod pipe;
 #[cfg(windows)]
+mod portable;
+#[cfg(windows)]
 mod refs;
 #[cfg(windows)]
 mod service;

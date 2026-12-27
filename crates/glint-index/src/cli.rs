@@ -2,6 +2,7 @@
 
 use crate::client::{self, Event};
 use crate::engine::{self, Stop};
+use crate::install::TurnedOnBy;
 use crate::proto::{SearchAnswer, SearchMatching, SearchRequest, UsageRequest};
 use crate::query::{Excludes, NameMatcher};
 use crate::tree::{ROOT, Rec, Search, Tree};
@@ -18,9 +19,10 @@ const USAGE: &str = "\
 glint-index: instant file name search and folder sizes for Glint
 
   service                     run as the Windows service (started by Windows)
-  install [--allow-sid SID] [--package FAMILY]
+  install [--allow-sid SID] [--package FAMILY | --portable PROGRAM]
                               install and start the service (administrator), moving one under its
-                              former names over; FAMILY: the Microsoft Store package it goes with
+                              former names over; FAMILY: the Microsoft Store package it goes with;
+                              PROGRAM: the portable Glint it goes with, with any others
   uninstall                   stop and remove it, with its snapshots, under either names
                               (administrator)
   grant SID PATH              give a user read access to a folder and what's in it, as File
@@ -50,6 +52,15 @@ glint-index: instant file name search and folder sizes for Glint
 
 fn values(args: &[String], flag: &str) -> Vec<String> {
     args.windows(2).filter(|w| w[0] == flag).map(|w| w[1].clone()).collect()
+}
+
+/// The copy of Glint that `install`'s `--package` and `--portable` name.
+fn turned_on_by<'a>(packages: &'a [String], programs: &'a [String]) -> TurnedOnBy<'a> {
+    match (packages, programs) {
+        ([family, ..], _) => TurnedOnBy::Store(family),
+        ([], [program, ..]) => TurnedOnBy::Portable(program),
+        ([], []) => TurnedOnBy::Installed,
+    }
 }
 
 fn letters(items: impl IntoIterator<Item = String>) -> Vec<char> {
@@ -95,7 +106,7 @@ pub fn main() -> i32 {
         },
         Some("install") => match install::install(
             &values(rest, "--allow-sid"),
-            values(rest, "--package").first().map(String::as_str),
+            turned_on_by(&values(rest, "--package"), &values(rest, "--portable")),
         ) {
             Ok(()) => {
                 println!("Installed and started {}.", Names::CURRENT.service);
@@ -335,7 +346,7 @@ fn run(args: &[String]) -> i32 {
     if let Err(e) = win::on_console_control(move || stopping.set()) {
         eprintln!("Ctrl+C would end the service without saving its snapshots: {e}");
     }
-    match service::run(&stop, &service::Allowed::users(allowed), only, true, false, || {
+    match service::run(&stop, &service::Allowed::users(allowed), only, true, None, || {
         eprintln!("Listening on {}; Ctrl+C stops.", Names::CURRENT.pipes[0]);
     }) {
         Ok(()) => 0,

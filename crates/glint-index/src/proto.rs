@@ -92,10 +92,16 @@ pub enum Request {
     },
     /// Renames, moves and deletions on the indexed drives, newest first.
     History(HistoryRequest),
-    /// A copy of Glint other than the Microsoft Store's declares that it uses the service, so the service stays
-    /// when the Store copy that installed it is removed (store.rs). Answered with the status. An older service
-    /// closes the pipe.
+    /// An installed copy of Glint other than the Microsoft Store's declares that it uses the service, so the service
+    /// stays when the Store copy that installed it is removed (store.rs), or the portable copies (portable.rs).
+    /// Answered with the status. An older service closes the pipe.
     Claim,
+    /// A portable copy of Glint declares that it uses the service, which stays as long as one of those does when it
+    /// goes with them (portable.rs). Answered with the status. An older service closes the pipe.
+    Portable {
+        /// The full path of the copy's program.
+        program: String,
+    },
     /// A newer service build to replace this one (update.rs). Carries its signature (the text of a .sig file)
     /// and is followed by `size` bytes of the executable. Answered with Updating, then the service restarts
     /// into it. An older service closes the pipe.

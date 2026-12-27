@@ -4,7 +4,6 @@
 
 use super::SettingsView;
 use super::appearance::hidden_by;
-use super::integration::needs_installing;
 use super::labels;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
@@ -444,11 +443,12 @@ impl SettingsView {
             .into_any_element()
     }
 
-    /// Glint without its window: in the tray, and from when a person signs in, which a portable copy can't be.
+    /// Glint without its window: in the tray, and from when a person signs in, which is this PC's own with a portable
+    /// copy.
     fn background(s: &Settings, t: &theme::Tokens) -> AnyElement {
-        let portable = glint_core::portable::is_portable();
-        let starts_hint = if portable {
-            needs_installing()
+        let starts_hint = if glint_core::portable::is_portable() {
+            // For translators: under “Start with Windows” of a portable Glint, which goes from one PC to the next.
+            t!("In the tray, when you sign in to this PC. Other PCs keep what you chose there")
         } else {
             t!("In the tray, when you sign in")
         };
@@ -479,8 +479,8 @@ impl SettingsView {
                 "start-with-windows",
                 t!("Start with Windows"),
                 Some(starts_hint),
-                s.startup.start_with_windows && s.startup.keep_in_tray && !portable,
-                portable || !s.startup.keep_in_tray,
+                s.startup.start_with_windows && s.startup.keep_in_tray,
+                !s.startup.keep_in_tray,
                 |on, _, cx| state::update(cx, |s| s.startup.start_with_windows = on),
                 t,
             )

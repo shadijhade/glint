@@ -314,7 +314,7 @@ fn installs_where_there_was_nothing() {
         &manager,
         &Record::Install {
             allow: &allow,
-            package: Some(PACKAGE),
+            by: TurnedOnBy::Store(PACKAGE),
         },
     );
     result.unwrap();
@@ -334,7 +334,8 @@ fn installs_where_there_was_nothing() {
         manager.parameters(&Names::CURRENT).unwrap(),
         Parameters {
             users: allow,
-            package: Some(PACKAGE.into())
+            package: Some(PACKAGE.into()),
+            ..Parameters::default()
         }
     );
 }
@@ -348,6 +349,7 @@ fn updates_the_service_there_and_adds_the_user() {
     let had = Parameters {
         users: users(&[OTHER]),
         package: Some(PACKAGE.into()),
+        ..Parameters::default()
     };
     manager.register(&Names::CURRENT, &target, true, had);
     let allow = users(&[ME, "not a SID"]);
@@ -355,7 +357,7 @@ fn updates_the_service_there_and_adds_the_user() {
         &manager,
         &Record::Install {
             allow: &allow,
-            package: None,
+            by: TurnedOnBy::Installed,
         },
     );
     result.unwrap();
@@ -366,7 +368,8 @@ fn updates_the_service_there_and_adds_the_user() {
         manager.parameters(&Names::CURRENT).unwrap(),
         Parameters {
             users: users(&[OTHER, ME]),
-            package: None
+            package: None,
+            ..Parameters::default()
         }
     );
     assert!(
@@ -376,11 +379,40 @@ fn updates_the_service_there_and_adds_the_user() {
 }
 
 #[test]
+fn goes_with_the_portable_copies_that_turned_it_on_until_an_installed_glint_does() {
+    let (scratch, manager) = (Scratch::new("portable"), Fake::default());
+    let stick = "E:/Glint/Glint.exe".replace('/', "\\");
+    let disk = "D:/Tools/Glint/Glint.exe".replace('/', "\\");
+    let turn_on = |by| {
+        let record = Record::Install { allow: &[], by };
+        scratch.install(&manager, &record).0.unwrap();
+        let recorded = manager.parameters(&Names::CURRENT).unwrap();
+        (recorded.package, recorded.copies)
+    };
+    let both = vec![disk.clone(), stick.clone()];
+    assert_eq!(turn_on(TurnedOnBy::Portable(&disk)), (None, vec![disk.clone()]));
+    assert_eq!(turn_on(TurnedOnBy::Portable(&stick)), (None, both.clone()));
+    // Its own update leaves what it goes with as it is.
+    scratch.install(&manager, &Record::Keep).0.unwrap();
+    assert_eq!(manager.parameters(&Names::CURRENT).unwrap().copies, both);
+
+    // Another Glint's service doesn't go with a portable copy that turns it on again.
+    for (by, package) in [
+        (TurnedOnBy::Installed, None),
+        (TurnedOnBy::Store(PACKAGE), Some(PACKAGE.to_owned())),
+    ] {
+        assert_eq!(turn_on(by), (package.clone(), vec![]));
+        assert_eq!(turn_on(TurnedOnBy::Portable(&stick)), (package, vec![]));
+    }
+}
+
+#[test]
 fn moves_a_service_under_the_former_names_over() {
     let (scratch, manager) = (Scratch::new("move"), Fake::default());
     let formerly = Parameters {
         users: users(&[OTHER]),
         package: Some(PACKAGE.into()),
+        ..Parameters::default()
     };
     scratch.former(&manager, true, formerly.clone());
     let (result, notes) = scratch.install(&manager, &Record::Keep);
@@ -428,6 +460,7 @@ fn a_new_service_that_doesnt_start_puts_the_former_one_back() {
         let formerly = Parameters {
             users: users(&[OTHER]),
             package: None,
+            ..Parameters::default()
         };
         scratch.former(&manager, was_running, formerly.clone());
         let (result, notes) = scratch.install(&manager, &Record::Keep);
@@ -495,6 +528,7 @@ fn the_new_service_keeps_its_own_snapshots_and_takes_the_former_ones_users() {
     let had = Parameters {
         users: users(&[ME]),
         package: None,
+        ..Parameters::default()
     };
     manager.register(&Names::CURRENT, &target, false, had);
     scratch.former(
@@ -503,6 +537,7 @@ fn the_new_service_keeps_its_own_snapshots_and_takes_the_former_ones_users() {
         Parameters {
             users: users(&[OTHER]),
             package: Some(PACKAGE.into()),
+            ..Parameters::default()
         },
     );
     manager
@@ -517,7 +552,8 @@ fn the_new_service_keeps_its_own_snapshots_and_takes_the_former_ones_users() {
         manager.parameters(&Names::CURRENT).unwrap(),
         Parameters {
             users: users(&[ME, OTHER]),
-            package: None
+            package: None,
+            ..Parameters::default()
         }
     );
     assert_eq!(

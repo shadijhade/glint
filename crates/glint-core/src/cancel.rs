@@ -1,7 +1,8 @@
 //! Which errors mean that work was stopped, and not that it failed.
 
 use crate::{
-    SearchError, access, actions, archive, cleanup, compare, fsx, index, jq, media_tools, plugins, sizes, thumbs, tools,
+    SearchError, access, actions, archive, cleanup, compare, data_folder, fsx, index, jq, media_tools, plugins, sizes,
+    thumbs, tools,
 };
 pub use glint_index::CANCELLED;
 use glint_index::client::ElevatedError;
@@ -63,6 +64,12 @@ impl Cancellable for cleanup::Error {
 }
 
 impl Cancellable for compare::Error {
+    fn is_cancelled(&self) -> bool {
+        matches!(self, Self::Cancelled)
+    }
+}
+
+impl Cancellable for data_folder::Error {
     fn is_cancelled(&self) -> bool {
         matches!(self, Self::Cancelled)
     }

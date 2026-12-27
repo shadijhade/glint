@@ -117,10 +117,15 @@ pub fn init_with(cx: &mut App, housekeeping: bool) {
     })
     .detach();
 
-    // At quit, the engine finishes its archive work, and a portable copy's temp folder goes.
+    // At quit, the engine finishes its archive work, and a portable copy's temp folder goes, with what it had from File
+    // Explorer.
     cx.on_app_quit(|_| async {
+        let further = crate::platform::secondary::is_secondary();
+        if !further {
+            glint_core::verbs::leave();
+        }
         glint_core::archive::finish();
-        glint_core::portable::clear_temp(crate::platform::secondary::is_secondary());
+        glint_core::portable::clear_temp(further);
     })
     .detach();
 
@@ -154,8 +159,8 @@ fn start_housekeeping(app: &AppHandle) {
     if crate::platform::secondary::is_secondary() {
         return;
     }
-    // Entries that run an exe that's gone are repaired or removed (verbs.rs). Release builds only: a build
-    // run from a target folder must not rewrite the registry entries of the installed copy.
+    // Entries that run an exe that's gone are repaired or removed, and a portable copy's are added (verbs.rs). Release
+    // builds only: a build run from a target folder must not rewrite the registry entries of the installed copy.
     if !cfg!(debug_assertions) {
         let handle = app.clone();
         glint_core::named_thread("glint-verbs", move || glint_core::verbs::repair(&handle));

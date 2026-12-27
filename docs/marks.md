@@ -61,7 +61,7 @@ Glint's *Move* and *Rename* keep the lines with the names. Moving a folder takes
 
 ### The ledger
 
-`marks.jsonl` in Glint's data folder (`%LOCALAPPDATA%\com.shado.shadui-ripgrep`, `%LOCALAPPDATA%\com.shado.glint.store` for the Microsoft Store copy, or `data\marks.jsonl` for a [portable Glint](portable.md)): the same lines with `"path"` in place of `"name"`, and `"why"`:
+`marks.jsonl` in Glint's data folder (`%LOCALAPPDATA%\com.shado.shadui-ripgrep`, `%LOCALAPPDATA%\com.shado.glint.store` for the Microsoft Store copy, `data\marks.jsonl` for a [portable Glint](portable.md), or the [folder you chose](data-folder.md)): the same lines with `"path"` in place of `"name"`, and `"why"`:
 
 - `"away"`: an import waiting for an item that wasn't there (a drive that isn't connected, a file not found). The first time Glint lists the folder the item is in, its marks move from the ledger into the file. The ledger's file keeps the line until the item has them.
 - `"shut"`: the marks can't be written where the item is.

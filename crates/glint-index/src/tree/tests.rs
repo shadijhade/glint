@@ -659,6 +659,25 @@ fn a_ranked_search_keeps_the_best_of_what_every_task_found() {
 }
 
 #[test]
+fn says_whether_a_file_is_there_unless_a_link_may_lead_to_it() {
+    let mut tree = sample();
+    let mut link = dir(1, &[(21, "link")]);
+    link.attrs = super::FILE_ATTRIBUTE_REPARSE_POINT;
+    tree.set_record(60, &link);
+    for (path, there) in [
+        ("users/ME/A.txt", Some(true)),
+        ("Users/me/b.txt", Some(false)),
+        ("Users/nobody/a.txt", Some(false)),
+        ("Users/me/docs", Some(false)),
+        ("", Some(false)),
+        ("Users/me/link/a.txt", None),
+        ("Users/me/link/deep/a.txt", None),
+    ] {
+        assert_eq!(tree.has_file(path.as_bytes()), there, "{path}");
+    }
+}
+
+#[test]
 fn resolves_paths_and_lists_folder_sizes() {
     let tree = sample();
     assert_eq!(tree.resolve(r"users\ME\Docs"), Some(23));

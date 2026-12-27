@@ -9,6 +9,7 @@
 //! 5. An action (`ShowRecentChanges`), and where it makes sense a button, opens it; the workspace handles the action.
 
 use crate::i18n;
+use crate::kit::breaks_at_folders;
 use crate::kit::prelude::*;
 use std::path::Path;
 
@@ -466,7 +467,7 @@ pub fn choose(
                     .aria_description(message.clone())
                     .test_support()
                     .text_start()
-                    .child(message.clone()),
+                    .child(breaks_at_folders(message.clone())),
             )
             .footer(
                 DialogFooter::new()
