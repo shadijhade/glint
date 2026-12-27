@@ -4,6 +4,7 @@ use super::files::verbatim;
 use crate::fsx::{Entry, read_dir};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
@@ -16,8 +17,6 @@ struct Left {
     folders: Vec<PathBuf>,
     /// How many are being read. What is in them may be more to read.
     busy: usize,
-    /// Whether nobody wants more.
-    is_over: bool,
 }
 
 /// Gives `look` each folder from `root` down, with what is in it or why that can't be read, on several threads at once and
@@ -29,18 +28,19 @@ pub(super) fn walk(root: PathBuf, look: impl Fn(&Path, io::Result<Vec<Entry>>) -
         ..Left::default()
     });
     let changed = Condvar::new();
+    // Whether nobody wants more. Said without the lock: the other threads take it three times a folder, and the one
+    // that waited for its turn to say so let them read on meanwhile.
+    let is_over = AtomicBool::new(false);
     let read = || {
-        while let Some(folder) = next(&left, &changed) {
+        while let Some(folder) = next(&left, &changed, &is_over) {
             // Dropped once the folder is read, whatever becomes of that, or the others would wait for good.
             let _busy = Busy {
                 left: &left,
                 changed: &changed,
             };
-            let inside = look(&folder, read_dir(&verbatim(&folder)));
-            let mut left = lock(&left);
-            match inside {
-                Some(inside) => left.folders.extend(inside),
-                None => left.is_over = true,
+            match look(&folder, read_dir(&verbatim(&folder))) {
+                Some(inside) => lock(&left).folders.extend(inside),
+                None => is_over.store(true, Ordering::SeqCst),
             }
         }
     };
@@ -54,14 +54,14 @@ pub(super) fn walk(root: PathBuf, look: impl Fn(&Path, io::Result<Vec<Entry>>) -
         }
         read();
     });
-    !lock(&left).is_over
+    !is_over.load(Ordering::SeqCst)
 }
 
 /// The next folder to read, once there is one. `None` when there is none any more.
-fn next(left: &Mutex<Left>, changed: &Condvar) -> Option<PathBuf> {
+fn next(left: &Mutex<Left>, changed: &Condvar, is_over: &AtomicBool) -> Option<PathBuf> {
     let mut now = lock(left);
     loop {
-        if now.is_over {
+        if is_over.load(Ordering::SeqCst) {
             return None;
         }
         if let Some(folder) = now.folders.pop() {
