@@ -7,12 +7,14 @@
 //! the tile size changing drops what was asked for ahead (real asks are never touched), and a prefetch is only
 //! ever made when no real thumbnail waits.
 
-use super::GridLayout;
+use super::photos::square_of;
 use super::thumbnail::{Thumbnails, Want, is_eligible};
 use crate::explorer::Rows;
 use crate::kit::prelude::*;
-use glint_model::num::saturating_usize;
+use glint_model::grid::GridRoom;
+use glint_model::tiling::Tiling;
 use std::hash::{Hash, Hasher};
+use std::ops::Range;
 
 /// The most thumbnails asked for ahead at once: a screenful of the biggest windows, not a whole folder.
 const MAX_AHEAD: usize = 160;
@@ -28,26 +30,29 @@ pub(super) struct Scrolled<'a> {
     /// What the grid shows, as a number (`context_of`).
     pub context: u64,
     pub rows: &'a Rows,
-    pub layout: GridLayout,
+    pub tiling: &'a Tiling,
+    /// How often photos were laid out anew: where that moves the scroll, nobody scrolled.
+    pub laid: u64,
     /// The scroll position.
     pub top: f32,
     pub body_height: f32,
-    /// The square a thumbnail fits in, in logical pixels, and the window's device pixels per logical pixel.
+    /// The square a thumbnail fits in, in logical pixels, where the tiles are all alike.
     pub square: f32,
-    pub scale: f32,
+    pub room: GridRoom,
 }
 
 /// Which way the grid scrolls, and what was asked for ahead of it.
 #[derive(Default)]
 pub(super) struct ScrollAhead {
-    /// The scroll position of the last frame.
+    /// The scroll position of the last frame, and how often photos were laid out by then.
     top: f32,
+    laid: u64,
     /// 1 scrolling down (toward the end), -1 up, 0 not yet moved since the folder or the size changed.
     dir: i8,
     /// A fingerprint of what the grid shows (folder, number of items, tile size, scale): another one starts over.
     context: u64,
-    /// The lines last asked for ahead (first, end) and the direction, so the same ones are not asked again.
-    asked: Option<(usize, usize, i8)>,
+    /// The items last asked for ahead and the direction, so the same ones are not asked again.
+    asked: Option<(Range<usize>, i8)>,
     /// The tab the prefetches were asked in.
     lane: String,
 }
@@ -60,14 +65,15 @@ impl ScrollAhead {
             lane,
             context,
             rows,
-            layout,
+            tiling,
+            laid,
             top,
             body_height,
             square,
-            scale,
+            room,
         } = at;
-        let moved = top - self.top;
-        self.top = top;
+        let moved = if laid == self.laid { top - self.top } else { 0.0 };
+        (self.top, self.laid) = (top, laid);
         if context != self.context {
             self.context = context;
             self.forget(thumbs, cx);
@@ -86,42 +92,33 @@ impl ScrollAhead {
             self.dir = dir;
             self.forget(thumbs, cx);
         }
-        let len = rows.len();
-        if dir == 0 || body_height <= 0.0 || len == 0 {
+        if dir == 0 || body_height <= 0.0 || rows.is_empty() {
             return;
         }
-        let cols = layout.cols.max(1);
-        let lines = len.div_ceil(cols);
-        let row_height = layout.row_height.max(1.0);
-        let first = saturating_usize((top / row_height).floor().max(0.0)).min(lines);
-        let end = saturating_usize(((top + body_height) / row_height).ceil().max(0.0)).min(lines);
-        let screen = end.saturating_sub(first).max(1);
-        let (from, to) = if dir > 0 {
-            (end, end.saturating_add(screen).min(lines))
+        let lines = tiling.lines_in(top, body_height);
+        let screen = lines.len().max(1);
+        let ahead = tiling.items_in(if dir > 0 {
+            lines.end..lines.end.saturating_add(screen)
         } else {
-            (first.saturating_sub(screen), first)
-        };
-        if self.asked == Some((from, to, dir)) {
+            lines.start.saturating_sub(screen)..lines.start
+        });
+        if self.asked.as_ref() == Some(&(ahead.clone(), dir)) {
             return;
         }
-        self.asked = Some((from, to, dir));
-        if from >= to {
-            return;
-        }
+        self.asked = Some((ahead.clone(), dir));
         // Nothing on screen has a thumbnail (folders, plain documents): the folder is not one to prefetch for.
-        let mut on_screen = (first * cols)..(end * cols).min(len);
-        if !on_screen.any(|i| rows.get(i).is_some_and(is_eligible)) {
+        let mut on_screen = tiling.items_in(lines);
+        if ahead.is_empty() || !on_screen.any(|i| rows.get(i).is_some_and(is_eligible)) {
             return;
         }
-        let ahead = (from * cols)..(to * cols).min(len);
         let nearest_first: Box<dyn Iterator<Item = usize>> = if dir > 0 {
             Box::new(ahead)
         } else {
             Box::new(ahead.rev())
         };
         let wants: Vec<Want> = nearest_first
-            .filter_map(|i| rows.get(i))
-            .filter_map(|entry| Want::for_entry(entry, square, scale))
+            .filter_map(|i| Some((i, rows.get(i)?)))
+            .filter_map(|(i, entry)| Want::for_entry(entry, square_of(tiling, &room, square, i, entry), room.scale))
             .take(MAX_AHEAD)
             .collect();
         if !wants.is_empty() {

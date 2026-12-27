@@ -5,6 +5,7 @@
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{self, LoadState, Tab, TabId};
 use crate::kit::prelude::*;
+use glint_model::grid::TileSize;
 use glint_model::store::ViewMode;
 
 /// Which of a pane's views is on screen.
@@ -18,7 +19,7 @@ pub enum Shown {
     DiskUsage,
     /// Time Machine's moments of the folder.
     TimeMachine,
-    /// The tiles.
+    /// The tiles: the grid's, or photos in their own shapes.
     Grid,
     /// The rows.
     List,
@@ -50,7 +51,7 @@ pub fn shown_in(pane: usize, cx: &App) -> Option<Shown> {
         Shown::Plugin
     } else if let Some(cover) = cover(tab.id, cx) {
         cover
-    } else if tab.view == ViewMode::Grid && !has_only_a_reason(tab) {
+    } else if tab.view.is_tiles() && !has_only_a_reason(tab) {
         Shown::Grid
     } else if tab.view == ViewMode::Columns {
         Shown::Columns
@@ -79,6 +80,14 @@ pub fn show_files(cx: &mut App) {
 pub fn choose_view(view: ViewMode, cx: &mut App) {
     show_files(cx);
     explorer::explorer(cx).update(cx, |e, cx| e.set_view(view, None, cx));
+}
+
+/// Shows the files of the tab in front as tiles of `size`: as photos if they are shown as photos already, or else as a grid.
+pub fn choose_tiles(size: TileSize, cx: &mut App) {
+    let explorer = explorer::explorer(cx);
+    explorer.update(cx, |e, cx| e.set_tile_size(size, None, cx));
+    let view = explorer.read(cx).active_tab().map(|tab| tab.view);
+    choose_view(view.filter(|view| view.is_tiles()).unwrap_or(ViewMode::Grid), cx);
 }
 
 /// Whether all there is to show of `tab` is why its folder can't be: the list says that, with what can be done.

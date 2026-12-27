@@ -60,8 +60,10 @@ pub mod since;
 pub mod store;
 pub mod style;
 pub mod text;
+pub mod tiling;
 pub mod time_machine;
 pub mod usage;
+pub mod wall;
 pub mod wallpaper;
 pub mod whereabouts;
 

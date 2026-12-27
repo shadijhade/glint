@@ -859,8 +859,13 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Folders open as"),
+        "default view layout list grid tiles thumbnails gallery photos masonry justified columns",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Each folder keeps its own view"),
-        "per folder view sort columns group by",
+        "per folder view sort columns group by layout remember same sync synced all folders",
     ),
     entry(
         Page::Files,

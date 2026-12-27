@@ -27,7 +27,6 @@ fn format_duration(ms: f64) -> String {
 fn format_took(took: Duration) -> String {
     format_duration(took.as_secs_f64() * 1000.0)
 }
-use glint_model::store::ViewMode;
 use gpui_kit::SharedString;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -288,7 +287,7 @@ impl Summary {
                 elapsed: line.elapsed,
             }),
             lane: tab.id.to_string(),
-            thumbs_scope: if matches!(tab.view, ViewMode::Grid) {
+            thumbs_scope: if tab.view.is_tiles() {
                 format!("{}:grid", tab.view_key())
             } else {
                 String::new()
@@ -780,12 +779,11 @@ mod tests {
     use crate::explorer::{Listed, RowSpec, Selection, build_rows};
     use crate::testing;
     use glint_model::location::{Location, Place};
-    use glint_model::store::ViewMode;
     use std::path::Path;
     use std::sync::Arc;
 
     fn tab_with(entries: Vec<FileEntry>) -> Tab {
-        let mut tab = Tab::blank(TabId(7), Location::parse("C:\\a"), ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(7), Location::parse("C:\\a"), None);
         let entries: Arc<[FileEntry]> = Arc::from(entries);
         tab.rows = build_rows(&entries, &RowSpec::default(), 0);
         tab.listing = Some(Listed {
@@ -924,7 +922,7 @@ mod tests {
         assert_eq!(items(12), "12 items");
         assert_eq!(drives(1), "1 drive");
         assert_eq!(drives(3), "3 drives");
-        let mut tab = Tab::blank(TabId(2), Location::parse("C:\\closed"), ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(2), Location::parse("C:\\closed"), None);
         tab.load = crate::explorer::LoadState::NoAccess(crate::explorer::NoAccess::default());
         let s = Summary::of(Some(&tab), 0);
         assert!(s.rights.no_access);
@@ -934,7 +932,7 @@ mod tests {
     #[test]
     fn this_pc_and_no_tab_say_so_and_have_no_work_line() {
         let _guard = testing::lock();
-        let tab = Tab::blank(TabId(1), Location::Place(Place::ThisPc), ViewMode::List, None);
+        let tab = Tab::blank(TabId(1), Location::Place(Place::ThisPc), None);
         let s = Summary::of(Some(&tab), 2);
         assert!(s.this_pc);
         assert_eq!(Work::of(&s), Work::Nothing);

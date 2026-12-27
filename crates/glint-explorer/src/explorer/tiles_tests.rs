@@ -85,6 +85,7 @@ fn a_zoom_passes_over_the_sizes_that_look_the_same_in_its_pane(cx: &mut TestAppC
                 rem: 16.0,
                 scale: 1.0,
                 names: true,
+                photos: false,
             };
             e.set_grid_room(pane, room);
         }

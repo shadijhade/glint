@@ -1,5 +1,5 @@
-//! Headless tests of list, grid and columns (`view_mode.rs`): a list or a grid is the folder's while each folder keeps
-//! its own view, and the tab's otherwise.
+//! Headless tests of list, grid, photos and columns (`view_mode.rs`): all but the columns are the folder's while each
+//! folder keeps its own view, and the tab's otherwise.
 
 use super::fake::*;
 use super::*;
@@ -123,6 +123,12 @@ impl Rig {
 
 fn per_folder(cx: &mut TestAppContext, on: bool) {
     cx.update(|cx| crate::state::update(cx, |settings| settings.folder.per_folder_views = on));
+    cx.run_until_parked();
+}
+
+/// Settings → "Folders open as".
+fn open_as(cx: &mut TestAppContext, view: ViewMode) {
+    cx.update(|cx| crate::state::update(cx, |settings| settings.view = view));
     cx.run_until_parked();
 }
 
@@ -445,4 +451,65 @@ fn a_workspace_keeps_each_tabs_way_and_the_folders_keep_theirs(cx: &mut TestAppC
     assert_eq!((r.path(cx).as_str(), r.shown(cx)), (B, ViewMode::Columns));
     r.run(cx, |e, cx| e.select_tab(1, cx));
     assert_eq!((r.path(cx).as_str(), r.shown(cx)), (A, ViewMode::Grid));
+}
+
+/// Issue 121: a folder with no view of its own was always a list.
+#[gpui_kit::test]
+fn folders_open_as_settings_says_until_another_view_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, A);
+    r.choose(cx, ViewMode::Grid);
+    r.go(cx, B);
+    open_as(cx, ViewMode::Photos);
+    assert_eq!(r.shown(cx), ViewMode::Photos, "seen at once");
+    assert_eq!(r.kept(cx, B), None);
+    assert_eq!(r.opened(cx, A), ViewMode::Grid, "kept for it");
+    assert_eq!(r.opened(cx, GALLERY), ViewMode::Photos, "pictures as pictures are");
+    // A list in one folder is that one's.
+    r.go(cx, B);
+    r.choose(cx, ViewMode::List);
+    assert_eq!(r.opened(cx, C), ViewMode::Photos);
+    assert_eq!(r.opened(cx, B), ViewMode::List);
+    r.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\")), cx));
+    assert_eq!(r.shown(cx), ViewMode::Photos, "in a new tab too");
+    assert_eq!(r.session(cx), [ViewMode::Photos, ViewMode::Photos]);
+}
+
+/// The ones chosen in a tab are for all it shows. Those of Settings are only where a folder has no view of its own.
+#[gpui_kit::test]
+fn columns_as_the_way_folders_open_leave_the_ones_with_a_view_of_their_own(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    open_as(cx, ViewMode::Columns);
+    assert_eq!(r.opened(cx, A), ViewMode::Columns);
+    r.choose(cx, ViewMode::Photos);
+    assert_eq!(r.opened(cx, B), ViewMode::Columns);
+    assert_eq!(r.opened(cx, A), ViewMode::Photos);
+    r.choose(cx, ViewMode::Columns);
+    assert_eq!(r.opened(cx, B), ViewMode::Columns);
+    assert_eq!(r.opened(cx, A), ViewMode::Columns, "chosen in the tab");
+    // A window that answers a program's dialog has no columns.
+    r.run(cx, |e, cx| e.set_choosing(Choosing::Folder, cx));
+    assert_eq!(r.opened(cx, C), ViewMode::List);
+}
+
+#[gpui_kit::test]
+fn another_way_for_folders_to_open_is_every_tabs(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig_restored(cx, &[(A, ViewMode::Columns), (B, ViewMode::Grid)]);
+    per_folder(cx, false);
+    assert_eq!(r.session(cx), [ViewMode::Columns, ViewMode::Grid]);
+    open_as(cx, ViewMode::Photos);
+    assert_eq!(r.shown(cx), ViewMode::Photos);
+    assert_eq!(r.session(cx), [ViewMode::Photos, ViewMode::Photos]);
+    // What is chosen after that is the tab's, and Settings' way stays.
+    r.choose(cx, ViewMode::List);
+    assert_eq!(r.opened(cx, C), ViewMode::List);
+    assert_eq!(r.session(cx), [ViewMode::List, ViewMode::Photos]);
+    // Each on its own again, folders open as Settings says where a tab says nothing else.
+    r.run(cx, |e, cx| e.select_tab(2, cx));
+    per_folder(cx, true);
+    assert_eq!(r.shown(cx), ViewMode::Photos);
+    assert_eq!(r.opened(cx, A), ViewMode::Photos);
 }

@@ -7,7 +7,7 @@
 use super::model::{ClosedFolder, ClosedTab, DualView, Explorer, Was};
 use super::sets::TabSet;
 use super::tab::{Selection, Tab};
-use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
+use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId};
 use glint_model::location::Location;
 use gpui_kit::{Context, Task};
 use std::cmp::Reverse;
@@ -35,11 +35,7 @@ impl Explorer {
         after: Option<TabId>,
         like: Option<TabId>,
     ) -> TabId {
-        let (view, tiles) = self
-            .tabs
-            .get(&like.unwrap_or_else(|| self.active_tab_id()))
-            .map_or((ViewMode::List, None), |t| (t.usual.view(), t.tiles));
-        let id = self.new_tab_id();
+        let id = self.new_tab_like(like.unwrap_or_else(|| self.active_tab_id()), location);
         let after = after.map(|after| self.lead_of(after));
         let list = self.list_of(pane);
         if let Some(p) = self.panes.get_mut(list) {
@@ -52,8 +48,16 @@ impl Explorer {
                 .map_or(p.tabs.len(), |i| i + 1);
             p.tabs.insert(at, id);
         }
+        id
+    }
+
+    /// A tab on `location` that shows folders as `like` does, in no list yet.
+    pub(super) fn new_tab_like(&mut self, like: TabId, location: Location) -> TabId {
+        let way = self.tabs.get(&like).map(|tab| (tab.usual, tab.tiles));
+        let (usual, tiles) = way.unwrap_or_else(|| (self.view_setting.usual(), None));
+        let id = self.new_tab_id();
         self.tabs
-            .insert(id, Tab::blank(id, location, view, None).with_tiles(tiles));
+            .insert(id, Tab::blank(id, location, None).shown_as(usual, tiles));
         id
     }
 
@@ -647,13 +651,8 @@ impl Explorer {
         } else {
             if self.lists.len() < 2 {
                 // A new second pane starts on the folder you're in.
-                let id = self.new_tab_id();
                 let location = self.current_location().clone();
-                let (view, tiles) = self
-                    .active_tab()
-                    .map_or((ViewMode::List, None), |t| (t.usual.view(), t.tiles));
-                self.tabs
-                    .insert(id, Tab::blank(id, location, view, None).with_tiles(tiles));
+                let id = self.new_tab_like(self.active_tab_id(), location);
                 let second = self.add_pane(Pane::of(id));
                 self.lists.push(second);
             }

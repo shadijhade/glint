@@ -2879,9 +2879,18 @@ msgstr ""
 "Sırayı dondur: dosyalar değişirken bu klasörün listesini olduğu yerde tutun "
 "(tekrar: bir kez sıralayın)"
 
+#. a way to show a folder: its pictures and videos side by side, each in its own shape.
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Photos"
+msgstr "Fotoğraflar"
+
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 #: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Grid"
 msgstr "Izgara"
@@ -2890,6 +2899,7 @@ msgstr "Izgara"
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "Liste"
@@ -2898,6 +2908,7 @@ msgstr "Liste"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Columns"
 msgstr "Sütunlar"
 
@@ -6559,6 +6570,13 @@ msgstr "Liste ({0})"
 msgid "Grid, with thumbnails ({0})"
 msgstr "Izgara, küçük resimlerle ({0})"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Photos: pictures and videos side by side, each in its own shape ({0})"
+msgstr ""
+"Fotoğraflar: resimler ve videolar yan yana, her biri kendi oranında ({0})"
+
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
@@ -6952,8 +6970,8 @@ msgstr ""
 "değiştirmek için önce dışarı kopyalayın."
 
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
-msgstr "Döşeme boyutu: {size} (ızgarada Ctrl+tekerlek, Ctrl+= ve Ctrl+-)"
+msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+-)"
+msgstr "Döşeme boyutu: {size} (Ctrl+tekerlek, Ctrl+= ve Ctrl+-)"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -9941,6 +9959,10 @@ msgid "Calculate folder sizes"
 msgstr "Klasör boyutlarını hesaplayın"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Choose the list's columns…"
+msgstr "Listenin sütunlarını seç…"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show as a list"
 msgstr "Liste olarak göster"
 
@@ -9949,8 +9971,8 @@ msgid "Show as a grid, with thumbnails"
 msgstr "Küçük resimlerle birlikte ızgara olarak göster"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Choose the list's columns…"
-msgstr "Listenin sütunlarını seç…"
+msgid "Show as photos, each picture and video in its own shape"
+msgstr "Fotoğraf olarak göster, her resim ve video kendi oranında"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show in columns"
@@ -12636,19 +12658,37 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders open as"
+msgstr "Klasörlerin açılış görünümü"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a folder is for that folder alone"
+msgstr ""
+"Bir klasörde seçtiğiniz başka bir görünüm yalnızca o klasör için geçerlidir"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a tab is for every folder in that tab"
+msgstr ""
+"Bir sekmede seçtiğiniz başka bir görünüm o sekmedeki tüm klasörler için "
+"geçerlidir"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Each folder keeps its own view"
 msgstr "Her klasörün görünümünü hatırla"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"Its columns, sort, grouping and list or grid, as you last set them there; "
-"until then, its kind's (a folder of pictures shows dimensions and when each "
-"was taken). Right-click the list's header for the columns"
+"Its columns, sort, grouping and view, as you last set them there; until "
+"then, its kind's (a folder of pictures shows dimensions and when each was "
+"taken). Off, all folders are sorted alike, and a tab shows them all in the "
+"view you choose in it. Right-click the list's header for the columns"
 msgstr ""
 "Her klasör için sütunları, sıralamayı, gruplandırmayı ve görünümü kaydeder. "
 "İlk açılışta klasör türüne uygun ayarlar kullanılır. Örneğin resimlerde "
-"boyutlar ve çekim tarihi gösterilir. Sütunları seçmek için liste başlığına "
-"sağ tıklayın."
+"boyutlar ve çekim tarihi gösterilir. Kapalıyken tüm klasörler aynı şekilde "
+"sıralanır ve bir sekme hepsini o sekmede seçtiğiniz görünümde gösterir. "
+"Sütunları seçmek için liste başlığına sağ tıklayın."
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -12699,11 +12739,12 @@ msgstr "Liste"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
-"tab."
+"In every tab, and for Photos too. Ctrl+wheel, Ctrl+= and Ctrl+- there change "
+"it for one tab."
 msgstr ""
-"Tüm sekmeler için geçerlidir. Izgarada yalnızca o sekmeyi değiştirmek için "
-"Ctrl+fare tekerleği, Ctrl+= veya Ctrl+- kullanın."
+"Tüm sekmeler ve Fotoğraflar görünümü için de geçerlidir. Yalnızca bir "
+"sekmeyi değiştirmek için orada Ctrl+fare tekerleği, Ctrl+= veya Ctrl+- "
+"kullanın."
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -22246,6 +22287,26 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
+#~ msgstr "Döşeme boyutu: {size} (ızgarada Ctrl+tekerlek, Ctrl+= ve Ctrl+-)"
+
+#~ msgid ""
+#~ "Its columns, sort, grouping and list or grid, as you last set them there; "
+#~ "until then, its kind's (a folder of pictures shows dimensions and when "
+#~ "each was taken). Right-click the list's header for the columns"
+#~ msgstr ""
+#~ "Her klasör için sütunları, sıralamayı, gruplandırmayı ve görünümü "
+#~ "kaydeder. İlk açılışta klasör türüne uygun ayarlar kullanılır. Örneğin "
+#~ "resimlerde boyutlar ve çekim tarihi gösterilir. Sütunları seçmek için "
+#~ "liste başlığına sağ tıklayın."
+
+#~ msgid ""
+#~ "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
+#~ "tab."
+#~ msgstr ""
+#~ "Tüm sekmeler için geçerlidir. Izgarada yalnızca o sekmeyi değiştirmek "
+#~ "için Ctrl+fare tekerleği, Ctrl+= veya Ctrl+- kullanın."
 
 #~ msgid ""
 #~ "Keep this drive connected. Without it, Glint has its default settings and "

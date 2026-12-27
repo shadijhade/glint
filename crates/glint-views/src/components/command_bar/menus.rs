@@ -236,8 +236,8 @@ fn tile_rows(tile: TileSize) -> Vec<Node> {
         .collect()
 }
 
-/// The window's switches, all of them whatever the bar still shows beside the menu's button (and narrower still, list
-/// or grid too).
+/// The window's switches, all of them whatever the bar still shows beside the menu's button (and narrower still, the
+/// views too).
 pub(super) fn view_menu(f: &Facts, fold: Fold) -> Vec<Node> {
     let mut nodes = Vec::new();
     // Where views can't be chosen (This PC) they are not offered.
@@ -254,6 +254,11 @@ pub(super) fn view_menu(f: &Facts, fold: Fold) -> Vec<Node> {
                 Some::<&dyn Action>(&crate::actions::GridView),
             ),
             (
+                ViewMode::Photos,
+                t!("Photos"),
+                Some::<&dyn Action>(&crate::actions::PhotosView),
+            ),
+            (
                 ViewMode::Columns,
                 t!("Columns"),
                 Some::<&dyn Action>(&crate::actions::ColumnsView),
@@ -264,8 +269,8 @@ pub(super) fn view_menu(f: &Facts, fold: Fold) -> Vec<Node> {
             nodes.push(Node::Item(entry));
         }
     }
-    // The grid's sizes, which the arrow by the views holds while the bar is wider.
-    if fold >= Fold::Sizes && f.can_view() && f.view == Some(ViewMode::Grid) {
+    // The sizes of tiles, which the arrow by the views holds while the bar is wider.
+    if fold >= Fold::Sizes && f.can_view() && f.view.is_some_and(ViewMode::is_tiles) {
         nodes.push(Node::Menu {
             label: t!("Tile size"),
             icon: Some(IconName::LayoutGrid.into()),

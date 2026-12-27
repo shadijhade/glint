@@ -1,9 +1,6 @@
 //! What the keyboard does on the grid: a key no binding took, Enter, Ctrl+Enter and the menu key.
 
-use super::{
-    Context, FileGrid, FileGridEvent, KeyDownEvent, Path, Rows, Selection, Window, grid_move, i18n, nearest_f32, point,
-    px, saturating_usize,
-};
+use super::{Context, FileGrid, FileGridEvent, KeyDownEvent, Metrics, Path, Rows, Selection, Window, i18n, point};
 use crate::components::cursor::cursor_move;
 use crate::components::type_ahead;
 use crate::theme;
@@ -26,16 +23,17 @@ impl FileGrid {
         if !modifiers.alt
             && let Some(step) = cursor_move(&keystroke.key, i18n::is_rtl())
         {
-            let layout = self.layout_now();
+            // Another item may have come or gone since they were laid out.
+            let tiling = self.metrics.as_ref().map(|metrics| metrics.tiling.counting(rows.len()));
             let at = Self::focus_index(&rows, &selection);
-            let rows_on_screen = (f32::from(self.body.get().size.height) / layout.row_height.max(1.0)).floor();
-            // One row of tiles less than the screen holds (at least one).
-            let page = saturating_usize(rows_on_screen).saturating_sub(1).max(1);
-            if let Some(to) = grid_move(step, at, rows.len(), layout.cols, page) {
+            let view = f32::from(self.body.get().size.height);
+            let along = self.photos.along(selection.focus());
+            if let Some((to, along)) = tiling.and_then(|tiling| tiling.step(step, at, view, along)) {
                 cx.stop_propagation();
                 let Some(path) = rows.get(to).map(|entry| entry.path.clone()) else {
                     return;
                 };
+                self.photos.goes_along(&path, along);
                 // Arrows select; with Shift they extend from the anchor; with Ctrl they only move the cursor.
                 if modifiers.shift {
                     self.explorer
@@ -140,21 +138,15 @@ impl FileGrid {
             cx.emit(FileGridEvent::BackgroundContextMenu { position });
             return;
         };
-        let (Some(entry), Some(metrics)) = (rows.get(at), self.metrics) else {
+        let body = self.body.get();
+        let tile = |metrics: &Metrics| metrics.tile_in(at, body, self.scroll_top());
+        let (Some(entry), Some(tile)) = (rows.get(at), self.metrics.as_ref().and_then(tile)) else {
             return;
         };
-        let cols = metrics.cols.max(1);
-        let (row, col) = (at / cols, at % cols);
-        let body = self.body.get();
-        // The tile's start edge.
-        let along = metrics.pad + nearest_f32(col) * metrics.col_w + metrics.inset;
-        let x = f32::from(body.origin.x) + metrics.left_of(along, 0.);
-        let (top, bottom) = (f32::from(body.origin.y), f32::from(body.origin.y + body.size.height));
-        let y =
-            (top + nearest_f32(row + 1) * metrics.row_height - metrics.inset - self.scroll_top()).clamp(top, bottom);
+        let start = if i18n::is_rtl() { tile.right() } else { tile.left() };
         cx.emit(FileGridEvent::ContextMenu {
             path: entry.path.clone(),
-            position: point(px(x), px(y)),
+            position: point(start, tile.bottom().clamp(body.top(), body.bottom())),
             shift: false,
         });
     }

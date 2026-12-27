@@ -42,7 +42,7 @@ impl TileSize {
     }
 
     /// The square its thumbnail fits in, in rem, as `TILE_SIZES` has it.
-    fn rem(self) -> f32 {
+    pub(crate) fn rem(self) -> f32 {
         TILE_SIZES[tile_index(self.as_str())].rem
     }
 }
@@ -140,6 +140,8 @@ pub struct GridRoom {
     pub scale: f32,
     /// Whether a name stands under every picture.
     pub names: bool,
+    /// Whether it is the Photos view's, whose pictures have their own shapes ([`GridRoom::wall`]).
+    pub photos: bool,
 }
 
 /// A grid's tiles, as they fill the room there is.
@@ -163,15 +165,7 @@ impl GridRoom {
     /// same at every size. One never grows past what is in view at once with its name, or past the largest thumbnail.
     #[must_use]
     pub fn fit(&self, size: TileSize) -> GridFit {
-        // Beside a picture: its tile's margins, border and padding.
-        let beside = self.rem * 1.5;
-        // Above and under it: the same, with two lines for the name and one for the size, or without names as much
-        // under it as above it.
-        let above_and_under = if self.names {
-            self.rem * 4.25
-        } else {
-            self.rem * 1.25 + 2.0
-        };
+        let (beside, above_and_under) = self.around();
         let in_view = self.height.map_or(f32::MAX, |height| height - above_and_under);
         let most = in_view.min(nearest_f32(LARGEST_THUMB) / self.scale).max(self.rem);
         let row = (self.width - 2.0 * self.pad()).max(0.0);
@@ -188,23 +182,55 @@ impl GridRoom {
         }
     }
 
+    /// What is beside a picture in its tile, and what is above and under it, in pixels.
+    fn around(&self) -> (f32, f32) {
+        // Its tile's margins, border and padding.
+        let beside = self.rem * 1.5;
+        // The same, with two lines for the name and one for the size, or without names as much under it as above it.
+        let above_and_under = if self.names {
+            self.rem * 4.25
+        } else {
+            self.rem * 1.25 + 2.0
+        };
+        (beside, above_and_under)
+    }
+
+    /// A tile that is `width` by `height`, for what stands among photos and is none: a folder, or a file with an icon.
+    #[must_use]
+    pub fn tile_in(&self, width: f32, height: f32) -> GridTile {
+        let (beside, above_and_under) = self.around();
+        GridTile {
+            width,
+            height,
+            thumb: whole_step((width - beside).min(height - above_and_under), self.scale),
+        }
+    }
+
     /// The size `steps` up from `size` (down when negative), as far as the smallest and the biggest. Only the sizes that
     /// look different here count as steps: in a narrow pane two of them can come to the same tiles.
     #[must_use]
     pub fn zoom(&self, size: TileSize, steps: i64) -> TileSize {
         let mut at = size;
         for _ in 0..steps.unsigned_abs() {
-            let shown = self.fit(at);
             let next = |from: TileSize| {
                 let to = zoom_tiles(from.as_str(), steps.signum());
                 (to != from).then_some(to)
             };
-            let Some(seen) = std::iter::successors(next(at), |to| next(*to)).find(|to| self.fit(*to) != shown) else {
+            let Some(seen) = std::iter::successors(next(at), |to| next(*to)).find(|to| !self.alike(at, *to)) else {
                 break;
             };
             at = seen;
         }
         at
+    }
+
+    /// Whether tiles of two sizes look the same here.
+    fn alike(&self, one: TileSize, other: TileSize) -> bool {
+        if self.photos {
+            self.wall(one).looks_like(&self.wall(other))
+        } else {
+            self.fit(one) == self.fit(other)
+        }
     }
 }
 
@@ -228,8 +254,7 @@ pub struct Point {
 /// from its top, scrolled part included), in order: in a list, every row it touches; in a grid, the tiles
 /// of its `cols` equal columns, `pad` in from each side of `width`. Pass `cols` 1 (and `width`, `pad` 0)
 /// for a list.
-#[must_use]
-pub fn marquee_hits(
+pub(crate) fn marquee_hits(
     a: Point,
     b: Point,
     count: usize,
@@ -278,7 +303,7 @@ pub fn marquee_hits(
 }
 
 /// The first and the last line of a list that a marquee touches, its corners `a` and `b` in the list's content
-/// pixels: what [`marquee_hits`] lists for one column, as two numbers, so a pointer moving within the same rows is
+/// pixels: what `marquee_hits` lists for one column, as two numbers, so a pointer moving within the same rows is
 /// told apart without a list made of them. None when it touches none.
 #[must_use]
 pub fn marquee_lines(a: Point, b: Point, count: usize, row_height: f32) -> Option<(usize, usize)> {
@@ -288,58 +313,6 @@ pub fn marquee_lines(a: Point, b: Point, count: usize, row_height: f32) -> Optio
     let first = (a.y.min(b.y) / row_height).floor().max(0.0);
     let last = (a.y.max(b.y) / row_height).floor().min(nearest_f32(count - 1));
     (first <= last).then_some((crate::num::saturating_usize(first), crate::num::saturating_usize(last)))
-}
-
-/// How a grid is laid out: tiles to a row, and each row's height.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GridLayout {
-    /// How many tiles fit across a row (1 for a list).
-    pub cols: usize,
-    /// The height of one row of tiles in pixels, gaps included.
-    pub row_height: f32,
-}
-
-/// Where a grid is scrolled to, as a place that outlasts its layout: the first tile of the row at the
-/// top, plus how far into that row it's scrolled. A tab keeps this for when it's shown again.
-/// A layout with no row height has no place: 0.
-#[must_use]
-pub fn place_of(top: f32, at: GridLayout) -> f32 {
-    if at.row_height.is_nan() || at.row_height <= 0.0 {
-        return 0.0;
-    }
-    let row = (top / at.row_height).floor();
-    row * nearest_f32(at.cols.max(1)) + top / at.row_height - row
-}
-
-/// The scroll position of `place` (see `place_of`) in a grid laid out `at`.
-#[must_use]
-pub fn top_of(place: f32, at: GridLayout) -> f32 {
-    let first = place.floor();
-    ((first / nearest_f32(at.cols.max(1))).floor() + place - first) * at.row_height
-}
-
-/// Where a grid scrolls to when its layout changes under it (its tiles zoom, its pane narrows), so it
-/// keeps its place: tile `keep` (the focused one, if there is one) stays about where it was if any of it
-/// was on screen, whole if it fits; otherwise the tiles at the top stay at the top. `top` and `height`
-/// are where the view was scrolled to and how tall it is, `rows` how many rows there are now.
-#[must_use]
-pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows: usize, keep: Option<usize>) -> f32 {
-    // The kept tile, and how far down the view its row was, when any of it was on screen.
-    let shown = keep.and_then(|kept| {
-        let y = nearest_f32(kept / was.cols.max(1)) * was.row_height - top;
-        (y < height && y + was.row_height > 0.0).then_some((kept, y))
-    });
-    let next = match shown {
-        Some((kept, y)) => {
-            // Its middle stays put, as far as the whole tile then fits.
-            let at = (y + (was.row_height - now.row_height) / 2.0)
-                .max(0.0)
-                .min((height - now.row_height).max(0.0));
-            nearest_f32(kept / now.cols.max(1)) * now.row_height - at
-        }
-        None => top_of(place_of(top, was), now),
-    };
-    next.min(nearest_f32(rows) * now.row_height - height).max(0.0)
 }
 
 /// The largest thumbnail there is, in the screen's pixels: what Windows makes one of at the most.
@@ -436,15 +409,6 @@ pub fn grid_move(step: Move, at: Option<usize>, count: usize, cols: usize, page:
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const SMALL: GridLayout = GridLayout {
-        cols: 4,
-        row_height: 100.0,
-    };
-    const BIG: GridLayout = GridLayout {
-        cols: 2,
-        row_height: 200.0,
-    };
 
     fn mv(step: Move, at: Option<usize>, cols: usize, count: usize) -> Option<usize> {
         grid_move(step, at, count, cols, 2)
@@ -585,6 +549,7 @@ mod tests {
             rem: 16.0,
             scale: 1.0,
             names: true,
+            photos: false,
         }
     }
 
@@ -710,47 +675,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn keep_place_focused_tile_stays_put() {
-        // The focused tile (5, in the second row: its middle 150 px down) stays where it was.
-        assert_eq!(keep_place(SMALL, BIG, 0.0, 300.0, 10, Some(5)), 2.0 * 200.0 - 50.0);
-        // Zoomed out again, it stays put too.
-        assert_eq!(keep_place(BIG, SMALL, 350.0, 300.0, 3, Some(5)), 0.0);
-    }
-
-    #[test]
-    fn keep_place_off_screen_keeps_the_top() {
-        assert_eq!(keep_place(SMALL, BIG, 250.0, 300.0, 10, Some(40)), (4.0 + 0.5) * 200.0);
-        assert_eq!(keep_place(SMALL, BIG, 250.0, 300.0, 10, None), 900.0);
-    }
-
-    #[test]
-    fn keep_place_tall_tiles_and_the_ends() {
-        let one = GridLayout {
-            cols: 1,
-            row_height: 500.0,
-        };
-        assert_eq!(keep_place(SMALL, one, 0.0, 300.0, 40, Some(2)), 2.0 * 500.0);
-        assert_eq!(keep_place(SMALL, BIG, 0.0, 300.0, 2, Some(5)), 100.0);
-        assert_eq!(keep_place(BIG, SMALL, 900.0, 300.0, 3, None), 0.0);
-    }
-
-    #[test]
-    fn place_of_and_top_of_outlast_a_zoom() {
-        let five = GridLayout {
-            cols: 5,
-            row_height: 100.0,
-        };
-        let got = [
-            place_of(250.0, SMALL),
-            top_of(place_of(250.0, SMALL), SMALL),
-            top_of(8.5, BIG),
-            top_of(8.5, five),
-            place_of(0.0, BIG),
-        ];
-        assert_eq!(got, [8.5, 250.0, 900.0, 150.0, 0.0]);
     }
 
     fn pt(x: f32, y: f32) -> Point {

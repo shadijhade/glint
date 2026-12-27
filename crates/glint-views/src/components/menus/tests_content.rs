@@ -621,6 +621,7 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
         run(view, "Grid, with thumbnails"),
         Some(Run::Command(Command::GridView))
     );
+    assert_eq!(run(view, "Photos"), Some(Run::Command(Command::PhotosView)));
     assert_eq!(run(view, "Columns"), Some(Run::Command(Command::ColumnsView)));
     assert_eq!(
         run(view, "Show hidden items"),

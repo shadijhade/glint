@@ -43,6 +43,7 @@ fn command_key(command: Command) -> &'static str {
         Command::SendToFolder => "cmd:send-to-folder",
         Command::ListView => "cmd:list-view",
         Command::GridView => "cmd:grid-view",
+        Command::PhotosView => "cmd:photos-view",
         Command::ColumnsView => "cmd:columns-view",
         Command::ToggleHidden => "cmd:toggle-hidden",
         Command::TogglePreview => "cmd:toggle-preview",

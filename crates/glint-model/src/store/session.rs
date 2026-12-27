@@ -5,16 +5,27 @@ use crate::location::Location;
 use crate::mosaic::Saved;
 use serde::{Deserialize, Deserializer, Serialize};
 
-/// How a tab shows a folder: a list with columns, or a grid of thumbnails.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// How a tab shows a folder.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewMode {
     /// Rows with one column per attribute.
+    #[default]
     List,
-    /// Thumbnail tiles.
+    /// Thumbnail tiles, all of one size.
     Grid,
+    /// Pictures in their own shapes, side by side in rows that fill the view ([`wall`](crate::wall)).
+    Photos,
     /// One column per folder level, each listing the folder chosen in the one before.
     Columns,
+}
+
+impl ViewMode {
+    /// Whether it shows items by their pictures, which can be larger or smaller, and not in rows of text.
+    #[must_use]
+    pub const fn is_tiles(self) -> bool {
+        matches!(self, Self::Grid | Self::Photos)
+    }
 }
 
 /// One pane of the session: its tabs' folders, the active one, and how each tab shows folders.

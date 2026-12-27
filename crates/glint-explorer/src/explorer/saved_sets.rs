@@ -100,7 +100,7 @@ fn kept(folders: &[ClosedFolder], active: usize) -> SessionPane {
     SessionPane {
         paths: folders.iter().map(|folder| folder.location.clone()).collect(),
         active,
-        views: Some(folders.iter().map(|folder| folder.view).collect()),
+        views: Some(folders.iter().map(|folder| folder.usual.view()).collect()),
         tiles: tiles.iter().any(Option::is_some).then_some(tiles),
         sets: None,
     }
@@ -141,7 +141,7 @@ impl Explorer {
             let folders = folders.map(|folder| ClosedFolder {
                 id: self.new_tab_id(),
                 location: folder.location.clone(),
-                view: folder.view,
+                usual: self.view_setting.usual_of(folder.view),
                 tiles: folder.tiles,
             });
             let closed = ClosedTab {
@@ -281,7 +281,8 @@ impl Explorer {
         };
         let opened = open_set(&kept.set, None, |wanted| {
             let id = self.new_tab_id();
-            let tab = Tab::blank(id, wanted.location.clone(), wanted.view, None).with_tiles(wanted.tiles);
+            let usual = self.view_setting.usual_of(wanted.view);
+            let tab = Tab::blank(id, wanted.location.clone(), None).shown_as(usual, wanted.tiles);
             self.tabs.insert(id, tab);
             id
         });
@@ -311,7 +312,7 @@ impl Explorer {
         let nowhere = |id| ClosedFolder {
             id,
             location: Location::default(),
-            view: ViewMode::List,
+            usual: self.view_setting.usual(),
             tiles: None,
         };
         let folder = |&id: &TabId| self.tabs.get(&id).map_or_else(|| nowhere(id), ClosedFolder::of);

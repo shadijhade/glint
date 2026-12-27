@@ -129,6 +129,7 @@ impl Workspace {
             // The view.
             .on_action(cx.listener(|_, _: &actions::ListView, _, cx| choose_view(ViewMode::List, cx)))
             .on_action(cx.listener(|_, _: &actions::GridView, _, cx| choose_view(ViewMode::Grid, cx)))
+            .on_action(cx.listener(|_, _: &actions::PhotosView, _, cx| choose_view(ViewMode::Photos, cx)))
             .on_action(cx.listener(|_, _: &actions::ColumnsView, _, cx| choose_view(ViewMode::Columns, cx)))
             .on_action(cx.listener(|this, _: &actions::ChooseColumns, window, cx| {
                 let pane = explorer::explorer(cx).read(cx).active_pane();

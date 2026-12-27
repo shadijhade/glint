@@ -28,7 +28,7 @@ use self::select::Shown;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
 use crate::components::menus::{can_reselect, custom};
-use crate::components::shown::{choose_view, cover};
+use crate::components::shown::{choose_tiles, cover};
 use crate::components::tab_strip::{glyph_at, glyph_of, name_of};
 use crate::components::{disk_usage, preview, read_as};
 use crate::explorer::{Destination, Explorer, JobKind, NavOptions, explorer};
@@ -898,10 +898,7 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
             });
         }
         C::FoldersAt(at) => explorer(cx).update(cx, |e, cx| e.set_folders_at(at, cx)),
-        C::Tiles(size) => {
-            explorer(cx).update(cx, |e, cx| e.set_tile_size(size, None, cx));
-            choose_view(glint_model::store::ViewMode::Grid, cx);
-        }
+        C::Tiles(size) => choose_tiles(size, cx),
         C::Theme(theme) => crate::components::style::keep::choose_mode(theme, cx),
         // Settings opens once the palette's layer is gone.
         C::ChooseWallpaper => window.defer(cx, |window, cx| {

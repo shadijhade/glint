@@ -4,7 +4,7 @@
 use super::{
     Arc, ContentPoint, Context, DRAG_AFTER, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER, MARQUEE_EDGE,
     Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf, PinchEvent, Pixels, Point,
-    Press, ScrollEvent, Window, is_archive_file, is_archived, is_recycled, marquee_hits, nearest_f32, scrub,
+    Press, ScrollEvent, Window, is_archive_file, is_archived, is_recycled, scrub,
 };
 use crate::components::file_list::pointer::EDGE_ROWS;
 use crate::components::file_list::{goes_up, open_pressed};
@@ -118,7 +118,8 @@ impl FileGrid {
         let path = entry.path.clone();
         if scrub::scrubbable(entry) {
             if hovered {
-                let thumb = self.thumb;
+                let tiling = self.metrics.as_ref().map(|metrics| &metrics.tiling);
+                let thumb = tiling.map_or(self.thumb, |tiling| tiling.square(index, self.thumb));
                 self.scrub.enter(entry, thumb, window.scale_factor(), cx);
                 cx.notify();
             } else if self.scrub.leave(&path) {
@@ -207,26 +208,15 @@ impl FileGrid {
     /// Selects what the marquee covers now: the tiles under its rectangle, with what was selected at the start when
     /// Ctrl or Shift was held. The first tile it covers is the anchor, the last the focus.
     fn marquee_apply(&mut self, cx: &mut Context<Self>) {
-        let (Some(metrics), Some((rows, _))) = (self.metrics, self.snapshot(cx)) else {
+        let (Some(metrics), Some((rows, _))) = (&self.metrics, self.snapshot(cx)) else {
             return;
         };
         let Some(marquee) = &self.marquee else {
             return;
         };
         let (a, b) = (marquee.start, self.content_point(marquee.pointer));
-        let along = |p: ContentPoint| ContentPoint {
-            x: metrics.left_of(p.x, 0.),
-            y: p.y,
-        };
-        let hits = marquee_hits(
-            along(a),
-            along(b),
-            rows.len(),
-            metrics.row_height,
-            metrics.cols,
-            metrics.content_w,
-            metrics.pad,
-        );
+        let mut hits = metrics.tiling.hits(metrics.along(a), metrics.along(b));
+        hits.retain(|tile| *tile < rows.len());
         let (first, last) = (hits.first().copied(), hits.last().copied());
         let summary = (hits.len(), first, last);
         if marquee.last == Some(summary) {
@@ -246,7 +236,7 @@ impl FileGrid {
 
     /// One step of the grid scrolling under a marquee that is held near the top or bottom.
     fn scroll_at_edge(&mut self, since: Duration, _: &mut Window, cx: &mut Context<Self>) {
-        let (Some(metrics), Some(marquee)) = (self.metrics, &self.marquee) else {
+        let (Some(metrics), Some(marquee)) = (&self.metrics, &self.marquee) else {
             return;
         };
         if !marquee.shown {
@@ -255,7 +245,7 @@ impl FileGrid {
         let body = self.body.get();
         let (top, bottom) = (f32::from(body.origin.y), f32::from(body.origin.y + body.size.height));
         let y = f32::from(marquee.pointer.y);
-        let edge = metrics.rem * MARQUEE_EDGE;
+        let edge = metrics.room.rem * MARQUEE_EDGE;
         let step = if y < top + edge {
             -1.0
         } else if y > bottom - edge {
@@ -263,10 +253,8 @@ impl FileGrid {
         } else {
             return;
         };
-        let rows = self.snapshot(cx).map_or(0, |(rows, _)| rows.len());
-        let content = nearest_f32(rows.div_ceil(metrics.cols.max(1))) * metrics.row_height;
-        let most = (content - f32::from(body.size.height)).max(0.0);
-        let by = step * metrics.row_height * EDGE_ROWS * since.as_secs_f32();
+        let most = (metrics.tiling.height() - f32::from(body.size.height)).max(0.0);
+        let by = step * metrics.tiling.row_height() * EDGE_ROWS * since.as_secs_f32();
         let to = (self.scroll_top() + by).clamp(0.0, most);
         if (to - self.scroll_top()).abs() > f32::EPSILON {
             self.set_scroll_top(to);

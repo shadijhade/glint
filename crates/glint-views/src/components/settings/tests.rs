@@ -25,7 +25,7 @@ use glint_core::{openers, verbs};
 use glint_model::entries::FoldersAt;
 use glint_model::store::{AppState, Backdrop};
 #[cfg(test)]
-use glint_model::store::{Theme, ThemeMemory};
+use glint_model::store::{Theme, ThemeMemory, ViewMode};
 use glint_model::style::{Listed, ThemeFile, ThemeFileError};
 use glint_win::fonts::Family;
 use glint_win::window::Hwnd;
@@ -744,6 +744,12 @@ fn a_switch_and_its_label_change_the_settings(cx: &mut TestAppContext) {
     for (i, at) in FoldersAt::ALL.into_iter().enumerate().rev() {
         click(&mut visual, &format!("settings-choice-folders-at-{i}"));
         assert_eq!(settings(&mut visual).folders_at, at);
+    }
+    // And a folder with no view of its own opens in any of the four.
+    let views = [ViewMode::List, ViewMode::Grid, ViewMode::Photos, ViewMode::Columns];
+    for (i, view) in views.into_iter().enumerate().rev() {
+        click(&mut visual, &format!("settings-choice-folder-view-{i}"));
+        assert_eq!(settings(&mut visual).view, view);
     }
 }
 

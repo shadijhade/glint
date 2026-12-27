@@ -1,9 +1,11 @@
 //! One tile and one row of tiles: what the grid draws for the rows on screen. Everything a tile needs for a frame is
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
+mod photo;
+
 use super::covers::{FolderCovers, PrintSize};
-use super::labeled_folder;
 use super::thumbnail::{Corners, Face, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
+use super::{Metrics, labeled_folder, photos};
 use crate::art::Print;
 use crate::components::file_list::gone::Painted;
 use crate::components::file_list::name_click::NameClick;
@@ -28,6 +30,7 @@ use glint_model::marks::{Shown, shown};
 use glint_model::paths::{RelativeTo, into_text};
 use glint_model::plugins::Mark as PluginMark;
 use glint_model::style;
+use glint_model::tiling::Tiling;
 use gpui_kit::{linear_color_stop, linear_gradient};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -65,22 +68,17 @@ pub(super) struct Frame {
     /// A File Lego recipe that is arming on this tile's target `(target_path, turn)`: the ring filling around the
     /// badge.
     pub lego_arming: Option<(PathBuf, u64)>,
+    /// Where the tiles are, and the room for them.
+    pub metrics: Metrics,
+    /// The shapes of the photos are being read, which show nothing for that moment.
+    pub waits: bool,
+    /// A tile of the grid ([`Frame::spot`] has the one of an item).
     pub tile: GridTile,
     /// The square their thumbnails are asked for at: the tiles' own, but while the pane is being resized.
     pub square: f32,
-    /// A name under every picture. Without, a name lies over the foot of its tile, and over a picture only while the
-    /// tile is pointed at.
-    pub names: bool,
-    pub cols: usize,
-    /// How many rows of tiles there are.
-    pub lines: usize,
     /// Rows asked for above and below the visible ones, so that their thumbnails are in before they scroll in. None while
     /// the tiles' size is a guess, when nothing is asked for.
     pub beyond: Option<usize>,
-    /// The space at either end of a row, pixels.
-    pub pad: f32,
-    /// How wide the room of the scroll bar is, behind the end of the rows.
-    pub gutter: f32,
     /// Where the folder is: items from many folders (search results, the Recycle Bin's) say where each is, under
     /// its name, and the Gallery's tiles are its photos alone.
     pub place: super::SortScope,
@@ -95,7 +93,6 @@ pub(super) struct Frame {
     /// The folder that was searched: a result says where it is below it.
     pub scope: RelativeTo,
     pub lane: String,
-    pub scale: f32,
     pub thumbs: Entity<Thumbnails>,
     /// What is in the folders, for their pictures; none while Settings has folders plain.
     pub covers: Option<Entity<FolderCovers>>,
@@ -122,14 +119,22 @@ pub(super) struct Frame {
     pub rename: Option<super::rename::RenameView>,
     /// What the folders read ahead hold (the one under the pointer, the one the keyboard is on): their tiles say it.
     pub peeks: Rc<Vec<Peek>>,
-    /// The window's rem, pixels.
-    pub rem: f32,
-    /// The list has just given way to the grid: each tile is on its way from its row, this far along.
+    /// Another view has just given way to this one: each tile is on its way from where that had it, this far along.
     pub morph: Option<(crate::stage::Morph, f32)>,
     /// A few items came or went: the tiles are on their way to their places, this far along.
     pub settle: Option<(Rc<super::settle::Settle>, f32)>,
     /// What each tile painted last, for one that goes to be painted on its way out.
     pub painted: Painted,
+}
+
+/// The room that one tile has.
+#[derive(Clone, Copy)]
+struct Spot {
+    /// Which item it is of.
+    i: usize,
+    tile: GridTile,
+    /// The square that its picture is asked for at.
+    square: f32,
 }
 
 /// What was last asked of the facts, so a frame that draws the same tiles asks nothing again.
@@ -214,42 +219,31 @@ fn tooltip_text(frame: &Frame, entry: &FileEntry, t: &theme::Tokens) -> SharedSt
 /// The rows of tiles `range` (row numbers), as the list callback draws them. Also tells the thumbnail service what
 /// is on screen, and frees what it let go of from the GPU's atlas.
 pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
-    let cols = frame.cols.max(1);
-    let len = frame.rows.len();
-    let first = range.start.saturating_mul(cols).min(len);
-    let end = range.end.saturating_mul(cols).min(len);
+    let tiling = &frame.metrics.tiling;
     // The list also asks for its first row alone, to measure it: that is no view of the grid, and telling the
     // service about it would make it drop the real ones and ask for them again every frame.
-    let measuring = range == (0..1) && frame.lines > 1;
+    let measuring = range == (0..1) && tiling.rows() > 1;
     if !measuring {
-        if let Some(beyond) = frame.beyond {
-            let items = range.start.saturating_sub(beyond).saturating_mul(cols).min(len)
-                ..range.end.saturating_add(beyond).saturating_mul(cols).min(len);
-            show_thumbnails(frame, items.clone(), cx);
-            ask_tags(frame, items, cx);
-        }
-        release_images(window, frame.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
+        tell(frame, &range, window, cx);
     }
     let rtl = i18n::is_rtl();
     let rows = range
         .map(|r| {
-            let mut tiles = Vec::with_capacity(cols);
-            for i in (r * cols).max(first)..((r + 1) * cols).min(end) {
-                if let Some(entry) = frame.rows.get(i) {
-                    let cell = frame.painted.noted(i, tile(frame, i, entry, cx));
-                    let cell = cell.flex_none().w(px(frame.tile.width)).h_full().into_any_element();
-                    let way = frame.settle.as_ref().and_then(|(settle, along)| settle.way(i, *along));
-                    tiles.push(match way {
-                        Some(way) => super::settle::drawn(cell, way, frame.tile.width, frame.tile.height, rtl),
-                        None => cell,
-                    });
-                }
-            }
+            let tiles = tiling.items_in(r..r + 1).filter_map(|i| {
+                let cell = frame.painted.noted(i, tile(frame, i, frame.rows.get(i)?, cx));
+                let cell = cell.flex_none().w(px(frame.tile.width)).h_full().into_any_element();
+                let way = frame.settle.as_ref().and_then(|(settle, along)| settle.way(i, *along));
+                Some(match way {
+                    Some(way) => super::settle::drawn(cell, way, frame.tile.width, frame.tile.height, rtl),
+                    None => cell,
+                })
+            });
+            let tiles: Vec<AnyElement> = tiles.collect();
             row_start()
                 .id(("file-grid-row", r))
                 .w_full()
                 .h(px(frame.tile.height))
-                .px(px(frame.pad))
+                .px(px(frame.metrics.room.pad()))
                 .items_start()
                 .children((theme::tiles(cx) == style::Tiles::Shelf).then(|| shelf(frame, cx)))
                 .children(tiles)
@@ -261,6 +255,18 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
         window.request_animation_frame();
     }
     rows
+}
+
+/// Tells the thumbnail service what is on screen, which is the rows `lines`, asks for the tags of what is in them, and
+/// frees what the service let go of from the GPU's atlas.
+pub(super) fn tell(frame: &Frame, lines: &Range<usize>, window: &mut Window, cx: &mut App) {
+    if let Some(beyond) = frame.beyond {
+        let lines = lines.start.saturating_sub(beyond)..lines.end.saturating_add(beyond);
+        let items = frame.metrics.tiling.items_in(lines);
+        show_thumbnails(frame, items.clone(), cx);
+        ask_tags(frame, items, cx);
+    }
+    release_images(window, frame.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
 }
 
 /// The board the pictures of a row stand on, where tiles are on shelves: its edge, and the shade under it.
@@ -278,15 +284,15 @@ fn shelf(frame: &Frame, cx: &App) -> impl IntoElement + use<> {
     let shade = hsla(0., 0., 0., if t.dark { 0.34 } else { 0.1 });
     // It goes on under the scroll bar.
     let (left, right) = if i18n::is_rtl() {
-        (-frame.gutter, 0.)
+        (-frame.metrics.gutter, 0.)
     } else {
-        (0., -frame.gutter)
+        (0., -frame.metrics.gutter)
     };
     col()
         .absolute()
         .left(px(left))
         .right(px(right))
-        .top(px(picture_top(frame.rem) + frame.tile.thumb - BEHIND))
+        .top(px(picture_top(frame.metrics.room.rem) + frame.tile.thumb - BEHIND))
         .child(
             div()
                 .w_full()
@@ -329,9 +335,40 @@ fn ask_tags(frame: &Frame, items: Range<usize>, cx: &mut App) {
 }
 
 impl Frame {
-    /// The items among the rows `items`.
-    fn items(&self, items: Range<usize>) -> impl Iterator<Item = &FileEntry> {
-        items.filter_map(|i| self.rows.get(i))
+    /// The room that the tile of `entry` has, which is item `i`.
+    fn spot(&self, i: usize, entry: &FileEntry) -> Spot {
+        let cell = match &self.metrics.tiling {
+            Tiling::Even { .. } => None,
+            Tiling::Wall(wall) => wall.cell(i),
+        };
+        Spot {
+            i,
+            tile: cell.map_or(self.tile, |cell| photos::tile_in(&self.metrics.room, &cell)),
+            square: self.square_of(i, entry),
+        }
+    }
+
+    /// The square that the picture of `entry` is asked for at, which is item `i`.
+    fn square_of(&self, i: usize, entry: &FileEntry) -> f32 {
+        photos::square_of(&self.metrics.tiling, &self.metrics.room, self.square, i, entry)
+    }
+
+    /// The items `items`, and the square that the picture of each is asked for at.
+    fn items(&self, items: Range<usize>) -> impl Iterator<Item = (f32, &FileEntry)> {
+        items.filter_map(|i| {
+            let entry = self.rows.get(i)?;
+            Some((self.square_of(i, entry), entry))
+        })
+    }
+
+    /// How much is there of what a tile says whose picture is in a square of `side`, while it comes from where it was larger:
+    /// its words would be large there, over the pictures of others, so they come as it lands. None where all is there.
+    fn words_landing(&self, entry: &FileEntry, side: f32, cx: &App) -> Option<f32> {
+        /// How far along the way they begin to come.
+        const BEGIN: f32 = 0.6;
+        let (morph, along) = self.morph.as_ref()?;
+        let from = morph.from(&entry.path, cx)?;
+        (f32::from(from.size.width) > side).then(|| ((along - BEGIN) / (1. - BEGIN)).clamp(0., 1.))
     }
 
     /// Whether a frame of the video `entry` is shown over its tile.
@@ -340,21 +377,25 @@ impl Frame {
         over.is_some_and(|(_, scrub)| scrub.read(cx).showing())
     }
 
-    /// The size its tiles' pictures are asked for at.
-    fn print_size(&self) -> PrintSize {
+    /// How large the pictures in a folder are asked for whose own is as large as `square`.
+    fn print_size(&self, square: f32) -> PrintSize {
         PrintSize {
-            square: self.square,
-            scale: self.scale,
+            square,
+            scale: self.metrics.room.scale,
         }
     }
 
-    /// The files whose pictures stand in the folders among the rows `items`, as far as they are known.
-    fn files_in_folders<'a>(&'a self, items: Range<usize>, cx: &'a App) -> impl Iterator<Item = &'a FileEntry> {
+    /// The files whose pictures stand in the folders among the items `items`, as far as they are known, and the square that
+    /// each is asked for at.
+    fn files_in_folders<'a>(&'a self, items: Range<usize>, cx: &'a App) -> impl Iterator<Item = (f32, &'a FileEntry)> {
         let thumbs = self.thumbs.read(cx);
         let covers = self.covers.as_ref().map(|covers| covers.read(cx));
         self.items(items)
-            .filter(|entry| entry.dir)
-            .filter_map(move |folder| Some(covers?.files(folder, thumbs, self.print_size())))
+            .filter(|(_, entry)| entry.dir)
+            .filter_map(move |(square, folder)| {
+                let files = covers?.files(folder, thumbs, self.print_size(square));
+                Some(files.into_iter().map(move |file| (square, file)))
+            })
             .flatten()
     }
 }
@@ -363,18 +404,18 @@ impl Frame {
 /// tiles' own, then those of the pictures that stand in the folders.
 fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    frame.lane.hash(&mut hasher);
-    frame.square.to_bits().hash(&mut hasher);
-    frame.scale.to_bits().hash(&mut hasher);
-    for entry in frame.items(items.clone()) {
-        (&entry.path, entry.modified, entry.size).hash(&mut hasher);
+    let scale = frame.metrics.room.scale;
+    (&frame.lane, scale.to_bits()).hash(&mut hasher);
+    for (square, entry) in frame.items(items.clone()) {
+        (square.to_bits(), &entry.path, entry.modified, entry.size).hash(&mut hasher);
     }
     if let Some(covers) = &frame.covers {
-        let folders = frame.items(items.clone()).filter(|entry| entry.dir);
+        let folders = frame.items(items.clone()).map(|(_, entry)| entry);
+        let folders = folders.filter(|entry| entry.dir);
         covers.update(cx, |covers, cx| covers.show(hasher.finish(), folders, cx));
     }
-    for file in frame.files_in_folders(items.clone(), cx) {
-        (&file.path, file.modified, file.size).hash(&mut hasher);
+    for (square, file) in frame.files_in_folders(items.clone(), cx) {
+        (square.to_bits(), &file.path, file.modified, file.size).hash(&mut hasher);
     }
     let fingerprint = hasher.finish();
     if frame.shown.get() == fingerprint {
@@ -384,7 +425,7 @@ fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
     let wants: Vec<Want> = frame
         .items(items.clone())
         .chain(frame.files_in_folders(items, cx))
-        .filter_map(|entry| Want::for_entry(entry, frame.square, frame.scale))
+        .filter_map(|(square, entry)| Want::for_entry(entry, square, scale))
         .collect();
     let (viewer, lane) = (frame.viewer, frame.lane.clone());
     frame
@@ -489,18 +530,22 @@ impl Paint {
 }
 
 /// One tile. One that is marked with a whole color is made in the colors that go with that.
-fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement {
+pub(super) fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement {
+    let spot = frame.spot(i, entry);
+    if frame.metrics.room.photos && photo::is_photo(frame, spot, entry, cx) {
+        return photo::photo(frame, spot, entry, cx);
+    }
     let on_mark = theme::marks_are_solid(cx)
         && !frame.inactive
         && frame.selection.contains(&entry.path)
         && frame.drop_tile.as_deref() != Some(entry.path.as_path());
     if on_mark {
-        return region::on(Region::Mark, || plain_tile(frame, i, entry, cx)).into_any_element();
+        return region::on(Region::Mark, || plain_tile(frame, spot, entry, cx)).into_any_element();
     }
     if is_card(cx) && theme::on_card(cx) == Region::Card {
-        return region::on(Region::Card, || plain_tile(frame, i, entry, cx)).into_any_element();
+        return region::on(Region::Card, || plain_tile(frame, spot, entry, cx)).into_any_element();
     }
-    plain_tile(frame, i, entry, cx)
+    plain_tile(frame, spot, entry, cx)
 }
 
 /// Whether each tile is a card.
@@ -509,44 +554,30 @@ fn is_card(cx: &App) -> bool {
 }
 
 /// One tile, in the colors of the part of the window it is made in.
-fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement {
+fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> AnyElement {
     let t = theme::tokens(cx);
     let paint = Paint::of(frame, entry, cx);
     let (selected, shown_focus) = (paint.selected, paint.shown_focus);
-    let thumb = frame.tile.thumb;
+    let (i, thumb) = (spot.i, spot.tile.thumb);
 
     let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
-    let plate = Plate::of(frame, entry, shown_focus || renaming.is_some(), cx);
-    let (square, status, corners) = picture_square(frame, i, entry, thumb, plate, cx);
+    let plate = Plate::of(frame, spot, entry, shown_focus || renaming.is_some(), cx);
+    let (square, corners) = picture_square(frame, spot, entry, cx);
+    let (square, status) = badges(frame, i, entry, square, (plate, corners), cx);
     let (square, seen, comment) = marks_corner(frame, i, entry, square, (plate, corners), cx);
     let square = scrub_and_lego(frame, i, entry, square, cx);
-
-    let location = if frame.place.located() && !frame.place.gallery() {
-        where_of(&frame.scope, entry)
-    } else {
-        String::new()
-    };
-    let size = size_text(entry, frame.place.located(), frame.sizes.as_deref(), frame.measuring);
-    let line = if location.is_empty() { size } else { location };
+    let line = line_of(frame, entry);
     // A folder read ahead says what it holds on the line where a file says its size: while the pointer is on its
     // tile, and on the tile the keyboard is on. One whose size was measured keeps saying that.
     let peek = (entry.dir && line.is_empty())
         .then(|| frame.peeks.iter().find(|peek| peek.is_for(&entry.path)))
         .flatten();
 
-    let faded = faded(entry, &frame.cut, frame.dragging.as_deref());
-    // The same in both panes: dimmer (`opacity-60`, which wins over the other dimming), unless selected.
-    let faded = if !selected && status == Some(DiffStatus::Same) {
-        Some(diff::SAME_OPACITY)
-    } else {
-        faded
-    };
+    let faded = dimmed(frame, entry, selected, status);
     let name = entry.name.clone();
     let aria = marked_name(&name, &frame.signs.on(&name), seen.as_ref(), comment);
     let wash = seen.as_ref().and_then(|seen| pill_wash(seen, cx));
-    // All that is selected, in the pane the keyboard is in: its name listens for a pen's second tap.
-    let only_one = selected && shown_focus && frame.selection.len() == 1;
-    let clicks = only_one.then_some((&frame.name_click, entry.path.as_path()));
+    let clicks = clicks_on(frame, &paint, entry);
     let label = match plate {
         Plate::None => name_label(i, &name, renaming, wash, clicks, t),
         Plate::Shown | Plate::Pointed => name_plate(i, &name, renaming, wash, plate, clicks, t),
@@ -557,13 +588,18 @@ fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyEl
         None => label,
     };
     let renaming = renaming.is_some();
+    let landing = frame.words_landing(entry, thumb, cx);
+    let words = |words: AnyElement| match landing {
+        Some(shown) => div().w_full().opacity(shown).child(words).into_any_element(),
+        None => words,
+    };
 
     let cell = div()
         // A cell of the row's grid; the tile inside is inset by 2 px (`m-0.5`).
-        .w(px(frame.tile.width))
+        .w(px(spot.tile.width))
         .h_full()
         .flex_none()
-        .p(space(0.5))
+        .p(px(frame.metrics.inset))
         .child(
             pointer_handlers(tile_box(frame, i, &paint, faded, aria, &line, cx), frame, i, renaming)
                 // The picture comes toward the eye under the pointer, and gives under a press (not with Windows'
@@ -578,9 +614,48 @@ fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyEl
                                 .group_active(TILE_GROUP, |style| style.paint_scale(theme::motion::PRESS))
                         }),
                 )
-                .child(label)
-                .when(frame.names, |tile| tile.child(peek_line(i, shown_focus, peek, line, t))),
+                .child(words(label))
+                .when(frame.metrics.room.names, |tile| {
+                    tile.child(words(peek_line(i, shown_focus, peek, line, t)))
+                }),
         );
+    let picture = (picture_top(frame.metrics.room.rem), thumb);
+    in_its_place(frame, i, entry, cell, picture, cx)
+}
+
+/// The line under the name of `entry`: where it is, in a list of items from many folders, or else its size.
+fn line_of(frame: &Frame, entry: &FileEntry) -> String {
+    let location = if frame.place.located() && !frame.place.gallery() {
+        where_of(&frame.scope, entry)
+    } else {
+        String::new()
+    };
+    if location.is_empty() {
+        size_text(entry, frame.place.located(), frame.sizes.as_deref(), frame.measuring)
+    } else {
+        location
+    }
+}
+
+/// How dim the tile of `entry` is, if at all. One that is the same in both panes is dim whatever else it is, unless it is
+/// selected.
+fn dimmed(frame: &Frame, entry: &FileEntry, selected: bool, status: Option<DiffStatus>) -> Option<f32> {
+    if !selected && status == Some(DiffStatus::Same) {
+        Some(diff::SAME_OPACITY)
+    } else {
+        faded(entry, &frame.cut, frame.dragging.as_deref())
+    }
+}
+
+/// The name of `entry` listens for a pen's second tap where it is all that is selected, in the pane the keyboard is in.
+fn clicks_on<'a>(frame: &'a Frame, paint: &Paint, entry: &'a FileEntry) -> Clicks<'a> {
+    let only_one = paint.selected && paint.shown_focus && frame.selection.len() == 1;
+    only_one.then_some((&frame.name_click, entry.path.as_path()))
+}
+
+/// The `cell` of a tile as a target of hop mode, and on its way from where another view had it, if that has just given way:
+/// by the square that its `picture` is in, how far down the cell that begins and its side.
+fn in_its_place(frame: &Frame, i: usize, entry: &FileEntry, cell: Div, picture: (f32, f32), cx: &App) -> AnyElement {
     // Hop mode (Alt+J): the tile is a target, and a hint on it acts as a click on it.
     let cell = crate::components::hop::mark(cell, || {
         let (on_down, path) = (frame.on_down.clone(), entry.path.clone());
@@ -597,48 +672,42 @@ fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyEl
         )
         .picks(item, move |window, cx| on_pick(&picked, window, cx))
     });
-    // The list has just given way to the grid: the tile is on its way from its row, its picture out of the
-    // row's.
+    // The list has just given way to the grid, say: the tile is on its way from its row, its picture out of the row's.
     let flying = frame
         .morph
         .as_ref()
         .and_then(|(morph, along)| Some((morph.from(&entry.path, cx)?, *along)));
     match flying {
         Some((from, along)) => {
-            let picture = (px(picture_top(frame.rem)), px(thumb));
+            let picture = (px(picture.0), px(picture.1));
             crate::stage::flown(cell, from, Some(picture), along).into_any_element()
         }
         None => cell.into_any_element(),
     }
 }
 
-/// The pictures that stand in the folder `entry` now, the one in front first.
-fn prints_in(frame: &Frame, entry: &FileEntry, cx: &App) -> Vec<Print> {
+/// The pictures that stand in the folder `entry` now, the one in front first, each as large as `square` can have.
+fn prints_in(frame: &Frame, square: f32, entry: &FileEntry, cx: &App) -> Vec<Print> {
     let Some(covers) = frame.covers.as_ref().filter(|_| entry.dir) else {
         return Vec::new();
     };
     let thumbs = frame.thumbs.read(cx);
     let prints = covers
         .read(cx)
-        .prints(entry, thumbs, frame.print_size(), cx.reduce_motion());
+        .prints(entry, thumbs, frame.print_size(square), cx.reduce_motion());
     if prints.iter().any(|print| print.out < 1.) {
         frame.arriving.set(true);
     }
     prints
 }
 
-/// The picture of a tile: Glint's own for a known folder or the thumbnail, with the badges that say how it differs, and
-/// its cloud and lock marks. Also says how the item differs from the other pane's, and where the picture's corners are.
-fn picture_square(
-    frame: &Frame,
-    i: usize,
-    entry: &FileEntry,
-    thumb: f32,
-    plate: Plate,
-    cx: &App,
-) -> (Div, Option<DiffStatus>, Corners) {
-    let t = theme::tokens(cx);
-    let look = frame.thumbs.read(cx).look_arriving(entry, thumb, frame.scale);
+/// The picture of a tile: Glint's own for a known folder, or the thumbnail. Also says where its corners are.
+fn picture_square(frame: &Frame, spot: Spot, entry: &FileEntry, cx: &App) -> (Div, Corners) {
+    let (i, thumb) = (spot.i, spot.tile.thumb);
+    let look = frame
+        .thumbs
+        .read(cx)
+        .look_arriving(entry, thumb, frame.metrics.room.scale);
     if look.arriving() {
         frame.arriving.set(true);
     }
@@ -665,7 +734,7 @@ fn picture_square(
             .justify_center()
             .child(picture.relative().top(lowered(true, thumb, icon_px, cx)))
     };
-    let mut square = match (known, prints_in(frame, entry, cx).as_slice()) {
+    let square = match (known, prints_in(frame, spot.square, entry, cx).as_slice()) {
         // Documents, Pictures…: the folder in the place's own color, its sign on it.
         (Some(known), _) => framed(crate::art::known_folder(known, px(icon_px), cx)),
         // A folder with pictures in it: the first of them stand in its pocket.
@@ -678,6 +747,20 @@ fn picture_square(
         (None, []) if frame.scrubs(entry, cx) => framed(div()),
         (None, []) => thumbnail_square(&look, &Face::of(entry, px(thumb), cx), thumb, icon_px, true, cx),
     };
+    (square, corners)
+}
+
+/// Over the picture of a tile: how its item differs from the other pane's, which this also gives, what plugins say of it,
+/// and its cloud, lock and link marks.
+fn badges(
+    frame: &Frame,
+    i: usize,
+    entry: &FileEntry,
+    mut square: Div,
+    (plate, corners): (Plate, Corners),
+    cx: &App,
+) -> (Div, Option<DiffStatus>) {
+    let t = theme::tokens(cx);
     // How it differs from the other pane, over the thumbnail.
     let status = frame.diffs.as_ref().and_then(|diffs| diffs.status(entry));
     let badge = status
@@ -707,7 +790,7 @@ fn picture_square(
         };
         square = square.child(corner_mark(i, "link", mark, (plate, corners), cx));
     }
-    (square, status, corners)
+    (square, status)
 }
 
 /// The item's tags, label and comment: the dots and the note on the picture's corner. Also gives the marks the name
@@ -802,16 +885,16 @@ enum Plate {
 
 impl Plate {
     /// The plate of `entry`'s tile; `told` when its name shows whatever its picture is.
-    fn of(frame: &Frame, entry: &FileEntry, told: bool, cx: &App) -> Plate {
-        if frame.names {
+    fn of(frame: &Frame, spot: Spot, entry: &FileEntry, told: bool, cx: &App) -> Plate {
+        if frame.metrics.room.names {
             return Plate::None;
         }
-        let thumbs = frame.thumbs.read(cx);
+        let (thumbs, scale) = (frame.thumbs.read(cx), frame.metrics.room.scale);
         let pictured = !entry.dir
             && !has_own_icon(entry)
             && (frame.scrubs(entry, cx)
-                || (is_known_type(entry) && thumbs.is_coming(entry, frame.square, frame.scale))
-                || match thumbs.look(entry, frame.tile.thumb, frame.scale) {
+                || (is_known_type(entry) && thumbs.is_coming(entry, spot.square, scale))
+                || match thumbs.look(entry, spot.tile.thumb, scale) {
                     Look::Picture(drawn) | Look::StandIn(drawn) => !drawn.icon,
                     Look::Icon | Look::Folder(_) => false,
                 });
@@ -937,6 +1020,28 @@ pub(super) fn two_lines(name: impl IntoElement) -> Div {
         .child(name)
 }
 
+/// A tile, before it looks like one: what a screen reader says of it, and that what shows under the pointer asks it.
+fn option(
+    i: usize,
+    paint: &Paint,
+    aria: String,
+    line: &str,
+) -> impl Styled + StatefulInteractiveElement + ParentElement + FluentBuilder + IntoElement + use<> {
+    div()
+        .id(("file-grid-tile", i))
+        .role(Role::ListBoxOption)
+        .aria_label(aria)
+        .aria_description(line.to_string())
+        .aria_selected(paint.selected)
+        .aria_position_in_set(i)
+        .when(paint.shown_focus, StatefulInteractiveElement::aria_active_descendant)
+        .test_support()
+        .group(TILE_GROUP)
+        .relative()
+        .size_full()
+        .min_w_0()
+}
+
 /// The tile's box: its look for the state it is in, and what a screen reader says of it.
 fn tile_box(
     frame: &Frame,
@@ -949,12 +1054,12 @@ fn tile_box(
 ) -> impl Styled + StatefulInteractiveElement + ParentElement + IntoElement + use<> {
     let Paint {
         selected,
-        shown_focus,
         fill,
         background,
         border,
         over,
         mark,
+        ..
     } = *paint;
     // A print has the corners of paper, and lies on the sheet.
     let on_paper = theme::tiles(cx) == style::Tiles::Polaroid;
@@ -963,19 +1068,7 @@ fn tile_box(
     } else {
         theme::size::RADIUS_TILE.now()
     };
-    div()
-        .id(("file-grid-tile", i))
-        .role(Role::ListBoxOption)
-        .aria_label(aria)
-        .aria_description(line.to_string())
-        .aria_selected(selected)
-        .aria_position_in_set(i)
-        .when(shown_focus, StatefulInteractiveElement::aria_active_descendant)
-        .test_support()
-        .group(TILE_GROUP)
-        .relative()
-        .size_full()
-        .min_w_0()
+    option(i, paint, aria, line)
         .flex()
         .flex_col()
         .items_center()

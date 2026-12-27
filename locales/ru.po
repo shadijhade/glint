@@ -2987,9 +2987,18 @@ msgstr ""
 "Заморозить порядок: сохранять список этой папки на месте, пока файлы "
 "меняются (повторно: отсортировать один раз)"
 
+#. a way to show a folder: its pictures and videos side by side, each in its own shape.
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Photos"
+msgstr "Фото"
+
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 #: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Grid"
 msgstr "Сетка"
@@ -2998,6 +3007,7 @@ msgstr "Сетка"
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "Список"
@@ -3006,6 +3016,7 @@ msgstr "Список"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Columns"
 msgstr "Столбцы"
 
@@ -6697,6 +6708,12 @@ msgstr "Список ({0})"
 msgid "Grid, with thumbnails ({0})"
 msgstr "Сетка с эскизами ({0})"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Photos: pictures and videos side by side, each in its own shape ({0})"
+msgstr "Фото: изображения и видео рядом, каждое в своих пропорциях ({0})"
+
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
@@ -7090,8 +7107,8 @@ msgstr ""
 "содержимое архива, сначала скопируйте его наружу."
 
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
-msgstr "Размер плиток: {size} (Ctrl+колесо, Ctrl+= и Ctrl+- в сетке)"
+msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+-)"
+msgstr "Размер плиток: {size} (Ctrl+колесо, Ctrl+= и Ctrl+-)"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -10283,6 +10300,10 @@ msgid "Calculate folder sizes"
 msgstr "Подсчитать размеры папок"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Choose the list's columns…"
+msgstr "Выбрать столбцы списка…"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show as a list"
 msgstr "Показать списком"
 
@@ -10291,8 +10312,8 @@ msgid "Show as a grid, with thumbnails"
 msgstr "Показать сеткой, с эскизами"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Choose the list's columns…"
-msgstr "Выбрать столбцы списка…"
+msgid "Show as photos, each picture and video in its own shape"
+msgstr "Показать как фото, каждое изображение и видео в своих пропорциях"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show in columns"
@@ -13150,19 +13171,34 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders open as"
+msgstr "Вид папок при открытии"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a folder is for that folder alone"
+msgstr "Другой вид, выбранный в папке, действует только в ней"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a tab is for every folder in that tab"
+msgstr "Другой вид, выбранный во вкладке, действует для всех папок в ней"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Each folder keeps its own view"
 msgstr "Каждая папка помнит свой вид"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"Its columns, sort, grouping and list or grid, as you last set them there; "
-"until then, its kind's (a folder of pictures shows dimensions and when each "
-"was taken). Right-click the list's header for the columns"
+"Its columns, sort, grouping and view, as you last set them there; until "
+"then, its kind's (a folder of pictures shows dimensions and when each was "
+"taken). Off, all folders are sorted alike, and a tab shows them all in the "
+"view you choose in it. Right-click the list's header for the columns"
 msgstr ""
-"Столбцы, сортировка, группировка, список или сетка — какими вы в последний "
-"раз их там задали; до этого — как у папок её вида (папка с изображениями "
-"показывает размеры и дату съёмки). Столбцы выбираются правым кликом по "
-"заголовку списка"
+"Столбцы, сортировка, группировка и вид — какими вы в последний раз их там "
+"задали; до этого — как у папок её типа (папка с изображениями показывает "
+"размеры и дату съёмки). Если выключено, все папки отсортированы одинаково, а "
+"вкладка показывает их все в том виде, который вы в ней выбрали. Столбцы "
+"выбираются правым кликом по заголовку списка"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -13212,11 +13248,11 @@ msgstr "Список"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
-"tab."
+"In every tab, and for Photos too. Ctrl+wheel, Ctrl+= and Ctrl+- there change "
+"it for one tab."
 msgstr ""
-"Во всех вкладках. Ctrl+колесо, Ctrl+= и Ctrl+- в сетке меняют его для одной "
-"вкладки."
+"Во всех вкладках, в том числе для вида «Фото». Ctrl+колесо, Ctrl+= и Ctrl+- "
+"там меняют его для одной вкладки."
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -24028,6 +24064,26 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
+#~ msgstr "Размер плиток: {size} (Ctrl+колесо, Ctrl+= и Ctrl+- в сетке)"
+
+#~ msgid ""
+#~ "Its columns, sort, grouping and list or grid, as you last set them there; "
+#~ "until then, its kind's (a folder of pictures shows dimensions and when "
+#~ "each was taken). Right-click the list's header for the columns"
+#~ msgstr ""
+#~ "Столбцы, сортировка, группировка, список или сетка — какими вы в "
+#~ "последний раз их там задали; до этого — как у папок её вида (папка с "
+#~ "изображениями показывает размеры и дату съёмки). Столбцы выбираются "
+#~ "правым кликом по заголовку списка"
+
+#~ msgid ""
+#~ "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
+#~ "tab."
+#~ msgstr ""
+#~ "Во всех вкладках. Ctrl+колесо, Ctrl+= и Ctrl+- в сетке меняют его для "
+#~ "одной вкладки."
 
 #~ msgid ""
 #~ "Keep this drive connected. Without it, Glint has its default settings and "

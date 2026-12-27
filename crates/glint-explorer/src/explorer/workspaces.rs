@@ -12,7 +12,6 @@ use super::saved_sets::open_list;
 use super::sets::TabSet;
 use super::tab::{ScrollMemo, Tab};
 use super::types::{ExplorerEvent, TabId};
-use super::view_mode::Usual;
 use glint_model::location::Location;
 use glint_model::store::{Session, SessionPane, TabScroll, Workspace};
 use gpui_kit::Context;
@@ -91,7 +90,7 @@ impl Explorer {
                     .copied()
                     .find(|id| old.get(id).is_some_and(|t| reusable(t, wanted.location)));
                 if let Some(mut tab) = kept.and_then(|id| old.remove(&id)) {
-                    let usual = Usual::of(wanted.view);
+                    let usual = self.view_setting.usual_of(wanted.view);
                     if (tab.usual, tab.tiles) != (usual, wanted.tiles) {
                         tab.usual = usual;
                         tab.tiles = wanted.tiles;
@@ -105,7 +104,8 @@ impl Explorer {
                     id
                 } else {
                     let id = self.new_tab_id();
-                    let mut tab = Tab::blank(id, wanted.location.clone(), wanted.view, None).with_tiles(wanted.tiles);
+                    let usual = self.view_setting.usual_of(wanted.view);
+                    let mut tab = Tab::blank(id, wanted.location.clone(), None).shown_as(usual, wanted.tiles);
                     tab.scroll = scroll;
                     tabs.insert(id, tab);
                     id

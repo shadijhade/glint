@@ -9,7 +9,8 @@
 //! - The first step is taken in the event itself, so the wheel still answers in the very next frame.
 //! - A notch the other way stops the rest of the old glide: the wheel never fights the hand.
 //! - Anything else that moves the offset (the element clamping it at an end, a drag of the scroll bar, a jump to
-//!   an item) ends the glide where that left it: every step checks the offset is still the one it wrote.
+//!   an item) ends the glide where that left it: every step checks the offset is still the one it wrote. Only what is
+//!   laid out anew under the view takes the glide along ([`ScrollHandle::shift`](crate::ScrollHandle::shift)).
 //! - Steps land on whole device pixels, so hairlines and text stay sharp while they move.
 //! - A list of short rows goes by whole rows and comes to rest on a row's edge ([`wheel_rest`]), its end included
 //!   ([`wheel_end`]): a notch's 100 px left the row at the top cut.
@@ -304,6 +305,19 @@ pub(crate) fn push(
     if started {
         step(key, true, window, cx);
     }
+}
+
+/// Moves `offset` by `by` along with what it scrolls, which was laid out anew. What is left of a glide goes on from there,
+/// where an offset that something else wrote would end it.
+pub(crate) fn shift(offset: &Rc<RefCell<Point<Pixels>>>, by: Point<Pixels>) {
+    *offset.borrow_mut() += by;
+    let key = Rc::as_ptr(offset) as *const () as usize;
+    GLIDES.with(|glides| {
+        if let Some(glide) = glides.borrow_mut().get_mut(&key) {
+            glide.target += by;
+            glide.written += by;
+        }
+    });
 }
 
 /// Whether the offset on one axis is no longer what the glide wrote.

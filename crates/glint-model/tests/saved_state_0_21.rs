@@ -139,6 +139,8 @@ fn expected() -> AppState {
             group_by: GroupBy::Kind,
             list_columns: vec![ColumnId::Size, ColumnId::Modified, ColumnId::Label],
             gallery_folders: vec![PathBuf::from(r"D:\Camera"), PathBuf::from(r"\\nas\photos")],
+            // Newer than the file.
+            view: ViewMode::default(),
             tile_size: TileSize::Large,
             sort: Sort {
                 key: SortKey::Modified,

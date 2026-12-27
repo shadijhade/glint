@@ -115,12 +115,13 @@ impl Workspace {
         }
     }
 
-    /// The zoom in pane `pane` goes from the list to the grid's smallest tiles (`to_grid`) or from those back to
-    /// the list: the tab's view changes, and the view that comes is asked to show `anchor` where it was.
+    /// The zoom in pane `pane` goes from the list to the smallest tiles (`to_tiles`: the grid's, or photos where it came
+    /// from those) or from them back to the list: the tab's view changes, and the view that comes is asked to show
+    /// `anchor` where it was.
     pub(in crate::workspace) fn zoom_view(
         &mut self,
         pane: usize,
-        to_grid: bool,
+        to_tiles: bool,
         anchor: Option<stage::Anchor>,
         cx: &mut Context<Self>,
     ) {
@@ -128,18 +129,28 @@ impl Workspace {
             HapticCue::ZoomDetent,
             state::try_settings(cx).is_none_or(|s| s.app.haptics),
         );
-        let tab = explorer::explorer(cx).read(cx).pane_tab_id(pane);
-        if let Some(slot) = self.panes.get_mut(pane) {
-            slot.anchor = anchor;
-        }
+        let place = explorer::explorer(cx).read(cx).pane_tab(pane);
+        let (Some(slot), Some(tab)) = (self.panes.get_mut(pane), place) else {
+            return;
+        };
+        slot.anchor = anchor;
+        let (tab, key, view) = (tab.id, tab.view_key(), tab.view);
+        let to = if to_tiles {
+            let left = slot
+                .zoomed_out
+                .take()
+                .filter(|(of, there, _)| (*of, there) == (tab, &key));
+            left.map_or(ViewMode::Grid, |(.., view)| view)
+        } else {
+            slot.zoomed_out = Some((tab, key, view));
+            ViewMode::List
+        };
         Self::explorer(cx, |e, cx| {
-            if to_grid {
-                // The grid begins where the list leaves off: a notch back is the list again.
+            if to_tiles {
+                // The tiles begin where the list leaves off: a notch back is the list again.
                 e.set_tile_size(glint_model::grid::TileSize::Small, Some(tab), cx);
-                e.set_view(ViewMode::Grid, Some(tab), cx);
-            } else {
-                e.set_view(ViewMode::List, Some(tab), cx);
             }
+            e.set_view(to, Some(tab), cx);
         });
     }
 

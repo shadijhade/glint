@@ -689,7 +689,7 @@ mod tests {
 
     #[test]
     fn arriving_back_or_forward_moves_the_places_between_to_the_other_side() {
-        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\e"), ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\e"), None);
         tab.back = ["C:\\a", "C:\\b", "C:\\c", "C:\\d"].map(folder).to_vec();
         let target = tab.back[1].id;
         tab.arrive(folder("C:\\e"), target);
@@ -709,7 +709,7 @@ mod tests {
 
     #[test]
     fn leaving_a_search_for_its_folder_takes_the_folders_place_and_offers_the_results_forward() {
-        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), None);
         let mut before = folder("C:\\a");
         before.selection = Selection::of([Path::new("C:\\a\\x.txt")]);
         tab.back = vec![folder("C:\\"), before];
@@ -729,7 +729,7 @@ mod tests {
 
     #[test]
     fn a_visit_keeps_the_scroll_of_its_own_view_only() {
-        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), None);
         tab.scroll = Some(ScrollMemo {
             key: "dir:C:\\a".into(),
             top: 40.0,
@@ -749,7 +749,7 @@ mod tests {
 
     #[test]
     fn a_search_left_with_an_empty_box_comes_back_with_its_words() {
-        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), None);
         tab.find = Some(FindRun {
             query: "report".into(),
             scope: Location::parse("C:\\a"),

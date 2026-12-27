@@ -61,6 +61,7 @@ mod commands {
             // The preview pane: to the sidebar's foot, or back beside the files
             MovePreview,
             GridView,
+            PhotosView,
             ListView,
             FlatView,
             AddToBasket,
@@ -416,6 +417,8 @@ pub static BINDINGS: &[Binding] = &[
         FreezeOrder,
         "Freeze order: keep this folder's list where it is while files change (again: sort once)"
     ),
+    // Ctrl+Shift+1 is File Explorer's extra large icons.
+    bind!("ctrl-shift-1", "Workspace", PhotosView, "Photos"),
     bind!("ctrl-shift-2", "Workspace", GridView, "Grid"),
     bind!("ctrl-shift-6", "Workspace", ListView, "List"),
     // Ctrl+Shift+9 for columns (unused in File Explorer), as the command bar's tooltip says.
@@ -694,6 +697,7 @@ mod tests {
             ("alt-d", "Workspace", "glint::FocusAddress"),
             ("f4", "Workspace", "glint::FocusAddress"),
             ("ctrl-r", "Workspace", "glint::Refresh"),
+            ("ctrl-shift-1", "Workspace", "glint::PhotosView"),
             ("ctrl-shift-9", "Workspace", "glint::ColumnsView"),
             ("ctrl-shift-=", "Workspace", "glint::GridLarger"),
             ("ctrl-+", "Workspace", "glint::GridLarger"),

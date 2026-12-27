@@ -206,7 +206,7 @@ impl AnswerBar {
             )
     }
 
-    /// List or grid.
+    /// List, grid or photos.
     fn views(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let shown = self.explorer.read(cx).active_tab().map(|tab| tab.view);
         let views = [
@@ -221,6 +221,15 @@ impl AnswerBar {
                 "answer-grid",
                 IconName::LayoutGrid,
                 keyed("Grid, with thumbnails ({0})", &[&actions::GridView]),
+            ),
+            (
+                ViewMode::Photos,
+                "answer-photos",
+                IconName::LayoutTemplate,
+                keyed(
+                    "Photos: pictures and videos side by side, each in its own shape ({0})",
+                    &[&actions::PhotosView],
+                ),
             ),
         ];
         row_start()

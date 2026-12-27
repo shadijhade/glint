@@ -4848,6 +4848,12 @@ impl ScrollHandle {
         *state.offset.borrow_mut() = position;
     }
 
+    /// Glint: moves the offset by `by` along with what is scrolled, which was laid out anew. A wheel's glide goes on, where
+    /// [`ScrollHandle::set_offset`] ends it.
+    pub fn shift(&self, by: Point<Pixels>) {
+        crate::wheel_glide::shift(&self.0.borrow().offset, by);
+    }
+
     /// Get the logical scroll top, based on a child index and a pixel offset.
     pub fn logical_scroll_top(&self) -> (usize, Pixels) {
         let ix = self.top_item();

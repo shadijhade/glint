@@ -2990,9 +2990,18 @@ msgstr ""
 "Zamroź kolejność: zachowaj układ listy w tym folderze mimo zmian plików "
 "(ponownie: posortuj raz)"
 
+#. a way to show a folder: its pictures and videos side by side, each in its own shape.
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Photos"
+msgstr "Zdjęcia"
+
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 #: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Grid"
 msgstr "Siatka"
@@ -3001,6 +3010,7 @@ msgstr "Siatka"
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "Lista"
@@ -3009,6 +3019,7 @@ msgstr "Lista"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Columns"
 msgstr "Kolumny"
 
@@ -6702,6 +6713,13 @@ msgstr "Lista ({0})"
 msgid "Grid, with thumbnails ({0})"
 msgstr "Siatka z miniaturami ({0})"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Photos: pictures and videos side by side, each in its own shape ({0})"
+msgstr ""
+"Zdjęcia: obrazy i wideo obok siebie, każde we własnych proporcjach ({0})"
+
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
@@ -7097,8 +7115,8 @@ msgstr ""
 "zawartość archiwum, najpierw skopiuj ją poza archiwum."
 
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
-msgstr "Rozmiar kafelków: {size} (Ctrl+kółko, Ctrl+= i Ctrl+- w siatce)"
+msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+-)"
+msgstr "Rozmiar kafelków: {size} (Ctrl+kółko, Ctrl+= i Ctrl+-)"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -10206,6 +10224,10 @@ msgid "Calculate folder sizes"
 msgstr "Oblicz rozmiary folderów"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Choose the list's columns…"
+msgstr "Wybierz kolumny listy…"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show as a list"
 msgstr "Pokaż jako listę"
 
@@ -10214,8 +10236,8 @@ msgid "Show as a grid, with thumbnails"
 msgstr "Pokaż jako siatkę z miniaturami"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Choose the list's columns…"
-msgstr "Wybierz kolumny listy…"
+msgid "Show as photos, each picture and video in its own shape"
+msgstr "Pokaż jako zdjęcia, każdy obraz i film we własnych proporcjach"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show in columns"
@@ -12999,19 +13021,34 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders open as"
+msgstr "Otwieraj foldery jako"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a folder is for that folder alone"
+msgstr "Inny widok wybrany w folderze dotyczy tylko tego folderu"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a tab is for every folder in that tab"
+msgstr "Inny widok wybrany w karcie dotyczy wszystkich folderów w tej karcie"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Each folder keeps its own view"
 msgstr "Każdy folder zachowuje własny widok"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"Its columns, sort, grouping and list or grid, as you last set them there; "
-"until then, its kind's (a folder of pictures shows dimensions and when each "
-"was taken). Right-click the list's header for the columns"
+"Its columns, sort, grouping and view, as you last set them there; until "
+"then, its kind's (a folder of pictures shows dimensions and when each was "
+"taken). Off, all folders are sorted alike, and a tab shows them all in the "
+"view you choose in it. Right-click the list's header for the columns"
 msgstr ""
-"Jego kolumny, sortowanie, grupowanie oraz listę lub siatkę — dokładnie tak, "
-"jak ostatnio ustawiono; wcześniej używany jest widok dla typu folderu "
-"(folder z obrazami pokazuje wymiary i datę wykonania). Kliknij prawym "
-"przyciskiem nagłówek listy, aby wybrać kolumny"
+"Jego kolumny, sortowanie, grupowanie i widok — dokładnie tak, jak ostatnio "
+"ustawiono; wcześniej używany jest widok dla typu folderu (folder z obrazami "
+"pokazuje wymiary i datę wykonania). Po wyłączeniu wszystkie foldery są "
+"sortowane tak samo, a karta pokazuje je wszystkie w widoku, który w niej "
+"wybierzesz. Kliknij prawym przyciskiem nagłówek listy, aby wybrać kolumny"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -13061,11 +13098,11 @@ msgstr "Lista"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
-"tab."
+"In every tab, and for Photos too. Ctrl+wheel, Ctrl+= and Ctrl+- there change "
+"it for one tab."
 msgstr ""
-"W każdej karcie. Ctrl+kółko myszy, Ctrl+= i Ctrl+- w widoku siatki zmieniają "
-"rozmiar tylko w bieżącej karcie."
+"W każdej karcie, także w widoku Zdjęcia. Ctrl+kółko myszy, Ctrl+= i Ctrl+- "
+"zmieniają tam rozmiar tylko w bieżącej karcie."
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -23307,6 +23344,26 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
+#~ msgstr "Rozmiar kafelków: {size} (Ctrl+kółko, Ctrl+= i Ctrl+- w siatce)"
+
+#~ msgid ""
+#~ "Its columns, sort, grouping and list or grid, as you last set them there; "
+#~ "until then, its kind's (a folder of pictures shows dimensions and when "
+#~ "each was taken). Right-click the list's header for the columns"
+#~ msgstr ""
+#~ "Jego kolumny, sortowanie, grupowanie oraz listę lub siatkę — dokładnie "
+#~ "tak, jak ostatnio ustawiono; wcześniej używany jest widok dla typu "
+#~ "folderu (folder z obrazami pokazuje wymiary i datę wykonania). Kliknij "
+#~ "prawym przyciskiem nagłówek listy, aby wybrać kolumny"
+
+#~ msgid ""
+#~ "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
+#~ "tab."
+#~ msgstr ""
+#~ "W każdej karcie. Ctrl+kółko myszy, Ctrl+= i Ctrl+- w widoku siatki "
+#~ "zmieniają rozmiar tylko w bieżącej karcie."
 
 #~ msgid ""
 #~ "Keep this drive connected. Without it, Glint has its default settings and "

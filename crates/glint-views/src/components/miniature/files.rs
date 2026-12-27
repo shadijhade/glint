@@ -203,6 +203,7 @@ pub(super) fn tiles(brush: &mut Brush<'_>, area: Area) {
         rem,
         scale: brush.scale,
         names: true,
+        photos: false,
     };
     let fit = room.fit(TileSize::Medium);
     let grid = Grid {

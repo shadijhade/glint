@@ -78,7 +78,12 @@ impl Button {
 }
 
 /// The signs that choose how the files are shown: together they are one of the buttons.
-const VIEWS: [IconName; 3] = [IconName::List, IconName::LayoutGrid, IconName::Columns3];
+const VIEWS: [IconName; 4] = [
+    IconName::List,
+    IconName::LayoutGrid,
+    IconName::LayoutTemplate,
+    IconName::Columns3,
+];
 
 /// The toolbar's buttons in their groups.
 const GROUPS: [&[Button]; 5] = [

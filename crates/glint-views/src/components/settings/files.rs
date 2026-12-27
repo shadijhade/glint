@@ -10,7 +10,7 @@ use crate::platform::pickers;
 use crate::{actions, core_bridge, i18n, state, t, theme};
 use glint_model::entries::FoldersAt;
 use glint_model::grid::{TILE_SIZES, TileSize};
-use glint_model::store::{PreviewPlace, Settings, StartFolder};
+use glint_model::store::{PreviewPlace, Settings, StartFolder, ViewMode};
 
 impl SettingsView {
     /// What Glint opens on.
@@ -74,11 +74,33 @@ impl SettingsView {
                 t,
                 cx,
             ),
+            Self::choice(
+                named(
+                    "folder-view",
+                    t!("Folders open as"),
+                    Some(if s.folder.per_folder_views {
+                        t!("Another view you choose in a folder is for that folder alone")
+                    } else {
+                        t!("Another view you choose in a tab is for every folder in that tab")
+                    }),
+                ),
+                &s.view,
+                vec![
+                    (ViewMode::List, t!("List")),
+                    (ViewMode::Grid, t!("Grid")),
+                    // For translators: a way to show a folder: its pictures and videos side by side, each in its own shape.
+                    (ViewMode::Photos, t!("Photos")),
+                    (ViewMode::Columns, t!("Columns")),
+                ],
+                |s, v| s.view = v,
+                t,
+                cx,
+            ),
             Self::flag(
                 "per-folder-views",
                 t!("Each folder keeps its own view"),
                 Some(t!(
-                    "Its columns, sort, grouping and list or grid, as you last set them there; until then, its kind's (a folder of pictures shows dimensions and when each was taken). Right-click the list's header for the columns"
+                    "Its columns, sort, grouping and view, as you last set them there; until then, its kind's (a folder of pictures shows dimensions and when each was taken). Off, all folders are sorted alike, and a tab shows them all in the view you choose in it. Right-click the list's header for the columns"
                 )),
                 s.folder.per_folder_views,
                 |s, v| s.folder.per_folder_views = v,
@@ -130,7 +152,7 @@ impl SettingsView {
                     "tile-size",
                     t!("Tile size in the grid"),
                     Some(t!(
-                        "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one tab."
+                        "In every tab, and for Photos too. Ctrl+wheel, Ctrl+= and Ctrl+- there change it for one tab."
                     )),
                 ),
                 &s.tile_size,

@@ -345,9 +345,9 @@ fn extract_all_and_archive_properties_are_for_the_archive_shown() {
 fn every_view_leads_back_from_what_stands_in_the_files_place() {
     let mut inputs = in_folder();
     inputs.view.covered = true;
-    for mode in [ViewMode::List, ViewMode::Grid, ViewMode::Columns] {
+    for mode in [ViewMode::List, ViewMode::Grid, ViewMode::Photos, ViewMode::Columns] {
         inputs.view.mode = mode;
-        for id in ["view-list", "view-grid", "view-columns", "tiles-medium"] {
+        for id in ["view-list", "view-grid", "view-photos", "view-columns", "tiles-medium"] {
             assert!(listed(&inputs, id), "{id}, from {mode:?}");
         }
         assert!(!listed(&inputs, "zoom-in"), "there are no tiles to see");

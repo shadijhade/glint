@@ -180,6 +180,13 @@ impl Env {
         self.explorer.read_with(&self.visual, |e, cx| e.tile_size(None, cx))
     }
 
+    /// Where the tiles were drawn last.
+    fn tiling(&self) -> Tiling {
+        self.grid.read_with(&self.visual, |grid, _| {
+            grid.metrics.as_ref().expect("the grid is drawn").tiling.clone()
+        })
+    }
+
     /// The square a tile's picture is drawn in.
     fn thumb(&self) -> f32 {
         self.grid.read_with(&self.visual, |grid, _| grid.thumb)
@@ -203,10 +210,16 @@ mod ahead;
 mod covers;
 mod marks;
 mod names;
+mod photos;
 mod settling;
 
 fn plain() -> Rc<Fake> {
     Rc::new(Fake::default())
+}
+
+/// How many tiles are side by side in a grid that is laid out as `tiling`.
+fn cols_of(tiling: &Tiling) -> usize {
+    tiling.items_in(0..1).len()
 }
 
 /// A frame that draws the grid in less room lays its tiles out for that room, not for the room its body was
@@ -222,16 +235,12 @@ fn a_grid_given_less_room_at_once_is_laid_out_for_it_in_the_same_frame(cx: &mut 
         env.visual.update(|window, cx| {
             grid.update(cx, |grid, cx| {
                 let pane = grid.pane_view(cx).expect("a tab");
-                grid.measure(&pane, px(wide), window, cx).cols
+                cols_of(&grid.measure(&pane, px(wide), window, cx).tiling)
             })
         })
     };
-    let (drawn, body) = env.grid.read_with(&env.visual, |grid, _| {
-        (
-            grid.metrics.map_or(0, |metrics| metrics.cols),
-            grid.body.get().size.width,
-        )
-    });
+    let drawn = cols_of(&env.tiling());
+    let body = env.grid.read_with(&env.visual, |grid, _| grid.body.get().size.width);
     // The body under the header is as wide as the view, which is what the layout goes by.
     assert_eq!(body, px(1000.));
     assert_eq!(across(&mut env, 1000.), drawn);
@@ -240,10 +249,7 @@ fn a_grid_given_less_room_at_once_is_laid_out_for_it_in_the_same_frame(cx: &mut 
     // Drawn that wide, it is laid out the same.
     env.visual.simulate_resize(size(px(500.), px(700.)));
     env.frame();
-    let drawn = env
-        .grid
-        .read_with(&env.visual, |grid, _| grid.metrics.map_or(0, |metrics| metrics.cols));
-    assert_eq!(drawn, narrow);
+    assert_eq!(cols_of(&env.tiling()), narrow);
 }
 
 #[gpui_kit::test]
@@ -675,7 +681,7 @@ fn arrows_move_by_tile_and_by_row_and_home_end_go_to_the_ends(cx: &mut TestAppCo
     let _guard = testing::lock();
     // 4 + 20 = 24 items in a few rows of however many columns the 1000 px window holds.
     let mut env = env(cx, &disk(20), plain());
-    let cols = env.grid.read_with(&env.visual, |grid, _| grid.layout_now().cols);
+    let cols = cols_of(&env.tiling());
     assert!((2..=20).contains(&cols), "{cols} columns");
     let names: Vec<String> = env.tile_names();
     env.click(1);
@@ -710,7 +716,7 @@ fn the_tiles_are_mirrored_with_the_room_of_the_scroll_bar(cx: &mut TestAppContex
     env.visual
         .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
     env.frame();
-    let last = env.grid.read_with(&env.visual, |grid, _| grid.layout_now().cols - 1);
+    let last = cols_of(&env.tiling()) - 1;
     // How far a row is from the edge where it begins, and from the one where it ends.
     let around = [false, true].map(|is_rtl| {
         testing::mirror(&mut env.visual, is_rtl);
@@ -747,10 +753,10 @@ fn while_the_thumb_is_held_a_label_says_what_the_tiles_have_come_to(cx: &mut Tes
         .update(|window, cx| window.pointer_move(on_bar(200.), Some(MouseButton::Left), cx));
     env.frame();
     // The first tile of the row at the top.
+    let tiling = env.tiling();
     let first = env.grid.read_with(&env.visual, |grid, cx| {
-        let at = grid.scroll_top() / grid.layout_now().row_height;
         let rows = grid.explorer.read(cx).pane_tab(0).map(|tab| tab.rows.clone())?;
-        rows.get(saturating_usize(at) * grid.layout_now().cols).cloned()
+        rows.get(tiling.first_at(grid.scroll_top())).cloned()
     });
     let first = first.expect("a tile").name;
     let number = first.trim_end_matches(".dat");

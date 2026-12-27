@@ -1,7 +1,7 @@
 //! Glint's settings: their types, defaults and the order they are saved in.
 
 use super::saved_paths::PathOut;
-use super::{PathsOut, read_paths};
+use super::{PathsOut, ViewMode, read_paths};
 use crate::columns::ColumnId;
 use crate::custom::{CustomCommand, read_commands};
 use crate::entries::{FoldersAt, Sort, SortKey};
@@ -270,6 +270,8 @@ pub struct Settings {
     pub list_columns: Vec<ColumnId>,
     /// Gallery: folders whose photos and videos it shows, besides Pictures and Videos.
     pub gallery_folders: Vec<PathBuf>,
+    /// How a folder is shown that has no view of its own, in every tab that wasn't given another one. A list by default.
+    pub view: ViewMode,
     /// How big the grid's tiles are, in every tab that wasn't zoomed to a size of its own.
     pub tile_size: TileSize,
     /// The sort of a folder that has no view of its own, by name ascending by default.
@@ -390,7 +392,7 @@ pub struct PreviewSettings {
 }
 
 /// The strip under a preview: what of it was left open.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct StripSettings {
     /// Whether the details are open as rows rather than folded to one line, off by default.
     pub details_open: bool,
@@ -746,6 +748,7 @@ impl Default for Settings {
             group_by: GroupBy::None,
             list_columns: vec![ColumnId::Modified, ColumnId::Type, ColumnId::Size],
             gallery_folders: Vec::new(),
+            view: ViewMode::default(),
             tile_size: TileSize::Medium,
             sort: BY_NAME,
             find_respect_ignore: false,
@@ -776,10 +779,7 @@ impl Default for Settings {
                 list_thumbnails: true,
                 windows_previewers: true,
             },
-            strip: StripSettings {
-                details_open: false,
-                labels_open: false,
-            },
+            strip: StripSettings::default(),
             folder: FolderSettings {
                 per_folder_views: true,
                 show_readme: true,
@@ -890,6 +890,7 @@ impl Settings {
             is_chosen(&self.style),
             is_chosen(&self.themes),
             is_chosen(&self.cleanup),
+            is_chosen(&self.view),
             is_chosen(&self.preview_place),
             is_chosen(&self.preview_height),
             is_chosen(&self.sidebar_width),
@@ -962,6 +963,7 @@ impl Serialize for Settings {
         write_switched_off(&mut out, "fastMoves", self.transfers.fast)?;
         out.serialize_field("verifyCopies", &self.file_ops.verify_copies)?;
         out.serialize_field("listThumbnails", &self.preview.list_thumbnails)?;
+        write_chosen(&mut out, "view", &self.view)?;
         out.serialize_field("tileSize", &self.tile_size)?;
         write_switched_off(&mut out, "folderPictures", self.grid.folder_pictures)?;
         write_switched_off(&mut out, "tileNames", self.grid.names)?;
@@ -1077,6 +1079,7 @@ lenient_deserialize!(Settings {
     "fastMoves" => transfers.fast,
     "verifyCopies" => file_ops.verify_copies,
     "listThumbnails" => preview.list_thumbnails,
+    "view" => view,
     "tileSize" => tile_size,
     "folderPictures" => grid.folder_pictures,
     "tileNames" => grid.names,

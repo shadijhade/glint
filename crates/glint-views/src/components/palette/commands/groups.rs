@@ -34,13 +34,15 @@ pub(super) enum Shape {
     List,
     /// As the grid.
     Grid,
+    /// As photos, each in its own shape.
+    Photos,
     /// In columns.
     Columns,
     /// The disk usage map or Time Machine stands in the files' place: each view leads back to them.
     Covered,
 }
 
-/// Get access, Find, the Recycle Bin's selection, folder sizes, the list or grid, disk usage and Time Machine.
+/// Get access, Find, the Recycle Bin's selection, folder sizes, the views, disk usage and Time Machine.
 pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     let bin = place.bin;
@@ -96,21 +98,7 @@ pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: 
             MenuEvent::FolderSizes,
         ),
     );
-    push(
-        matches!(shape, Shape::Grid | Shape::Columns | Shape::Covered),
-        Command::action("view-list", t!("Show as a list"), I::List, || {
-            Box::new(actions::ListView)
-        }),
-    );
-    push(
-        matches!(shape, Shape::List | Shape::Columns | Shape::Covered),
-        Command::action(
-            "view-grid",
-            t!("Show as a grid, with thumbnails"),
-            I::LayoutGrid,
-            || Box::new(actions::GridView),
-        ),
-    );
+    view_rows(shape, push);
     push(
         // The columns of a search and of the Recycle Bin are always the same.
         shape == Shape::List && !inputs.listing.finding && !bin,
@@ -143,11 +131,40 @@ pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: 
     );
 }
 
+/// The list, the grid and the photos, where a tab lists something: the ones that it isn't shown as.
+fn view_rows(shape: Shape, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
+    push(
+        !matches!(shape, Shape::ListOnly | Shape::List),
+        Command::action("view-list", t!("Show as a list"), I::List, || {
+            Box::new(actions::ListView)
+        }),
+    );
+    push(
+        !matches!(shape, Shape::ListOnly | Shape::Grid),
+        Command::action(
+            "view-grid",
+            t!("Show as a grid, with thumbnails"),
+            I::LayoutGrid,
+            || Box::new(actions::GridView),
+        ),
+    );
+    push(
+        !matches!(shape, Shape::ListOnly | Shape::Photos),
+        Command::action(
+            "view-photos",
+            t!("Show as photos, each picture and video in its own shape"),
+            I::LayoutTemplate,
+            || Box::new(actions::PhotosView),
+        ),
+    );
+}
+
 /// The columns view, the sort keys, the order and the place of the folders, where a tab lists something.
 fn sort_rows(inputs: &Inputs, shape: Shape, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
-        matches!(shape, Shape::List | Shape::Grid | Shape::Covered),
+        !matches!(shape, Shape::ListOnly | Shape::Columns),
         Command::action("view-columns", t!("Show in columns"), I::Columns3, || {
             Box::new(actions::ColumnsView)
         }),

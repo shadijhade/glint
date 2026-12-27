@@ -19,6 +19,7 @@ use super::sets::TabSet;
 use super::source::Source;
 use super::tab::Tab;
 use super::types::{Drive, ExplorerEvent, KnownFolder, KnownId, Pane, TabId, ViewMode, tab_name};
+use super::view_mode::{Usual, ViewSetting};
 use crate::core_bridge::{self, CoreEvent};
 use crate::state::UiState;
 use glint_core::shell::Mover;
@@ -50,7 +51,7 @@ pub(super) struct ClosedFolder {
     /// The tab it had.
     pub id: TabId,
     pub location: Location,
-    pub view: ViewMode,
+    pub usual: Usual,
     pub tiles: Option<TileSize>,
 }
 
@@ -60,14 +61,14 @@ impl ClosedFolder {
         Self {
             id: tab.id,
             location: tab.location.clone(),
-            view: tab.usual.view(),
+            usual: tab.usual,
             tiles: tab.tiles,
         }
     }
 
     /// The folder as a new tab `id`.
     pub(super) fn tab(&self, id: TabId) -> Tab {
-        Tab::blank(id, self.location.clone(), self.view, None).with_tiles(self.tiles)
+        Tab::blank(id, self.location.clone(), None).shown_as(self.usual, self.tiles)
     }
 }
 
@@ -286,8 +287,8 @@ pub struct Explorer {
     pub(super) tile_setting: TileSize,
     /// The room each pane's grid has, as it last said.
     pub(super) grid_rooms: HashMap<usize, GridRoom>,
-    /// Whether each folder keeps its own view, as the tabs follow it ([`Explorer::follow_view_setting`]).
-    pub(super) view_setting: bool,
+    /// Settings' ways to show a folder, as the tabs follow them ([`Explorer::follow_view_setting`]).
+    pub(super) view_setting: ViewSetting,
     /// The address bar is being typed in (reset by anything that changes the folder shown).
     pub editing_address: bool,
     quick_look: bool,
@@ -346,11 +347,10 @@ impl Explorer {
         subscriptions.extend(core_bridge::subscribe(cx, |this: &mut Self, event, cx| {
             this.on_core_event(event, cx);
         }));
+        let view_setting = ViewSetting::read(cx);
+        let this_pc = Tab::blank(first, Location::Place(Place::ThisPc), None);
         let mut tabs = HashMap::new();
-        tabs.insert(
-            first,
-            Tab::blank(first, Location::Place(Place::ThisPc), ViewMode::List, None),
-        );
+        tabs.insert(first, this_pc.shown_as(view_setting.usual(), None));
         Explorer {
             source,
             tabs,
@@ -374,7 +374,7 @@ impl Explorer {
             gallery_sent: None,
             tile_setting: Prefs::one(cx, |settings| settings.tile_size),
             grid_rooms: HashMap::new(),
-            view_setting: super::view_mode::views_per_folder(cx),
+            view_setting,
             editing_address: false,
             quick_look: false,
             flashed: Arc::new(HashSet::new()),

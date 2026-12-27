@@ -61,6 +61,7 @@ use crate::{core_bridge, dialogs, interface_size, notices, stage, state, theme};
 use glint_model::entries::FileEntry;
 use glint_model::mosaic::Mosaic;
 use glint_model::num::nearest_f32;
+use glint_model::store::ViewMode;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -193,6 +194,8 @@ struct PaneSlot {
     stage: Staged,
     /// Where the zoom asked its next view to be (the item it was over), until the frame that brings it.
     anchor: Option<stage::Anchor>,
+    /// The tiles that a zoom left for the list, and the tab and the folder or search it did that in: they come back.
+    zoomed_out: Option<(explorer::TabId, String, ViewMode)>,
     /// Where its grid drew its tiles when it went out of sight, until the next frame: the list that took its place flies
     /// its rows from them.
     tiles_left: Option<crate::components::file_grid::Tiles>,

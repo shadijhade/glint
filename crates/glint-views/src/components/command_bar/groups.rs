@@ -608,8 +608,8 @@ impl CommandBar {
             })
     }
 
-    /// List, grid and columns, with the arrow for the grid's tile sizes. While the tab shows its map or Time Machine, none
-    /// is pressed and each goes back to the files.
+    /// List, grid, photos and columns, with the arrow for the sizes of tiles. While the tab shows its map or Time Machine,
+    /// none is pressed and each goes back to the files.
     fn view_switch(&self, fold: Fold, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let f = &self.facts;
         let size_name = glint_model::grid::TILE_SIZES
@@ -617,7 +617,7 @@ impl CommandBar {
             .find(|spec| spec.size == f.tile_size)
             .map_or("Medium", |spec| spec.label);
         let sizes = t!(
-            "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)",
+            "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+-)",
             size = glint_model::i18n::translate(i18n::language(), size_name)
         );
         let views = [
@@ -632,6 +632,15 @@ impl CommandBar {
                 "view-grid",
                 IconName::LayoutGrid,
                 keyed("Grid, with thumbnails ({0})", &[&actions::GridView]),
+            ),
+            (
+                ViewMode::Photos,
+                "view-photos",
+                IconName::LayoutTemplate,
+                keyed(
+                    "Photos: pictures and videos side by side, each in its own shape ({0})",
+                    &[&actions::PhotosView],
+                ),
             ),
             (
                 ViewMode::Columns,
@@ -658,8 +667,8 @@ impl CommandBar {
                     .small()
                     .on_click(move |_, _, cx| choose_view(view, cx))
             }))
-            // The tile sizes are the grid's: the arrow is there while the grid is the view.
-            .children((fold < Fold::Sizes && f.view == Some(ViewMode::Grid)).then(|| {
+            // The arrow for the sizes of tiles is there while there are tiles.
+            .children((fold < Fold::Sizes && f.view.is_some_and(ViewMode::is_tiles)).then(|| {
                 self.anchored(
                     "sizes",
                     arrow(cx, t, "tile-sizes", sizes)

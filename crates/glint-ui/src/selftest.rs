@@ -111,9 +111,9 @@ fn search_text(rest: &str, cx: &mut App) {
 
 /// `fly:<folder>|<step>,<step>…`: the folder, then each step a moment after the last, left open for a look at how
 /// the pane goes from one place to the next (`crate::stage`). Steps: `in:<n>` opens the n-th folder shown,
-/// `select:<n>` selects the n-th item, `up`, `back`, `forward`, `thispc`, `grid`, `list`, `bigger`, `smaller`,
-/// `bump` (the zoom with nowhere to go), `palette` (Ctrl+K), `look` (Quick Look, and again to close it), `wait`,
-/// `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
+/// `select:<n>` selects the n-th item, `up`, `back`, `forward`, `thispc`, `grid`, `photos`, `list`, `bigger`,
+/// `smaller`, `bump` (the zoom with nowhere to go), `palette` (Ctrl+K), `look` (Quick Look, and again to close it),
+/// `wait`, `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
 /// (Alt+T, Alt+N), `hold:<path>;<x>;<y>` and `letgo:<path>;<x>;<y>` (a drag of files from another app), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
 /// the pointer, made up (the real one is left
 /// alone): `point:<x>;<y>` moves it there, `right:<x>;<y>` presses its right button there, `grab:<x>;<y>` takes hold of
@@ -531,6 +531,7 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
             "forward" => e.go_forward(cx).detach(),
             "thispc" => e.navigate(Location::Place(Place::ThisPc), NavOptions::default(), cx),
             "grid" => e.set_view(ViewMode::Grid, None, cx),
+            "photos" => e.set_view(ViewMode::Photos, None, cx),
             "list" => e.set_view(ViewMode::List, None, cx),
             "bigger" => e.zoom_grid(1, None, cx),
             "smaller" => e.zoom_grid(-1, None, cx),

@@ -792,14 +792,15 @@ fn view_menu(look: &Look) -> Node {
         entry.icon = None;
         Some(Node::Item(entry))
     };
-    let grid = look.view == ViewMode::Grid;
-    let mut items: Vec<Option<Node>> = vec![
-        choice(t!("List"), Command::ListView, look.view == ViewMode::List),
-        choice(t!("Grid, with thumbnails"), Command::GridView, grid),
-        choice(t!("Columns"), Command::ColumnsView, look.view == ViewMode::Columns),
+    let views = [
+        (t!("List"), Command::ListView, ViewMode::List),
+        (t!("Grid, with thumbnails"), Command::GridView, ViewMode::Grid),
+        (t!("Photos"), Command::PhotosView, ViewMode::Photos),
+        (t!("Columns"), Command::ColumnsView, ViewMode::Columns),
     ];
-    // Tile sizes are for the grid.
-    if grid {
+    let views = views.map(|(label, command, view)| choice(label, command, look.view == view));
+    let mut items: Vec<Option<Node>> = views.into();
+    if look.view.is_tiles() {
         items.push(Some(Node::Heading(t!("Tile size"))));
         items.push(Some(Node::Item(Entry::command(
             t!("Larger tiles"),

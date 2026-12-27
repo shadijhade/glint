@@ -895,6 +895,24 @@ fn a_folders_grouping_is_kept_beside_its_sort_and_nothing_is_one_too() {
     assert_eq!((newer.group_by, newer.view), (None, Some(ViewMode::Grid)));
 }
 
+#[test]
+fn how_folders_open_is_said_only_when_it_is_no_list() {
+    let text = |view| {
+        let settings = Settings {
+            view,
+            ..Settings::default()
+        };
+        serde_json::to_string(&settings).expect("JSON")
+    };
+    assert!(!text(ViewMode::List).contains(r#""view""#));
+    let photos = text(ViewMode::Photos);
+    assert!(photos.contains(r#""view":"photos""#), "{photos}");
+    let read: Settings = serde_json::from_str(&photos).expect("settings");
+    assert_eq!(read.view, ViewMode::Photos);
+    let newer: Settings = serde_json::from_str(r#"{"view":"globe","tileSize":"large"}"#).expect("settings");
+    assert_eq!((newer.view, newer.tile_size), (ViewMode::List, TileSize::Large));
+}
+
 /// Up to version 1.0 it was a switch, on for folders first and off for folders among the files.
 #[test]
 fn the_place_of_folders_is_saved_as_the_switch_it_was_and_files_first_beside_that() {

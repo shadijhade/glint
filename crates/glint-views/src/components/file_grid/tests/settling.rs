@@ -76,9 +76,7 @@ fn tiles_after_a_file_that_went_come_a_place_nearer_and_one_that_came_is_uncover
     }
     // The one that went is drawn while they come over it, and so is the first tile of each row after it, which is
     // in the row before now.
-    let cols = env
-        .grid
-        .read_with(&env.visual, |grid, _| grid.metrics.expect("drawn").cols);
+    let cols = cols_of(&env.tiling());
     assert_eq!(going_out(&mut env), 1 + 11 / cols, "{cols} across");
     // Every tile is laid out, and pressed, where it rests.
     env.click(1);
@@ -123,10 +121,8 @@ fn at_its_end_a_grid_that_lost_its_last_row_brings_the_tiles_down_to_where_it_en
     let mut env = env(cx, &disk, plain());
     env.visual.update(|_, cx| cx.set_reduce_motion(false));
     env.widen(700.);
-    let (cols, row) = env.grid.read_with(&env.visual, |grid, _| {
-        let metrics = grid.metrics.expect("drawn");
-        (metrics.cols, metrics.row_height)
-    });
+    let tiling = env.tiling();
+    let (cols, row) = (cols_of(&tiling), tiling.row_height());
     // Rows enough to scroll, and one tile alone on the last one.
     let count = cols * 12 + 1;
     now_holds(&mut env, &disk, &names(count));

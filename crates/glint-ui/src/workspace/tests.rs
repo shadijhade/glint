@@ -930,6 +930,24 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
     // The list is as far out as it goes.
     zoom(&mut visual, ("file-row", 0), -3.);
     assert_eq!(state(&mut visual), (Some(Shown::List), TileSize::Small, folder));
+    // Out of photos it comes to the list too, and from there back to them.
+    let view = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab().map(|tab| tab.view))
+    };
+    visual.update(|_, cx| choose_view(ViewMode::Photos, cx));
+    zoom(&mut visual, ("file-grid-tile", 0), -3.);
+    assert_eq!(view(&mut visual), Some(ViewMode::List));
+    zoom(&mut visual, ("file-row", 0), 3.);
+    assert_eq!(view(&mut visual), Some(ViewMode::Photos));
+    // In another folder it goes to the grid, as ever.
+    zoom(&mut visual, ("file-grid-tile", 0), -3.);
+    visual.update(|_, cx| {
+        let src = Location::parse("C:\\Work\\src");
+        Workspace::explorer(cx, |e, cx| e.navigate(src, explorer::NavOptions::default(), cx));
+    });
+    zoom(&mut visual, ("file-row", 0), 3.);
+    assert_eq!(view(&mut visual), Some(ViewMode::Grid));
 }
 
 /// The preview pane at the foot of the sidebar, under its places, where it stays from folder to folder.
@@ -2033,10 +2051,15 @@ fn explorer_tsx_keys_beyond_the_shortcut_sheet_are_bound_in_the_window(cx: &mut 
         &keys_for(&mut visual, &workspace, &actions::Refresh),
         &["f5", "ctrl-r"]
     ));
-    // Ctrl+Shift+9 for columns; the grid zooms on Ctrl++ and Ctrl+_ as well as Ctrl+= and Ctrl+-.
+    // Ctrl+Shift+9 for columns and Ctrl+Shift+1 for photos; the grid zooms on Ctrl++ and Ctrl+_ as well as Ctrl+= and
+    // Ctrl+-.
     assert!(has(
         &keys_for(&mut visual, &workspace, &actions::ColumnsView),
         &["ctrl-shift-9"]
+    ));
+    assert!(has(
+        &keys_for(&mut visual, &workspace, &actions::PhotosView),
+        &["ctrl-shift-1"]
     ));
     assert!(has(
         &keys_for(&mut visual, &workspace, &actions::GridLarger),
@@ -2053,11 +2076,12 @@ fn the_keys_do_what_they_are_bound_to(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
     focus_window(&mut visual, &workspace);
-    // Ctrl+Shift+9: the columns view.
-    visual.update(|window, cx| window.press("ctrl-shift-9", cx));
-    visual.run_until_parked();
-    let view = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab().map(|t| t.view));
-    assert_eq!(view, Some(ViewMode::Columns));
+    for (keys, wanted) in [("ctrl-shift-9", ViewMode::Columns), ("ctrl-shift-1", ViewMode::Photos)] {
+        visual.update(|window, cx| window.press(keys, cx));
+        visual.run_until_parked();
+        let view = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab().map(|t| t.view));
+        assert_eq!(view, Some(wanted), "{keys}");
+    }
     // F4 opens the address for typing.
     let editing = |visual: &mut VisualTestContext, workspace: &Entity<Workspace>| {
         visual.update(|_, cx| workspace.read(cx).address.read(cx).is_editing())

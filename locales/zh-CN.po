@@ -2727,9 +2727,18 @@ msgid ""
 "sort once)"
 msgstr "冻结顺序：文件变化时保持此文件夹列表不动（再次：重新排序一次）"
 
+#. a way to show a folder: its pictures and videos side by side, each in its own shape.
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Photos"
+msgstr "照片"
+
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 #: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Grid"
 msgstr "网格"
@@ -2738,6 +2747,7 @@ msgstr "网格"
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "列表"
@@ -2746,6 +2756,7 @@ msgstr "列表"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Columns"
 msgstr "分栏"
 
@@ -6316,6 +6327,12 @@ msgstr "列表（{0}）"
 msgid "Grid, with thumbnails ({0})"
 msgstr "带缩略图的网格（{0}）"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Photos: pictures and videos side by side, each in its own shape ({0})"
+msgstr "照片：图片和视频并排显示，各自保持原有比例（{0}）"
+
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
@@ -6697,8 +6714,8 @@ msgid ""
 msgstr "Glint 以只读方式打开压缩包。复制（Ctrl+C）、复制到另一窗格或拖动项目将其取出；要更改压缩包中的内容，请先将其复制出来。"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
-msgstr "磁贴大小：{size}（网格中 Ctrl+滚轮、Ctrl+= 和 Ctrl+-）"
+msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+-)"
+msgstr "磁贴大小：{size}（Ctrl+滚轮、Ctrl+= 和 Ctrl+-）"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -9576,6 +9593,10 @@ msgid "Calculate folder sizes"
 msgstr "计算文件夹大小"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Choose the list's columns…"
+msgstr "选择列表的列…"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show as a list"
 msgstr "以列表显示"
 
@@ -9584,8 +9605,8 @@ msgid "Show as a grid, with thumbnails"
 msgstr "以网格（带缩略图）显示"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Choose the list's columns…"
-msgstr "选择列表的列…"
+msgid "Show as photos, each picture and video in its own shape"
+msgstr "以照片显示，每张图片和每个视频保持原有比例"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show in columns"
@@ -12187,15 +12208,30 @@ msgstr "适用于所有文件夹。在文件夹的右键菜单中使用“排序
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders open as"
+msgstr "文件夹打开时的视图"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a folder is for that folder alone"
+msgstr "在文件夹中选择的其他视图只用于该文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a tab is for every folder in that tab"
+msgstr "在标签页中选择的其他视图用于该标签页中的所有文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Each folder keeps its own view"
 msgstr "每个文件夹保留自己的视图"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"Its columns, sort, grouping and list or grid, as you last set them there; "
-"until then, its kind's (a folder of pictures shows dimensions and when each "
-"was taken). Right-click the list's header for the columns"
-msgstr "其列、排序、分组和列表或网格，如你上次在那里设置；在此之前，按其类型（图片文件夹显示尺寸和拍摄时间）。右键列表头可设置列"
+"Its columns, sort, grouping and view, as you last set them there; until "
+"then, its kind's (a folder of pictures shows dimensions and when each was "
+"taken). Off, all folders are sorted alike, and a tab shows them all in the "
+"view you choose in it. Right-click the list's header for the columns"
+msgstr ""
+"其列、排序、分组和视图，如你上次在那里设置；在此之前，按其类型（图片文件夹显示尺寸和拍摄时间）。关闭后，所有文件夹的排序相同，标签页以你在其中选择的视图显示所有文件夹。右键列表头可设置列"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -12243,9 +12279,9 @@ msgstr "列表"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
-"tab."
-msgstr "适用于所有标签页。在网格中使用 Ctrl+滚轮、Ctrl+= 和 Ctrl+- 只更改一个标签页。"
+"In every tab, and for Photos too. Ctrl+wheel, Ctrl+= and Ctrl+- there change "
+"it for one tab."
+msgstr "适用于所有标签页，也用于照片视图。在其中使用 Ctrl+滚轮、Ctrl+= 和 Ctrl+- 只更改一个标签页。"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -21434,6 +21470,20 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
+#~ msgstr "磁贴大小：{size}（网格中 Ctrl+滚轮、Ctrl+= 和 Ctrl+-）"
+
+#~ msgid ""
+#~ "Its columns, sort, grouping and list or grid, as you last set them there; "
+#~ "until then, its kind's (a folder of pictures shows dimensions and when "
+#~ "each was taken). Right-click the list's header for the columns"
+#~ msgstr "其列、排序、分组和列表或网格，如你上次在那里设置；在此之前，按其类型（图片文件夹显示尺寸和拍摄时间）。右键列表头可设置列"
+
+#~ msgid ""
+#~ "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
+#~ "tab."
+#~ msgstr "适用于所有标签页。在网格中使用 Ctrl+滚轮、Ctrl+= 和 Ctrl+- 只更改一个标签页。"
 
 #~ msgid ""
 #~ "Keep this drive connected. Without it, Glint has its default settings and "

@@ -814,10 +814,16 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         (true, _) if inputs.view.covered => Shape::Covered,
         (true, ViewMode::List) => Shape::List,
         (true, ViewMode::Grid) => Shape::Grid,
+        (true, ViewMode::Photos) => Shape::Photos,
         (true, ViewMode::Columns) => Shape::Columns,
     };
     find_and_view(inputs, &place, shape, &mut push);
-    tile_commands(inputs, can_grid, shape == Shape::Grid, &mut push);
+    tile_commands(
+        inputs,
+        can_grid,
+        matches!(shape, Shape::Grid | Shape::Photos),
+        &mut push,
+    );
     toggles_and_navigation(inputs, in_folder, &mut push);
     places_and_windows(inputs, bin, &mut push);
     tab_commands(inputs, &mut push);
@@ -831,11 +837,12 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
 
 /// The commands that help to find files and to choose among them. A window that answers a program's dialog has no others:
 /// they take a tab, a pane or a window of their own, or change what Glint's own window keeps.
-pub(super) const FOR_CHOOSING: [&str; 28] = [
+pub(super) const FOR_CHOOSING: [&str; 29] = [
     "get-access",
     "find",
     "view-list",
     "view-grid",
+    "view-photos",
     "zoom-in",
     "zoom-out",
     "quick-look",

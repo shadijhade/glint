@@ -347,7 +347,7 @@ pub fn compare_pair(explorer: &Explorer) -> Option<Pair> {
 /// How far the bar is folded, the least first: what one step does holds at every later one too.
 ///
 /// A button goes into a menu, where it has its word, before any button loses its own. So the pictures that stand alone are
-/// the ones everybody knows: Cut, Copy, Paste, Rename, Delete and the three views wherever they are, New folder and the
+/// the ones everybody knows: Cut, Copy, Paste, Rename, Delete and the four views wherever they are, New folder and the
 /// menus' own at the narrowest.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Fold {
@@ -360,10 +360,10 @@ pub enum Fold {
     Panes,
     /// Disk usage and Folder sizes are in the Tools menu.
     Disk,
-    /// The grid's tile sizes are in the View menu. Before the views, or choosing the grid could take them all off the bar,
+    /// The sizes of tiles are in the View menu. Before the views, or choosing the grid could take them all off the bar,
     /// from under the pointer.
     Sizes,
-    /// List, grid and columns are in the View menu.
+    /// List, grid, photos and columns are in the View menu.
     Views,
     /// The copied path, the other pane's two and Compare are in a "…" menu.
     More,

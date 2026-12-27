@@ -1,11 +1,11 @@
 //! The body of the grid: the tiles in their rows, the pointer listeners over them and the marquee.
 
+use super::photos;
 use super::{
     Context, DispatchPhase, FileGrid, FileGridEvent, FluentBuilder as _, HitboxBehavior, InteractiveElement,
     IntoElement, Measured, MouseButton, MouseMoveEvent, MouseUpEvent, NameClick, ParentElement, PathBuf, PinchEvent,
     Pixels, Point, Rc, Role, ScrollEvent, ScrollableElement, SortKey, StatefulInteractiveElement, Styled,
-    TestSupportExt, Thumb, Window, autoscroll, canvas, div, empty, px, saturating_usize, settle, theme, tile,
-    uniform_list,
+    TestSupportExt, Thumb, Tiling, Window, autoscroll, canvas, div, empty, px, settle, theme, tile, uniform_list,
 };
 use crate::components::file_list::gone;
 use crate::i18n;
@@ -22,26 +22,19 @@ impl FileGrid {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let thumb = Thumb::of(&self.scroll, window, cx);
-        let lines = |pixels: f32| saturating_usize(pixels / m.layout.row_height).saturating_mul(m.cols);
-        let (first, page) = (lines(self.scroll_top()), lines(m.body_height).max(m.cols));
-        let whereabouts = thumb.label(&frame.rows, first, page, by, cx);
+        let in_view = m.tiling.lines_in(self.scroll_top(), m.body_height);
+        let (first, page) = (m.tiling.first_at(self.scroll_top()), m.tiling.items_in(in_view).len());
+        let whereabouts = thumb.label(&frame.rows, first, page.max(1), by, cx);
         let scope = frame.place;
-        let list = uniform_list("file-grid-rows", m.line_count, {
-            let frame = frame.clone();
-            move |range, window, cx| tile::rows_in(&frame, range, window, cx)
-        })
-        .track_scroll(&self.scroll)
-        .size_full()
-        .map(|list| {
-            if i18n::is_rtl() {
-                list.pl(px(m.gutter))
-            } else {
-                list.pr(px(m.gutter))
+        let list = match &m.tiling {
+            Tiling::Even { .. } => self.even_rows(frame, m).into_any_element(),
+            Tiling::Wall(_) => {
+                let scroll = self.scroll.0.borrow().base_handle.clone();
+                photos::wall(frame.clone(), scroll).into_any_element()
             }
-        });
+        };
         // How a folder's tiles arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one. A
         // change of their size is the grid's own: only the tiles zoom, under a header that stays.
-        let list = div().size_full().relative().child(self.gone(frame)).child(list);
         let list = crate::stage::stage(&self.zooming, self.zoom_cue.clone(), list);
 
         div()
@@ -86,6 +79,24 @@ impl FileGrid {
                     .as_ref()
                     .map(|scroll| autoscroll::layer(scroll, cx.weak_entity(), cx)),
             )
+    }
+
+    /// The rows of tiles that are all alike, and under them the tiles that went.
+    fn even_rows(&self, frame: &Rc<tile::Frame>, m: &Measured) -> impl IntoElement + use<> {
+        let rows = uniform_list("file-grid-rows", m.tiling.rows(), {
+            let frame = frame.clone();
+            move |range, window, cx| tile::rows_in(&frame, range, window, cx)
+        })
+        .track_scroll(&self.scroll)
+        .size_full()
+        .map(|list| {
+            if i18n::is_rtl() {
+                list.pl(px(m.gutter))
+            } else {
+                list.pr(px(m.gutter))
+            }
+        });
+        div().size_full().relative().child(self.gone(frame)).child(rows)
     }
 
     /// The layer under the tiles that draws the ones that went.

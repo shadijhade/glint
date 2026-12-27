@@ -26,7 +26,7 @@ use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
 use crate::components::menus::{
     MenuEvent, MenuViewEvent, Node, OpenMenu, Opens, Run, Task as MenuTask, quick, visible_items,
 };
-use crate::components::shown::{choose_view, cover};
+use crate::components::shown::{choose_tiles, choose_view, cover};
 use crate::components::{disk_usage, time_machine};
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::{self, Explorer, JobKind};
@@ -411,7 +411,7 @@ impl CommandBar {
             f.shows.find,
             f.folder.has_folders,
             f.folder.can_flat || f.shows.flat,
-            f.view == Some(ViewMode::Grid),
+            f.view.is_some_and(ViewMode::is_tiles),
             f.shows.mapped,
             f.panes.other,
             f.can_view(),
@@ -439,12 +439,6 @@ impl CommandBar {
         self.explorer.read(cx).zoomed_size(steps, None, cx)
     }
 
-    /// A tile size for the active tab, shown as a grid.
-    fn choose_tiles(&self, size: TileSize, cx: &mut App) {
-        self.explorer.update(cx, |e, cx| e.set_tile_size(size, None, cx));
-        choose_view(ViewMode::Grid, cx);
-    }
-
     /// Highlight the differences between the two panes, or stop (the explorer computes the comparison).
     fn toggle_compare_panes(&self, cx: &mut App) {
         self.explorer.update(cx, Explorer::toggle_compare_panes);
@@ -469,9 +463,9 @@ impl CommandBar {
             Pick::Dual => action(Box::new(actions::DualPane), self, window, cx),
             Pick::ComparePanes => self.toggle_compare_panes(cx),
             Pick::View(view) => choose_view(view, cx),
-            Pick::Tiles(size) => self.choose_tiles(size, cx),
-            Pick::Larger => self.choose_tiles(self.zoomed_size(1, cx), cx),
-            Pick::Smaller => self.choose_tiles(self.zoomed_size(-1, cx), cx),
+            Pick::Tiles(size) => choose_tiles(size, cx),
+            Pick::Larger => choose_tiles(self.zoomed_size(1, cx), cx),
+            Pick::Smaller => choose_tiles(self.zoomed_size(-1, cx), cx),
             Pick::Palette => action(Box::new(actions::CommandPalette), self, window, cx),
             Pick::DiskUsage => action(Box::new(actions::DiskUsage), self, window, cx),
             Pick::FolderSizes => {

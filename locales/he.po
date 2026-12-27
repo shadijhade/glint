@@ -2858,9 +2858,18 @@ msgid ""
 msgstr ""
 "הקפאת סדר: השארת רשימת התיקייה במקומה בזמן שקבצים משתנים (שוב: מיון חד-פעמי)"
 
+#. a way to show a folder: its pictures and videos side by side, each in its own shape.
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Photos"
+msgstr "תמונות"
+
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 #: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Grid"
 msgstr "רשת"
@@ -2869,6 +2878,7 @@ msgstr "רשת"
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "רשימה"
@@ -2877,6 +2887,7 @@ msgstr "רשימה"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Columns"
 msgstr "עמודות"
 
@@ -6511,6 +6522,12 @@ msgstr "רשימה ({0})"
 msgid "Grid, with thumbnails ({0})"
 msgstr "רשת, עם תמונות ממוזערות ({0})"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Photos: pictures and videos side by side, each in its own shape ({0})"
+msgstr "תמונות: תמונות וסרטונים זה לצד זה, כל אחד ביחס הממדים שלו ({0})"
+
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
@@ -6900,8 +6917,8 @@ msgstr ""
 "פריטים כדי להוציא אותם; כדי לשנות את תוכן הארכיון, העתק אותו החוצה תחילה."
 
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
-msgstr "גודל אריחים: {size} (Ctrl+גלגלת, Ctrl+= ו-Ctrl+- ברשת)"
+msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+-)"
+msgstr "גודל אריחים: {size} (Ctrl+גלגלת, Ctrl+= ו-Ctrl+-)"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -9969,6 +9986,10 @@ msgid "Calculate folder sizes"
 msgstr "חשב גודל תיקיות"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Choose the list's columns…"
+msgstr "בחר את עמודות הרשימה…"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show as a list"
 msgstr "הצג כרשימה"
 
@@ -9977,8 +9998,8 @@ msgid "Show as a grid, with thumbnails"
 msgstr "הצג כרשת, עם תמונות ממוזערות"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Choose the list's columns…"
-msgstr "בחר את עמודות הרשימה…"
+msgid "Show as photos, each picture and video in its own shape"
+msgstr "הצג כתמונות, כל תמונה וסרטון ביחס הממדים שלהם"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show in columns"
@@ -12718,18 +12739,33 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders open as"
+msgstr "תצוגת התיקיות בפתיחה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a folder is for that folder alone"
+msgstr "תצוגה אחרת שתבחר בתיקייה היא עבור אותה תיקייה בלבד"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another view you choose in a tab is for every folder in that tab"
+msgstr "תצוגה אחרת שתבחר בכרטיסייה היא עבור כל התיקיות באותה כרטיסייה"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Each folder keeps its own view"
 msgstr "כל תיקייה שומרת על התצוגה שלה"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"Its columns, sort, grouping and list or grid, as you last set them there; "
-"until then, its kind's (a folder of pictures shows dimensions and when each "
-"was taken). Right-click the list's header for the columns"
+"Its columns, sort, grouping and view, as you last set them there; until "
+"then, its kind's (a folder of pictures shows dimensions and when each was "
+"taken). Off, all folders are sorted alike, and a tab shows them all in the "
+"view you choose in it. Right-click the list's header for the columns"
 msgstr ""
-"העמודות, המיון, הקיבוץ ותצוגת הרשימה או הרשת, כפי שקבעת לאחרונה שם; עד אז, "
-"לפי הסוג (תיקיית תמונות מציגה מידות ומתי כל תמונה צולמה). לחץ לחיצה ימנית על "
-"כותרת הרשימה עבור העמודות"
+"העמודות, המיון, הקיבוץ והתצוגה, כפי שקבעת לאחרונה שם; עד אז, לפי הסוג "
+"(תיקיית תמונות מציגה מידות ומתי כל תמונה צולמה). כשזה כבוי, כל התיקיות "
+"ממוינות באותו אופן, וכרטיסייה מציגה את כולן בתצוגה שתבחר בה. לחץ לחיצה ימנית "
+"על כותרת הרשימה עבור העמודות"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -12779,10 +12815,11 @@ msgstr "הרשימה"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
-"tab."
+"In every tab, and for Photos too. Ctrl+wheel, Ctrl+= and Ctrl+- there change "
+"it for one tab."
 msgstr ""
-"בכל כרטיסייה. Ctrl+גלגלת, Ctrl+= ו-Ctrl+- ברשת משנים זאת עבור כרטיסייה אחת."
+"בכל כרטיסייה, וגם בתצוגת „תמונות”. Ctrl+גלגלת, Ctrl+= ו-Ctrl+- שם משנים זאת "
+"עבור כרטיסייה אחת."
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -22866,6 +22903,25 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
+#~ msgstr "גודל אריחים: {size} (Ctrl+גלגלת, Ctrl+= ו-Ctrl+- ברשת)"
+
+#~ msgid ""
+#~ "Its columns, sort, grouping and list or grid, as you last set them there; "
+#~ "until then, its kind's (a folder of pictures shows dimensions and when "
+#~ "each was taken). Right-click the list's header for the columns"
+#~ msgstr ""
+#~ "העמודות, המיון, הקיבוץ ותצוגת הרשימה או הרשת, כפי שקבעת לאחרונה שם; עד "
+#~ "אז, לפי הסוג (תיקיית תמונות מציגה מידות ומתי כל תמונה צולמה). לחץ לחיצה "
+#~ "ימנית על כותרת הרשימה עבור העמודות"
+
+#~ msgid ""
+#~ "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
+#~ "tab."
+#~ msgstr ""
+#~ "בכל כרטיסייה. Ctrl+גלגלת, Ctrl+= ו-Ctrl+- ברשת משנים זאת עבור כרטיסייה "
+#~ "אחת."
 
 #~ msgid ""
 #~ "Keep this drive connected. Without it, Glint has its default settings and "

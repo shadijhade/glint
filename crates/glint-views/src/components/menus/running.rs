@@ -243,9 +243,8 @@ impl MenuHost {
                 }
             }
             Task::TileSize(size) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.set_tile_size(size, None, cx));
-                    crate::components::shown::choose_view(glint_model::store::ViewMode::Grid, cx);
+                if explorer.is_some() {
+                    crate::components::shown::choose_tiles(size, cx);
                 }
             }
             Task::OpenInFileExplorer(folder) => {

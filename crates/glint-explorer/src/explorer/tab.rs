@@ -583,10 +583,9 @@ impl Tab {
         self.location.same(folder) && self.find.is_none() && self.filter.trim().is_empty() && !leaves
     }
 
-    /// A tab that opens `location` when it's first shown, as `view` unless the folder has its own, with `select`
-    /// selected.
+    /// A tab that opens `location` when it's first shown, with `select` selected.
     #[must_use]
-    pub fn blank(id: TabId, location: Location, view: ViewMode, select: Option<&Path>) -> Tab {
+    pub fn blank(id: TabId, location: Location, select: Option<&Path>) -> Tab {
         Tab {
             id,
             ready: false,
@@ -611,8 +610,8 @@ impl Tab {
             chosen: None,
             renaming: None,
             rename_busy: false,
-            view,
-            usual: Usual::of(view),
+            view: ViewMode::default(),
+            usual: Usual::default(),
             tiles: None,
             sort: Sort {
                 key: SortKey::Name,
@@ -639,11 +638,16 @@ impl Tab {
         }
     }
 
-    /// The same tab, its grid's tiles at `size` (none to follow Settings).
+    /// The same tab, showing the folders without a view of their own as `usual`, its grid's tiles at `tiles` (none to
+    /// follow Settings).
     #[must_use]
-    pub(super) fn with_tiles(mut self, size: Option<TileSize>) -> Tab {
-        self.tiles = size;
-        self
+    pub(super) fn shown_as(self, usual: Usual, tiles: Option<TileSize>) -> Tab {
+        Tab {
+            view: usual.view(),
+            usual,
+            tiles,
+            ..self
+        }
     }
 
     /// How big its grid's tiles are: the size it was zoomed to, or Settings'.
@@ -1046,12 +1050,7 @@ mod tests {
 
     #[test]
     fn a_blank_tab_opens_with_the_asked_for_item_selected_and_no_history() {
-        let tab = Tab::blank(
-            TabId(3),
-            Location::parse("C:\\x"),
-            ViewMode::List,
-            Some(Path::new("C:\\x\\a.txt")),
-        );
+        let tab = Tab::blank(TabId(3), Location::parse("C:\\x"), Some(Path::new("C:\\x\\a.txt")));
         assert_eq!(tab.id.to_string(), "tab3");
         assert!(!tab.ready);
         assert!(tab.selection.contains(Path::new("C:\\x\\a.txt")));
