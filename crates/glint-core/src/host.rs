@@ -564,6 +564,19 @@ pub mod async_runtime {
         }
     }
 
+    /// Runs `round` every `every` from now on, for as long as it says there is more to do. What is read and kept in
+    /// memory rests by it: each round lets go of what nothing asked for since the round before.
+    pub(crate) fn rounds(every: std::time::Duration, mut round: impl FnMut() -> bool + Send + 'static) {
+        spawn(async move {
+            loop {
+                tokio::time::sleep(every).await;
+                if !round() {
+                    break;
+                }
+            }
+        });
+    }
+
     /// Runs `future` on the engine's runtime. The handle gives its output, or a [`JoinError`] when the task panicked.
     pub fn spawn<F>(future: F) -> JoinHandle<F::Output>
     where

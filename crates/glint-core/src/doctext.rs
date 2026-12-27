@@ -4,9 +4,9 @@
 //!
 //! A document can be anything, and a PDF reader can panic, overflow its stack or loop on a bad one, so
 //! they're read in workers: Glint itself, started with --doc-worker, each in a job object (1 GB, no
-//! child processes), a file at a time, given up on after 30 seconds. Their text is kept in memory for
-//! the session (256 MB of it), by path, size and date, so searching the same documents again reads
-//! none, and nothing of it is written to disk.
+//! child processes), a file at a time, given up on after 30 seconds. Their text is kept in memory
+//! (256 MB of it, until no search has asked for it for a quarter of an hour), by path, size and date,
+//! so searching the same documents again reads none, and nothing of it is written to disk.
 
 /// Tests that start a Documents search hold this, since `begin` counts for the whole process.
 #[cfg(test)]
