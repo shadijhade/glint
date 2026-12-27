@@ -620,31 +620,32 @@ pub fn visible_items(items: Vec<Node>) -> Vec<Node> {
             node => Some(node),
         })
         .collect();
-    // A heading needs a real item under it.
-    let headed: Vec<Node> = kept
-        .iter()
-        .enumerate()
-        .filter(|(i, node)| {
-            !matches!(node, Node::Heading(_))
-                || kept
-                    .get(i + 1)
-                    .is_some_and(|next| !matches!(next, Node::Separator | Node::Heading(_)))
-        })
-        .map(|(_, node)| node.clone())
-        .collect();
+    // A heading needs a real item under it. The items are moved, here and below: a row can hold the path of every
+    // item selected, and a copy of the rows is a copy of all of them.
+    let mut headed: Vec<Node> = Vec::with_capacity(kept.len());
+    let mut rest = kept.into_iter().peekable();
+    while let Some(node) = rest.next() {
+        let item_under = rest
+            .peek()
+            .is_some_and(|next| !matches!(next, Node::Separator | Node::Heading(_)));
+        if !matches!(node, Node::Heading(_)) || item_under {
+            headed.push(node);
+        }
+    }
     // A line only between two items: not first, not after another line, a strip or the head, not before a heading,
     // and not last (lines left at the end by items that were dropped all go).
     let mut lined: Vec<Node> = Vec::with_capacity(headed.len());
-    for (i, node) in headed.iter().enumerate() {
+    let mut rest = headed.into_iter().peekable();
+    while let Some(node) = rest.next() {
         if matches!(node, Node::Separator)
             && (lined
                 .last()
                 .is_none_or(|before| matches!(before, Node::Separator | Node::Strip(_) | Node::Head(_)))
-                || matches!(headed.get(i + 1), Some(Node::Heading(_))))
+                || matches!(rest.peek(), Some(Node::Heading(_))))
         {
             continue;
         }
-        lined.push(node.clone());
+        lined.push(node);
     }
     while matches!(lined.last(), Some(Node::Separator)) {
         lined.pop();
