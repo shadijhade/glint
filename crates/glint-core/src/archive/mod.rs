@@ -62,7 +62,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use tree::Tree;
 
@@ -78,6 +78,12 @@ const PREVIEW_BUDGET: u64 = 1 << 30;
 const NESTED_MAX: u64 = 4 << 30;
 /// Entries kept in memory across the archives opened, most recently used kept first.
 const CACHE_NODES: usize = 3_000_000;
+/// How often the archives that nothing asked for since the time before are let go of ([`State::let_go_unused`]):
+/// one stays in memory for one to two of these after its last use.
+const REST: std::time::Duration = std::time::Duration::from_secs(120);
+/// An archive that took longer to read than this many milliseconds does not rest: reading it again would be a wait,
+/// so it stays within [`CACHE_NODES`].
+const SOON_READ_AGAIN: f64 = 250.0;
 /// Extracted copies for previews, thumbnails and opening, kept for reuse while the app runs.
 const COPIES_KEPT: usize = 2_000;
 
@@ -529,6 +535,8 @@ pub struct Opened {
     tree: Tree,
     /// How long reading its list of entries took.
     read_ms: f64,
+    /// [`State::clock`] when it was last asked for.
+    used: AtomicU64,
     /// The file nodes of each solid block, in tree order, made the first time one is read together:
     /// after that a block is read over its own entries, not the whole archive.
     blocks: OnceLock<HashMap<usize, Vec<u32>>>,
@@ -596,6 +604,35 @@ struct State {
     /// Known limit: one password is kept per archive. An entry under another password asks again, and that one replaces
     /// it.
     passwords: HashMap<String, String>,
+    /// Counts the times an archive in memory was asked for.
+    clock: u64,
+    /// `clock` as it was when [`State::let_go_unused`] last ran.
+    rested: u64,
+    /// The rounds of [`State::let_go_unused`] are under way.
+    resting: bool,
+}
+
+impl State {
+    /// `archive` was asked for now.
+    fn used(&mut self, archive: &Opened) {
+        self.clock += 1;
+        archive.used.store(self.clock, Ordering::Relaxed);
+    }
+
+    /// Whether `archive` goes once nothing asks for it: it is read again in a moment.
+    fn rests(archive: &Opened) -> bool {
+        archive.read_ms < SOON_READ_AGAIN
+    }
+
+    /// Takes out the archives that nothing asked for since the call before this one, but for those that are slow to
+    /// read. A tab that is in one reads it again at its next step.
+    fn let_go_unused(&mut self) -> Vec<Arc<Opened>> {
+        let before = std::mem::replace(&mut self.rested, self.clock);
+        let unused = |archive: &Arc<Opened>| Self::rests(archive) && archive.used.load(Ordering::Relaxed) <= before;
+        let (gone, kept) = std::mem::take(&mut self.opened).into_iter().partition(unused);
+        self.opened = kept;
+        gone
+    }
 }
 
 /// Shared by listings, previews, thumbnails and searches, which reach an archive by its path alone.

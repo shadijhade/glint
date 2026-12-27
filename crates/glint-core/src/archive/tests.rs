@@ -2606,3 +2606,42 @@ fn only_a_path_named_like_it_could_be_in_an_archive_asks_the_disk() {
     assert!(named_inside("D:/backups/old.tar.gz/etc/hosts"));
     assert!(maybe_inside(r"C:\Downloads\release.zip\docs\a.png"));
 }
+
+/// An archive as the cache holds one, for the rest's test: a zip of one file that took `read_ms` to read.
+fn read_in(dir: &Path, name: &str, read_ms: f64) -> Arc<Opened> {
+    let file = dir.join(name);
+    write_zip(&file, &[("a.txt", b"a")], zip::CompressionMethod::Stored);
+    let (source, items, format) = Source::open(&file, Format::Zip, &stream::Scan::new(0), None).expect("a zip");
+    Arc::new(Opened {
+        path: name.to_string(),
+        outer: name.to_string(),
+        stamp: (0, 0),
+        file,
+        format,
+        source,
+        tree: Tree::build(&items),
+        read_ms,
+        blocks: OnceLock::new(),
+        used: AtomicU64::new(0),
+    })
+}
+
+#[test]
+fn an_archive_nothing_asked_for_between_two_rounds_goes_unless_it_is_slow_to_read() {
+    let dir = scratch("rest");
+    let mut state = State::default();
+    for (name, read_ms) in [("left.zip", 5.0), ("used.zip", 5.0), ("slow.zip", 2000.0)] {
+        let archive = read_in(&dir, name, read_ms);
+        state.used(&archive);
+        state.opened.push(archive);
+    }
+    let paths = |archives: &[Arc<Opened>]| archives.iter().map(|o| o.path.clone()).collect::<Vec<_>>();
+    assert!(state.let_go_unused().is_empty(), "each was read since the round before");
+    let used = state.opened[1].clone();
+    state.used(&used);
+    assert_eq!(paths(&state.let_go_unused()), ["left.zip"]);
+    assert_eq!(paths(&state.opened), ["used.zip", "slow.zip"]);
+    // Nothing asks for either any more: the one that is read again in a moment goes, the slow one stays.
+    assert_eq!(paths(&state.let_go_unused()), ["used.zip"]);
+    assert_eq!(paths(&state.opened), ["slow.zip"]);
+}

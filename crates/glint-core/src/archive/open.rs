@@ -5,10 +5,10 @@ use super::copies::{Purpose, copy_of, head_of};
 use super::locate::locate;
 use super::read::Source;
 use super::tree::{ROOT, Tree};
-use super::{CACHE_NODES, Failure, Format, Opened, Spot, guarded, state, stream};
+use super::{CACHE_NODES, Failure, Format, Opened, REST, Spot, State, guarded, state, stream};
 use crate::fsx::{self, ms_since};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::time::Instant;
 
@@ -32,6 +32,7 @@ fn opened(
         let at = state.opened.iter().position(|o| o.path.to_lowercase() == key)?;
         let found = state.opened.remove(at);
         (found.stamp == stamp).then(|| {
+            state.used(&found);
             state.opened.push(found.clone());
             found
         })
@@ -81,10 +82,12 @@ fn opened(
         tree,
         read_ms: ms_since(started),
         blocks: std::sync::OnceLock::new(),
+        used: AtomicU64::new(0),
     });
-    {
+    let rests = {
         let mut state = state();
         state.opened.retain(|o| o.path.to_lowercase() != key);
+        state.used(&opened);
         state.opened.push(opened.clone());
         // Within the budget, keeping the newest (this one) whatever its size.
         let mut kept = 0;
@@ -97,9 +100,26 @@ fn opened(
             keep_from = i;
         }
         state.opened.drain(..keep_from);
+        std::mem::replace(&mut state.resting, true)
+    };
+    if !rests {
+        crate::host::async_runtime::rounds(REST, rest);
     }
     done_loading();
     Ok((opened, false))
+}
+
+/// A round of the rest of the archives in memory. Whether one is still kept that a later round lets go of.
+fn rest() -> bool {
+    let (gone, more) = {
+        let mut state = state();
+        let gone = state.let_go_unused();
+        state.resting = state.opened.iter().any(|archive| State::rests(archive));
+        (gone, state.resting)
+    };
+    // Their trees are freed once the lock is let go of.
+    drop(gone);
+    more
 }
 
 /// The size and date of the archive file on disk: a change means reading it again.
