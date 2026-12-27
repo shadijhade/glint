@@ -9,9 +9,8 @@ use glint_win::text::exact_path;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 /// Process-wide, as any file operation may have to let go of some folders ([`let_go_below`]).
 static ON_SCREEN: LazyLock<Mutex<OnScreen>> = LazyLock::new(Mutex::default);
@@ -34,6 +33,53 @@ type Which = dyn Fn(&str) -> bool + Send + Sync;
 impl OnScreen {
     fn is_let_go(&self, folder: &str) -> bool {
         self.let_go.iter().any(|which| which(folder))
+    }
+}
+
+/// How long a folder's changes are gathered before it is told as changed.
+const GATHERED: Duration = Duration::from_millis(200);
+/// The same for a folder that keeps changing, as while a file is downloaded into it, a log is written or a build
+/// runs: each telling has the folder read and drawn again, and five of those a second were a tenth of a processor
+/// for as long as it went on.
+const GATHERED_BUSY: Duration = Duration::from_secs(1);
+/// A change that comes this soon after the folder was told of goes on with a run of changes.
+const RUN_GAP: Duration = Duration::from_secs(1);
+/// A folder told of this many times in a run keeps changing.
+const BUSY_AFTER: u32 = 5;
+
+/// The pace at which a watched folder is told as changed.
+#[derive(Default)]
+struct Pace {
+    /// A telling is on its way.
+    pending: bool,
+    /// How many tellings in a row each had a change follow within [`RUN_GAP`].
+    run: u32,
+    /// When the folder was last told of.
+    told: Option<Instant>,
+}
+
+impl Pace {
+    /// A change came at `now`: for how long changes are gathered before the folder is told of, or `None` while a
+    /// telling is on its way, which this change is part of.
+    fn change(&mut self, now: Instant) -> Option<Duration> {
+        if std::mem::replace(&mut self.pending, true) {
+            return None;
+        }
+        let goes_on = self
+            .told
+            .is_some_and(|told| now.saturating_duration_since(told) < RUN_GAP);
+        self.run = if goes_on { self.run.saturating_add(1) } else { 0 };
+        Some(if self.run >= BUSY_AFTER {
+            GATHERED_BUSY
+        } else {
+            GATHERED
+        })
+    }
+
+    /// The folder is told of at `now`.
+    fn told(&mut self, now: Instant) {
+        self.pending = false;
+        self.told = Some(now);
     }
 }
 
@@ -89,7 +135,7 @@ pub enum Error {
 }
 
 /// Watches exactly `paths`: folders no longer listed stop being watched, the rest keep their
-/// watcher. Each emits "dir-changed" with its path, at most every 200 ms.
+/// watcher. Each emits "dir-changed" with its path, at most every 200 ms, and once a second while it keeps changing.
 ///
 /// With `again` each folder gets a new watcher: the one it has can have ended without a word, as its share dropped for
 /// a moment or the folder was deleted. A folder whose own date isn't what it was at the last look is told as stale at
@@ -261,7 +307,7 @@ fn removable(path: &str) -> bool {
 ///
 /// When the watcher can't be made or the folder can't be watched.
 fn watch(window: &Window, path: &str) -> notify::Result<RecommendedWatcher> {
-    let pending = Arc::new(AtomicBool::new(false));
+    let pace = Arc::new(Mutex::new(Pace::default()));
     let (window, changed) = (window.clone(), path.to_string());
     let folder = PathBuf::from(path);
     let exact = exact_path(&folder).into_owned();
@@ -276,12 +322,16 @@ fn watch(window: &Window, path: &str) -> notify::Result<RecommendedWatcher> {
                 }
             }
             crate::timeline::record_notify_event(&ev);
-            if !pending.swap(true, Ordering::SeqCst) {
-                let (window, path, pending) = (window.clone(), changed.clone(), pending.clone());
-                // A timer on core's runtime, not a thread for each 200 ms of a long run of changes.
+            let gathered = pace
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .change(Instant::now());
+            if let Some(gathered) = gathered {
+                let (window, path, pace) = (window.clone(), changed.clone(), pace.clone());
+                // A timer on core's runtime, not a thread for each telling of a long run of changes.
                 crate::host::async_runtime::spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(200)).await;
-                    pending.store(false, Ordering::SeqCst);
+                    tokio::time::sleep(gathered).await;
+                    pace.lock().unwrap_or_else(PoisonError::into_inner).told(Instant::now());
                     window.emit(Event::DirChanged(path));
                 });
             }
@@ -374,6 +424,27 @@ mod tests {
         let gone = let_go_on(&drive);
         move_no_replace(&work, &elsewhere).unwrap();
         drop(gone);
+    }
+
+    #[test]
+    fn a_folder_that_keeps_changing_is_told_of_once_a_second_and_a_calm_one_at_once_again() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut pace = Pace::default();
+        // A change every 100 ms: told of 200 ms after the first of each gathering, five times, then once a second.
+        let mut now = 0;
+        let mut gathered = Vec::new();
+        for _ in 0..8 {
+            let wait = pace.change(at(now)).expect("no telling is on its way");
+            assert_eq!(pace.change(at(now + 50)), None, "part of the telling on its way");
+            gathered.push(wait.as_millis());
+            now += u64::try_from(wait.as_millis()).expect("short");
+            pace.told(at(now));
+            now += 100;
+        }
+        assert_eq!(gathered, [200, 200, 200, 200, 200, 1000, 1000, 1000]);
+        // Calm for a while, a change is told of as soon as before.
+        assert_eq!(pace.change(at(now + 5000)), Some(GATHERED));
     }
 
     #[test]
