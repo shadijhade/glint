@@ -538,21 +538,25 @@ pub fn paint(
 ) {
     let origin = bounds.origin;
     let colors = &plan.colors;
-    window.paint_quad(fill(bounds, colors.background));
-    for &node in &plan.frames {
-        let i = node as usize;
-        let depth = plan.layout.depth.get(i).copied().unwrap_or(1) as usize;
-        let shade = colors.frames[depth.clamp(1, colors.frames.len()) - 1];
-        window.paint_quad(fill(boxed(origin, plan.rect(i)), shade));
-    }
-    for &node in &plan.rests {
-        let rest = boxed(origin, plan.rest_rect(node as usize));
-        window.paint_quad(fill(rest, colors.rest));
-        window.paint_quad(fill(rest, pattern_slash(colors.stripe, 1., 6.)));
-    }
-    for &node in &plan.blocks {
-        paint_tile(plan, origin, node, window);
-    }
+    // One layer: a map can have tens of thousands of tiles, and none of them is then put in order against all that
+    // the frame has painted. They are all quads, which a layer draws in the order they are painted in.
+    window.paint_layer(bounds, |window| {
+        window.paint_quad(fill(bounds, colors.background));
+        for &node in &plan.frames {
+            let i = node as usize;
+            let depth = plan.layout.depth.get(i).copied().unwrap_or(1) as usize;
+            let shade = colors.frames[depth.clamp(1, colors.frames.len()) - 1];
+            window.paint_quad(fill(boxed(origin, plan.rect(i)), shade));
+        }
+        for &node in &plan.rests {
+            let rest = boxed(origin, plan.rest_rect(node as usize));
+            window.paint_quad(fill(rest, colors.rest));
+            window.paint_quad(fill(rest, pattern_slash(colors.stripe, 1., 6.)));
+        }
+        for &node in &plan.blocks {
+            paint_tile(plan, origin, node, window);
+        }
+    });
 
     // Labels are shaped on the first paint of a plan, and again if text is drawn another way.
     let key = Some((plan.seq, theme::text_look(cx), plan.rtl));
@@ -566,20 +570,24 @@ pub fn paint(
 
     // A legend entry spotlit: everything else dims, and the entry's tiles are drawn again over the dimming.
     if let Some(spotlight) = overlay.spotlight {
-        window.paint_quad(fill(bounds, colors.dim));
-        for &node in spotlight {
-            if plan.layout.w.get(node as usize).is_some_and(|&w| w > 0.) {
-                paint_tile(plan, origin, node, window);
+        window.paint_layer(bounds, |window| {
+            window.paint_quad(fill(bounds, colors.dim));
+            for &node in spotlight {
+                if plan.layout.w.get(node as usize).is_some_and(|&w| w > 0.) {
+                    paint_tile(plan, origin, node, window);
+                }
             }
-        }
+        });
         for placed in cache.placed.iter().filter(|p| spotlight.contains(&p.node)) {
             paint_placed(placed, origin, window, cx);
         }
-        for &node in spotlight {
-            if plan.layout.w.get(node as usize).is_some_and(|&w| w > 0.) {
-                outline(window, boxed(origin, plan.rect(node as usize)), colors.hover, 1.);
+        window.paint_layer(bounds, |window| {
+            for &node in spotlight {
+                if plan.layout.w.get(node as usize).is_some_and(|&w| w > 0.) {
+                    outline(window, boxed(origin, plan.rect(node as usize)), colors.hover, 1.);
+                }
             }
-        }
+        });
     }
     for &i in overlay.selected {
         if plan.layout.w.get(i).is_some_and(|&w| w > 0.) {
