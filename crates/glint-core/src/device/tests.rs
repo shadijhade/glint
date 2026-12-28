@@ -12,6 +12,7 @@ use std::fs;
 /// A phone with a storage, and a folder of the test's own on the disk.
 struct Phone {
     device: StagedDevice,
+    /// By the temp folder's path, which can have an 8.3 name in it: C:\Users\RUNNER~1.
     disk: PathBuf,
     /// Where the storage is.
     storage: PathBuf,
@@ -40,6 +41,12 @@ impl Phone {
     /// The path that Glint has for `path` in the storage.
     fn at(&self, path: &str) -> PathBuf {
         self.device.path().join("Internal").join(path)
+    }
+
+    /// The path that Windows has for `path` in the folder on the disk, with long names.
+    fn on_disk(&self, path: &str) -> PathBuf {
+        let long = fs::canonicalize(&self.disk).unwrap();
+        Path::new(long.to_str().unwrap().trim_start_matches(r"\\?\")).join(path)
     }
 
     /// The names of what the folder `path` of the storage has.
@@ -98,6 +105,8 @@ fn a_copy_to_look_at_is_made_once_for_a_file_as_it_is() {
     fs::write(phone.storage.join("notes.txt"), "changed since").unwrap();
     let second = copy_of(&path, ExtractPurpose::Open).unwrap();
     assert_eq!(fs::read(&second).unwrap(), b"changed since");
+    let is_ours = extract::is_ours(Path::new(&second));
+    assert!(is_ours, "{second} goes into Windows' recent items");
     let gone = copy_of(&into_text(phone.at("none.txt")), ExtractPurpose::Preview);
     assert!(matches!(gone, Err(Failure::NotFound)), "{gone:?}");
 }
@@ -121,7 +130,7 @@ fn items_go_from_the_phone_to_the_disk_and_back() {
         sources: vec![phone.at("trip")],
         dest: phone.disk.clone(),
     });
-    assert_eq!(went(&copied), [phone.disk.join("trip")]);
+    assert_eq!(went(&copied), [phone.on_disk("trip")]);
     assert_eq!(fs::read(phone.disk.join("trip\\more\\2.jpg")).unwrap(), b"2.jpg");
 
     // Into the one that is there now: Undo must not take that away.
@@ -134,10 +143,7 @@ fn items_go_from_the_phone_to_the_disk_and_back() {
     });
     let mut each = went(&merged);
     each.sort_unstable();
-    assert_eq!(
-        each,
-        [phone.disk.join("trip\\1.jpg"), phone.disk.join("trip\\more\\2.jpg")]
-    );
+    assert_eq!(each, [phone.on_disk("trip\\1.jpg"), phone.on_disk("trip\\more\\2.jpg")]);
 
     // Windows would ask about the files that the phone has too.
     fs::remove_dir_all(phone.storage.join("trip")).unwrap();

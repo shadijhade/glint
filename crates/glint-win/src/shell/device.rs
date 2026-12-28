@@ -615,9 +615,16 @@ pub mod stage {
 
     impl StagedDevice {
         /// Plugs in a device called `name`, with what is in `folder` on it. Each folder in it is a storage.
+        ///
+        /// # Panics
+        ///
+        /// When `folder` isn't there.
         #[must_use]
         pub fn plug_in(name: &str, folder: &Path) -> Self {
-            let (name, folder) = (OsString::from(name), folder.to_owned());
+            // The shell has long names where the temp folder's path can have an 8.3 one, such as C:\Users\RUNNER~1.
+            let long = std::fs::canonicalize(folder).expect("the folder exists");
+            let long = long.to_str().expect("the folder's path is Unicode");
+            let (name, folder) = (OsString::from(name), PathBuf::from(long.trim_start_matches(r"\\?\")));
             known().staged.push((name.clone(), folder.clone()));
             Self { name, folder }
         }
@@ -684,10 +691,7 @@ mod tests {
     impl Phone {
         /// One called `name`, whose storage has `files`.
         fn new(name: &str, files: &[&str]) -> Self {
-            let temp = std::fs::canonicalize(std::env::temp_dir()).expect("the temp folder exists");
-            let temp = temp.to_str().expect("the temp folder's path is Unicode");
-            let temp = Path::new(temp.trim_start_matches(r"\\?\"));
-            let folder = temp.join(format!("glint-win {name} {}", std::process::id()));
+            let folder = std::env::temp_dir().join(format!("glint-win {name} {}", std::process::id()));
             for file in files {
                 let file = folder.join("Internal shared storage").join(file);
                 std::fs::create_dir_all(file.parent().expect("it is in a folder")).expect("the folder is made");

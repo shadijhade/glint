@@ -143,7 +143,9 @@ pub(crate) fn stage(paths: &[String], folder: &Path) -> Result<Staged, Failure> 
 fn brought(path: &Path, folder: &Path) -> Result<PathBuf, Failure> {
     let name = name_on_disk(path.file_name().unwrap_or_default());
     let copy = transfer::bring(path, folder, name.as_ref()).map_err(|error| refused(path, error))?;
-    copy.ok_or(Failure::Cancelled)
+    let copy = copy.ok_or(Failure::Cancelled)?;
+    // By the path of `folder`, which can have an 8.3 name where Windows has the long one: Glint knows its own copies by it.
+    Ok(folder.join(copy.file_name().unwrap_or_default()))
 }
 
 /// The name on a disk for a file called `name` on a device, where a name can have characters that Windows forbids.

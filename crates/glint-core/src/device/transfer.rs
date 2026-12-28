@@ -261,11 +261,23 @@ fn copy(owner: isize, items: &[&Going], flags: Flags) -> Result<Went, Error> {
     went.completed = outcome.completed;
     for done in outcome.done {
         if let Some(to) = done.to {
-            let from = asked_as.get(&key(&done.from)).map(|asked| asked.to_path_buf());
-            went.done.push((from.unwrap_or(done.from), to));
+            went.done.push((as_asked(&asked_as, done.from), to));
         }
     }
     Ok(went)
+}
+
+/// `path`, an item as Windows names it, by the path that was asked for: its own, or that of the folder it came in.
+/// `asked_as` has those by the [`key`] of Windows' paths.
+fn as_asked(asked_as: &HashMap<OsString, &Path>, path: PathBuf) -> PathBuf {
+    let asked = path
+        .ancestors()
+        .find_map(|above| Some((asked_as.get(&key(above))?, path.strip_prefix(above).ok()?)));
+    match asked {
+        Some((item, inside)) if inside.as_os_str().is_empty() => item.to_path_buf(),
+        Some((folder, inside)) => folder.join(inside),
+        None => path,
+    }
 }
 
 /// Adds the folder at `path`, when there is one, and the folders in it to `found`, by their [`key`].
