@@ -1,11 +1,12 @@
 //! The shell: items in its namespace, their properties and right-click menu, the commands that packaged apps have for
-//! them, opening them, shortcuts, the copy engine, the Recycle Bin, File Explorer's Home, dragging items out, news of
-//! changes it doesn't watch for, what each file type has registered, the thumbnail cache, known folders, and indirect
-//! strings.
+//! them, opening them, shortcuts, the copy engine, the Recycle Bin, File Explorer's Home, phones and cameras, dragging
+//! items out, news of changes it doesn't watch for, what each file type has registered, the thumbnail cache, known
+//! folders, and indirect strings.
 
 pub mod associations;
 mod context_menu;
 pub mod copy_engine;
+pub mod device;
 pub mod drag;
 mod explorer_command;
 pub mod home;

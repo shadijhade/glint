@@ -14,6 +14,7 @@ use crate::components::file_grid::label_read;
 use crate::components::keyed::keys_of;
 use crate::i18n;
 use crate::kit::prelude::*;
+use crate::t;
 use glint_model::location::Location;
 use glint_model::mosaic::Arrangement;
 use std::any::Any;
@@ -59,6 +60,17 @@ impl Node {
             disabled: false,
             items: items.into_iter().flatten().collect(),
         }
+    }
+
+    /// The rows of a menu that are wanted least, under More. One that is alone there stands in its place.
+    #[must_use]
+    pub fn more(items: Vec<Option<Node>>) -> Option<Node> {
+        let mut items = visible_items(items.into_iter().flatten().collect());
+        if items.len() == 1 {
+            return items.pop();
+        }
+        let items = items.into_iter().map(Some).collect();
+        Some(Node::menu(t!("More"), IconName::Ellipsis, items))
     }
 }
 

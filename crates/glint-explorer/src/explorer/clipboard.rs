@@ -9,7 +9,7 @@ use super::archive::{fetching, unstage};
 use super::archive_types::Promise;
 use super::model::Explorer;
 use super::nav::same_item;
-use super::ops::{any_in_place, droppable, listed_server, notify_failed, placed, run_op_busy, sharing};
+use super::ops::{droppable, keeper_of, listed_by, notify_failed, placed, queues, run_op_busy};
 use super::ops_types::{
     ArchiveJob, ClipboardFiles, ClipboardMode, CopyingInto, Failing, FileOp, JobKind, MoveItem, OpNotice, Working,
 };
@@ -59,7 +59,7 @@ impl Explorer {
             self.closed_notice(None, cx);
             return Task::ready(());
         }
-        if mode == ClipboardMode::Cut && Self::shared_notice(sharing(&paths), cx) {
+        if mode == ClipboardMode::Cut && Self::kept_notice(keeper_of(&paths), cx) {
             return Task::ready(());
         }
         if self.recycle_bin_of(None) {
@@ -154,8 +154,8 @@ impl Explorer {
     /// isn't copied there again, and a folder goes neither into itself nor into one that is in it.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_into_each(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) -> Task<()> {
-        let server = folders.iter().find_map(|folder| listed_server(folder));
-        if !folders.iter().all(|folder| pastes_into(folder)) || Self::shared_notice(server, cx) {
+        let keeper = folders.iter().find_map(|folder| listed_by(folder));
+        if !folders.iter().all(|folder| pastes_into(folder)) || Self::kept_notice(keeper, cx) {
             return Task::ready(());
         }
         let folders = folders.to_vec();
@@ -194,7 +194,7 @@ impl Explorer {
     /// Checks that `dest` can be pasted into, saying why not if it can't; the active tab's id if it can.
     pub(super) fn paste_target(&mut self, dest: &Path, cx: &mut Context<Self>) -> Option<TabId> {
         let tab = self.active_tab_id();
-        if !pastes_into(dest) || Self::shared_notice(listed_server(dest), cx) {
+        if !pastes_into(dest) || Self::kept_notice(listed_by(dest), cx) {
             return None;
         }
         let here = self
@@ -213,12 +213,12 @@ impl Explorer {
     }
 
     /// Paste with the copy queue: what's on the clipboard copied (or, cut, moved) into `dest` in turn, with Pause
-    /// and Resume, and checked after copying (Settings → Copying and deleting). What is in `dest` already is pasted as ever
-    /// (`any_in_place`).
+    /// and Resume, and checked after copying (Settings → Copying and deleting). What the queue doesn't do is pasted as ever
+    /// (`queues`).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
-        if !pastes_into(&dest) || Self::shared_notice(listed_server(&dest), cx) {
+        if !pastes_into(&dest) || Self::kept_notice(listed_by(&dest), cx) {
             return Task::ready(());
         }
         let (tab, reading) = (self.active_tab_id(), self.source.clipboard_get_files());
@@ -238,7 +238,7 @@ impl Explorer {
                 ClipboardMode::Cut => JobKind::Move,
                 ClipboardMode::Copy => JobKind::Copy,
             };
-            if any_in_place(&files.paths, &dest) {
+            if !queues(&files.paths, &dest) {
                 return paste_files(&this, cx, files, dest, tab).await;
             }
             match queue_take(&this, cx, kind, files.paths, dest).await {
@@ -373,7 +373,8 @@ async fn paste_the_rest(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: Pa
 }
 
 /// Links `sources` into `dest`, each link a step of its own for Ctrl+Z, and tells what was linked and what wasn't,
-/// `failing` naming the failure from how many items weren't linked. Returns the links made.
+/// `failing` naming the failure from how many items weren't linked. Returns the links made: none from a phone or to one,
+/// which is said.
 pub(super) async fn link_into(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -382,7 +383,11 @@ pub(super) async fn link_into(
     failing: impl FnOnce(usize) -> Failing,
 ) -> Vec<PathBuf> {
     let count = sources.len();
-    let Ok(linking) = this.update(cx, |this, _| this.source.paste_as_links(sources, dest.to_path_buf())) else {
+    let linking = this.update(cx, |this, cx| {
+        let is_refused = Explorer::device_notice(&sources, cx) || Explorer::device_notice(&[dest], cx);
+        (!is_refused).then(|| this.source.paste_as_links(sources, dest.to_path_buf()))
+    });
+    let Ok(Some(linking)) = linking else {
         return Vec::new();
     };
     let report = match linking.await {
@@ -463,11 +468,7 @@ async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, source: &
         Err(error) => return notify_failed(this, cx, Failing::Paste, error),
     };
     let showing = this.update(cx, |this, cx| {
-        this.remember_undo(
-            UndoWhat::Paste(base_name(&into_text(&made)).to_owned()),
-            UndoAction::Recycle(vec![made.clone()]),
-            cx,
-        );
+        this.remember_made(UndoWhat::Paste(base_name(&into_text(&made)).to_owned()), &made, cx);
         this.show_made(tab, seen, Location::from_path(&dest), Some(vec![made.clone()]), cx)
     });
     let Ok(showing) = showing else {

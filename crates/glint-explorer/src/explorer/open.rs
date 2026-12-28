@@ -16,9 +16,12 @@ use glint_core::access::Access;
 use glint_core::fsx;
 use glint_model::aware::Clip;
 use glint_model::cut::after_prefix;
-use glint_model::entries::{FileEntry, RawEntry, is_archive_file, is_archived, is_closed, is_recycled, with_details};
+use glint_model::entries::{
+    FileEntry, RawEntry, attr, is_archive_file, is_closed, is_off_disk, is_recycled, with_details,
+};
 use glint_model::location::{Location, Place};
-use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path};
+use glint_model::paths::{Keeper, device_name, into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path};
+use glint_win::shell::device::is_on_device;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::fmt::Display;
 use std::path::Path;
@@ -29,7 +32,7 @@ pub const OPENED_UNASKED: usize = 10;
 /// Whether `entry` is a disc or virtual-disk image Windows can mount as a drive (.iso, .img, .vhd, .vhdx).
 #[must_use]
 pub fn is_disk_image(entry: &FileEntry) -> bool {
-    !entry.dir && !is_archived(entry) && !is_recycled(entry) && ["iso", "img", "vhd", "vhdx"].contains(&entry.ext())
+    !entry.dir && !is_off_disk(entry) && !is_recycled(entry) && ["iso", "img", "vhd", "vhdx"].contains(&entry.ext())
 }
 
 impl Explorer {
@@ -61,15 +64,33 @@ impl Explorer {
         cx.emit(ExplorerEvent::Notice(Notice::ReadOnly));
     }
 
-    /// Says that `server`, when there is one, changes what it shares itself, as something would add to its shared folders
-    /// or rename, move or delete one. Whether it said so, for the caller to leave them alone.
-    pub(super) fn shared_notice(server: Option<&str>, cx: &mut Context<Self>) -> bool {
-        let Some(server) = server else {
-            return false;
+    /// Says that `keeper`, when there is one, changes its list of folders itself, as something would add to them or rename,
+    /// move or delete one. Whether it said so, for the caller to leave them alone.
+    pub(super) fn kept_notice(keeper: Option<Keeper<'_>>, cx: &mut Context<Self>) -> bool {
+        let notice = match keeper {
+            Some(Keeper::Server(server)) => Notice::SharedBy {
+                server: server.to_owned(),
+            },
+            Some(Keeper::Device(device)) => Notice::StoragesOf {
+                device: device.to_owned(),
+            },
+            None => return false,
         };
-        let server = server.to_owned();
-        cx.emit(ExplorerEvent::Notice(Notice::SharedBy { server }));
+        cx.emit(ExplorerEvent::Notice(notice));
         true
+    }
+
+    /// Says that what was asked for can't be done on a phone, when one of `paths` is on one. Whether it said so, for the
+    /// caller to leave it.
+    pub(super) fn device_notice(paths: &[impl AsRef<Path>], cx: &mut Context<Self>) -> bool {
+        let device = paths
+            .iter()
+            .find_map(|path| path.as_ref().to_str().and_then(device_name));
+        if let Some(device) = device {
+            let device = device.to_owned();
+            cx.emit(ExplorerEvent::Notice(Notice::NotOnDevice { device }));
+        }
+        device.is_some()
     }
 
     /// Opens a file with its app, as a double-click in File Explorer does; a shortcut to a folder opens the
@@ -108,6 +129,7 @@ impl Explorer {
             RawEntry {
                 name: path.file_name().unwrap_or_default().to_os_string(),
                 path: Some(path.to_path_buf()),
+                attrs: if is_on_device(path) { attr::ON_DEVICE } else { 0 },
                 ..RawEntry::default()
             },
             "",
@@ -119,7 +141,7 @@ impl Explorer {
     /// Bin's items are looked at, not opened; items listed from the index in a closed folder can't be opened. Resolves
     /// whether something opened.
     ///
-    /// A previous version of a file, a disk image and a file inside an archive are [`Handoff`]s: the parts
+    /// A previous version of a file, a disk image and a file in an archive or on a phone are [`Handoff`]s: the parts
     /// that own those (previous versions, mounting, archive extraction) act on the event.
     #[must_use = "dropping the task cancels opening; `.detach()` it to let it run"]
     pub fn open_entry(&mut self, entry: &FileEntry, cx: &mut Context<Self>) -> Task<bool> {
@@ -157,7 +179,7 @@ impl Explorer {
             cx.emit(ExplorerEvent::Handoff(Handoff::DiskImage(entry.path.clone())));
             return Task::ready(true);
         }
-        if is_archived(entry) {
+        if is_off_disk(entry) {
             cx.emit(ExplorerEvent::Handoff(Handoff::ArchivedFile(Box::new(entry.clone()))));
             return Task::ready(true);
         }

@@ -7,6 +7,7 @@
 
 use super::types::TabId;
 use super::undo_types::{UndoId, UndoWhat};
+use glint_win::shell::device::is_on_device;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -158,6 +159,20 @@ impl FileOp {
                 items.iter().map(|item| item.path.as_path()).collect()
             }
         }
+    }
+
+    /// Whether it changes what is on a phone, a camera or a player.
+    pub(super) fn changes_a_device(&self) -> bool {
+        let (takes, into) = match self {
+            FileOp::Copy { dest, .. } => (false, is_on_device(dest)),
+            FileOp::Move { dest, .. } => (true, is_on_device(dest)),
+            FileOp::CopyInto { items, .. } => (false, items.iter().any(|item| is_on_device(&item.folder))),
+            FileOp::MoveBack { items } | FileOp::Restore { items, .. } => {
+                (true, items.iter().any(|item| is_on_device(&item.folder)))
+            }
+            FileOp::Delete { .. } | FileOp::Purge { .. } | FileOp::Rename { .. } => (true, false),
+        };
+        into || takes && self.asked().into_iter().any(is_on_device)
     }
 }
 
@@ -325,8 +340,8 @@ pub enum OpNotice {
         count: usize,
         /// The folder they were copied into.
         dest: PathBuf,
-        /// The step that takes the copies back.
-        undo: UndoId,
+        /// The step that takes the copies back. None on a phone, which has no Recycle Bin for them.
+        undo: Option<UndoId>,
     },
     /// The same of a queued copy or move that was stopped, `Stopped copying {what} to “{dest name}”`: Undo takes back what it
     /// had made or moved.
@@ -363,8 +378,8 @@ pub enum OpNotice {
     CopiedIntoEach {
         /// How many copies were made, in all the folders together.
         count: usize,
-        /// The step that takes the copies back.
-        undo: UndoId,
+        /// The step that takes the copies back. None when a folder is on a phone.
+        undo: Option<UndoId>,
     },
     /// The same, `Moved {what} to “{dest name}”`.
     Moved {
@@ -372,8 +387,8 @@ pub enum OpNotice {
         count: usize,
         /// The folder they went into.
         dest: PathBuf,
-        /// The step that moves them back.
-        undo: UndoId,
+        /// The step that moves them back. None when they came from a phone or went to one.
+        undo: Option<UndoId>,
     },
     /// The same, `Renamed to “{name of to}”`.
     Renamed {

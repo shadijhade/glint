@@ -1,5 +1,5 @@
-//! A folder listed for the explorer: on disk, a server's shares, a place such as the Recycle Bin, or a folder in an
-//! archive, and why one couldn't be listed.
+//! A folder listed for the explorer: on disk or on a phone, a server's shares, a place such as the Recycle Bin, or a
+//! folder in an archive, and why one couldn't be listed.
 
 use super::network::{on_other_computer, shares};
 use super::paths::{normalize_exact, normalize_path};
@@ -9,7 +9,7 @@ use super::{Entry, describe, ms_since};
 use crate::remote::smb::{Refusal, Trouble};
 use crate::{archive, said};
 use glint_model::english;
-use glint_model::paths::server_alone;
+use glint_model::paths::{is_device_path, server_alone};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -74,7 +74,7 @@ impl ListError {
     }
 
     /// For a folder Windows wouldn't list.
-    fn of_io(path: &str, e: &io::Error) -> ListError {
+    pub(crate) fn of_io(path: &str, e: &io::Error) -> ListError {
         ListError {
             kind: if e.kind() == io::ErrorKind::NotFound {
                 ListKind::Gone
@@ -162,6 +162,9 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
         return Ok(crate::gallery::listing(started));
     }
     let path = normalize_exact(path).map_err(|e| ListError::other(path, e.to_string()))?;
+    if is_device_path(&path) {
+        return crate::device::listing(&path, started);
+    }
     if let Some(listing) = archive::list(&path, started) {
         return listing.map_err(|e| ListError::of_archive(&path, &e));
     }

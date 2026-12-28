@@ -5,16 +5,19 @@
 //! COM should be initialized on the calling thread first, as a single-threaded apartment for the verbs and windows
 //! that need one.
 
+use super::device::is_on_device;
 use super::drag::DataObject;
+use super::id_list::IdList;
+use super::item::ShellItem;
 use crate::error::{CallError, Named};
 use crate::window::Hwnd;
 use glint_num::size_u32;
 use std::ffi::OsStr;
 use std::path::Path;
 use windows::Win32::UI::Shell::{
-    OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT, OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST,
-    SEE_MASK_NOASYNC, SHARD_PATHW, SHAddToRecentDocs, SHELLEXECUTEINFOW, SHMultiFileProperties, SHOP_FILEPATH,
-    SHObjectProperties, SHOpenWithDialog, ShellExecuteExW, ShellExecuteW,
+    OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT, OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_IDLIST,
+    SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC, SHARD_PATHW, SHAddToRecentDocs, SHELLEXECUTEINFOW, SHMultiFileProperties,
+    SHOP_FILEPATH, SHObjectProperties, SHOpenWithDialog, ShellExecuteExW, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR, w};
@@ -79,8 +82,8 @@ pub fn by_default(owner: Option<Hwnd>, path: &Path) -> Result<(), CallError> {
 }
 
 /// Opens `place` with its "open" verb and returns once it has started. That verb stays File Explorer's for folders and
-/// for shell places such as `shell:Libraries` or a `search-ms:` query, even when another app opens folders by default.
-/// Windows tells the user itself when it can't open the place.
+/// for shell places such as `shell:Libraries` or a `search-ms:` query, even when another app opens folders by default. A
+/// folder on a phone or a camera ([`super::device`]) opens too. Windows tells the user itself when it can't open the place.
 ///
 /// # Errors
 ///
@@ -92,12 +95,23 @@ pub fn with_open_verb(place: &OsStr) -> Result<(), CallError> {
         // Finished before it returns, since the calling process may end right after.
         fMask: SEE_MASK_NOASYNC,
         lpVerb: w!("open"),
-        lpFile: PCWSTR(file.as_ptr()),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
-    // SAFETY: `info` has its size set and points to a NUL-terminated literal and to `file`, a NUL-terminated `HSTRING`
-    // that outlives the call.
+    // Windows has no text for what is on a device.
+    let ids = if is_on_device(Path::new(place)) {
+        Some(IdList::of(ShellItem::from_path(Path::new(place))?.get())?)
+    } else {
+        None
+    };
+    if let Some(ids) = &ids {
+        info.fMask |= SEE_MASK_IDLIST;
+        info.lpIDList = ids.as_ptr().cast_mut().cast();
+    } else {
+        info.lpFile = PCWSTR(file.as_ptr());
+    }
+    // SAFETY: `info` has its size set and points to a NUL-terminated literal, and to `file`, a NUL-terminated `HSTRING`, or
+    // to `ids`, a valid ID list that the call only reads. Both outlive the call.
     unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
 }
 

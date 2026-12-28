@@ -8,7 +8,7 @@
 
 use super::model::{Explorer, Seen};
 use super::nav::same_item;
-use super::ops::{in_folder, notify_failed, run_op, sharing};
+use super::ops::{in_folder, keeper_of, notify_failed, run_op};
 use super::ops_types::{Failing, FileOp, NewItem, OpNotice, RenameStep};
 use super::tab::{Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
@@ -119,8 +119,8 @@ impl Explorer {
 
     /// F2 (or Rename in a menu): puts `path` (by default the focused item, else the first selected) in the rename box
     /// and selects only it. Several items selected and no `path` given open the batch rename instead
-    /// ([`ExplorerEvent::BatchRename`]). Archives, closed folders, the Recycle Bin and a server's shares say they can't be
-    /// changed.
+    /// ([`ExplorerEvent::BatchRename`]). Archives, closed folders, the Recycle Bin, a server's shares and a phone's storages
+    /// say they can't be changed.
     pub fn begin_rename(&mut self, path: Option<&Path>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
@@ -144,7 +144,7 @@ impl Explorer {
             // The batch rename takes them as text.
             let chosen = tab.selection.iter().filter(shown).map(into_text).collect::<Vec<_>>();
             if chosen.len() > 1 {
-                if !Self::shared_notice(sharing(&chosen), cx) {
+                if !Self::kept_notice(keeper_of(&chosen), cx) && !Self::device_notice(&chosen, cx) {
                     cx.emit(ExplorerEvent::BatchRename(chosen));
                 }
                 return;
@@ -154,7 +154,7 @@ impl Explorer {
             .or_else(|| tab.selection.focus().filter(shown))
             .or_else(|| tab.selection.iter().find(shown));
         if let Some(target) = target.map(Path::to_path_buf)
-            && !Self::shared_notice(sharing(&[&target]), cx)
+            && !Self::kept_notice(keeper_of(&[&target]), cx)
         {
             self.start_renaming(id, &target, cx);
         }
@@ -168,7 +168,7 @@ impl Explorer {
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };
-        let fixed = tab.archive().is_some() || tab.is_closed() || tab.is_recycle_bin() || sharing(&[path]).is_some();
+        let fixed = tab.archive().is_some() || tab.is_closed() || tab.is_recycle_bin() || keeper_of(&[path]).is_some();
         let alone = tab.selection.len() == 1 && tab.selection.contains(path) && tab.rows.position_of(path).is_some();
         if alone && !fixed && tab.renaming.is_none() {
             self.start_renaming(id, path, cx);

@@ -28,7 +28,7 @@ use crate::platform::window_state::{self, ProgressState};
 use crate::{actions, dialogs, i18n, t};
 use glint_model::format::{format_count, plural, plural_sentence};
 use glint_model::num::usize_from_u64;
-use glint_model::paths::{base_name, into_text};
+use glint_model::paths::{Keeper, base_name, into_text};
 use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::Arc;
@@ -87,6 +87,15 @@ fn undo_offer(message: SharedString, undo: UndoId) -> Notification {
         .hide_after(OFFER_FOR)
 }
 
+/// The notification of what was done, which offers Undo for the step `undo`. What nothing takes back is only told, as a copy
+/// onto a phone.
+fn done(message: SharedString, undo: Option<UndoId>) -> Notification {
+    match undo {
+        Some(undo) => undo_offer(message, undo),
+        None => Notification::success(message).id::<UndoToast>(),
+    }
+}
+
 /// The notification that the step `what` wasn't taken back. While the step can be tried `again`, a button does that.
 fn undo_failed(what: &UndoWhat, message: String, again: Option<UndoId>) -> Notification {
     let failed = Notification::error(message)
@@ -105,13 +114,38 @@ fn undo_failed(what: &UndoWhat, message: String, again: Option<UndoId>) -> Notif
     })
 }
 
-/// Why a shared folder isn't renamed, moved or deleted here, and nothing is put beside it: `server` does that itself.
+/// Whose folders a list has that `keeper` alone changes: the title over [`kept_by`].
 #[must_use]
-pub fn on_server_only(server: &str) -> SharedString {
-    t!(
-        "Shared folders are added, renamed and removed on {server} itself",
-        server = server
-    )
+pub fn list_of(keeper: Keeper<'_>) -> SharedString {
+    match keeper {
+        Keeper::Server(server) => t!("Shared by {server}", server = server),
+        // For translators: {device} is a phone, a camera or a player that is plugged in. Its storages are the memory in it
+        // and its cards.
+        Keeper::Device(device) => t!("Storages of {device}", device = device),
+    }
+}
+
+/// Why a folder in the list of `keeper` isn't renamed, moved or deleted here, and nothing is put beside it.
+#[must_use]
+pub fn kept_by(keeper: Keeper<'_>) -> SharedString {
+    match keeper {
+        Keeper::Server(server) => t!(
+            "Shared folders are added, renamed and removed on {server} itself",
+            server = server
+        ),
+        // For translators: {device} is a phone, a camera or a player that is plugged in.
+        Keeper::Device(device) => t!(
+            "Only what is inside the storages of {device} can be changed",
+            device = device
+        ),
+    }
+}
+
+/// Why something isn't done with what is on `device`, where no program but Windows can reach it.
+#[must_use]
+pub fn not_on(device: &str) -> SharedString {
+    // For translators: {device} is a phone, a camera or a player that is plugged in.
+    t!("Not possible on {device}", device = device)
 }
 
 /// Why nothing can be copied into the other pane.
@@ -163,7 +197,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
         }
         OpNotice::Copied { count, dest, undo } => {
             let message = t!("Copied {what} to “{dest}”", what = items(*count), dest = name_of(dest));
-            undo_offer(message, *undo)
+            done(message, *undo)
         }
         OpNotice::Stopped {
             kind,
@@ -175,10 +209,10 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             undo_offer(some_of(*did, *of, &name_of(dest)), *undo).with_type(NotificationType::Info)
         }
         OpNotice::Synced { count, undo } => undo_offer(t!("Synced {what}", what = items(*count)), *undo),
-        OpNotice::CopiedIntoEach { count, undo } => undo_offer(copied_into_each(*count), *undo),
+        OpNotice::CopiedIntoEach { count, undo } => done(copied_into_each(*count), *undo),
         OpNotice::Moved { count, dest, undo } => {
             let message = t!("Moved {what} to “{dest}”", what = items(*count), dest = name_of(dest));
-            undo_offer(message, *undo)
+            done(message, *undo)
         }
         OpNotice::Renamed { to, undo } => {
             let message = t!("Renamed to “{name}”", name = name_of(to));
@@ -464,6 +498,12 @@ pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
                 .title(t!("Nothing to search below the Recycle Bin")),
             cx,
         ),
+        FindNotice::NothingBelowDevice { device } => window.push_notification(
+            Notification::info(t!("What you type already narrows what's shown in it."))
+                // For translators: the device is a phone, a camera or a player that is plugged in.
+                .title(t!("Folders on {device} can't be searched", device = device)),
+            cx,
+        ),
         FindNotice::OfferInstantSearch => {
             if !crate::persistence::first_notice(cx, "offer-instant-search", "1") {
                 return;
@@ -688,7 +728,8 @@ fn doing(what: &Doing) -> SharedString {
         // For translators: a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
         Doing::Fetching(Promise::Dropped) => t!("Getting the dropped files"),
         Doing::Mounting(name) => t!("Mounting “{name}”", name = name),
-        Doing::CopyingOut(name) => t!("Copying out “{name}”", name = name),
+        Doing::CopyingOut(Subject::One(name)) => t!("Copying out “{name}”", name = name),
+        Doing::CopyingOut(Subject::Many(count)) => t!("Copying out {what}", what = items(*count)),
     }
 }
 
@@ -711,6 +752,8 @@ fn failed_title(what: &ArchiveFailure) -> SharedString {
         ),
         ArchiveFailure::Extract(Subject::One(name)) => t!("Couldn't extract “{name}”", name = name),
         ArchiveFailure::Extract(Subject::Many(count)) => t!("Couldn't extract {what}", what = items(*count)),
+        ArchiveFailure::CopyOut(Subject::One(name)) => t!("Couldn't copy out “{name}”", name = name),
+        ArchiveFailure::CopyOut(Subject::Many(count)) => t!("Couldn't copy out {what}", what = items(*count)),
         ArchiveFailure::Paste => t!("Couldn't paste"),
         ArchiveFailure::Drop => t!("Couldn't copy the dropped files"),
         ArchiveFailure::Drag => t!("Couldn't drag these items"),

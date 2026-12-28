@@ -35,9 +35,9 @@ pub use error::{Error, WindowsError};
 pub(crate) use file_op::inner::same_volume;
 pub use file_op::{Back, Confirmation, Deleting, Done, FileOp, Mover, Performed, file_op};
 pub(crate) use file_op::{recycle, transfer};
-pub(crate) use imp::find_program;
 pub use imp::in_sta;
 pub use imp::pictures::{Decoded, decoded, decoded_size};
+pub(crate) use imp::{find_program, in_front, shell_item};
 pub use restore::Taken;
 
 pub(crate) fn owner(window: &Window) -> isize {

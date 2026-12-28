@@ -176,7 +176,10 @@ impl Head {
             filter: tab.filter.clone(),
             is_folder: tab.location.is_folder_path(),
             is_gallery: tab.location.is_gallery(),
-            real: tab.location.is_folder_path() && tab.archive().is_none() && !tab.location.in_archive_path(),
+            real: tab.location.is_folder_path()
+                && tab.archive().is_none()
+                && !tab.location.in_archive_path()
+                && !tab.location.is_on_device(),
             labels: Vec::new(),
             signs: Vec::new(),
         })

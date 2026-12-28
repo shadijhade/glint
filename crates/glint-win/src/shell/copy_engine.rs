@@ -11,6 +11,7 @@ use std::ffi::OsStr;
 use std::ops::BitOr;
 use std::path::PathBuf;
 use windows::Win32::Foundation::ERROR_CANCELLED;
+use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::UI::Shell::{
     COPYENGINE_E_USER_CANCELLED, FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NO_CONNECTED_ELEMENTS, FOF_NOCONFIRMATION,
@@ -67,7 +68,7 @@ pub struct Outcome {
 /// What became of an item.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Done {
-    /// The item's file system path before the operation.
+    /// The item's path before the operation, in the file system or on a phone or a camera.
     pub from: PathBuf,
     /// Where the item is now, as the copy, the item moved or renamed, or its entry in the Recycle Bin by its shell
     /// parsing name. `None` when it is gone for good or was skipped.
@@ -173,6 +174,21 @@ impl CopyEngine {
         unsafe { self.engine.RenameItem(item.get(), &HSTRING::from(name), NO_SINK) }.named("IFileOperation::RenameItem")
     }
 
+    /// Queues a new folder called `name` in `folder`.
+    ///
+    /// # Errors
+    ///
+    /// When the engine refuses the operation.
+    pub fn new_folder(&self, folder: &ShellItem, name: &OsStr) -> Result<(), CallError> {
+        let (kind, no_template) = (FILE_ATTRIBUTE_DIRECTORY.0, PCWSTR::null());
+        // SAFETY: a method of the engine, with a live item, a name that outlives the call and no template.
+        unsafe {
+            self.engine
+                .NewItem(folder.get(), kind, &HSTRING::from(name), no_template, NO_SINK)
+        }
+        .named("IFileOperation::NewItem")
+    }
+
     /// Does the queued operations with the engine's progress window and questions, and says what became of each item.
     /// The calling thread waits in the engine's message loop until the batch is done.
     ///
@@ -224,6 +240,7 @@ fn or_null(name: Option<&HSTRING>) -> PCWSTR {
 mod tests {
     use super::*;
     use crate::com::Sta;
+    use crate::shell::device::stage::StagedDevice;
     use std::path::Path;
     use windows::Win32::Foundation::E_FAIL;
 
@@ -311,12 +328,51 @@ mod tests {
         assert!(ShellItem::from_path(&a).is_err(), "nothing is there to make an item of");
     }
 
+    #[test]
+    fn the_engine_works_on_a_device_and_says_so_by_its_paths() {
+        let _apartment = Sta::enter().expect("a test thread enters an apartment");
+        let folder = Scratch::of("device");
+        let (on_it, out) = (folder.0.join("phone").join("Storage"), folder.0.join("out"));
+        std::fs::create_dir_all(&on_it).expect("the device's storage");
+        std::fs::create_dir(&out).expect("a folder to copy into");
+        std::fs::write(on_it.join("a.txt"), "text").expect("a file on the device");
+        std::fs::write(out.join("b.txt"), "text").expect("a file on the disk");
+        let device = StagedDevice::plug_in("Nokia", &folder.0.join("phone"));
+        let storage = device.path().join("Storage");
+        let item = |path: &Path| ShellItem::from_path(path).expect("a shell item");
+        let done = |queue: &dyn Fn(&CopyEngine) -> Result<(), CallError>| {
+            let engine = CopyEngine::new(None).expect("an engine");
+            engine.set_flags(Flags::NO_CONFIRMATION).expect("the flags");
+            queue(&engine).expect("it is queued");
+            let outcome = engine.perform().expect("the engine does the batch");
+            assert!(outcome.completed);
+            outcome.done
+        };
+        let went = |from: PathBuf, to: Option<PathBuf>| [Done { from, to }];
+
+        let copied_out = done(&|engine| engine.copy_item(&item(&storage.join("a.txt")), &item(&out), None));
+        assert_eq!(copied_out, went(storage.join("a.txt"), Some(out.join("a.txt"))));
+        let copied_in = done(&|engine| engine.copy_item(&item(&out.join("b.txt")), &item(&storage), None));
+        assert_eq!(copied_in, went(out.join("b.txt"), Some(storage.join("b.txt"))));
+        done(&|engine| engine.new_folder(&item(&storage), OsStr::new("new")));
+        assert!(on_it.join("new").is_dir());
+        let renamed = done(&|engine| engine.rename_item(&item(&storage.join("new")), OsStr::new("old")));
+        assert_eq!(renamed, went(storage.join("new"), Some(storage.join("old"))));
+        let deleted = done(&|engine| engine.delete_item(&item(&storage.join("b.txt"))));
+        assert_eq!(deleted, went(storage.join("b.txt"), None));
+        assert!(on_it.join("old").is_dir() && !on_it.join("b.txt").exists());
+    }
+
     /// A test's own folder, by its long path as the engine reports paths, deleted at the end.
     struct Scratch(PathBuf);
 
     impl Scratch {
         fn new() -> Self {
-            let path = std::env::temp_dir().join(format!("glint-win-copy-engine-{}", std::process::id()));
+            Self::of("paths")
+        }
+
+        fn of(test: &str) -> Self {
+            let path = std::env::temp_dir().join(format!("glint-win-copy-engine-{test}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&path);
             std::fs::create_dir_all(&path).expect("the test's folder");
             // The temp folder's path can be a short one, such as C:\Users\RUNNER~1.

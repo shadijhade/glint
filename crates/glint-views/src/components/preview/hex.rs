@@ -15,14 +15,14 @@ use super::details::size_and_bytes;
 use super::find::{FindCommand, FindStatus, Searched};
 use super::on_core::{self, TaskError};
 use super::previewer::{Previewer, type_over};
-use super::states::{Waiting, empty};
+use super::states::{Waiting, copied_first, empty};
 use super::trouble::{Told, Trouble, cant_show};
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
 use crate::{i18n, t, theme};
 use glint_core::archive::ExtractPurpose;
 use glint_core::filediff;
-use glint_model::entries::{FileEntry, is_archived};
+use glint_model::entries::{FileEntry, is_off_disk};
 use glint_model::format::{format_count, format_size};
 use glint_model::hex::{ByteClass, hex, parse_offset};
 use glint_model::paths::into_text;
@@ -168,11 +168,12 @@ enum Readable {
 }
 
 impl Readable {
-    /// What the bytes of `entry` are read from: its file, or a copy of one in an archive, which `source` starts to make.
+    /// What the bytes of `entry` are read from: its file, or a copy of one that isn't on this PC's disk, which `source`
+    /// starts to make.
     fn of(entry: &FileEntry, source: &HexSource, cx: &mut Context<HexPreview>) -> Self {
         // glint-core takes the path as text.
         let path = into_text(entry.path.clone());
-        if !is_archived(entry) {
+        if !is_off_disk(entry) {
             return Readable::Ready(path);
         }
         let copying = (source.copy)(path);
@@ -220,12 +221,11 @@ impl HexPreview {
                 this.go(window, cx);
             }
         });
-        let extracting = is_archived(entry).then(|| t!("Extracting from the archive…"));
         let mut this = Self {
             entry: entry.clone(),
             readable: Readable::of(entry, &source, cx),
             source,
-            waiting: cx.new(|cx| Waiting::new(entry, extracting, cx)),
+            waiting: cx.new(|cx| Waiting::new(entry, copied_first(entry), cx)),
             size: None,
             chunks: HashMap::new(),
             rows: Rows::default(),

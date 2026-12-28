@@ -56,6 +56,50 @@ pub fn is_gallery(path: &str) -> bool {
     path.eq_ignore_ascii_case("shell:gallery")
 }
 
+/// What the path of a phone, a camera or a player begins with, and that of everything on it
+/// (`shell:Devices\Pixel 8\DCIM`): Windows gives them no drive letter, and only Glint reads such a path.
+pub use glint_win::shell::device::DEVICES;
+
+/// The device that `path` is of or on, as its own path (`shell:Devices\Pixel 8`), and what follows it, which begins
+/// with a separator or is empty. None for any other path.
+#[must_use]
+pub fn split_device(path: &str) -> Option<(&str, &str)> {
+    let (before, rest) = path.split_at_checked(DEVICES.len())?;
+    let name = rest.strip_prefix(is_separator)?;
+    let name = name.split(is_separator).next().filter(|name| !name.is_empty())?;
+    before
+        .eq_ignore_ascii_case(DEVICES)
+        .then(|| path.split_at_checked(DEVICES.len() + 1 + name.len()))?
+}
+
+/// Whether `path` is that of a phone, a camera or a player, or of something on one: no file on a disk, for Windows'
+/// file calls and for other tools.
+#[must_use]
+pub fn is_device_path(path: &str) -> bool {
+    split_device(path).is_some()
+}
+
+/// The name of the phone, camera or player that `path` is of or on: `Pixel 8` for `shell:Devices\Pixel 8\DCIM`. None for
+/// any other path.
+#[must_use]
+pub fn device_name(path: &str) -> Option<&str> {
+    split_device(path).map(|(device, _)| base_name(device))
+}
+
+/// `path`, that of a phone or of something on one, as Glint writes it: [`DEVICES`] in its own letters, a backslash between
+/// two names and none at the end. None for any other path.
+#[must_use]
+pub fn device_path(path: &str) -> Option<String> {
+    let (device, inside) = split_device(path)?;
+    let names = inside.split(is_separator).filter(|name| !name.is_empty());
+    let mut tidy = DEVICES.to_owned();
+    for name in std::iter::once(base_name(device)).chain(names) {
+        tidy.push('\\');
+        tidy.push_str(name);
+    }
+    Some(tidy)
+}
+
 /// What the text of a page that a plugin adds begins with. The plugin's id follows, a slash, and what its `plugin.json`
 /// calls the page: `plugin:projects/Projects`. The other things that plugins add are named alike
 /// ([`crate::plugins::OfPlugin`]).
@@ -138,6 +182,42 @@ pub fn share_root(path: &str) -> Option<(&str, &str)> {
 pub fn server_alone(path: &str) -> Option<&str> {
     let server = path.strip_prefix("\\\\")?.trim_end_matches(is_separator);
     (is_network_path(path) && !server.contains(is_separator)).then_some(server)
+}
+
+/// The one that alone changes a list of folders: from here, nothing is put beside them, and none of them is renamed, moved
+/// or deleted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keeper<'a> {
+    /// The server of this name, whose list has the folders it shares.
+    Server(&'a str),
+    /// The phone, camera or player of this name, whose list has its storages.
+    Device(&'a str),
+}
+
+impl<'a> Keeper<'a> {
+    /// The keeper whose list the folder at `path` is: `\\nas`, or `shell:Devices\Pixel 8`. None for any other folder.
+    #[must_use]
+    pub fn of_list(path: &'a str) -> Option<Self> {
+        let device = || down_from_device(path).and_then(|(device, down)| (down == 0).then_some(device));
+        let server = server_alone(path).map(Self::Server);
+        server.or_else(|| device().map(Self::Device))
+    }
+
+    /// The keeper of the item at `path`: a shared folder, a storage of a device, or the device. None for any other item.
+    #[must_use]
+    pub fn of_item(path: &'a str) -> Option<Self> {
+        let device = || down_from_device(path).and_then(|(device, down)| (down <= 1).then_some(device));
+        let server = share_root(path).map(|(server, _)| Self::Server(server));
+        server.or_else(|| device().map(Self::Device))
+    }
+}
+
+/// The name of the device that `path` is on, and how many folders down from it `path` is: 0 for the device, 1 for a
+/// storage.
+fn down_from_device(path: &str) -> Option<(&str, usize)> {
+    let (device, inside) = split_device(path)?;
+    let names = inside.split(is_separator).filter(|name| !name.is_empty());
+    Some((base_name(device), names.count()))
 }
 
 /// The name of a whole share (`photos` for `\\nas\photos`), which [`Path::file_name`] has none for. None for any other
@@ -272,7 +352,8 @@ pub(crate) fn trim_separators(path: &str) -> &str {
 /// In an archive (or the archive itself), by its names: read-only, and not on disk for other tools.
 #[must_use]
 pub fn in_archive_path(path: &str) -> bool {
-    crate::archives::archive_in_path(path)
+    // An archive on a phone is a file like any other, as it can only be read once it was copied from there.
+    crate::archives::archive_in_path(path) && !is_device_path(path)
 }
 
 /// `X:` with one ASCII letter.
@@ -281,7 +362,7 @@ fn is_bare_drive(path: &str) -> bool {
     b.len() == 2 && b[0].is_ascii_alphabetic() && b[1] == b':'
 }
 
-/// "C:\", "C:", "\\server\share", "\\server" (its shares) and "/" are roots, and so are the Recycle Bin,
+/// "C:\", "C:", "\\server\share", "\\server" (its shares) and "/" are roots, and so are a phone, the Recycle Bin,
 /// Recent, the Gallery and the pages of plugins (This PC is above them).
 pub fn is_root(path: &str) -> bool {
     // C:, C:\ or C:/
@@ -291,6 +372,9 @@ pub fn is_root(path: &str) -> bool {
     }
     if is_shadow_root(path) {
         return true;
+    }
+    if let Some((_, inside)) = split_device(path) {
+        return inside.chars().all(is_separator);
     }
     // \\server, \\server\ , \\server\share and \\server\share\
     if let Some(rest) = path.strip_prefix("\\\\") {
@@ -419,7 +503,7 @@ impl RelativeTo {
     }
 }
 
-/// The drive ("C:") or share ("\\server\share") a path is on ("" for any other path).
+/// The drive ("C:"), share ("\\server\share") or phone a path is on ("" for any other path).
 #[must_use]
 pub fn volume_of(path: &str) -> &str {
     let b = path.as_bytes();
@@ -428,6 +512,9 @@ pub fn volume_of(path: &str) -> &str {
     }
     if let Some((end, _)) = shadow_digits(path) {
         return path.get(..end).unwrap_or("");
+    }
+    if let Some((device, _)) = split_device(path) {
+        return device;
     }
     if let Some(rest) = path.strip_prefix("\\\\") {
         let mut parts = rest.splitn(3, '\\');
@@ -649,6 +736,11 @@ pub(crate) fn crumbs_with(path: &str, name_of_shadow: impl Fn(&str) -> String) -
         extend_trail(&mut trail, names_in(rest));
         return trail;
     }
+    if let Some((device, rest)) = split_device(path) {
+        let mut trail = vec![crumb(base_name(device), device)];
+        extend_trail(&mut trail, names_in(rest));
+        return trail;
+    }
     // A share comes after its server, which lists its shares.
     let b = path.as_bytes();
     let (root, rest): (String, &str) = if let Some((server, rest)) = split_server(path) {
@@ -683,10 +775,10 @@ fn split_server(path: &str) -> Option<(&str, &str)> {
 }
 
 /// Of `paths`, those a drop on `dest` would do something with: not already in it, nor it or a folder
-/// above it. None for a server's list of shares, which only the server adds to.
+/// above it. None for a list that somebody else keeps ([`Keeper`]).
 #[must_use]
 pub(crate) fn droppable(paths: &[String], dest: &str) -> Vec<String> {
-    if server_alone(dest).is_some() {
+    if Keeper::of_list(dest).is_some() {
         return Vec::new();
     }
     let dest_lower = dest.to_lowercase();
@@ -929,6 +1021,10 @@ mod tests {
     fn volumes() {
         assert_eq!(volume_of("\\\\nas\\media\\docs\\a"), "\\\\nas\\media");
         assert_eq!(volume_of("c:\\x"), "c:");
+        assert_eq!(
+            volume_of("shell:Devices\\Pixel 8\\DCIM\\a.jpg"),
+            "shell:Devices\\Pixel 8"
+        );
         assert_eq!(volume_of("relative\\x"), "");
         assert_eq!(volume_of("\\\\server"), "");
     }

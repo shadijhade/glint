@@ -18,7 +18,7 @@ use crate::t;
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::media::{Medium, medium_of};
 use glint_model::columns::clock_time;
-use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
+use glint_model::entries::{FileEntry, MediaFacts, is_off_disk, is_recycled};
 use glint_model::format::{format_date, format_full_date};
 use glint_model::marks::Marks;
 use std::collections::HashMap;
@@ -79,11 +79,11 @@ pub fn can_be_taken(entry: &FileEntry) -> bool {
     !entry.dir && matches!(medium_of(entry.ext()), Some(Medium::Picture | Medium::Video))
 }
 
-/// Whether the files behind `entry` can be asked for their tags: not an item inside an archive, not one in the
-/// Recycle Bin (its path is not where the file is).
+/// Whether the files behind `entry` can be asked for their tags: not an item inside an archive or on a phone, not one in
+/// the Recycle Bin (its path is not where the file is).
 #[must_use]
 pub fn on_this_disk(entry: &FileEntry) -> bool {
-    !is_archived(entry) && !is_recycled(entry)
+    !is_off_disk(entry) && !is_recycled(entry)
 }
 
 /// Whether `path` is on another computer (a share, `\\server\share\…`, or a mapped network drive). A row there

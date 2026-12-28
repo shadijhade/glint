@@ -6,6 +6,7 @@ use super::{context_verb, in_sta};
 use glint_model::custom::for_terminal;
 use glint_model::cut::after_prefix;
 use glint_model::paths::into_text;
+use glint_win::shell::device::is_on_device;
 use glint_win::shell::drag::DataObject;
 use glint_win::shell::{ShellItems, Shortcut, open};
 use glint_win::window::Hwnd;
@@ -24,6 +25,10 @@ use windows::Win32::Foundation::{
 /// Why a share that they are on can't be opened, or that one of several is gone, or `Error::NoProperties` when Windows
 /// can't show the dialog.
 pub(crate) fn show_properties(owner: isize, paths: Vec<PathBuf>) -> Result<(), Error> {
+    if paths.iter().any(|path| is_on_device(path)) {
+        // Windows' extension for devices has a dialog of its own.
+        return context_verb(owner, &paths, c"properties", false);
+    }
     let paths = reached(paths)?;
     let shown = match paths.as_slice() {
         [path] => open::properties(Some(Hwnd::from_raw(owner)), path),

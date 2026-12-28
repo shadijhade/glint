@@ -53,6 +53,8 @@ pub mod attr {
     pub const CLOUD_PENDING: u32 = 0x0100_0000;
     /// Glint's: a symbolic link or a junction, which leads to another file or folder (fsx.rs).
     pub const LINK: u32 = 0x0200_0000;
+    /// On a phone, a camera or a player: no file on a disk, and copied from there to be opened (see device.rs).
+    pub const ON_DEVICE: u32 = 0x0400_0000;
     /// In the Recycle Bin: its path is its file there, its `origin` the folder it was deleted from (see recycle.rs).
     pub const RECYCLED: u32 = 0x0800_0000;
     /// Compressed with a method Glint can't read.
@@ -242,23 +244,37 @@ pub struct InArchive {
     pub read_ms: f64,
 }
 
-/// An archive file (on disk or in another archive) Enter opens like a folder: a zip, a 7z...
+/// An archive file (on disk or in another archive) Enter opens like a folder: a zip, a 7z... One on a phone opens as
+/// any other file there, since it would be read back and forth.
 #[must_use]
 pub fn is_archive_file(e: &FileEntry) -> bool {
-    !e.dir && is_browsed_ext(e.ext())
+    !e.dir && !is_on_device(e) && is_browsed_ext(e.ext())
 }
 
 /// A file that's an archive by another name (a .docx, a .jar...): Enter opens it in its app, "Open as archive"
 /// looks inside.
 #[must_use]
 pub fn is_browsable(e: &FileEntry) -> bool {
-    !e.dir && is_on_request_ext(e.ext())
+    !e.dir && !is_on_device(e) && is_on_request_ext(e.ext())
 }
 
 /// Something inside an archive: read-only, and extracted to be opened or copied.
 #[must_use]
 pub fn is_archived(e: &FileEntry) -> bool {
     e.attrs & attr::IN_ARCHIVE != 0
+}
+
+/// On a phone, a camera or a player: copied from there to be opened, and changed there only through Windows' shell.
+#[must_use]
+pub fn is_on_device(e: &FileEntry) -> bool {
+    e.attrs & attr::ON_DEVICE != 0
+}
+
+/// No file on a disk, for Windows' file calls and for other apps: in an archive or on a phone. A copy has to be made
+/// first.
+#[must_use]
+pub fn is_off_disk(e: &FileEntry) -> bool {
+    is_archived(e) || is_on_device(e)
 }
 
 /// Listed from the index, in a folder Windows keeps closed to this account: read-only, and it can't be opened.

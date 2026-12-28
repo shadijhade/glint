@@ -217,6 +217,64 @@ fn a_servers_shares_are_offered_only_what_can_be_done_with_them() {
     assert_eq!(offered(&server, &["properties"]), [false]);
 }
 
+/// Windows' shell alone reaches what is on a phone: it copies, renames and deletes there, and no tool finds it by its path.
+#[test]
+fn on_a_phone_files_and_folders_are_handled_and_no_tool_is_offered() {
+    let storage = r"shell:Devices\Pixel 8\Storage";
+    let mut photo = file(storage, "a.jpg", 10, 0);
+    photo.attrs |= attr::ON_DEVICE;
+    let on_phone = Inputs {
+        path: Location::parse(storage),
+        other_pane: Some(Location::from_path(HERE)),
+        files_on_clipboard: true,
+        selected: vec![photo.path.clone()],
+        chosen_entries: vec![photo.clone()],
+        ..with_selected(&["a.jpg"])
+    };
+    let commands = actions_with(&on_phone, &["Red".to_owned()]);
+    let offered = |id: &str| find(&commands, id).is_some();
+    let handled = [
+        "new-folder",
+        "copy-other",
+        "move-other",
+        "copy-path",
+        "add-to-basket",
+        "properties",
+        "explorer",
+    ];
+    for id in handled {
+        assert!(offered(id), "{id}");
+    }
+    let tools = [
+        "new-file",
+        "batch-rename",
+        "paste-queued",
+        "paste-as-link",
+        "sizes",
+        "disk-usage",
+        "time-machine",
+        "terminal",
+        "timeline",
+        "export-marks",
+        "cleanup",
+        "compress",
+        "label-0",
+        "edit-tags",
+        "put-in-new-folder",
+        "check-sums",
+        "xray",
+    ];
+    for id in tools {
+        assert!(!offered(id), "{id}");
+    }
+    // The phone's list of its storages is its own.
+    let phone = Inputs {
+        path: Location::parse(r"shell:Devices\Pixel 8"),
+        ..with_selected(&[])
+    };
+    assert!(find(&actions(&phone), "new-folder").is_none());
+}
+
 #[test]
 fn what_was_copied_goes_into_each_of_several_folders() {
     let offered = |inputs: &Inputs| find(&actions(inputs), "paste-into-each").map(menu_event);

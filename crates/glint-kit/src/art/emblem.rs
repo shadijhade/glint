@@ -52,6 +52,11 @@ pub enum Emblem {
         /// Nearly full (`>= 90%`): the status LED turns warning red.
         nearly_full: bool,
     },
+    /// A phone, a camera or a player: a slim slab with a dark screen and a lit home bar.
+    Phone {
+        /// Nearly full (`>= 90%`): the home bar turns warning red.
+        nearly_full: bool,
+    },
     /// A network drive or share: twin-rack server blades with link LEDs.
     Network,
     /// An optical disc drive: a spun disc with a machined hub and specular glint arc.
@@ -99,6 +104,7 @@ impl Emblem {
                 }
             }
             DriveKind::Removable => Self::Removable { nearly_full },
+            DriveKind::Device => Self::Phone { nearly_full },
             DriveKind::Network => Self::Network,
             DriveKind::Cdrom => Self::Disc,
             DriveKind::Wsl => Self::Wsl,
@@ -122,7 +128,8 @@ impl Emblem {
             Self::Music => "place-music",
             Self::Videos => "place-videos",
             Self::Drive { .. } => "place-drive",
-            Self::Removable { .. } => "place-usb",
+            // A theme has one for all that is plugged in.
+            Self::Removable { .. } | Self::Phone { .. } => "place-usb",
             Self::Network => "place-network",
             Self::Disc => "place-disc",
             Self::Wsl => "place-linux",
@@ -151,6 +158,7 @@ impl Emblem {
             Self::Videos => IconName::Film,
             Self::Drive { .. } => IconName::HardDrive,
             Self::Removable { .. } => IconName::Usb,
+            Self::Phone { .. } => IconName::Smartphone,
             Self::Network => IconName::Server,
             Self::Disc => IconName::Disc,
             Self::Wsl => IconName::SquareTerminal,
@@ -318,6 +326,7 @@ pub(super) fn svg(px: u16, emblem: Emblem, accent: Hsla, dark: bool, active: boo
             nearly_full,
         } => drive(&p, letter, system, nearly_full, active),
         Emblem::Removable { nearly_full } => removable(&p, nearly_full, active),
+        Emblem::Phone { nearly_full } => phone(&p, nearly_full, active),
         Emblem::Network => network(&p, dark),
         Emblem::Disc => disc(&p, accent, dark),
         Emblem::Wsl => wsl(&p),
@@ -546,14 +555,33 @@ fn drive(p: &Palette, letter: Option<char>, system: bool, nearly_full: bool, act
     )
 }
 
-fn removable(p: &Palette, nearly_full: bool, active: bool) -> String {
-    let led = if nearly_full {
+/// The color of the status LED of what is plugged in.
+fn led(p: &Palette, nearly_full: bool, active: bool) -> &str {
+    if nearly_full {
         &p.alert
     } else if active {
         &p.jewel
     } else {
         &p.idle_led
-    };
+    }
+}
+
+fn phone(p: &Palette, nearly_full: bool, active: bool) -> String {
+    format!(
+        "<rect x=\"6\" y=\"2.4\" width=\"12\" height=\"19.2\" rx=\"3\" fill=\"url(#b)\"/>\
+         <path d=\"M6 5.8h12v10.4H6Z\" fill=\"{back}\"/>\
+         <path d=\"M6.6 16.2h10.8\" stroke=\"{rim}\" stroke-opacity=\".7\" stroke-width=\"1.1\"/>\
+         <rect x=\"6\" y=\"2.4\" width=\"12\" height=\"19.2\" rx=\"3\" stroke=\"{rim}\" stroke-width=\"1.25\"/>\
+         <path d=\"M11 4.4h2\" stroke=\"{detail}\" stroke-width=\"1.1\" stroke-linecap=\"round\"/>\
+         <rect x=\"9.4\" y=\"18\" width=\"5.2\" height=\"1.7\" rx=\".85\" fill=\"{led}\"/>",
+        back = p.back,
+        rim = p.rim,
+        detail = p.detail,
+        led = led(p, nearly_full, active),
+    )
+}
+
+fn removable(p: &Palette, nearly_full: bool, active: bool) -> String {
     format!(
         "<rect x=\"7.5\" y=\"2.6\" width=\"9\" height=\"5.6\" rx=\"1.2\" fill=\"{back}\" stroke=\"{rim}\" stroke-width=\"1.2\"/>\
          <rect x=\"9.6\" y=\"4.4\" width=\"1.4\" height=\"1.8\" rx=\".3\" fill=\"{detail}\"/>\
@@ -564,6 +592,7 @@ fn removable(p: &Palette, nearly_full: bool, active: bool) -> String {
         back = p.back,
         rim = p.rim,
         detail = p.detail,
+        led = led(p, nearly_full, active),
     )
 }
 

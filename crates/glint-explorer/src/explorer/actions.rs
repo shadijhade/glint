@@ -132,8 +132,8 @@ impl Explorer {
     }
 
     /// "Rename items in this folder…": the batch rename opens with every row of the folder shown
-    /// ([`ExplorerEvent::BatchRename`]). Archives, closed folders, the Recycle Bin and a server's list of shares say they
-    /// can't be changed.
+    /// ([`ExplorerEvent::BatchRename`]). Archives, closed folders, the Recycle Bin, a server's list of shares and phones
+    /// say they can't be changed so.
     pub fn batch_rename_folder(&mut self, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         if self.archive_of(Some(id)).is_some() {
@@ -148,7 +148,9 @@ impl Explorer {
             Self::recycled_notice(cx);
             return;
         }
-        if Self::shared_notice(self.tab(id).and_then(Tab::server), cx) {
+        let tab = self.tab(id);
+        let folder = tab.map(|tab| tab.location.to_path_buf());
+        if Self::kept_notice(tab.and_then(Tab::keeper), cx) || Self::device_notice(folder.as_slice(), cx) {
             return;
         }
         // The batch rename takes its paths as text.

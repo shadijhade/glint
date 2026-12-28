@@ -15,6 +15,7 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{actions, i18n, notices, t};
 use glint_model::format::plural;
+use glint_model::paths::Keeper;
 use glint_model::store::ViewMode;
 use glint_model::style::BarPart;
 use gpui_kit::{Stateful, anchored, deferred};
@@ -135,6 +136,9 @@ impl CommandBar {
                 .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::NewFolder), window, cx)))
                 .into_any_element(),
             );
+        }
+        // A phone takes an empty folder, and no file that an app makes.
+        if f.can_make() && !f.on_device() {
             new.push(
                 self.anchored(
                     "new",
@@ -162,8 +166,8 @@ impl CommandBar {
         let f = &self.facts;
         let labels = self.has_words(fold, Fold::Words);
         let mut tools = Vec::new();
-        // In an archive, a folder Windows keeps closed, or a server's list of shares, where the tools would be (they're
-        // for folders on disk you may read): why the rest is greyed out.
+        // In an archive, a folder Windows keeps closed, or a server's or a phone's list of folders, where the tools would be
+        // (they're for folders on disk you may read): why the rest is greyed out.
         if f.access.read_only {
             tools.push(self.read_only_note(labels, t, cx).into_any_element());
             if let Some(archive) = f.whole_archive.clone() {
@@ -266,7 +270,7 @@ impl CommandBar {
                 t,
                 "copy",
                 IconName::Copy,
-                if f.access.read_only && !f.access.closed && f.server.is_none() {
+                if f.access.read_only && !f.access.closed && f.keeper().is_none() {
                     keyed("Copy ({0}): extracted, to paste anywhere", &[&actions::Copy])
                 } else {
                     keyed("Copy ({0})", &[&actions::Copy])
@@ -554,7 +558,7 @@ impl CommandBar {
         Some(fade("copied-in", 0, div().flex_none().child(button)))
     }
 
-    /// "Read-only archive", "No access" or "Shared by nas": why the rest is greyed out.
+    /// "Read-only archive", "No access", "Shared by nas" or "Storages of Pixel 8": why the rest is greyed out.
     fn read_only_note(&self, labels: bool, t: &Tokens, _cx: &mut Context<Self>) -> impl IntoElement {
         let warning = (t.warning, t.warning.opacity(0.1));
         let (icon_name, words, tip, (ink, fill)) = if self.facts.access.closed {
@@ -566,11 +570,14 @@ impl CommandBar {
                 ),
                 warning,
             )
-        } else if let Some(server) = &self.facts.server {
+        } else if let Some(keeper) = self.facts.keeper() {
             (
-                IconName::Server,
-                t!("Shared by {server}", server = server),
-                notices::on_server_only(server),
+                match keeper {
+                    Keeper::Server(_) => IconName::Server,
+                    Keeper::Device(_) => IconName::Smartphone,
+                },
+                notices::list_of(keeper),
+                notices::kept_by(keeper),
                 // That a server looks after its own shares is no warning.
                 (t.muted_foreground, t.muted),
             )

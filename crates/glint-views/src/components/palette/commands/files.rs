@@ -39,7 +39,7 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     let entries = inputs.chosen_entries.as_slice();
     let all = paths_of(entries);
     let shared: Arc<[String]> = all.as_slice().into();
-    let on_disk_only = !inputs.listing.in_archive && !place.closed_items && !place.bin;
+    let on_disk_only = inputs.is_on_disk() && !place.closed_items && !place.bin;
     let mut out: Vec<Command> = Vec::new();
     let mut add = |condition: bool, command: Command| {
         if condition {
@@ -80,8 +80,8 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
             ),
         );
     }
-    // Where New folder is offered too.
-    let movable = place.writable() && !inputs.listing.finding && !place.shut();
+    // Where New folder is offered too, but for a phone, where a folder isn't moved in one go.
+    let movable = place.writable() && !inputs.path.is_on_device() && !inputs.listing.finding && !place.shut();
     add(
         movable && inputs.selection.chosen,
         Command::action(
@@ -130,7 +130,7 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
 /// the menus' own events, which the workspace hands to `marking`.
 pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
     use IconName as I;
-    if !inputs.selection.chosen || inputs.listing.in_archive || place.bin || place.shares.chosen {
+    if !inputs.selection.chosen || !inputs.is_on_disk() || place.bin || place.shares.chosen {
         return Vec::new();
     }
     // These commands' events carry paths as text.
@@ -213,7 +213,7 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
 /// one else the one the tab shows.
 pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
-    let on_disk = !inputs.listing.in_archive && !place.bin && !place.closed_items;
+    let on_disk = inputs.is_on_disk() && !place.bin && !place.closed_items;
     // Marks are read by the path as text, so a file whose path isn't Unicode isn't offered.
     let source = match inputs.chosen_entries.as_slice() {
         [only] if on_disk && !only.dir && !is_archived(only) && is_marks_file(&only.name) => {
@@ -229,7 +229,7 @@ pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     );
     import.detail = Some(t!("From XYplorer's tag.dat or a Glint marks file"));
     let mut out = vec![import];
-    if place.writable() && !place.bin && !inputs.listing.finding {
+    if place.writable() && !place.bin && !inputs.listing.finding && !inputs.path.is_on_device() {
         // Marks are kept by the path as text.
         let folder = match inputs.chosen_entries.as_slice() {
             [only] if only.dir && !is_archived(only) => into_text(only.path.clone()),
@@ -291,7 +291,9 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let folder = &inputs.path;
     let mut out: Vec<Command> = Vec::new();
-    if place.writable() && !place.shut() {
+    // They are given the folder's path, which leads nowhere on a phone.
+    let is_reached = place.writable() && !place.shut() && !inputs.path.is_on_device();
+    if is_reached {
         out.push(Command::new(
             "terminal",
             t!("Open in Terminal"),
@@ -300,7 +302,7 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
             Run::Terminal(folder.clone()),
         ));
     }
-    if place.writable() && !place.shut() {
+    if is_reached {
         for opener in &inputs.openers {
             out.push(Command::new(
                 format!("open-in-{}", opener.id),
@@ -325,7 +327,7 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
             },
         ));
     }
-    // File Explorer lists a server's shares too.
+    // File Explorer lists a server's shares and a phone's storages too.
     if place.writable() || place.shares.listed {
         out.push(Command::new(
             "explorer",
@@ -346,7 +348,8 @@ pub(super) fn custom_commands(inputs: &Inputs, place: &Place) -> Vec<Command> {
     }
     let chosen = inputs.chosen_entries.as_slice();
     let on_chosen = (!chosen.is_empty() && chosen.iter().all(on_disk)).then(|| custom::menu_of(chosen));
-    let on_folder = (place.writable() && !place.shut()).then_some(Menu::Folder);
+    let is_reached = place.writable() && !place.shut() && !inputs.path.is_on_device();
+    let on_folder = is_reached.then_some(Menu::Folder);
     // Made for the first command that runs on them: a hundred thousand files can be selected.
     let items = LazyCell::new(|| custom::items(chosen));
     let folder = LazyCell::new(|| custom::folder(inputs.path.to_path_buf()));
@@ -420,8 +423,8 @@ pub(super) fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> 
     use IconName as I;
     // The dialogs are handed the folder as text.
     let folder = inputs.path.text().into_owned();
-    let on_disk_only = !inputs.listing.in_archive;
-    let here = place.writable() && !place.shut();
+    let on_disk_only = inputs.is_on_disk();
+    let here = place.writable() && !place.shut() && on_disk_only;
     let mut out: Vec<Command> = Vec::new();
     let mut add = |condition: bool, command: Command| {
         if condition {

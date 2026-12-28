@@ -1,8 +1,10 @@
 //! The file clipboard shared with Explorer: copy, cut and paste, with a wait while another app holds it.
 
 use super::{Error, Window, imp, on_main, pasted};
-use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
+use crate::{device, fsx};
+use glint_model::paths::{into_text, is_device_path};
+use glint_win::clipboard::has_items;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -104,7 +106,7 @@ pub fn clipboard_paths() -> Result<Vec<String>, Error> {
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
             // As text: they are only compared with the paths of Glint's own extracted copies (`archive::sweep`).
-            read => return Ok(read?.into_iter().map(glint_model::paths::into_text).collect()),
+            read => return Ok(read?.into_iter().map(into_text).collect()),
         }
     }
 }
@@ -139,7 +141,16 @@ pub async fn clipboard_set_picture(path: PathBuf) -> Result<(), Error> {
 ///
 /// When the clipboard stays busy or can't be read.
 pub async fn clipboard_get_files(window: Window) -> Result<Option<ClipboardFiles>, Error> {
-    on_main_clipboard(&window, imp::clipboard_files).await
+    let files = on_main_clipboard(&window, imp::clipboard_files).await?;
+    // What is on a phone isn't among the files of the clipboard, but among the items of Windows' shell.
+    if files.is_some() || !has_items() {
+        return Ok(files);
+    }
+    patiently(
+        || async { spawn_blocking(imp::clipboard_files_on_devices).await? },
+        off_the_ui_thread,
+    )
+    .await
 }
 
 /// What can be pasted as a file when the clipboard holds no files.
@@ -184,6 +195,10 @@ pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Opti
             },
             Clip::Text(text) => pasted::file_of(text, stamp),
         };
+        if is_device_path(&folder) {
+            let made = device::create_numbered(folder.as_ref(), name.as_ref(), fsx::NewItem::File, bytes)?;
+            return Ok(Some(into_text(made)));
+        }
         let path = fsx::create_numbered(&folder, &name, fsx::NewItem::File)?;
         if let Err(e) = std::fs::write(&path, &bytes) {
             fsx::tidy(std::fs::remove_file(&path));

@@ -105,7 +105,7 @@ impl Explorer {
     /// isn't, or can be another by now, and the windows are drawn again if it is.
     #[must_use]
     pub fn icon_of(&self, folder: &FileEntry, cx: &App) -> Option<Rc<FolderIcon>> {
-        const ELSEWHERE: u32 = attr::LINK | attr::IN_ARCHIVE | attr::CLOSED | attr::ONLINE_ONLY;
+        const ELSEWHERE: u32 = attr::LINK | attr::IN_ARCHIVE | attr::ON_DEVICE | attr::CLOSED | attr::ONLINE_ONLY;
         // Windows shows the icons of these only, so nothing is read for the others.
         let can_have_one = folder.dir && folder.attrs & (attr::READONLY | attr::SYSTEM) != 0;
         if !can_have_one || folder.attrs & ELSEWHERE != 0 {
@@ -119,7 +119,7 @@ impl Explorer {
     pub fn icon_at(&self, place: &Location, cx: &App) -> Option<Rc<FolderIcon>> {
         match place {
             Location::Disk(path) => self.icon(path, Reach::Near, 0, cx),
-            Location::Archive { .. } | Location::Place(_) => None,
+            Location::Archive { .. } | Location::Device(_) | Location::Place(_) => None,
         }
     }
 

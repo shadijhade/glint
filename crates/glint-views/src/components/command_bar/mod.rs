@@ -37,7 +37,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
 use crate::theme::glass::{OnPane as _, Pane};
 use crate::theme::{self, Region, Tokens};
-use crate::{aware, i18n, state, t};
+use crate::{aware, i18n, notices, state, t};
 use glint_model::aware::Clip;
 use glint_model::format::now_ms;
 use glint_model::grid::TileSize;
@@ -399,7 +399,7 @@ impl CommandBar {
             f.access.closed,
             f.access.bin,
             f.whole_archive.is_some(),
-            &f.server,
+            f.keeper().map(notices::list_of),
             self.sizing,
             i18n::language(),
             saturating_u32(f32::from(window.rem_size()) * 10.),
@@ -493,7 +493,7 @@ impl CommandBar {
     /// A terminal window in the folder shown ("Open in Terminal"), telling the person if it can't.
     fn open_terminal(&self, folder: Location, window: &mut Window, cx: &mut Context<Self>) {
         let opening = (self.sources.terminal)(folder);
-        crate::notices::report(t!("Couldn't open a terminal"), opening, window, cx);
+        notices::report(t!("Couldn't open a terminal"), opening, window, cx);
     }
 
     /// Shows `nodes` over the button `by`, taking the keyboard.

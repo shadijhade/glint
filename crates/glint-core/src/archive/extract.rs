@@ -397,7 +397,7 @@ pub(crate) fn write_entry(
 /// # Errors
 ///
 /// When Windows doesn't let the file's attributes be read or changed.
-pub(super) fn make_read_only(copy: &Path) -> io::Result<()> {
+pub(crate) fn make_read_only(copy: &Path) -> io::Result<()> {
     let mut permissions = fs::metadata(copy)?.permissions();
     permissions.set_readonly(true);
     fs::set_permissions(copy, permissions)

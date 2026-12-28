@@ -14,8 +14,8 @@ use crate::explorer::{CompressFormat, Explorer};
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::kit::spoken;
-use crate::{actions, notices, t, theme};
-use glint_model::entries::FileEntry;
+use crate::{actions, t, theme};
+use glint_model::entries::{FileEntry, is_on_device};
 use glint_model::format::{format_count, format_date, format_size, plural, plural_sentence};
 use glint_model::paths::into_text;
 use std::path::PathBuf;
@@ -285,7 +285,10 @@ impl PreviewPane {
     /// say why.
     fn buttons(&self, many: &Many, cx: &Context<Self>) -> impl IntoElement + use<> {
         let why_not = if many.writable {
-            many.server.as_deref().map(notices::on_server_only)
+            many.why_kept.clone()
+        } else if many.deck.first().is_some_and(is_on_device) {
+            // For translators: the device is a phone, a camera or a player that is plugged in.
+            Some(t!("Not for items on the device"))
         } else {
             Some(t!("Not for items in an archive, the Recycle Bin or a closed folder"))
         };

@@ -153,6 +153,9 @@ fn path_views(explorer: &Explorer, location: &Location, is_archive: impl Fn(&Loc
                 place_name(&crumb.name)
             } else if let Some(drive) = drive {
                 explorer::drive_name(drive)
+            } else if crumb.location.is_on_device() {
+                // It was unplugged.
+                crumb.name
             } else {
                 // A root that is no drive is shown by its path.
                 crumb.location.text().into_owned()
@@ -756,11 +759,12 @@ impl AddressBar {
     }
 }
 
-/// The folder on disk a crumb is, when it takes files dropped on it and can be dragged out: not an archive, This PC,
-/// the Recycle Bin, Recent or the Gallery.
+/// The folder on disk or on a phone that a crumb is, when it takes files dropped on it and can be dragged out: not an
+/// archive, the phone itself, This PC, the Recycle Bin, Recent or the Gallery.
 fn crumb_folder(crumb: &CrumbView) -> Option<&Path> {
     match &crumb.location {
         Location::Disk(folder) if !crumb.archive => Some(folder),
+        Location::Device(folder) if crumb.location.keeper().is_none() => Some(folder),
         _ => None,
     }
 }

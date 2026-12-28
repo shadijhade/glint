@@ -25,7 +25,7 @@ pub use sources::{PlayerSources, player_sources};
 use super::Place;
 use super::picture::retire;
 use super::room::Room;
-use super::states::Waiting;
+use super::states::{Waiting, copied_first};
 use super::trouble::Trouble;
 use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
 use crate::keep::Keep;
@@ -33,7 +33,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, t};
 use engine::{across, next_speed};
 use glint_core::archive::PasswordsInUse;
-use glint_model::entries::{FileEntry, is_archived};
+use glint_model::entries::{FileEntry, is_archived, is_off_disk};
 use glint_model::errors::WithSources;
 use glint_model::paths::into_text;
 use glint_win::media::engine::{EngineError, MediaError};
@@ -228,14 +228,13 @@ pub struct PlayerView {
 }
 
 impl PlayerView {
-    /// The player for `entry`, a video or a recording (`kind`). A file in an archive is copied out first; the
+    /// The player for `entry`, a video or a recording (`kind`). A file in an archive or on a phone is copied out first; the
     /// engine opens at once, off the UI thread, and the file's own work (the cover, the waveform, the transcript)
     /// starts beside it.
     pub fn new(entry: FileEntry, kind: Kind, window: &mut Window, cx: &mut Context<Self>) -> Self {
         bind_keys(cx);
         let sources = player_sources(cx);
-        let extracting = is_archived(&entry).then(|| t!("Extracting from the archive…"));
-        let waiting_card = cx.new(|cx| Waiting::new(&entry, extracting, cx));
+        let waiting_card = cx.new(|cx| Waiting::new(&entry, copied_first(&entry), cx));
         let subscriptions = Vec::new();
         let mut view = PlayerView {
             kind,
@@ -374,10 +373,10 @@ impl PlayerView {
         }
     }
 
-    /// Opens the file to be played, which for one in an archive is a copy made first.
+    /// Opens the file to be played, which for one in an archive or on a phone is a copy made first.
     fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.tasks.clear();
-        if !is_archived(&self.entry) {
+        if !is_off_disk(&self.entry) {
             self.open(self.entry.path.clone(), window, cx);
             return;
         }

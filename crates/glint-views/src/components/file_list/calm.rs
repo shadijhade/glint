@@ -7,7 +7,7 @@ use crate::explorer::{Choosing, Explorer, Selection, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::t;
 use crate::theme::{self, Tokens};
-use glint_model::paths::is_shadow_path;
+use glint_model::paths::{Keeper, is_shadow_path};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -96,6 +96,8 @@ pub(crate) enum Bare {
     Archive,
     /// One that takes no files: in an archive, of a previous version, or a server's list of shares.
     ReadOnly,
+    /// A phone that lists no storage: it is locked, or shares its files with no PC yet.
+    Device,
     /// Any other folder.
     Plain,
 }
@@ -103,6 +105,9 @@ pub(crate) enum Bare {
 impl Bare {
     /// What the folder that `tab` shows is.
     pub(crate) fn of(tab: &Tab) -> Self {
+        if matches!(tab.keeper(), Some(Keeper::Device(_))) {
+            return Self::Device;
+        }
         match tab.archive() {
             Some(archive) if archive.path.same(&tab.location) => Self::Archive,
             None if tab.shows_a_folder() && !is_shadow_path(&tab.location.text()) => Self::Plain,
@@ -112,23 +117,33 @@ impl Bare {
 
     /// The message, in the view's own `centered` frame.
     pub(crate) fn message(self, centered: Stateful<Div>, t: &Tokens, cx: &App) -> AnyElement {
-        let words = if self == Self::Archive {
-            t!("This archive is empty")
-        } else {
-            t!("This folder is empty")
+        let words = match self {
+            Self::Archive => t!("This archive is empty"),
+            Self::Device => t!("Nothing to show yet"),
+            Self::ReadOnly | Self::Plain => t!("This folder is empty"),
         };
-        let invites = (self == Self::Plain).then(|| {
-            div()
-                .text_size(theme::size::XS)
-                .child(keyed("Drop files here, or paste them with {0}.", &[&actions::Paste]))
-        });
-        let picture = crate::art::folder(px(72.), theme::folder_tone(cx), None, cx);
+        let advice = match self {
+            Self::Archive | Self::ReadOnly => None,
+            // For translators: “File transfer” is a choice that Android offers for the USB connection, and “Allow” is the
+            // button of an iPhone that asks whether the PC may see its photos.
+            Self::Device => Some(t!(
+                "If this is a phone, unlock it and choose “File transfer” or “Allow” on it. What is on it then shows here by itself."
+            )),
+            Self::Plain => Some(keyed("Drop files here, or paste them with {0}.", &[&actions::Paste])),
+        };
+        let advice = advice.map(|advice| div().text_size(theme::size::XS).max_w(rems(28.)).child(advice));
+        let picture = if self == Self::Device {
+            faded(t, IconName::Smartphone).into_any_element()
+        } else {
+            let folder = crate::art::folder(px(72.), theme::folder_tone(cx), None, cx);
+            div().opacity(0.9).child(folder).into_any_element()
+        };
         centered
             .role(Role::Status)
             .aria_label(words.clone())
-            .child(div().opacity(0.9).child(picture))
+            .child(picture)
             .child(title(t, words))
-            .children(invites)
+            .children(advice)
             .test_support()
             .into_any_element()
     }

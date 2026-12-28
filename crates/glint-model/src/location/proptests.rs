@@ -38,6 +38,8 @@ const PIECES: &[&str] = &[
     "shell:RecycleBinFolder",
     "SHELL:RECENT",
     "shell:Gallery",
+    r"shell:Devices\Pixel 8\",
+    "SHELL:devices/",
     ".zip",
     ".7z",
     ".tar.gz",
@@ -84,6 +86,13 @@ const HAND_PICKED: &[&str] = &[
     "shell:",
     r"shell:Recent\",
     "shell:RecycleBin",
+    "shell:Devices",
+    r"shell:Devices\",
+    r"shell:Devices\\DCIM",
+    r"shell:Devices\Pixel 8",
+    r"shell:Devices\Pixel 8\",
+    "SHELL:devices/Pixel 8/DCIM",
+    r"shell:Devices\Pixel 8\Internal shared storage\photos.zip\2024",
     "C:",
     r"C:\",
     "C:/",
@@ -238,7 +247,7 @@ fn keeps_its_units(path: &OsStr) -> Result<(), TestCaseError> {
     let location = Location::from_path(path);
     let shown = path.to_string_lossy();
     match &location {
-        Location::Disk(disk) => prop_assert_eq!(disk.as_os_str(), path),
+        Location::Disk(kept) | Location::Device(kept) => prop_assert_eq!(kept.as_os_str(), path),
         Location::Archive { file, inside } => {
             let units: Vec<u16> = path.encode_wide().collect();
             let file: Vec<u16> = file.as_os_str().encode_wide().collect();
@@ -299,6 +308,7 @@ fn agrees(path: &OsStr, other: &OsStr, name: &OsStr) -> Result<(), TestCaseError
     prop_assert_eq!(location.is_gallery(), paths::is_gallery(&text));
     prop_assert_eq!(location.is_folder_path(), paths::is_folder_path(&text));
     prop_assert_eq!(location.in_archive_path(), paths::in_archive_path(&text));
+    prop_assert_eq!(location.is_on_device(), paths::is_device_path(&text));
     prop_assert_eq!(location.is_root(), paths::is_root(&text));
     prop_assert_eq!(location.parent(), read(&paths::parent_path(&text)));
     prop_assert_eq!(location.join(name), read(&paths::join_path(&text, &as_text(name))));

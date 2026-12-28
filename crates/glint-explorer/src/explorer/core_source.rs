@@ -157,7 +157,7 @@ impl Source for CoreSource {
     fn drives(&self) -> Fut<Result<DriveList, JoinError>> {
         let (sender, late) = async_channel::unbounded();
         // Nobody listens any more once there is a newer list.
-        let answered = move |drive| unheard(sender.try_send(drive), Unheard::Left);
+        let answered = move |late| unheard(sender.try_send(late), Unheard::Left);
         let running = async_runtime::spawn(glint_core::fsx::list_drives(answered));
         Box::pin(async move {
             let drives = running.await??;

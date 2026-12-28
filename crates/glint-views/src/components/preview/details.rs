@@ -10,7 +10,7 @@ use super::sources::Media;
 use crate::{i18n, t};
 use glint_core::media::medium_of;
 use glint_model::english;
-use glint_model::entries::{FileEntry, is_archived, is_recycled};
+use glint_model::entries::{FileEntry, is_off_disk, is_recycled};
 use glint_model::file_types::type_label;
 use glint_model::format::{format_date, format_day_shared, format_full_date, format_size, now_ms, plural};
 use glint_model::num::usize_from_u64;
@@ -21,7 +21,7 @@ use gpui_kit::SharedString;
 /// online-only one would download it.
 #[must_use]
 pub fn has_details(entry: &FileEntry) -> bool {
-    readable(entry) && !is_archived(entry) && medium_of(entry.ext()).is_some()
+    readable(entry) && !is_off_disk(entry) && medium_of(entry.ext()).is_some()
 }
 
 /// Where a row's value leads.

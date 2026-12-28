@@ -27,7 +27,7 @@ use super::Place;
 use super::on_page::Selection;
 use super::room::Room;
 use super::sources::{Sources, sources};
-use super::states::Waiting;
+use super::states::{Waiting, copied_first};
 use super::trouble::Trouble;
 use crate::components::file_grid::thumbnail::Lru;
 #[cfg(test)]
@@ -42,7 +42,7 @@ pub(crate) use decode::{
     MAX_BYTES, NoPicture, Permits, Whole, drawing, is_for_codecs, open, sniff, svg_text, while_waited_for,
 };
 use glint_core::postscript;
-use glint_model::entries::{FileEntry, is_archived};
+use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::num::saturating_u64;
 use glint_model::page_text::PageText;
@@ -479,8 +479,7 @@ pub struct PictureView {
 impl PictureView {
     /// The picture of `entry`, which starts being read at once, off the UI thread.
     pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let extracting = is_archived(&entry).then(|| t!("Extracting from the archive…"));
-        let waiting = cx.new(|cx| Waiting::new(&entry, extracting, cx));
+        let waiting = cx.new(|cx| Waiting::new(&entry, copied_first(&entry), cx));
         let mut view = PictureView {
             entry,
             place: Place::Pane,

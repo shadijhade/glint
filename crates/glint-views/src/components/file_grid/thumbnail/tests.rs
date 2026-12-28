@@ -717,6 +717,45 @@ fn a_file_without_a_thumbnail_keeps_its_icon_and_is_only_asked_again_when_it_com
     assert_eq!(fake.asked.borrow()[2].path, "C:\\x\\a.txt");
 }
 
+/// While something is copied from a phone, it gives no thumbnails. Those in sight are asked for again once that is over.
+#[gpui_kit::test]
+fn a_phone_is_asked_again_for_what_it_had_none_of_once_an_operation_is_over(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    let (mut cx, service) = service(cx, &fake);
+    let on_phone = [
+        r"shell:Devices\Phone\Storage\a.jpg",
+        r"shell:Devices\Phone\Storage\b.jpg",
+    ];
+    let on_disk = r"C:\x\c.jpg";
+    let picture = || answer(8, 4, [1, 2, 3, 255], true, Origin::Made);
+    fake.answers.borrow_mut().extend([
+        (on_phone[0].to_owned(), none(false)),
+        (on_phone[1].to_owned(), picture()),
+        (on_disk.to_owned(), none(false)),
+    ]);
+    let wants = [on_phone[0], on_phone[1], on_disk].map(want).to_vec();
+    service.update(&mut cx, |thumbs, cx| thumbs.show(EntityId::from(3u64), "1", wants, cx));
+    let settled = |cx: &mut VisualTestContext| {
+        settle(cx, |cx| service.read_with(cx, |thumbs, _| thumbs.pending_count() == 0));
+        std::mem::take(&mut *fake.asked.borrow_mut())
+            .into_iter()
+            .map(|ask| ask.path)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(settled(&mut cx).len(), 3);
+
+    fake.answers.borrow_mut().insert(on_phone[0].to_owned(), picture());
+    let ends = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| explorer::explorer(cx).update(cx, |_, cx| cx.emit(ExplorerEvent::ListAgain)));
+        cx.run_until_parked();
+    };
+    ends(&mut cx);
+    assert_eq!(settled(&mut cx), [on_phone[0]]);
+    ends(&mut cx);
+    assert_eq!(settled(&mut cx), [""; 0], "it has them all");
+}
+
 /// Without stet such a file has no picture for good, and is not asked about again and again. Once stet is installed it
 /// is, and at once where it shows.
 #[gpui_kit::test]

@@ -115,8 +115,8 @@ impl StatusBar {
         } else {
             div().truncate().child(text.clone()).into_any_element()
         };
-        // An archive's items, a remote's, a closed folder's and the Recycle Bin's aren't files to look into or
-        // rename here.
+        // An archive's items, a remote's, a phone's, a closed folder's and the Recycle Bin's aren't files to look into
+        // or rename here.
         let writable = s.rights.writable && !s.this_pc;
         let xray = (writable && s.selected == 1 && s.selected_files == 1 && wide.reaches(Room::Medium)).then(|| {
             Self::tinted(

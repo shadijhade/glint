@@ -21,9 +21,9 @@ use super::ops_types::{ArchiveJob, DropAction};
 use super::source::{CompressRequest, Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
-use glint_model::entries::{FileEntry, is_archived, is_closed};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_on_device};
 use glint_model::location::Location;
-use glint_model::paths::{base_name, into_text, parent_path, same_path, server_alone};
+use glint_model::paths::{Keeper, base_name, into_text, is_device_path, parent_path, same_path};
 use glint_win::security::secret::Secret;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
@@ -261,7 +261,7 @@ fn skipped_notice(skipped: &[Skipped], verb: SkippedVerb) -> ArchiveNotice {
 }
 
 /// Extracts `paths` (in an archive) for Windows' file engine to copy or a program to open, with progress once it takes a
-/// moment and a Stop button. What can't be had is told.
+/// moment and a Stop button. Those on a phone are copied, which Windows shows and stops. What can't be had is told.
 ///
 /// # Errors
 ///
@@ -273,20 +273,27 @@ pub(super) async fn extracting(
     purpose: StagePurpose,
 ) -> Result<Staged, ArchiveError> {
     let subject = Subject::of(&paths);
-    let (doing, verb, failure) = (
-        Doing::ExtractingFromArchive(subject.clone()),
-        SkippedVerb::Extracted,
-        ArchiveFailure::Extract(subject),
-    );
+    let (doing, failure) = if paths.iter().any(|path| is_device_path(path)) {
+        (Doing::CopyingOut(subject.clone()), ArchiveFailure::CopyOut(subject))
+    } else {
+        let doing = Doing::ExtractingFromArchive(subject.clone());
+        (doing, ArchiveFailure::Extract(subject))
+    };
     // What goes out of an archive shares the tab's lane, where a newer one takes over; a copy into the other pane
     // is a job of its own, so its Stop ends only it.
     let lane = match purpose {
         StagePurpose::Out | StagePurpose::Program => Lane::Tab,
         StagePurpose::Copy => Lane::Own,
     };
-    staging(this, cx, doing, lane, verb, failure, move |source, lane, sink| {
-        source.stage(paths, purpose, lane, sink)
-    })
+    staging(
+        this,
+        cx,
+        doing,
+        lane,
+        SkippedVerb::Extracted,
+        failure,
+        move |source, lane, sink| source.stage(paths, purpose, lane, sink),
+    )
     .await
 }
 
@@ -379,7 +386,7 @@ impl Explorer {
             return Task::ready(());
         }
         let folder = parent_path(&first_path);
-        if Self::shared_notice(server_alone(&folder), cx) {
+        if Self::kept_notice(Keeper::of_list(&folder), cx) || Self::device_notice(&[&folder], cx) {
             return Task::ready(());
         }
         let (first_name, first_dir) = match entries.first().and_then(Option::as_ref) {
@@ -452,7 +459,7 @@ impl Explorer {
     /// There is no undo step, since the archive is rewritten in place.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn add_to_archive(&mut self, paths: Vec<PathBuf>, archive: PathBuf, cx: &mut Context<Self>) -> Task<()> {
-        if paths.is_empty() {
+        if paths.is_empty() || Self::device_notice(&paths, cx) {
             return Task::ready(());
         }
         let (tab, began) = (self.active_tab_id(), Instant::now());
@@ -691,26 +698,28 @@ impl Explorer {
 }
 
 impl Explorer {
-    /// Opens a file in an archive with its app: a read-only temporary copy of it, so changes can't be lost silently.
-    /// Failing says `Notice::CouldNotOpenFile`.
+    /// Opens a file in an archive or on a phone with its app: a read-only temporary copy of it, so changes can't be lost
+    /// silently. Failing says `Notice::CouldNotOpenFile`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_archived(entry: &FileEntry, cx: &mut Context<Self>) -> Task<()> {
         Self::open_archived_with(entry, OpenHow::Default, cx)
     }
 
-    /// "Open with" an app of your choice (or the editor in Settings) for a file in an archive: the temporary copy is
-    /// opened the way `how` says.
+    /// "Open with" an app of your choice (or the editor in Settings) for a file in an archive or on a phone: the temporary
+    /// copy is opened the way `how` says.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_archived_with(entry: &FileEntry, how: OpenHow, cx: &mut Context<Self>) -> Task<()> {
-        // A path inside an archive is text.
+        // Both kinds of path are text.
         let path = into_text(entry.path.clone());
         let name = entry.name.clone();
+        let doing = if is_on_device(entry) {
+            Doing::CopyingOut(Subject::One(name))
+        } else {
+            Doing::ExtractingFile(name)
+        };
         cx.spawn(async move |this, cx| {
             let from = path.clone();
-            let copy = busy_work(&this, cx, Doing::ExtractingFile(name), move |source| {
-                source.extract_file(&from)
-            })
-            .await;
+            let copy = busy_work(&this, cx, doing, move |source| source.extract_file(&from)).await;
             match copy {
                 Some(Ok(copy)) => {
                     if let Err(error) = open_with(&this, cx, &copy, &how).await {
@@ -732,10 +741,8 @@ impl Explorer {
         let name = into_text(path.file_name().unwrap_or_default());
         cx.spawn(async move |this, cx| {
             let from = path.clone();
-            let copy = busy_work(&this, cx, Doing::CopyingOut(name), move |source| {
-                source.version_copy(&from)
-            })
-            .await;
+            let doing = Doing::CopyingOut(Subject::One(name));
+            let copy = busy_work(&this, cx, doing, move |source| source.version_copy(&from)).await;
             match copy {
                 Some(Ok(copy)) => {
                     if let Err(error) = open_with(&this, cx, &copy, &OpenHow::Default).await {

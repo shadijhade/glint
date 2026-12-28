@@ -174,7 +174,7 @@ pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
     let other = explorer.pane_tab(if pane == one { two } else { one });
     // The other pane has opened a folder and isn't showing a search.
     let other_ready = other.filter(|o| o.ready && o.location.is_folder_path() && o.find.is_none());
-    let other_writable = other_ready.is_some_and(|o| o.archive().is_none() && !o.is_closed());
+    let other_writable = other_ready.is_some_and(|o| o.archive().is_none() && !o.is_closed() && o.keeper().is_none());
     let same_folder = other_ready.is_some_and(|o| tab.location.same(&o.location));
     let comparison = explorer.comparison_of(tab.id);
     let pending = comparison.is_none()

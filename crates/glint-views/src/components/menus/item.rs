@@ -17,7 +17,7 @@ use submenus::{marks_menu, recycled_menu, swatches};
 use super::data::MenuData;
 
 use super::event::MenuEvent;
-use super::kinds::{can_backdrop, can_rotate, on_a_drive, on_disk, shared_by};
+use super::kinds::{can_backdrop, can_rotate, in_shell, kept_by, on_a_drive, on_disk};
 use super::quick;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items};
 use crate::explorer::is_disk_image;
@@ -26,10 +26,10 @@ use crate::kit::prelude::*;
 use crate::{notices, t};
 use glint_model::entries::{
     CloudState, FileEntry, InArchive, attr, cloud_state, is_archive_file, is_archived, is_browsable, is_closed,
-    is_cloud_file, is_recycled, older_first,
+    is_cloud_file, is_on_device, is_recycled, older_first,
 };
 use glint_model::location::Location;
-use glint_model::paths::{into_text, same_path};
+use glint_model::paths::{Keeper, device_name, into_text, same_path};
 use std::cell::OnceCell;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -91,8 +91,10 @@ struct Facts<'a> {
     closed: bool,
     fixed: bool,
     why_fixed: Option<SharedString>,
-    /// The server that shares one of the items.
-    server: Option<&'a str>,
+    /// The phone, the camera or the player that the items are on: only Windows' shell reaches them there.
+    device: Option<&'a str>,
+    /// Who alone changes one of the items: the server that shares it, or the phone whose storage it is.
+    keeper: Option<Keeper<'a>>,
     kept: bool,
     why_kept: Option<SharedString>,
     why_no_other: Option<SharedString>,
@@ -143,9 +145,12 @@ impl<'a> Facts<'a> {
         } else {
             None
         };
-        let server = targets.iter().find_map(shared_by);
-        let kept = fixed || server.is_some();
-        let why_kept = why_fixed.clone().or_else(|| server.map(notices::on_server_only));
+        let on_device = targets.iter().find(|e| is_on_device(e));
+        let device = on_device.and_then(|e| e.path.to_str()).and_then(device_name);
+        let in_reach = !fixed && device.is_none();
+        let keeper = targets.iter().find_map(kept_by);
+        let kept = fixed || keeper.is_some();
+        let why_kept = why_fixed.clone().or_else(|| keeper.map(notices::kept_by));
         let why_no_other = Some(t!("The other pane shows nothing that can take items"));
         let rotatable: Vec<&FileEntry> = if fixed {
             Vec::new()
@@ -171,14 +176,14 @@ impl<'a> Facts<'a> {
         // Two files side by side: the two chosen in this pane, the one chosen here against the one chosen in the
         // other pane, or its namesake in the other pane.
         let pair = match targets {
-            [a, b] if !fixed && !a.dir && !b.dir => Some(older_first(a, b)),
+            [a, b] if in_reach && !a.dir && !b.dir => Some(older_first(a, b)),
             _ => None,
         };
         let other_chosen = match (one, c.other_selected.as_slice()) {
-            (Some(e), [chosen]) if c.split && !e.dir && !fixed && !same_item(&e.path, &chosen.path) => Some(chosen),
+            (Some(e), [chosen]) if c.split && !e.dir && in_reach && !same_item(&e.path, &chosen.path) => Some(chosen),
             _ => None,
         };
-        let namesake_entry = one.filter(|e| !e.dir && !fixed && c.split).and_then(|e| {
+        let namesake_entry = one.filter(|e| !e.dir && in_reach && c.split).and_then(|e| {
             let (other_path, entries) = c.other_listing.as_ref()?;
             if same_path(&c.folder, other_path) {
                 return None;
@@ -201,7 +206,8 @@ impl<'a> Facts<'a> {
             closed,
             fixed,
             why_fixed,
-            server,
+            device,
+            keeper,
             kept,
             why_kept,
             why_no_other,
@@ -216,6 +222,16 @@ impl<'a> Facts<'a> {
             folder_one,
             in_shell_menu: OnceCell::new(),
         }
+    }
+
+    /// Whether a tool can work on the items where they are: they are in no archive, no closed folder and on no phone.
+    fn in_reach(&self) -> bool {
+        !self.fixed && self.device.is_none()
+    }
+
+    /// Whether another app opens a copy of the item, as it can't reach the item itself.
+    fn opens_a_copy(&self) -> bool {
+        self.archived.is_some() || self.device.is_some()
     }
 
     /// The other pane shows a folder that can take items.
@@ -278,7 +294,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     let mut m: Vec<Option<Node>> = Vec::new();
     m.push(Some(Node::Strip(strip)));
     // The labels' dots, right under the strip; an item that can't be marked has none, nor has a PC with no labels.
-    if !f.kept && !c.data.labels.is_empty() {
+    if !f.kept && f.in_reach() && !c.data.labels.is_empty() {
         m.push(Some(swatches(&f.paths, &c.data)));
     }
 
@@ -297,7 +313,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     let mut more: Vec<Option<Node>> = Vec::new();
     f.more_file_rows(&mut more);
     f.more_tool_rows(&mut more);
-    m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
+    m.push(Node::more(more));
     m.push(Some(separator()));
 
     f.end_rows(&mut m);
@@ -329,17 +345,22 @@ pub(super) fn closed_note() -> Node {
     Entry::note(t!("Read-only: Windows keeps this folder closed"), IconName::FolderLock).node()
 }
 
-/// The note that ends the menu of a server's shares, and of the list of them: why what changes them is greyed out.
-pub(super) fn shared_note(server: &str) -> Node {
-    Entry::note(t!("Shared by {server}", server = server), IconName::Server).node()
+/// The note that ends the menu of a server's shares and of a phone's storages, and of the list of them: why what changes
+/// them is greyed out.
+pub(super) fn keeper_note(keeper: Keeper<'_>) -> Node {
+    let icon = match keeper {
+        Keeper::Server(_) => IconName::Server,
+        Keeper::Device(_) => IconName::Smartphone,
+    };
+    Entry::note(notices::list_of(keeper), icon).node()
 }
 
-/// Whether Windows' own menu has these: on disk (not in an archive or the Recycle Bin), and all
+/// Whether Windows' own menu has these: on disk or on a phone (not in an archive or the Recycle Bin), and all
 /// in one folder.
 pub fn shell_menu_fits(targets: &[FileEntry]) -> bool {
     let Some(first) = targets.first() else { return false };
     let folder = first.path.parent();
-    targets.iter().all(on_disk)
+    targets.iter().all(in_shell)
         && targets.iter().all(|t| match (t.path.parent(), folder) {
             (Some(a), Some(b)) => same_item(a, b),
             (a, b) => a == b,

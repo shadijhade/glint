@@ -10,7 +10,7 @@ use crate::marks::carry::{Uncarried, carry, given, taken};
 use crate::queue::rename_into;
 use crate::recycle::{Recycled, by_rename};
 use crate::{archive, fsx};
-use glint_model::paths::into_text;
+use glint_model::paths::{into_text, is_device_path};
 use glint_win::security::inheritance::FolderRights;
 use glint_win::text::{exact_path, is_misread};
 use std::collections::HashSet;
@@ -266,6 +266,9 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
         }
         let _freed = crate::host::previews::release(&leaving);
         let _unwatched = crate::watch::let_go_below(&leaving);
+        if touched.iter().any(|path| is_device_path(path)) {
+            return crate::device::file_op(owner, op);
+        }
         match op {
             FileOp::Delete {
                 paths,

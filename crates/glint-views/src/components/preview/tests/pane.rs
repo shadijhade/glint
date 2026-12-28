@@ -820,7 +820,7 @@ fn several_items_join_their_count_and_size_as_the_language_does() {
         deck: Vec::new(),
         paths: Vec::new(),
         writable: true,
-        server: None,
+        why_kept: None,
         takes_marks: true,
     };
     let (english, span) = speaking(Language::En, || many_totals(&many));
@@ -847,7 +847,7 @@ fn several_items_span_their_dates_as_the_language_words_it() {
         deck: Vec::new(),
         paths: Vec::new(),
         writable: true,
-        server: None,
+        why_kept: None,
         takes_marks: true,
     };
     let dates = |language| {

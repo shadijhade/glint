@@ -1,11 +1,13 @@
 //! What the preview pane shows, worked out from the active tab: what is selected, and what the folder comes to.
 
-use crate::components::menus::kinds::{shared_by, takes_marks};
+use crate::components::menus::kinds::{kept_by, takes_marks};
 use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
 use crate::explorer::{self, Rows, Selection, Tab};
+use crate::notices;
 use glint_model::entries::{FileEntry, is_archived, is_recycled, older_first};
 use glint_model::paths::into_text;
+use gpui_kit::SharedString;
 
 /// The deck shows this many items.
 const DECK: usize = 3;
@@ -86,11 +88,11 @@ pub struct Many {
     pub deck: Vec<FileEntry>,
     /// The items' paths as text, which the Marks block and the compare dialog take.
     pub paths: Vec<String>,
-    /// None is in an archive, the Recycle Bin or closed: they can be renamed and zipped, unless [`Many::server`] keeps
-    /// them.
+    /// None is in an archive, on a phone, in the Recycle Bin or closed: they can be renamed and zipped, unless somebody
+    /// else keeps them ([`Many::why_kept`]).
     pub writable: bool,
-    /// The server that shares one of them, which alone renames it or puts something beside it.
-    pub server: Option<String>,
+    /// Why one of them is only changed by the server that shares it.
+    pub why_kept: Option<SharedString>,
     /// Each one's marks can be read where it is: they are shown.
     pub takes_marks: bool,
 }
@@ -147,7 +149,7 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
                 deck: Vec::new(),
                 paths: Vec::new(),
                 writable: true,
-                server: None,
+                why_kept: None,
                 takes_marks: true,
             };
             // Rows::chosen: asked on every selection change, and it stops at the last selected row.
@@ -172,8 +174,8 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
                 }
                 many.writable &= on_disk(entry);
                 many.takes_marks &= takes_marks(entry);
-                if many.server.is_none() {
-                    many.server = shared_by(entry).map(str::to_owned);
+                if many.why_kept.is_none() {
+                    many.why_kept = kept_by(entry).map(notices::kept_by);
                 }
                 // Paths are only kept for the Marks block (capped at MARKS_FOR) and two-file compare;
                 // large selections (e.g. Ctrl+A on 100k files) read paths from Explorer on click instead.

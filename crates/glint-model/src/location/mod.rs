@@ -1,4 +1,4 @@
-//! Where a tab is: a folder on a disk, a folder in an archive, or a place Glint lists itself.
+//! Where a tab is: a folder on a disk or on a phone, a folder in an archive, or a place Glint lists itself.
 //!
 //! [`Location::parse`] reads the text Glint keeps for a place by the rules of [`crate::paths`], and each method gives
 //! what the matching `paths` function gives for that text. A path that isn't valid Unicode keeps every unit, because
@@ -14,6 +14,7 @@ mod tests;
 pub use moves::Moves;
 pub(crate) use stand_in::StandIns;
 
+use crate::paths::Keeper;
 use crate::plugins::OfPlugin;
 use crate::{archives, path_json, paths};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -23,7 +24,7 @@ use std::hash::{Hash, Hasher};
 use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
 use std::path::{Path, PathBuf};
 
-/// A folder on a disk, a folder in an archive, or a place Glint lists itself.
+/// A folder on a disk or on a phone, a folder in an archive, or a place Glint lists itself.
 ///
 /// [`Location::text`] gives back the text [`Location::parse`] read, except that a place comes back spelled as Glint
 /// writes it (`shell:Recent` for `SHELL:RECENT`) and an archive's top comes back without the separators that closed
@@ -43,6 +44,8 @@ pub enum Location {
         /// The text after the archive's name, starting with a separator, or empty for the archive's top.
         inside: String,
     },
+    /// A phone, a camera or a player, or a folder on one, by the path that only Glint reads ([`paths::DEVICES`]).
+    Device(PathBuf),
     /// A place Glint lists itself.
     Place(Place),
 }
@@ -102,7 +105,8 @@ impl Place {
 
 impl Location {
     /// The location `text` names, by these rules in this order. The empty text is This PC. The Recycle Bin, Recent and
-    /// the Gallery are named in any ASCII case, and a plugin's page as [`paths::plugin_place`] tells. A path with a name
+    /// the Gallery are named in any ASCII case, and a plugin's page as [`paths::plugin_place`] tells. What is on a phone is
+    /// told by [`paths::is_device_path`]. A path with a name
     /// that has an archive's extension is in the archive that the first such name ends ([`archives::archive_in_path`]),
     /// and is the archive's top when only separators follow that name. Any other text is a disk path, taken as it is
     /// written.
@@ -116,7 +120,7 @@ impl Location {
     #[must_use]
     pub fn from_path(path: impl Into<PathBuf>) -> Location {
         let path = path.into();
-        match place_or_archive(&path) {
+        match off_the_disk(&path) {
             Some(location) => location,
             None => Location::Disk(path),
         }
@@ -130,7 +134,7 @@ impl Location {
     )]
     pub fn text(&self) -> Cow<'_, str> {
         match self {
-            Location::Disk(path) => path.to_string_lossy(),
+            Location::Disk(path) | Location::Device(path) => path.to_string_lossy(),
             Location::Archive { file, inside } => Cow::Owned(format!("{}{inside}", file.to_string_lossy())),
             Location::Place(place) => Cow::Borrowed(place.text()),
         }
@@ -140,7 +144,7 @@ impl Location {
     #[must_use]
     pub fn os_text(&self) -> Cow<'_, OsStr> {
         match self {
-            Location::Disk(path) => Cow::Borrowed(path.as_os_str()),
+            Location::Disk(path) | Location::Device(path) => Cow::Borrowed(path.as_os_str()),
             Location::Archive { file, inside } => {
                 let mut path = file.as_os_str().to_owned();
                 path.push(inside);
@@ -195,7 +199,8 @@ impl Location {
         matches!(self, Location::Place(Place::ThisPc | Place::Plugin(_)))
     }
 
-    /// Whether this is a folder, on a disk or in an archive, rather than a place, as [`paths::is_folder_path`] tells.
+    /// Whether this is a folder, on a disk, on a phone or in an archive, rather than a place, as
+    /// [`paths::is_folder_path`] tells.
     #[must_use]
     pub fn is_folder_path(&self) -> bool {
         !matches!(self, Location::Place(_))
@@ -207,6 +212,12 @@ impl Location {
         matches!(self, Location::Archive { .. })
     }
 
+    /// Whether this is a phone, a camera or a player, or a folder on one, as [`paths::is_device_path`] tells.
+    #[must_use]
+    pub fn is_on_device(&self) -> bool {
+        matches!(self, Location::Device(_))
+    }
+
     /// Whether this is a root, as [`paths::is_root`] tells.
     #[must_use]
     pub fn is_root(&self) -> bool {
@@ -214,12 +225,12 @@ impl Location {
         paths::is_root(&self.text())
     }
 
-    /// The server this names alone (`\\nas`), as [`paths::server_alone`] tells: a list of the folders that server shares,
-    /// which is no folder on a disk.
+    /// The server (`\\nas`) or the device (`shell:Devices\Pixel 8`) that this is, as [`Keeper::of_list`] tells: a list of
+    /// the folders that server shares, or of the device's storages, which is no folder on a disk.
     #[must_use]
-    pub fn server(&self) -> Option<&str> {
+    pub fn keeper(&self) -> Option<Keeper<'_>> {
         match self {
-            Location::Disk(path) => path.to_str().and_then(paths::server_alone),
+            Location::Disk(path) | Location::Device(path) => path.to_str().and_then(Keeper::of_list),
             Location::Archive { .. } | Location::Place(_) => None,
         }
     }
@@ -346,15 +357,18 @@ impl Location {
     }
 }
 
-/// The place or the archive location that `path` names, or `None` for a disk path.
-fn place_or_archive(path: &Path) -> Option<Location> {
+/// The place, the phone's folder or the archive's that `path` names, or `None` for a path on a disk.
+fn off_the_disk(path: &Path) -> Option<Location> {
     #[expect(
         clippy::disallowed_methods,
-        reason = "places and archives are found by their names' text, and the archive's units come from the path"
+        reason = "places, phones and archives are found by their names' text, and the units come from the path"
     )]
     let shown = path.to_string_lossy();
     if let Some(place) = Place::named(&shown) {
         return Some(Location::Place(place));
+    }
+    if paths::is_device_path(&shown) {
+        return Some(Location::Device(path.to_owned()));
     }
     let (file, inside) = split_archive(&shown)?;
     let file = if let Cow::Borrowed(_) = shown {
@@ -396,7 +410,9 @@ fn split_archive(text: &str) -> Option<(&str, &str)> {
 impl PartialEq for Location {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Location::Disk(a), Location::Disk(b)) => a.as_os_str() == b.as_os_str(),
+            (Location::Disk(a), Location::Disk(b)) | (Location::Device(a), Location::Device(b)) => {
+                a.as_os_str() == b.as_os_str()
+            }
             (
                 Location::Archive { file, inside },
                 Location::Archive {
@@ -416,7 +432,7 @@ impl Hash for Location {
     fn hash<H: Hasher>(&self, state: &mut H) {
         std::mem::discriminant(self).hash(state);
         match self {
-            Location::Disk(path) => path.as_os_str().hash(state),
+            Location::Disk(path) | Location::Device(path) => path.as_os_str().hash(state),
             Location::Archive { file, inside } => {
                 file.as_os_str().hash(state);
                 inside.hash(state);

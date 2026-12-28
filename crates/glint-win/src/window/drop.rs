@@ -12,6 +12,7 @@ use super::{Hwnd, Point};
 use crate::clipboard::{Format, Promised, copy_of, dropped, global_copy};
 use crate::com::OnThread;
 use crate::error::{CallError, Named};
+use crate::shell::device;
 use crate::shell::drag::DropEffect;
 use std::cell::{Cell, RefCell};
 use std::mem::{ManuallyDrop, size_of};
@@ -37,7 +38,7 @@ const MK_CONTROL: u32 = 0x08;
 const MK_ALT: u32 = 0x20;
 
 /// The shell's name of the format in which a source asks for an effect (`CFSTR_PREFERREDDROPEFFECT`).
-const PREFERRED_DROP_EFFECT: &str = "Preferred DropEffect";
+pub(crate) const PREFERRED_DROP_EFFECT: &str = "Preferred DropEffect";
 
 /// The shell's names of the formats put on what is dragged (`CFSTR_DROPDESCRIPTION`, `CFSTR_PERFORMEDDROPEFFECT` and
 /// `CFSTR_LOGICALPERFORMEDDROPEFFECT`).
@@ -124,7 +125,8 @@ pub struct Reply {
 /// a time.
 pub trait DropHandler {
     /// Something came over the window, carrying `files` (empty when it carries none). Files that the program has yet to
-    /// make, as a picture in a web page, have no path: they are given by their names alone.
+    /// make, as a picture in a web page, have no path: they are given by their names alone. What is on a phone has a path
+    /// of [`device`]'s.
     fn enter(&self, files: Vec<PathBuf>, drag: Drag) -> Reply;
 
     /// The pointer moved over the window, or the keys changed.
@@ -360,9 +362,13 @@ fn keys_of(state: MODIFIERKEYS_FLAGS) -> Keys {
     }
 }
 
-/// The files that `data` carries: by their paths, or by their names and with what makes them when they have none yet.
+/// The files that `data` carries: by their paths, those on a phone among them ([`device`]), or by their names and with
+/// what makes them when they have none yet.
 fn carried(data: &IDataObject) -> (Vec<PathBuf>, Option<Promised>) {
-    let paths = files(data);
+    let mut paths = files(data);
+    if paths.is_empty() {
+        paths = device::paths_in(data);
+    }
     if !paths.is_empty() {
         return (paths, None);
     }
@@ -391,7 +397,7 @@ fn files(data: &IDataObject) -> Vec<PathBuf> {
 }
 
 /// What the source of `data` asks a drop to do. [`DropEffect::NONE`] when it doesn't say.
-fn preferred(data: &IDataObject) -> DropEffect {
+pub(crate) fn preferred(data: &IDataObject) -> DropEffect {
     number(data, PREFERRED_DROP_EFFECT).map_or(DropEffect::NONE, |bits| DropEffect::from_ole(DROPEFFECT(bits)))
 }
 
@@ -464,7 +470,7 @@ fn put(data: &IDataObject, name: &str, bytes: &[u8]) {
 }
 
 /// Hands `data` one number in the format registered as `name`.
-fn put_number(data: &IDataObject, name: &str, value: u32) {
+pub(crate) fn put_number(data: &IDataObject, name: &str, value: u32) {
     put(data, name, &value.to_ne_bytes());
 }
 

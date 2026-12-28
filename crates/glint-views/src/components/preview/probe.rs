@@ -21,7 +21,7 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_core::fsx::TextPreview as TextRead;
-use glint_model::entries::{FileEntry, is_archived};
+use glint_model::entries::{FileEntry, is_archived, is_off_disk};
 use gpui_kit::Task;
 
 /// What the file is read to be shown as.
@@ -237,8 +237,9 @@ impl TextProbe {
             Err(error) => Probed::Failed(Trouble::from(&error)),
             Ok(Found::Binary) => {
                 let bytes = cx.new(|cx| HexPreview::new(entry, window, cx)).into();
-                // Windows' previewers read the file from the disk themselves, and one in an archive isn't there.
-                Probed::Binary(match self.place.filter(|_| !is_archived(entry)) {
+                // Windows' previewers read the file from the disk themselves, and one in an archive or on a phone isn't
+                // there.
+                Probed::Binary(match self.place.filter(|_| !is_off_disk(entry)) {
                     Some(place) => cx.new(|cx| ShellHost::new(entry, place, Some(bytes), cx)).into(),
                     None => bytes,
                 })

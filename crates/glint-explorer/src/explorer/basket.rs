@@ -8,7 +8,7 @@
 
 use super::model::Explorer;
 use super::nav::same_item;
-use super::ops::{CopyInto, any_in_place, copy_into, notify_failed};
+use super::ops::{CopyInto, copy_into, notify_failed, queues};
 use super::ops_types::{Failing, JobKind, OpNotice};
 use super::queue::queue_take;
 use super::types::ExplorerEvent;
@@ -56,7 +56,7 @@ impl Explorer {
         }
     }
 
-    /// Takes out of the basket the items a queued move took where it went: `moved` are where they were. What the basket held
+    /// Takes out of the basket the items a move of it took where it went: `moved` are where the basket has them. What it held
     /// of a folder in it went along with that one.
     pub(super) fn basket_moved<'a>(&mut self, moved: impl IntoIterator<Item = &'a str>, cx: &mut Context<Self>) {
         let moved: HashSet<String> = moved.into_iter().map(path_key).collect();
@@ -112,10 +112,10 @@ impl Explorer {
         })
     }
 
-    /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue, but for a copy
-    /// beside its original (`any_in_place`). A move takes each item out of the basket once the queue says it arrived
-    /// (`basket_moved`), so what fails or is cancelled stays. A copy keeps them for the next folder, and so does a move
-    /// the queue won't take, which is said.
+    /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue, but for what
+    /// that doesn't do (`queues`): a copy beside its original, and what comes from a phone or goes to one. A move takes each
+    /// item out of the basket once it arrived (`basket_moved`), so what fails or is cancelled stays. A copy keeps them for
+    /// the next folder, and so does a move the queue won't take, which is said.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
         let dest = self.current_dest();
@@ -138,14 +138,23 @@ impl Explorer {
             }
             // The basket holds its items as text.
             let sources: Vec<PathBuf> = items.into_iter().map(PathBuf::from).collect();
-            if kind == JobKind::Copy && any_in_place(&sources, &dest) {
+            if !queues(&sources, &dest) {
                 let job = CopyInto {
                     kind,
                     sources,
                     target_tab,
                     target: dest,
                 };
-                return copy_into(&this, cx, job).await;
+                let done = copy_into(&this, cx, job).await;
+                if let (JobKind::Move, Some(done)) = (kind, done) {
+                    // The basket has gone along with them.
+                    this.update(cx, |this, cx| {
+                        let there = done.went().into_iter().filter_map(|(_, to)| to.to_str());
+                        this.basket_moved(there, cx);
+                    })
+                    .ok();
+                }
+                return;
             }
             if let Err(error) = queue_take(&this, cx, kind, sources, dest).await {
                 notify_failed(&this, cx, Failing::Queue(kind), error);

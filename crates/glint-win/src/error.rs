@@ -20,6 +20,11 @@ impl CallError {
         }
     }
 
+    /// The failure of `call` with `source`, for what fails without Windows having been asked.
+    pub(crate) fn of(call: &'static str, source: windows::core::Error) -> Self {
+        Self { call, source }
+    }
+
     /// The function or method that failed, such as `CreateWindowExW` or `IFileDialog::Show`.
     #[must_use]
     pub fn call(&self) -> &'static str {

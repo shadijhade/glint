@@ -160,8 +160,8 @@ impl Sized {
 pub struct Rights {
     /// Windows keeps the folder closed and nothing could be listed: the bar says "No access".
     pub no_access: bool,
-    /// The items can be looked into, renamed and zipped from the bar: not an archive's, a remote's, a closed folder's,
-    /// the Recycle Bin's, Recent's or the Gallery's.
+    /// The items can be looked into, renamed and zipped from the bar: not an archive's, a remote's, a phone's, a closed
+    /// folder's, the Recycle Bin's, Recent's or the Gallery's.
     pub writable: bool,
 }
 
@@ -270,6 +270,7 @@ impl Summary {
                     && !tab.is_closed()
                     && !tab.is_recycle_bin()
                     && tab.location.plugin_place().is_none()
+                    && !tab.location.is_on_device()
                     && !tab.location.is_recent()
                     && !tab.location.is_gallery(),
             },

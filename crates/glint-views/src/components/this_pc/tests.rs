@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::drops::dispatch;
-use crate::explorer::fake::{FakeDisk, file, path_with_unit};
+use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Explorer, FileOp, KnownFolder, KnownId};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::state;
@@ -190,6 +190,25 @@ fn folders_and_drives_are_named_buttons_and_the_totals_add_up(cx: &mut TestAppCo
     );
     assert_eq!(role_of(&mut visual, &line), Some(Role::Group));
     assert_eq!(role_of(&mut visual, "Devices and drives"), Some(Role::Group));
+}
+
+#[gpui_kit::test]
+fn a_phone_is_a_tile_that_opens_and_says_what_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let phone = r"shell:Devices\Pixel 8";
+    let drives = vec![
+        drive("C:\\", "", DriveKind::Fixed, "NTFS", 500, 200),
+        drive(phone, "Pixel 8", DriveKind::Device, "", 0, 0),
+    ];
+    let (mut visual, view, explorer, disk) = setup(cx, drives, false);
+    disk.folder(phone, vec![folder(phone, "Storage")]);
+    assert_eq!(role_of(&mut visual, "Pixel 8"), Some(Role::Button));
+    view.read_with(&visual, |view, _| {
+        let tile = view.drives.last().expect("the phone is the last one");
+        assert_eq!(tile.subtitle, "Portable device");
+    });
+    click(&mut visual, ("this-pc-drive", 3usize));
+    assert_eq!(path(&mut visual, &explorer), phone);
 }
 
 #[gpui_kit::test]

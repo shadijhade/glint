@@ -7,11 +7,11 @@
 
 use super::actions_types::Request;
 use super::archive::{busy_work, extracting};
-use super::archive_types::{Doing, StagePurpose};
+use super::archive_types::{Doing, StagePurpose, Subject};
 use super::model::Explorer;
 use super::open::could_not_open;
 use super::types::{ExplorerEvent, NavOptions};
-use glint_model::entries::{FileEntry, is_archived};
+use glint_model::entries::{FileEntry, is_off_disk};
 use glint_model::file_dialog::FileKind;
 use glint_model::location::Location;
 use glint_model::paths::{into_text, is_shadow_path};
@@ -86,18 +86,18 @@ impl Explorer {
         true
     }
 
-    /// Hands `files` to the dialog, all of them or none. No program can read a file where it is in an archive or a
-    /// previous version, so a copy of such a one is handed over, which is still there once this window has closed.
+    /// Hands `files` to the dialog, all of them or none. No program can read a file where it is in an archive, on a phone or
+    /// in a previous version, so a copy of such a one is handed over, which is still there once this window has closed.
     pub(super) fn choose(files: Vec<FileEntry>, cx: &mut Context<Self>) -> Task<bool> {
         cx.spawn(async move |this, cx| {
-            // Both of those kinds of path are text.
+            // All of those kinds of path are text.
             let text = |file: &FileEntry| into_text(file.path.as_path());
             // All that are in archives at once, as an archive may have to be read from its start.
-            let archived: Vec<String> = files.iter().filter(|file| is_archived(file)).map(text).collect();
-            let asked = archived.len();
+            let off_disk: Vec<String> = files.iter().filter(|file| is_off_disk(file)).map(text).collect();
+            let asked = off_disk.len();
             let mut extracted = Vec::new();
             if asked > 0 {
-                match extracting(&this, cx, archived, StagePurpose::Program).await {
+                match extracting(&this, cx, off_disk, StagePurpose::Program).await {
                     Ok(staged) if staged.paths.len() == asked && staged.skipped.is_empty() => extracted = staged.paths,
                     _ => return false,
                 }
@@ -105,11 +105,11 @@ impl Explorer {
             let mut extracted = extracted.into_iter();
             let mut paths = Vec::with_capacity(files.len());
             for file in files {
-                if is_archived(&file) {
+                if is_off_disk(&file) {
                     // In the order they were asked for.
                     paths.extend(extracted.next().map(PathBuf::from));
                 } else if is_shadow_path(&text(&file)) {
-                    let doing = Doing::CopyingOut(file.name.clone());
+                    let doing = Doing::CopyingOut(Subject::One(file.name.clone()));
                     match busy_work(&this, cx, doing, |source| source.version_copy(&file.path)).await {
                         Some(Ok(copy)) => paths.push(copy),
                         Some(Err(error)) => {

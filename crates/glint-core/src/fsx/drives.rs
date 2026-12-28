@@ -1,8 +1,11 @@
-//! The drives of this PC and its WSL distributions, with their names, file systems and sizes.
+//! The drives of this PC, the phones that are plugged in and its WSL distributions, with their names, file systems and
+//! sizes.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use glint_model::paths::into_text;
+use glint_model::paths::{base_name, into_text};
+use glint_win::com::Sta;
 use glint_win::network::mapped_share;
+use glint_win::shell::device;
 use glint_win::volumes::{self, DriveLetters, DriveType, NoDiskDialogs};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -22,18 +25,20 @@ pub enum DriveKind {
     Cdrom,
     /// A RAM disk.
     Ram,
+    /// A phone, a camera or a player.
+    Device,
     /// A WSL distribution.
     Wsl,
     /// Anything else, or a drive Windows didn't answer for.
     Unknown,
 }
 
-/// A drive, or a WSL distribution.
+/// A drive, a phone or a WSL distribution.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Drive {
-    /// Root path, e.g. "C:\" or "\\wsl.localhost\Ubuntu".
+    /// Root path, e.g. "C:\", "shell:Devices\Pixel 8" or "\\wsl.localhost\Ubuntu".
     pub path: String,
-    /// The volume label. For a mapped drive without one, its share. Empty when unknown.
+    /// The volume label, or a phone's name. For a mapped drive without one, its share. Empty when unknown.
     pub label: String,
     /// What kind of volume it is.
     pub kind: DriveKind,
@@ -57,25 +62,100 @@ impl Drive {
             free: 0,
         }
     }
+
+    /// The phone, camera or player at `path` when only its name is known.
+    fn device(path: &str) -> Drive {
+        Drive {
+            path: path.to_owned(),
+            label: base_name(path).to_owned(),
+            kind: DriveKind::Device,
+            fs: String::new(),
+            total: 0,
+            free: 0,
+        }
+    }
+}
+
+/// What wasn't quick enough for the list of the drives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Late {
+    /// A drive or a phone that is in the list, with what it says of itself.
+    Drive(Drive),
+    /// All the phones that are plugged in. The list has those that were found before.
+    Devices(Vec<Drive>),
 }
 
 /// The drives of this PC, on a thread of the engine's. A drive that is slow to answer is in the list as it was known
-/// before, or without its name and size, and `late` is given what it says once it has answered.
+/// before, or without its name and size, and `late` is given what it says once it has answered. So it is given the phones
+/// when Windows is slow to find them.
 ///
 /// # Errors
 ///
 /// When the task that lists the drives fails.
-pub async fn list_drives(late: impl Fn(Drive) + Clone + Send + 'static) -> Result<Vec<Drive>, JoinError> {
+pub async fn list_drives(late: impl Fn(Late) + Clone + Send + 'static) -> Result<Vec<Drive>, JoinError> {
     // Static because a drive's thread can outlive the call that started it.
-    static ASKED: Asked = Asked::new();
+    static ASKED: Asked<char, Drive> = Asked::new();
 
     spawn_blocking(move || {
         let letters: Vec<char> = DriveLetters::now().iter().collect();
-        let mut list = ask_each(&letters, &ASKED, drive_info, &late);
-        list.extend(wsl_distros());
-        list
+        // The two are looked for at the same time, as either can take as long as a list waits.
+        let (mut list, found) = std::thread::scope(|scope| {
+            let late_too = late.clone();
+            let found = scope.spawn(move || devices(&late_too));
+            let answered = move |drive| late(Late::Drive(drive));
+            let info = |&letter: &char, so_far: &dyn Fn(&Drive)| drive_info(letter, so_far);
+            let drives = ask_each(&letters, &ASKED, info, &answered, WAITS);
+            (drives, found.join().unwrap_or_default())
+        });
+        for (drive, &letter) in list.iter_mut().zip(&letters) {
+            drive.get_or_insert_with(|| Drive::unknown(letter));
+        }
+        list.into_iter().flatten().chain(found).chain(wsl_distros()).collect()
     })
     .await
+}
+
+/// The phones, cameras and players that are plugged in, which have no letter. How much there is on one is known a little
+/// later, as it has to be asked, and `late` is given it then.
+pub(super) fn devices(late: &(impl Fn(Late) + Clone + Send + 'static)) -> Vec<Drive> {
+    // What is plugged in while Windows looks for them may be missed, and the list that is wanted then is for that one.
+    static FOUND: Asked<(), Vec<String>> = Asked::again_for_each();
+    static ASKED: Asked<String, Drive> = Asked::new();
+
+    /// Each of `found` with the space it had when it was asked last, while it is asked again.
+    fn shown(found: &[String], late: &(impl Fn(Late) + Clone + Send + 'static)) -> Vec<Drive> {
+        let late = late.clone();
+        let answered = move |drive| late(Late::Drive(drive));
+        let known = ask_each(found, &ASKED, |path, _| device_info(path), &answered, Duration::ZERO);
+        let drives = known.into_iter().zip(found);
+        drives
+            .map(|(drive, path)| drive.unwrap_or_else(|| Drive::device(path)))
+            .collect()
+    }
+    /// The paths of those that Windows finds.
+    fn find() -> Vec<String> {
+        let found = Sta::enter()
+            .and_then(|_apartment| device::devices())
+            .unwrap_or_default();
+        found.into_iter().map(into_text).collect()
+    }
+    let come = {
+        let late = late.clone();
+        move |found: Vec<String>| late(Late::Devices(shown(&found, &late)))
+    };
+    let found = ask_each(&[()], &FOUND, |(), _| find(), &come, WAITS);
+    shown(&found.into_iter().flatten().flatten().collect::<Vec<_>>(), late)
+}
+
+/// What the phone at `path` says of itself: the space of all its storages. It has none while it is locked.
+fn device_info(path: &str) -> Drive {
+    let mut drive = Drive::device(path);
+    let storages = Sta::enter().and_then(|_apartment| device::list(Path::new(path)));
+    for space in storages.iter().flatten().filter_map(|storage| storage.space) {
+        drive.total = drive.total.saturating_add(space.total);
+        drive.free = drive.free.saturating_add(space.available);
+    }
+    drive
 }
 
 /// For each of `paths`, in order, whether [`is_awake`] says that it can be read.
@@ -109,52 +189,79 @@ fn root_of(path: &str) -> Option<&str> {
 /// How long a list of the drives waits for each of them.
 pub(super) const WAITS: Duration = Duration::from_millis(800);
 
-/// What the drives were asked and what they said, over all calls.
-pub(super) struct Asked {
-    drives: Mutex<BTreeMap<char, Asking>>,
+/// What the drives were asked and what they said, over all calls: a `T` for each, by the `K` that it goes by.
+pub(super) struct Asked<K, T> {
+    drives: Mutex<BTreeMap<K, Asking<T>>>,
     /// Told whenever a drive's thread is back.
     back: Condvar,
+    /// Whether a thread that is out asks again when another list wants the drive meanwhile.
+    again_for_each: bool,
 }
 
 /// A drive in [`Asked`].
-#[derive(Default)]
-struct Asking {
+struct Asking<T> {
     /// Since when its thread is out, while it is.
     out: Option<Instant>,
+    /// Whether that thread has to ask again.
+    again: bool,
     /// What it said last, or as much as its thread knows before the first answer.
-    said: Option<Drive>,
+    said: Option<T>,
     /// The lists that didn't wait for its thread, to be told what it says.
-    lists: Vec<Box<dyn Fn(Drive) + Send>>,
+    lists: Vec<Box<dyn Fn(T) + Send>>,
 }
 
-impl Asked {
+impl<T> Default for Asking<T> {
+    fn default() -> Self {
+        Asking {
+            out: None,
+            again: false,
+            said: None,
+            lists: Vec::new(),
+        }
+    }
+}
+
+impl<K: Ord, T: Clone> Asked<K, T> {
     pub(super) const fn new() -> Self {
+        Self::with(false)
+    }
+
+    /// One whose thread, while it is out, asks again for each list that wants what is so by then.
+    pub(super) const fn again_for_each() -> Self {
+        Self::with(true)
+    }
+
+    const fn with(again_for_each: bool) -> Self {
         Asked {
             drives: Mutex::new(BTreeMap::new()),
             back: Condvar::new(),
+            again_for_each,
         }
     }
 
-    fn drives(&self) -> MutexGuard<'_, BTreeMap<char, Asking>> {
+    fn drives(&self) -> MutexGuard<'_, BTreeMap<K, Asking<T>>> {
         self.drives.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The thread that went out for `letter` at `since` knows this much, and still waits for the disk.
-    fn knows(&self, letter: char, since: Instant, so_far: &Drive) {
+    /// The thread that went out for `key` at `since` knows this much, and still waits for the disk.
+    fn knows(&self, key: &K, since: Instant, so_far: &T) {
         let mut drives = self.drives();
-        if let Some(drive) = drives.get_mut(&letter).filter(|drive| drive.out == Some(since)) {
+        if let Some(drive) = drives.get_mut(key).filter(|drive| drive.out == Some(since)) {
             drive.said.get_or_insert_with(|| so_far.clone());
         }
     }
 
-    /// The thread that went out for `letter` at `since` is back, with what the drive said.
-    fn heard(&self, letter: char, since: Instant, said: Option<Drive>) {
+    /// The thread that went out for `key` at `since` is back, with what the drive said. False when it has to ask again.
+    fn heard(&self, key: &K, since: Instant, said: Option<T>) -> bool {
         let mut drives = self.drives();
-        // The letter can stand for another drive by now, which has a thread of its own.
-        let Some(drive) = drives.get_mut(&letter).filter(|drive| drive.out == Some(since)) else {
-            return;
+        // A letter can stand for another drive by now, which has a thread of its own.
+        let Some(drive) = drives.get_mut(key).filter(|drive| drive.out == Some(since)) else {
+            return true;
         };
-        // The letter can be asked again however this ended.
+        if std::mem::take(&mut drive.again) {
+            return false;
+        }
+        // The drive can be asked again however this ended.
         drive.out = None;
         let lists = std::mem::take(&mut drive.lists);
         if said.is_some() {
@@ -167,53 +274,57 @@ impl Asked {
                 late(said.clone());
             }
         }
+        true
     }
 }
 
-/// Asks `info` about each drive on a thread of its own, and waits at most [`WAITS`] for it: a sleeping network share or
-/// an empty card reader can take seconds to answer, and shouldn't hold up the others. A drive that hasn't answered by
-/// then is given as it was known before, or with as much as `info` has told of it, and `late` is given what it says once
-/// it has. One whose thread is still out from an earlier call isn't asked again: a server that doesn't answer keeps the
-/// thread for some 20 seconds, and every call in that time would leave one more waiting.
-pub(super) fn ask_each(
-    letters: &[char],
-    asked: &'static Asked,
-    info: impl Fn(char, &dyn Fn(&Drive)) -> Drive + Clone + Send + 'static,
-    late: &(impl Fn(Drive) + Clone + Send + 'static),
-) -> Vec<Drive> {
+/// Asks `info` about each drive on a thread of its own, and waits for it at most as long as `waits`: a sleeping network
+/// share or an empty card reader can take seconds to answer, and shouldn't hold up the others. A drive that hasn't
+/// answered by then is given as it was known before, or with as much as `info` has told of it, or as `None`, and `late` is
+/// given what it says once it has. One whose thread is still out from an earlier call isn't asked again: a server that
+/// doesn't answer keeps the thread for some 20 seconds, and every call in that time would leave one more waiting.
+pub(super) fn ask_each<K: Ord + Clone + Send + 'static, T: Clone + Send + 'static>(
+    keys: &[K],
+    asked: &'static Asked<K, T>,
+    info: impl Fn(&K, &dyn Fn(&T)) -> T + Clone + Send + 'static,
+    late: &(impl Fn(T) + Clone + Send + 'static),
+    waits: Duration,
+) -> Vec<Option<T>> {
     let mut drives = asked.drives();
     // Under the letter of a drive that was taken out there can be another one next time.
-    drives.retain(|letter, _| letters.contains(letter));
-    for &letter in letters {
-        let drive = drives.entry(letter).or_default();
-        if drive.out.is_none() {
+    drives.retain(|key, _| keys.contains(key));
+    for key in keys {
+        let drive = drives.entry(key.clone()).or_default();
+        if drive.out.is_some() {
+            drive.again = asked.again_for_each;
+        } else {
             let since = Instant::now();
             drive.out = Some(since);
-            let info = info.clone();
+            let (key, info) = (key.clone(), info.clone());
             crate::named_thread("drive-info", move || {
-                let so_far = |drive: &Drive| asked.knows(letter, since, drive);
-                let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| info(letter, &so_far)));
-                asked.heard(letter, since, said.ok());
+                let so_far = |drive: &T| asked.knows(&key, since, drive);
+                let ask = || std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| info(&key, &so_far)));
+                while !asked.heard(&key, since, ask().ok()) {}
             });
         }
     }
     loop {
         let left = drives.values().filter_map(|drive| drive.out);
-        let left = left.map(|since| WAITS.saturating_sub(since.elapsed())).max();
+        let left = left.map(|since| waits.saturating_sub(since.elapsed())).max();
         let Some(left) = left.filter(|left| !left.is_zero()) else {
             break;
         };
         let waited = asked.back.wait_timeout(drives, left);
         drives = waited.unwrap_or_else(PoisonError::into_inner).0;
     }
-    let given = |&letter: &char| {
-        let drive = drives.entry(letter).or_default();
+    let given = |key: &K| {
+        let drive = drives.entry(key.clone()).or_default();
         if drive.out.is_some() {
             drive.lists.push(Box::new(late.clone()));
         }
-        drive.said.clone().unwrap_or_else(|| Drive::unknown(letter))
+        drive.said.clone()
     };
-    letters.iter().map(given).collect()
+    keys.iter().map(given).collect()
 }
 
 /// Installed WSL Linux distributions (`\\wsl.localhost\<name>`), read directly from the registry in

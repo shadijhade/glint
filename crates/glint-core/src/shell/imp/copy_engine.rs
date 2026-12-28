@@ -9,8 +9,9 @@ use crate::recycle::in_bin;
 use crate::shell::file_op::carry_to_copies;
 use glint_model::marks::Marks;
 use glint_model::paths::{into_text, name_there, path_key, same_path, share_name};
+use glint_win::CallError;
 use glint_win::shell::ShellItem;
-use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
+use glint_win::shell::copy_engine::{self, CopyEngine, Flags, Outcome};
 use glint_win::shell::recycle_bin;
 use glint_win::text::is_misread;
 use glint_win::window::{self, Hwnd};
@@ -80,7 +81,7 @@ impl Drop for Raising {
 ///
 /// `Error::Item` when Windows can't make an item of `path` (it isn't there, say), and `Error::LooseEnding` when it would
 /// make one of another item: it drops the dots and spaces that end a name.
-fn item(path: &Path) -> Result<ShellItem, Error> {
+pub(crate) fn item(path: &Path) -> Result<ShellItem, Error> {
     if is_misread(path) {
         return Err(Error::LooseEnding(loose_name(path)));
     }
@@ -511,6 +512,23 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
     Ok(true)
 }
 
+/// Has `engine` do what is queued on it, with its dialogs brought to the front.
+///
+/// # Errors
+///
+/// When the engine fails.
+pub(crate) fn in_front(engine: CopyEngine) -> Result<Outcome, CallError> {
+    let done = Arc::new((Mutex::new(false), Condvar::new()));
+    let raiser = raise_new_dialogs(done.clone());
+    // The raiser is stopped on every way out, a panic of the engine's included.
+    let raising = Raising(done);
+    let performed = engine.perform();
+    drop(raising);
+    // It only brings the dialogs to the front: if it panicked, the operation's own result still stands.
+    let _ = raiser.join();
+    performed
+}
+
 /// Does one file operation with the shell's own copy engine, its progress and its questions, on a thread in a
 /// single-threaded apartment (`in_sta`). Gives what became of the items asked for, which their marks go by, and
 /// [`Asked::one_by_one`] of it.
@@ -540,15 +558,7 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
         };
         return Ok((nothing, None));
     }
-    let done = Arc::new((Mutex::new(false), Condvar::new()));
-    let raiser = raise_new_dialogs(done.clone());
-    // The raiser is stopped on every way out, a panic of the engine's included.
-    let raising = Raising(done);
-    let performed = engine.perform();
-    drop(raising);
-    // It only brings the dialogs to the front: if it panicked, the operation's own result still stands.
-    let _ = raiser.join();
-    let outcome = performed?;
+    let outcome = in_front(engine)?;
     let mut one_by_one = asked.one_by_one(&outcome.done);
     if restoring {
         // The Recycle Bin only knows the folder that they came in.

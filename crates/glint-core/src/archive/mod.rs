@@ -50,6 +50,7 @@ pub use staging::{
 mod stream;
 mod tar;
 pub(crate) mod tree;
+pub(crate) use tree::clean_name;
 mod unlock;
 pub use unlock::archive_unlock;
 
@@ -192,6 +193,10 @@ impl fmt::Display for Failure {
                         english!("It's too big to open from inside the archive ({size}). Copy it out first."),
                         &[("size", &size)],
                     ),
+                    Refused::OnDevice => said(
+                        english!("It's too big to preview on the device ({size}). Copy it to this PC first."),
+                        &[("size", &size)],
+                    ),
                 }
             }
             Failure::NoSpace { need, free } => said(
@@ -226,6 +231,8 @@ pub enum Refused {
     Preview,
     /// Opening it, or an archive inside it.
     Open,
+    /// A preview of a file on a phone or a camera, which has to be copied from there first.
+    OnDevice,
 }
 
 /// What Glint doesn't read, of an archive or of one of its entries ([`Failure::Unreadable`]). Each says it as a

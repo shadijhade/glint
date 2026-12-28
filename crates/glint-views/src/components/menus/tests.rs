@@ -761,6 +761,99 @@ fn a_servers_list_of_shares_takes_nothing_new_and_says_why() {
     assert_eq!(find(&menu, "Paste into folder").map(|e| e.disabled), Some(true));
 }
 
+/// The storage of the phone the tests are about, and what every item on it has.
+const ON_PHONE: &str = r"shell:Devices\Pixel 8\Storage";
+
+fn on_phone(entry: FileEntry) -> FileEntry {
+    with_attrs(entry, attr::ON_DEVICE)
+}
+
+/// Windows' shell alone reaches what is on a phone: it copies, renames and deletes there, and no tool finds it by its path.
+#[test]
+fn what_is_on_a_phone_is_handled_like_any_file_and_no_tool_is_offered_for_it() {
+    let _guard = english();
+    let mut c = ItemCtx {
+        folder: ON_PHONE.into(),
+        ..ItemCtx::default()
+    };
+    c.data.labels = default_labels();
+    let photo = on_phone(file(ON_PHONE, "a.jpg", 100, 0));
+    let menu = item_menu(std::slice::from_ref(&photo), &c);
+    assert_eq!(
+        labels(&menu),
+        [
+            "[Cut|Copy|Rename|Copy path|Delete]",
+            "Open",
+            "Open with…",
+            "Quick Look",
+            "-",
+            "Move or copy to>",
+            "Show in File Explorer",
+            "-",
+            "Properties",
+            "Show more options",
+        ]
+    );
+    assert!(
+        ["Cut", "Rename", "Delete"]
+            .iter()
+            .all(|row| find(&menu, row).is_some_and(|row| !row.disabled))
+    );
+}
+
+#[test]
+fn a_phones_storages_open_and_copy_and_are_its_own() {
+    let _guard = english();
+    let phone = r"shell:Devices\Pixel 8";
+    let c = ItemCtx {
+        folder: phone.into(),
+        ..ItemCtx::default()
+    };
+    let menu = item_menu(&[on_phone(folder(phone, "Storage"))], &c);
+    let why = "Only what is inside the storages of Pixel 8 can be changed";
+    for off in ["Cut", "Rename", "Delete"] {
+        let row = find(&menu, off).map(|e| (e.disabled, e.why_not.as_deref()));
+        assert_eq!(row, Some((true, Some(why))), "{off}");
+    }
+    for on in ["Open", "Open in new tab", "Copy", "Paste into folder", "Properties"] {
+        assert_eq!(find(&menu, on).map(|e| e.disabled), Some(false), "{on}");
+    }
+    assert_eq!(labels(&menu).last().map(String::as_str), Some("Storages of Pixel 8"));
+
+    let menu = folder_menu(&Location::parse(phone), true, &shown_folder());
+    for off in ["Paste", "New folder"] {
+        let row = find(&menu, off).map(|e| (e.disabled, e.why_not.as_deref()));
+        assert_eq!(row, Some((true, Some(why))), "{off}");
+    }
+    assert_eq!(labels(&menu).last().map(String::as_str), Some("Storages of Pixel 8"));
+
+    // In a storage there is all that a folder takes but what an app makes, and no tool for it.
+    let menu = folder_menu(&Location::parse(ON_PHONE), true, &shown_folder());
+    for on in ["Paste", "New folder", "Properties"] {
+        assert_eq!(find(&menu, on).map(|e| e.disabled), Some(false), "{on}");
+    }
+    assert_eq!(
+        labels(&menu),
+        [
+            "[Paste|Undo|Copy path|Pin to sidebar|Refresh]",
+            "New folder",
+            "Select all",
+            "-",
+            "View>",
+            "Sort by>",
+            "Group by>",
+            "-",
+            "Clean up…",
+            "-",
+            "Open in File Explorer",
+            "-",
+            "Properties",
+        ]
+    );
+    let row = find(&menu, "Clean up…").map(|e| (e.disabled, e.why_not.as_deref()));
+    assert_eq!(row, Some((true, Some("Clean up works on folders on a disk"))));
+}
+
 #[test]
 fn in_the_recycle_bin_items_go_back_or_for_good() {
     let _guard = english();

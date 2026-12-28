@@ -91,7 +91,7 @@ impl DataObject {
     }
 
     /// The data as windows-rs takes it.
-    pub(super) fn get(&self) -> &IDataObject {
+    pub(crate) fn get(&self) -> &IDataObject {
         &self.0
     }
 

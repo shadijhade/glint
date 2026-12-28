@@ -78,9 +78,8 @@ impl Harness {
     /// The undo offered by the newest notice that offers one.
     fn last_undo(&self) -> Option<UndoId> {
         self.said().into_iter().rev().find_map(|n| match n {
-            OpNotice::Copied { undo, .. }
-            | OpNotice::Moved { undo, .. }
-            | OpNotice::Synced { undo, .. }
+            OpNotice::Copied { undo, .. } | OpNotice::Moved { undo, .. } => undo,
+            OpNotice::Synced { undo, .. }
             | OpNotice::Renamed { undo, .. }
             | OpNotice::Recycled { undo, .. }
             | OpNotice::Restored { undo, .. } => Some(undo),
@@ -797,7 +796,10 @@ fn a_paste_into_each_folder_copies_all_into_every_one_as_one_step(cx: &mut TestA
     let Some((undo, UndoWhat::Copy(4))) = h.next_undo(cx) else {
         panic!("{:?}", h.next_undo(cx));
     };
-    assert!(h.said().contains(&OpNotice::CopiedIntoEach { count: 4, undo }));
+    assert!(h.said().contains(&OpNotice::CopiedIntoEach {
+        count: 4,
+        undo: Some(undo)
+    }));
     h.task(cx, |e, cx| e.undo(None, cx));
     assert_eq!(there(), before.map(sorted));
 }

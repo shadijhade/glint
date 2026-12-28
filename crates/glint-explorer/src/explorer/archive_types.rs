@@ -79,8 +79,9 @@ pub enum Doing {
     ExtractingFile(String),
     /// `Mounting “{name}”`. No Stop, no progress.
     Mounting(String),
-    /// `Copying out “{name}”` (a previous version of a file, to open it). No Stop, no progress.
-    CopyingOut(String),
+    /// `Copying out “{name}”`, or `Copying out {what}` for several (a previous version of a file or one on a phone, for a
+    /// program to open it). No Stop, no progress.
+    CopyingOut(Subject),
 }
 
 impl Doing {
@@ -140,6 +141,8 @@ pub enum ArchiveFailure {
     },
     /// `Couldn't extract “{name}”`, or `Couldn't extract {what}` for several.
     Extract(Subject),
+    /// `Couldn't copy out “{name}”`, or `Couldn't copy out {what}` for several.
+    CopyOut(Subject),
     /// `Couldn't paste`
     Paste,
     /// `Couldn't copy the dropped files`
@@ -297,7 +300,7 @@ mod tests {
         );
         assert!(!Doing::Mounting("a.iso".into()).stoppable());
         assert!(
-            Doing::Extracting(Subject::One("a.zip".into())).shows_after() < Doing::CopyingOut("a".into()).shows_after()
+            Doing::Extracting(Subject::One("a.zip".into())).shows_after() < Doing::Mounting("a".into()).shows_after()
         );
     }
 }

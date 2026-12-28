@@ -24,7 +24,7 @@ use crate::unheard::{Unheard, unheard};
 use crate::{i18n, state, t, theme};
 use cache::{Key, ScrubCache};
 use glint_model::format::{format_count, format_date, format_size};
-use glint_model::paths::{into_text, is_folder_path, join_path, same_path};
+use glint_model::paths::{into_text, is_device_path, is_folder_path, join_path, same_path};
 use glint_model::time_machine::{
     EntryDelta, Moment, MomentSource, RestoreSource, TimeEntry, merge_moments, summarize_entries,
 };
@@ -183,6 +183,11 @@ pub struct TimeMachineModel {
     _sub: Subscription,
 }
 
+/// Whether anything can keep what was in `path` before: it is a folder, and not on a phone.
+fn has_past(path: &str) -> bool {
+    is_folder_path(path) && !is_device_path(path)
+}
+
 impl TimeMachineModel {
     fn new(source: Source, cx: &mut Context<Self>) -> Self {
         let exp = explorer(cx);
@@ -202,7 +207,7 @@ impl TimeMachineModel {
                 };
                 let changed = this.tabs.get(tab).is_none_or(|state| !same_path(&state.folder, &path));
                 if changed {
-                    if is_folder_path(&path) {
+                    if has_past(&path) {
                         this.load_folder(*tab, path, cx);
                     } else {
                         this.shown.remove(tab);
@@ -237,7 +242,7 @@ impl TimeMachineModel {
 
     /// Turns Time Machine on for `tab` in `folder` (none when the tab is gone, and nothing is shown).
     pub fn show(&mut self, tab: TabId, folder: Option<String>, cx: &mut Context<Self>) {
-        let Some(folder) = folder.filter(|p| is_folder_path(p)) else {
+        let Some(folder) = folder.filter(|p| has_past(p)) else {
             return;
         };
         self.shown.insert(tab);

@@ -97,7 +97,7 @@ impl Workspace {
             .cloned()
     }
 
-    /// A file inside an archive, extracted first, then opened `how`.
+    /// A file inside an archive or on a phone, copied out first, then opened `how`.
     fn open_archived(path: &Path, how: explorer::OpenHow, cx: &mut App) {
         if let Some(entry) = Self::entry_of(path, cx) {
             Self::explorer(cx, |_, cx| Explorer::open_archived_with(&entry, how, cx).detach());

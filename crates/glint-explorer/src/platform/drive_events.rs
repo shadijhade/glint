@@ -1,7 +1,8 @@
-//! Drives that come and go. Windows tells every window, and the drives are listed again.
+//! Drives and phones that come and go. Windows tells the window, and the drives are listed again.
 
 use crate::explorer::Explorer;
 use crate::unheard::{Unheard, unheard};
+use glint_win::shell::device::{self, DeviceNews};
 use glint_win::subclass::{self, Message, Next, Subclass};
 use glint_win::window::Hwnd;
 use gpui_kit::{App, Entity};
@@ -12,24 +13,40 @@ use windows::Win32::UI::WindowsAndMessaging::{DBT_DEVICEARRIVAL, DBT_DEVICEREMOV
 /// How long to wait for more messages: Windows sends one for each volume, and one stick can have several.
 const SETTLE: Duration = Duration::from_millis(250);
 
-thread_local! {
-    /// Tells the task that lists the drives, while the window it follows is there.
-    static CHANGED: RefCell<Option<async_channel::Sender<()>>> = const { RefCell::new(None) };
+/// What a window that is followed has, for as long as it is there.
+struct Followed {
+    /// Tells the task that lists the drives.
+    changed: async_channel::Sender<()>,
+    /// Has Windows tell the window of phones too, as it tells only of what has a letter unasked.
+    _news: Option<DeviceNews>,
 }
 
-/// Lists `explorer`'s drives again whenever Windows tells `window`, one of this thread's, that a drive came or went.
+thread_local! {
+    static FOLLOWED: RefCell<Option<Followed>> = const { RefCell::new(None) };
+}
+
+/// Lists `explorer`'s drives again whenever Windows tells `window`, one of this thread's, that a drive or a phone came or
+/// went.
 pub fn follow(window: Hwnd, explorer: &Entity<Explorer>, cx: &mut App) {
     if let Err(error) = subclass::add::<DriveMessages>(window) {
         glint_core::crash::note(format_args!("drives that come and go aren't seen: {error}"));
         return;
     }
+    let news = DeviceNews::to(window);
+    if let Err(error) = &news {
+        glint_core::crash::note(format_args!("phones that come and go aren't seen: {error}"));
+    }
     let (sender, changed) = async_channel::bounded(1);
-    CHANGED.set(Some(sender));
+    FOLLOWED.set(Some(Followed {
+        changed: sender,
+        _news: news.ok(),
+    }));
     let explorer = explorer.downgrade();
     cx.spawn(async move |cx| {
         while changed.recv().await.is_ok() {
             cx.background_executor().timer(SETTLE).await;
             while changed.try_recv().is_ok() {}
+            device::forget();
             let Ok(listing) = explorer.update(cx, Explorer::refresh_drives) else {
                 return;
             };
@@ -46,9 +63,9 @@ impl Subclass for DriveMessages {
     fn message(_: Hwnd, message: &Message, next: Next<'_>) -> isize {
         let change = u32::try_from(message.wparam());
         if message.id() == WM_DEVICECHANGE && matches!(change, Ok(DBT_DEVICEARRIVAL | DBT_DEVICEREMOVECOMPLETE)) {
-            CHANGED.with_borrow(|changed| {
-                if let Some(changed) = changed {
-                    unheard(changed.try_send(()), Unheard::Skippable);
+            FOLLOWED.with_borrow(|followed| {
+                if let Some(followed) = followed {
+                    unheard(followed.changed.try_send(()), Unheard::Skippable);
                 }
             });
         }
@@ -56,7 +73,7 @@ impl Subclass for DriveMessages {
     }
 
     fn destroyed(_: Hwnd) {
-        CHANGED.set(None);
+        FOLLOWED.set(None);
     }
 }
 
@@ -108,6 +125,6 @@ mod tests {
         assert_eq!(listed_after(&[DBT_DEVICEREMOVECOMPLETE], SETTLE), 1);
         assert_eq!(listed_after(&[], SETTLE), 0);
         drop(window);
-        assert!(CHANGED.with_borrow(Option::is_none));
+        assert!(FOLLOWED.with_borrow(Option::is_none));
     }
 }

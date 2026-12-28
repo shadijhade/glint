@@ -14,7 +14,7 @@ use crate::kit::prelude::SharedString;
 use crate::notices::{self, corner};
 use glint_core::index::Elsewhere;
 use glint_model::location::Location;
-use glint_model::paths::{into_text, same_path};
+use glint_model::paths::{Keeper, into_text, same_path};
 use std::path::Path;
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files
@@ -110,8 +110,11 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
             "Glint opens archives to look inside and copy out. To change what's in one, copy it out first."
         ))
         .title(t!("Archives are read-only")),
-        Notice::SharedBy { server } => {
-            Notification::info(notices::on_server_only(server)).title(t!("Shared by {server}", server = server))
+        Notice::SharedBy { server } => only_there(Keeper::Server(server)),
+        Notice::StoragesOf { device } => only_there(Keeper::Device(device)),
+        // For translators: the items are on a phone, a camera or a player that is plugged in.
+        Notice::NotOnDevice { device } => {
+            Notification::info(t!("Copy the items to this PC first.")).title(notices::not_on(device))
         }
         Notice::CouldNotOpenFile { path, message } => {
             Notification::error(message.clone()).title(t!("Couldn't open “{name}”", name = name_of(path)))
@@ -121,6 +124,11 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
         }
         Notice::Message(text) => Notification::info(text.clone()),
     })
+}
+
+/// Who alone changes the folders of a list, a server's shares or a phone's storages.
+fn only_there(keeper: Keeper<'_>) -> Notification {
+    Notification::info(notices::kept_by(keeper)).title(notices::list_of(keeper))
 }
 
 /// Where an item is that isn't where it was, in words.

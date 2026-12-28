@@ -381,6 +381,10 @@ fn attribute_predicates() {
     assert!(!is_closed(&entry("plain.txt")) && is_closed(&with("a", attr::CLOSED | 0x20)));
     assert!(!is_recycled(&entry("plain.txt")) && is_recycled(&with("a", attr::RECYCLED)));
     assert!(!is_archived(&entry("plain.txt")) && is_archived(&with("a", attr::IN_ARCHIVE)));
+    let on_phone = with("photos.zip", attr::ON_DEVICE);
+    assert!(is_on_device(&on_phone) && is_off_disk(&on_phone) && !is_archive_file(&on_phone));
+    assert!(is_archive_file(&entry("photos.zip")) && !is_off_disk(&entry("photos.zip")));
+    assert!(is_off_disk(&with("a", attr::IN_ARCHIVE)));
     assert!(is_hidden(&with("a", attr::HIDDEN)) && !is_hidden(&entry("a")));
     assert!(is_locked(&with("a", attr::IN_ARCHIVE | attr::ENCRYPTED)));
     assert!(is_locked(&with("a", attr::IN_ARCHIVE | attr::UNREADABLE)));

@@ -8,7 +8,7 @@ use crate::components::menus::{CloudPin, CompressFormat, MenuData, MenuEvent, cu
 use crate::components::sidebar::pins::MOST_AT_ONCE;
 use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
-use crate::{actions, drops, t};
+use crate::{actions, drops, notices, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
@@ -59,21 +59,20 @@ impl Facts<'_> {
                 .disabled_because(fixed, why_fixed.as_ref()),
             );
         }
-        strip.push(
-            if one.is_some() {
-                Entry::command(t!("Rename"), IconName::PenLine, Command::Rename)
-            } else {
-                rename_many(n)
-            }
-            .disabled_because(kept, why_kept.as_ref()),
-        );
+        strip.push(if one.is_some() {
+            let rename = Entry::command(t!("Rename"), IconName::PenLine, Command::Rename);
+            rename.disabled_because(kept, why_kept.as_ref())
+        } else {
+            let why = why_kept.clone().or_else(|| self.device.map(notices::not_on));
+            rename_many(n).disabled_because(why.is_some(), why.as_ref())
+        });
         strip.push(Entry::command(
             if n == 1 { t!("Copy path") } else { t!("Copy paths") },
             IconName::ClipboardCopy,
             Command::CopyPath,
         ));
         // Windows' Share takes files, not folders.
-        if !fixed && targets.iter().all(|e| !e.dir) {
+        if self.in_reach() && targets.iter().all(|e| !e.dir) {
             strip.push(Entry::ask(
                 t!("Share…"),
                 IconName::Share2,
@@ -263,8 +262,6 @@ impl Facts<'_> {
             c,
             one,
             closed,
-            fixed,
-            ref archived,
             folder_one,
             ..
         } = *self;
@@ -297,7 +294,7 @@ impl Facts<'_> {
                 m.push(Some(self.side_by_side(&[e])));
             }
         }
-        if let Some(e) = folder_one.filter(|_| !fixed) {
+        if let Some(e) = folder_one.filter(|_| self.in_reach()) {
             m.push(Some(
                 Entry::task(
                     t!("Open in Terminal"),
@@ -309,7 +306,7 @@ impl Facts<'_> {
         }
         // A file: choose the app, or the editor Settings names, then a look at it.
         if let Some(e) = one.filter(|e| !e.dir && !closed && !is_archive_file(e)) {
-            let run = if archived.is_some() {
+            let run = if self.opens_a_copy() {
                 Entry::ask(
                     t!("Open with…"),
                     IconName::AppWindow,
@@ -328,7 +325,7 @@ impl Facts<'_> {
                     MenuEvent::OpenWithEditor {
                         path: e.path.clone(),
                         editor: c.editor_path.clone(),
-                        extract_first: archived.is_some(),
+                        extract_first: self.opens_a_copy(),
                     },
                 )
                 .node(),
@@ -442,14 +439,12 @@ impl Facts<'_> {
             c,
             one,
             fixed,
-            closed,
-            ref archived,
             ref blocked,
             cloud,
             ..
         } = *self;
         // Programs, scripts and installers: Windows asks for administrator approval.
-        let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !is_recycle_bin(&c.folder);
+        let loose = |e: &&FileEntry| !e.dir && self.in_reach() && !is_recycle_bin(&c.folder);
         let program_rows: Vec<Option<Node>> = vec![
             one.filter(|e| loose(e) && is_program(&e.name)).map(|e| {
                 Entry::task(
@@ -584,6 +579,9 @@ impl Facts<'_> {
     /// Put in a new folder, for items that are all in the folder it is made in: what Recent and the Gallery list is not.
     pub(super) fn new_folder_row(&self) -> Option<Node> {
         let Facts { c, targets, .. } = *self;
+        if self.device.is_some() {
+            return None;
+        }
         let why = self.why_not_moved();
         let together = self.in_shell_menu() && !is_recent(&c.folder) && !is_gallery(&c.folder);
         when(together || why.is_some(), || {
@@ -634,7 +632,8 @@ impl Facts<'_> {
             ..
         } = *self;
         // The archive goes beside what is in it.
-        if !kept {
+        let changes = !kept && self.in_reach();
+        if changes {
             m.push(Some(self.compress_menu()));
         }
         if let Some((a, b)) = pair {
@@ -695,7 +694,7 @@ impl Facts<'_> {
                 .node(),
             ));
         }
-        if one.is_none() && !kept {
+        if one.is_none() && changes {
             m.push(Some(rename_many(n).node()));
             // Beside it, as renaming many is what the menu is for; one item's is under More.
             m.push(quick::rename_as_menu(targets, &c.data));

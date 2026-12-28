@@ -256,6 +256,16 @@ fn a_change_that_only_a_server_can_make_is_told(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn what_a_phone_does_not_do_is_told(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let device = || "Pixel 8".to_owned();
+    w.say(&Notice::StoragesOf { device: device() });
+    w.say(&Notice::NotOnDevice { device: device() });
+    assert_eq!(w.notifications(), 2);
+}
+
+#[gpui_kit::test]
 fn where_a_folder_that_is_gone_went_is_told_instead_and_is_one_press_away(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);

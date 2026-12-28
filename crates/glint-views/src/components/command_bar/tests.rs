@@ -11,9 +11,10 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
 use facts::SEARCHES;
+use glint_model::entries::attr;
 use glint_model::location::Location;
 use glint_model::num::saturating_i32;
-use glint_model::paths::into_text;
+use glint_model::paths::{Keeper, into_text};
 use glint_model::style::BarFill;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -504,7 +505,7 @@ fn a_servers_list_of_shares_is_its_servers_to_change(cx: &mut TestAppContext) {
     rig.go("\\\\nas");
     let f = rig.facts();
     assert!(f.access.read_only && !f.access.closed && !f.access.bin);
-    assert_eq!(f.server.as_deref(), Some("nas"));
+    assert_eq!(f.keeper(), Some(Keeper::Server("nas")));
     assert!(rig.present("Shared by nas") && !rig.present("Tools"));
     assert!(!rig.enabled("New folder") && !rig.enabled("Paste (Ctrl+V)"));
     rig.select(&["\\\\nas\\photos"]);
@@ -515,9 +516,36 @@ fn a_servers_list_of_shares_is_its_servers_to_change(cx: &mut TestAppContext) {
     assert!(!rig.enabled("Delete (Del) · Shift+Del deletes permanently"));
 
     rig.go("\\\\nas\\photos");
-    assert!(!rig.facts().access.read_only && rig.facts().server.is_none());
+    assert!(!rig.facts().access.read_only && rig.facts().keeper().is_none());
     assert!(!rig.present("Shared by nas") && rig.enabled("New folder"));
     testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn a_phone_takes_files_and_folders_and_no_tool(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    let (phone, storage) = (r"shell:Devices\Pixel 8", r"shell:Devices\Pixel 8\Storage");
+    rig.disk.folder(phone, vec![folder(phone, "Storage")]);
+    rig.disk
+        .folder(storage, vec![folder(storage, "DCIM"), file(storage, "a.txt", 1, 1)]);
+    // Its storages are the phone's own.
+    rig.go(phone);
+    let f = rig.facts();
+    assert!(f.access.read_only && f.keeper() == Some(Keeper::Device("Pixel 8")));
+    assert!(rig.present("Storages of Pixel 8") && !rig.present("Tools"));
+    assert!(!rig.enabled("New folder") && !rig.enabled("Paste (Ctrl+V)"));
+    // What is in one is changed like any folder, by copying, and no tool reads it.
+    rig.go(storage);
+    let f = rig.facts();
+    assert!(!f.access.read_only && f.keeper().is_none() && f.can_make());
+    assert!(!f.can_map() && !f.can_size(false) && !f.folder.can_flat);
+    assert!(rig.enabled("New folder") && rig.enabled("Paste (Ctrl+V)"));
+    assert!(!rig.present("New: a folder, a text document, or a kind of file your apps make (a Word document, a zip…)"));
+    let mut chosen = [file(storage, "a.txt", 1, 1)];
+    chosen[0].attrs |= attr::ON_DEVICE;
+    let tools = labels(&menus::tools_menu(&f, &chosen, Fold::Open, false));
+    assert_eq!(tools, ["# Inspect", "Moved and deleted: where did a file go?"]);
 }
 
 #[gpui_kit::test]

@@ -442,6 +442,13 @@ msgstr ""
 "Najpierw skopiuj go na zewnątrz."
 
 #: crates/glint-core/src/archive/mod.rs
+msgid ""
+"It's too big to preview on the device ({size}). Copy it to this PC first."
+msgstr ""
+"Plik jest zbyt duży na podgląd bezpośrednio z urządzenia ({size}). Najpierw "
+"skopiuj go na ten komputer."
+
+#: crates/glint-core/src/archive/mod.rs
 msgid "There isn't enough free space: it needs {need}, and {free} is free."
 msgstr "Za mało wolnego miejsca: potrzeba {need}, a wolne jest {free}."
 
@@ -3178,7 +3185,6 @@ msgstr "Wyrażenie regularne (w treści plików)"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
-#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/palette/commands.rs
 #: crates/glint-views/src/components/settings/frame.rs
@@ -3534,7 +3540,6 @@ msgstr "Skróty klawiszowe"
 #. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
 #: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-ui/src/workspace/chrome.rs
-#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/themes.rs
@@ -4285,7 +4290,6 @@ msgid "Searches"
 msgstr "Wyszukiwania"
 
 #: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
-#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/sidebar/foot.rs
@@ -5841,11 +5845,10 @@ msgstr ""
 msgid "Archives are read-only"
 msgstr "Archiwa są tylko do odczytu"
 
+#. the items are on a phone, a camera or a player that is plugged in.
 #: crates/glint-ui/src/startup/toasts.rs
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/menus/item.rs
-msgid "Shared by {server}"
-msgstr "Udostępnione przez serwer {server}"
+msgid "Copy the items to this PC first."
+msgstr "Najpierw skopiuj elementy na ten komputer."
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -6999,8 +7002,7 @@ msgstr "Okienko podglądu ({0})"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/spec.rs
 #: crates/glint-views/src/components/theme_gallery/room.rs
 msgid "More"
 msgstr "Więcej"
@@ -8841,6 +8843,19 @@ msgstr "Pokaż wszystkie pliki"
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "This archive is empty"
 msgstr "To archiwum jest puste"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "Nothing to show yet"
+msgstr "Na razie nie ma czego pokazać"
+
+#. “File transfer” is a choice that Android offers for the USB connection, and “Allow” is the button of an iPhone that asks whether the PC may see its photos.
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid ""
+"If this is a phone, unlock it and choose “File transfer” or “Allow” on it. "
+"What is on it then shows here by itself."
+msgstr ""
+"Jeśli to telefon, odblokuj go i wybierz na nim „Przesyłanie plików” lub "
+"„Pozwól”. Jego zawartość pojawi się wtedy tutaj sama."
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/file_list/calm.rs
@@ -11099,6 +11114,14 @@ msgstr ""
 "Windows blokuje Twojemu kontu dostęp do folderu z tym plikiem, więc nie "
 "można go podejrzeć ani otworzyć. Najpierw uzyskaj dostęp do tego folderu."
 
+#. the device is a phone, a camera or a player that is plugged in.
+#: crates/glint-views/src/components/preview/cards.rs
+msgid ""
+"Windows' previewers can't read a file on the device. Open the file to see it."
+msgstr ""
+"Moduły podglądu systemu Windows nie mogą odczytać pliku na urządzeniu. "
+"Otwórz plik, aby go zobaczyć."
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid ""
 "Windows' previewers can't look inside an archive. Open the file to see it."
@@ -11634,14 +11657,6 @@ msgid "Go to 0x1F00 or 8192"
 msgstr "Przejdź do 0x1F00 lub 8192"
 
 #: crates/glint-views/src/components/preview/hex.rs
-#: crates/glint-views/src/components/preview/pdf.rs
-#: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/components/preview/player/mod.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Extracting from the archive…"
-msgstr "Wypakowywanie z archiwum…"
-
-#: crates/glint-views/src/components/preview/hex.rs
 msgid "Type an offset: 0x1F00, or 8192"
 msgstr "Wpisz przesunięcie: 0x1F00 lub 8192"
 
@@ -11836,6 +11851,11 @@ msgstr "{oldest} – {newest}"
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Selected items"
 msgstr "Zaznaczone elementy"
+
+#. the device is a phone, a camera or a player that is plugged in.
+#: crates/glint-views/src/components/preview/pane/several.rs
+msgid "Not for items on the device"
+msgstr "Niedostępne dla elementów na urządzeniu"
 
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Not for items in an archive, the Recycle Bin or a closed folder"
@@ -12325,6 +12345,15 @@ msgstr "Ten plik jest pusty."
 #: crates/glint-views/src/components/preview/states.rs
 msgid "Preview shows the beginning of the file. Open it to see the rest."
 msgstr "Podgląd pokazuje początek pliku. Otwórz go, aby zobaczyć resztę."
+
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Extracting from the archive…"
+msgstr "Wypakowywanie z archiwum…"
+
+#. the device is a phone, a camera or a player that is plugged in.
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Copying from the device…"
+msgstr "Kopiowanie z urządzenia…"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
@@ -17924,6 +17953,11 @@ msgstr "Tak jest teraz"
 msgid "Not ready"
 msgstr "Niegotowy"
 
+#. a phone, a camera or a music player that is plugged in.
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Portable device"
+msgstr "Urządzenie przenośne"
+
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid ""
 "Turn on instant search to find files on every drive in milliseconds and see "
@@ -22963,6 +22997,25 @@ msgid "What “{name}” did with {n} items"
 msgstr "Zmiany wtyczki „{name}” w {n} elementach"
 
 #: crates/glint-views/src/notices.rs
+msgid "Shared by {server}"
+msgstr "Udostępnione przez serwer {server}"
+
+#. {device} is a phone, a camera or a player that is plugged in. Its storages are the memory in it and its cards.
+#: crates/glint-views/src/notices.rs
+msgid "Storages of {device}"
+msgstr "Pamięci urządzenia {device}"
+
+#. {device} is a phone, a camera or a player that is plugged in.
+#: crates/glint-views/src/notices.rs
+msgid "Only what is inside the storages of {device} can be changed"
+msgstr "Zmienić można tylko to, co jest w pamięciach urządzenia {device}"
+
+#. {device} is a phone, a camera or a player that is plugged in.
+#: crates/glint-views/src/notices.rs
+msgid "Not possible on {device}"
+msgstr "Niemożliwe na urządzeniu {device}"
+
+#: crates/glint-views/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
 msgstr ""
 "Archiwa są tylko do odczytu: otwórz folder w drugim panelu, aby do niego "
@@ -23242,6 +23295,11 @@ msgstr "To, co wpisujesz, już zawęża wyświetlaną w nim zawartość."
 msgid "Nothing to search below the Recycle Bin"
 msgstr "Nie ma czego przeszukiwać poniżej Kosza"
 
+#. the device is a phone, a camera or a player that is plugged in.
+#: crates/glint-views/src/notices.rs
+msgid "Folders on {device} can't be searched"
+msgstr "Nie można przeszukiwać folderów na urządzeniu {device}"
+
 #: crates/glint-views/src/notices.rs
 msgid ""
 "It reads each drive's file table once and keeps up with every change. "
@@ -23321,6 +23379,10 @@ msgid "Copying out “{name}”"
 msgstr "Kopiowanie „{name}” na zewnątrz"
 
 #: crates/glint-views/src/notices.rs
+msgid "Copying out {what}"
+msgstr "Kopiowanie na zewnątrz: {what}"
+
+#: crates/glint-views/src/notices.rs
 msgid "Couldn't compress “{name}”"
 msgstr "Nie udało się skompresować „{name}”"
 
@@ -23343,6 +23405,14 @@ msgstr "Nie udało się wypakować „{name}”"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "Nie udało się wypakować: {what}"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy out “{name}”"
+msgstr "Nie udało się skopiować „{name}” na zewnątrz"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy out {what}"
+msgstr "Nie udało się skopiować na zewnątrz: {what}"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't copy the dropped files"

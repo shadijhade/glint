@@ -87,13 +87,15 @@ pub struct KnownFolder {
 }
 
 /// A drive (or WSL distribution) and what kind of volume it is, as core's `list_drives` reports them.
-pub use glint_core::fsx::{Drive, DriveKind};
+pub use glint_core::fsx::{Drive, DriveKind, Late};
 
-/// "Local Disk (C:)", like Explorer, or "Ubuntu (WSL)" for WSL2 distributions. What a drive with no label is called is
-/// in the interface's language.
+/// "Local Disk (C:)", like Explorer, "Ubuntu (WSL)" for WSL2 distributions, or a phone's name alone. What a drive with no
+/// label is called is in the interface's language.
 #[must_use]
 pub fn drive_name(drive: &Drive) -> String {
     let label = match drive.kind {
+        // It has no letter, and its path says no more than its name.
+        DriveKind::Device => return drive.label.clone(),
         _ if !drive.label.is_empty() => drive.label.clone().into(),
         DriveKind::Fixed => crate::t!("Local Disk"),
         DriveKind::Removable => crate::t!("USB Drive"),
@@ -128,6 +130,7 @@ pub fn tab_name(location: &Location, drives: &[Drive]) -> String {
         Location::Place(Place::Recent) => return crate::t!("Recent").to_string(),
         Location::Place(Place::Gallery) => return crate::t!("Gallery").to_string(),
         Location::Place(Place::Plugin(place)) => return place.label().to_string(),
+        Location::Device(_) => return location.base_name().into_owned(),
         Location::Disk(_) | Location::Archive { .. } => {}
     }
     // The rules for shadow copies are text, and a root no drive has is named by its path.
@@ -503,6 +506,16 @@ pub enum Notice {
     SharedBy {
         /// The server, as its address names it.
         server: String,
+    },
+    /// Only what is in the storages of a phone can be changed.
+    StoragesOf {
+        /// The phone, camera or player, by its name.
+        device: String,
+    },
+    /// `Not possible on {device}`: what a disk takes and a phone doesn't, such as a link or an archive.
+    NotOnDevice {
+        /// The phone, camera or player, by its name.
+        device: String,
     },
     /// `Couldn't open “{name}”` for a file that wouldn't open.
     CouldNotOpenFile {

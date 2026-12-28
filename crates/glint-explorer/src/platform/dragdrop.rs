@@ -28,6 +28,7 @@ use glint_core::shell::DragOutcome;
 use glint_model::paths::{into_text, volume_of};
 use glint_win::CallError;
 use glint_win::clipboard::Promised;
+use glint_win::shell::device::is_on_device;
 use glint_win::shell::drag::DropEffect as Effects;
 use glint_win::window::drop::{Description, Drag, DropHandler, DropIcon, DropTarget as Registration, Keys, Reply};
 use glint_win::window::{Hwnd, Point};
@@ -119,10 +120,11 @@ pub fn drive_of_all(files: &[PathBuf]) -> Option<String> {
 }
 
 /// Whether `files`, which are dragged over a window, have yet to be made by the program that they are dragged out of, as a
-/// picture in a web page or an attachment of a mail. Such files have a name and no folder.
+/// picture in a web page or an attachment of a mail. Such files have a name and no folder. What is on a phone has one,
+/// which only Windows' shell finds.
 #[must_use]
 pub fn are_promised(files: &[PathBuf]) -> bool {
-    files.iter().any(|file| file.is_relative())
+    files.iter().any(|file| file.is_relative() && !is_on_device(file))
 }
 
 /// What the UI last said about the region under the pointer.

@@ -726,6 +726,13 @@ fn is_whole(path: &str) -> bool {
     path.starts_with(['\\', '~', '%']) || path.ends_with(':') || Path::new(path).is_absolute()
 }
 
+impl Inputs {
+    /// Whether tools and other programs reach what the tab lists by its path: it isn't in an archive, nor on a phone.
+    pub(super) fn is_on_disk(&self) -> bool {
+        !self.listing.in_archive && !self.path.is_on_device()
+    }
+}
+
 impl Sending {
     /// What is selected, where it can be taken out of the folder shown.
     #[must_use]

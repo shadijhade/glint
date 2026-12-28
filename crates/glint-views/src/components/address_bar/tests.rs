@@ -362,6 +362,19 @@ fn the_path_is_crumbs_each_a_named_button_and_the_buttons_are_named(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn the_path_on_a_phone_is_crumbs_that_begin_with_the_phone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let camera = r"shell:Devices\Pixel 8\Storage\DCIM";
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    rig.disk.folder(camera, vec![]);
+    rig.go(camera);
+    for crumb in ["This PC", "Pixel 8", "Storage", "DCIM"] {
+        assert_eq!(rig.role(crumb), Some(Role::Button), "{crumb}");
+    }
+    assert!(rig.x("This PC") < rig.x("Pixel 8") && rig.x("Storage") < rig.x("DCIM"));
+}
+
+#[gpui_kit::test]
 fn a_click_on_a_crumb_goes_there_and_the_places_have_no_chevron(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me\\Documents");

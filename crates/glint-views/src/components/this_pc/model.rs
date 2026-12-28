@@ -112,9 +112,11 @@ pub(crate) fn is_ejectable(kind: DriveKind) -> bool {
 }
 
 /// Whether a drop of `paths` on the tile at `dest` is taken. Not on a CD or DVD drive (`disc`: its disc is read-only),
-/// not into an archive (read-only), and not where every file already is, so the tile doesn't light for them.
+/// not into an archive (read-only), not on a phone (one of its storages takes them), and not where every file already is,
+/// so the tile doesn't light for them.
 pub(super) fn drop_accepted(paths: &[PathBuf], dest: &Location, disc: bool) -> bool {
-    !disc && !dest.in_archive_path() && paths.iter().any(|path| droppable(path, Path::new(&*dest.os_text())))
+    let takes = !disc && !dest.in_archive_path() && !dest.is_on_device();
+    takes && paths.iter().any(|path| droppable(path, Path::new(&*dest.os_text())))
 }
 
 /// Where the focus goes from a tile. The view maps the arrow keys to these, reversing left and right in
@@ -462,6 +464,11 @@ mod tests {
         assert!(drop_accepted(&files, &Location::from_path("C:\\"), false));
         // A CD or DVD drive is read-only, whatever is dropped.
         assert!(!drop_accepted(&files, &Location::from_path("D:\\"), true));
+        assert!(!drop_accepted(
+            &files,
+            &Location::parse(r"shell:Devices\Pixel 8"),
+            false
+        ));
         // Nothing dropped, nothing taken.
         assert!(!drop_accepted(&[], &Location::from_path("C:\\"), false));
     }

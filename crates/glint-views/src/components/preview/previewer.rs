@@ -294,7 +294,7 @@ impl AnyPreviewer {
             Body::Folder => cx.new(|cx| FolderCard::new(entry.clone(), cx)).into(),
             Body::OnlineOnly => plain(Plain::OnlineOnly, cx).into(),
             Body::Closed => plain(Plain::Closed, cx).into(),
-            Body::InArchive => plain(Plain::InArchive, cx).into(),
+            Body::OutOfReach => plain(Plain::OutOfReach, cx).into(),
             Body::Locked => cx.new(|cx| LockedCard::new(entry, window, cx)).into(),
             Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
             Body::Picture => cx
@@ -471,7 +471,7 @@ mod tests {
             (Body::Folder, "sub", is::<FolderCard>()),
             (Body::OnlineOnly, "cloud.txt", is::<PlainCard>()),
             (Body::Closed, "notes.txt", is::<PlainCard>()),
-            (Body::InArchive, "notes.txt", is::<PlainCard>()),
+            (Body::OutOfReach, "notes.txt", is::<PlainCard>()),
             (Body::Locked, "locked.txt", is::<LockedCard>()),
             (Body::Archive, "pack.zip", is::<ArchiveCard>()),
             (Body::Picture, "photo.bmp", is::<PictureView>()),

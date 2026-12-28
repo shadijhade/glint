@@ -277,6 +277,6 @@ fn folder_of(tab: &Tab) -> Option<&Path> {
     let Location::Disk(folder) = &tab.location else {
         return None;
     };
-    let shows_items = tab.find.is_none() && tab.listing.is_some() && tab.location.server().is_none();
+    let shows_items = tab.find.is_none() && tab.listing.is_some() && tab.location.keeper().is_none();
     (shows_items && folder.to_str().is_some()).then_some(folder)
 }

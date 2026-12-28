@@ -11,7 +11,7 @@ use crate::platform::shell_window;
 use crate::unheard::{Unheard, unheard};
 use glint_core::{archive, fsx};
 use glint_model::cut::after_prefix;
-use glint_model::paths::{into_text, percent_decode};
+use glint_model::paths::{into_text, is_device_path, percent_decode};
 use glint_win::com::Sta;
 use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
 use glint_win::shell::{self, KnownFolder};
@@ -181,6 +181,9 @@ pub(crate) fn says_where(text: &str) -> bool {
 /// (`shell:startup`). This PC is the empty path. It asks Windows, so the UI thread doesn't call it.
 pub(crate) fn typed_path(text: &str) -> Option<String> {
     let text = text.trim().trim_matches('"');
+    if is_device_path(text) {
+        return Some(text.to_owned());
+    }
     if let Some(place) = resolve_virtual_location(text) {
         return Some(place.path);
     }
@@ -586,10 +589,11 @@ fn stand_in_for(
     if hold.is_zero() || !glint_core::verbs::folders_open_here() {
         return Vec::new();
     }
+    let on_disk = |path: &str| is_folder_path(path) && !in_archive_path(path) && !is_device_path(path);
     request
         .open
         .iter()
-        .filter(|t| t.select.is_none() && is_folder_path(&t.path) && !in_archive_path(&t.path))
+        .filter(|t| t.select.is_none() && on_disk(&t.path))
         .filter_map(|target| {
             let folder = target.path.clone();
             let send = send.clone();

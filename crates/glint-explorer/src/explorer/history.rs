@@ -155,11 +155,11 @@ pub(super) fn restored_selection(was: &Selection, entries: &[FileEntry]) -> Sele
 }
 
 /// The path to ask about on disk when a place fails to open: a folder of a drive or a share, not one in an archive or
-/// on a remote connection, nor a place of Glint's own.
+/// on a phone, nor a place of Glint's own.
 pub(super) fn checkable(location: &Location) -> Option<&Path> {
     match location {
         Location::Disk(path) => Some(path),
-        Location::Archive { .. } | Location::Place(_) => None,
+        Location::Archive { .. } | Location::Device(_) | Location::Place(_) => None,
     }
 }
 

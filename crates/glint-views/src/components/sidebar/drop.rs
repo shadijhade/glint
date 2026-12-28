@@ -113,7 +113,9 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
     };
     match place {
         Location::Place(Place::RecycleBin) => Some(Target::Bin),
-        Location::Disk(folder) => Some(Target::Folder(folder.clone())),
+        // What is put on a phone goes into one of its storages.
+        Location::Device(_) if place.keeper().is_some() => None,
+        Location::Disk(folder) | Location::Device(folder) => Some(Target::Folder(folder.clone())),
         Location::Place(_) | Location::Archive { .. } => None,
     }
 }
@@ -192,6 +194,12 @@ mod tests {
             Some(Target::Folder(PathBuf::from("C:\\Users\\me\\Documents")))
         );
         assert_eq!(target_of(&place(Glyph::RecycleBin, RECYCLE_BIN)), Some(Target::Bin));
+        let camera = r"shell:Devices\Pixel 8\Storage\DCIM";
+        assert_eq!(
+            target_of(&place(Glyph::Folder, camera)),
+            Some(Target::Folder(PathBuf::from(camera)))
+        );
+        assert_eq!(target_of(&place(Glyph::Folder, r"shell:Devices\Pixel 8")), None);
         assert_eq!(target_of(&place(Glyph::Recent, RECENT)), None);
         assert_eq!(target_of(&place(Glyph::Gallery, GALLERY)), None);
         assert_eq!(

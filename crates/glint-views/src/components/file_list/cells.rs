@@ -7,7 +7,8 @@ use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::labeled_folder;
 use crate::components::file_grid::thumbnail::{Face, thumbnail_square};
 use crate::components::held_files::spring_bar;
-use crate::components::menus::{on_disk, tooltip_if_cut, tooltip_under};
+use crate::components::menus::kinds::in_shell;
+use crate::components::menus::{tooltip_if_cut, tooltip_under};
 use crate::components::preview::Found;
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
@@ -93,7 +94,7 @@ pub(super) fn size_words(entry: &FileEntry, size: Option<u64>, measuring: bool) 
 /// closed, nor one in the Recycle Bin. The drag part uses it to answer a drop over a row.
 #[must_use]
 pub fn drop_path(entry: &FileEntry) -> Option<&Path> {
-    (entry.dir && on_disk(entry)).then_some(entry.path.as_path())
+    (entry.dir && in_shell(entry)).then_some(entry.path.as_path())
 }
 
 /// Why an item in an archive can't be opened, for its lock mark.

@@ -20,13 +20,15 @@ use crate::plugins::{self, agreed_to, backend, making};
 use crate::theme;
 use drawers::{Drawers, extension_of};
 use glint_core::plugins::Error;
-use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
+use glint_model::entries::{FileEntry, is_locked, is_off_disk, is_online_only};
 use glint_model::file_types::{Kind, has_own_icon};
 use glint_model::grid::{icon_size, thumb_step};
 use glint_model::num::{nearest_f32, saturating_i32};
+use glint_win::shell::device::is_on_device;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::hash::{Hash, Hasher};
+use std::path::Path;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -248,22 +250,22 @@ pub fn is_eligible(entry: &FileEntry) -> bool {
 }
 
 /// The path that `entry`'s pictures are asked for and kept by, if it can have any. The service takes paths as text,
-/// so an item whose path isn't Unicode keeps its icon. So does a program in an archive: all of it would be unpacked for
-/// the icon.
+/// so an item whose path isn't Unicode keeps its icon. So does a program in an archive or on a phone: all of it would be
+/// copied out for the icon.
 fn picture_path(entry: &FileEntry) -> Option<&str> {
-    if entry.dir || is_locked(entry) || (is_archived(entry) && has_own_icon(entry)) {
+    if entry.dir || is_locked(entry) || (is_off_disk(entry) && has_own_icon(entry)) {
         return None;
     }
     entry.path.to_str()
 }
 
-/// Whether the service draws this file itself: an SVG of up to 4 MB, not inside an archive. A cloud file that isn't on
-/// this PC is not drawn (reading it would download it): it asks Windows' cache like any other file.
+/// Whether the service draws this file itself: an SVG of up to 4 MB, not inside an archive nor on a phone. A cloud file
+/// that isn't on this PC is not drawn (reading it would download it): it asks Windows' cache like any other file.
 #[must_use]
 pub fn is_vector(entry: &FileEntry) -> bool {
     is_eligible(entry)
         && matches!(entry.ext(), "svg" | "svgz")
-        && !is_archived(entry)
+        && !is_off_disk(entry)
         && !is_online_only(entry)
         && entry.size <= MAX_SVG
 }
@@ -520,6 +522,10 @@ impl Thumbnails {
                 cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| match event {
                     ExplorerEvent::TabClosed { tab, .. } => this.forget_lane(&tab.to_string(), cx),
                     ExplorerEvent::ListingChanged { same, .. } => this.are_older(*same),
+                    // A phone may have the thumbnails now that it didn't give while it was copied from.
+                    ExplorerEvent::ListAgain => {
+                        this.ask_again(|path, held| held.is_none() && is_on_device(Path::new(path)), cx);
+                    }
                     _ => {}
                 }),
             );
@@ -700,13 +706,20 @@ impl Thumbnails {
         let under_way = self.wanted.keys().filter(|key| is_meant(&key.path, None));
         let under_way: Vec<Key> = under_way.cloned().collect();
         self.take_back(&under_way);
+        let is_wanted = |path: &str, held: Option<&Held>| match held {
+            Some(held) => held.is_old,
+            None => is_meant(path, None),
+        };
+        self.ask_again(is_wanted, cx);
+    }
+
+    /// Asks again for each file that a view shows and `is_wanted` tells, by its path in lower case and what is held of it.
+    /// Not where it is asked for already.
+    fn ask_again(&mut self, is_wanted: impl Fn(&str, Option<&Held>) -> bool, cx: &mut Context<Self>) {
         let mut to_ask = Vec::new();
         for shown in self.viewers.values() {
-            let is_wanted = |key: &Key| match self.held.get(key) {
-                Some(held) => held.is_old,
-                None => is_meant(&key.path, None),
-            };
-            let wants = shown.wants.iter().filter(|(key, _)| is_wanted(key));
+            let wants = shown.wants.iter();
+            let wants = wants.filter(|(key, _)| is_wanted(&key.path, self.held.get(*key)));
             to_ask.extend(wants.map(|(key, (place, want))| (*place, key.clone(), want.clone(), shown.lane.clone())));
         }
         to_ask.sort_unstable_by_key(|(place, ..)| *place);

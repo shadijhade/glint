@@ -56,7 +56,8 @@ struct DriveTile {
     path: Location,
     kind: DriveKind,
     title: SharedString,
-    /// The free space and size as text, or the path for a WSL distribution, or the file system, or "Not ready".
+    /// The free space and size as text, or the path for a WSL distribution, or what a phone is, or the file system, or "Not
+    /// ready".
     subtitle: SharedString,
     /// The file system, shown as a badge (not for WSL).
     fs: String,
@@ -68,9 +69,10 @@ struct DriveTile {
 
 impl DriveTile {
     fn new(drive: &Drive, focus: FocusHandle) -> Self {
-        let wsl = drive.kind == DriveKind::Wsl;
-        let subtitle: SharedString = if wsl {
+        let subtitle: SharedString = if drive.kind == DriveKind::Wsl {
             drive.path.clone().into()
+        } else if drive.kind == DriveKind::Device {
+            portable_device()
         } else {
             let sized = free_of(drive.total, drive.free);
             if !sized.is_empty() {
@@ -94,6 +96,13 @@ impl DriveTile {
             focus,
         }
     }
+}
+
+/// What a phone, a camera or a player is called where a drive says how much room it has: Windows tells that of each of its
+/// storages alone.
+pub(crate) fn portable_device() -> SharedString {
+    // For translators: a phone, a camera or a music player that is plugged in.
+    t!("Portable device")
 }
 
 /// This PC's view of the explorer. One per pane: the pane shows This PC while its tab is This PC.

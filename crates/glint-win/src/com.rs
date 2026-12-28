@@ -4,6 +4,7 @@
 use crate::error::{CallError, Named};
 use std::cell::Cell;
 use std::ffi::OsString;
+use std::io;
 use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
 use std::os::windows::ffi::OsStringExt;
@@ -12,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use windows::Win32::Foundation::RPC_E_WRONG_THREAD;
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCancelCall, CoEnableCallCancellation, CoInitializeEx,
-    CoTaskMemFree, CoUninitialize,
+    CoTaskMemFree, CoUninitialize, IStream,
 };
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::System::Threading::GetCurrentThreadId;
@@ -122,6 +123,19 @@ impl Drop for Sta {
         // SAFETY: balances the `CoInitializeEx` of `enter`, on the same thread.
         unsafe { CoUninitialize() };
     }
+}
+
+/// Reads from `stream` into `buf`, as [`std::io::Read::read`] says.
+///
+/// # Errors
+///
+/// When what is behind the stream can't be read.
+pub(crate) fn read_stream(stream: &IStream, buf: &mut [u8]) -> io::Result<usize> {
+    let (most, mut read) = (u32::try_from(buf.len()).unwrap_or(u32::MAX), 0);
+    // SAFETY: a method of a live stream, given room for at least `most` bytes and a number to say how many it wrote.
+    let done = unsafe { stream.Read(buf.as_mut_ptr().cast(), most, Some(&raw mut read)) };
+    done.ok()?;
+    Ok(read.min(most) as usize)
 }
 
 /// A string that COM allocated with `CoTaskMemAlloc`, freed when dropped.

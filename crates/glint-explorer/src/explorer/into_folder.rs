@@ -200,7 +200,10 @@ impl Explorer {
     /// The active tab, where its items can be put in a folder or taken out of one: it shows a folder that can be changed
     /// ([`Explorer::new_item_folder`]), not a search's results. Says why not when it can't.
     fn rearranged_tab(&mut self, cx: &mut Context<Self>) -> Option<TabId> {
-        let (tab, _) = self.new_item_folder(cx)?;
+        let (tab, folder) = self.new_item_folder(cx)?;
+        if Self::device_notice(&[folder.to_path_buf()], cx) {
+            return None;
+        }
         if self.tabs.get(&tab)?.find.is_some() {
             let why = crate::t!("Not while a search's results are shown").to_string();
             cx.emit(ExplorerEvent::Notice(Notice::Message(why)));
@@ -282,7 +285,7 @@ impl Explorer {
                     // longer finds the items once the folder has another name.
                     this.remember_undo(UndoWhat::Move(count), undo, cx);
                 } else {
-                    this.remember_moved(count, &folder, undo, cx);
+                    this.remember_moved(count, &folder, Some(undo), cx);
                 }
                 let made = Some(vec![folder.clone()]);
                 this.show_made(tab, seen, Location::from_path(&parent), made, cx)
@@ -297,7 +300,7 @@ impl Explorer {
 
     /// Whether [`Explorer::take_out`] is for `folder`. It isn't for a link, as that would empty the folder it leads to, nor
     /// for a folder the PC needs where it is (Windows' own, a known one such as Documents, one with a known one in it), nor
-    /// for the folder shown, nor for one that a place such as Recent lists.
+    /// for the folder shown, nor for one that a place such as Recent lists, nor on a phone.
     #[must_use]
     pub fn can_take_out(&self, folder: &FileEntry) -> bool {
         let path = folder.path.as_path();
@@ -305,6 +308,7 @@ impl Explorer {
         folder.dir
             && folder.attrs & attr::REPARSE_POINT == 0
             && self.current_location().is_folder_path()
+            && !self.current_location().is_on_device()
             && !self.known.iter().any(|known| holds(&known.path))
             && !off_limits(&into_text(path))
             && !self.shows(self.active_tab_id(), path)
@@ -372,7 +376,8 @@ impl Explorer {
                     };
                     let (out, count) = (back.iter().filter_map(right_here).collect(), back.len());
                     let from = recycled.as_ref().map(|(_, done)| ways_back(done)).unwrap_or_default();
-                    this.remember_moved(count, &parent, put_back(&folder.path, &at, &now, back, from), cx);
+                    let undo = put_back(&folder.path, &at, &now, back, from);
+                    this.remember_moved(count, &parent, Some(undo), cx);
                     if let Some((op, done)) = &recycled {
                         this.follow(op, done, cx);
                     }

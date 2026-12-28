@@ -1,5 +1,6 @@
 //! Several items of the shell in one array, as its handlers for more than one item take them.
 
+use super::device;
 use super::id_list::{IdList, InFolder};
 use super::open::folder_of;
 use crate::error::{CallError, Named};
@@ -82,8 +83,10 @@ fn id_lists(paths: &[PathBuf]) -> Result<Vec<IdList>, ItemsError> {
             folder = lists.last().and_then(InFolder::of);
         }
         before = parent;
+        // A phone answers for each item by its name slower than its folder's list does, which its whole path is read by.
         let named = folder
             .as_ref()
+            .filter(|_| !device::is_on_device(path))
             .zip(path.file_name())
             .and_then(|(folder, name)| folder.item(name));
         // What the folder doesn't find is asked for by its whole path, which has the last word.

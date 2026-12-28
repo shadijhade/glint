@@ -3,8 +3,8 @@
 //! The extension lists are the dialogs' own (each dialog checks what it's given again) and must stay in step with
 //! them.
 
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_online_only, is_recycled};
-use glint_model::paths::share_root;
+use glint_model::entries::{FileEntry, is_closed, is_off_disk, is_on_device, is_online_only, is_recycled};
+use glint_model::paths::Keeper;
 use std::path::Path;
 
 /// Pictures, by their extensions.
@@ -23,10 +23,15 @@ fn has(list: &[&str], ext: &str) -> bool {
     list.contains(&ext)
 }
 
-/// On disk, where Windows' own tools can reach it: not in an archive, the Recycle Bin or a closed folder.
+/// On disk, where Windows' own tools can reach it: not in an archive, on a phone, in the Recycle Bin or a closed folder.
 #[must_use]
 pub fn on_disk(e: &FileEntry) -> bool {
-    !is_archived(e) && !is_recycled(e) && !is_closed(e)
+    !is_off_disk(e) && !is_recycled(e) && !is_closed(e)
+}
+
+/// Where Windows' shell copies, moves and deletes it, and has a menu for it: on disk, or on a phone.
+pub(crate) fn in_shell(e: &FileEntry) -> bool {
+    on_disk(e) || is_on_device(e)
 }
 
 /// A path that starts with a drive letter, a colon and a backslash.
@@ -42,19 +47,19 @@ pub(crate) fn readable(e: &FileEntry) -> bool {
     on_disk(e) && !is_online_only(e)
 }
 
-/// The server that shares it, when it is a shared folder itself (`\\nas\photos`): only that server renames, moves and
-/// deletes it, or puts something beside it.
-pub(crate) fn shared_by(e: &FileEntry) -> Option<&str> {
-    // Asked of every item of a selection, however big: a file is never a share.
+/// Who alone renames, moves and deletes it, or puts something beside it: the server that shares it, when it is a shared
+/// folder itself (`\\nas\photos`), or the phone whose storage it is.
+pub(crate) fn kept_by(e: &FileEntry) -> Option<Keeper<'_>> {
+    // Asked of every item of a selection, however big: a file is neither.
     if !e.dir {
         return None;
     }
-    e.path.to_str().and_then(share_root).map(|(server, _)| server)
+    e.path.to_str().and_then(Keeper::of_item)
 }
 
 /// Its marks can be read where it is. A share has none: the folder an item is in keeps what the item itself can't.
 pub(crate) fn takes_marks(e: &FileEntry) -> bool {
-    readable(e) && shared_by(e).is_none()
+    readable(e) && kept_by(e).is_none()
 }
 
 /// A picture, there to be read.
@@ -119,7 +124,7 @@ mod tests {
     fn a_share_is_its_servers_and_takes_no_marks() {
         let share = folder(r"\\nas", "photos");
         assert_eq!(share.path, Path::new(r"\\nas\photos"));
-        assert_eq!(shared_by(&share), Some("nas"));
+        assert_eq!(kept_by(&share), Some(Keeper::Server("nas")));
         assert!(readable(&share) && !takes_marks(&share));
         // What is in it is like anything on a disk.
         for item in [
@@ -127,9 +132,23 @@ mod tests {
             file(r"\\nas\photos", "a.png", 1, 0),
             folder("C:\\x", "y"),
         ] {
-            assert_eq!(shared_by(&item), None, "{}", item.name);
+            assert_eq!(kept_by(&item), None, "{}", item.name);
             assert!(takes_marks(&item), "{}", item.name);
         }
+    }
+
+    #[test]
+    fn what_is_on_a_phone_is_there_for_windows_and_for_no_tool() {
+        let on_phone = |mut entry: FileEntry| {
+            entry.attrs |= attr::ON_DEVICE;
+            entry
+        };
+        let phone = r"shell:Devices\Pixel 8";
+        let storage = on_phone(folder(phone, "Storage"));
+        assert_eq!(kept_by(&storage), Some(Keeper::Device("Pixel 8")));
+        let photo = on_phone(file(r"shell:Devices\Pixel 8\Storage", "a.png", 1, 0));
+        assert!(kept_by(&photo).is_none() && in_shell(&photo) && !on_disk(&photo));
+        assert!(!is_picture_file(&photo) && !can_rotate(&photo) && !can_wallpaper(&photo) && !takes_marks(&photo));
     }
 
     #[test]

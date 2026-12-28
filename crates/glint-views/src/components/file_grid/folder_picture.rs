@@ -50,7 +50,7 @@ pub(crate) fn folder_at(place: &Location, label: Option<Hsla>, across: Pixels, c
 pub(crate) fn open_folder(place: &Location, across: Pixels, cx: &mut App) -> Div {
     let label = match place {
         Location::Disk(path) => label_of(path, cx),
-        Location::Archive { .. } | Location::Place(_) => None,
+        Location::Archive { .. } | Location::Device(_) | Location::Place(_) => None,
     };
     folder_at(place, label, across, cx)
 }

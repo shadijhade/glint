@@ -27,7 +27,8 @@ use glint_core::recycle::has_no_bin;
 use glint_model::entries::child_path;
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
-use glint_model::paths::{base_name, into_text, is_recycle_bin, name_there, server_alone, share_root};
+use glint_model::paths::{Keeper, base_name, into_text, is_recycle_bin, name_there};
+use glint_win::shell::device::is_on_device;
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, Task, WeakEntity};
 use std::cell::LazyCell;
 use std::collections::{HashMap, HashSet};
@@ -159,21 +160,24 @@ pub(super) async fn may_recycle(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, 
     heard.recv().await.is_ok()
 }
 
-/// Whether one of `sources` is in `dest` already. A copy of it there is Windows' own, which names it "… - Copy", and so is a
-/// move, which leaves it alone: the queue would ask about every name, each taken by the item itself.
-pub(super) fn any_in_place(sources: &[PathBuf], dest: &Path) -> bool {
-    sources.iter().any(|source| in_folder(source, dest))
+/// Whether the copy queue copies or moves `sources` into `dest`. With one of them in `dest` already it is for Windows, which
+/// names a copy "… - Copy" and leaves a move alone: the queue would ask about every name, each taken by the item itself.
+/// What is on a phone, or goes to one, only Windows can reach.
+pub(super) fn queues(sources: &[PathBuf], dest: &Path) -> bool {
+    !is_on_device(dest)
+        && !sources
+            .iter()
+            .any(|source| in_folder(source, dest) || is_on_device(source))
 }
 
-/// The copy or move of `op` that the copy queue does: one into another folder. With an item already in `dest` it is
-/// Windows' own ([`any_in_place`]).
+/// The copy or move of `op`, if the copy queue does it ([`queues`]).
 fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<PathBuf>, PathBuf)> {
     let (kind, sources, dest) = match op {
         FileOp::Copy { sources, dest } => (JobKind::Copy, sources, dest),
         FileOp::Move { sources, dest } => (JobKind::Move, sources, dest),
         _ => return None,
     };
-    (!any_in_place(sources, dest)).then(|| (kind, sources.clone(), dest.clone()))
+    queues(sources, dest).then(|| (kind, sources.clone(), dest.clone()))
 }
 
 /// What the person is told of the items whose marks didn't come along and stay where they were, with why for the
@@ -293,6 +297,15 @@ pub(super) fn done_before(error: &FileOpError) -> Performed {
 pub(super) fn takes_back(op: &FileOp, performed: &Performed) -> Option<UndoAction> {
     let went = performed.went();
     let &(first_from, first_to) = went.first()?;
+    // A phone has no Recycle Bin for a copy, and what is moved from it or to it is a copy there, with the original gone.
+    let is_final = match op {
+        FileOp::Copy { .. } | FileOp::CopyInto { .. } => went.iter().any(|(_, to)| is_on_device(to)),
+        FileOp::Move { .. } => went.iter().any(|(from, to)| is_on_device(from) || is_on_device(to)),
+        _ => false,
+    };
+    if is_final {
+        return None;
+    }
     // Taking back a copy recycles it rather than deleting it for good.
     let recycle = |went: &[Went<'_>]| UndoAction::Recycle(went.iter().map(|(_, to)| to.to_path_buf()).collect());
     let back = |went: &[Went<'_>]| -> Vec<MoveItem> {
@@ -349,10 +362,10 @@ impl Explorer {
     pub(super) fn after_file_op(&mut self, op: &FileOp, performed: &Performed, cx: &mut Context<Self>) {
         let went = performed.went();
         let count = went.len();
-        if let (Some(&(first_from, first_to)), Some(back)) = (went.first(), takes_back(op, performed)) {
-            match op {
-                FileOp::Copy { dest, .. } => {
-                    let undo = self.remember_undo(UndoWhat::Copy(count), back, cx);
+        if let Some(&(first_from, first_to)) = went.first() {
+            match (op, takes_back(op, performed)) {
+                (FileOp::Copy { dest, .. }, back) => {
+                    let undo = back.map(|back| self.remember_undo(UndoWhat::Copy(count), back, cx));
                     cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                         count,
                         dest: dest.clone(),
@@ -360,26 +373,37 @@ impl Explorer {
                     }));
                 }
                 // Sync's copies land in subfolders, out of sight: it says so.
-                FileOp::CopyInto {
-                    by: CopyingInto::Sync, ..
-                } => {
+                (
+                    FileOp::CopyInto {
+                        by: CopyingInto::Sync, ..
+                    },
+                    Some(back),
+                ) => {
                     let undo = self.remember_undo(UndoWhat::Sync(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Synced { count, undo }));
                 }
-                FileOp::CopyInto {
-                    by: CopyingInto::Paste, ..
-                } => {
-                    let undo = self.remember_undo(UndoWhat::Copy(count), back, cx);
+                (
+                    FileOp::CopyInto {
+                        by: CopyingInto::Paste, ..
+                    },
+                    back,
+                ) => {
+                    let undo = back.map(|back| self.remember_undo(UndoWhat::Copy(count), back, cx));
                     cx.emit(ExplorerEvent::Operation(OpNotice::CopiedIntoEach { count, undo }));
                 }
-                FileOp::Move { dest, .. } => self.remember_moved(count, dest, back, cx),
-                FileOp::Rename { .. } => self.remember_renamed(first_from, first_to, cx),
-                FileOp::Delete { .. } => {
+                (FileOp::Move { dest, .. }, back) => {
+                    if back.is_none() {
+                        self.take_along(&went.iter().copied().collect(), cx);
+                    }
+                    self.remember_moved(count, dest, back, cx);
+                }
+                (FileOp::Rename { .. }, _) => self.remember_renamed(first_from, first_to, cx),
+                (FileOp::Delete { .. }, Some(back)) => {
                     let undo = self.remember_undo(UndoWhat::Delete(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count, undo }));
                 }
                 // What had the name of an item went to the Recycle Bin for it: the same Ctrl+Z brings it back.
-                FileOp::Restore { items, .. } => match restored_and_replaced(items, &went).0.len() {
+                (FileOp::Restore { items, .. }, Some(back)) => match restored_and_replaced(items, &went).0.len() {
                     0 => {
                         let undo = self.remember_undo(UndoWhat::Delete(count), back, cx);
                         cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count, undo }));
@@ -390,7 +414,7 @@ impl Explorer {
                     }
                 },
                 // Undo's own step is told where it runs, and deleting for good has nothing to take back.
-                FileOp::MoveBack { .. } | FileOp::Purge { .. } => {}
+                _ => {}
             }
         }
         self.follow(op, performed, cx);
@@ -411,10 +435,16 @@ impl Explorer {
         }
     }
 
-    /// Remembers for Undo that `count` items moved into `dest`, and what takes that back, and says so with an Undo
-    /// button.
-    pub(super) fn remember_moved(&mut self, count: usize, dest: &Path, action: UndoAction, cx: &mut Context<Self>) {
-        let undo = self.remember_undo(UndoWhat::Move(count), action, cx);
+    /// Remembers for Undo that `count` items moved into `dest`, and what takes that back, if anything does, and says so with
+    /// an Undo button.
+    pub(super) fn remember_moved(
+        &mut self,
+        count: usize,
+        dest: &Path,
+        action: Option<UndoAction>,
+        cx: &mut Context<Self>,
+    ) {
+        let undo = action.map(|action| self.remember_undo(UndoWhat::Move(count), action, cx));
         cx.emit(ExplorerEvent::Operation(OpNotice::Moved {
             count,
             dest: dest.to_path_buf(),
@@ -477,7 +507,7 @@ impl Explorer {
     }
 
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
-    /// folder Windows keeps closed, nor a server's list of shares, nor the Recycle Bin.
+    /// folder Windows keeps closed, nor a server's list of shares or a phone's of its storages, nor the Recycle Bin.
     #[must_use]
     pub fn other_pane_folder(&self) -> Option<(TabId, PathBuf)> {
         let other = self.other_pane(self.active_pane)?;
@@ -502,7 +532,7 @@ impl Explorer {
             let why = match other {
                 Some(other) if other.archive().is_some() => OtherPane::ReadOnly,
                 Some(other) if other.is_closed() => OtherPane::Closed,
-                Some(other) if other.find.is_none() && Self::shared_notice(other.server(), cx) => {
+                Some(other) if other.find.is_none() && Self::kept_notice(other.keeper(), cx) => {
                     return Task::ready(());
                 }
                 _ => OtherPane::NoFolder,
@@ -514,7 +544,7 @@ impl Explorer {
             self.closed_notice(Some(tab_id), cx);
             return Task::ready(());
         }
-        if kind == JobKind::Move && Self::shared_notice(sharing(&paths), cx) {
+        if kind == JobKind::Move && Self::kept_notice(keeper_of(&paths), cx) {
             return Task::ready(());
         }
         if self.recycle_bin_of(Some(tab_id)) {
@@ -761,7 +791,7 @@ impl Explorer {
             self.closed_notice(Some(tab), cx);
             return Task::ready(());
         }
-        if Self::shared_notice(sharing(&paths), cx) {
+        if Self::kept_notice(keeper_of(&paths), cx) {
             return Task::ready(());
         }
         let count = paths.len();
@@ -838,9 +868,10 @@ pub(super) struct CopyInto {
     pub target: PathBuf,
 }
 
-/// Copies or moves the items of `job` into its target, and selects them in its target tab while that still shows it. The
-/// common half of [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
-pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto) {
+/// Copies or moves the items of `job` into its target, and selects them in its target tab while that still shows it. What
+/// was done, `None` when it failed or the queue has it. The common half of [`Explorer::copy_to_other_pane`] and
+/// [`Explorer::copy_staged`].
+pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto) -> Option<Performed> {
     let CopyInto {
         kind,
         sources,
@@ -850,17 +881,19 @@ pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, jo
     let (count, began) = (sources.len(), Instant::now());
     let (op, working) = copy_or_move(kind, sources.clone(), target.clone());
     match run_op_busy(this, cx, op, working).await {
-        Ok(done) => {
-            let Some(done) = done.filter(|done| done.completed) else {
-                return;
-            };
+        Ok(Some(done)) if done.completed => {
             let select = placed(&done, &sources, &target);
             let navigation = this.update(cx, |this, cx| this.show_again(target_tab, &target, select, began, cx));
             if let Ok(Some(navigation)) = navigation {
                 navigation.await;
             }
+            Some(done)
         }
-        Err(error) => notify_failed(this, cx, Failing::CopyOrMove { kind, count }, error),
+        Ok(done) => done,
+        Err(error) => {
+            notify_failed(this, cx, Failing::CopyOrMove { kind, count }, error);
+            None
+        }
     }
 }
 
@@ -883,11 +916,11 @@ fn copy_or_move(kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf) -> (FileOp,
 }
 
 /// Whether a drop on the folder `dest` would do something with `path`: it isn't in `dest` already, it is neither
-/// `dest` nor a folder above it, and `dest` is no server's list of shares.
+/// `dest` nor a folder above it, and `dest` is no list that somebody else keeps ([`Keeper`]).
 #[must_use]
 pub fn droppable(path: &Path, dest: &Path) -> bool {
     !spelled_in(path, dest)
-        && listed_server(dest).is_none()
+        && listed_by(dest).is_none()
         && !in_folder(path, dest)
         && !dest.ancestors().any(|above| same_item(above, path))
 }
@@ -905,17 +938,16 @@ fn spelled_in(path: &Path, folder: &Path) -> bool {
     name.is_some_and(|name| !name.is_empty() && !name.iter().any(|unit| matches!(unit, b'\\' | b'/')))
 }
 
-/// The server that shares one of `paths`, and so alone renames, moves and deletes it.
-pub(super) fn sharing(paths: &[impl AsRef<Path>]) -> Option<&str> {
-    let shares = paths
+/// The keeper of one of `paths`, who alone renames, moves and deletes it.
+pub(super) fn keeper_of(paths: &[impl AsRef<Path>]) -> Option<Keeper<'_>> {
+    paths
         .iter()
-        .filter_map(|path| path.as_ref().to_str().and_then(share_root));
-    shares.map(|(server, _)| server).next()
+        .find_map(|path| path.as_ref().to_str().and_then(Keeper::of_item))
 }
 
-/// The server whose shared folders `folder` lists (`\\nas`), to which it alone adds.
-pub(super) fn listed_server(folder: &Path) -> Option<&str> {
-    folder.to_str().and_then(server_alone)
+/// The keeper whose list `folder` is (`\\nas`), who alone adds to it.
+pub(super) fn listed_by(folder: &Path) -> Option<Keeper<'_>> {
+    folder.to_str().and_then(Keeper::of_list)
 }
 
 /// Whether `dest` is the Recycle Bin, which takes every drop as a move. Glint's places are named by text.

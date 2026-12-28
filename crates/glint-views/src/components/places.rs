@@ -41,7 +41,7 @@ impl KnownPlace {
     /// folders it is in (Documents, and everything under it), else none of its own.
     pub fn light(&mut self, location: &Location, known: &Arc<[KnownFolder]>, cx: &App) -> Option<Hsla> {
         let place = match location {
-            Location::Place(Place::ThisPc | Place::Plugin(_)) => return None,
+            Location::Place(Place::ThisPc | Place::Plugin(_)) | Location::Device(_) => return None,
             Location::Place(Place::RecycleBin) => theme::Place::RecycleBin,
             Location::Place(Place::Recent) => theme::Place::Recent,
             Location::Place(Place::Gallery) => theme::Place::Gallery,

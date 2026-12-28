@@ -11,6 +11,7 @@ use super::types::{ExplorerEvent, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
+use glint_win::shell::device::is_on_device;
 use gpui_kit::{Context, Task};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -86,7 +87,7 @@ impl Explorer {
             self.closed_notice(Some(tab), cx);
             return None;
         }
-        if Self::shared_notice(self.tabs.get(&tab)?.server(), cx) {
+        if Self::kept_notice(self.tabs.get(&tab)?.keeper(), cx) {
             return None;
         }
         Some((tab, folder))
@@ -165,6 +166,13 @@ impl Explorer {
         self.make_item(name, NewItem::Folder, Naming::Given, cx)
     }
 
+    /// Remembers for Undo that `made` was just made, as `what` says. A phone has no Recycle Bin that would take it back.
+    pub(super) fn remember_made(&mut self, what: UndoWhat, made: &Path, cx: &mut Context<Self>) {
+        if !is_on_device(made) {
+            self.remember_undo(what, UndoAction::Recycle(vec![made.to_path_buf()]), cx);
+        }
+    }
+
     /// Creates `name`, a folder or an empty file, in the open folder, numbered like File Explorer when the name is
     /// taken; reads the folder again with it selected and starts renaming it where `naming` says so. Undo recycles it.
     fn make_item(&mut self, name: &str, item: NewItem, naming: Naming, cx: &mut Context<Self>) -> Task<()> {
@@ -185,7 +193,7 @@ impl Explorer {
                         NewItem::Folder => UndoWhat::NewFolder(name),
                         NewItem::File => UndoWhat::NewFile(name),
                     };
-                    this.remember_undo(what, UndoAction::Recycle(vec![created.clone()]), cx);
+                    this.remember_made(what, &created, cx);
                     this.show_made(tab, seen, folder, Some(vec![created.clone()]), cx)
                 })
                 .ok();
@@ -206,6 +214,10 @@ impl Explorer {
         let Some((tab, folder)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
+        // The app that makes one, or the template that is copied, needs a folder on a disk.
+        if Self::device_notice(&[folder.to_path_buf()], cx) {
+            return Task::ready(());
+        }
         let seen = self.seen(tab);
         let making = self.source.new_file(Path::new(&folder.os_text()), &kind.ext);
         cx.spawn(async move |this, cx| {
@@ -226,11 +238,8 @@ impl Explorer {
                 .update(cx, |this, cx| {
                     match &created {
                         Some(created) => {
-                            this.remember_undo(
-                                UndoWhat::NewFile(base_name(&into_text(created)).to_owned()),
-                                UndoAction::Recycle(vec![created.clone()]),
-                                cx,
-                            );
+                            let what = UndoWhat::NewFile(base_name(&into_text(created)).to_owned());
+                            this.remember_made(what, created, cx);
                         }
                         None => cx.emit(ExplorerEvent::Operation(OpNotice::AppIsMakingIt {
                             kind: kind.name.clone(),

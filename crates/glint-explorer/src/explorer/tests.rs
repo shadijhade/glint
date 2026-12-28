@@ -2972,7 +2972,7 @@ fn a_drive_that_is_slow_to_answer_is_shown_as_it_says_once_it_has(cx: &mut TestA
         h.event_log().borrow_mut().clear();
         let mut stick = drives_at(&["E:\\"]).remove(0);
         stick.label = label.into();
-        late.try_send(stick).unwrap();
+        late.try_send(Late::Drive(stick)).unwrap();
         cx.run_until_parked();
         let names = |e: &Explorer| e.drives().iter().map(|drive| drive.label.clone()).collect::<Vec<_>>();
         (h.read(cx, names), h.events())

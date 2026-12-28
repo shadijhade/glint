@@ -13,7 +13,7 @@ use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions, NoAccess};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::entries::{FileEntry, attr};
+use glint_model::entries::{FileEntry, attr, is_on_device};
 use glint_model::format::format_size;
 use glint_model::location::Location;
 use glint_model::store::ViewMode;
@@ -28,8 +28,8 @@ pub enum Plain {
     OnlineOnly,
     /// In a folder Windows keeps closed to this account.
     Closed,
-    /// In an archive, and of a type only Windows' own previewers show.
-    InArchive,
+    /// In an archive or on a phone, and of a type only Windows' own previewers show.
+    OutOfReach,
 }
 
 /// A [`Plain`] card for one file.
@@ -81,11 +81,15 @@ impl Render for PlainCard {
                 cx,
             )
             .children(get_access(&self.entry, cx)),
-            Plain::InArchive => no_preview(
-                &self.entry,
-                t!("Windows' previewers can't look inside an archive. Open the file to see it."),
-                cx,
-            ),
+            Plain::OutOfReach => {
+                let why = if is_on_device(&self.entry) {
+                    // For translators: the device is a phone, a camera or a player that is plugged in.
+                    t!("Windows' previewers can't read a file on the device. Open the file to see it.")
+                } else {
+                    t!("Windows' previewers can't look inside an archive. Open the file to see it.")
+                };
+                no_preview(&self.entry, why, cx)
+            }
         }
     }
 }
@@ -319,8 +323,8 @@ impl FolderCard {
     }
 
     /// The folder's size when it has been measured here (the explorer's folder sizes), else a Recycle Bin item's own,
-    /// as Windows noted it; and whether "Calculate folder sizes" is offered (the folder is in the one on screen, and no
-    /// share, as a server's list of them isn't measured) and is running now.
+    /// as Windows noted it; and whether "Calculate folder sizes" is offered (the folder is in the one on screen, and
+    /// neither a share, as a server's list of them isn't measured, nor on a phone) and is running now.
     fn size(&self, cx: &App) -> (Option<u64>, bool, bool) {
         let recycled = self.entry.attrs & attr::RECYCLED != 0;
         let Some(explorer) = explorer::try_explorer(cx) else {
@@ -331,7 +335,7 @@ impl FolderCard {
         let measured = explorer.folder_size(&parent, &self.entry.name);
         (
             measured.or_else(|| recycled.then_some(self.entry.size)),
-            parent.same(explorer.current_location()) && parent.server().is_none(),
+            parent.same(explorer.current_location()) && parent.keeper().is_none() && !parent.is_on_device(),
             explorer.is_sizing(),
         )
     }

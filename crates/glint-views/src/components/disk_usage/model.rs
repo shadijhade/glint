@@ -433,7 +433,7 @@ impl Usage {
             return;
         };
         // Nor a server's list of shares, which is no folder to measure.
-        if !folder.is_folder_path() || folder.server().is_some() {
+        if !folder.is_folder_path() || folder.is_on_device() || folder.keeper().is_some() {
             self.leave_for(tab, folder);
             return;
         }

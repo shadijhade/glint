@@ -41,6 +41,11 @@ pub fn unix_ms(ticks: u64) -> Option<i64> {
     Some(ticks / 10_000 - UNIX_EPOCH_MS)
 }
 
+/// `time` as [`unix_ms`] gives its ticks.
+pub(crate) fn file_time_ms(time: FILETIME) -> Option<i64> {
+    unix_ms(ticks(time))
+}
+
 /// [`unix_ms`], saturating at 0, the start of 1970: no time and every time before 1970 are 0.
 #[must_use]
 pub fn unix_ms_saturating(ticks: u64) -> i64 {

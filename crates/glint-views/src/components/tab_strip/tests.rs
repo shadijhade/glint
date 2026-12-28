@@ -190,6 +190,23 @@ fn a_tab_on_an_archive_has_an_archives_picture_and_one_on_a_folder_in_it_a_folde
     assert_eq!(glyph(&mut cx, "C:\\a"), Glyph::Folder);
 }
 
+#[gpui_kit::test]
+fn a_tab_on_a_phone_has_a_phones_picture_and_one_on_a_folder_in_it_a_folders(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    let glyph = |cx: &mut VisualTestContext, path: &str| {
+        let place = Location::parse(path);
+        ex(cx).read_with(cx, |e, _| glyph_at(e, &place))
+    };
+    let phone = glyph(&mut cx, r"shell:Devices\Pixel 8");
+    let kind = DriveKind::Device;
+    assert!(
+        matches!(phone, Glyph::Drive { kind: shown, letter: None, .. } if shown == kind),
+        "{phone:?}"
+    );
+    assert_eq!(glyph(&mut cx, r"shell:Devices\Pixel 8\Storage\DCIM"), Glyph::Folder);
+}
+
 /// The listing says what is an archive. By its name alone the folder "old.zip" was one, and an archive in another wasn't.
 #[gpui_kit::test]
 fn a_tab_has_the_picture_of_what_it_turned_out_to_show(cx: &mut TestAppContext) {

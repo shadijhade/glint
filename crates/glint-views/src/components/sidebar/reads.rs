@@ -3,6 +3,7 @@
 
 use super::Sidebar;
 use super::rows::{count_key, reads_files};
+use crate::explorer::DriveKind;
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence, state};
 
@@ -51,7 +52,10 @@ impl Sidebar {
     /// Asks instant search how many items each saved search finds now. Searches whose filters read the files can't be
     /// counted by the index and show nothing.
     pub(super) fn recount(&mut self, cx: &mut Context<Self>) {
-        let drives: Vec<String> = self.explorer.read(cx).drives().iter().map(|d| d.path.clone()).collect();
+        // No index has what is on a phone.
+        let drives = self.explorer.read(cx).drives().iter();
+        let on_disk = drives.filter(|drive| drive.kind != DriveKind::Device);
+        let drives: Vec<String> = on_disk.map(|drive| drive.path.clone()).collect();
         let saved = persistence::app(cx)
             .map(|a| a.saved_searches.clone())
             .unwrap_or_default();

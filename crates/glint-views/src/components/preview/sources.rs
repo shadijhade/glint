@@ -16,7 +16,7 @@ use glint_core::doctext::{self, Reading};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_core::postscript;
 use glint_core::shell::{self, QuarterTurn};
-use glint_model::entries::{FileEntry, is_archived};
+use glint_model::entries::{FileEntry, is_off_disk};
 use glint_model::page_text::PageText;
 use glint_model::paths::into_text;
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
@@ -251,7 +251,7 @@ pub struct Sources {
     pub document: Ask<Result<Reading, Unread>>,
     /// What is directly inside a folder.
     pub counts: Ask<Result<Counts, CountError>>,
-    /// A file in an archive (or on a remote), copied out to a temp file to be shown: its path.
+    /// A file in an archive or on a phone, copied out to a temp file to be shown: its path.
     pub extract: Ask<Result<PathBuf, ArchiveError>>,
     /// What an archive holds.
     pub archive: Ask<Result<ArchiveFacts, ArchiveError>>,
@@ -372,9 +372,9 @@ impl Sources {
         }
     }
 
-    /// The file of `entry` on this PC's disk: its own, or the copy made of one in an archive.
+    /// The file of `entry` on this PC's disk: its own, or the copy made of one in an archive or on a phone.
     pub fn file_of(&self, entry: &FileEntry) -> Fut<Result<PathBuf, ArchiveError>> {
-        if is_archived(entry) {
+        if is_off_disk(entry) {
             return (self.extract)(&entry.path);
         }
         let path = entry.path.clone();

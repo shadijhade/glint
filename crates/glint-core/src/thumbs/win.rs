@@ -3,11 +3,13 @@
 
 use super::{Outcome, Pixels, from_smaller_size, icon, own, straighten_alpha};
 use crate::archive::extract;
+use crate::device;
 use crate::postscript;
 use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::paths::into_text;
 use glint_win::CallError;
 use glint_win::pdf::PageRenderer;
+use glint_win::shell::device::is_on_device;
 use glint_win::shell::{Making, PictureKind, ShellItem, ThumbnailCache, associations};
 use std::cell::{OnceCell, RefCell};
 use std::ffi::OsStr;
@@ -140,7 +142,30 @@ fn cached(path: &Path, size: u32) -> Result<Pixels, Failed> {
     FIRST.alone(|| from_shell(path, size, true))
 }
 
+/// What the file at `path`, on a phone or a camera, is shown by: its type's icon, or the thumbnail that the device has of
+/// it, which Windows asks it for. Its contents aren't read.
+fn on_device(path: &Path, size: u32, lookup: bool) -> Outcome {
+    if let Some(icon) = icon::of_type::outcome(path, size) {
+        return icon;
+    }
+    if lookup {
+        return Outcome::NotCached;
+    }
+    let started = Instant::now();
+    match device::thumbnail(path, || from_shell(path, size, false)) {
+        Some(Ok(pixels)) => Outcome::Found {
+            pixels,
+            ms: nearest_f32(started.elapsed().as_secs_f64() * 1000.0),
+        },
+        // A device that another program copies from says the same as one that has none.
+        _ => Outcome::Nothing { lasting: false },
+    }
+}
+
 pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
+    if is_on_device(path) {
+        return on_device(path, size, lookup);
+    }
     // A program or a shortcut is shown by its icon, which isn't in Windows' cache. Windows is only asked about a
     // shortcut that has none, for a picture of the file it leads to.
     if let Some(carrier) = icon::Carrier::of(path) {
@@ -279,6 +304,9 @@ pub(super) fn item_at(path: &Path) -> Result<ShellItem, CallError> {
     let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
         return ShellItem::from_path(path);
     };
+    if is_on_device(path) {
+        return ShellItem::from_path(path);
+    }
     let item = FOLDER.with_borrow_mut(|kept| {
         if kept.as_ref().is_none_or(|(at, _)| at != folder) {
             *kept = Some((folder.to_owned(), ShellItem::from_path(folder).ok()));

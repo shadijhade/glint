@@ -104,7 +104,9 @@ impl MenuHost {
     /// Looks at what lies around what a menu is for, when a plugin's command asks for that. Says whether it does.
     fn look_around(&mut self, pane: usize, what: &Awaited, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.data.around.clear();
-        let folder = |place: &Location| place.is_folder_path().then(|| custom::folder(place.to_path_buf()));
+        let folder = |place: &Location| {
+            (place.is_folder_path() && !place.is_on_device()).then(|| custom::folder(place.to_path_buf()))
+        };
         let items = match what {
             Awaited::Items(chosen) => chosen.iter().all(on_disk).then(|| custom::items(chosen)),
             Awaited::Folder(_) => try_explorer(cx).and_then(|e| folder(&e.read(cx).pane_tab(pane)?.location)),
@@ -288,12 +290,13 @@ impl MenuHost {
     }
 
     /// The folder `pane` shows, when Aware can find out about it; None when it isn't a plain folder on a drive
-    /// (search results, an archive, a folder with no access, the Recycle Bin, This PC).
+    /// (search results, an archive, a phone's folder, a folder with no access, the Recycle Bin, This PC).
     fn folder_shown(pane: usize, cx: &App) -> Option<String> {
         let explorer = try_explorer(cx)?;
         let ex = explorer.read(cx);
         let tab = ex.pane_tab(pane)?;
-        let plain = tab.find.is_none() && tab.archive().is_none() && tab.no_access().is_none();
+        let plain =
+            tab.find.is_none() && tab.archive().is_none() && tab.no_access().is_none() && !tab.location.is_on_device();
         // Aware and the menus name the folder as text.
         (plain && !tab.is_recycle_bin() && tab.location.is_folder_path()).then(|| tab.location.text().into_owned())
     }

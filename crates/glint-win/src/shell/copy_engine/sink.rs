@@ -7,7 +7,7 @@
 )]
 
 use super::Done;
-use crate::shell::display_name;
+use crate::shell::{device, display_name};
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use windows::Win32::UI::Shell::{
@@ -47,9 +47,9 @@ impl Track {
 
 /// The name of kind `kind` of the item that `item` refers to, as a path. `None` for no item, or one without the name.
 fn path(item: &Ref<'_, IShellItem>, kind: SIGDN) -> Option<PathBuf> {
-    item.as_ref()
-        .and_then(|item| display_name(item, kind))
-        .map(PathBuf::from)
+    let item = item.as_ref()?;
+    // What is on a phone or a camera has another path, and what the Recycle Bin's items go by isn't one.
+    device::path_of(item).or_else(|| display_name(item, kind).map(PathBuf::from))
 }
 
 impl IFileOperationProgressSink_Impl for Track_Impl {

@@ -44,6 +44,7 @@ use super::types::{Caveats, Drive, DriveKind, ExplorerEvent, FindRun, Inside, Na
 use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, terms};
 use glint_model::location::Location;
+use glint_model::paths::device_name;
 use glint_model::store::SavedSearch;
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
@@ -396,10 +397,14 @@ impl Explorer {
         }
         // A flat view asks the engine for every file; the run itself has no words.
         let (asked, query) = if flat { (FLAT_QUERY, "") } else { (query, query) };
-        // What's in the Recycle Bin, the Gallery or Recent isn't in folders to search: the box filters it as it's typed.
-        if scope.is_recycle_bin() || scope.is_gallery() || scope.is_recent() {
+        // What's in the Recycle Bin, the Gallery or Recent isn't in folders to search, and no search reads what is on a
+        // phone: the box filters it as it's typed.
+        if scope.is_recycle_bin() || scope.is_gallery() || scope.is_recent() || scope.is_on_device() {
             if scope.is_recycle_bin() {
                 cx.emit(ExplorerEvent::Find(FindNotice::NothingBelowRecycleBin));
+            } else if let Some(device) = device_name(&scope.text()) {
+                let device = device.to_owned();
+                cx.emit(ExplorerEvent::Find(FindNotice::NothingBelowDevice { device }));
             }
             // The results of a drive that was typed here go, and the box narrows the place again.
             self.leave_find(Some(tab), cx);
@@ -535,12 +540,13 @@ impl Explorer {
     }
 
     /// Whether the tab can show the flat view of its folder: a folder that has finished listing, not This PC (every
-    /// file of every drive), the Recycle Bin, Recent, the Gallery, another computer's or the inside of an archive.
+    /// file of every drive), the Recycle Bin, Recent, the Gallery, another computer's, a phone's or the inside of an
+    /// archive.
     #[must_use]
     pub fn can_flatten(&self, tab: TabId) -> bool {
-        self.tabs
-            .get(&tab)
-            .is_some_and(|t| t.ready && t.location.is_folder_path() && t.archive().is_none())
+        self.tabs.get(&tab).is_some_and(|t| {
+            t.ready && t.location.is_folder_path() && !t.location.is_on_device() && t.archive().is_none()
+        })
     }
 
     /// Ctrl+B, in the active tab: every file of the folder and its subfolders as one list, or, when that is

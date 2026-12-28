@@ -1,12 +1,15 @@
 //! The clipboard: opening it, its formats, the data in them, files as File Explorer puts them there, and its sequence
-//! number.
+//! number. What is on a phone, which has no path that others know, goes there as the shell's items.
 //!
 //! What is read from the clipboard is copied before the call returns, so no handle to its data outlives the call
 //! that got it.
 
 use crate::error::{CallError, Named};
 use crate::message::{AppMessage, Procedure, Window};
+use crate::shell::drag::{DataObject, DropEffect};
+use crate::shell::{ShellItems, device};
 use crate::window::Hwnd;
+use crate::window::drop::{PREFERRED_DROP_EFFECT, preferred, put_number};
 use glint_num::size_u32;
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -17,6 +20,7 @@ use windows::Win32::System::DataExchange::{
     OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
+use windows::Win32::System::Ole::{OleGetClipboard, OleSetClipboard};
 use windows::Win32::UI::Shell::{DROPFILES, DragQueryFileW, HDROP};
 use windows::core::{HSTRING, Owned};
 
@@ -27,6 +31,9 @@ pub mod testing;
 
 /// The class of the window that a [`Clipboard`] is open for.
 const CLASS: &str = "GlintClipboard";
+
+/// The shell's name of the format that lists its items (`CFSTR_SHELLIDLIST`).
+const ITEMS: &str = "Shell IDList Array";
 
 /// A clipboard format, standard or registered by name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -221,6 +228,45 @@ impl Drop for Clipboard {
     }
 }
 
+/// Puts `items` on the clipboard in every format that File Explorer offers for them, and asks what pastes them for
+/// `paste`. It is how what is on a phone is copied ([`device`]), as no list of paths names it. The calling thread hands
+/// it over whenever a program asks for it, until something else is copied: it must have OLE ([`crate::com::ole`]) and
+/// go on handling its messages.
+///
+/// # Errors
+///
+/// When the shell can't make the data, or the clipboard can't be written, as while another program has it open
+/// (`CLIPBRD_E_CANT_OPEN`).
+pub fn put_items(items: &ShellItems, paste: DropEffect) -> Result<(), CallError> {
+    let data = DataObject::of(items)?;
+    put_number(data.get(), PREFERRED_DROP_EFFECT, paste.to_ole().0);
+    // SAFETY: a live data object. On a thread without OLE the call only fails.
+    unsafe { OleSetClipboard(data.get()) }.named("OleSetClipboard")
+}
+
+/// Whether the clipboard holds items of the shell. It needn't be open.
+#[must_use]
+pub fn has_items() -> bool {
+    Format::registered(ITEMS).is_ok_and(Format::is_available)
+}
+
+/// The paths of what is on the clipboard when all of it is on phones or cameras ([`device`]), and what the program that
+/// put it there asks a paste to do. `None` when there is anything else. The calling thread must have OLE
+/// ([`crate::com::ole`]).
+///
+/// # Errors
+///
+/// When the clipboard can't be read, as while another program has it open.
+pub fn on_devices() -> Result<Option<(Vec<PathBuf>, DropEffect)>, CallError> {
+    if !has_items() {
+        return Ok(None);
+    }
+    // SAFETY: no arguments. On a thread without OLE it only fails.
+    let data = unsafe { OleGetClipboard() }.named("OleGetClipboard")?;
+    let paths = device::paths_in(&data);
+    Ok((!paths.is_empty()).then(|| (paths, preferred(&data))))
+}
+
 /// The clipboard's sequence number in this window station, which changes whenever what the clipboard holds does. Zero
 /// when the process may not read the clipboard.
 #[must_use]
@@ -390,6 +436,37 @@ mod tests {
         // SAFETY: the block holds a `CF_HDROP` block, and `Owned` frees it only after the read.
         let read = unsafe { dropped(HDROP(block.0)) };
         assert_eq!(read, paths);
+    }
+
+    #[test]
+    fn what_is_on_a_phone_is_copied_and_found_by_its_paths() {
+        testing::with_own_clipboard(
+            "clipboard::tests::what_is_on_a_phone_is_copied_and_found_by_its_paths",
+            || {
+                crate::com::ole().expect("OLE on the thread");
+                let folder = std::env::temp_dir().join(format!("glint-win-copied-{}", std::process::id()));
+                std::fs::create_dir_all(folder.join("Storage")).expect("a scratch folder");
+                for name in ["a.jpg", "b.jpg"] {
+                    std::fs::write(folder.join("Storage").join(name), "x").expect("a file");
+                }
+                let phone = device::stage::StagedDevice::plug_in("Nokia 3310", &folder);
+                let paths = ["a.jpg", "b.jpg"].map(|name| phone.path().join("Storage").join(name));
+                let items = ShellItems::from_paths(&paths).expect("the phone's items");
+                put_items(&items, DropEffect::MOVE).expect("the clipboard takes them");
+                assert!(has_items());
+                let read = on_devices().expect("the clipboard");
+
+                // What is on the disk isn't on a phone.
+                let items = ShellItems::from_paths(&[std::env::temp_dir()]).expect("the folder's item");
+                put_items(&items, DropEffect::COPY).expect("the clipboard takes it");
+                let other = on_devices().expect("the clipboard");
+                // The data goes before the thread's OLE does.
+                drop(Clipboard::open().and_then(|mut open| open.empty().map_err(OpenError::Window)));
+                let _ = std::fs::remove_dir_all(&folder);
+                assert_eq!(read, Some((paths.to_vec(), DropEffect::MOVE)));
+                assert_eq!(other, None);
+            },
+        );
     }
 
     #[test]

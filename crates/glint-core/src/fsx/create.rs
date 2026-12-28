@@ -2,7 +2,7 @@
 
 use super::Error;
 use crate::host::async_runtime::spawn_blocking;
-use glint_model::paths::{into_text, server_alone};
+use glint_model::paths::{into_text, is_device_path, server_alone};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -55,6 +55,9 @@ pub(crate) fn create_numbered_in(parent: &Path, name: &OsStr, item: NewItem) -> 
     }
     if let Some(server) = server_alone(&text) {
         return Err(Error::OnlyOnServer(server.to_owned()));
+    }
+    if is_device_path(&text) {
+        return crate::device::create_numbered(parent, name, item, Vec::new());
     }
     for n in 1..10_000 {
         let path = parent.join(numbered(name, item, n));

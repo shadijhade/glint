@@ -245,6 +245,7 @@ pub fn drive_icon(kind: glint_core::fsx::DriveKind) -> IconName {
     match kind {
         K::Fixed | K::Ram | K::Unknown => IconName::HardDrive,
         K::Removable => IconName::Usb,
+        K::Device => IconName::Smartphone,
         K::Network => IconName::Server,
         K::Cdrom => IconName::Disc,
         K::Wsl => IconName::SquareTerminal,

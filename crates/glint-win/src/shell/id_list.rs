@@ -2,19 +2,26 @@
 
 use crate::com::CoTaskString;
 use crate::error::{CallError, Named};
+use crate::shell::device;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{E_POINTER, HWND};
 use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    ILClone, ILCombine, ILCreateFromPathW, ILIsEqual, ILIsParent, ILRemoveLastID, IShellFolder, SHBindToObject,
-    SHGetDesktopFolder, SHGetNameFromIDList, SHParseDisplayName, SIGDN_FILESYSPATH,
+    ILClone, ILCombine, ILCreateFromPathW, ILFindLastID, ILIsEqual, ILIsParent, ILRemoveLastID, IShellFolder,
+    IShellItem, SHBindToObject, SHGetDesktopFolder, SHGetIDListFromObject, SHGetNameFromIDList, SHParseDisplayName,
+    SIGDN_FILESYSPATH,
 };
 use windows::core::HSTRING;
 
 /// An ID list the shell allocated, freed when dropped.
 pub(crate) struct IdList(*mut ITEMIDLIST);
+
+// SAFETY: an ID list is a piece of memory without ties to the thread that allocated it, which any thread may free.
+unsafe impl Send for IdList {}
+// SAFETY: nothing writes to an ID list while more than one can read it: `InFolder::of` shortens one that it just made.
+unsafe impl Sync for IdList {}
 
 impl IdList {
     /// Takes an ID list a call allocated. `None` when it is null.
@@ -31,9 +38,34 @@ impl IdList {
         self.0.cast_const()
     }
 
-    /// The ID list of `path` down from its drive, as `ILCreateFromPath` makes it. `None` when the shell can't find
-    /// the item.
+    /// The ID list of `item`, down from the desktop.
+    ///
+    /// # Errors
+    ///
+    /// When the shell has none for it.
+    pub(super) fn of(item: &IShellItem) -> Result<IdList, CallError> {
+        // SAFETY: a live item. A successful call gives an ID list allocated for the caller to free, or null.
+        unsafe { SHGetIDListFromObject(item).and_then(|ids| IdList::filled(ids)) }.named("SHGetIDListFromObject")
+    }
+
+    /// The ID list of the item right in the folder that it is in. `None` when memory runs out.
+    pub(super) fn last(&self) -> Option<IdList> {
+        // SAFETY: a valid ID list, of which the last part is one too, copied into one for the caller to free (or null).
+        unsafe { IdList::from_raw(ILClone(ILFindLastID(self.0))) }
+    }
+
+    /// The ID list of `inside`, which goes down from this one. `None` when memory runs out.
+    pub(super) fn with(&self, inside: &IdList) -> Option<IdList> {
+        // SAFETY: two valid ID lists, joined in one for the caller to free (or null).
+        unsafe { IdList::from_raw(ILCombine(Some(self.0), Some(inside.0))) }
+    }
+
+    /// The ID list of `path` down from its drive, as `ILCreateFromPath` makes it, or from the desktop for what is on a
+    /// phone or a camera. `None` when the shell can't find the item.
     pub(crate) fn from_path(path: &Path) -> Option<IdList> {
+        if device::is_on_device(path) {
+            return IdList::of(device::item_at(path).ok()?.get()).ok();
+        }
         // SAFETY: the path is a NUL-terminated string that outlives the call, which returns null or an ID list for the
         // caller to free.
         unsafe { IdList::from_raw(ILCreateFromPathW(&HSTRING::from(path.as_os_str()))) }
@@ -62,8 +94,11 @@ impl IdList {
     ///
     /// # Errors
     ///
-    /// When the shell can't parse `path`.
+    /// When the shell can't parse `path`, or find it on its phone or camera.
     pub(crate) fn parse(path: &Path) -> Result<IdList, CallError> {
+        if device::is_on_device(path) {
+            return IdList::of(device::item_at(path)?.get());
+        }
         let name = HSTRING::from(path.as_os_str());
         let mut pidl = std::ptr::null_mut();
         // SAFETY: the name is a NUL-terminated string that outlives the call; `pidl` is a local the call fills with
@@ -181,9 +216,7 @@ impl InFolder {
 
     /// The ID list of the item called `name` in it, down from its drive. `None` when the folder doesn't know it.
     pub(super) fn item(&self, name: &OsStr) -> Option<IdList> {
-        let item = IdList::parse_in(&self.folder, name).ok()?;
-        // SAFETY: two valid ID lists, the second down from the first, joined in one for the caller to free (or null).
-        unsafe { IdList::from_raw(ILCombine(Some(self.list.0), Some(item.0))) }
+        self.list.with(&IdList::parse_in(&self.folder, name).ok()?)
     }
 }
 

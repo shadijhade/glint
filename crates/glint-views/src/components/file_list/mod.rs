@@ -1226,7 +1226,7 @@ impl FileList {
             .filter(|t| t.id == tab)
             .and_then(|tab| {
                 let size = tab.selection.len();
-                let on_disk = tab.archive().is_none() && !tab.is_recycle_bin();
+                let on_disk = tab.archive().is_none() && !tab.is_recycle_bin() && !tab.location.is_on_device();
                 (on_disk && (1..=MOST_SELECTION_READS).contains(&size))
                     .then(|| (tab.view_key(), tab.selection.to_vec()))
             });

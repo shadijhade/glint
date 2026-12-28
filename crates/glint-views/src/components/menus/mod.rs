@@ -297,7 +297,7 @@ const RECYCLE_BIN: &str = "$recycle.bin";
 pub fn is_disk_folder(place: &Location) -> bool {
     match place {
         Location::Disk(path) => !path.as_os_str().is_empty() && path.is_absolute(),
-        Location::Archive { .. } | Location::Place(_) => false,
+        Location::Archive { .. } | Location::Device(_) | Location::Place(_) => false,
     }
 }
 
@@ -520,7 +520,7 @@ impl MenuHost {
             let head = head::folder_head_with(title, items, probed);
             match folder {
                 Location::Disk(path) => head.of_folder_at(path, cx),
-                Location::Archive { .. } | Location::Place(_) => head,
+                Location::Archive { .. } | Location::Device(_) | Location::Place(_) => head,
             }
         };
         Self::dressed(nodes, head, Vec::new(), cx)

@@ -47,7 +47,7 @@ impl Workspace {
         }
     }
 
-    /// Whether the active tab can show a map: a folder on a drive or a share, no search running in it.
+    /// Whether the active tab can show a map: a folder on a drive or a share, not on a phone, no search running in it.
     pub(super) fn can_map(cx: &App) -> bool {
         // Not in a window that answers a program's dialog, which shows the files to choose from.
         if crate::platform::file_dialog::is_one(cx) {
@@ -55,7 +55,8 @@ impl Workspace {
         }
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
-        explorer.active_tab().is_some_and(Tab::shows_a_folder)
+        let is_mapped = |tab: &Tab| tab.shows_a_folder() && !tab.location.is_on_device();
+        explorer.active_tab().is_some_and(is_mapped)
     }
 
     /// The chip at the dock's end was pressed: what it points at is shown.
@@ -124,12 +125,12 @@ impl Workspace {
         }
     }
 
-    /// Whether the active tab shows a folder in an archive (opening a file there extracts a copy first).
-    pub(super) fn in_an_archive(cx: &App) -> bool {
+    /// Whether the active tab shows a folder in an archive or on a phone (opening a file there makes a copy first).
+    pub(super) fn opens_copies(cx: &App) -> bool {
         explorer::explorer(cx)
             .read(cx)
             .active_tab()
-            .is_some_and(|tab| tab.archive().is_some())
+            .is_some_and(|tab| tab.archive().is_some() || tab.location.is_on_device())
     }
 
     pub(in crate::workspace) fn on_address_event(

@@ -373,6 +373,7 @@ mod tests {
                 nearly_full: false,
             },
             Emblem::Removable { nearly_full: false },
+            Emblem::Phone { nearly_full: false },
             Emblem::Network,
             Emblem::Disc,
             Emblem::Wsl,

@@ -821,7 +821,7 @@ fn rename_and_zip_are_offered_for_several_selected_items_only(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
-fn no_selection_button_shows_in_an_archive_or_on_this_pc(cx: &mut TestAppContext) {
+fn no_selection_button_shows_in_an_archive_or_on_a_phone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     setup.disk.archive_folder(
@@ -835,6 +835,14 @@ fn no_selection_button_shows_in_an_archive_or_on_this_pc(cx: &mut TestAppContext
     assert!(!has(&mut setup.visual, "Rename") && !has(&mut setup.visual, "Zip"));
     select_names(&mut setup, &["a.txt"]);
     assert!(!has(&mut setup.visual, "X-Ray"));
+    let storage = r"shell:Devices\Pixel 8\Storage";
+    setup.disk.folder(
+        storage,
+        vec![file(storage, "a.txt", 1, 1), file(storage, "b.txt", 2, 2)],
+    );
+    go(&mut setup, storage);
+    select_names(&mut setup, &["a.txt", "b.txt"]);
+    assert!(bar_summary(&setup).selected == 2 && !has(&mut setup.visual, "Rename") && !has(&mut setup.visual, "Zip"));
     // A folder on disk is writable again.
     go(&mut setup, "C:\\a");
     assert!(bar_summary(&setup).rights.writable);

@@ -183,6 +183,12 @@ pub enum FindNotice {
     /// `Nothing to search below the Recycle Bin`, with `What you type already narrows what's shown in it.` as its
     /// description: what is in the Recycle Bin isn't in folders to search.
     NothingBelowRecycleBin,
+    /// `Folders on {device} can't be searched`, with the same description: Windows alone could look through a phone, one
+    /// slow folder after another.
+    NothingBelowDevice {
+        /// What the phone is called.
+        device: String,
+    },
     /// `Instant search finds names in milliseconds` (description: `It reads each drive's file table once and keeps up
     /// with every change. Windows asks for administrator approval.`, a "Turn on" button, 15 s): after a search without
     /// the index took over a second, and instant search could be turned on. The model raises it at most once per run of

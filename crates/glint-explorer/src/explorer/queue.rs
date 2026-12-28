@@ -102,12 +102,12 @@ impl Explorer {
                 (_, JobKind::Move) if done == total => Some(OpNotice::Moved {
                     count: done,
                     dest,
-                    undo,
+                    undo: Some(undo),
                 }),
                 (_, JobKind::Copy) if done == total => Some(OpNotice::Copied {
                     count: done,
                     dest,
-                    undo,
+                    undo: Some(undo),
                 }),
                 // What failed is said below.
                 _ if done == 0 => None,

@@ -80,7 +80,7 @@ impl Workspace {
         });
     }
 
-    /// Opens `path` the way `how` says, extracted first when `extract_first` (it is inside an archive).
+    /// Opens `path` the way `how` says, a copy of it when `extract_first` (it is inside an archive or on a phone).
     fn open_item(path: &Path, extract_first: bool, how: explorer::OpenHow, cx: &mut Context<Self>) {
         if extract_first {
             Self::open_archived(path, how, cx);
@@ -89,9 +89,9 @@ impl Workspace {
         }
     }
 
-    /// Opens `path` with the app the person picks, extracting it first from an archive.
+    /// Opens `path` with the app the person picks: a copy of it from an archive or a phone.
     fn open_with_picker(path: &Path, cx: &mut Context<Self>) {
-        if Self::in_an_archive(cx) {
+        if Self::opens_copies(cx) {
             Self::open_archived(path, explorer::OpenHow::Picker, cx);
         } else {
             Self::open_on_disk(path, &explorer::OpenHow::Picker, cx);

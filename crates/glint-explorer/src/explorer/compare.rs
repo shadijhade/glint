@@ -82,8 +82,8 @@ pub struct Comparison {
     pub uncompared: HashSet<String>,
     /// "Subfolders too" leaves the uncompared ones out: it has looked inside the others, or they are links.
     pub left_out: bool,
-    /// "Subfolders too" can't look inside any: one of the panes shows an archive, a search or a folder that is closed to
-    /// this account, or it was tried and failed.
+    /// "Subfolders too" can't look inside any: one of the panes shows an archive, a phone, a search or a folder that is
+    /// closed to this account, or it was tried and failed.
     pub out_of_reach: bool,
     /// The paths of every item that is not the same, in the pane's listing order.
     pub diff_paths: Vec<PathBuf>,
@@ -272,15 +272,15 @@ struct Side {
     ready: bool,
     /// A search's results are shown (`find`).
     searching: bool,
-    /// Why nothing can be copied into the folder.
+    /// What keeps the deeper comparison out of the folder.
     barred: Barred,
 }
 
-/// What keeps a folder from taking files.
+/// What keeps the deeper comparison, which reads files and folders by their paths, out of a folder.
 #[derive(Clone, Copy)]
 struct Barred {
-    /// The folder is inside an archive, which can't be written to.
-    archive: bool,
+    /// The folder is inside an archive or on a phone.
+    off_disk: bool,
     /// Windows keeps the folder closed to this account.
     closed: bool,
 }
@@ -521,7 +521,7 @@ impl Explorer {
         let out_of_reach = has_failed
             || sides
                 .iter()
-                .any(|side| side.barred.archive || side.barred.closed || side.searching);
+                .any(|side| side.barred.off_disk || side.barred.closed || side.searching);
         let key = Key {
             show_hidden,
             panes: sides
@@ -615,7 +615,7 @@ impl Explorer {
             ready: t.is_some_and(|t| t.ready),
             searching,
             barred: Barred {
-                archive: t.is_some_and(|t| t.archive().is_some()),
+                off_disk: t.is_some_and(|t| t.archive().is_some() || t.location.is_on_device()),
                 closed: t.is_some_and(Tab::is_closed),
             },
         }
@@ -988,8 +988,8 @@ impl Explorer {
         }
         let (own, other) = (sides.first()?, sides.get(1)?);
         let other_ready = other.ready && other.location.is_folder_path() && !other.searching;
-        let own_ok = !own.searching && own.location.is_folder_path() && own.listed.is_some() && !own.barred.archive;
-        (other_ready && !other.barred.archive && !other.barred.closed && own_ok && !own.location.same(&other.location))
+        let own_ok = !own.searching && own.location.is_folder_path() && own.listed.is_some() && !own.barred.off_disk;
+        (other_ready && !other.barred.off_disk && !other.barred.closed && own_ok && !own.location.same(&other.location))
             .then(|| DeepRequest {
                 left: own.location.text().into_owned(),
                 right: other.location.text().into_owned(),

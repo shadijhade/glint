@@ -602,6 +602,24 @@ fn what_the_deeper_comparison_cant_answer_is_out_of_its_reach(cx: &mut TestAppCo
     assert_eq!(left(cx), (2, false), "it is worth a try again");
 }
 
+/// No program can read a file there by its path, nor look into a folder.
+#[gpui_kit::test]
+fn a_folder_on_a_phone_is_compared_by_what_it_lists(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let fake = compared(&h, cx);
+    let camera = "shell:Devices\\Pixel 8\\Storage\\DCIM";
+    h.disk
+        .folder(camera, vec![folder(camera, "docs"), file(camera, "a.txt", 5, 0)]);
+    h.disk.folder(L, vec![folder(L, "docs"), file(L, "a.txt", 5, 0)]);
+    cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged(L.into())));
+    assert!(h.go(cx, camera));
+    options(cx, true, true);
+    assert_eq!(fake.asks(), 0);
+    let alike = answer(&h, cx, 0).expect("the left pane's").alike();
+    assert_eq!((alike.uncompared, alike.out_of_reach), (1, true));
+}
+
 #[gpui_kit::test]
 fn it_is_not_asked_for_the_same_folder_in_both_panes(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -2,6 +2,7 @@
 //! Desktop window or on a phone, and a picture dragged out of a web page. The program makes them once they are asked for.
 
 use super::{Format, copy_of};
+use crate::com::read_stream;
 use crate::error::{CallError, Named};
 use crate::window::drop::{global_block, in_memory, read};
 use std::ffi::OsString;
@@ -260,11 +261,7 @@ struct Streamed {
 
 impl Read for Streamed {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let (most, mut read) = (u32::try_from(buf.len()).unwrap_or(u32::MAX), 0);
-        // SAFETY: a method of a live stream, given room for at least `most` bytes and a number to say how many it wrote.
-        let done = unsafe { self.stream.Read(buf.as_mut_ptr().cast(), most, Some(&raw mut read)) };
-        done.ok()?;
-        Ok(read.min(most) as usize)
+        read_stream(&self.stream, buf)
     }
 }
 
