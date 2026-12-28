@@ -530,6 +530,8 @@ fn straightens_alpha() {
 #[test]
 fn a_thumbnail_of_a_password_protected_file_is_not_in_windows_cache() {
     win::init_thread(false);
+    // What this process extracted goes when the last test with one of these ends: not before this one does.
+    let _kept = extract::testing::Scratch::new("protected-thumbnail");
     let folder = extract::new_folder(Extraction::Protected).unwrap();
     let picture = folder.join("a.png");
     std::fs::write(&picture, png(300, [200, 30, 30, 255])).unwrap();

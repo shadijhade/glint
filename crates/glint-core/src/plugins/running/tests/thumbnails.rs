@@ -108,7 +108,8 @@ fn a_thumbnail_is_drawn_once_for_a_file_and_a_plugin_as_they_are() {
 #[test]
 fn what_there_is_to_see_in_a_file_is_a_thumbnail_too() {
     let mut played = asks::played_with_a_picture("run-thumbnail-seen");
-    let drawn = |played: &Played, name| played.drawn(played.there("main.ts"), name, 100);
+    // Each function is another version of the plugin, so none is given what one before it drew.
+    let drawn = |played: &Played, name| played.drawn(played.there(name), name, 100);
     // What was chosen is no more in front of somebody than any other file.
     let refused = drawn(&played, "seen");
     assert!(matches!(refused, Ok(None)), "{refused:?}");
