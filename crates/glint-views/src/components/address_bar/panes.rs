@@ -3,7 +3,7 @@
 
 use super::AddressBar;
 use crate::actions::{ArrangePanes, ZoomPane};
-use crate::components::command_bar::{keyed, keys_of};
+use crate::components::keyed::{keyed, keys_of};
 use crate::components::menus::{Entry, Node};
 use crate::components::mosaic::miniature::as_icon;
 use crate::components::sidebar;
@@ -63,7 +63,7 @@ pub(super) fn rows(explorer: &Explorer) -> Vec<Node> {
         (t!("Zoom this pane"), IconName::Maximize2)
     };
     let mut zoom = Entry::pick(words, picture, Panes::Zoom);
-    zoom.hint = keys_of(&ZoomPane).map(SharedString::from);
+    zoom.hint = keys_of(&ZoomPane);
     rows.push(zoom.node());
     let lead = explorer.lead_of(explorer.active_tab_id());
     if let Some(group) = explorer.set_of(lead) {

@@ -11,6 +11,7 @@ use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::marks::Label;
 use glint_model::rank::Visit;
+use glint_model::shortcuts::Shortcuts;
 use glint_model::store::{
     Accent, AppSettings, AppState, Backdrop, CleanupSettings, CloudSettings, ColumnWidths, CompareSettings,
     FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings, HiddenSettings, HistoryItem,
@@ -150,6 +151,8 @@ fn expected() -> AppState {
             find_max_results: Some(1000),
             find_exclusions: strings(&[".git"]),
             quick_shortcut: Some("Ctrl+Shift+Space".to_string()),
+            // Newer than the file.
+            shortcuts: Shortcuts::default(),
             columns: ColumnWidths {
                 date: Some(140.0),
                 size: Some(90.5),

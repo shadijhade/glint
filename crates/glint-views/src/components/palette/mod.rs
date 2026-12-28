@@ -36,7 +36,7 @@ use crate::keep::Keep;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::notices::report;
-use crate::{dialogs, persistence, state, t, theme};
+use crate::{actions, dialogs, persistence, state, t, theme};
 use glint_model::format::plural_sentence;
 use glint_model::keyboard::readings;
 use glint_model::location::Location;
@@ -741,6 +741,7 @@ impl Render for Palette {
                 this.choose(at, true, window, cx);
             }))
             .on_action(cx.listener(|_, _: &PaletteCancel, window, cx| window.close_dialog(cx)))
+            .on_action(cx.listener(|_, _: &actions::CommandPalette, window, cx| window.close_dialog(cx)))
             // The box keeps the keyboard; the arrows move through the list.
             .on_action(cx.listener(|_, _: &PaletteKeep, _, _| {}))
             .child(self.input_band(&t))

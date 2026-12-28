@@ -7,7 +7,7 @@
 //! itself it closes it.
 //!
 //! Space closes the box as it is let go of. The Space that opened the box does so too, unless it was a quick tap: held,
-//! it shows the item for only as long.
+//! it shows the item for only as long. So do the keys that a person gave Quick Look in its place or beside it.
 //!
 //! Quick Look's goes through a list. Its owner says where in it the item is ([`Look::set_position`]), and hears which
 //! item is asked for next and what is to be done to the one shown ([`LookEvent`]). Time Machine listens to neither: its
@@ -32,7 +32,7 @@ use super::player::{Kind, SEEK_SMALL};
 use super::toolbar::ZoomCommand;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
-use crate::{actions, i18n, t, theme};
+use crate::{actions, i18n, shortcuts, t, theme};
 use glint_model::entries::FileEntry;
 use gpui_kit::{Action, CursorStyle};
 pub(super) use place::ends_a_drag;
@@ -46,6 +46,34 @@ pub(super) const STEPS: f32 = 16.;
 /// A Space that opened the box and is down for this long is held, and no tap. Its repeats don't tell: another key ends them,
 /// and right after a tap the next key may be down before Space is up.
 const PEEK: Duration = Duration::from_millis(600);
+
+/// The press that closes the box, as its key is let go of.
+struct Press {
+    /// None for the one that opened the box, which didn't hear it.
+    key: Option<String>,
+    /// From when on it closes the box (the executor's clock).
+    from: Instant,
+}
+
+impl Press {
+    /// Whether `key` is let go of at its end.
+    fn is_of(&self, key: &str) -> bool {
+        match &self.key {
+            Some(pressed) => pressed == key,
+            None => {
+                key == "space"
+                    || shortcuts::keys_of(&actions::QuickLook)
+                        .iter()
+                        .any(|keys| keys.key == key)
+            }
+        }
+    }
+}
+
+/// Whether `keys` close the box, as they open it.
+fn closes(keys: &Keystroke) -> bool {
+    keys.key == "space" && !keys.modifiers.modified() || shortcuts::runs(keys, &actions::QuickLook)
+}
 
 /// Which item of the list a key or a button of the box's asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,14 +89,13 @@ pub enum Step {
 pub enum LookEvent {
     /// Another item of the list is asked for, if there is a list.
     Step(Step),
-    /// Delete: the item is to go to the Recycle Bin.
+    /// The item is to go to the Recycle Bin.
     Delete,
-    /// Alt and a digit: the item is to get the label at this place, or to lose it. None, for Alt+0, takes off whichever
-    /// it has.
+    /// The item is to get the label at this place, or to lose it. None takes off whichever it has.
     Label(Option<usize>),
-    /// Ctrl+C: the item is to be copied, as nothing in its preview is selected.
+    /// The item is to be copied, as nothing in its preview is selected.
     Copy,
-    /// Ctrl+Z: the last of these changes is to be taken back.
+    /// The last of these changes is to be taken back.
     Undo,
     /// It was closed, with a key or its button.
     Closed,
@@ -77,19 +104,22 @@ pub enum LookEvent {
 impl EventEmitter<LookEvent> for Look {}
 
 impl LookEvent {
-    /// What `keystroke` asks to be done to the item. These keys are in no table ([`crate::actions`]): bound outside the
-    /// file list, Delete, Ctrl+C and Ctrl+Z would be taken from the text boxes.
+    /// What `keystroke` asks to be done to the item: what it does to one in the files. These keys aren't bound in the box
+    /// too, where Delete, Ctrl+C and Ctrl+Z would be taken from the text boxes.
     fn of(keystroke: &Keystroke) -> Option<Self> {
-        let modifiers = keystroke.modifiers;
-        match keystroke.key.as_str() {
-            "delete" if !modifiers.modified() => Some(Self::Delete),
-            "c" if modifiers == Modifiers::control() => Some(Self::Copy),
-            "z" if modifiers == Modifiers::control() => Some(Self::Undo),
-            digit if modifiers == Modifiers::alt() => {
-                let nth: usize = digit.parse().ok()?;
-                Some(Self::Label(nth.checked_sub(1)))
-            }
-            _ => None,
+        let action = shortcuts::in_files(keystroke)?;
+        let action = action.as_any();
+        if action.is::<actions::Delete>() {
+            Some(Self::Delete)
+        } else if action.is::<actions::Copy>() {
+            Some(Self::Copy)
+        } else if action.is::<actions::Undo>() {
+            Some(Self::Undo)
+        } else if action.is::<actions::ClearLabel>() {
+            Some(Self::Label(None))
+        } else {
+            let label = action.downcast_ref::<actions::LabelSelection>()?;
+            Some(Self::Label(Some(label.index)))
         }
     }
 }
@@ -107,9 +137,9 @@ pub struct Look {
     maximized: bool,
     /// Where it is in the window, and how large.
     place: Placement,
-    /// From when on letting go of Space closes the box (the executor's clock). None for a Space that isn't the box's: one
-    /// pressed in something inside it, or with Ctrl, Shift or Alt.
-    closes_from: Option<Instant>,
+    /// What closes the box. None for a Space that isn't the box's: one pressed in something inside it, or with Ctrl, Shift
+    /// or Alt.
+    closes: Option<Press>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -146,7 +176,10 @@ impl Look {
             next: cx.focus_handle().tab_stop(true),
             maximized: false,
             place: Placement::new(cx),
-            closes_from: Some(cx.background_executor().now() + PEEK),
+            closes: Some(Press {
+                key: None,
+                from: cx.background_executor().now() + PEEK,
+            }),
             _subscriptions: [focus_lost, header, resized],
         }
     }
@@ -335,11 +368,15 @@ impl Look {
     /// Page Down and Page Up scroll the preview from its buttons too.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let own = self.has_keys(window, cx);
-        if event.keystroke.key == "space" {
-            let closes = own && !event.keystroke.modifiers.modified();
+        let closes = closes(&event.keystroke);
+        if closes || event.keystroke.key == "space" {
+            let closes = own && closes;
             // A repeat is no press of its own.
             if !event.is_held {
-                self.closes_from = closes.then(|| cx.background_executor().now());
+                self.closes = closes.then(|| Press {
+                    key: Some(event.keystroke.key.clone()),
+                    from: cx.background_executor().now(),
+                });
             }
             if closes {
                 cx.stop_propagation();
@@ -384,11 +421,8 @@ impl Look {
     /// Space was let go of. The box closes now and not at the press, or the key's repeats would come to the list, which
     /// opens it again with each. No action is bound to Space here: an action isn't told that its key is held or let go of.
     fn on_key_up(&mut self, event: &KeyUpEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.key != "space" {
-            return;
-        }
-        let from = self.closes_from.take();
-        if from.is_some_and(|from| from <= cx.background_executor().now()) && self.has_keys(window, cx) {
+        let press = self.closes.take_if(|press| press.is_of(&event.keystroke.key));
+        if press.is_some_and(|press| press.from <= cx.background_executor().now()) && self.has_keys(window, cx) {
             Self::close(window, cx);
         }
     }

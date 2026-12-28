@@ -19,10 +19,11 @@ mod tests;
 mod tests_paste;
 
 pub use facts::{Facts, Fold, Folding, Pair, compare_pair};
-pub use menus::{Pick, keyed, keyed_with, keys_of};
+pub use menus::Pick;
 
 use crate::actions;
 use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
+use crate::components::keyed::keyed;
 use crate::components::menus::{
     MenuEvent, MenuViewEvent, Node, OpenMenu, Opens, Run, Task as MenuTask, quick, visible_items,
 };
@@ -674,8 +675,11 @@ impl CommandBar {
         }
         if self.explorer.read(cx).basket().is_empty() {
             window.push_notification(
-                Notification::info(t!("Ctrl+Shift+B puts the selection in it, from any folder."))
-                    .title(t!("The basket is empty")),
+                Notification::info(keyed(
+                    "{0} puts the selection in it, from any folder.",
+                    &[&actions::AddToBasket],
+                ))
+                .title(t!("The basket is empty")),
                 cx,
             );
             return;

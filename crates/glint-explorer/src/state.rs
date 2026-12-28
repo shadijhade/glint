@@ -17,8 +17,8 @@
 //! `persistence::apply_reloaded` hands the new ones to [`update`], so the theme and the language follow. A setting
 //! changed in the window itself stays the window's until the main window changes it too.
 
-use crate::interface_size;
 use crate::theme::{self, Looks};
+use crate::{interface_size, shortcuts};
 use glint_model::store::Settings;
 use gpui_kit::{App, Global};
 use std::path::PathBuf;
@@ -80,6 +80,8 @@ pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
     }
     let size = settings(cx).interface_size;
     interface_size::set(cx, size);
+    let chosen = settings(cx).shortcuts.clone();
+    shortcuts::set(cx, &chosen);
     // Saved soon (nothing before `persistence::init`, which loads the saved settings through here).
     crate::persistence::sync(cx);
     cx.refresh_windows();
@@ -88,6 +90,8 @@ pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_kit::actions::Back;
+    use glint_model::shortcuts::Shortcuts;
     use glint_model::store::{Accent, Backdrop, FontSize, Theme};
     use gpui_kit::{TestAppContext, px};
 
@@ -102,6 +106,21 @@ mod tests {
             assert!(theme::tokens(cx).dark, "the tokens follow the setting");
             update(cx, |s| s.theme = Theme::Light);
             assert!(!theme::tokens(cx).dark);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn changed_shortcuts_are_in_use_at_once(cx: &mut TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(|cx| {
+            crate::testing::init(cx);
+            let key = || shortcuts::key_of(&Back).map(|keys| keys.to_string());
+            assert_eq!(key().as_deref(), Some("Alt+Left"));
+            let chosen: Shortcuts = serde_json::from_str(r#"{"Back":["Alt+A"]}"#).expect("shortcuts");
+            update(cx, |s| s.shortcuts = chosen);
+            assert_eq!(key().as_deref(), Some("Alt+A"));
+            update(cx, |s| s.shortcuts = Shortcuts::default());
+            assert_eq!(key().as_deref(), Some("Alt+Left"));
         });
     }
 

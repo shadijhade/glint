@@ -6,8 +6,8 @@
 //! back. The bar draws these menus itself, not the shared `MenuHost`, which leaves a pick alone.
 
 use super::facts::{Facts, Fold, Pair};
-use crate::actions::BINDINGS;
-use crate::components::menus::{Command, Entry, MenuEvent, NoCleanup, Node, Run, Task, key_text, why_not_clean_up};
+use crate::components::keyed::keys_of;
+use crate::components::menus::{Command, Entry, MenuEvent, NoCleanup, Node, Run, Task, why_not_clean_up};
 use crate::components::settings::side_names;
 use crate::explorer::NewKind;
 use crate::kit::prelude::*;
@@ -19,42 +19,10 @@ use glint_model::paths::{base_name, into_text};
 use glint_model::store::ViewMode;
 use glint_model::style::{Bar, BarAlign, BarEdge, BarFill, BarPart, BarShape, BarWords};
 
-/// The first key bound to `action`, as menus word it ("Ctrl+Shift+N"; Delete is "Del"), from `actions::BINDINGS`.
-pub fn keys_of(action: &dyn Action) -> Option<String> {
-    BINDINGS
-        .iter()
-        .find(|binding| action.partial_eq(&*(binding.action)()))
-        .map(|binding| key_text(binding.keys))
-}
-
-/// A tooltip: `template` translated ("Cut ({0})" is a catalog's text, so the shortcut can sit where the language
-/// puts it), then `{0}`, `{1}`… replaced by the keys `BINDINGS` gives the actions.
-pub fn keyed(template: &'static str, actions: &[&dyn Action]) -> SharedString {
-    keyed_with(template, actions, &[])
-}
-
-/// [`keyed`] with `{name}` placeholders (a count, a file's name) too. Keys and values are filled in one pass, as `t!`
-/// fills them, so a value with braces in it (a file named `x{b}.txt`) is never filled in again.
-pub fn keyed_with(template: &'static str, actions: &[&dyn Action], vars: &[(&str, &str)]) -> SharedString {
-    let keys: Vec<(String, String)> = actions
-        .iter()
-        .enumerate()
-        .map(|(i, action)| (i.to_string(), keys_of(*action).unwrap_or_default()))
-        .collect();
-    let all: Vec<(&str, &str)> = keys
-        .iter()
-        .map(|(i, keys)| (i.as_str(), keys.as_str()))
-        .chain(vars.iter().copied())
-        .collect();
-    glint_model::i18n::t(i18n::language(), template, &all)
-        .into_owned()
-        .into()
-}
-
 /// A row that runs a workspace action by `Pick`, showing the key the action has.
 fn picked(label: SharedString, icon: IconName, pick: Pick, keys: Option<&dyn Action>) -> Entry {
     let mut entry = Entry::pick(label, icon, pick);
-    entry.hint = keys.and_then(keys_of).map(SharedString::from);
+    entry.hint = keys.and_then(keys_of);
     entry
 }
 
@@ -331,7 +299,7 @@ fn compare_row(pair: Option<&Pair>) -> Option<Node> {
             right: pair.right.clone(),
         },
     );
-    entry.hint = keys_of(&crate::actions::CompareFiles).map(SharedString::from);
+    entry.hint = keys_of(&crate::actions::CompareFiles);
     Some(Node::Item(entry))
 }
 

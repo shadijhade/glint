@@ -71,12 +71,6 @@ impl FileList {
         }
         let ctrl = modifiers.control || modifiers.platform;
         let key = keystroke.key.as_str();
-        // The menu key (Shift+F10 is an action of its own).
-        if key == "menu" {
-            self.keyboard_menu(window, cx);
-            cx.stop_propagation();
-            return;
-        }
         let Some((rows, at)) = self.rows_and_focus(cx) else {
             return;
         };
@@ -124,6 +118,11 @@ impl FileList {
             self.on_escape(cx);
             return;
         }
+        // It runs no command now, so it is only that.
+        if key == "space" {
+            self.space(cx);
+            return;
+        }
         // A printable key goes on to Windows, which puts an accent and its letter together.
         if let Some(letter) = type_ahead::letter(event) {
             self.type_on(&letter, at, &rows, cx);
@@ -139,7 +138,7 @@ impl FileList {
         }
     }
 
-    /// Space: a part of the name being typed, or else the window's Quick Look.
+    /// Space: a part of the name being typed, or else what it runs, which is the window's Quick Look at first.
     pub(super) fn space(&mut self, cx: &mut Context<Self>) {
         match self.rows_and_focus(cx) {
             Some((rows, at)) if self.typeahead.read(cx).takes_space(&rows, cx) => self.type_on(" ", at, &rows, cx),

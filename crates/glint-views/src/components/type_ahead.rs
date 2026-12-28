@@ -10,9 +10,10 @@ use super::whereabouts::remark;
 use crate::explorer::Rows;
 use crate::kit::prelude::*;
 use crate::kit::{Arrival, arrives, leaves, one_line};
-use crate::t;
+use crate::{actions, shortcuts, t};
 use glint_model::entries::FileEntry;
 use glint_model::keyboard::readings_of_keys;
+use glint_model::keys::Keys;
 use glint_model::paths::extension_start;
 use glint_model::text::{fold, fold_lower};
 use glint_win::locale::decomposed;
@@ -61,6 +62,12 @@ pub(crate) fn letter(event: &KeyDownEvent) -> Option<String> {
     let typed = key.key_char.as_deref();
     let typed = typed.filter(|_| key.key != "space" && !event.prefer_character_input);
     typed.map(str::to_lowercase)
+}
+
+/// Whether Space alone shows Quick Look, as it does until a person gives that other keys. An action isn't told which of its
+/// keys was pressed, and only a space goes on with a name that is being typed.
+pub(crate) fn space_looks() -> bool {
+    shortcuts::keys_of(&actions::QuickLook).contains(&Keys::of_stroke("space"))
 }
 
 impl TypeAhead {

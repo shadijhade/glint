@@ -10,10 +10,11 @@ use super::{
     CHIPS, ChipRoom, Line, Rolls, Room, StatusBar, StatusBarEvent, Told, Wide, chips, indexing_text, sentence, summary,
     timing_block, tint, two_lines,
 };
+use crate::components::keyed::keyed;
 use crate::components::shortened::{FactLine, width_at};
 use crate::components::viz;
 use crate::kit::prelude::*;
-use crate::{explorer, i18n, t, theme};
+use crate::{actions, explorer, i18n, t, theme};
 use glint_model::format::{format_count, now_ms};
 
 impl StatusBar {
@@ -50,7 +51,7 @@ impl StatusBar {
                     .active(t.accent),
             )
             .compact()
-            .tooltip(t!("Copy selected paths (Ctrl+Shift+C)"))
+            .tooltip(keyed("Copy selected paths ({0})", &[&actions::CopyPath]))
             .accessibility_label(t!("Copy paths"))
             .on_click(cx.listener(|this, _, window, cx| this.copy_paths(window, cx)))
             .child(
@@ -134,7 +135,7 @@ impl StatusBar {
                 "status-bar-rename",
                 IconName::PenLine,
                 t!("Rename"),
-                t!("Rename the selected items (F2)"),
+                keyed("Rename the selected items ({0})", &[&actions::Rename]),
                 true,
                 t,
                 cx,

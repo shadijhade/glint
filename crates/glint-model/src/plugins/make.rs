@@ -70,7 +70,7 @@ impl Begins {
             Self::Column => english!("In the list of files"),
             Self::Marks => english!("On files and folders"),
             Self::Place => english!("In the sidebar"),
-            Self::Search => english!("In Ctrl+K"),
+            Self::Search => english!("In the command palette"),
         }
     }
 }

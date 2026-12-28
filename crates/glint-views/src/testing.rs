@@ -16,8 +16,8 @@ pub use glint_explorer::testing::{
     Board, drag_for, entry_of, marks, name_of, page_of, plain_drag, read_of, send_answer, share, under,
 };
 pub use glint_kit::testing::{
-    Host, bounds_of, by_id, click, click_label, element, frame_after, frames, has, has_id, heard, lock, mirror,
-    on_scrollbar, open_window, passes_on, press, press_at, press_with_at, role_of, second_click_at, set_rtl,
+    Host, bounds_of, by_id, choose_keys, click, click_label, element, frame_after, frames, has, has_id, heard, lock,
+    mirror, on_scrollbar, open_window, passes_on, press, press_at, press_with_at, role_of, second_click_at, set_rtl,
     set_windows_accent, settle, settle_notifications, tab_reaches, type_into, until,
 };
 

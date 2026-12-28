@@ -10,8 +10,8 @@
 mod tests;
 
 use crate::actions;
-use crate::components::command_bar::keyed;
 use crate::components::file_list::not_compared_note;
+use crate::components::keyed::{keyed, keyed_with};
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, on_disk, tooltip_under};
 use crate::components::pane_bars::end_group;
 use crate::explorer::{Comparison, Explorer, explorer, same_item};
@@ -607,7 +607,7 @@ fn frame(
 fn pair_words(pair: &Pair) -> (SharedString, SharedString) {
     (
         t!("Compare “{a}” ↔ “{b}”", a = pair.left.name, b = pair.right.name),
-        crate::components::command_bar::keyed_with(
+        keyed_with(
             "Compare “{a}” and “{b}” ({0})",
             &[&actions::CompareFiles],
             &[("a", &pair.left.name), ("b", &pair.right.name)],

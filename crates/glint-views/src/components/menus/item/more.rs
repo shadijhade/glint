@@ -208,7 +208,7 @@ impl Facts<'_> {
                     IconName::PenLine,
                     MenuEvent::BatchRenameFolder,
                 )
-                .hinted("Ctrl+Shift+R")
+                .hint_of(Command::BatchRename)
                 .node(),
             ));
         }

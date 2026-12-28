@@ -80,9 +80,11 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 - Tinted buttons use `Button::custom(ButtonCustomVariant::new(cx)...)`.
 
 **Keys:**
-- Add a row to `actions::BINDINGS` (keys, context, action, English description) and the action to the `actions!` list.
+- A command is an action in the `actions!` list, with a row in `actions::BINDINGS` for each of its keys (keys, context, action, English description) and one in `shortcuts/commands.rs` (its group and its name). The second row puts it in Settings → Keyboard shortcuts, where a person can give it other keys; a test fails for an action that has keys and no such row.
+- `shortcuts::init` binds the keys in use, and `shortcuts::set` binds them anew when a person changes some. Which keys can't be given, and whose keys they are already, is `glint_model::shortcuts`'s to say.
+- So no text and no view knows a command's keys. A text has a blank for them: `keyed("Back ({0})", &[&actions::Back])` (`components/keyed.rs`), and a menu's row takes them from its action (`Entry::key_of`). A view that hears one of the files' keys itself, as the sidebar and the disk usage map do with Backspace, asks `shortcuts::in_files` or `shortcuts::runs` what the key does.
 - Contexts: Workspace, FileList, AddressFind (the search box), QuickLook, Preview, Compare.
-- Never bind Ctrl+A/C/X/V/Z/Y, Ctrl+Shift+Z, Backspace, Ctrl+Backspace or Delete outside FileList (a test enforces it): text boxes need them. Quick Look listens for Delete and Ctrl+Z itself, and only while the box has the keyboard, not something in it (`preview/look.rs`).
+- Never put Ctrl+A/C/X/V/Z/Y, Ctrl+Shift+Z, Backspace, Ctrl+Backspace or Delete in `BINDINGS` outside FileList (a test enforces it): text boxes need them. Quick Look listens for Delete and Ctrl+Z itself, and only while the box has the keyboard, not something in it (`preview/look.rs`).
 - An action isn't told that its key is held or let go of. A key that needs to know is a listener (Space in `preview/look.rs`), and its row of the sheet is in `DOCUMENTED` (`dialogs/shortcuts.rs`).
 - Use `KeyBinding::load` for strings built at runtime; `KeyBinding::new` panics on bad text.
 - An Escape that no view uses clears the search, else closes the newest notice, else goes from the sidebar to the files, else minimizes the window (`workspace/chrome/escape.rs`). So a view that closes or cancels something on Escape must stop the key, and its test says so with `testing::passes_on`.

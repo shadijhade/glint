@@ -6,12 +6,13 @@ use super::model::Market;
 use super::rows::name_of;
 use super::submit;
 use crate::clipboard::CopyButton;
+use crate::components::keyed::{keyed, keyed_with};
 use crate::components::settings::widgets;
 use crate::kit::prelude::*;
 use crate::kit::spoken;
 use crate::plugins::making::{Made, Making, edit, edit_button, making};
 use crate::plugins::{Known, known};
-use crate::{i18n, t, theme};
+use crate::{actions, i18n, t, theme};
 use glint_core::plugins::Found;
 use glint_core::tools::ENGINE;
 use glint_model::custom::{Kinds, Scope};
@@ -251,19 +252,25 @@ fn where_to_try(added: Added<'_>) -> SharedString {
     };
     match added {
         Added::Command(command) => where_to_press(command, &types_of(&command.types)),
-        Added::Preview(preview) => t!(
-            "Choose a file of these types and open the preview (Alt+P): {types}",
-            types = types_of(&preview.types)
+        Added::Preview(preview) => keyed_with(
+            "Choose a file of these types and open the preview ({0}): {types}",
+            &[&actions::TogglePreview],
+            &[("types", &types_of(&preview.types))],
         ),
-        Added::Thumbnails(thumbnails) => t!(
-            "Look at files of these types in the grid (Ctrl+Shift+2): {types}",
-            types = types_of(&thumbnails.types)
+        Added::Thumbnails(thumbnails) => keyed_with(
+            "Look at files of these types in the grid ({0}): {types}",
+            &[&actions::GridView],
+            &[("types", &types_of(&thumbnails.types))],
         ),
         Added::Column(_) => t!("Right-click a column's head in the file list and tick it there"),
         Added::Marks => t!("Look at the names in the file list"),
         Added::Search(search) => match &search.keyword {
-            Some(keyword) => t!("Press Ctrl+K and type “{keyword}” first", keyword = keyword),
-            None => t!("Press Ctrl+K and type something"),
+            Some(keyword) => keyed_with(
+                "Press {0} and type “{keyword}” first",
+                &[&actions::CommandPalette],
+                &[("keyword", keyword)],
+            ),
+            None => keyed("Press {0} and type something", &[&actions::CommandPalette]),
         },
         Added::Place(_) => t!("Open it in the sidebar, under Plugins"),
     }

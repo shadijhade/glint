@@ -673,6 +673,14 @@ fn space_goes_on_with_the_name_being_typed_and_previews_at_any_other_time(cx: &m
     ui.press("m");
     ui.press("space");
     assert_eq!(looks.get(), 2);
+    // With other keys for Quick Look a space is only that, and they are never one.
+    ui.visual
+        .update(|_, cx| testing::choose_keys(cx, r#"{"QuickLook":["Ctrl+Y"],"Redo":[]}"#));
+    ui.visual.executor().advance_clock(Duration::from_secs(1));
+    for key in ["m", "y", "ctrl-y", "space", "p"] {
+        ui.press(key);
+    }
+    assert_eq!((ui.selected(), looks.get()), (vec!["my photos.txt".to_string()], 3));
 }
 
 #[gpui_kit::test]
@@ -852,9 +860,10 @@ fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext)
         !quick_look(&bound(&mut ui, "space")),
         "in the rename box, Space is typing"
     );
+    let is_for_files = |b: &KeyBinding| b.action().as_any().is::<actions::DeletePermanently>();
     assert!(
-        bound(&mut ui, "shift-delete").is_empty(),
-        "Shift+Delete in the rename box deletes nothing"
+        !bound(&mut ui, "shift-delete").iter().any(is_for_files),
+        "Shift+Delete in the rename box deletes no file"
     );
     assert!(
         bound(&mut ui, "f7").is_empty(),

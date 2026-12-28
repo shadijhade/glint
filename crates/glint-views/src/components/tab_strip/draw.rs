@@ -4,9 +4,9 @@ use super::{
     DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, MOST_SHOWN, Seat, Slot, TAB_HEIGHT, TAB_WIDTH,
     TAB_WIDTH_LEAST, TabData, TabDrag, TabStrip, gap_at, is_joined, menu, pane_at, picture_of,
 };
-use crate::components::command_bar::keyed;
 use crate::components::cursor::menu_under;
 use crate::components::held_files::spring_bar;
+use crate::components::keyed::keyed;
 use crate::components::mosaic::Carried;
 use crate::components::pane_head::SheetTop;
 use crate::components::peek_card;

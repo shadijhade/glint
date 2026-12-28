@@ -5,8 +5,9 @@ use super::{
     crumb_takes_files, flyout, keys, look_icon, suggestion_name, tip,
 };
 use super::{ListCancel, ListComplete, ListDown, ListUp};
-use crate::actions::GoToCopied;
+use crate::actions::{self, GoToCopied};
 use crate::components::file_list::pointer::start_drag;
+use crate::components::keyed::keyed;
 use crate::components::peek_card::{self, PeekHost};
 use crate::components::plugin_pages::about;
 use crate::explorer::{Explorer, NavOptions, TabId};
@@ -700,7 +701,7 @@ impl AddressBar {
 
     /// The empty part of the field: a click types a path.
     fn type_area(t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let type_label = t!("Type a path (Ctrl+L)");
+        let type_label = keyed("Type a path ({0})", &[&actions::FocusAddress]);
         div()
             .id("address-type")
             .role(Role::Button)
@@ -747,7 +748,7 @@ impl AddressBar {
                 if copied { s } else { s.text_color(t.foreground) }
             })
             .active(|s| s.bg(t.pressed))
-            .tooltip(tip(t!("Copy folder path (Ctrl+Shift+C)")))
+            .tooltip(tip(keyed("Copy folder path ({0})", &[&actions::CopyPath])))
             .on_click(cx.listener(|this, _, window, cx| this.copy_path(window, cx)))
             .child(icon(if copied { IconName::Check } else { IconName::Copy }).size_3p5())
     }

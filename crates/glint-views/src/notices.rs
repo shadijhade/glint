@@ -13,6 +13,7 @@ pub mod kept;
 pub mod undo;
 
 use crate::components::copy_queue::some_of;
+use crate::components::keyed::keyed;
 use crate::components::preview::quick_look;
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::components::status_bar::index::IndexError;
@@ -24,7 +25,7 @@ use crate::explorer::{
 use crate::kit::NotificationType;
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
-use crate::{dialogs, i18n, t};
+use crate::{actions, dialogs, i18n, t};
 use glint_model::format::{format_count, plural, plural_sentence};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
@@ -147,6 +148,12 @@ fn copied_into_each(count: usize) -> SharedString {
     .into()
 }
 
+/// There is nothing to paste as files, and how there would be.
+fn no_files_on_clipboard() -> Notification {
+    let how = keyed("Copy or cut some first ({0}, {1}).", &[&actions::Copy, &actions::Cut]);
+    Notification::info(how).title(t!("There are no files on the clipboard"))
+}
+
 /// Shows what an operation says. Call with the main window.
 pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
     let note = match notice {
@@ -214,8 +221,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             Notification::success(message)
         }
         OpNotice::EmptiedBin => Notification::success(t!("Emptied the Recycle Bin")).id::<EmptiedToast>(),
-        OpNotice::NoFilesOnClipboard => Notification::info(t!("Copy or cut some first (Ctrl+C, Ctrl+X)."))
-            .title(t!("There are no files on the clipboard")),
+        OpNotice::NoFilesOnClipboard => no_files_on_clipboard(),
         OpNotice::NothingToPaste => {
             Notification::info(t!("Copy files, a picture or text first, here or in another app."))
                 .title(t!("Nothing to paste"))

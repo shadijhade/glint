@@ -150,6 +150,33 @@ fn space_with_ctrl_shift_or_alt_doesnt_close_quick_look(cx: &mut TestAppContext)
     }
 }
 
+/// What a person has other keys for in the files has them here, and those that open Quick Look close it as Space does.
+#[gpui_kit::test]
+fn quick_look_goes_by_the_keys_that_a_person_chose(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_folder("texts", |dir| {
+        ["a.txt", "b.txt", "c.txt"].map(|name| file(dir, name, 10, 1)).to_vec()
+    });
+    env.visual.update(|_, cx| {
+        testing::choose_keys(cx, r#"{"QuickLook":["Ctrl+Y"],"Redo":[],"Delete":["Ctrl+D"]}"#);
+    });
+    env.select("a.txt");
+    for key in ["ctrl-y", "space"] {
+        env.look();
+        assert_eq!(env.after(key), None, "{key}");
+    }
+    // Held, the key that opened it shows the file for only as long. Ctrl is let go of first here.
+    env.look();
+    env.executor.advance_clock(Duration::from_secs(1));
+    env.visual.update(|window, cx| window.key_up("y", cx));
+    env.settle();
+    assert!(!env.dialog_open());
+    env.look();
+    assert_eq!(env.after("delete").as_deref(), Some("a.txt"));
+    assert_eq!(env.after("ctrl-d").as_deref(), Some("b.txt"));
+}
+
 #[gpui_kit::test]
 fn the_arrows_in_quick_look_move_through_the_list(cx: &mut TestAppContext) {
     let _guard = testing::lock();

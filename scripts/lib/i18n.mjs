@@ -5,7 +5,7 @@
 // What counts as interface text (the xgettext "keywords" of this code base):
 //   t!("…")                       the window's text, translated where it's written (glint-kit's i18n.rs)
 //   english!("…")                 text in a table, translated where it's shown (glint-model's i18n.rs)
-//   keyed("…"), keyed_with("…")   a menu's text with its shortcut's place in it, "Cut ({0})" (command_bar/menus.rs)
+//   keyed("…"), keyed_with("…")   a text with the places of commands' keys in it, "Cut ({0})" (components/keyed.rs)
 //   bind!(keys, context, action, "…")  what a key does, as the shortcuts sheet says it (actions.rs)
 //   plural(n, "file")             a count: two texts, "{n} file" for one and "{n} files" for any other count
 //   plural_sentence(n, "{n} day ago", "{n} days ago", vars)  a count's whole sentences, the same two texts

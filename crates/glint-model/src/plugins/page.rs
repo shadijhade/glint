@@ -17,8 +17,8 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub use crate::keys::Keys;
 pub use grid::{Grid, Landing, Way};
-pub use keys::Keys;
 pub use menu::{Entry, Menu, Offer, Place, Pointed, ToCopy};
 pub use order::{Share, follows, moved};
 pub use read::{Wrong, values};
@@ -26,7 +26,6 @@ pub use ticks::Ticks;
 pub use widths::{Need, shared};
 
 mod grid;
-mod keys;
 mod menu;
 mod order;
 mod read;

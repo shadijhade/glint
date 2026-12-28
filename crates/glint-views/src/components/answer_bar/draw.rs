@@ -5,8 +5,9 @@
 use super::answering::{Replaces, Step};
 use super::naming::Note;
 use super::{AnswerBar, AnswerBarEvent, Done, GiveUp, ToFiles};
-use crate::components::command_bar::{Word, keyed, tool, word};
+use crate::components::command_bar::{Word, tool, word};
 use crate::components::file_grid::thumbnail::Face;
+use crate::components::keyed::keyed;
 use crate::components::menus::{Entry, MenuViewEvent, Node, Opens};
 use crate::components::preview::pane;
 use crate::i18n::{self, Separator};

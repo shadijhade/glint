@@ -8,6 +8,7 @@ use glint_model::grid::TileSize;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
+use glint_model::shortcuts::Shortcuts;
 use glint_model::sidebar::SidebarSection;
 use glint_model::store::{
     Backdrop, CleanupSettings, FolderViewPatch, HistoryItem, PinKind, RemoteConnection, SavedSearch, Settings, Theme,
@@ -913,6 +914,32 @@ fn the_themes_of_a_file_join_the_pcs_or_replace_them() {
     let mut pc = with(&mine);
     import_settings(&mut pc, &file, &[Part::Settings], false);
     assert_eq!(pc.settings.themes, mine);
+}
+
+/// A file's keys go to the commands that it has some for. The others keep those that they have on the PC.
+#[test]
+fn the_shortcuts_of_a_file_join_the_pcs_or_replace_them() {
+    let read = |json: &str| -> Shortcuts { serde_json::from_str(json).expect("shortcuts") };
+    let with = |shortcuts: &str| {
+        let mut state = sample();
+        state.settings.shortcuts = read(shortcuts);
+        state
+    };
+    let theirs = with(r#"{"Back":["Alt+Q"],"Find":["F9"]}"#);
+    let file = file_of(&export_settings(&theirs, &[Part::Settings], 0).expect("exports"));
+    let mine = r#"{"Back":["Alt+A"],"Up":["Alt+W"]}"#;
+
+    let mut pc = with(mine);
+    import_settings(&mut pc, &file, &[Part::Settings], false);
+    let joined = read(r#"{"Back":["Alt+Q"],"Find":["F9"],"Up":["Alt+W"]}"#);
+    assert_eq!(pc.settings.shortcuts, joined);
+    import_settings(&mut pc, &file, &[Part::Settings], true);
+    assert_eq!(pc.settings.shortcuts, theirs.settings.shortcuts);
+    // One without any leaves those here.
+    let file = file_of(r#"{"glint":"settings","version":1,"settings":{"theme":"light"}}"#);
+    let mut pc = with(mine);
+    import_settings(&mut pc, &file, &[Part::Settings], false);
+    assert_eq!(pc.settings.shortcuts, read(mine));
 }
 
 /// Clean up's settings are settings like the rest: they go out with the Settings part and come in field by field.

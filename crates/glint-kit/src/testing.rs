@@ -7,7 +7,8 @@
 
 use crate::kit::prelude::{Context, ElementId, InputState, IntoElement, Role, Styled as _, div};
 use crate::theme::{self, Looks, WindowsAccent};
-use crate::{actions, i18n, interface_size};
+use crate::{i18n, interface_size, shortcuts};
+use glint_model::shortcuts::Shortcuts;
 use glint_model::store::{Backdrop, InterfaceSize, Settings};
 use gpui_kit::base::Root;
 use gpui_kit::private::serde_json::{self, Value};
@@ -76,7 +77,18 @@ pub fn init(cx: &mut App) {
     theme::apply(cx);
     // The process's, like the direction: a test that failed may have left another.
     interface_size::set(cx, InterfaceSize::default());
-    actions::init(cx);
+    // The thread's, which can have run another test.
+    shortcuts::set(cx, &Shortcuts::default());
+    shortcuts::init(cx);
+}
+
+/// Gives commands other keys, as a person does in Settings: `{"Back":["Alt+A"]}`, and Glint's own to all the others.
+///
+/// # Panics
+/// When `chosen` is no such list.
+pub fn choose_keys(cx: &mut App, chosen: &str) {
+    let chosen: Shortcuts = serde_json::from_str(chosen).expect("a list of commands and their keys");
+    shortcuts::set(cx, &chosen);
 }
 
 /// Opens a window the way the app does (`gpui_kit::open_window`, so the dialog and notification layers are

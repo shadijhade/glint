@@ -2,8 +2,8 @@
 //! whole room and close it, and a line to carry it by where it has no head of its own.
 
 use super::{PaneHead, SHORT_WINDOW};
-use crate::actions::ZoomPane;
-use crate::components::command_bar::keyed;
+use crate::actions::{Up, ZoomPane};
+use crate::components::keyed::keyed;
 use crate::components::tab_strip::{glyph_of, name_of};
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -65,7 +65,7 @@ impl PaneHead {
         let tab = explorer.pane_tab(pane).filter(|_| explorer.is_split())?;
         // Up from a search's results is the place that was searched.
         let at_the_top = tab.find.is_none() && tab.location.is_this_pc();
-        let words = t!("Up (Alt+Up, Ctrl+Backspace)");
+        let words = keyed("Up ({0})", &[&Up]);
         let button = Button::new(("pane-up", pane))
             .ghost()
             .xsmall()

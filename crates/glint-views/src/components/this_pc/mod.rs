@@ -19,7 +19,7 @@ use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOpt
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
 use crate::state::UiState;
-use crate::{actions, drops, i18n, state, t, theme};
+use crate::{actions, drops, i18n, shortcuts, state, t, theme};
 use glint_model::format::format_size;
 use glint_model::location::Location;
 pub(crate) use model::is_ejectable;
@@ -496,7 +496,7 @@ impl ThisPc {
         if !self.has_focus(window) {
             return;
         }
-        if event.keystroke.key == "backspace" && !event.keystroke.modifiers.modified() {
+        if shortcuts::runs(&event.keystroke, &actions::BackOrUp) {
             window.dispatch_action(Box::new(actions::BackOrUp), cx);
             cx.stop_propagation();
             return;

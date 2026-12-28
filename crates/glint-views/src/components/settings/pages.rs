@@ -8,8 +8,9 @@
 //! typed having to match the start of one of them. The entries name rows by the label they are drawn with
 //! (`settings-row-<label>`), and a test checks every entry against its page.
 
+use crate::components::keyed::keyed;
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{actions, t};
 
 /// A page of Settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -25,6 +26,7 @@ pub enum Page {
     Copying,
     Labels,
     Menu,
+    Shortcuts,
     History,
     Cleanup,
     Instant,
@@ -61,7 +63,7 @@ impl Group {
 
 impl Page {
     /// Every page, in the list's order.
-    pub const ALL: [Page; 19] = [
+    pub const ALL: [Page; 20] = [
         Page::Overview,
         Page::Themes,
         Page::Appearance,
@@ -73,6 +75,7 @@ impl Page {
         Page::Copying,
         Page::Labels,
         Page::Menu,
+        Page::Shortcuts,
         Page::History,
         Page::Cleanup,
         Page::Instant,
@@ -98,6 +101,7 @@ impl Page {
             Page::Copying => "copying",
             Page::Labels => "labels",
             Page::Menu => "context-menu",
+            Page::Shortcuts => "shortcuts",
             Page::History => "history",
             Page::Cleanup => "cleanup",
             Page::Instant => "instant-search",
@@ -124,6 +128,7 @@ impl Page {
             Page::Copying => t!("Copying and deleting"),
             Page::Labels => t!("Labels"),
             Page::Menu => t!("Right-click menu"),
+            Page::Shortcuts => t!("Keyboard shortcuts"),
             Page::History => t!("History"),
             Page::Cleanup => t!("Clean up"),
             Page::Instant => t!("Instant search"),
@@ -150,6 +155,7 @@ impl Page {
             Page::Copying => IconName::Copy,
             Page::Labels => IconName::Tag,
             Page::Menu => IconName::MousePointerClick,
+            Page::Shortcuts => IconName::Keyboard,
             Page::History => IconName::ClockArrowLeft,
             Page::Cleanup => IconName::BrushCleaning,
             Page::Instant => IconName::Zap,
@@ -172,10 +178,12 @@ impl Page {
             Page::Scenery => t!("What is behind the window: a scene, a pattern, weather and light"),
             Page::Wallpaper => t!("Pictures behind Glint's window, when they change and the effects over them"),
             Page::Files => t!("What folders show, how they open, and the sidebar beside them"),
-            Page::Preview => t!("The preview pane, and Quick Look on Space"),
+            Page::Preview => keyed("The preview pane, and Quick Look ({0})", &[&actions::QuickLook]),
             Page::Copying => t!("Who copies and moves, how it is checked, and what is asked first"),
             Page::Labels => t!("Colors, tags and comments on your files, and where they are kept"),
             Page::Menu => t!("Commands of your own, plugins, and names given in one press"),
+            // For translators: under "Keyboard shortcuts", the title of a page of Settings.
+            Page::Shortcuts => t!("The keys of every command, and your own in their place"),
             Page::History => t!("Where you've been, and what Glint remembers of it"),
             Page::Cleanup => t!("What Clean up asks, looks ahead at and leaves out"),
             Page::Instant => t!("Every drive's files found as you type, kept up to date as they change"),
@@ -192,9 +200,14 @@ impl Page {
         match self {
             Page::Overview => Group::Start,
             Page::Themes | Page::Appearance | Page::Layout | Page::Scenery | Page::Wallpaper => Group::Look,
-            Page::Files | Page::Preview | Page::Copying | Page::Labels | Page::Menu | Page::History | Page::Cleanup => {
-                Group::Browse
-            }
+            Page::Files
+            | Page::Preview
+            | Page::Copying
+            | Page::Labels
+            | Page::Menu
+            | Page::Shortcuts
+            | Page::History
+            | Page::Cleanup => Group::Browse,
             Page::Instant | Page::Quick | Page::Find => Group::Search,
             Page::Tools | Page::Windows | Page::About => Group::Glint,
         }
@@ -233,6 +246,7 @@ impl Page {
             Page::Copying => &["copying", "deleting"],
             Page::Labels => &["labels", "marks"],
             Page::Menu => &["context-menu", "plugins", "quick-names"],
+            Page::Shortcuts => &["shortcuts"],
             Page::History => &["history"],
             Page::Cleanup => &["cleanup"],
             Page::Instant => &["instant-search"],
@@ -1160,6 +1174,11 @@ pub const SEARCH: &[Entry] = &[
         "index indexing everything drives ntfs mft service fast search",
     ),
     entry(
+        Page::Shortcuts,
+        glint_model::english!("Keyboard shortcuts"),
+        "keys hotkeys keybindings bindings custom own change remap rebind assign commands",
+    ),
+    entry(
         Page::Tools,
         glint_model::english!("Tools"),
         "ffmpeg 7-zip difftastic jaq stet eps install update programs",
@@ -1271,8 +1290,9 @@ mod tests {
         assert!(labels("").is_empty() && labels("   ").is_empty());
         assert_eq!(labels("zzzz"), Vec::<&str>::new());
         // A word that names an entry outranks one that's only among its other words.
-        let shortcut = labels("shortcut");
-        assert_eq!(shortcut.first(), Some(&"Keyboard shortcut"));
+        let shortcuts = ["Keyboard shortcuts", "Keyboard shortcut"];
+        assert_eq!(labels("shortcut").first_chunk(), Some(&shortcuts));
+        assert_eq!(labels("custom shortcut"), shortcuts);
         // The lists and the buttons without an entry are found at the one beside them.
         for (typed, row) in [
             ("start folder", "Reopen my tabs"),
@@ -1283,7 +1303,6 @@ mod tests {
             ("node_modules", "Skip what .gitignore lists"),
             ("clear history", "Save search history"),
             ("delete history", "Save search history"),
-            ("custom shortcut", "Keyboard shortcut"),
         ] {
             assert_eq!(labels(typed), [row], "{typed}");
         }

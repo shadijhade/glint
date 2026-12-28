@@ -3,21 +3,23 @@
 
 use super::Sidebar;
 use super::rows::Row;
-use crate::actions;
 use crate::components::cursor::asks_for_menu;
 use crate::kit::prelude::*;
+use crate::{actions, shortcuts};
 
-/// The files' action that `key` has on the sidebar's rows too, as in File Explorer.
+/// The files' action that `key` has on the sidebar's rows too, as in File Explorer. Enter, Space and Delete are the rows'
+/// own, whatever they do in the files.
 fn for_the_folder_shown(key: &Keystroke) -> Option<Box<dyn Action>> {
-    let held = key.modifiers;
-    match key.key.as_str() {
-        "backspace" if !held.modified() => Some(Box::new(actions::BackOrUp)),
-        "v" if held == Modifiers::control() => Some(Box::new(actions::Paste)),
-        "z" if held == Modifiers::control() => Some(Box::new(actions::Undo)),
-        "y" if held == Modifiers::control() => Some(Box::new(actions::Redo)),
-        "z" if held == Modifiers::control_shift() => Some(Box::new(actions::Redo)),
-        _ => None,
+    if matches!(key.key.as_str(), "enter" | "space" | "delete") && !key.modifiers.modified() {
+        return None;
     }
+    shortcuts::in_files(key).filter(|action| {
+        let action = action.as_any();
+        action.is::<actions::BackOrUp>()
+            || action.is::<actions::Paste>()
+            || action.is::<actions::Undo>()
+            || action.is::<actions::Redo>()
+    })
 }
 
 impl Sidebar {
@@ -253,5 +255,32 @@ impl Sidebar {
             }
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing;
+    use gpui_kit::TestAppContext;
+
+    #[gpui_kit::test]
+    fn the_rows_have_some_of_the_files_keys_and_their_own_go_first(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let runs = |keys| {
+            let keystroke = Keystroke::parse(keys).expect("a keystroke");
+            for_the_folder_shown(&keystroke).map(|action| action.name())
+        };
+        assert_eq!(runs("backspace"), Some("glint::BackOrUp"));
+        assert_eq!(runs("ctrl-v"), Some("glint::Paste"));
+        assert_eq!(runs("ctrl-shift-z"), Some("glint::Redo"));
+        assert_eq!(runs("ctrl-c"), None);
+        cx.update(|cx| testing::choose_keys(cx, r#"{"BackOrUp":["F9"],"Delete":[],"Undo":["Delete","Ctrl+Z"]}"#));
+        assert_eq!(runs("backspace"), None);
+        assert_eq!(runs("f9"), Some("glint::BackOrUp"));
+        assert_eq!(runs("ctrl-z"), Some("glint::Undo"));
+        // It takes a pin off, whatever it does in the files.
+        assert_eq!(runs("delete"), None);
     }
 }

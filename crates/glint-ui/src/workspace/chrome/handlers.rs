@@ -5,6 +5,7 @@ use super::{
     Stateful, Tab, ViewMode, Window, WindowExt, Workspace, actions, dialogs, explorer, hop, palette, preview, state, t,
 };
 use crate::components::answer_bar::FocusName;
+use crate::components::keyed::keyed;
 use crate::components::menus;
 use crate::components::shown::{Shown, choose_view, shown_in};
 use crate::dialogs::plugin::market::{self, Place};
@@ -284,8 +285,9 @@ impl Workspace {
         };
         if archived {
             window.push_notification(
-                Notification::info(t!(
-                    "For something inside an archive, the preview pane (Alt+P) shows its details."
+                Notification::info(keyed(
+                    "For something inside an archive, the preview pane ({0}) shows its details.",
+                    &[&actions::TogglePreview],
                 ))
                 .title(t!("Properties are for files on disk"))
                 .id::<ArchivePropertiesToast>(),

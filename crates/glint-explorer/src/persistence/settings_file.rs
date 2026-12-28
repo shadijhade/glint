@@ -490,6 +490,7 @@ fn import_settings_part(
     };
     let commands_here = settings.custom_commands.clone();
     let themes_here = settings.themes.clone();
+    let shortcuts_here = settings.shortcuts.clone();
     let offered = known.len();
     let left_out = settings.read_fields(known).len();
     settings.custom_commands = custom::merged(&commands_here, &settings.custom_commands);
@@ -499,6 +500,8 @@ fn import_settings_part(
             settings.themes.push(theme);
         }
     }
+    let shortcuts = std::mem::replace(&mut settings.shortcuts, shortcuts_here);
+    settings.shortcuts.lay_over(&shortcuts);
     // The Settings part leaves the labels to the Labels part (or to an old file's own).
     settings.labels = labels_here.to_vec();
     if portable {

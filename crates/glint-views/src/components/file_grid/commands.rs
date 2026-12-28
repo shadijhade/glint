@@ -76,6 +76,8 @@ impl FileGrid {
                     self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
                 }
             }
+            // It runs no command now, so it is only a part of the name being typed.
+            ("space", false, false) => self.space(cx),
             // The key goes on to Windows, which puts an accent and its letter together.
             _ if !ctrl && !modifiers.alt => {
                 if let Some(letter) = type_ahead::letter(event) {
@@ -96,7 +98,7 @@ impl FileGrid {
         }
     }
 
-    /// Space: a part of the name being typed, or else the window's Quick Look.
+    /// Space: a part of the name being typed, or else what it runs, which is the window's Quick Look at first.
     pub(super) fn space(&mut self, cx: &mut Context<Self>) {
         match self.snapshot(cx) {
             Some((rows, selection)) if self.type_ahead.read(cx).takes_space(&rows, cx) => {

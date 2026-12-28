@@ -38,10 +38,8 @@ impl Global for Bound {}
 /// box's own context comes first (`RenameBox > Input`), which is deeper than the root's Tab (the next control) and so
 /// wins over it.
 ///
-/// The list's own keys that are typing in the box are switched off there the same way (`NoAction` outranks the
-/// list's binding): Space is a space in a name, not Quick Look (it opened Quick Look instead, as the list binds it
-/// and the box is inside the list), and while a name is being typed Shift+Delete deletes no file, Ctrl+Shift+A
-/// selects none and F7 moves none. Ctrl+Shift+Z is the box's own Redo there, as its Ctrl+Y is.
+/// Ctrl+Shift+Z is the box's own Redo there, as its Ctrl+Y is. The list's own keys that are typing in the box, as Space
+/// is, or that no name should be typed over are switched off there where they are bound (`crate::shortcuts`).
 pub fn ensure_bound(cx: &mut App) {
     if cx.has_global::<Bound>() {
         return;
@@ -52,11 +50,7 @@ pub fn ensure_bound(cx: &mut App) {
         KeyBinding::new("shift-tab", RenamePrevious, Some("RenameBox > Input")),
         KeyBinding::new("down", NextIdea, Some("RenameBox > Input")),
         KeyBinding::new("up", PreviousIdea, Some("RenameBox > Input")),
-        KeyBinding::new("space", NoAction, Some("RenameBox > Input")),
-        KeyBinding::new("shift-delete", NoAction, Some("RenameBox > Input")),
         KeyBinding::new("ctrl-shift-z", RedoTyping, Some("RenameBox > Input")),
-        KeyBinding::new("f7", NoAction, Some("RenameBox > Input")),
-        KeyBinding::new("ctrl-shift-a", NoAction, Some("RenameBox > Input")),
     ]);
 }
 

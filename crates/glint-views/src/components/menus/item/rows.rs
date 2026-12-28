@@ -8,7 +8,7 @@ use crate::components::menus::{CloudPin, CompressFormat, MenuData, MenuEvent, cu
 use crate::components::sidebar::pins::MOST_AT_ONCE;
 use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
-use crate::{drops, t};
+use crate::{actions, drops, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
@@ -593,7 +593,7 @@ impl Facts<'_> {
                 IconName::FolderPlus,
                 MenuEvent::PutInNewFolder { items: targets.into() },
             )
-            .hinted("F7")
+            .key_of(&actions::PutInNewFolder)
             .disabled_because(why.is_some(), why.as_ref())
             .node()
         })
@@ -763,7 +763,7 @@ fn rename_many(n: usize) -> Entry {
         IconName::PenLine,
         Command::BatchRename,
     )
-    .hinted("F2")
+    .hint_of(Command::Rename)
 }
 
 #[cfg(test)]

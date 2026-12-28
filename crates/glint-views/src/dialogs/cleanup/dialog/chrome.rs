@@ -2,13 +2,14 @@
 
 use super::frame::{Group, Pick, Snap, pick_item};
 use super::{CleanupDialog, crumb_names};
+use crate::components::keyed::keyed;
 use crate::dialogs::cleanup::model::{Cleanup, Outcome};
 use crate::dialogs::cleanup::rules::{
     BadgeTier, Kind, Options, SIZES, grouping_at, grouping_titles, in_root, size_at, size_titles, sort_at, sort_titles,
     summary,
 };
 use crate::kit::prelude::*;
-use crate::{i18n, state, t, theme};
+use crate::{actions, i18n, state, t, theme};
 use glint_core::recycle::has_no_bin;
 use glint_model::format::{format_count, format_size};
 use glint_model::paths::base_name;
@@ -496,7 +497,10 @@ impl CleanupDialog {
             .tooltip(if for_good {
                 t!("There is no Recycle Bin on this drive: they can't be restored afterwards")
             } else {
-                t!("Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about one too big for the Recycle Bin.")
+                keyed(
+                    "Move them to the Recycle Bin: {0} takes it back. Windows asks first about one too big for the Recycle Bin.",
+                    &[&actions::Undo],
+                )
             })
             .loading(snap.busy)
             .disabled(snap.busy || chosen_count == 0)

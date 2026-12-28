@@ -52,7 +52,7 @@ use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
 use crate::components::shortened::FactLine;
 use crate::components::shown;
-use crate::components::type_ahead::TypeAhead;
+use crate::components::type_ahead::{self, TypeAhead};
 use crate::components::whereabouts::Thumb;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{
@@ -1669,7 +1669,13 @@ impl FileList {
                 cx.listener(|this, dropped: &ExternalPaths, window, cx| this.take_drop(dropped, window, cx)),
             )
             .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.open_selected(cx)))
-            .on_action(cx.listener(|this, _: &actions::QuickLook, _, cx| this.space(cx)))
+            .on_action(cx.listener(|this, _: &actions::QuickLook, _, cx| {
+                if type_ahead::space_looks() {
+                    this.space(cx);
+                } else {
+                    cx.propagate();
+                }
+            }))
             .on_action(cx.listener(|this, _: &actions::OpenInNewTab, _, cx| this.open_in_tabs(cx)))
             .on_action(cx.listener(|this, _: &actions::SelectAll, _, cx| this.select_all(cx)))
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| this.keyboard_menu(window, cx)))

@@ -1,6 +1,8 @@
 //! The look every view's message shares (the list, the grid and the columns): one picture, one line, one action,
 //! centred. The words differ by state; the shape does not.
 
+use crate::actions;
+use crate::components::keyed::keyed;
 use crate::explorer::{Choosing, Explorer, Selection, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::t;
@@ -118,7 +120,7 @@ impl Bare {
         let invites = (self == Self::Plain).then(|| {
             div()
                 .text_size(theme::size::XS)
-                .child(t!("Drop files here, or paste them with Ctrl+V."))
+                .child(keyed("Drop files here, or paste them with {0}.", &[&actions::Paste]))
         });
         let picture = crate::art::folder(px(72.), theme::folder_tone(cx), None, cx);
         centered

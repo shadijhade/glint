@@ -913,6 +913,23 @@ fn how_folders_open_is_said_only_when_it_is_no_list() {
     assert_eq!((newer.view, newer.tile_size), (ViewMode::List, TileSize::Large));
 }
 
+#[test]
+fn only_changed_shortcuts_are_saved() {
+    let text = |settings: &Settings| serde_json::to_string(settings).expect("JSON");
+    assert!(!text(&Settings::default()).contains("shortcuts"));
+    let read = |saved: &str| -> Settings { serde_json::from_str(saved).expect("settings") };
+    let changed = read(r#"{"shortcuts":{"Up":[],"Back":["Alt+A","Backspace"]}}"#);
+    let saved = text(&changed);
+    assert!(
+        saved.contains(r#""quickShortcut":"Ctrl+Alt+F","shortcuts":{"Back":["Alt+A","Backspace"],"Up":[]},"#),
+        "{saved}"
+    );
+    assert_eq!(read(&saved), changed);
+    // Other settings don't suffer from what isn't a list of them.
+    let unread = read(r#"{"shortcuts":"Alt+A","tileSize":"large"}"#);
+    assert!(unread.shortcuts.is_empty() && unread.tile_size == TileSize::Large);
+}
+
 /// Up to version 1.0 it was a switch, on for folders first and off for folders among the files.
 #[test]
 fn the_place_of_folders_is_saved_as_the_switch_it_was_and_files_first_beside_that() {

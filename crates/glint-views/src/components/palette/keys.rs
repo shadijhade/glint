@@ -4,7 +4,8 @@
 //! Bound here, not in `actions::BINDINGS`: they only mean something while the palette has the focus, and the
 //! shortcut sheet lists commands, not what a text field does with Tab. Each names the palette's key context
 //! first (`Palette > Input`), so it is deeper than the text input's own bindings (Up, Down, Tab and Escape do
-//! nothing useful in a one-line field) and, added later, wins over them.
+//! nothing useful in a one-line field) and, added later, wins over them. The keys that opened the palette close it too:
+//! a person can change those, so they are bound with the others of the commands (`crate::shortcuts`).
 
 use crate::kit::prelude::*;
 
@@ -19,7 +20,7 @@ actions!(
         PaletteAccept,
         /// Ctrl+Enter: open the highlighted folder in a new tab, or copy to it what would be moved.
         PaletteAcceptAside,
-        /// Escape, or Ctrl+K or Ctrl+P again: close.
+        /// Escape: close.
         PaletteCancel,
         /// Tab: nothing. The box keeps the keyboard.
         PaletteKeep,
@@ -48,8 +49,6 @@ pub(super) fn ensure_bound(cx: &mut App) {
             KeyBinding::new("enter", PaletteAccept, Some(context)),
             KeyBinding::new("ctrl-enter", PaletteAcceptAside, Some(context)),
             KeyBinding::new("escape", PaletteCancel, Some(context)),
-            KeyBinding::new("ctrl-k", PaletteCancel, Some(context)),
-            KeyBinding::new("ctrl-p", PaletteCancel, Some(context)),
             KeyBinding::new("tab", PaletteKeep, Some(context)),
         ]);
     }

@@ -4,13 +4,14 @@
 use super::TextPreview;
 use super::convert::{can_convert_to_utf8, convert_to_utf8};
 use super::languages::{LANGUAGES, Language};
+use crate::components::keyed::keyed;
 use crate::components::menus::{Entry, Node, Opens};
 use crate::components::preview::encodings::{encoding_button, encoding_rows};
 use crate::components::preview::foot::{choice, foot, menu_button, quiet, word};
 use crate::components::preview::more;
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
-use crate::{t, theme};
+use crate::{actions, t, theme};
 use glint_model::format::{plural, plural_sentence};
 use glint_model::lines::LineEnds;
 
@@ -103,7 +104,7 @@ impl TextPreview {
             };
             let count = quiet("text-lines", rtl_line(lines.clone()), t)
                 .accessibility_label(lines)
-                .tooltip(t!("Go to line (Ctrl+G)"))
+                .tooltip(keyed("Go to line ({0})", &[&actions::GoToLine]))
                 .on_click(cx.listener(|this, _, window, cx| this.ask_line(window, cx)));
             row.child(count)
         };

@@ -1,12 +1,13 @@
 //! The bar's groups of buttons, and the menu and the drawer that open from it.
 
 use super::facts::Fold;
-use super::menus::{self, Pick, keyed, keyed_with, keys_of};
+use super::menus::{self, Pick};
 use super::{
     CommandBar, CommandBarEvent, Width, Word, anchor_probe, arrow, divider, fade, menu_word, paste, tool, width_probe,
     word,
 };
 use crate::components::basket_drawer::BasketDrawer;
+use crate::components::keyed::{keyed, keyed_with, keys_of};
 use crate::components::menus::MenuEvent;
 use crate::components::shown::choose_view;
 use crate::components::viz;
@@ -577,8 +578,9 @@ impl CommandBar {
             (
                 IconName::PencilOff,
                 t!("Read-only archive"),
-                t!(
-                    "Glint opens archives read-only. Copy (Ctrl+C), copy to the other pane or drag items to get them out; to change what's in the archive, copy it out first."
+                keyed(
+                    "Glint opens archives read-only. Copy ({0}), copy to the other pane or drag items to get them out; to change what's in the archive, copy it out first.",
+                    &[&actions::Copy],
                 ),
                 warning,
             )
@@ -616,9 +618,10 @@ impl CommandBar {
             .iter()
             .find(|spec| spec.size == f.tile_size)
             .map_or("Medium", |spec| spec.label);
-        let sizes = t!(
-            "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+-)",
-            size = glint_model::i18n::translate(i18n::language(), size_name)
+        let sizes = keyed_with(
+            "Tile size: {size} (Ctrl+wheel, {0} and {1})",
+            &[&actions::GridLarger, &actions::GridSmaller],
+            &[("size", glint_model::i18n::translate(i18n::language(), size_name))],
         );
         let views = [
             (

@@ -49,7 +49,7 @@ struct Hub(Entity<QuickSearchHub>);
 impl Global for Hub {}
 
 /// Start-up: binds Quick Search's keys and makes the hub its events come out of. Call once, after
-/// `actions::init`. Subscribe to the returned hub for [`QuickSearchEvent::Reveal`].
+/// `shortcuts::init`. Subscribe to the returned hub for [`QuickSearchEvent::Reveal`].
 pub fn init(cx: &mut App) -> Entity<QuickSearchHub> {
     super::bind_keys(cx);
     if let Some(hub) = cx.try_global::<Hub>() {

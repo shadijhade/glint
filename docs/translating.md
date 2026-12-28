@@ -90,8 +90,10 @@ and the website are in English only.
 
   The entry without a context is for the rest: 0, 3 and up ({n} ימים). 1 has the text for 1 (יום). `two` may leave
   `{n}` out.
-- **`{0}`, `{1}` in a menu's text are its keys** ("Cut ({0})" shows "Cut (Ctrl+X)"). Put them where your language
-  puts them.
+- **`{0}`, `{1}` are the keys of a command** ("Cut ({0})" shows "Cut (Ctrl+X)"), as they are in Glint's settings. Put
+  them where your language puts them, and keep them in brackets or after a "·" where the English has them there: that
+  part goes when a person has taken the command's keys away. Anywhere else the command's name in quotes stands in their
+  place then.
 - **Use Windows' own words** where Windows has them: 此电脑, 回收站, 快速访问, 桌面, 文档, 下载, 图片, 音乐, 视频,
   文件资源管理器 (Dieser PC, Papierkorb, Schnellzugriff; هذا الكمبيوتر، سلة المحذوفات، الوصول السريع; Этот компьютер,
   Корзина, Быстрый доступ). People read Glint next to File Explorer.

@@ -19,6 +19,7 @@ mod roots;
 mod search;
 mod typing;
 
+use crate::components::keyed::keyed;
 use crate::components::peek_card::{self, PeekHost};
 use crate::components::tab_strip::menu::Popup;
 use crate::core_bridge::Core;
@@ -26,7 +27,7 @@ use crate::explorer::{
     self, CoreSource, Drive, DriveKind, Explorer, KnownFolder, NavOptions, Refresh, Source, TabId, Visit,
 };
 use crate::kit::prelude::*;
-use crate::{aware, clipboard, i18n, plugins, t, theme};
+use crate::{actions, aware, clipboard, i18n, plugins, t, theme};
 use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -688,17 +689,23 @@ impl Render for AddressBar {
             );
             self.history_button(forward, false, cx)
         });
-        let up = button("address-up", IconName::ArrowUp, t!("Up (Alt+Up, Ctrl+Backspace)"), None)
-            .disabled(seen.location.is_this_pc())
-            .on_click(cx.listener(|this, _, _, cx| this.go_up(cx)));
+        let up = button(
+            "address-up",
+            IconName::ArrowUp,
+            keyed("Up ({0})", &[&actions::Up]),
+            None,
+        )
+        .disabled(seen.location.is_this_pc())
+        .on_click(cx.listener(|this, _, _, cx| this.go_up(cx)));
         // The spinner stands in for the arrow while the folder loads (a loading button would stop answering).
         let refresh = md.then(|| {
+            let words = keyed("Refresh ({0})", &[&actions::Refresh]);
             Button::new("address-refresh")
                 .ghost()
                 .when(!seen.tab_state.loading, |b| b.icon(IconName::RotateCw))
                 .when(seen.tab_state.loading, |b| b.child(Spinner::new().xsmall()))
-                .accessibility_label(t!("Refresh (F5)"))
-                .tooltip(t!("Refresh (F5)"))
+                .accessibility_label(words.clone())
+                .tooltip(words)
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
         });
 

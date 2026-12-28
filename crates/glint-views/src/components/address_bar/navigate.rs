@@ -1,10 +1,12 @@
 //! The back, forward and up buttons, the history list, and refresh.
 
 use super::{
-    AddressBar, App, Button, Context, Entity, Explorer, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
-    Place, SharedString, StatefulInteractiveElement, Styled, Window, div, flyout, t,
+    Action, AddressBar, App, Button, Context, Entity, Explorer, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, Place, SharedString, StatefulInteractiveElement, Styled, Window, div, flyout,
 };
+use crate::actions;
 use crate::components::cursor::asks_for_menu;
+use crate::components::keyed::{keyed, keyed_with};
 
 impl AddressBar {
     pub(super) fn go_back(&mut self, cx: &mut Context<Self>) {
@@ -20,23 +22,35 @@ impl AddressBar {
     pub(super) fn history_tip(&self, place: Option<&Place>, back: bool, cx: &App) -> SharedString {
         let Some(place) = place else {
             return if back {
-                t!("Back (Alt+Left)")
+                keyed("Back ({0})", &[&actions::Back])
             } else {
-                t!("Forward (Alt+Right)")
+                keyed("Forward ({0})", &[&actions::Forward])
             };
         };
         // The folder by the name its tab would have ("Local Disk (C:)", "Documents", "This PC").
-        let name = || self.explorer.read(cx).tab_name(&place.location);
+        let name = self.explorer.read(cx).tab_name(&place.location);
+        let place_named = [("place", name.as_str())];
+        let action: &dyn Action = if back { &actions::Back } else { &actions::Forward };
         match (&place.query, back) {
             // No words: the flat view of the folder.
-            (Some(query), true) if query.is_empty() => t!("Back to every file in {place} (Alt+Left)", place = name()),
-            (Some(query), false) if query.is_empty() => {
-                t!("Forward to every file in {place} (Alt+Right)", place = name())
+            (Some(query), true) if query.is_empty() => {
+                keyed_with("Back to every file in {place} ({0})", &[action], &place_named)
             }
-            (Some(query), true) => t!("Back to the results for “{query}” (Alt+Left)", query = query),
-            (Some(query), false) => t!("Forward to the results for “{query}” (Alt+Right)", query = query),
-            (None, true) => t!("Back to {place} (Alt+Left)", place = name()),
-            (None, false) => t!("Forward to {place} (Alt+Right)", place = name()),
+            (Some(query), false) if query.is_empty() => {
+                keyed_with("Forward to every file in {place} ({0})", &[action], &place_named)
+            }
+            (Some(query), true) => keyed_with(
+                "Back to the results for “{query}” ({0})",
+                &[action],
+                &[("query", query)],
+            ),
+            (Some(query), false) => keyed_with(
+                "Forward to the results for “{query}” ({0})",
+                &[action],
+                &[("query", query)],
+            ),
+            (None, true) => keyed_with("Back to {place} ({0})", &[action], &place_named),
+            (None, false) => keyed_with("Forward to {place} ({0})", &[action], &place_named),
         }
     }
 

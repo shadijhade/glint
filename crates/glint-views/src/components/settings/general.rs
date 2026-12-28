@@ -7,12 +7,13 @@ use super::appearance::hidden_by;
 use super::labels;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
+use crate::components::keyed::keyed;
 use crate::components::style::{knobs::Section, rows::Knobs};
 use crate::explorer::{Explorer, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
 use crate::persistence;
-use crate::{state, t, theme};
+use crate::{actions, state, t, theme};
 use glint_model::store::{OrderedMap, Settings};
 
 /// The name of the button that empties "Text search skips".
@@ -280,6 +281,7 @@ impl SettingsView {
             "file-explorer" => self.file_explorer(t),
             "file-dialogs" => Self::file_dialogs(&s, t),
             "context-menu" => self.custom_menu.clone().into_any_element(),
+            "shortcuts" => self.keyboard.clone().into_any_element(),
             "plugins" => super::plugins::section(t, cx),
             "labels" => labels::panels(cx).0.into_any_element(),
             "marks" => labels::panels(cx).1.into_any_element(),
@@ -689,7 +691,10 @@ impl SettingsView {
             .into_any_element(),
             setting_row(
                 super::transfer::folders_remembered(visited).into(),
-                Some(t!("The command palette (Ctrl+K) offers the folders you use most first")),
+                Some(keyed(
+                    "The command palette ({0}) offers the folders you use most first",
+                    &[&actions::CommandPalette],
+                )),
                 vec![
                     widgets::button("visits-clear", t!("Clear folders"), None)
                         .disabled(visited == 0)

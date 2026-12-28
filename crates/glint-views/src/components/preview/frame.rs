@@ -28,6 +28,7 @@ use super::sources::{Media, sources};
 use super::toolbar::ZoomCommand;
 use super::{FoundAt, Spot};
 use crate::components::command_bar::{Facts, Pair};
+use crate::components::keyed::keyed_with;
 #[cfg(test)]
 use crate::components::menus::Node;
 use crate::components::menus::kinds::takes_marks;
@@ -921,10 +922,10 @@ impl EntryView {
                     a = pair.left_name.clone(),
                     b = pair.right_name.clone()
                 ),
-                t!(
-                    "Compare “{a}” and “{b}” (Ctrl+M)",
-                    a = pair.left_name.clone(),
-                    b = pair.right_name.clone()
+                keyed_with(
+                    "Compare “{a}” and “{b}” ({0})",
+                    &[&actions::CompareFiles],
+                    &[("a", &pair.left_name), ("b", &pair.right_name)],
                 ),
             )
             .text_color(t.primary)

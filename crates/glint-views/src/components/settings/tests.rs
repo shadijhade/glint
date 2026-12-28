@@ -687,6 +687,7 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
         ("copying", "Copying and deleting"),
         ("labels", "Labels"),
         ("context-menu", "Right-click menu"),
+        ("shortcuts", "Keyboard shortcuts"),
         ("history", "History"),
         ("cleanup", "Clean up"),
         ("instant-search", "Instant search"),
@@ -818,7 +819,7 @@ fn the_keyboards_ring_goes_round_each_card_of_the_theme(cx: &mut TestAppContext)
     assert_eq!(shown, [0, 1, 2]);
 }
 
-/// Bug: Tab went through all nineteen pages before it came to what is on the one shown, and from a card of the Overview
+/// Bug: Tab went through all of the pages before it came to what is on the one shown, and from a card of the Overview
 /// that was opened, the keyboard was nowhere.
 #[gpui_kit::test]
 fn tab_passes_the_pages_in_one_stop_and_the_arrows_go_through_them(cx: &mut TestAppContext) {
@@ -832,13 +833,13 @@ fn tab_passes_the_pages_in_one_stop_and_the_arrows_go_through_them(cx: &mut Test
     let shown = |visual: &VisualTestContext| view.read_with(visual, |v, _| v.page());
 
     testing::press(&mut visual, "ctrl-f");
-    assert_eq!(press(&mut visual, "tab"), "Overview, Tab, selected, 1 of 19");
-    assert_eq!(press(&mut visual, "up"), "Overview, Tab, selected, 1 of 19");
-    assert_eq!(press(&mut visual, "down"), "Themes, Tab, selected, 2 of 19");
-    assert_eq!(press(&mut visual, "end"), "About, Tab, selected, 19 of 19");
-    assert_eq!(press(&mut visual, "down"), "About, Tab, selected, 19 of 19");
+    assert_eq!(press(&mut visual, "tab"), "Overview, Tab, selected, 1 of 20");
+    assert_eq!(press(&mut visual, "up"), "Overview, Tab, selected, 1 of 20");
+    assert_eq!(press(&mut visual, "down"), "Themes, Tab, selected, 2 of 20");
+    assert_eq!(press(&mut visual, "end"), "About, Tab, selected, 20 of 20");
+    assert_eq!(press(&mut visual, "down"), "About, Tab, selected, 20 of 20");
     assert_eq!(shown(&visual), Page::About);
-    assert_eq!(press(&mut visual, "home"), "Overview, Tab, selected, 1 of 19");
+    assert_eq!(press(&mut visual, "home"), "Overview, Tab, selected, 1 of 20");
 
     // Tab goes on into the page, here to its cards, and one that is opened leaves the keyboard on the new page.
     let mut card = press(&mut visual, "tab");

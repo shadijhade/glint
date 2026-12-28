@@ -16,6 +16,7 @@
 use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::file_grid::{SmallFolders, labeled_folder};
 use crate::components::held_files::SPRING_DELAY;
+use crate::components::keyed::keys_of;
 use crate::components::menus::{Entry, Node};
 use crate::components::mosaic::miniature::as_icon;
 use crate::components::mosaic::{Carried, MosaicHand};
@@ -1264,14 +1265,6 @@ impl Render for TabStrip {
     }
 }
 
-/// The key an action has, as menus word it ("Ctrl+W"), for a row that does the same.
-fn key_of(action: &dyn Action) -> Option<SharedString> {
-    crate::actions::BINDINGS
-        .iter()
-        .find(|binding| action.partial_eq(&*(binding.action)()))
-        .map(|binding| crate::components::menus::key_text(binding.keys).into())
-}
-
 /// The tab's menu: duplicate, show beside, move, close, close the others, reopen; and for a group, give its folders tabs
 /// of their own and keep it in the sidebar. Built when it opens, so what can't apply is left out, and what can't now (the
 /// last tab's close) is grey.
@@ -1295,10 +1288,10 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
     };
     let mut close = Entry::pick(close, IconName::X, TabAction::Close(id)).disabled(tabs < 2 && !dual);
     // Ctrl+W closes one folder of a group.
-    close.hint = key_of(&crate::actions::CloseTab).filter(|_| group.is_none());
+    close.hint = keys_of(&crate::actions::CloseTab).filter(|_| group.is_none());
     let mut reopen =
         Entry::pick(t!("Reopen closed tab"), IconName::RotateCcw, TabAction::Reopen).disabled(!e.can_reopen_tab());
-    reopen.hint = key_of(&crate::actions::ReopenClosedTab);
+    reopen.hint = keys_of(&crate::actions::ReopenClosedTab);
     let pin = group.map(|group| {
         if group.pin.is_some() {
             Entry::pick(t!("Unpin group"), IconName::PinOff, TabAction::Unpin(id))

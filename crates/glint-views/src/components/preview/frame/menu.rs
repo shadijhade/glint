@@ -9,7 +9,7 @@ use crate::components::preview::previewer::{Copyable, copy_color, copy_text};
 use crate::dialogs::xray;
 use crate::explorer::{self, Explorer, NavOptions, OpenHow};
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{actions, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::location::Location;
 use glint_model::paths::{into_text, is_shadow_path};
@@ -177,7 +177,7 @@ fn find_row(place: Place, searched: bool) -> Option<Entry> {
     let row = searched.then(|| Entry::pick(t!("Find"), IconName::Search, Action::Find))?;
     Some(match place {
         Place::Pane => row,
-        Place::QuickLook => row.hinted("Ctrl+F"),
+        Place::QuickLook => row.key_of(&actions::FindInPreview),
     })
 }
 

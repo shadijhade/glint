@@ -1,15 +1,14 @@
 //! Commands as GPUI actions, and the keys that run them.
 //!
-//! Each command is one action, named for what it does (`NewTab`, `FocusAddress`). [`BINDINGS`] binds the keys, each
-//! in the key context where it applies: `"Workspace"` anywhere in the main window, `"FileList"` while the list or
-//! grid has focus (a text field's own, deeper context keeps Ctrl+A and Backspace for its text), `"AddressFind"` in
-//! the search box, and `"QuickLook"` and `"Compare"` in those panes. The shortcuts sheet, the palette, the menus and
-//! the tooltips read the same table, so what they show is what is bound. The views handle the actions, and an action
+//! Each command is one action, named for what it does (`NewTab`, `FocusAddress`). [`BINDINGS`] has the keys that Glint
+//! gives them, each in the key context where it applies: `"Workspace"` anywhere in the main window, `"FileList"` while the
+//! list or grid has focus (a text field's own, deeper context keeps Ctrl+A and Backspace for its text), `"AddressFind"` in
+//! the search box, and `"QuickLook"` and `"Compare"` in those panes. A person can give them others, so what binds the keys
+//! and what shows them ask [`shortcuts`](crate::shortcuts) for those in use. The views handle the actions, and an action
 //! nothing handles does nothing.
 
 use glint_model::mosaic::Side;
-use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate};
-use std::rc::Rc;
+use gpui_kit::Action;
 
 // One unit struct per command, made by `actions!`.
 #[expect(
@@ -186,7 +185,7 @@ pub struct ShowHistory {
 pub struct Binding {
     /// GPUI keystroke syntax: `ctrl-shift-r`, `alt-left`, `f2`.
     pub keys: &'static str,
-    /// The key context, or `""` for everywhere.
+    /// The key context.
     pub context: &'static str,
     /// Makes the action.
     pub action: fn() -> Box<dyn Action>,
@@ -206,7 +205,7 @@ macro_rules! bind {
     };
 }
 
-/// Every key Glint binds, each with the words the shortcuts sheet shows for it.
+/// Every key that Glint gives a command, each with the words the shortcuts sheet shows for it.
 pub static BINDINGS: &[Binding] = &[
     // Files
     bind!("enter", "FileList", OpenItem, "Open"),
@@ -280,7 +279,7 @@ pub static BINDINGS: &[Binding] = &[
         BatchRename,
         "Rename several, with find and replace"
     ),
-    bind!("delete", "FileList", Delete, "To the Recycle Bin (Shift: for good)"),
+    bind!("delete", "FileList", Delete, "To the Recycle Bin"),
     bind!("shift-delete", "FileList", DeletePermanently, "Delete for good"),
     bind!("ctrl-z", "FileList", Undo, "Undo"),
     bind!("ctrl-y", "FileList", Redo, "Redo"),
@@ -299,19 +298,9 @@ pub static BINDINGS: &[Binding] = &[
     bind!("ctrl-shift-c", "FileList", CopyPath, "Copy the path"),
     bind!("ctrl-shift-n", "Workspace", NewFolder, "New folder"),
     bind!("f7", "FileList", PutInNewFolder, "Put the selection in a new folder"),
-    bind!(
-        "shift-f10",
-        "FileList",
-        ShowItemMenu,
-        "The menu of what's selected (or the menu key)"
-    ),
+    bind!("shift-f10", "FileList", ShowItemMenu, "The menu of what's selected"),
     // The menu key itself.
-    bind!(
-        "menu",
-        "FileList",
-        ShowItemMenu,
-        "The menu of what's selected (or the menu key)"
-    ),
+    bind!("menu", "FileList", ShowItemMenu, "The menu of what's selected"),
     bind!("alt-enter", "FileList", Properties, "Properties"),
     // Marks: one key labels what is selected, and nothing opens.
     bind!(
@@ -443,7 +432,7 @@ pub static BINDINGS: &[Binding] = &[
         ReopenClosedTab,
         "Reopen the last closed tab"
     ),
-    bind!("ctrl-tab", "Workspace", NextTab, "Next tab (Shift: previous)"),
+    bind!("ctrl-tab", "Workspace", NextTab, "Next tab"),
     bind!("ctrl-shift-tab", "Workspace", PreviousTab, "Previous tab"),
     bind!("ctrl-1", "Workspace", GoToTab { index: 0 }, "Go to a tab"),
     bind!("ctrl-2", "Workspace", GoToTab { index: 1 }, "Go to a tab"),
@@ -564,18 +553,8 @@ pub static BINDINGS: &[Binding] = &[
         "Go back or on in a video or a song"
     ),
     // A preview, in the pane or in Quick Look
-    bind!(
-        "shift-f10",
-        "Preview",
-        ShowItemMenu,
-        "The menu of what's previewed (or the menu key)"
-    ),
-    bind!(
-        "menu",
-        "Preview",
-        ShowItemMenu,
-        "The menu of what's previewed (or the menu key)"
-    ),
+    bind!("shift-f10", "Preview", ShowItemMenu, "The menu of what's previewed"),
+    bind!("menu", "Preview", ShowItemMenu, "The menu of what's previewed"),
     bind!("ctrl-f", "Preview", FindInPreview, "Find in what's previewed"),
     bind!("ctrl-g", "Preview", GoToLine, "Go to a line, a page or an offset"),
     // Compare two files
@@ -584,47 +563,10 @@ pub static BINDINGS: &[Binding] = &[
     bind!("ctrl-f", "Compare", CompareFind, "Find text in both"),
 ];
 
-/// GPUI's key bindings for [`BINDINGS`], and the text of each one it refused (none today; the test below
-/// keeps it so). Nothing here panics on a bad entry.
-fn load(cx: &App) -> (Vec<KeyBinding>, Vec<String>) {
-    let (mut bindings, mut refused) = (Vec::new(), Vec::new());
-    for binding in BINDINGS {
-        let context = if binding.context.is_empty() {
-            Ok(None)
-        } else {
-            KeyBindingContextPredicate::parse(binding.context).map(|predicate| Some(Rc::new(predicate)))
-        };
-        let loaded = context.map_err(|e| e.to_string()).and_then(|context| {
-            KeyBinding::load(binding.keys, (binding.action)(), context, false, None, cx).map_err(|e| e.to_string())
-        });
-        match loaded {
-            Ok(loaded) => bindings.push(loaded),
-            Err(error) => refused.push(format!("{:?} in {:?}: {error}", binding.keys, binding.context)),
-        }
-    }
-    (bindings, refused)
-}
-
-/// Start-up step 4: binds every key in [`BINDINGS`]. One GPUI can't parse is skipped and reported, never a panic.
-pub fn init(cx: &mut App) {
-    let (bindings, refused) = load(cx);
-    for problem in refused {
-        glint_core::crash::note(format_args!("skipping a key binding GPUI can't parse: {problem}"));
-    }
-    cx.bind_keys(bindings);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::HashSet;
-
-    #[gpui_kit::test]
-    fn every_binding_is_a_keystroke_gpui_can_parse(cx: &mut gpui_kit::TestAppContext) {
-        let (bindings, refused) = cx.update(|cx| load(cx));
-        assert!(refused.is_empty(), "{refused:?}");
-        assert_eq!(bindings.len(), BINDINGS.len());
-    }
 
     #[test]
     fn no_key_is_bound_twice_in_one_context() {

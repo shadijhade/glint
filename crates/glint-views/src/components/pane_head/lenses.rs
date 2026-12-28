@@ -5,7 +5,8 @@
 //! While its panel is open the button stays, lit, so it can be closed where it was opened. Until the answer is known
 //! the button isn't there; when it comes it fades in. The key, the palette and the menus reach Time Machine everywhere.
 
-use crate::t;
+use crate::components::keyed::keyed;
+use crate::{actions, t};
 use gpui_kit::SharedString;
 use std::time::Duration;
 
@@ -50,7 +51,10 @@ impl Lens {
     #[must_use]
     pub fn tip(self) -> SharedString {
         match self {
-            Lens::History => t!("Time Machine: scrub back through this folder's history (Ctrl+Shift+H)"),
+            Lens::History => keyed(
+                "Time Machine: scrub back through this folder's history ({0})",
+                &[&actions::ToggleTimeMachine],
+            ),
         }
     }
 

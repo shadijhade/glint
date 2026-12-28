@@ -7,8 +7,8 @@ mod files;
 mod groups;
 
 use super::select::Shown;
-use crate::actions::{self, Binding};
-use crate::components::menus::{MenuEvent, key_text};
+use crate::components::keyed::keys_of;
+use crate::components::menus::MenuEvent;
 use crate::components::settings::pages;
 use crate::explorer::{Drive, EarlierStep, JobKind, KnownId, TabId, UndoId, UndoWhat, droppable};
 use crate::kit::prelude::*;
@@ -249,7 +249,7 @@ impl Command {
 
     fn action(id: &str, label: impl Into<SharedString>, icon: IconName, maker: ActionMaker) -> Self {
         let mut command = Command::new(id, label, icon, Kind::Action, Run::Action(maker));
-        command.shortcut = shortcut_of(maker);
+        command.shortcut = keys_of(&*maker());
         command
     }
 
@@ -260,15 +260,6 @@ impl Command {
     fn go(id: impl Into<String>, label: impl Into<SharedString>, icon: IconName, place: Location) -> Self {
         Command::new(id, label, icon, Kind::Action, Run::Navigate(place))
     }
-}
-
-/// The first key bound to the action `maker` makes, worded for the list (`None` for an action without a key).
-pub fn shortcut_of(maker: ActionMaker) -> Option<SharedString> {
-    let name = maker().name();
-    actions::BINDINGS
-        .iter()
-        .find(|binding: &&Binding| (binding.action)().name() == name)
-        .map(|binding| SharedString::from(key_text(binding.keys)))
 }
 
 /// What the tab lists: search results, an archive's files or the flat view.

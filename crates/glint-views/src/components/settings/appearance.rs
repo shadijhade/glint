@@ -3,11 +3,12 @@
 
 use super::widgets::{self, named, setting_row, stacked_row};
 use super::{SettingsView, picture};
+use crate::components::keyed::keyed;
 use crate::components::segments::{self, Segment};
 use crate::components::style::{keep, knobs::Section};
 use crate::kit::prelude::*;
 use crate::theme;
-use crate::{state, t};
+use crate::{actions, state, t};
 use glint_model::store::{Accent, Backdrop, HiddenSettings, InterfaceSize, Settings, Theme};
 
 impl SettingsView {
@@ -110,8 +111,9 @@ impl SettingsView {
             Self::flag(
                 "hide-toolbar",
                 t!("Hide the toolbar"),
-                Some(t!(
-                    "Its commands are in the right-click menus and the command palette (Ctrl+K) too. The basket still shows once something is in it"
+                Some(keyed(
+                    "Its commands are in the right-click menus and the command palette ({0}) too. The basket still shows once something is in it",
+                    &[&actions::CommandPalette],
                 )),
                 s.hides.toolbar,
                 |s, v| s.hides.toolbar = v,

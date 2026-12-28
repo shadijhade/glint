@@ -7,6 +7,7 @@
 //! automatically (the setting the model follows). It reads the shared model lazily, so a Settings opened before
 //! the model exists (tests) draws the check and waits.
 
+use crate::components::keyed::keyed;
 use crate::components::settings::transfer::Transfer;
 use crate::components::settings::widgets::{self, bad, good};
 use crate::components::settings::{AboutSlot, Backend};
@@ -403,7 +404,7 @@ impl About {
     fn shortcuts_row(t: &theme::Tokens) -> AnyElement {
         widgets::setting_row(
             t!("Keyboard shortcuts"),
-            Some(t!("Every one on a sheet: F1 or Ctrl+/ anywhere")),
+            Some(keyed("Every one on a sheet: {0} anywhere", &[&actions::ShowShortcuts])),
             vec![
                 widgets::button("about-shortcuts", t!("Show"), Some(IconName::Keyboard))
                     .on_click(|_, window, cx| Self::show_shortcuts(window, cx))

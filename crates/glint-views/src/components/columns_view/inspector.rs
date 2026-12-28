@@ -2,10 +2,20 @@
 
 use super::{
     AnyElement, ColumnsView, Context, Extras, Face, FileEntry, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, Role, StatefulInteractiveElement, Styled, THUMB, Tab, TestSupportExt, Tone, Window, aware, col, div,
-    explorer, head_of, icon, isolate, px, row_start, space, t, theme, thumbnail,
+    ParentElement, Role, SharedString, StatefulInteractiveElement, Styled, THUMB, Tab, TestSupportExt, Tone, Window,
+    aware, col, div, explorer, head_of, icon, isolate, px, row_start, space, t, theme, thumbnail,
 };
+use crate::actions;
+use crate::components::keyed::keyed;
 use crate::components::menus::tooltip_under;
+
+/// The keys that show more of the file.
+fn ways_to_look() -> SharedString {
+    keyed(
+        "{0} shows it full size; {1} the preview pane.",
+        &[&actions::QuickLook, &actions::TogglePreview],
+    )
+}
 
 impl ColumnsView {
     /// The last column for a file: its thumbnail, what is known about it (the menu's head says it: type, size, size
@@ -111,7 +121,7 @@ impl ColumnsView {
                     .children(badges)
                     .children(head.changed.clone().map(|changed| div().child(isolate(changed)))),
             )
-            .child(div().child(t!("Space shows it full size; Alt+P the preview pane.")))
+            .child(div().child(ways_to_look()))
             .into_any_element()
     }
 }

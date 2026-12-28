@@ -1,7 +1,7 @@
 //! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
 use super::{FileList, FileListEvent, FindInfo, Source, TabView};
-use crate::components::command_bar::keyed;
+use crate::components::keyed::keyed;
 use crate::dialogs::history::where_it_went::WhereItWent;
 use crate::explorer::{Alike, Explorer, FindError, LoadState, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;

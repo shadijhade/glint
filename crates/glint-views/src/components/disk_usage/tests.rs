@@ -956,6 +956,12 @@ fn f5_reads_the_folder_again_and_measures_it_again(cx: &mut TestAppContext) {
     env.settle_until("measured again", |env| env.fake.asked().len() == 2);
     assert!(env.disk.listed().len() > listed, "the folder is read again too");
     assert_eq!(env.fake.asked()[1].folder, Location::parse("C:\\data"));
+    // So does the key that a person chose in its place.
+    env.visual
+        .update(|_, cx| testing::choose_keys(cx, r#"{"Refresh":["F9"]}"#));
+    env.press("f5");
+    env.press("f9");
+    env.settle_until("measured once more", |env| env.fake.asked().len() == 3);
 }
 
 #[gpui_kit::test]

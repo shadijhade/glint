@@ -4,10 +4,11 @@ use super::analysis::{ByteRow, byte_row, differing};
 use super::backend::{Backend, BytesWindow, Side, run};
 use super::text::{TextPane, side_tone};
 use super::{BYTES_ROW, KEPT_WINDOWS, LINE, PAGE_ROWS, WINDOW};
+use crate::components::keyed::keyed;
 use crate::i18n::Separator;
 use crate::kit::prelude::*;
 use crate::kit::{label_and_value, page_list};
-use crate::{t, theme};
+use crate::{actions, t, theme};
 use glint_model::format::{format_size, plural};
 use glint_model::hex::{hex, parse_offset};
 use glint_model::num::usize_from_u64;
@@ -466,6 +467,8 @@ impl BytesPane {
             .shown
             .zip(self.first.at())
             .is_some_and(|(shown, first)| shown <= first);
+        let previous = keyed("Previous difference ({0})", &[&actions::ComparePreviousChange]);
+        let next = keyed("Next difference ({0})", &[&actions::CompareNextChange]);
         row_start()
             .id("compare-bytes-toolbar")
             .role(Role::Toolbar)
@@ -506,8 +509,8 @@ impl BytesPane {
                     .loading(self.busy)
                     .icon(IconName::ChevronUp)
                     .disabled(!can_move || at_first || self.shown.is_none_or(|s| s == 0))
-                    .tooltip(t!("Previous difference (Alt+Up)"))
-                    .accessibility_label(t!("Previous difference (Alt+Up)"))
+                    .tooltip(previous.clone())
+                    .accessibility_label(previous)
                     .on_click(cx.listener(|this, _, window, cx| {
                         window.focus(&this.focus, cx);
                         this.prev(window, cx);
@@ -519,8 +522,8 @@ impl BytesPane {
                     .xsmall()
                     .icon(IconName::ChevronDown)
                     .disabled(!can_move)
-                    .tooltip(t!("Next difference (Alt+Down)"))
-                    .accessibility_label(t!("Next difference (Alt+Down)"))
+                    .tooltip(next.clone())
+                    .accessibility_label(next)
                     .on_click(cx.listener(|this, _, window, cx| {
                         window.focus(&this.focus, cx);
                         this.next(window, cx);

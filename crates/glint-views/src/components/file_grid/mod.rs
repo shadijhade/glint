@@ -44,7 +44,7 @@ use crate::components::held_files::HeldFiles;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
-use crate::components::type_ahead::TypeAhead;
+use crate::components::type_ahead::{self, TypeAhead};
 use crate::components::whereabouts::Thumb;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{self, Explorer, ExplorerEvent, LoadState, Rows, Selection, TabId};
@@ -888,7 +888,13 @@ impl FileGrid {
             // the window's light cut off at its edge).
             .on_key_down(cx.listener(FileGrid::key_down))
             .on_action(cx.listener(|this, _: &OpenItem, _, cx| this.open_selected(cx)))
-            .on_action(cx.listener(|this, _: &QuickLook, _, cx| this.space(cx)))
+            .on_action(cx.listener(|this, _: &QuickLook, _, cx| {
+                if type_ahead::space_looks() {
+                    this.space(cx);
+                } else {
+                    cx.propagate();
+                }
+            }))
             .on_action(cx.listener(|this, _: &OpenInNewTab, _, cx| this.open_selected_in_tabs(cx)))
             .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
                 if let Some((rows, _)) = this.snapshot(cx) {

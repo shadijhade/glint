@@ -6,8 +6,8 @@ use super::{
     SeekForward10, SeekLeft, SeekRight, ToEnd, ToStart, ToggleMute, TogglePlay, VOLUME_STEP, VolumeDown, VolumeLeft,
     VolumeRight, VolumeUp, wave,
 };
-use crate::components::command_bar::keyed;
 use crate::components::file_grid::thumbnail::picture_of;
+use crate::components::keyed::keyed;
 use crate::components::preview::look::ends_a_drag;
 use crate::components::preview::picture::{measuring, release_retired};
 use crate::components::preview::previewer::{Framed, Previewer};

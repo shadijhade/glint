@@ -39,7 +39,7 @@ pub(super) fn bind<'a>(keys: impl Iterator<Item = &'a Keys>, cx: &mut App) {
     };
     let (on_page, in_a_box) = (Rc::new(on_page), Rc::new(in_a_box));
     for keys in keys {
-        let stroke = stroke_of(keys);
+        let stroke = keys.stroke();
         if !cx.default_global::<Bound>().0.insert(stroke.clone()) {
             continue;
         }
@@ -102,19 +102,7 @@ impl Typed {
 
 /// Whether `keys` are Escape alone.
 fn is_escape(keys: &Keys) -> bool {
-    stroke_of(keys) == "escape"
-}
-
-/// `keys` as a binding is written.
-fn stroke_of(keys: &Keys) -> String {
-    let mut stroke = String::new();
-    for (is_held, name) in [(keys.ctrl, "ctrl-"), (keys.alt, "alt-"), (keys.shift, "shift-")] {
-        if is_held {
-            stroke.push_str(name);
-        }
-    }
-    stroke.push_str(&keys.key.to_lowercase());
-    stroke
+    keys.stroke() == "escape"
 }
 
 impl PluginPage {
@@ -160,7 +148,7 @@ impl PluginPage {
     /// Whether the text box with the keyboard has `keys` for its typing: that is what the person did last, or there is no
     /// button that they `can_press` with them.
     fn is_for_a_box(&self, keys: &Keys, can_press: bool, window: &mut Window, cx: &mut App) -> bool {
-        let Some(does) = OfABox::of(&stroke_of(keys)) else {
+        let Some(does) = OfABox::of(&keys.stroke()) else {
             return false;
         };
         let Some(now) = Typed::now(window, cx) else {
@@ -181,7 +169,7 @@ mod tests {
 
     #[test]
     fn keys_are_bound_as_they_are_written() {
-        let stroke = |keys: &str| stroke_of(&Keys::try_from(keys.to_owned()).expect("keys"));
+        let stroke = |keys: &str| Keys::try_from(keys.to_owned()).expect("keys").stroke();
         for (keys, written) in [("Ctrl+Z", "ctrl-z"), ("Ctrl+Shift+Z", "ctrl-shift-z"), ("F5", "f5")] {
             assert_eq!(stroke(keys), written, "{keys}");
             assert!(Keystroke::parse(written).is_ok(), "{written}");

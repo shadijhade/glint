@@ -1,11 +1,12 @@
 //! The toolbar: what changed, the engine, the rows to show and the change navigator.
 
 use super::TextPane;
+use crate::components::keyed::keyed;
 use crate::components::segments::{Segment, segmented_small};
 use crate::components::settings::tools::Tools;
 use crate::dialogs::compare_files::analysis::{Analysis, RowFilter};
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{actions, t, theme};
 use glint_core::filediff::TextEngine;
 use glint_model::format::{format_count, format_duration, plural};
 
@@ -179,13 +180,14 @@ impl TextPane {
 
     /// Find, the position among the changes, and the previous and next change.
     pub(super) fn change_nav(&self, blocks: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let words = keyed("Find in files ({0})", &[&actions::CompareFind]);
         let find = Button::new("compare-find")
             .ghost()
             .xsmall()
             .selected(self.find.open)
             .icon(IconName::Search)
-            .tooltip(t!("Find in files (Ctrl+F)"))
-            .accessibility_label(t!("Find in files (Ctrl+F)"))
+            .tooltip(words.clone())
+            .accessibility_label(words)
             .on_click(cx.listener(|this, _, window, cx| {
                 if this.find.open {
                     this.close_find(window, cx);
@@ -205,24 +207,26 @@ impl TextPane {
                 .test_support()
                 .child(text)
         });
+        let words = keyed("Previous change ({0})", &[&actions::ComparePreviousChange]);
         let previous = Button::new("compare-previous")
             .ghost()
             .xsmall()
             .icon(IconName::ChevronUp)
             .disabled(blocks == 0 || self.at.is_none_or(|at| at == 0))
-            .tooltip(t!("Previous change (Alt+Up)"))
-            .accessibility_label(t!("Previous change (Alt+Up)"))
+            .tooltip(words.clone())
+            .accessibility_label(words)
             .on_click(cx.listener(|this, _, window, cx| {
                 window.focus(&this.focus, cx);
                 this.go(-1, cx);
             }));
+        let words = keyed("Next change ({0})", &[&actions::CompareNextChange]);
         let next = Button::new("compare-next")
             .ghost()
             .xsmall()
             .icon(IconName::ChevronDown)
             .disabled(blocks == 0 || self.at.is_some_and(|at| at + 1 >= blocks))
-            .tooltip(t!("Next change (Alt+Down)"))
-            .accessibility_label(t!("Next change (Alt+Down)"))
+            .tooltip(words.clone())
+            .accessibility_label(words)
             .on_click(cx.listener(|this, _, window, cx| {
                 window.focus(&this.focus, cx);
                 this.go(1, cx);

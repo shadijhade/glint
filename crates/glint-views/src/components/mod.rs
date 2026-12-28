@@ -18,6 +18,7 @@ pub mod frequent_folders;
 pub mod gallery_months;
 pub(crate) mod held_files;
 pub mod hop;
+pub mod keyed;
 pub(crate) mod letters;
 pub mod marked;
 pub mod menus;

@@ -653,6 +653,14 @@ fn space_goes_on_with_a_name_and_ctrl_with_a_double_click_opens_a_tab(cx: &mut T
         env.press(key);
     }
     assert_eq!((env.selected(), looks.get()), (vec!["my recipes".to_string()], 1));
+    // With other keys for Quick Look a space is only that, and they are never one.
+    env.visual
+        .update(|_, cx| testing::choose_keys(cx, r#"{"QuickLook":["Ctrl+Y"],"Redo":[]}"#));
+    env.visual.executor().advance_clock(Duration::from_secs(1));
+    for key in ["m", "y", "ctrl-y", "space", "p"] {
+        env.press(key);
+    }
+    assert_eq!((env.selected(), looks.get()), (vec!["my photos".to_string()], 2));
     let tile = testing::by_id(&mut env.visual, ("file-grid-tile", 0usize))
         .bounds()
         .center();

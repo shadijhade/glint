@@ -18,8 +18,8 @@ pub(super) use slim::SlimRail;
 
 use super::{ADDRESS_FIRST, BAR_START_LEAST, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE, TITLE_BAR_ENDS, Workspace};
 use crate::components::address_bar::AddressBar;
-use crate::components::command_bar::keys_of;
 use crate::components::hop;
+use crate::components::keyed::keys_of;
 use crate::components::menus::{Entry, MenuHost, Node};
 use crate::components::palette;
 use crate::components::preview;
@@ -387,7 +387,7 @@ impl MarkItem {
             Self::NewWindow => (t!("New window"), IconName::AppWindow, &actions::NewWindow),
         };
         let mut entry = Entry::pick(label, icon, self);
-        entry.hint = keys_of(action).map(SharedString::from);
+        entry.hint = keys_of(action);
         Node::Item(entry)
     }
 }

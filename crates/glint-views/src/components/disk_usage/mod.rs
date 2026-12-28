@@ -20,7 +20,7 @@ mod tests;
 use crate::explorer::{Explorer, NavOptions, Tab, TabId, droppable, explorer, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
-use crate::{drops, i18n, t};
+use crate::{actions, drops, i18n, shortcuts, t};
 use colors::{ColorMode, MapColors};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_duration, format_size};
@@ -246,24 +246,19 @@ impl DiskUsage {
             cx.observe(&explorer, |_, _, cx| cx.notify()),
             cx.observe(&usage, |_, _, cx| cx.notify()),
         ];
-        // Keys only a map has: Backspace goes back out, as Alt+Up does; F5 maps again. They are taken before the
-        // key bindings (`Back`, `Refresh`) see them, and only while the map has the keyboard.
+        // Two keys of the files do something else on a map: Backspace goes back out, as Alt+Up does, and F5 maps again.
+        // They are taken before the key bindings see them, and only while the map has the keyboard.
         let this = cx.weak_entity();
         let intercept = cx.intercept_keystrokes(move |event, window, cx| {
-            let modifiers = event.keystroke.modifiers;
-            if modifiers.control || modifiers.alt || modifiers.shift || modifiers.platform {
-                return;
-            }
-            let key = event.keystroke.key.as_str();
-            if key != "backspace" && key != "f5" {
-                return;
-            }
             let wanted = this
                 .upgrade()
                 .is_some_and(|view| view.read(cx).focus.is_focused(window) && view.read(cx).showing(cx));
-            if wanted {
+            let Some(action) = shortcuts::in_files(&event.keystroke).filter(|_| wanted) else {
+                return;
+            };
+            let go_up = action.as_any().is::<actions::BackOrUp>();
+            if go_up || action.as_any().is::<actions::Refresh>() {
                 cx.stop_propagation();
-                let go_up = key == "backspace";
                 this.update(cx, |this, cx| if go_up { this.go_up(cx) } else { this.refresh(cx) })
                     .ok();
             }

@@ -3,6 +3,7 @@
 
 use super::SettingsView;
 use super::widgets::{self, named, setting_row};
+use crate::components::keyed::{keyed, keys_of};
 use crate::components::tab_strip::Glyph;
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
@@ -55,7 +56,10 @@ impl SettingsView {
             Self::flag(
                 "show-hidden",
                 t!("Show hidden items"),
-                Some(t!("Files and folders Windows marks as hidden · Ctrl+H")),
+                Some(keyed(
+                    "Files and folders Windows marks as hidden · {0}",
+                    &[&actions::ToggleHidden],
+                )),
                 s.show_hidden,
                 |s, v| s.show_hidden = v,
                 t,
@@ -109,7 +113,10 @@ impl SettingsView {
             Self::flag(
                 "double-click-up",
                 t!("Double-click an empty part to go up"),
-                Some(t!("Beside the files, in the list and the grid. Alt+Up does the same")),
+                Some(keyed(
+                    "Beside the files, in the list and the grid. {0} does the same",
+                    &[&actions::Up],
+                )),
                 s.list.double_click_up,
                 |s, v| s.list.double_click_up = v,
                 t,
@@ -117,8 +124,9 @@ impl SettingsView {
             Self::flag(
                 "list-thumbnails",
                 t!("Thumbnails in the list"),
-                Some(t!(
-                    "Pictures and videos show a small one in place of their type's icon. Programs and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows thumbnails for every file Windows has one of."
+                Some(keyed(
+                    "Pictures and videos show a small one in place of their type's icon. Programs and shortcuts show their own icon. The grid view ({0}) shows thumbnails for every file Windows has one of.",
+                    &[&actions::GridView],
                 )),
                 s.preview.list_thumbnails,
                 |s, v| s.preview.list_thumbnails = v,
@@ -151,8 +159,9 @@ impl SettingsView {
                 named(
                     "tile-size",
                     t!("Tile size in the grid"),
-                    Some(t!(
-                        "In every tab, and for Photos too. Ctrl+wheel, Ctrl+= and Ctrl+- there change it for one tab."
+                    Some(keyed(
+                        "In every tab, and for Photos too. Ctrl+wheel, {0} and {1} there change it for one tab.",
+                        &[&actions::GridLarger, &actions::GridSmaller],
                     )),
                 ),
                 &s.tile_size,
@@ -469,7 +478,7 @@ impl SettingsView {
             Self::flag(
                 "preview-pane",
                 t!("Preview pane"),
-                Some(t!("Alt+P")),
+                keys_of(&actions::TogglePreview),
                 s.preview.show_preview_pane,
                 |s, v| s.preview.show_preview_pane = v,
                 t,
@@ -569,8 +578,9 @@ impl SettingsView {
             Self::flag(
                 "confirm-delete-for-good",
                 t!("Ask before deleting for good"),
-                Some(t!(
-                    "Without it, Shift+Del deletes at once, and nothing brings it back. Glint still asks in the Recycle Bin, and about what is too big for it"
+                Some(keyed(
+                    "Without it, {0} deletes at once, and nothing brings it back. Glint still asks in the Recycle Bin, and about what is too big for it",
+                    &[&actions::DeletePermanently],
                 )),
                 s.for_good.confirm,
                 |s, v| s.for_good.confirm = v,

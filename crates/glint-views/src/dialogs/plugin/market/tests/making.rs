@@ -171,6 +171,8 @@ fn a_folder_that_is_taken_is_another_for_the_new_one(cx: &mut TestAppContext) {
 fn the_icon_goes_with_what_the_plugin_begins_with(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = new_one(cx);
+    // All of the page is in sight.
+    w.visual.simulate_resize(size(px(1280.), px(1400.)));
     let is_on = |w: &mut World, id: &'static str| by_id(&mut w.visual, id).checked() == Some(true);
     assert!(is_on(&mut w, "make-kind-command") && is_on(&mut w, "make-sign-wand-sparkles"));
     w.click("make-kind-preview");

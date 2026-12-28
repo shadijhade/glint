@@ -12,6 +12,7 @@ use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
 use crate::path_json;
 use crate::plugins::{OfPlugin, extension};
+use crate::shortcuts::Shortcuts;
 use crate::style::{BarAt, Head, HeadSize, Style, ThemeFile};
 use crate::wallpaper::WallpaperSettings;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -286,6 +287,8 @@ pub struct Settings {
     // Quick search: a shortcut from anywhere (None: off)
     /// The global shortcut that opens quick search from any application, `Ctrl+Alt+F` by default. `None` turns it off.
     pub quick_shortcut: Option<String>,
+    /// The keys of the commands whose keys were changed. Glint's own for every command by default.
+    pub shortcuts: Shortcuts,
     /// Widths dragged in the list's header.
     pub columns: ColumnWidths,
     /// The preview pane's width in pixels (None: the default).
@@ -755,6 +758,7 @@ impl Default for Settings {
             find_max_results: Some(50000),
             find_exclusions: strings(&["node_modules", ".git"]),
             quick_shortcut: Some("Ctrl+Alt+F".to_string()),
+            shortcuts: Shortcuts::default(),
             columns: ColumnWidths::default(),
             preview_width: None,
             preview_place: PreviewPlace::default(),
@@ -908,6 +912,7 @@ impl Settings {
             is_chosen(&self.windows_icons.types),
             self.pinned.tiles,
             is_chosen(&self.custom_commands),
+            is_chosen(&self.shortcuts),
             !self.transfers.fast,
             !self.grid.folder_pictures,
             !self.grid.names,
@@ -979,6 +984,7 @@ impl Serialize for Settings {
         out.serialize_field("findMaxResults", &self.find_max_results)?;
         out.serialize_field("findExclusions", &self.find_exclusions)?;
         out.serialize_field("quickShortcut", &self.quick_shortcut)?;
+        write_chosen(&mut out, "shortcuts", &self.shortcuts)?;
         out.serialize_field("keepInTray", &self.startup.keep_in_tray)?;
         write_chosen(&mut out, "hideTrayIcon", &self.tray.hide_icon)?;
         out.serialize_field("startWithWindows", &self.startup.start_with_windows)?;
@@ -1095,6 +1101,7 @@ lenient_deserialize!(Settings {
     "findMaxResults" => find_max_results,
     "findExclusions" => find_exclusions,
     "quickShortcut" => quick_shortcut,
+    "shortcuts" => shortcuts,
     "keepInTray" => startup.keep_in_tray,
     "hideTrayIcon" => tray.hide_icon,
     "startWithWindows" => startup.start_with_windows,

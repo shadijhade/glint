@@ -19,6 +19,7 @@ mod frame;
 mod general;
 pub mod instant;
 pub mod integration;
+mod keyboard;
 mod labels;
 pub(crate) mod level;
 pub(crate) mod mixer;
@@ -46,6 +47,8 @@ mod tests_cleanup;
 mod tests_custom_menu;
 #[cfg(test)]
 mod tests_general;
+#[cfg(test)]
+mod tests_keyboard;
 #[cfg(test)]
 mod tests_labels;
 #[cfg(test)]
@@ -188,6 +191,7 @@ pub struct SettingsView {
     pub(crate) quick_folders: Entity<pattern::PatternEditor>,
     pub(crate) icon_types: Entity<pattern::PatternEditor>,
     pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
+    pub(crate) keyboard: Entity<keyboard::ShortcutRows>,
     pub(crate) text: Entity<text::TextPanel>,
     /// The sections about Glint's look that were on screen, by their names.
     knobs: HashMap<&'static str, Entity<Knobs>>,
@@ -347,7 +351,7 @@ impl SettingsView {
         let scroll = ScrollHandle::new();
         let themes = cx.new(|cx| themes::ThemesPanel::new(&backend, cx));
 
-        let mut subscriptions = vec![
+        let subscriptions = vec![
             // What is typed goes to the settings as it is typed; a change from elsewhere (Reset, an import)
             // comes back into the boxes.
             Self::bind(&editor_path, |s| &s.editor_path, |s, v| s.editor_path = v, window, cx),
@@ -387,7 +391,6 @@ impl SettingsView {
             cx.observe(&instant, |_, _, cx| cx.notify()),
             cx.observe(&integration, |_, _, cx| cx.notify()),
         ];
-        subscriptions.shrink_to_fit();
         widgets::mark(None);
 
         let mut this = Self {
@@ -413,7 +416,8 @@ impl SettingsView {
             quick_renames,
             quick_folders,
             icon_types: Self::icon_types_editor(window, cx),
-            custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll, window, cx)),
+            custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll.clone(), window, cx)),
+            keyboard: cx.new(|cx| keyboard::ShortcutRows::new(scroll, window, cx)),
             text,
             knobs: HashMap::new(),
             emptied: HashMap::new(),

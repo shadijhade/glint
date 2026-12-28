@@ -7,11 +7,12 @@ use super::keys::{self, ListCancel, ListComplete, ListDown, ListRemove, ListUp};
 use super::look::tip;
 use super::search::{FILTERS, Offer, PROP_FILTERS, starts_with_drive};
 use super::{AddressBar, AddressBarEvent};
+use crate::components::keyed::keyed;
 use crate::components::shortened::width_at;
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::theme::{self, Region};
-use crate::{i18n, t};
+use crate::{actions, i18n, t};
 use glint_model::entries::ready_query;
 use glint_model::location::Location;
 use glint_model::plain::plain_query_with;
@@ -500,13 +501,13 @@ impl AddressBar {
             .relative()
             .flex_none()
             .h_full()
-            .on_action(cx.listener(|this, _: &crate::actions::TextMatchCase, _, cx| {
+            .on_action(cx.listener(|this, _: &actions::TextMatchCase, _, cx| {
                 this.toggle_option(SearchOptionKey::CaseSensitive, cx);
             }))
-            .on_action(cx.listener(|this, _: &crate::actions::TextWholeWord, _, cx| {
+            .on_action(cx.listener(|this, _: &actions::TextWholeWord, _, cx| {
                 this.toggle_option(SearchOptionKey::WholeWord, cx);
             }))
-            .on_action(cx.listener(|this, _: &crate::actions::TextRegex, _, cx| {
+            .on_action(cx.listener(|this, _: &actions::TextRegex, _, cx| {
                 this.toggle_option(SearchOptionKey::Regex, cx);
             }))
             .on_action(cx.listener(|this, _: &ListComplete, window, cx| this.take_plain(window, cx)))
@@ -516,8 +517,9 @@ impl AddressBar {
             .on_action(cx.listener(|this, _: &ListCancel, window, cx| this.on_escape(window, cx)))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.reopen_hints(cx)))
             .when(!self.find_focused, |d| {
-                d.tooltip(tip(t!(
-                    "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
+                d.tooltip(tip(keyed(
+                    "Filter this folder, or press Enter to search subfolders ({0})",
+                    &[&actions::SearchHere],
                 )))
             })
             .child(input)
@@ -578,21 +580,21 @@ impl AddressBar {
                     IconName::CaseSensitive,
                     SearchOptionKey::CaseSensitive,
                     options.matching.case_sensitive,
-                    t!("Match case, inside files (Alt+C)"),
+                    keyed("Match case, inside files ({0})", &[&actions::TextMatchCase]),
                 ))
                 .child(switch(
                     "address-search-word",
                     IconName::WholeWord,
                     SearchOptionKey::WholeWord,
                     options.matching.whole_word,
-                    t!("Whole words, inside files (Alt+W)"),
+                    keyed("Whole words, inside files ({0})", &[&actions::TextWholeWord]),
                 ))
                 .child(switch(
                     "address-search-regex",
                     IconName::Regex,
                     SearchOptionKey::Regex,
                     options.matching.regex,
-                    t!("Regular expression, inside files (Alt+R)"),
+                    keyed("Regular expression, inside files ({0})", &[&actions::TextRegex]),
                 ))
         });
         Input::new(&self.search)

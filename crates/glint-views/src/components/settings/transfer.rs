@@ -25,7 +25,7 @@ pub fn part_label(part: Part) -> SharedString {
         Part::SavedSearches => t!("Saved searches"),
         Part::Remotes => t!("Remote connections"),
         Part::History => t!("Search history"),
-        Part::Visits => t!("Folders Ctrl+K ranks"),
+        Part::Visits => t!("Folders the command palette ranks"),
         Part::FolderViews => t!("Folders' own views"),
         Part::Labels => t!("Labels"),
     }

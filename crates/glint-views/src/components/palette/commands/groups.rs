@@ -5,8 +5,9 @@ use super::files::{
     custom_commands, goes_elsewhere, inspect_and_clean, keywords, marks, marks_files, share_and_files,
     to_the_other_pane, tools,
 };
-use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, SEND_TO_FOLDER, WorkspaceDo, shortcut_of};
+use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, SEND_TO_FOLDER, WorkspaceDo};
 use crate::actions;
+use crate::components::keyed::keys_of;
 use crate::components::menus::kinds::{can_rotate, on_a_drive, shared_by};
 use crate::components::menus::{MenuEvent, reselect_label};
 use crate::components::plugin_pages::ways;
@@ -234,7 +235,7 @@ pub(super) fn tile_commands(inputs: &Inputs, can_grid: bool, grid: bool, push: &
             );
             command.search_only = true;
             if grid && spec.size == TileSize::Medium {
-                command.shortcut = Some("Ctrl+0".into());
+                command.shortcut = keys_of(&actions::GridReset);
             }
             push(true, command);
         }
@@ -341,7 +342,7 @@ pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnM
             run,
         );
         command.detail = Some(path.clone().into());
-        command.shortcut = shortcut_of(|| Box::new(actions::GoToCopied));
+        command.shortcut = keys_of(&actions::GoToCopied);
         push(true, command);
     }
     push(
@@ -403,7 +404,7 @@ pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnM
                 folder: inputs.path.clone(),
             },
         );
-        command.shortcut = shortcut_of(|| Box::new(actions::NewWindow));
+        command.shortcut = keys_of(&actions::NewWindow);
         command
     });
 }
@@ -890,7 +891,7 @@ fn basket_rows(inputs: &Inputs, writable: bool, place: &Place, push: &mut impl F
             paths: inputs.selected.iter().map(into_text).collect(),
         }),
     );
-    add.shortcut = shortcut_of(|| Box::new(actions::AddToBasket));
+    add.shortcut = keys_of(&actions::AddToBasket);
     push(inputs.selection.chosen && !inputs.listing.in_archive, add);
     // Its drawer calls these "Zip" or "Move here". Here they stand among the selection's own commands, so each says that
     // it is the basket's.

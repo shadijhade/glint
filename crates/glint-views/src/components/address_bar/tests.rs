@@ -337,7 +337,7 @@ fn the_path_is_crumbs_each_a_named_button_and_the_buttons_are_named(cx: &mut Tes
     for control in [
         "Back (Alt+Left)",
         "Forward (Alt+Right)",
-        "Up (Alt+Up, Ctrl+Backspace)",
+        "Up (Alt+Up)",
         "Refresh (F5)",
         "Type a path (Ctrl+L)",
         "Copy folder path",
@@ -1072,11 +1072,11 @@ fn the_key_for_the_copied_path_closes_the_box_only_when_there_is_one(cx: &mut Te
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");
     rig.disk.on_resolve("C:\\Windows", "C:\\Windows", true);
     rig.focus_address();
-    rig.visual.dispatch_action(crate::actions::GoToCopied);
+    rig.visual.dispatch_action(actions::GoToCopied);
     rig.settle();
     assert!(rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
     rig.board.put(Clip::Path("C:\\Windows".into()));
-    rig.visual.dispatch_action(crate::actions::GoToCopied);
+    rig.visual.dispatch_action(actions::GoToCopied);
     rig.settle();
     assert_eq!(rig.path(), "C:\\Windows");
     assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));

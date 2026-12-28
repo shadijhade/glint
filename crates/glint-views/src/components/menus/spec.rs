@@ -9,8 +9,9 @@
 //! or submenu, and no leading, trailing or doubled separator.
 
 use super::event::MenuEvent;
-use crate::actions::{self, BINDINGS};
+use crate::actions;
 use crate::components::file_grid::label_read;
+use crate::components::keyed::keys_of;
 use crate::i18n;
 use crate::kit::prelude::*;
 use glint_model::location::Location;
@@ -199,7 +200,7 @@ impl Entry {
         }
     }
 
-    /// A row that dispatches a workspace command; its key is the command's, from [`BINDINGS`].
+    /// A row that dispatches a workspace command; its key is the command's.
     #[must_use]
     pub fn command(label: SharedString, icon: IconName, command: Command) -> Entry {
         let mut entry = Entry::new(label, icon, Run::Command(command));
@@ -254,7 +255,7 @@ impl Entry {
         self
     }
 
-    /// Shows `text` as the key (for a row whose key isn't one of [`Command`]'s: "F7").
+    /// Shows `text` as the key: one that is the view's own, and no command's.
     #[must_use]
     pub fn hinted(mut self, text: &'static str) -> Entry {
         self.hint = Some(text.into());
@@ -263,8 +264,14 @@ impl Entry {
 
     /// Shows the key `command` has, for a row that does the same thing by other means.
     #[must_use]
-    pub fn hint_of(mut self, command: Command) -> Entry {
-        self.hint = command.hint();
+    pub fn hint_of(self, command: Command) -> Entry {
+        self.key_of(&*command.action())
+    }
+
+    /// Shows the key that runs `action`, for a row that does the same thing by other means and is none of [`Command`]'s.
+    #[must_use]
+    pub fn key_of(mut self, action: &dyn Action) -> Entry {
+        self.hint = keys_of(action);
         self
     }
 
@@ -478,52 +485,11 @@ impl Command {
         }
     }
 
-    /// The key bound to it, as text: what the menus show, so what is shown is what is bound
-    /// ([`BINDINGS`] is the one table). None for a command with no key.
+    /// The key that runs it, as the menus show it. None for a command with no key.
     #[must_use]
     pub fn hint(self) -> Option<SharedString> {
-        let action = self.action();
-        BINDINGS
-            .iter()
-            .find(|binding| action.partial_eq(&*(binding.action)()))
-            .map(|binding| key_text(binding.keys).into())
+        keys_of(&*self.action())
     }
-}
-
-/// A GPUI keystroke ("ctrl-shift-c") as menus word it ("Ctrl+Shift+C"; Delete is "Del", as File Explorer's menu has
-/// it).
-#[must_use]
-pub fn key_text(keys: &str) -> String {
-    let mut rest = keys;
-    let mut parts: Vec<String> = Vec::new();
-    // Modifiers come in any order in a binding; "ctrl--" is Ctrl and the minus key.
-    loop {
-        let mut found = false;
-        for (prefix, word) in [("ctrl-", "Ctrl"), ("alt-", "Alt"), ("shift-", "Shift"), ("cmd-", "Win")] {
-            if let Some(after) = rest.strip_prefix(prefix)
-                && !after.is_empty()
-            {
-                parts.push(word.to_string());
-                rest = after;
-                found = true;
-                break;
-            }
-        }
-        if !found {
-            break;
-        }
-    }
-    parts.push(match rest {
-        "delete" => "Del".to_string(),
-        key => {
-            let mut chars = key.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().chain(chars).collect(),
-                None => String::new(),
-            }
-        }
-    });
-    parts.join("+")
 }
 
 /// What Glint does itself, with the explorer and the app's services, when an item is chosen.
@@ -702,17 +668,6 @@ mod tests {
                 Node::Swatches(entries) => format!("({})", entries.len()),
             })
             .collect()
-    }
-
-    #[test]
-    fn keys_read_the_way_menus_word_them() {
-        assert_eq!(key_text("ctrl-shift-c"), "Ctrl+Shift+C");
-        assert_eq!(key_text("delete"), "Del");
-        assert_eq!(key_text("f2"), "F2");
-        assert_eq!(key_text("alt-enter"), "Alt+Enter");
-        assert_eq!(key_text("ctrl--"), "Ctrl+-");
-        assert_eq!(key_text("ctrl-="), "Ctrl+=");
-        assert_eq!(key_text("space"), "Space");
     }
 
     #[test]

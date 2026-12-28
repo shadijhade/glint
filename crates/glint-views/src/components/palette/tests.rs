@@ -466,31 +466,6 @@ fn what_is_offered_follows_the_tab() {
 }
 
 #[test]
-fn how_keys_are_worded() {
-    assert_eq!(
-        commands::shortcut_of(|| Box::new(actions::Back)).as_deref(),
-        Some("Alt+Left")
-    );
-    assert_eq!(
-        commands::shortcut_of(|| Box::new(actions::NewFolder)).as_deref(),
-        Some("Ctrl+Shift+N")
-    );
-    assert_eq!(
-        commands::shortcut_of(|| Box::new(actions::Refresh)).as_deref(),
-        Some("F5")
-    );
-    assert_eq!(
-        commands::shortcut_of(|| Box::new(actions::OpenSettings)).as_deref(),
-        Some("Ctrl+,")
-    );
-    // The menus' short form is the palette's too: "Del", not "Delete".
-    assert_eq!(
-        commands::shortcut_of(|| Box::new(actions::Delete)).as_deref(),
-        Some("Del")
-    );
-}
-
-#[test]
 fn typed_locations_get_a_go_to_line_first() {
     let _guard = testing::lock();
     for path in [

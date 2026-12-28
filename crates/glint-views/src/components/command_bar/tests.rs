@@ -3,6 +3,7 @@
 //! behind the explorer.
 
 use super::*;
+use crate::components::keyed::{keyed, keyed_with, keys_of};
 use crate::components::menus::Entry;
 use crate::components::shown::{Shown, shown_in};
 use crate::components::time_machine::{self, Source};

@@ -11,13 +11,14 @@ use super::{MAIN, Workspace};
 use crate::components::command_bar::compare_pair;
 use crate::components::disk_usage;
 use crate::components::file_grid::FileGrid;
+use crate::components::keyed::keyed;
 use crate::components::menus;
 use crate::components::time_machine;
 use crate::explorer;
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, Offer};
-use crate::{dialogs, t};
+use crate::{actions, dialogs, t};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::location::Location;
@@ -108,7 +109,7 @@ impl Workspace {
         match compare_pair(explorer::explorer(cx).read(cx)) {
             Some(pair) => dialogs::compare_files::open(window, cx, pair.left, pair.right),
             None => window.push_notification(
-                Notification::info(t!("Or one in each pane, side by side (Ctrl+Shift+D)."))
+                Notification::info(keyed("Or one in each pane, side by side ({0}).", &[&actions::DualPane]))
                     .title(t!("Select two files to compare")),
                 cx,
             ),

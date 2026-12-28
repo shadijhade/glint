@@ -113,7 +113,7 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
     for icon_only in [
         "Back (Alt+Left)",
         "Forward (Alt+Right)",
-        "Up (Alt+Up, Ctrl+Backspace)",
+        "Up (Alt+Up)",
         "New tab",
         "Glint: settings and more",
     ] {

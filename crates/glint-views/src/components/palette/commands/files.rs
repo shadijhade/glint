@@ -1,10 +1,11 @@
 //! The commands that do things to files, and the tools: what the palette offers for the selection and the folder shown.
 
 use super::groups::{Place, menu};
-use super::{ActionMaker, Command, Inputs, Kind, Run, shortcut_of};
+use super::{Command, Inputs, Kind, Run};
 use crate::actions;
+use crate::components::keyed::keys_of;
 use crate::components::menus::kinds::{is_marks_file, on_disk};
-use crate::components::menus::{CompressFormat, MenuEvent, custom, key_text, plugins, why_not_clean_up};
+use crate::components::menus::{CompressFormat, MenuEvent, custom, plugins, why_not_clean_up};
 use crate::explorer::JobKind;
 use crate::kit::prelude::*;
 use crate::t;
@@ -140,15 +141,6 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
     };
     let mut out: Vec<Command> = Vec::new();
     for (index, name) in labels.iter().enumerate() {
-        let key = actions::BINDINGS
-            .iter()
-            .find(|b| {
-                (b.action)()
-                    .as_any()
-                    .downcast_ref::<actions::LabelSelection>()
-                    .is_some_and(|l| l.index == index)
-            })
-            .map(|b| SharedString::from(key_text(b.keys)));
         out.push(with_key(
             menu(
                 &format!("label-{index}"),
@@ -159,10 +151,9 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
                     label: Some(name.clone()),
                 },
             ),
-            key,
+            keys_of(&actions::LabelSelection { index }),
         ));
     }
-    let key_of = |maker: ActionMaker| shortcut_of(maker);
     out.push(with_key(
         menu(
             "label-none",
@@ -173,7 +164,7 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
                 label: None,
             },
         ),
-        key_of(|| Box::new(actions::ClearLabel)),
+        keys_of(&actions::ClearLabel),
     ));
     out.push(with_key(
         menu(
@@ -182,7 +173,7 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
             I::Tag,
             MenuEvent::EditTags { paths: paths.clone() },
         ),
-        key_of(|| Box::new(actions::EditTags)),
+        keys_of(&actions::EditTags),
     ));
     out.push(with_key(
         menu(
@@ -191,7 +182,7 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
             I::PenLine,
             MenuEvent::EditComment { paths: paths.clone() },
         ),
-        key_of(|| Box::new(actions::EditComment)),
+        keys_of(&actions::EditComment),
     ));
     // The item the keyboard is on, else the first selected.
     if let Some(path) = inputs.focus_path.clone().or_else(|| paths.first().cloned()) {

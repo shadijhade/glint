@@ -391,6 +391,52 @@ pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a
     from_its_side(language, fill(language, translate(language, text), vars))
 }
 
+/// [`t`] for a text with the keys of commands in it, which are `{0}`, `{1}` and so on in the order of `keys`. A command
+/// can be without any: brackets that would be about them go then, and so does what a dot sets apart (" · {1} deletes
+/// for good"). Anywhere else the words given for it stand in their place.
+#[must_use]
+pub fn with_keys(language: Language, text: &str, keys: &[Result<String, String>], vars: &[(&str, &str)]) -> String {
+    let mut template = translate(language, text).to_owned();
+    let names: Vec<String> = (0..keys.len()).map(|at| at.to_string()).collect();
+    for (name, _) in names.iter().zip(keys).filter(|(_, keys)| keys.is_err()) {
+        leave_out(&mut template, &format!("{{{name}}}"));
+    }
+    let keys = names.iter().zip(keys).map(|(name, keys)| {
+        let (Ok(shown) | Err(shown)) = keys;
+        (name.as_str(), shown.as_str())
+    });
+    let all: Vec<(&str, &str)> = keys.chain(vars.iter().copied()).collect();
+    from_its_side(language, fill(language, &template, &all)).into_owned()
+}
+
+/// Takes the brackets that hold `blank` out of `template`, or what a dot sets it apart in ([`with_keys`]).
+fn leave_out(template: &mut String, blank: &str) {
+    const DOT: char = '·';
+    let Some((before, after)) = template.split_once(blank) else {
+        return;
+    };
+    let is_closed = |bracket: &str| !bracket.contains([')', '）']);
+    let opens = before.rfind(['(', '（']).filter(|at| is_closed(before.cut(*at..)));
+    let closes = after
+        .find([')', '）'])
+        .filter(|at| !after.cut(..*at).contains(['(', '（']));
+    let (start, rest) = if let (Some(opens), Some(closes)) = (opens, closes) {
+        let after_it = after
+            .cut(closes..)
+            .chars()
+            .next()
+            .map_or(closes, |c| closes + c.len_utf8());
+        (opens, after.cut(after_it..))
+    } else if let Some(dot) = before.rfind(DOT) {
+        (dot, after.find(DOT).map_or("", |next| after.cut(next..)))
+    } else {
+        return;
+    };
+    let kept = before.cut(..start).trim_end();
+    let space = if rest.starts_with(DOT) { " " } else { "" };
+    *template = format!("{kept}{space}{rest}");
+}
+
 /// `out`, a text already in `language`, with its `{name}` parts filled from `vars` in one pass, as [`t`] fills them.
 pub(crate) fn fill<'a>(language: Language, out: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
     if vars.is_empty() || !out.contains('{') {
@@ -715,6 +761,37 @@ mod tests {
             t(Language::En, "{a}{a} {unknown} {{a}", &[("a", "x")]),
             "xx {unknown} {x"
         );
+    }
+
+    #[test]
+    fn a_text_about_a_command_without_keys_has_no_hole_where_they_were() {
+        let said = |text: &str, keys: &[Option<&str>]| {
+            let keys: Vec<_> = keys
+                .iter()
+                .map(|keys| keys.map(str::to_owned).ok_or_else(|| "“Name”".to_owned()))
+                .collect();
+            with_keys(Language::En, text, &keys, &[("path", r"C:\a(b)")])
+        };
+        let (cut, all) = (Some("Ctrl+X"), Some("Shift+Del"));
+        assert_eq!(said("Cut ({0})", &[cut]), "Cut (Ctrl+X)");
+        for (text, left) in [
+            ("Cut ({0})", "Cut"),
+            ("Cut（{0}）", "Cut"),
+            ("Copy ({0}): to paste anywhere", "Copy: to paste anywhere"),
+            ("Go there ({0}): {path}", r"Go there: C:\a(b)"),
+            ("Open it (or not) ({0})", "Open it (or not)"),
+            ("What Windows hides · {0}", "What Windows hides"),
+            ("One · {0} · two", "One · two"),
+            ("Paste them with {0} (here).", "Paste them with “Name” (here)."),
+        ] {
+            assert_eq!(said(text, &[None]), left);
+        }
+        let delete = "Delete ({0}) · {1} deletes for good";
+        assert_eq!(said(delete, &[cut, None]), "Delete (Ctrl+X)");
+        assert_eq!(said(delete, &[None, all]), "Delete · Shift+Del deletes for good");
+        // With one of two gone, the other would stand there alone.
+        assert_eq!(said("Tiles (wheel, {0} and {1})", &[cut, None]), "Tiles");
+        assert_eq!(said("{0} does the same", &[None]), "“Name” does the same");
     }
 
     /// A value goes in as it is, whatever it holds. A file named "{count} notes.txt" got the count that came after

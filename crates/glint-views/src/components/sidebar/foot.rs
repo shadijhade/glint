@@ -3,8 +3,8 @@
 
 use super::draw::tooltip_of;
 use super::{Sidebar, row_pad};
-use crate::components::command_bar::keys_of;
 use crate::components::hop;
+use crate::components::keyed::keys_of;
 use crate::components::slim::Along;
 use crate::dialogs::plugin::market;
 use crate::kit::prelude::*;
@@ -54,7 +54,13 @@ pub fn foot_buttons(sidebar: &Entity<Sidebar>, cx: &App) -> Option<Div> {
 fn foot_spec(
     foot: SidebarFoot,
     updates: usize,
-) -> (&'static str, SharedString, art::Emblem, String, Option<SharedString>) {
+) -> (
+    &'static str,
+    SharedString,
+    art::Emblem,
+    SharedString,
+    Option<SharedString>,
+) {
     match foot {
         SidebarFoot::Plugins => {
             let update_note = (updates > 0).then(|| t!("{count} available", count = plural(updates, "update")));
@@ -103,8 +109,8 @@ fn draw_foot_button(
 ) -> AnyElement {
     let (id, name, emblem, keys, update_note) = foot_spec(foot, updates);
     let detail = match (&update_note, keys.is_empty()) {
-        (Some(note), true) => note.to_string(),
-        (Some(note), false) => format!("{note} · {keys}"),
+        (Some(note), true) => note.clone(),
+        (Some(note), false) => format!("{note} · {keys}").into(),
         (None, _) => keys,
     };
     let open = move |window: &mut Window, cx: &mut App| dispatch_foot(foot, window, cx);
@@ -113,7 +119,7 @@ fn draw_foot_button(
         .id(id)
         .role(Role::Button)
         .aria_label(name.clone())
-        .aria_description(detail.clone())
+        .when(!detail.is_empty(), |button| button.aria_description(detail.clone()))
         .test_support()
         .tab_index(0)
         .py(row_pad())
