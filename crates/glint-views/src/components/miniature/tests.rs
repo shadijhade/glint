@@ -240,8 +240,10 @@ fn a_picture_keeps_to_its_place(cx: &mut TestAppContext) {
 fn a_window_has_the_colors_for_the_mode_it_is_shown_in(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     cx.update(testing::init);
+    let bars = Color([59, 130, 246]);
     let of = |color: [u8; 3]| Palette {
         window: Some(Color(color).into()),
+        drive_bar: Some(bars),
         ..Palette::default()
     };
     let style = Style {
@@ -252,7 +254,13 @@ fn a_window_has_the_colors_for_the_mode_it_is_shown_in(cx: &mut TestAppContext) 
     for (dark, color) in [(false, 0x00fa_f0c8), (true, 0x000a_143c)] {
         let ground = Background::from(rgb(color));
         let is_there = |(seen, quad): &(Bounds<Pixels>, Quad)| *seen == place() && quad.background == ground;
-        assert!(painted(&style, dark, Files::List, cx).iter().any(is_there), "{dark}");
+        let drawn = painted(&style, dark, Files::List, cx);
+        assert!(drawn.iter().any(is_there), "{dark}");
+        let bar = Background::from(theme::of_color(bars));
+        assert!(
+            drawn.iter().any(|(_, quad)| quad.background == bar),
+            "a drive's bar, {dark}"
+        );
     }
 }
 

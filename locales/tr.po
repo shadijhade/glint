@@ -14438,6 +14438,11 @@ msgstr "Çizgi rengi"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
+msgid "Drive bar color"
+msgstr "Sürücü çubuklarının rengi"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
 msgid "Folder color"
 msgstr "Klasör rengi"
 
@@ -16637,6 +16642,10 @@ msgstr "Seçili ya da açık olanlar, vurgu renginin yerine"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Behind the files that are selected"
 msgstr "Seçili dosyaların arkası"
+
+#: crates/glint-views/src/components/style/paint.rs
+msgid "How full each drive is. One that is nearly full stays red"
+msgstr "Her sürücünün ne kadar dolu olduğu. Neredeyse dolu olanın çubuğu kırmızı kalır"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

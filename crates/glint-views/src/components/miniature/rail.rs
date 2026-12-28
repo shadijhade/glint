@@ -233,7 +233,7 @@ impl Rail {
         let color = if full {
             t.destructive
         } else {
-            t.muted_foreground.opacity(0.7)
+            CapacityTone::Quiet.fill(t)
         };
         brush.fill(bar, px(2.), t.foreground.opacity(0.12));
         brush.fill(taken, px(2.), color);

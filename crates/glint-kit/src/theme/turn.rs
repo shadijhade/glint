@@ -200,6 +200,7 @@ fn tokens_between(from: &Tokens, to: &Tokens, t: f32) -> Tokens {
                 dark: if t < 0.5 { from.dark } else { to.dark },
                 darkness: from.darkness + (to.darkness - from.darkness) * t,
                 ground: grounds_between(from.ground, to.ground, t),
+                drive_bar: chosen_between(from.drive_bar, to.drive_bar, t),
                 $($name: between(from.$name, to.$name, t),)+
             }
         };
@@ -224,6 +225,16 @@ fn grounds_between(a: Ground, b: Ground, t: f32) -> Ground {
         from: between(a.from, b.from, t),
         to: between(a.to, b.to, t),
         angle,
+    }
+}
+
+/// A color that a theme can be without, at `t` (0 to 1) of the way from `a` to `b`. One that only one of them has comes or
+/// goes half way, as what is drawn in its place depends on where it is.
+fn chosen_between(a: Option<Hsla>, b: Option<Hsla>, t: f32) -> Option<Hsla> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(between(a, b, t)),
+        _ if t < 0.5 => a,
+        _ => b,
     }
 }
 
@@ -453,5 +464,12 @@ mod tests {
         );
         let (black, white) = (hsla(0., 0., 0., 1.), hsla(0., 0., 1., 1.));
         assert!((between(black, white, 0.25).l - 0.25).abs() < 1e-3);
+        // One that a theme has none of comes half way.
+        let coming = [0.4, 0.6].map(|t| chosen_between(None, Some(white), t));
+        assert_eq!(coming, [None, Some(white)]);
+        assert_eq!(
+            chosen_between(Some(black), Some(white), 0.25),
+            Some(between(black, white, 0.25))
+        );
     }
 }

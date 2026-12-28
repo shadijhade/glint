@@ -34,6 +34,7 @@ const FOLLOW = {
     panel: "sheet",
     card: "sheet",
     selection: "line",
+    driveBar: "quiet",
     glow: "accent",
     patternColor: "text",
     weatherColor: "text",

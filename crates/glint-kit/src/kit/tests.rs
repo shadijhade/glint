@@ -110,6 +110,15 @@ fn nearly_full_rounds_at_ninety_percent() {
     assert!(is_nearly_full(1000, 0));
 }
 
+#[test]
+fn a_drives_bar_has_the_color_the_theme_has_for_it_or_what_suits_its_place() {
+    let mut t = theme::Tokens::dark();
+    let fills = |t: &theme::Tokens| [CapacityTone::Quiet, CapacityTone::Accent].map(|tone| tone.fill(t));
+    assert_eq!(fills(&t), [t.muted_foreground.opacity(0.7), t.primary]);
+    t.drive_bar = Some(gpui_kit::blue());
+    assert_eq!(fills(&t), [gpui_kit::blue(); 2]);
+}
+
 /// Every icon the views draw.
 const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Activity,

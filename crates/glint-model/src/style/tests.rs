@@ -33,6 +33,7 @@ fn palette() -> Palette {
         accent: Some(fill("#4cc2a0 to #6fd3ff at 90")),
         selection: Some(fill("#d9a441")),
         line: Some(color("#2a333c")),
+        drive_bar: Some(color("#5fb3f0")),
         folder: Some(color("#d9a441")),
         hues: Hues {
             red: Some(color("#ff5555")),

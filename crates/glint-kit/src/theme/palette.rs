@@ -91,9 +91,10 @@ impl Dress {
         // A block of color, and a part of the window that things lie on.
         let block = |ground: Fill| on_its_own(ground, true, &written(ground), palette, style);
         let area = |ground: Fill| on_its_own(ground, false, &written(ground), palette, style);
+        // Whether the window is dark round light files, or light round dark ones.
+        let turned = colors.on_window != colors.on;
         let parts = [
-            (colors.on_window != colors.on)
-                .then(|| on_its_own(colors.window, false, &colors.on_window, palette, style)),
+            turned.then(|| on_its_own(colors.window, false, &colors.on_window, palette, style)),
             match (palette.toolbar, style.bar.fill) {
                 (Some(own), _) => Some(block(own)),
                 (None, BarFill::Panel) => None,
@@ -134,6 +135,9 @@ impl Dress {
         sweep(&mut t, palette.accent);
         color_code(&mut t, &palette.hues);
         color_folders(&mut t, palette, colors.on.folder, style.drawn.tones);
+        // The sidebar is on the window, and has these colors too where it has none of its own.
+        let rail = if turned { colors.sheet.into() } else { colors.window };
+        color_drive_bars(&mut t, palette, rail);
         if let Some(selection) = palette.selection {
             select(&mut t, selection.first);
         }
@@ -177,6 +181,7 @@ fn on_its_own(fill: Fill, stands_alone: bool, on: &Written, palette: &Palette, s
     sweep(&mut t, palette.accent);
     color_code(&mut t, &palette.hues);
     color_folders(&mut t, palette, on.folder, style.drawn.tones);
+    color_drive_bars(&mut t, palette, fill);
     if let Some(selection) = palette.selection.filter(|_| !stands_alone) {
         select(&mut t, selection.first);
     }
@@ -333,6 +338,21 @@ fn color_code(t: &mut Tokens, hues: &Hues) {
         }
     }
     t.destructive_foreground = text_on(as_color(t.destructive).0);
+}
+
+/// The bars that show how full a drive is in the color the `palette` has for them, or in the nearest to it that is told
+/// from a bar's empty part ([`crate::kit::capacity_bar`]). That lies on the `ground` in the sidebar, and on a pane of glass
+/// in This PC.
+fn color_drive_bars(t: &mut Tokens, palette: &Palette, ground: Fill) {
+    /// How well the two are told apart, at the least (WCAG's contrast).
+    const LEAST: f64 = 1.5;
+    let Some(chosen) = palette.drive_bar else {
+        return;
+    };
+    let (first, second) = ground.ends();
+    let empty = [of_color(first), of_color(second), t.background]
+        .map(|ground| [ground, ground.blend(t.glass)].map(|under| as_color(under.blend(t.pressed))));
+    t.drive_bar = Some(of_color(chosen.readable_on_each(empty.as_flattened(), LEAST)));
 }
 
 /// Folders in the color `chosen` for them, or in the hue chosen for what is amber, as `tones` has pictures.

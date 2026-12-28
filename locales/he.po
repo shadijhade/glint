@@ -14482,6 +14482,11 @@ msgstr "צבע הקווים"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
+msgid "Drive bar color"
+msgstr "צבע פסי הכוננים"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
 msgid "Folder color"
 msgstr "צבע התיקיות"
 
@@ -16740,6 +16745,10 @@ msgstr "מה שנבחר או מופעל, במקום צבע ההדגשה"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Behind the files that are selected"
 msgstr "מאחורי הקבצים שנבחרו"
+
+#: crates/glint-views/src/components/style/paint.rs
+msgid "How full each drive is. One that is nearly full stays red"
+msgstr "כמה מלא כל כונן. הפס של כונן כמעט מלא נשאר אדום"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

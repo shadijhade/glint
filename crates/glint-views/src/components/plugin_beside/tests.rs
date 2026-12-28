@@ -383,7 +383,7 @@ fn a_plugin_asks_glint_for_themes_and_colors(cx: &mut TestAppContext) {
     };
     assert_eq!(Some(colors["accent"]), harbor.style.light.accent);
     assert!(
-        ["sheet", "patternColor", "weatherColor", "pink"]
+        ["sheet", "driveBar", "patternColor", "weatherColor", "pink"]
             .iter()
             .all(|name| colors.contains_key(name))
     );

@@ -2757,6 +2757,19 @@ fn a_drive_without_a_known_size_keeps_the_bars_place_so_rows_do_not_jump(cx: &mu
     );
 }
 
+#[gpui_kit::test]
+fn a_drives_bar_is_gray_until_the_theme_has_a_color_for_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let name = w.names().into_iter().find(|name| name.contains("C:")).expect("C:");
+    let id = w.id_of(&name);
+    let gray = w.cx.update(|_, cx| CapacityTone::Quiet.fill(theme::tokens(cx)));
+    assert!(testing::fills_in(&mut w.cx, id.clone()).contains(&gray));
+    let own = testing::color_drive_bars(&mut w.cx);
+    let fills = testing::fills_in(&mut w.cx, id);
+    assert!(fills.contains(&own) && !fills.contains(&gray), "{fills:?}");
+}
+
 impl World {
     /// Quick access as tiles (the app's default) or as a list (this file's).
     fn tiles(&mut self, on: bool) {

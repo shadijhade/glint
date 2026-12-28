@@ -449,6 +449,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Appearance,
+        glint_model::english!("Drive bar color"),
+        "progress bars drives disk storage capacity used free space custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
         glint_model::english!("Folder color"),
         "folders icons yellow custom palette hex",
     ),
@@ -1303,6 +1308,7 @@ mod tests {
             ("node_modules", "Skip what .gitignore lists"),
             ("clear history", "Save search history"),
             ("delete history", "Save search history"),
+            ("progress bar", "Drive bar color"),
         ] {
             assert_eq!(labels(typed), [row], "{typed}");
         }

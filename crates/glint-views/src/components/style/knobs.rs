@@ -499,6 +499,7 @@ const OF_SIDEBAR: &[&str] = &[
     "marks",
     "accent-from",
     "color-accent",
+    "color-drive-bar",
     "corners-rows",
     "density",
     "tabs",
@@ -579,6 +580,7 @@ pub(crate) static TEXT_COLORS: Section = Section {
         paint!(Accent),
         paint!(Selection),
         paint!(Line),
+        paint!(DriveBar),
     ],
 };
 
@@ -1082,7 +1084,7 @@ mod tests {
             (Part::Title, 4),
             (Part::Address, 2),
             (Part::Mark, 1),
-            (Part::Sidebar, 9),
+            (Part::Sidebar, 10),
             (Part::Tabs, 6),
             (Part::Header, 9),
             (Part::Files, 19),

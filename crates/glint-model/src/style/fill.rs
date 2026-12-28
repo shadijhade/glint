@@ -97,14 +97,7 @@ impl Fill {
     /// Where none does, the better of white and black.
     #[must_use]
     pub fn readable(self, color: Color, least: f64) -> Color {
-        if self.contrast(color) >= least {
-            return color;
-        }
-        let end = if self.is_dark() { Color::WHITE } else { Color::BLACK };
-        (1..=20_u8)
-            .map(|step| color.toward(end, f64::from(step) / 20.))
-            .find(|color| self.contrast(*color) >= least)
-            .unwrap_or(end)
+        color.readable_on_each(&<[Color; 2]>::from(self.ends()), least)
     }
 }
 

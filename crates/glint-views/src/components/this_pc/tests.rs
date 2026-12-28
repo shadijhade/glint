@@ -193,6 +193,28 @@ fn folders_and_drives_are_named_buttons_and_the_totals_add_up(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_drives_bar_has_the_themes_color_for_it_and_is_red_on_one_nearly_full(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let drives = vec![
+        drive("C:\\", "", DriveKind::Fixed, "NTFS", 500, 200),
+        drive("E:\\", "", DriveKind::Fixed, "NTFS", 500, 10),
+    ];
+    let (mut visual, ..) = setup(cx, drives, false);
+    let (accent, red) = visual.update(|_, cx| {
+        let t = theme::tokens(cx);
+        (t.primary, t.destructive)
+    });
+    // The two folders come before the drives.
+    let fills = |visual: &mut VisualTestContext| [2usize, 3].map(|ix| testing::fills_in(visual, ("this-pc-drive", ix)));
+    let [roomy, full] = fills(&mut visual);
+    assert!(roomy.contains(&accent) && full.contains(&red), "{roomy:?} {full:?}");
+    let own = testing::color_drive_bars(&mut visual);
+    let [roomy, full] = fills(&mut visual);
+    assert!(roomy.contains(&own) && !roomy.contains(&accent), "{roomy:?}");
+    assert!(full.contains(&red) && !full.contains(&own), "{full:?}");
+}
+
+#[gpui_kit::test]
 fn a_click_on_a_folder_or_a_drive_opens_it_in_this_pane(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _view, explorer, _disk) = setup(cx, standard_drives(), false);

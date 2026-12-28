@@ -140,13 +140,27 @@ impl Color {
     /// its way to white or to black. On a ground where neither gets there, the better of the two.
     #[must_use]
     pub fn readable_on(self, ground: Self, least: f64) -> Self {
-        if self.contrast(ground) >= least {
+        self.readable_on_each(&[ground], least)
+    }
+
+    /// [`Self::readable_on`] for several `grounds`: one color that reads on each of them.
+    #[must_use]
+    pub fn readable_on_each(self, grounds: &[Self], least: f64) -> Self {
+        let reads = |color: Self| {
+            let each = grounds.iter().map(|ground| color.contrast(*ground));
+            each.fold(f64::INFINITY, f64::min)
+        };
+        if reads(self) >= least {
             return self;
         }
-        let end = if ground.is_dark() { Self::WHITE } else { Self::BLACK };
+        let end = if reads(Self::WHITE) >= reads(Self::BLACK) {
+            Self::WHITE
+        } else {
+            Self::BLACK
+        };
         (1..=20_u8)
             .map(|step| self.toward(end, f64::from(step) / 20.))
-            .find(|color| color.contrast(ground) >= least)
+            .find(|color| reads(*color) >= least)
             .unwrap_or(end)
     }
 }
@@ -270,6 +284,9 @@ pub struct Palette {
     /// The lines that parts of the window are told apart by.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<Color>,
+    /// The bars that show how full a drive is. Each as it suits the place it is in, while none is chosen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drive_bar: Option<Color>,
     /// Folders.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<Color>,
@@ -311,6 +328,7 @@ lenient_deserialize!(Palette {
     "accent" => accent,
     "selection" => selection,
     "line" => line,
+    "driveBar" => drive_bar,
     "folder" => folder,
     "red" => hues.red,
     "orange" => hues.orange,

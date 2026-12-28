@@ -30,6 +30,8 @@ use crate::explorer::fake::{FakeDisk, folder};
 use crate::kit::prelude::{Role, WindowExt};
 use crate::platform::secondary::{SecondaryGuard, as_secondary, window_on};
 #[cfg(test)]
+use crate::{state, theme};
+#[cfg(test)]
 use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
 use glint_core::fsx::{Unreported, unreported};
 #[cfg(test)]
@@ -37,10 +39,12 @@ use glint_core::thumbs::{FolderIcon, Pixels as IconPixels};
 #[cfg(test)]
 use glint_model::entries::{FileEntry, attr};
 use glint_model::store::AppState;
+#[cfg(test)]
+use glint_model::style::Color;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, AppContext as _, ClipboardItem, TestAppContext, VisualTestContext};
 #[cfg(test)]
-use gpui_kit::{Modifiers, Pixels, Point, Window, point, px};
+use gpui_kit::{ElementId, Hsla, Modifiers, Pixels, Point, Window, point, px};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -175,6 +179,35 @@ pub fn folder_with_icon(dir: &str, name: &str) -> FileEntry {
 #[cfg(test)]
 pub fn has_given_icon(cx: &mut VisualTestContext) -> bool {
     has_id(cx, GIVEN_ICON)
+}
+
+/// Gives the bars that show how full a drive is a color of their own, as a theme can, and says which.
+#[cfg(test)]
+pub fn color_drive_bars(cx: &mut VisualTestContext) -> Hsla {
+    let own = Color([59, 130, 246]);
+    cx.update(|_, cx| {
+        state::update(cx, |s| {
+            (s.style.light.drive_bar, s.style.dark.drive_bar) = (Some(own), Some(own));
+        });
+        theme::set_looks(cx, theme::Looks::from(state::settings(cx)));
+        theme::apply(cx);
+    });
+    theme::of_color(own)
+}
+
+/// Renders a frame, then gives each plain color that something inside the element `id` is filled with.
+#[cfg(test)]
+pub fn fills_in(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Vec<Hsla> {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        let place = window.find(id).bounds().scale(window.scale_factor());
+        let quads = window.painted_quads().into_iter();
+        quads
+            .filter(|quad| place.contains(&quad.bounds.center()))
+            .filter_map(|quad| quad.background.as_solid())
+            .collect()
+    })
 }
 
 /// An index status with no version or error.

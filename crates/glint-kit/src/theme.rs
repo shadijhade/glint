@@ -166,6 +166,8 @@ pub struct Tokens {
     pub folder: Hsla,
     /// What a folder is filled with (amber-400, some of it).
     pub folder_fill: Hsla,
+    /// The bars that show how full a drive is, where the theme has a color for them ([`crate::kit::CapacityTone`]).
+    pub drive_bar: Option<Hsla>,
     /// Keywords, in a preview's syntax colors (GitHub's light and dark).
     pub tk_keyword: Hsla,
     /// String literals.
@@ -241,6 +243,7 @@ impl Tokens {
             warning: hex(0x00d9_7706),
             folder: Tailwind::Amber500.hsla(),
             folder_fill: Tailwind::Amber400.hsla().opacity(0.8),
+            drive_bar: None,
             tk_keyword: hex(0x00d7_3a49),
             tk_string: hex(0x0003_2f62),
             tk_number: hex(0x0000_5cc5),
@@ -293,6 +296,7 @@ impl Tokens {
             warning: hex(0x00fb_bf24),
             folder: Tailwind::Amber500.hsla(),
             folder_fill: Tailwind::Amber400.hsla().opacity(0.7),
+            drive_bar: None,
             tk_keyword: hex(0x00ff_7b72),
             tk_string: hex(0x00a5_d6ff),
             tk_number: hex(0x0079_c0ff),

@@ -13854,6 +13854,11 @@ msgstr "线条颜色"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
+msgid "Drive bar color"
+msgstr "驱动器容量条颜色"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
 msgid "Folder color"
 msgstr "文件夹颜色"
 
@@ -15992,6 +15997,10 @@ msgstr "选中或开启的内容，用来代替强调色"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Behind the files that are selected"
 msgstr "选中文件的后面"
+
+#: crates/glint-views/src/components/style/paint.rs
+msgid "How full each drive is. One that is nearly full stays red"
+msgstr "每个驱动器用了多少空间。即将写满的保持红色"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

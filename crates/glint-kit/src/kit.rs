@@ -251,13 +251,25 @@ pub fn drive_icon(kind: glint_core::fsx::DriveKind) -> IconName {
     }
 }
 
-/// The color of a capacity bar for a drive with room (one nearly full is red whatever it is).
+/// The color of a capacity bar for a drive with room, where the theme has none for these bars (one nearly full is red
+/// whatever it is).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CapacityTone {
     /// Gray, for a bar among rows of other things (the rail's drives), so the accent stays for what is chosen there.
     Quiet,
     /// The accent, as on a drive's own card.
     Accent,
+}
+
+impl CapacityTone {
+    /// What a bar of this tone is filled with: the color that the theme has for these bars, or else its own.
+    #[must_use]
+    pub fn fill(self, t: &theme::Tokens) -> gpui_kit::Hsla {
+        t.drive_bar.unwrap_or_else(|| match self {
+            Self::Quiet => t.muted_foreground.opacity(0.7),
+            Self::Accent => t.primary,
+        })
+    }
 }
 
 /// Whether a drive's used share rounds to 90% or more (its bar and status LED turn destructive red).
@@ -270,8 +282,8 @@ pub fn is_nearly_full(total: u64, free: u64) -> bool {
     (used * 100. + 0.5).floor() >= 90.
 }
 
-/// The used-space bar of a drive (or a cloud), red when nearly full like Explorer's, else in `tone`: `height` tall,
-/// filling from the reading direction's start. None when the total isn't known.
+/// The used-space bar of a drive (or a cloud), red when nearly full like Explorer's, else in the theme's color for these
+/// bars or in `tone`: `height` tall, filling from the reading direction's start. None when the total isn't known.
 pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx: &App) -> Option<Div> {
     if total == 0 {
         return None;
@@ -283,10 +295,7 @@ pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx:
     let fill = if is_nearly_full(total, free) {
         t.destructive
     } else {
-        match tone {
-            CapacityTone::Quiet => t.muted_foreground.opacity(0.7),
-            CapacityTone::Accent => t.primary,
-        }
+        tone.fill(t)
     };
     Some(
         row_start()

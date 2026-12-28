@@ -14451,6 +14451,11 @@ msgstr "Cor das linhas"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
+msgid "Drive bar color"
+msgstr "Cor das barras das unidades"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
 msgid "Folder color"
 msgstr "Cor das pastas"
 
@@ -16661,6 +16666,10 @@ msgstr "O que está selecionado ou ativado, no lugar da cor de destaque"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Behind the files that are selected"
 msgstr "Atrás dos arquivos selecionados"
+
+#: crates/glint-views/src/components/style/paint.rs
+msgid "How full each drive is. One that is nearly full stays red"
+msgstr "O quanto cada unidade está cheia. A de uma quase sem espaço continua vermelha"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

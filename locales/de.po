@@ -14612,6 +14612,11 @@ msgstr "Linienfarbe"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
+msgid "Drive bar color"
+msgstr "Farbe der Laufwerksbalken"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
 msgid "Folder color"
 msgstr "Ordnerfarbe"
 
@@ -16836,6 +16841,10 @@ msgstr "Was ausgewählt oder eingeschaltet ist, statt der Akzentfarbe"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Behind the files that are selected"
 msgstr "Hinter den ausgewählten Dateien"
+
+#: crates/glint-views/src/components/style/paint.rs
+msgid "How full each drive is. One that is nearly full stays red"
+msgstr "Wie voll jedes Laufwerk ist. Bei einem fast vollen bleibt der Balken rot"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

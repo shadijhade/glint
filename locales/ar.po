@@ -15305,6 +15305,11 @@ msgstr "لون الخطوط"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
+msgid "Drive bar color"
+msgstr "لون أشرطة محركات الأقراص"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
 msgid "Folder color"
 msgstr "لون المجلد"
 
@@ -17791,6 +17796,10 @@ msgstr "المحدد أو المفعّل، بدل لون التمييز"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Behind the files that are selected"
 msgstr "خلف الملفات المحددة"
+
+#: crates/glint-views/src/components/style/paint.rs
+msgid "How full each drive is. One that is nearly full stays red"
+msgstr "مدى امتلاء كل محرك أقراص. يبقى شريط الممتلئ تقريبًا أحمر"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

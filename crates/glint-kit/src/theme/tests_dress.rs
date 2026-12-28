@@ -87,6 +87,55 @@ fn what_is_written_on_any_part_of_any_color_is_read() {
 }
 
 #[test]
+fn the_color_of_the_drives_bars_is_as_chosen_and_told_from_what_is_empty_of_them() {
+    let chosen = |dark: bool, palette: Palette| {
+        let mut style = Style::default();
+        *style.palette_mut(dark) = palette;
+        dress_with(dark, &style)
+    };
+    for dark in [true, false] {
+        let blue = Palette {
+            drive_bar: Some(fill("#3b82f6").first),
+            ..Palette::default()
+        };
+        let dress = chosen(dark, blue);
+        let bar = |region| dress.of(region).drive_bar.map(as_color);
+        assert_eq!([Region::Rail, Region::Sheet].map(bar), [blue.drive_bar; 2]);
+        let usual = Tokens {
+            drive_bar: None,
+            ..dress.of(Region::Sheet).clone()
+        };
+        assert_eq!(usual, Tokens::new(dark, None), "nothing else changes with it");
+        // The same color as what it is on.
+        for ground in GROUNDS.map(fill) {
+            let same = Palette {
+                window: Some(ground),
+                sidebar: Some(ground),
+                selection: Some(ground),
+                drive_bar: Some(ground.first),
+                ..Palette::default()
+            };
+            let dress = chosen(dark, same);
+            for region in [Region::Sheet, Region::Rail, Region::Mark] {
+                let t = dress.of(region);
+                // On the ground itself, and on a pane of glass, as in This PC.
+                for pane in [t.glass.opacity(0.), t.glass] {
+                    let empty = |end: Hsla| end.blend(pane).blend(t.pressed);
+                    let empty = Ground {
+                        from: empty(t.ground.from),
+                        to: empty(t.ground.to),
+                        ..t.ground
+                    };
+                    let told = read_on(empty, t.drive_bar.expect("it was chosen"));
+                    let least = if t.ground.is_plain() { 1.48 } else { 1.2 };
+                    assert!(told >= least, "{region:?} {ground:?} dark {dark}: {told:.2}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn a_part_has_its_own_colors_or_those_of_what_it_is_on() {
     let mut style = Style::default();
     style.light.window = Some(fill("#101820"));

@@ -97,6 +97,8 @@ paints! {
     Selection "color-selection" blend (selection) t!("Selection color"), Some(t!("Behind the files that are selected"));
     /// The lines between the parts.
     Line "color-line" plain (line) t!("Line color"), None;
+    /// The bars that show how full a drive is.
+    DriveBar "color-drive-bar" plain (drive_bar) t!("Drive bar color"), Some(t!("How full each drive is. One that is nearly full stays red"));
     /// Folders.
     Folder "color-folder" plain (folder) t!("Folder color"), Some(t!("The pictures of folders that have no color of their own"));
     /// The light behind the window.
@@ -129,6 +131,7 @@ impl Paint {
     /// What a theme's file calls it.
     pub(crate) fn name(self) -> &'static str {
         match self {
+            Self::DriveBar => "driveBar",
             Self::Pattern => "patternColor",
             Self::Weather => "weatherColor",
             _ => self.slot().trim_start_matches("color-"),
@@ -158,6 +161,11 @@ impl Paint {
             Self::Accent => plain(sheet.primary),
             Self::Selection => over(theme::selected_mark(false, cx).over.middle()),
             Self::Line => over(sheet.stroke),
+            // As the sidebar has it, which is always there.
+            Self::DriveBar => {
+                let rail = dress.of(Region::Rail);
+                plain(rail.ground.middle().blend(CapacityTone::Quiet.fill(rail)))
+            }
             Self::Folder => plain(sheet.folder),
             Self::Glow => {
                 let (first, second) = theme::glow_colors(cx);
