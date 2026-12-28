@@ -1119,7 +1119,7 @@ fn a_searchs_results_with_lines_found_inside_files_and_the_disk_map_have_every_c
     let id = disk
         .inside_searches()
         .last()
-        .map(|(_, request)| request.id.clone())
+        .map(|request| request.id.clone())
         .expect("the files' contents are searched too");
     let inside = files.join("src\\main.rs");
     for said in [

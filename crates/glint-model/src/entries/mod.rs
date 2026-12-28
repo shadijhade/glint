@@ -13,8 +13,9 @@ mod sort;
 mod tests;
 
 pub use filter::{
-    EntryTest, FactsTest, Span, has_filter_or_path, has_marks_filter, has_prop_filter, is_filter_term, is_marks_term,
-    is_path_term, is_prop_term, matcher, matcher_at, matcher_marks, prop_test, ready_query, terms, typed_without,
+    EntryTest, FactsTest, Span, extensions_kept, has_filter_or_path, has_marks_filter, has_prop_filter, is_filter_term,
+    is_marks_term, is_path_term, is_prop_term, matcher, matcher_at, matcher_marks, prop_test, ready_query, terms,
+    typed_without,
 };
 pub use sort::{
     CellOf, FactsOf, FoldersAt, MarkReads, MarksOf, Reads, SizeOf, Sort, SortKey, TakenOf, by_name, entry_order,

@@ -2,7 +2,6 @@
 //! and the test saying what core's content search says (`Explorer::inside_heard`), when it says it.
 
 use super::fake::*;
-use super::inside::InsideEngine;
 use super::*;
 use crate::testing;
 use glint_model::location::{Location, Moves};
@@ -74,7 +73,7 @@ impl Rig {
         self.disk
             .inside_searches()
             .last()
-            .map(|(_, request)| request.id.clone())
+            .map(|request| request.id.clone())
             .expect("a search inside files was started")
     }
 
@@ -128,11 +127,11 @@ fn a_search_looks_inside_the_files_too_and_lists_them_with_their_lines(cx: &mut 
     // The name search is done; ripgrep was asked for the same word in the same folder, and still runs.
     let asked = r.disk.inside_searches();
     assert_eq!(asked.len(), 1);
-    assert_eq!(asked[0].0, InsideEngine::Ripgrep);
     assert_eq!(
-        (asked[0].1.query.as_str(), asked[0].1.path.as_str()),
+        (asked[0].query.as_str(), asked[0].path.as_str()),
         ("needle", "C:\\proj")
     );
+    assert!(asked[0].text && asked[0].documents.is_empty(), "Documents is off");
     let run = r.run_of(cx);
     assert!(!run.running && run.inside.running);
     assert_eq!(r.lines(cx), ["needle-notes.txt"]);
@@ -492,14 +491,9 @@ fn a_content_search_is_timed_by_the_executors_clock(cx: &mut TestAppContext) {
     r.find(cx, "needle", &Wider::default());
     r.say(cx, glint_core::TextSaid::Finished);
     assert_eq!(r.run_of(cx).inside.took, Some(Duration::ZERO), "it ended at once");
-    // ripgrep's own count, when it gives one, is what it took.
+    // Core's own count, when it gives one, is what it took.
     r.find(cx, "needle", &Wider::default());
-    r.say(
-        cx,
-        glint_core::TextSaid::Summary {
-            elapsed_ms: Some(500.0),
-        },
-    );
+    r.say(cx, glint_core::TextSaid::Took(Duration::from_millis(500)));
     r.say(cx, glint_core::TextSaid::Finished);
     assert_eq!(r.run_of(cx).inside.took, Some(Duration::from_millis(500)));
 }
@@ -572,7 +566,7 @@ fn the_filters_of_the_search_narrow_the_files_found_by_their_contents(cx: &mut T
     r.go(cx, "C:\\proj");
     r.find(cx, "ext:rs needle", &Wider::default());
     // Only the word is looked for inside the files.
-    assert_eq!(r.disk.inside_searches()[0].1.query, "needle");
+    assert_eq!(r.disk.inside_searches()[0].query, "needle");
     r.say(
         cx,
         glint_core::TextSaid::Matches(vec![
@@ -681,9 +675,9 @@ fn a_regular_expression_is_looked_for_inside_files(cx: &mut TestAppContext) {
     cx.update(|cx| crate::persistence::init_with(cx, saved));
     r.go(cx, "C:\\proj");
     r.find(cx, r"ext:rs error.*\d+", &Wider::default());
-    let (_, asked) = r.disk.inside_searches().pop().expect("the files are searched");
+    let asked = r.disk.inside_searches().pop().expect("the files are searched");
     assert_eq!(asked.query, r"error.*\d+");
-    assert!(asked.options.matching.regex);
+    assert!(asked.matching.regex);
 }
 
 /// A search says what the files' contents weren't searched in. What the search by name left out too isn't said twice, and
@@ -694,16 +688,15 @@ fn a_search_says_what_it_didnt_look_inside(cx: &mut TestAppContext) {
     let r = rig(cx);
     let mut saved = glint_model::store::AppState::default();
     saved.settings.find_exclusions = vec!["node_modules".into()];
-    saved.settings.exclusions = ["node_modules", "packages", "*.dll"].map(String::from).into();
+    saved.settings.exclusions = ["node_modules", "packages", "*.dll", "*.pdf"].map(String::from).into();
     cx.update(|cx| crate::persistence::init_with(cx, saved.clone()));
     r.go(cx, "C:\\proj");
-    let packages = NotSearched::Named("packages".into());
+    let [packages, libraries, pdfs] = ["packages", "*.dll", "*.pdf"].map(|name| NotSearched::Named(name.into()));
     r.find(cx, "needle", &Wider::default());
-    let inside = r.run_of(cx).inside;
-    let libraries = NotSearched::Named("*.dll".into());
+    let ignored = NotSearched::GitIgnored;
     assert_eq!(
-        *inside.left_out(),
-        [NotSearched::GitIgnored, packages.clone(), libraries]
+        *r.run_of(cx).inside.left_out(),
+        [ignored.clone(), packages.clone(), libraries.clone(), pdfs]
     );
     r.find(cx, "needle", &Wider::default().skipping_nothing());
     assert_eq!(*r.run_of(cx).inside.left_out(), []);
@@ -711,7 +704,9 @@ fn a_search_says_what_it_didnt_look_inside(cx: &mut TestAppContext) {
     saved.options.documents = true;
     cx.update(|cx| crate::persistence::init_with(cx, saved));
     r.find(cx, "needle", &Wider::default());
-    assert_eq!(*r.run_of(cx).inside.left_out(), [packages]);
+    assert_eq!(*r.run_of(cx).inside.left_out(), [ignored, packages.clone(), libraries]);
+    r.find(cx, "needle ext:pdf", &Wider::default());
+    assert_eq!(*r.run_of(cx).inside.left_out(), [packages], "no text file is wanted");
 }
 
 /// The files found by their contents couldn't be narrowed by a tag, so none are looked for.

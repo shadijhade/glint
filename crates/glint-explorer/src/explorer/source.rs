@@ -14,7 +14,7 @@ use super::errors::{
 };
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::folder_icons::Reach;
-use super::inside::{InsideEngine, InsideRequest};
+use super::inside::InsideRequest;
 use super::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, NewKind, Performed};
 use super::types::{Drive, KnownFolder, Late, ListError, Listed};
 use glint_core::access::Access;
@@ -230,8 +230,9 @@ pub trait Source {
     /// Starts a search inside files; what it finds arrives as core's `search-event`s
     /// ([`Explorer::inside_heard`](super::Explorer::inside_heard)). A search replaced by a newer one, or stopped
     /// while it starts, resolves to `Err(InsideError::Cancelled)`.
-    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), InsideError>>;
-    /// Stops the search inside files that runs. Never waits on the UI thread.
+    fn inside_start(&self, request: InsideRequest) -> Fut<Result<(), InsideError>>;
+    /// Stops the search inside files that runs. Never waits on the UI thread. A search started after this call isn't
+    /// touched by it.
     fn inside_cancel(&self);
     /// These files as rows: each with its size and date as they are on disk now (a search inside files names
     /// only their paths). One that can't be read still gets its row.

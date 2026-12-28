@@ -136,7 +136,7 @@ fn while_the_files_contents_are_searched_the_grid_says_so(cx: &mut TestAppContex
     ui.search("zzz");
     assert!(ui.says("Searching…"));
     assert!(!ui.says("Nothing named like “zzz”"));
-    let (_, request) = disk.inside_searches().pop().expect("the files are searched");
+    let request = disk.inside_searches().pop().expect("the files are searched");
     let ended = inside_event(&request.id, TextSaid::Finished);
     let explorer = ui.explorer.clone();
     ui.visual
@@ -222,12 +222,12 @@ fn nothing_found_offers_hidden_files_and_the_other_drives(cx: &mut TestAppContex
     assert_eq!(ui.role_of("Show hidden items"), Some(Role::Button));
     assert_eq!(ui.role_of("Search every drive"), Some(Role::Button));
     assert!(!last(&disk).options.hidden);
-    assert!(!disk.inside_searches().iter().any(|(_, request)| request.hidden));
+    assert!(!disk.inside_searches().iter().any(|request| request.hidden));
     ui.click_id("file-grid-search-hidden");
     let call = last(&disk);
     assert_eq!((disk.finds().len(), call.query.as_str()), (2, "zzz"));
     assert!(call.options.hidden, "Settings' Show hidden items is on now");
-    let (_, inside) = disk.inside_searches().pop().expect("the files are searched");
+    let inside = disk.inside_searches().pop().expect("the files are searched");
     assert!(inside.hidden, "what the hidden files hold too");
     assert_eq!(call.roots, ["C:\\x"]);
     // Hidden files are searched: that button is gone.
@@ -255,7 +255,7 @@ fn nothing_found_offers_to_search_what_the_files_contents_werent_searched_in(cx:
         .update(|_, cx| state::update(cx, |settings| settings.find_exclusions = Vec::new()));
     // What was asked of the search inside files, which finds nothing.
     let finds_nothing = |ui: &mut Ui| {
-        let (_, request) = disk.inside_searches().pop().expect("the files are searched");
+        let request = disk.inside_searches().pop().expect("the files are searched");
         let ended = inside_event(&request.id, TextSaid::Finished);
         let explorer = ui.explorer.clone();
         ui.visual

@@ -9,7 +9,7 @@ use super::errors::{
 };
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::folder_icons::Reach;
-use super::inside::{InsideEngine, InsideRequest};
+use super::inside::InsideRequest;
 use super::ops_types::{
     ClipboardFiles, ClipboardMode, CopyingInto, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
 };
@@ -36,6 +36,7 @@ use glint_model::location::{Location, Place};
 use glint_model::paths::{THIS_PC, into_text};
 use glint_win::text::exact_path;
 use std::ffi::OsString;
+use std::future::ready;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -605,50 +606,31 @@ impl Source for CoreSource {
         });
     }
 
-    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), InsideError>> {
-        let (app, window) = (self.app.clone(), self.window());
-        let running = async_runtime::spawn(async move {
-            let window = window.ok_or(InsideError::NoWindow)?;
-            let state = app.try_state::<glint_core::AppState>().ok_or(InsideError::NotReady)?;
-            match engine {
-                InsideEngine::Ripgrep => {
-                    let text = glint_core::TextSearch {
-                        query: request.query,
-                        path: request.path,
-                        matching: request.options.matching,
-                        exclusions: request.exclusions,
-                        hidden: request.hidden,
-                        everything: request.everything,
-                    };
-                    glint_core::run_ripgrep_batched(window, text, request.id, request.max_results, state).await
-                }
-                InsideEngine::Documents => {
-                    let docs = glint_core::doctext::DocSearch {
-                        query: request.query,
-                        path: request.path,
-                        matching: request.options.matching,
-                        exclusions: request.exclusions,
-                        hidden: request.hidden,
-                        everything: request.everything,
-                        ocr: request.options.ocr,
-                    };
-                    glint_core::run_doc_search(window, docs, request.id, request.max_results, state).await
-                }
-            }
-            .map(drop)
-            .map_err(InsideError::from)
-        });
-        Box::pin(async move { running.await? })
+    fn inside_start(&self, request: InsideRequest) -> Fut<Result<(), InsideError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(ready(Err(InsideError::NoWindow)));
+        };
+        let Some(state) = self.app.try_state::<glint_core::AppState>() else {
+            return Box::pin(ready(Err(InsideError::NotReady)));
+        };
+        let search = glint_core::TextSearch {
+            query: request.query,
+            path: request.path,
+            matching: request.matching,
+            text: request.text,
+            documents: request.documents,
+            exclusions: request.exclusions,
+            hidden: request.hidden,
+            everything: request.everything,
+        };
+        let starting = glint_core::run_text_search(window, search, request.id, request.max_results, &state);
+        Box::pin(async move { Ok(starting.await?) })
     }
 
     fn inside_cancel(&self) {
-        let app = self.app.clone();
-        // Ending a search kills its process: not on the UI thread.
-        async_runtime::spawn_blocking(move || {
-            if let Some(state) = app.try_state::<glint_core::AppState>() {
-                glint_core::cancel_search(&state);
-            }
-        });
+        if let Some(state) = self.app.try_state::<glint_core::AppState>() {
+            glint_core::cancel_search(&state);
+        }
     }
 
     fn entries_of(&self, paths: Vec<PathBuf>) -> Fut<Vec<glint_model::entries::FileEntry>> {

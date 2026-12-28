@@ -1,7 +1,7 @@
 //! The documents under a folder that a search reads, less the folders and files it leaves out.
 
-use super::DOCUMENTS;
-use super::search::{DocSearch, current};
+use crate::TextSearch;
+use crate::text_search::text_current;
 use glint_model::paths::into_text;
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -37,12 +37,10 @@ pub(super) fn glob(pattern: &str, name: &str) -> bool {
     p[pi..].iter().all(|&c| c == '*')
 }
 
-/// Whether a search reads a file of this name: a document (Office's ~$ owner files aren't), and a
-/// picture with OCR.
-pub(super) fn is_document(name: &str, search: &DocSearch) -> bool {
+/// Whether a file of this name is one of these `kinds` (Office's ~$ owner files are none).
+pub(super) fn is_document(name: &str, kinds: &[&str]) -> bool {
     let ext = name.rsplit_once('.').map_or("", |(_, ext)| ext);
-    let of = |list: &[&str]| list.iter().any(|d| d.eq_ignore_ascii_case(ext));
-    (of(DOCUMENTS) || (search.ocr && of(crate::ocr::PICTURES))) && !name.starts_with("~$")
+    kinds.iter().any(|kind| kind.eq_ignore_ascii_case(ext)) && !name.starts_with("~$")
 }
 
 /// The exclusions as a search applies them: exact names (lowercase), and patterns with * or ?, which
@@ -53,7 +51,7 @@ struct Skips {
 }
 
 impl Skips {
-    fn of(search: &DocSearch) -> Self {
+    fn of(search: &TextSearch) -> Self {
         let mut skips = Skips {
             names: std::collections::HashSet::default(),
             patterns: Vec::new(),
@@ -88,13 +86,17 @@ impl Skips {
 /// folders or the excluded ones, unless `everything`. File patterns among the exclusions (*.pdf, there
 /// to keep binary files out of text searches) don't apply to documents; their exact names do. Cloud
 /// placeholders are left, so the search downloads nothing. Other files cost a name check each. Four
-/// threads read folders, as fd does (a single one takes three times as long on a big folder).
-pub(super) fn walk(roots: &[String], search: &DocSearch, run: u64, paths: &mpsc::SyncSender<PathBuf>) {
+/// threads read folders, as fd does (a single one takes three times as long on a big folder), as long as the search
+/// that holds `ticket` is wanted.
+pub(super) fn walk(roots: &[String], search: &TextSearch, ticket: u64, paths: &mpsc::SyncSender<PathBuf>) {
     let skips = Skips::of(search);
     let (files, folders): (Vec<PathBuf>, Vec<PathBuf>) =
         roots.iter().map(PathBuf::from).partition(|root| root.is_file());
     for file in files {
-        if file.file_name().is_some_and(|n| is_document(&into_text(n), search)) {
+        if file
+            .file_name()
+            .is_some_and(|n| is_document(&into_text(n), &search.documents))
+        {
             let _ = paths.send(file);
         }
     }
@@ -104,7 +106,7 @@ pub(super) fn walk(roots: &[String], search: &DocSearch, run: u64, paths: &mpsc:
     let next = || {
         let mut work = work.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
-            if !current(run) {
+            if !text_current(ticket) {
                 return None;
             }
             if let Some(dir) = work.0.pop() {
@@ -131,7 +133,8 @@ pub(super) fn walk(roots: &[String], search: &DocSearch, run: u64, paths: &mpsc:
                         // Matched against the search's words, which are text.
                         let name = into_text(entry.file_name());
                         let is_dir = kind.is_dir();
-                        if kind.is_symlink() || (!is_dir && !is_document(&name, search)) || skips.skip(&name, is_dir) {
+                        let read = is_dir || is_document(&name, &search.documents);
+                        if kind.is_symlink() || !read || skips.skip(&name, is_dir) {
                             continue;
                         }
                         let attributes = {

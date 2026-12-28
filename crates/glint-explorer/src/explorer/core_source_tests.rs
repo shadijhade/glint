@@ -1,6 +1,7 @@
 //! The real [`Source`] on the real disk, through glint-core: names that hold an unpaired surrogate are listed with
 //! every unit, and renamed, copied, moved and deleted by their exact paths, and a folder's date holds up nothing else.
 
+use super::inside::InsideRequest;
 use super::*;
 use crate::testing;
 use glint_core::host::async_runtime;
@@ -171,4 +172,58 @@ fn a_folders_date_takes_no_worker_of_cores_runtime(cx: &mut TestAppContext) {
     let date = answer(cx, source.stamp(&Location::from_path(std::env::temp_dir())));
     drop(closed);
     assert!(date.is_some_and(|date| date > 0.0), "the folder's date: {date:?}");
+}
+
+/// Bug: a stop was carried out on a thread of its own, and could then end the search that was started right after it: that
+/// one had found nothing.
+#[gpui_kit::test]
+fn a_stop_leaves_the_search_inside_files_that_is_started_after_it_alone(cx: &mut TestAppContext) {
+    use glint_core::host::{AppHandle, Event, Manager as _, Window};
+    let _guard = testing::lock();
+    let root = std::env::temp_dir().join(format!("glint-inside-stop-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("a temporary folder");
+    std::fs::write(root.join("a.txt"), "needle").expect("a file");
+    cx.update(testing::init);
+    cx.executor().allow_parking();
+    let (tell, told) = std::sync::mpsc::channel();
+    let hear = move |event| {
+        if let Event::Search(event) = event {
+            let _ = tell.send(event);
+        }
+    };
+    let app = AppHandle::new(hear, |task| task(), |_| {});
+    app.manage(glint_core::AppState::default());
+    app.register_window(Window::new(app.clone(), crate::core_bridge::MAIN, 0, || 1.0));
+    let source = CoreSource::new(app);
+    let request = |id: String| InsideRequest {
+        id,
+        query: "needle".into(),
+        path: glint_model::paths::into_text(&root),
+        matching: glint_model::store::MatchOptions::default(),
+        text: true,
+        documents: Vec::new(),
+        exclusions: Vec::new(),
+        hidden: false,
+        everything: false,
+        max_results: None,
+    };
+    for round in 0..20 {
+        let stopped = source.inside_start(request(format!("stopped {round}")));
+        source.inside_cancel();
+        let wanted = format!("wanted {round}");
+        let started = source.inside_start(request(wanted.clone()));
+        answer(cx, started).expect("it starts");
+        drop(stopped);
+        let mut found = 0;
+        loop {
+            let event = told.recv_timeout(Duration::from_secs(30)).expect("it goes on");
+            match event.said {
+                glint_core::TextSaid::Matches(lines) if event.id == wanted => found += lines.len(),
+                glint_core::TextSaid::Finished if event.id == wanted => break,
+                _ => {}
+            }
+        }
+        assert_eq!(found, 1, "{wanted}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
 }

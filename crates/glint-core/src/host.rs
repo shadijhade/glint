@@ -64,7 +64,7 @@ pub enum Event {
     /// A folder on screen may have changed without a word since it was read, so it is to be read again (`watch.rs`).
     /// That doesn't make it one that is changing now.
     DirStale(String),
-    /// What a search inside files found so far, or how it ended (`search_text`).
+    /// What a search inside files found so far, or how it ended (`text_search.rs`).
     Search(crate::SearchEvent),
     /// The copy queue's jobs as they are now (`queue.rs`).
     CopyQueue(Vec<crate::queue::JobView>),

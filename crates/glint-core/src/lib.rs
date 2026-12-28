@@ -91,10 +91,7 @@ static HEAP: glint_win::memory::WipingHeap = glint_win::memory::WipingHeap(std::
 pub(crate) use fsx::through_temp;
 pub use fsx::{replace_contents, write_whole};
 pub use report::diagnostics;
-pub use text_search::{
-    SearchError, SearchEvent, TextMatch, TextSaid, TextSearch, cancel_search, doc_search, rg_args, run_doc_search,
-    run_ripgrep_batched, stream_search, text_current, text_folder,
-};
+pub use text_search::{SearchError, SearchEvent, TextMatch, TextSaid, TextSearch, cancel_search, run_text_search};
 pub(crate) use threads::spawn_or_note;
 pub use threads::{named_thread, spawn_named};
 
@@ -102,7 +99,6 @@ use crate::host::State;
 use glint_model::paths::into_text;
 use proc::{Lanes, Slot};
 use std::path::Path;
-use text_search::text_ticket;
 
 /// `text` in the interface's language with its `{name}` parts filled from `vars`, for the words a `Display` gives the
 /// window. Where `text` is written it is marked `english!` for the translators' list.
@@ -142,9 +138,7 @@ impl std::fmt::Debug for AppState {
 ///
 /// When the blocking task that waits for them is cancelled or panics.
 pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), host::async_runtime::JoinError> {
-    text_ticket();
-    state.search.kill();
-    doctext::cancel();
+    text_search::end_search(&state.search);
     state.finds.stop_all();
     state.sizes.close_all();
     state.usage.close_all();

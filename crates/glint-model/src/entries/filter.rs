@@ -57,6 +57,15 @@ pub fn has_marks_filter(query: &str) -> bool {
     terms(query).iter().any(|t| is_marks_term(t))
 }
 
+/// The extensions of the files that the `ext:` filters of a search keep, lowercase and without the dot: the last one of
+/// each, `gz` for `ext:tar.gz`. None when it has no such filter, or one that can't be read.
+#[must_use]
+pub fn extensions_kept(query: &str) -> Vec<String> {
+    let query = parse(query).unwrap_or_default();
+    let last = |ext: &String| ext.rsplit('.').next().unwrap_or(ext).to_owned();
+    query.filters.exts().iter().map(last).collect()
+}
+
 /// A filter prefix whose value hasn't been typed yet ("ext:", "size:>"), as the search reads its keys.
 fn is_incomplete_filter(term: &str) -> bool {
     let Some((key, value)) = term.split_once(':') else {

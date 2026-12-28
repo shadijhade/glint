@@ -802,15 +802,11 @@ impl Source for FakeDisk {
         self.state.borrow_mut().cancelled.push(lane.to_string());
     }
 
-    fn inside_start(
-        &self,
-        engine: crate::explorer::inside::InsideEngine,
-        request: crate::explorer::inside::InsideRequest,
-    ) -> Fut<Result<(), InsideError>> {
+    fn inside_start(&self, request: crate::explorer::inside::InsideRequest) -> Fut<Result<(), InsideError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            state.inside.push((engine, request));
+            state.inside.push(request);
             match state.inside_error.take() {
                 Some(message) => Err(InsideError::Search(glint_core::SearchError::Fsx(core_error(message)))),
                 None if state.inside_live => Ok(()),

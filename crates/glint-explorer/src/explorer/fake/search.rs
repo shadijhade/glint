@@ -3,7 +3,7 @@
 use super::{BIN_STORE, FakeDisk, FindCall, State, key};
 use crate::explorer::errors::FindError;
 use crate::explorer::find_types::{FindEngine, Found, SearchIndex};
-use crate::explorer::inside::{InsideEngine, InsideRequest};
+use crate::explorer::inside::InsideRequest;
 use crate::explorer::types::FindRun;
 use glint_model::entries::{FileEntry, attr};
 use glint_model::paths::RECYCLE_BIN;
@@ -24,9 +24,9 @@ impl FakeDisk {
         self.state.borrow().finds.clone()
     }
 
-    /// Every search inside files started so far, with the engine asked.
+    /// Every search inside files started so far.
     #[must_use]
-    pub fn inside_searches(&self) -> Vec<(InsideEngine, InsideRequest)> {
+    pub fn inside_searches(&self) -> Vec<InsideRequest> {
         self.state.borrow().inside.clone()
     }
 

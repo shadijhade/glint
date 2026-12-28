@@ -86,12 +86,12 @@ fn nothing_found_offers_hidden_files_and_the_other_drives(cx: &mut TestAppContex
     assert_eq!(ui.role_of("Show hidden items"), Some(Role::Button));
     assert_eq!(ui.role_of("Search every drive"), Some(Role::Button));
     assert!(!last(&disk).options.hidden);
-    assert!(!disk.inside_searches().iter().any(|(_, request)| request.hidden));
+    assert!(!disk.inside_searches().iter().any(|request| request.hidden));
     ui.click_id("file-list-search-hidden");
     let call = last(&disk);
     assert_eq!((disk.finds().len(), call.query.as_str()), (2, "zzz"));
     assert!(call.options.hidden, "Settings' Show hidden items is on now");
-    let (_, inside) = disk.inside_searches().pop().expect("the files are searched");
+    let inside = disk.inside_searches().pop().expect("the files are searched");
     assert!(inside.hidden, "what the hidden files hold too");
     assert_eq!(call.roots, ["C:\\x"]);
     assert!(ui.visual.update(|_, cx| state::settings(cx).show_hidden));
@@ -158,7 +158,7 @@ fn nothing_found_in_the_files_either_says_that_no_line_matches(cx: &mut TestAppC
     let mut ui = open(cx, &disk, "C:\\x");
     ui.search("zzz");
     assert_eq!(ui.role_of("No name and no line matches “zzz”"), None);
-    let (_, request) = disk.inside_searches().pop().expect("the files are searched");
+    let request = disk.inside_searches().pop().expect("the files are searched");
     let ended = inside_event(&request.id, glint_core::TextSaid::Finished);
     let explorer = ui.explorer.clone();
     ui.visual
@@ -178,7 +178,7 @@ fn nothing_found_offers_to_search_what_the_files_contents_werent_searched_in(cx:
         .update(|_, cx| state::update(cx, |settings| settings.find_exclusions = Vec::new()));
     // What was asked of the search inside files, which finds nothing.
     let finds_nothing = |ui: &mut Ui| {
-        let (_, request) = disk.inside_searches().pop().expect("the files are searched");
+        let request = disk.inside_searches().pop().expect("the files are searched");
         let ended = inside_event(&request.id, glint_core::TextSaid::Finished);
         let explorer = ui.explorer.clone();
         ui.visual

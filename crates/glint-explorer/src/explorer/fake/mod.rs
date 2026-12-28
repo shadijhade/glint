@@ -202,7 +202,7 @@ struct State {
     /// How many times instant search was asked how it does.
     index_asked: usize,
     /// Every search inside files started, in order.
-    inside: Vec<(super::inside::InsideEngine, super::inside::InsideRequest)>,
+    inside: Vec<super::inside::InsideRequest>,
     /// How many times the search inside files was told to stop.
     inside_cancels: usize,
     /// A search inside files that can't start, once.

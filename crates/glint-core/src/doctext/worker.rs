@@ -4,10 +4,10 @@
 
 use super::pdf::Pdf;
 use super::reading::{self, Reading};
-use super::search::current;
 use super::{Error, Lines, MAX_FILE, read};
 use crate::host::async_runtime::spawn_blocking;
 use crate::said;
+use crate::text_search::text_current;
 use glint_model::english;
 use glint_model::i18n::{self, Language, speaking};
 use glint_model::page_text::PageText;
@@ -360,15 +360,15 @@ impl Reader {
         })
     }
 
-    /// A document's lines, or why not, for the search `run`. After `Ended` a new one reads the next.
+    /// A document's lines, or why not, for the search that holds `ticket`. After `Ended` a new one reads the next.
     ///
     /// # Errors
     ///
-    /// [`WorkerError::Ended`] when the worker died, took too long or `run` stopped; [`WorkerError::Unread`] when it
-    /// can't read the document.
-    pub(super) fn read(&mut self, path: &Path, run: u64) -> Result<Lines, WorkerError> {
+    /// [`WorkerError::Ended`] when the worker died, took too long or the search stopped; [`WorkerError::Unread`] when
+    /// it can't read the document.
+    pub(super) fn read(&mut self, path: &Path, ticket: u64) -> Result<Lines, WorkerError> {
         self.ask(&Ask::new(path))?;
-        Ok(self.answer(|| current(run))?.lines)
+        Ok(self.answer(|| text_current(ticket))?.lines)
     }
 
     /// What is written on the page of a PDF that `ask` asks for. After `Ended` a new one reads the next.

@@ -1,4 +1,4 @@
-//! Text inside documents, for Text mode's Documents search: a PDF's pages (pdf-extract), Word's,
+//! Text inside documents, for the search inside files: a PDF's pages (pdf-extract), Word's,
 //! PowerPoint's and OpenDocument's paragraphs and slides (their XML), spreadsheets' rows (calamine) and
 //! an EPUB's chapters, each line with where it is in its document ("p. 3", "slide 2", "Sales, row 7").
 //!
@@ -7,10 +7,6 @@
 //! child processes), a file at a time, given up on after 30 seconds. Their text is kept in memory
 //! (256 MB of it, until no search has asked for it for a quarter of an hour), by path, size and date,
 //! so searching the same documents again reads none, and nothing of it is written to disk.
-
-/// Tests that start a Documents search hold this, since `begin` counts for the whole process.
-#[cfg(test)]
-pub(crate) static SEARCH_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 mod cache;
 pub(crate) mod formats;
@@ -28,17 +24,26 @@ use formats::{epub, numbered, odf_slides, paragraphs, part, pdf, sheets, slides}
 use glint_model::english;
 use glint_model::file_types::NOTES;
 pub use reading::{INSIDE, READABLE, Reading, picture};
-pub use search::{DocSearch, begin, cancel, pattern, search};
+pub(crate) use search::{pattern, search};
 use std::io::{self, Read};
 use std::path::Path;
 pub use worker::{PdfPages, WorkerError, read_markdown, worker};
 use zip::result::ZipError;
 
-/// What the Documents search reads.
-pub const DOCUMENTS: &[&str] = &[
+/// The documents that a search inside files can read, by extension.
+const DOCUMENTS: &[&str] = &[
     "pdf", "docx", "docm", "dotx", "dotm", "pptx", "pptm", "ppsx", "potx", "xlsx", "xlsm", "xlsb", "xls", "ods", "odt",
     "ott", "odp", "epub",
 ];
+
+/// The kinds of files, by extension, whose text is read here: documents, and with `pictures` those that Windows' OCR reads
+/// (ocr.rs).
+#[must_use]
+pub fn kinds(pictures: bool) -> Vec<&'static str> {
+    let pictures = if pictures { crate::ocr::PICTURES } else { &[] };
+    [DOCUMENTS, pictures].concat()
+}
+
 /// A document bigger than this isn't read.
 const MAX_FILE: u64 = 256 << 20;
 /// A document's text past this is left out.

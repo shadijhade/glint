@@ -73,11 +73,11 @@ impl Slot {
         Some(pid)
     }
 
-    /// Stops `pid` unless a newer run already replaced it.
-    pub fn kill_if(&self, pid: u32) {
-        let mut held = self.lock();
-        if let Some(child) = held.child.take_if(|child| child.id() == pid) {
-            drop(held);
+    /// Stops the current process, if any, if `current()` (checked with the slot held) says that no newer run came
+    /// since the stop was asked for.
+    pub(crate) fn kill_while(&self, current: impl FnOnce() -> bool) {
+        let child = self.lock().child.take_if(|_| current());
+        if let Some(child) = child {
             stop(child);
         }
     }

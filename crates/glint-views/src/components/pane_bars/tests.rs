@@ -109,7 +109,7 @@ impl Rig {
 
     /// What the last search inside the files says, applied.
     fn say(&mut self, said: glint_core::TextSaid) {
-        let (_, request) = self.disk.inside_searches().pop().expect("the files are searched");
+        let request = self.disk.inside_searches().pop().expect("the files are searched");
         let event = inside_event(&request.id, said);
         self.act(|e, cx| e.inside_heard(&event, cx));
     }
@@ -434,7 +434,7 @@ fn a_search_inside_the_files_that_hit_its_limit_says_so_and_show_all_lifts_it(cx
         Some("Stopped at the limit")
     );
     rig.click(("pane-search-show-all", 0));
-    let (_, again) = rig.disk.inside_searches().pop().expect("the files are searched again");
+    let again = rig.disk.inside_searches().pop().expect("the files are searched again");
     assert_eq!(again.max_results, None);
 }
 
@@ -474,7 +474,7 @@ fn a_search_as_it_is_typed_that_finds_no_name_offers_to_look_inside_the_files(cx
     type_it(&mut rig, "budget");
     assert!(rig.has(0, "Inside files too"), "{:?}", rig.labels(0));
     rig.click(("pane-search-inside", 0));
-    let (_, asked) = rig.disk.inside_searches().pop().expect("the files are searched");
+    let asked = rig.disk.inside_searches().pop().expect("the files are searched");
     assert_eq!((asked.query.as_str(), asked.path.as_str()), ("budget", "C:\\a"));
     rig.say(glint_core::TextSaid::Finished);
     assert!(!rig.has(0, "Inside files too"), "it was done");

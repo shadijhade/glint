@@ -1422,7 +1422,7 @@ mod in_comments {
             .disk
             .inside_searches()
             .last()
-            .map(|(_, request)| request.id.clone())
+            .map(|request| request.id.clone())
             .expect("a content search");
         let heard = inside_event(
             &id,

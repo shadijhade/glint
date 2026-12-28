@@ -1,40 +1,20 @@
-//! A Documents search from start to finish. Its documents are read by workers or from memory and matched line by
-//! line, until all are read, enough lines match, or a newer search or Stop ends it.
+//! The documents' part of a search inside files, from start to finish. They are read by workers or from memory and
+//! matched line by line, until all are read, no more lines are wanted, or a newer search or Stop ends it.
 
 use super::Lines;
 use super::cache::{cached, key_of, remember};
 use super::walk::walk;
 use super::worker::{Reader, WorkerError};
+use crate::text_search::text_current;
+use crate::{TextMatch, TextSearch};
 use glint_model::find::in_any_case;
 use glint_model::paths::into_text;
-use glint_model::store::MatchOptions;
 use regex::Regex;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::{Duration, Instant};
-
-/// A Documents search as Text mode asks for it.
-#[derive(Debug, Clone)]
-pub struct DocSearch {
-    /// The text to find. A regular expression only when `matching.regex` is set.
-    pub query: String,
-    /// The folder to search.
-    pub path: String,
-    /// Case, whole-word and regular-expression switches.
-    pub matching: MatchOptions,
-    /// Globs of files and folders to leave out. Ignored when `everything` is set.
-    pub exclusions: Vec<String>,
-    /// Hidden files and folders too, less the exclusions.
-    pub hidden: bool,
-    /// Searching again without skipping anything, so hidden files, what .gitignore files list and the exclusions count
-    /// too.
-    pub everything: bool,
-    /// Pictures too: their text, read by Windows' OCR (ocr.rs).
-    pub ocr: bool,
-}
+use std::time::Duration;
 
 /// What in a regular expression isn't a character to find: an escape such as `\W` or `\p{Lu}`, a class by its name
 /// (`[:upper:]`), the flags or the name of a group, an operator. An escape that is one to find, such as `\.` or
@@ -56,7 +36,7 @@ static SYNTAX: LazyLock<Regex> = LazyLock::new(|| {
 /// # Errors
 ///
 /// When the query isn't a valid regular expression, or is too large to compile.
-pub fn pattern(search: &DocSearch) -> Result<Regex, regex::Error> {
+pub(crate) fn pattern(search: &TextSearch) -> Result<Regex, regex::Error> {
     let to_find = if search.matching.regex {
         SYNTAX.replace_all(&search.query, "$1")
     } else {
@@ -82,29 +62,6 @@ pub fn pattern(search: &DocSearch) -> Result<Regex, regex::Error> {
         .build()
 }
 
-/// Bumped by each Documents search and Stop: an older search's workers stop. One serves the process because a
-/// window runs one Documents search at a time.
-static RUN: AtomicU64 = AtomicU64::new(0);
-
-/// Starts a Documents search: the one before stops.
-pub fn begin() -> u64 {
-    RUN.fetch_add(1, Ordering::SeqCst) + 1
-}
-
-/// Stops the Documents search running, if any.
-pub fn cancel() {
-    RUN.fetch_add(1, Ordering::SeqCst);
-}
-
-pub(super) fn current(run: u64) -> bool {
-    RUN.load(Ordering::SeqCst) == run
-}
-
-/// Stops `run`, unless a newer search already did.
-fn stop(run: u64) {
-    let _ = RUN.compare_exchange(run, run + 1, Ordering::SeqCst, Ordering::SeqCst);
-}
-
 /// A document read, and its lines.
 struct Document {
     path: PathBuf,
@@ -126,10 +83,10 @@ fn readers() -> usize {
 }
 
 /// Reads the documents coming from `queue` (from memory, or with up to four workers), sending each to
-/// `found` as it's read, until there are no more or `run` stops; how many couldn't be read.
-fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::SyncSender<Document>) -> usize {
+/// `found` as it's read, until there are no more or the search that holds `ticket` stops. One that can't be read is
+/// passed over.
+fn read_all(queue: mpsc::Receiver<PathBuf>, ticket: u64, found: &mpsc::SyncSender<Document>) {
     let queue = Mutex::new(queue);
-    let failed = AtomicUsize::new(0);
     let workers = readers();
     let next = || loop {
         let received = queue
@@ -138,17 +95,17 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::SyncSender<D
             .recv_timeout(Duration::from_millis(100));
         match received {
             Ok(path) => return Some(path),
-            Err(RecvTimeoutError::Timeout) if current(run) => {}
+            Err(RecvTimeoutError::Timeout) if text_current(ticket) => {}
             Err(_) => return None,
         }
     };
     std::thread::scope(|scope| {
         for _ in 0..workers {
-            let (found, next, failed) = (found.clone(), &next, &failed);
+            let (found, next) = (found.clone(), &next);
             scope.spawn(move || {
                 let mut reader: Option<Reader> = None;
                 while let Some(path) = next() {
-                    if !current(run) {
+                    if !text_current(ticket) {
                         break;
                     }
                     let key = key_of(&path);
@@ -160,10 +117,9 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::SyncSender<D
                         reader = Reader::start().ok();
                     }
                     let Some(r) = reader.as_mut() else {
-                        failed.fetch_add(1, Ordering::Relaxed);
                         break;
                     };
-                    match r.read(&path, run) {
+                    match r.read(&path, ticket) {
                         Ok(lines) => {
                             let lines = Arc::new(lines);
                             if let Some(key) = key {
@@ -171,21 +127,14 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::SyncSender<D
                             }
                             let _ = found.send(Document { path, lines });
                         }
-                        Err(why) => {
-                            if current(run) {
-                                failed.fetch_add(1, Ordering::Relaxed);
-                            }
-                            // The worker is gone, or stuck on it: a new one for the next file.
-                            if matches!(why, WorkerError::Ended) {
-                                reader = None;
-                            }
-                        }
+                        // The worker is gone, or stuck on it: a new one for the next file.
+                        Err(WorkerError::Ended) => reader = None,
+                        Err(WorkerError::Start(_) | WorkerError::Unread(_)) => {}
                     }
                 }
             });
         }
     });
-    failed.into_inner()
 }
 
 /// The lines of a document, each with its number among those at its place: the first line of page 3, the second.
@@ -199,14 +148,8 @@ pub(super) fn counted_by_place(lines: &Lines) -> impl Iterator<Item = (usize, &s
 
 /// A line of a document that matched: its number, the place in the document as its label ("p. 3"; none for a
 /// plain text file's line, which the window then shows by its number), and the hits, byte ranges of `text`.
-pub(super) fn text_match(
-    path: &Path,
-    line: usize,
-    label: &str,
-    text: &str,
-    spans: &[(usize, usize)],
-) -> crate::TextMatch {
-    crate::TextMatch {
+pub(super) fn text_match(path: &Path, line: usize, label: &str, text: &str, spans: &[(usize, usize)]) -> TextMatch {
+    TextMatch {
         // A match is the window's, which holds its path as text.
         path: into_text(path),
         text: Some(format!("{text}\n")),
@@ -217,63 +160,41 @@ pub(super) fn text_match(
     }
 }
 
-/// Runs Documents search `run` (from `begin`): finds the documents under `roots`, reads them, and sends what
-/// matches (`send`, in batches), then how long it took; until all are read, `max` matches came, or another search
-/// started.
-pub fn search(
-    run: u64,
+/// The lines of `document` that `pattern` is found in.
+fn matching(document: &Document, pattern: &Regex) -> impl Iterator<Item = TextMatch> {
+    counted_by_place(&document.lines).filter_map(|(line, label, text)| {
+        let spans: Vec<_> = pattern.find_iter(text).map(|m| (m.start(), m.end())).collect();
+        (!spans.is_empty()).then(|| text_match(&document.path, line, label, text, &spans))
+    })
+}
+
+/// Reads the documents under `roots` that `request` asks for, and sends each line that `pattern` is found in to `found`,
+/// until all are read, nobody listens anymore, or the search, which holds `ticket`, stops.
+pub(crate) fn search(
+    ticket: u64,
     roots: &[String],
-    request: &DocSearch,
+    request: &TextSearch,
     pattern: &Regex,
-    max: usize,
-    send: impl Fn(crate::TextSaid),
+    found: &mpsc::SyncSender<Vec<TextMatch>>,
 ) {
-    use crate::TextSaid;
-    let started = Instant::now();
     let (paths, queue) = mpsc::sync_channel(256);
-    let (found, documents) = documents_channel();
-    let mut batch = Vec::new();
-    let mut matches = 0usize;
+    let (read, documents) = documents_channel();
     std::thread::scope(|scope| {
-        scope.spawn(move || walk(roots, request, run, &paths));
-        let readers = scope.spawn(move || read_all(queue, run, &found));
-        let mut last_sent = Instant::now();
+        scope.spawn(move || walk(roots, request, ticket, &paths));
+        scope.spawn(move || read_all(queue, ticket, &read));
         for document in documents {
-            if !current(run) {
-                break;
-            }
-            for (line, label, text) in counted_by_place(&document.lines) {
-                let spans: Vec<_> = pattern.find_iter(text).map(|m| (m.start(), m.end())).collect();
-                if !spans.is_empty() {
-                    batch.push(text_match(&document.path, line, label, text, &spans));
-                    matches += 1;
-                    if matches >= max {
-                        break;
-                    }
-                }
-            }
-            if !batch.is_empty() && (batch.len() >= 1000 || last_sent.elapsed() >= Duration::from_millis(50)) {
-                send(TextSaid::Matches(std::mem::take(&mut batch)));
-                last_sent = Instant::now();
-            }
-            if matches >= max {
-                stop(run);
+            let unheard = |line| found.send(vec![line]).is_err();
+            if !text_current(ticket) || matching(&document, pattern).any(unheard) {
                 break;
             }
         }
-        let _ = readers.join();
-    });
-    if !batch.is_empty() {
-        send(TextSaid::Matches(batch));
-    }
-    send(TextSaid::Summary {
-        elapsed_ms: Some(started.elapsed().as_secs_f64() * 1000.),
     });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text_search::{SEARCH_TEST, next_ticket};
 
     /// A document whose text is in the cache, so reading it starts no worker.
     fn cached_document(dir: &Path, number: usize) -> PathBuf {
@@ -290,8 +211,7 @@ mod tests {
     /// channel instead of reading every document into memory (each holds up to 32 MiB).
     #[test]
     fn a_slow_matcher_does_not_let_every_document_wait_in_memory() {
-        // `begin` counts for the whole process, so no other test may start a search meanwhile.
-        let _search = super::super::SEARCH_TEST.lock().unwrap_or_else(PoisonError::into_inner);
+        let _alone = SEARCH_TEST.lock().unwrap_or_else(PoisonError::into_inner);
         let dir = std::env::temp_dir().join(format!("glint-doctext-ahead-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -305,7 +225,7 @@ mod tests {
         let ten = Duration::from_secs(10);
         std::thread::scope(|scope| {
             scope.spawn(move || {
-                read_all(queue, begin(), &found);
+                read_all(queue, next_ticket(), &found);
                 let _ = done.send(());
             });
             // A document at a time, as the matcher takes them: the readers keep the channel full.

@@ -308,6 +308,21 @@ fn has_prop_filter_and_has_filter_or_path() {
     }
 }
 
+#[test]
+fn the_extensions_kept_are_the_last_ones_of_every_ext_filter() {
+    for (query, kept) in [
+        ("budget", &[][..]),
+        ("ext:pdf budget", &["pdf"]),
+        ("EXT:.PDF;docx size:>1mb ext:txt", &["pdf", "docx", "txt"]),
+        ("ext:tar.gz", &["gz"]),
+        ("ext:", &[]),
+        // Such a search finds nothing, and says why.
+        ("ext:pdf size:big", &[]),
+    ] {
+        assert_eq!(extensions_kept(query), kept, "{query}");
+    }
+}
+
 fn facts_of_map<'a>(
     said: &'a HashMap<String, Option<MediaFacts>>,
 ) -> impl Fn(&FileEntry) -> Option<&'a MediaFacts> + 'a {

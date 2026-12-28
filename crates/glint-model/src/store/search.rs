@@ -34,7 +34,7 @@ pub struct SearchOptions {
     /// How the words match.
     #[serde(flatten)]
     pub matching: MatchOptions,
-    /// The text inside documents (PDF, Office, OpenDocument, EPUB) rather than files' own (doctext.rs).
+    /// The text inside documents (PDF, Office, OpenDocument, EPUB) too, and not only text files' (doctext.rs).
     pub documents: bool,
     /// With documents: pictures' text too, read by Windows' OCR (ocr.rs).
     pub ocr: bool,
