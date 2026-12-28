@@ -224,7 +224,7 @@ fn this_pc_rest(text: &str) -> Option<String> {
         return Some(rest.to_owned());
     }
     let _apartment = Sta::enter().ok()?;
-    let shown = device::this_pc_name().map(|name| into_text(name))?;
+    let shown = device::this_pc_name().map(into_text)?;
     below_this_pc(path, Some(&shown)).map(str::to_owned)
 }
 

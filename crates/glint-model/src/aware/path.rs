@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn a_phone_path_under_this_pc_keeps_the_names_after_it() {
         assert_eq!(below_this_pc(r"This PC\Pixel 8\DCIM", None), Some(r"Pixel 8\DCIM"));
-        assert_eq!(below_this_pc(r"Dieser PC/Pixel 8", None), Some("Pixel 8"));
+        assert_eq!(below_this_pc("Dieser PC/Pixel 8", None), Some("Pixel 8"));
         assert_eq!(
             below_this_pc(r"My Computer\Pixel 8", Some("My Computer")),
             Some("Pixel 8")
