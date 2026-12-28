@@ -263,6 +263,18 @@ fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
+fn a_new_archive_is_named_right_away_until_that_was_switched_off() {
+    let mut state = AppState::default();
+    assert!(state.settings.naming.new_archives);
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("nameNewArchives"), "{json}");
+    state.settings.naming.new_archives = false;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""nameNewArchives":false"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn a_new_tab_opens_behind_and_the_bar_says_the_times_until_that_was_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.tabs.new_in_front);

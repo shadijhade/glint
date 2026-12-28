@@ -13549,6 +13549,23 @@ msgstr "Значки файлов"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Name a new archive right away"
+msgstr "Сразу давать имя новому архиву"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Once it is made you can type its name, as with a new folder. Off, it is only "
+"selected"
+msgstr ""
+"Как только он создан, можно ввести его имя, как у новой папки. Если "
+"выключено, он только выделяется"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Renaming"
+msgstr "Переименование"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "Раскрывать боковую панель при наведении"
 

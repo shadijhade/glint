@@ -13056,6 +13056,23 @@ msgstr "Ícones de arquivos"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Name a new archive right away"
+msgstr "Dar nome a um novo arquivo compactado na hora"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Once it is made you can type its name, as with a new folder. Off, it is only "
+"selected"
+msgstr ""
+"Assim que ele é criado, você pode digitar o nome, como em uma pasta nova. Se "
+"desativado, ele só é selecionado"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Renaming"
+msgstr "Renomeação"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "Expandir a barra lateral ao passar o mouse"
 

@@ -12532,6 +12532,21 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Name a new archive right away"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Once it is made you can type its name, as with a new folder. Off, it is only "
+"selected"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Renaming"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr ""
 

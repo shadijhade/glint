@@ -236,6 +236,21 @@ impl SettingsView {
         widgets::section("file-icons", t!("File icons"), None, rows, t)
     }
 
+    /// When the box for an item's name opens without F2.
+    pub(super) fn renaming(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "name-new-archives",
+            t!("Name a new archive right away"),
+            Some(t!(
+                "Once it is made you can type its name, as with a new folder. Off, it is only selected"
+            )),
+            s.naming.new_archives,
+            |s, v| s.naming.new_archives = v,
+            t,
+        )];
+        widgets::section("renaming", t!("Renaming"), None, rows, t)
+    }
+
     /// The sidebar's places, folders and tiles.
     pub(super) fn sidebar(s: &Settings, t: &theme::Tokens) -> AnyElement {
         let rows = vec![

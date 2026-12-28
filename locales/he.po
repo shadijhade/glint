@@ -13111,6 +13111,22 @@ msgstr "סמלי קבצים"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Name a new archive right away"
+msgstr "תן שם לארכיון חדש מיד"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Once it is made you can type its name, as with a new folder. Off, it is only "
+"selected"
+msgstr ""
+"ברגע שהוא נוצר אפשר להקליד את שמו, כמו בתיקייה חדשה. כשכבוי, הוא רק נבחר"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Renaming"
+msgstr "שינוי שם"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "הרחב את סרגל הצד כשהסמן מעליו"
 

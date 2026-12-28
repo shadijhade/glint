@@ -12556,6 +12556,21 @@ msgstr "文件图标"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Name a new archive right away"
+msgstr "立即为新压缩包命名"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Once it is made you can type its name, as with a new folder. Off, it is only "
+"selected"
+msgstr "创建完成后即可输入名称，与新建文件夹时一样。关闭后，仅选中该压缩包"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Renaming"
+msgstr "重命名"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "指针悬停时展开侧边栏"
 

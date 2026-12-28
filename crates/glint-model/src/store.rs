@@ -38,8 +38,8 @@ pub use session::{
 pub use settings::{
     Accent, AppSettings, Backdrop, CleanupSettings, CloudSettings, Column, ColumnWidths, CompareSettings,
     FileOpSettings, FolderSettings, FontSize, ForGoodSettings, GridSettings, HiddenSettings, InterfaceSize,
-    ListSettings, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RailSettings,
-    Settings, SidebarSettings, StartFolder, StartupSettings, StatusSettings, StripSettings, TabSettings,
+    ListSettings, NamingSettings, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, QuickLookSettings,
+    RailSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StatusSettings, StripSettings, TabSettings,
     TextSearchSettings, TextWeight, Theme, ThisPcSettings, TitleBarSettings, TransferSettings, TraySettings,
     TreeSettings, WindowsIcons,
 };

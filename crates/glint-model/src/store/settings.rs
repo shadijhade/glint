@@ -334,6 +334,8 @@ pub struct Settings {
     pub grid: GridSettings,
     /// How the list's rows look.
     pub list: ListSettings,
+    /// When the box for an item's name opens by itself.
+    pub naming: NamingSettings,
     /// What Quick Look does when it opens.
     pub quick_look: QuickLookSettings,
     /// How the two panes look side by side.
@@ -460,6 +462,19 @@ pub struct ListSettings {
     pub stripes: bool,
     /// Whether a double-click on the empty part beside the files goes up a folder, off by default.
     pub double_click_up: bool,
+}
+
+/// When the box for an item's name opens without a command for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NamingSettings {
+    /// Whether it does on an archive that was just made, on by default. Off, the archive is only selected.
+    pub new_archives: bool,
+}
+
+impl Default for NamingSettings {
+    fn default() -> Self {
+        Self { new_archives: true }
+    }
 }
 
 /// What Quick Look does when Space opens it.
@@ -839,6 +854,7 @@ impl Default for Settings {
             },
             grid: GridSettings::default(),
             list: ListSettings::default(),
+            naming: NamingSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),
@@ -974,6 +990,7 @@ impl Settings {
             !self.this_pc.folders,
             !self.for_good.confirm,
             self.list.double_click_up,
+            !self.naming.new_archives,
             self.tray.hide_icon,
             is_chosen(&self.file_dialogs),
         ];
@@ -1074,6 +1091,7 @@ impl Serialize for Settings {
         out.serialize_field("showReadme", &self.folder.show_readme)?;
         out.serialize_field("readmeOpen", &self.folder.readme_open)?;
         write_chosen(&mut out, "doubleClickUp", &self.list.double_click_up)?;
+        write_switched_off(&mut out, "nameNewArchives", self.naming.new_archives)?;
         out.serialize_field("autoUpdate", &self.app.auto_update)?;
         out.serialize_field("haptics", &self.app.haptics)?;
         out.serialize_field("labels", &self.labels)?;
@@ -1188,6 +1206,7 @@ lenient_deserialize!(Settings {
     "showReadme" => folder.show_readme,
     "readmeOpen" => folder.readme_open,
     "doubleClickUp" => list.double_click_up,
+    "nameNewArchives" => naming.new_archives,
     "autoUpdate" => app.auto_update,
     "haptics" => app.haptics,
     "labels" => labels,

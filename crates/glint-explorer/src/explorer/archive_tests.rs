@@ -204,6 +204,23 @@ fn compress_makes_a_zip_next_to_the_item_named_after_it_selects_it_and_starts_re
     assert_eq!(h.disk.bin_names(), ["one.zip"]);
 }
 
+/// Issue #142.
+#[gpui_kit::test]
+fn a_new_archive_is_only_selected_where_settings_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| crate::state::update(cx, |s| s.naming.new_archives = false));
+    assert!(h.go(cx, "C:\\a"));
+    h.task(cx, |e, cx| {
+        e.compress(vec!["C:\\a\\one.txt".into()], CompressFormat::Zip, None, cx)
+    });
+    assert_eq!(h.selected(cx), ["C:\\a\\one.zip"]);
+    assert_eq!(h.read(cx, |e| e.active_tab().and_then(|t| t.renaming.clone())), None);
+    // It is there to be seen, so nothing says that it was made.
+    let told = |notice: &ArchiveNotice| matches!(notice, ArchiveNotice::Compressed { .. });
+    assert!(!h.said().iter().any(told));
+}
+
 #[gpui_kit::test]
 fn compress_names_the_archive_after_the_first_item_in_the_format_asked_and_passes_the_password(
     cx: &mut TestAppContext,

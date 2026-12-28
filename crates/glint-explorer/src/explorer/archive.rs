@@ -443,9 +443,15 @@ impl Explorer {
                 return;
             };
             showing.await;
-            // Named in place, like a new folder, once it is shown: not if the person has moved on meanwhile.
+            // Named in place, like a new folder, once it is shown: not if the person has moved on meanwhile, and not if
+            // Settings leave it at being selected.
             this.update(cx, |this, cx| {
-                if !this.rename_made(tab, &zip, cx) {
+                let is_there = if crate::state::settings(cx).naming.new_archives {
+                    this.rename_made(tab, &zip, cx)
+                } else {
+                    this.is_on(tab, &zip)
+                };
+                if !is_there {
                     cx.emit(ExplorerEvent::Archive(ArchiveNotice::Compressed { what: subject, zip }));
                 }
             })

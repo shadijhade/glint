@@ -13042,6 +13042,23 @@ msgstr "Dosya simgeleri"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Name a new archive right away"
+msgstr "Yeni arşivi hemen adlandır"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Once it is made you can type its name, as with a new folder. Off, it is only "
+"selected"
+msgstr ""
+"Oluşturulur oluşturulmaz adını yazabilirsiniz, yeni klasörde olduğu gibi. "
+"Kapalıyken yalnızca seçilir"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Renaming"
+msgstr "Yeniden adlandırma"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "Üzerine gelindiğinde kenar çubuğunu genişlet"
 

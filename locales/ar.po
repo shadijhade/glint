@@ -13873,6 +13873,23 @@ msgstr "أيقونات الملفات"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Name a new archive right away"
+msgstr "تسمية الأرشيف الجديد فورًا"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Once it is made you can type its name, as with a new folder. Off, it is only "
+"selected"
+msgstr ""
+"ما إن يُنشأ حتى يمكنك كتابة اسمه، كما مع المجلد الجديد. عند الإيقاف، يُحدَّد "
+"فقط"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Renaming"
+msgstr "إعادة التسمية"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Expand the sidebar on hover"
 msgstr "توسيع الشريط الجانبي عند تمرير المؤشر فوقه"
 

@@ -237,6 +237,7 @@ impl Page {
                 "listing",
                 "grid",
                 "file-icons",
+                "renaming",
                 "sidebar",
                 "tabs",
                 "panes",
@@ -901,6 +902,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Files,
         glint_model::english!("Double-click an empty part to go up"),
         "double click background blank space parent folder back mouse",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Name a new archive right away"),
+        "compress zip 7z rename after compressing select only",
     ),
     entry(
         Page::Files,
