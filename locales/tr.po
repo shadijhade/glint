@@ -6182,6 +6182,16 @@ msgstr "Glint: ayarlar ve daha fazlası"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Switch to light theme"
+msgstr "Açık temaya geç"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Switch to dark theme"
+msgstr "Koyu temaya geç"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "New window"
 msgstr "Yeni pencere"
 
@@ -10411,14 +10421,6 @@ msgstr ""
 "bağlantı veya kısayol"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Switch to light theme"
-msgstr "Açık temaya geç"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Switch to dark theme"
-msgstr "Koyu temaya geç"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Choose a wallpaper for Glint"
 msgstr "Glint için duvar kağıdı seç"
 
@@ -12369,6 +12371,18 @@ msgstr "Ne zaman çekildiği yazmıyor: değiştirilme tarihi {date}"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Theme"
 msgstr "Tema"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Theme switch in the title bar"
+msgstr "Başlık çubuğunda açık/koyu düğmesi"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"One press goes from light to dark and back, handy while you make a theme"
+msgstr ""
+"Tek tıklama açık ile koyu arasında geçiş yapar, tema hazırlarken "
+"kullanışlıdır"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15663,6 +15677,14 @@ msgstr "{name} kenar çubuğundan gizlendi"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "Çalışma alanları"
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "Sola taşı"
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "Sağa taşı"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

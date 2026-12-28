@@ -6203,6 +6203,16 @@ msgstr "Glint: configurações e mais opções"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Switch to light theme"
+msgstr "Usar tema claro"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Switch to dark theme"
+msgstr "Usar tema escuro"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "New window"
 msgstr "Nova janela"
 
@@ -10432,14 +10442,6 @@ msgstr ""
 "copiado"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Switch to light theme"
-msgstr "Usar tema claro"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Switch to dark theme"
-msgstr "Usar tema escuro"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Choose a wallpaper for Glint"
 msgstr "Escolher papel de parede do Glint"
 
@@ -12390,6 +12392,16 @@ msgstr "Data de captura desconhecida. Modificação em {date}"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Theme"
 msgstr "Tema"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Theme switch in the title bar"
+msgstr "Botão de claro e escuro na barra de título"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"One press goes from light to dark and back, handy while you make a theme"
+msgstr "Um clique alterna entre claro e escuro, útil ao criar um tema"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15682,6 +15694,14 @@ msgstr "{name} foi ocultado da barra lateral"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "Espaços de trabalho"
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "Mover para a esquerda"
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "Mover para a direita"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

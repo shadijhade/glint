@@ -3,7 +3,7 @@
 use super::order::Movable;
 use super::rows::{Line, Row, label_search, tag_search};
 use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
-use super::{Sidebar, SidebarEvent, SidebarRequest, drop, hidden, pins, row_name};
+use super::{Sidebar, SidebarEvent, SidebarRequest, drop, foot, hidden, pins, row_name};
 use crate::actions;
 use crate::components::file_list::lego;
 use crate::components::held_files::SPRING_DELAY;
@@ -309,26 +309,36 @@ impl Sidebar {
         if self.editing || self.offer.is_some() {
             return;
         }
-        let (ordered, opens_on_hover, compact) = {
-            let s = state::settings(cx);
-            let ordered: Vec<SidebarFoot> = SidebarFoot::in_order(&s.sidebar_foot_order)
-                .into_iter()
-                .filter(|item| !SidebarPart::Foot(*item).is_hidden(&s.sidebar_hidden))
-                .collect();
-            (ordered, s.rail.opens_on_hover, s.rail.compact_footer)
-        };
+        let ordered = foot::shown(cx);
+        let opens_on_hover = state::settings(cx).rail.opens_on_hover;
+        let compact = foot::is_compact(self, cx);
         let pos = ordered.iter().position(|item| *item == foot);
         let above = pos
             .and_then(|ix| ix.checked_sub(1))
             .and_then(|ix| ordered.get(ix))
             .copied();
         let below = pos.and_then(|ix| ordered.get(ix + 1)).copied();
-        let put = |label, icon, target: Option<SidebarFoot>| {
+        let put = |(label, icon): (SharedString, IconName), target: Option<SidebarFoot>| {
             target.map(|target| Entry::pick(label, icon, SidebarChoice::MoveFoot(foot, target)).node())
         };
+        // Side by side, the one before is at the side that reading starts from.
+        let (back, on) = match (compact, crate::i18n::is_rtl()) {
+            (false, _) => (
+                (t!("Move up"), IconName::ArrowUp),
+                (t!("Move down"), IconName::ArrowDown),
+            ),
+            (true, false) => (
+                (t!("Move left"), IconName::ArrowLeft),
+                (t!("Move right"), IconName::ArrowRight),
+            ),
+            (true, true) => (
+                (t!("Move right"), IconName::ArrowRight),
+                (t!("Move left"), IconName::ArrowLeft),
+            ),
+        };
         let mut nodes: Vec<Node> = [
-            put(t!("Move up"), IconName::ArrowUp, above),
-            put(t!("Move down"), IconName::ArrowDown, below),
+            put(back, above),
+            put(on, below),
             Some(
                 Entry::pick(
                     t!("Hide from sidebar"),

@@ -18,8 +18,8 @@ use glint_model::store::{
     InterfaceSize, ListSettings, MatchOptions, Mode, OrderedMap, PanesSettings, PinnedSettings, PreviewPlace,
     PreviewSettings, QuickLookSettings, RailSettings, RemoteConnection, SavedSearch, SearchOptions, Session,
     SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TabScroll, TextSearchSettings,
-    TextWeight, Theme, ThisPcSettings, TransferSettings, TraySettings, TreeSettings, ViewMode, WindowsIcons, Workspace,
-    parse_persisted, persisted_json,
+    TextWeight, Theme, ThisPcSettings, TitleBarSettings, TransferSettings, TraySettings, TreeSettings, ViewMode,
+    WindowsIcons, Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -231,6 +231,7 @@ fn expected() -> AppState {
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
             hides: HiddenSettings::default(),
+            title_bar: TitleBarSettings::default(),
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
             transfers: TransferSettings { fast: true },

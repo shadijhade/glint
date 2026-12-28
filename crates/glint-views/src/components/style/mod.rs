@@ -35,6 +35,12 @@ pub fn goes_on(cx: &mut App) {
     keep::begins(cx);
 }
 
+/// Turns Glint to its other side: dark where it is light, and light where it is dark. One that went with Windows does so
+/// again once it is back at the side that Windows has.
+pub fn turn_over(cx: &mut App) {
+    keep::turn_over(cx);
+}
+
 /// Puts the Theme Studio on the PC that a test runs on.
 #[cfg(test)]
 pub(crate) fn has_studio_from_now_on(cx: &mut App) {

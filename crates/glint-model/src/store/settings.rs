@@ -356,6 +356,8 @@ pub struct Settings {
     pub rail: RailSettings,
     /// What of the window is hidden, whatever the theme has there.
     pub hides: HiddenSettings,
+    /// What the title bar has besides.
+    pub title_bar: TitleBarSettings,
     /// Which files are shown by Windows' icons.
     pub windows_icons: WindowsIcons,
     /// The sidebar's pinned folders.
@@ -435,6 +437,16 @@ pub struct GridSettings {
     pub names: bool,
     /// Whether a folder is as wide as a photo in a tile of any size, not only in a large one, off by default.
     pub wide_folders: bool,
+}
+
+impl Default for GridSettings {
+    fn default() -> Self {
+        Self {
+            folder_pictures: true,
+            names: true,
+            wide_folders: false,
+        }
+    }
 }
 
 /// How the list's rows look, and what a double-click beside them and beside the grid's cells does.
@@ -524,12 +536,21 @@ pub struct CloudSettings {
 }
 
 /// The room the sidebar takes from the files.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RailSettings {
     /// Whether it is a strip of icons that opens over the files while the pointer is on it, off by default.
     pub opens_on_hover: bool,
-    /// Show the sidebar's foot buttons side-by-side as icons in one row instead of stacked labeled rows.
+    /// Whether the buttons at its foot are icons side by side, on by default. Off, each is a row with its name.
     pub compact_footer: bool,
+}
+
+impl Default for RailSettings {
+    fn default() -> Self {
+        Self {
+            opens_on_hover: false,
+            compact_footer: true,
+        }
+    }
 }
 
 /// What of the window is hidden. A theme that is put on changes nothing of it.
@@ -541,6 +562,13 @@ pub struct HiddenSettings {
     pub column_heads: bool,
     /// Whether the toolbar is, off by default.
     pub toolbar: bool,
+}
+
+/// What the title bar has besides the address or the tabs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TitleBarSettings {
+    /// Whether there is a button that turns Glint light or dark, for whoever makes a theme, off by default.
+    pub mode_switch: bool,
 }
 
 /// Which files are shown by the icon that Windows has for their type, as File Explorer shows them, in the place of Glint's
@@ -791,11 +819,7 @@ impl Default for Settings {
                 show_readme: true,
                 readme_open: false,
             },
-            grid: GridSettings {
-                folder_pictures: true,
-                names: true,
-                wide_folders: false,
-            },
+            grid: GridSettings::default(),
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             panes: PanesSettings::default(),
@@ -812,6 +836,7 @@ impl Default for Settings {
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
             hides: HiddenSettings::default(),
+            title_bar: TitleBarSettings::default(),
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
             transfers: TransferSettings { fast: true },
@@ -904,13 +929,14 @@ impl Settings {
             is_chosen(&self.sidebar_hidden),
             is_chosen(&self.sidebar_order),
             is_chosen(&self.sidebar_foot_order),
-            self.rail.compact_footer,
+            !self.rail.compact_footer,
             self.tree.click_opens,
             self.clouds.in_sidebar,
             self.rail.opens_on_hover,
             self.hides.head,
             self.hides.column_heads,
             self.hides.toolbar,
+            self.title_bar.mode_switch,
             self.windows_icons.on,
             is_chosen(&self.windows_icons.types),
             self.pinned.tiles,
@@ -1015,12 +1041,13 @@ impl Serialize for Settings {
         write_chosen(&mut out, "sidebarHidden", &self.sidebar_hidden)?;
         write_chosen(&mut out, "sidebarOrder", &self.sidebar_order)?;
         write_chosen(&mut out, "sidebarFootOrder", &self.sidebar_foot_order)?;
-        write_chosen(&mut out, "compactFooter", &self.rail.compact_footer)?;
+        write_switched_off(&mut out, "compactFooter", self.rail.compact_footer)?;
         write_chosen(&mut out, "sidebarClouds", &self.clouds.in_sidebar)?;
         write_chosen(&mut out, "sidebarOpensOnHover", &self.rail.opens_on_hover)?;
         write_chosen(&mut out, "hideHead", &self.hides.head)?;
         write_chosen(&mut out, "hideColumnHeads", &self.hides.column_heads)?;
         write_chosen(&mut out, "hideToolbar", &self.hides.toolbar)?;
+        write_chosen(&mut out, "modeSwitch", &self.title_bar.mode_switch)?;
         write_chosen(&mut out, "windowsIcons", &self.windows_icons.on)?;
         write_chosen(&mut out, "windowsIconTypes", &self.windows_icons.types)?;
         write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
@@ -1139,6 +1166,7 @@ lenient_deserialize!(Settings {
     "hideHead" => hides.head,
     "hideColumnHeads" => hides.column_heads,
     "hideToolbar" => hides.toolbar,
+    "modeSwitch" => title_bar.mode_switch,
     "windowsIcons" => windows_icons.on,
     "windowsIconTypes" => windows_icons.types,
     "pinnedTiles" => pinned.tiles,

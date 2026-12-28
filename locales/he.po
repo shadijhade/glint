@@ -6125,6 +6125,16 @@ msgstr "Glint: הגדרות ועוד"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Switch to light theme"
+msgstr "עבור לערכת נושא בהירה"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Switch to dark theme"
+msgstr "עבור לערכת נושא כהה"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "New window"
 msgstr "חלון חדש"
 
@@ -10429,14 +10439,6 @@ msgid "Paste as link: a junction, hardlink or shortcut to what was copied"
 msgstr "הדבק כקישור: צומת, קישור קשיח או קיצור דרך למה שהועתק"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Switch to light theme"
-msgstr "עבור לערכת נושא בהירה"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Switch to dark theme"
-msgstr "עבור לערכת נושא כהה"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Choose a wallpaper for Glint"
 msgstr "בחר רקע עבור Glint"
 
@@ -12467,6 +12469,16 @@ msgstr "לא צוין מתי צולם: שונה בתאריך {date}"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Theme"
 msgstr "ערכת נושא"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Theme switch in the title bar"
+msgstr "מתג בהיר/כהה בשורת הכותרת"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"One press goes from light to dark and back, handy while you make a theme"
+msgstr "לחיצה אחת עוברת מבהיר לכהה ובחזרה, שימושי בזמן יצירת ערכת נושא"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15736,6 +15748,14 @@ msgstr "{name} מוסתר מסרגל הצד"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "סביבות עבודה"
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "הזז שמאלה"
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "הזז ימינה"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

@@ -999,7 +999,7 @@ pub fn glow(cx: &App) -> Glow {
 }
 
 /// Whether the mode the window is in, or is turning to, is the dark one. A part of it can be dark in the light all the same.
-pub(crate) fn mode_is_dark(cx: &App) -> bool {
+pub fn mode_is_dark(cx: &App) -> bool {
     turn::coming(cx).dress.sheet.dark
 }
 
@@ -1698,6 +1698,27 @@ fn place_hue(place: Place) -> Hsla {
     rgb(hex).into()
 }
 
+/// The color of the picture of a page that is Glint's own, such as Settings: the window's accent, as the person chose to have
+/// such colors. A theme's drawing of places is made for their colors, which are deep enough for a light sign. Where it has one,
+/// the accent is no paler than those are.
+pub fn page_tone(cx: &App) -> Hsla {
+    /// How well white reads on most of the places' colors, and what a sign needs to be told from what it is on.
+    const LEAST: f64 = 3.;
+    let (t, tones) = (tokens(cx), drawn(cx).tones);
+    one_tone(t, tones).unwrap_or_else(|| {
+        let own = as_color(t.primary);
+        let drawing = drawings(cx).in_mode(Drawings::PLACE, mode_is_dark(cx));
+        let sign = drawing.and_then(|drawing| drawing.sign_color(own, |role| inks(cx).of(role)));
+        let light = |color: Color| color.contrast(Color::BLACK);
+        let accent = if sign.is_some_and(|sign| light(sign) > light(own)) {
+            to_be_read(t.primary, gpui_kit::white(), LEAST)
+        } else {
+            t.primary
+        };
+        palette::soften(accent, tones, t.dark)
+    })
+}
+
 /// The folder's color (amber, until another is chosen), as rows, tiles and the tree draw it.
 pub fn folder_tone(cx: &App) -> Hsla {
     tokens(cx).folder
@@ -1711,20 +1732,20 @@ pub fn name_tone(kind: &glint_model::file_types::Kind, cx: &App) -> Option<Hsla>
         Names::Folders => is_folder,
         Names::Kinds => true,
     };
-    colored.then(|| to_be_read(kind_tone(kind, cx).color, tokens(cx).background))
+    colored.then(|| to_be_read(kind_tone(kind, cx).color, tokens(cx).background, 4.5))
 }
 
-/// `color` where text of it can be read on `ground`, and else the nearest to it that can. Kept, as rows ask for the same few
-/// in every frame and working it out takes the powers of a number.
-fn to_be_read(color: Hsla, ground: Hsla) -> Hsla {
+/// `color` where it reads on `ground` at least as well as `least` asks, and else the nearest to it that does. Kept, as rows
+/// ask for the same few in every frame and working it out takes the powers of a number.
+fn to_be_read(color: Hsla, ground: Hsla, least: f64) -> Hsla {
     use glint_model::style::Color;
     use std::cell::RefCell;
     use std::collections::HashMap;
     const MOST: usize = 256;
     thread_local! {
-        static READ: RefCell<HashMap<(Color, Color), Hsla>> = RefCell::new(HashMap::new());
+        static READ: RefCell<HashMap<(Color, Color, u64), Hsla>> = RefCell::new(HashMap::new());
     }
-    let key = (as_color(color), as_color(ground));
+    let key = (as_color(color), as_color(ground), least.to_bits());
     READ.with(|read| {
         let mut read = read.borrow_mut();
         if read.len() >= MOST {
@@ -1732,7 +1753,7 @@ fn to_be_read(color: Hsla, ground: Hsla) -> Hsla {
         }
         *read
             .entry(key)
-            .or_insert_with(|| of_color(key.0.readable_on(key.1, 4.5)))
+            .or_insert_with(|| of_color(key.0.readable_on(key.1, least)))
     })
 }
 

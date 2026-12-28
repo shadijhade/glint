@@ -796,6 +796,9 @@ fn a_segmented_choice_marks_the_chosen_option_and_writes_the_setting(cx: &mut Te
     );
     click(&mut visual, "settings-choice-theme-0");
     assert_eq!(settings(&mut visual).theme, Theme::Light);
+    // Whoever makes themes can have a switch between the two at hand.
+    click(&mut visual, "settings-switch-mode-switch");
+    assert!(settings(&mut visual).title_bar.mode_switch);
     // The text size and the language are choices too.
     click(&mut visual, "settings-choice-font-size-2");
     assert_eq!(settings(&mut visual).font_size, glint_model::store::FontSize::Large);

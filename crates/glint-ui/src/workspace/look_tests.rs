@@ -2,12 +2,13 @@
 
 use super::open_main_window;
 use super::pane_tests::open_workspace;
+use crate::components::shown::shown_in;
 use crate::components::style::STUDIO;
 use crate::dialogs::plugin::market;
 use crate::explorer::fake::FakeDisk;
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
-use crate::testing::{self, AtWork, bounds_of, by_id, has_id, press};
+use crate::testing::{self, AtWork, bounds_of, by_id, frames, has_id, press};
 use crate::{actions, art, explorer, state, theme};
 use glint_model::location::Location;
 use glint_model::plugins::Plugin;
@@ -146,6 +147,44 @@ fn every_shape_of_the_window_has_all_its_parts_where_they_were_put(cx: &mut Test
 fn frame_at(visual: &mut VisualTestContext, at: Point<Pixels>) -> Option<WindowControlArea> {
     visual.simulate_mouse_move(at, None, Modifiers::default());
     visual.update(|window, _| window.window_control_at_mouse())
+}
+
+#[gpui_kit::test]
+fn whoever_makes_a_theme_has_a_switch_for_light_and_dark_in_the_title_bar(cx: &mut TestAppContext) {
+    const SWITCH: &str = "mode-switch";
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx);
+    visual.simulate_resize(size(px(1280.), px(800.)));
+    assert!(!has_id(&mut visual, SWITCH), "it is for those who want it");
+    visual.update(|_, cx| state::update(cx, |s| s.title_bar.mode_switch = true));
+    for (&tabs, rtl) in TabsAt::ALL.iter().flat_map(|tabs| [(tabs, false), (tabs, true)]) {
+        testing::set_rtl(rtl);
+        wear(
+            &mut visual,
+            Style {
+                tabs,
+                ..Style::default()
+            },
+        );
+        let at = bounds_of(&mut visual, SWITCH);
+        let title = parts_of(&mut visual)[&Part::Title];
+        assert!(title.contains(&at.center()), "{tabs:?}, rtl {rtl}: {at:?} in {title:?}");
+        // It is under none of the window's own buttons, and a press on it moves no window.
+        for x in [at.left() + px(1.), at.right() - px(1.)] {
+            let there = frame_at(&mut visual, point(x, at.center().y));
+            assert_eq!(there, None, "{tabs:?}, rtl {rtl}: {at:?}");
+        }
+        testing::set_rtl(false);
+    }
+    workspace.update_in(&mut visual, super::Workspace::focus_files);
+    for (name, dark) in [("Switch to dark theme", true), ("Switch to light theme", false)] {
+        assert_eq!(by_id(&mut visual, SWITCH).label(), Some(name));
+        testing::click(&mut visual, SWITCH);
+        frames(&mut visual);
+        assert_eq!(visual.update(|_, cx| theme::is_dark(cx)), dark);
+        let has_keyboard = visual.update(|window, cx| workspace.read(cx).view_focused(0, shown_in(0, cx), window, cx));
+        assert!(has_keyboard, "the files have it still");
+    }
 }
 
 /// Where the tab is that is shown.
@@ -362,22 +401,23 @@ fn settings_end_over_what_keeps_the_sidebars_foot_clear(cx: &mut TestAppContext)
     };
     wear(&mut visual, style);
     let settings_over_it = |visual: &mut VisualTestContext| {
-        let plugins = bounds_of(visual, "sidebar-plugins");
-        let themes = bounds_of(visual, "sidebar-themes");
-        let settings = bounds_of(visual, "sidebar-settings");
         let figure = visual.update(|_, cx| art::sticker_box(&figure, cx).expect("it is drawn"));
-        assert!(plugins.bottom() <= themes.top(), "{plugins:?} over {themes:?}");
-        assert!(themes.bottom() <= settings.top(), "{themes:?} over {settings:?}");
-        assert!(settings.bottom() <= figure.top(), "{settings:?} over {figure:?}");
-        plugins
+        let buttons = ["sidebar-plugins", "sidebar-themes", "sidebar-settings"].map(|id| bounds_of(visual, id));
+        for button in buttons {
+            assert!(button.bottom() <= figure.top(), "{button:?} over {figure:?}");
+        }
+        buttons[0]
     };
     settings_over_it(&mut visual);
     visual.dispatch_action(actions::MovePreview);
-    for high in [900., 600.] {
-        visual.simulate_resize(size(px(1400.), px(high)));
-        let top_foot = settings_over_it(&mut visual);
-        let preview = bounds_of(&mut visual, "sidebar-preview");
-        assert!(preview.bottom() <= top_foot.top(), "{preview:?} over {top_foot:?}");
+    for compact in [true, false] {
+        visual.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = compact));
+        for high in [900., 600.] {
+            visual.simulate_resize(size(px(1400.), px(high)));
+            let top_foot = settings_over_it(&mut visual);
+            let preview = bounds_of(&mut visual, "sidebar-preview");
+            assert!(preview.bottom() <= top_foot.top(), "{preview:?} over {top_foot:?}");
+        }
     }
 }
 

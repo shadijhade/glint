@@ -8,7 +8,7 @@ use crate::components::settings::widgets;
 use crate::dialogs::submit_theme;
 use crate::kit::prelude::*;
 use crate::platform::pickers::{self, Filter, Options};
-use crate::{core_bridge, persistence, state, t};
+use crate::{core_bridge, persistence, state, t, theme};
 use glint_core::themes;
 use glint_model::paths::into_text;
 use glint_model::store::{Settings, Theme, ThemeMemory, Worn};
@@ -143,6 +143,15 @@ pub(crate) fn put_on(theme: &ThemeFile, cx: &mut App) {
 /// Somebody has chosen `mode`. A look at the other one, as the Studio has it, is no choice.
 pub(crate) fn choose_mode(mode: Theme, cx: &mut App) {
     persistence::change_theme_memory(cx, ThemeMemory::chose_mode);
+    state::update(cx, |s| s.theme = mode);
+}
+
+/// Somebody turns Glint to its other side: dark where it is light, and light where it is dark.
+pub(crate) fn turn_over(cx: &mut App) {
+    let windows_is_dark = theme::is_dark_in(Theme::System, cx);
+    let mut memory = persistence::theme_memory(cx);
+    let mode = memory.turn_over(state::settings(cx).theme, windows_is_dark);
+    persistence::change_theme_memory(cx, |kept| *kept = memory);
     state::update(cx, |s| s.theme = mode);
 }
 
@@ -632,6 +641,29 @@ mod tests {
             choose_mode(Theme::Dark, cx);
             put_on(&for_one(Theme::System), cx);
             assert_eq!(mode(cx), Theme::Dark);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_glint_that_is_turned_over_stays_so_with_the_next_theme(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        cx.update(|cx| {
+            persistence::init_with(cx, AppState::default());
+            let mode = |cx: &App| state::settings(cx).theme;
+            assert_eq!(mode(cx), Theme::System);
+            assert!(!theme::is_dark_in(Theme::System, cx), "the tests' Windows is light");
+            turn_over(cx);
+            assert_eq!(mode(cx), Theme::Dark);
+            put_on(&make::surprise(1), cx);
+            assert_eq!(mode(cx), Theme::Dark, "it is what they have chosen");
+            turn_over(cx);
+            assert_eq!(mode(cx), Theme::System, "it goes with Windows, as before");
+            // Not where the dark was chosen in Settings meanwhile.
+            turn_over(cx);
+            choose_mode(Theme::Dark, cx);
+            turn_over(cx);
+            assert_eq!(mode(cx), Theme::Light);
         });
     }
 

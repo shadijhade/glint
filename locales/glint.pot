@@ -5931,6 +5931,16 @@ msgstr ""
 
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Switch to light theme"
+msgstr ""
+
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Switch to dark theme"
+msgstr ""
+
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "New window"
 msgstr ""
 
@@ -10015,14 +10025,6 @@ msgid "Paste as link: a junction, hardlink or shortcut to what was copied"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Switch to light theme"
-msgstr ""
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Switch to dark theme"
-msgstr ""
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Choose a wallpaper for Glint"
 msgstr ""
 
@@ -11932,6 +11934,16 @@ msgstr ""
 #: crates/glint-views/src/components/settings/overview.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Theme"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Theme switch in the title bar"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"One press goes from light to dark and back, handy while you make a theme"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs
@@ -14993,6 +15005,14 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/mod.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
+msgstr ""
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr ""
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/interact.rs

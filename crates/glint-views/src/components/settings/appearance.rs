@@ -17,6 +17,16 @@ impl SettingsView {
         let mica_missing = s.backdrop == Backdrop::Mica && !theme::backdrop_on(cx);
         let rows = vec![
             stacked_row(t!("Theme"), None, themes("theme", s.theme, cx), t),
+            Self::flag(
+                "mode-switch",
+                t!("Theme switch in the title bar"),
+                Some(t!(
+                    "One press goes from light to dark and back, handy while you make a theme"
+                )),
+                s.title_bar.mode_switch,
+                |s, v| s.title_bar.mode_switch = v,
+                t,
+            ),
             setting_row(
                 t!("Accent color"),
                 Some(t!("Glint's pink, or the color chosen in Windows")),

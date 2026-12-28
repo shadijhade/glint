@@ -235,8 +235,14 @@ impl Trial {
         }
     }
 
+    /// Whether what is seen has another mode: it is a theme for both.
+    #[must_use]
+    pub fn turns_over(&self) -> bool {
+        !self.shows_before && self.work().is_some_and(|work| work.modes() == Modes::Both)
+    }
+
     /// Shows a theme for both in its other mode.
-    fn turn_over(&mut self, cx: &mut Context<Self>) {
+    pub fn turn_over(&mut self, cx: &mut Context<Self>) {
         self.dark = Some(!theme::is_dark_in(state::settings(cx).theme, cx));
         self.shows_before = false;
         self.wear(cx);
@@ -396,8 +402,7 @@ impl Trial {
             .toggled(self.shows_before)
             .on_click(cx.listener(|this, _, _, cx| this.see_before(cx)));
         let like = (!self.shows_before).then(|| self.liked(t, cx)).flatten();
-        let is_both = !self.shows_before && self.work().is_some_and(|work| work.modes() == Modes::Both);
-        let over = is_both.then(|| {
+        let over = self.turns_over().then(|| {
             let (sign, name) = if theme::is_dark(cx) {
                 (IconName::Sun, t!("See it in the light"))
             } else {

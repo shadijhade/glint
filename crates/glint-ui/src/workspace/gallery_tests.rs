@@ -352,6 +352,48 @@ fn a_look_that_settings_puts_on_ends_the_trial_and_leaves_the_keyboard_there(cx:
 }
 
 #[gpui_kit::test]
+fn the_title_bars_switch_shows_the_other_side_of_a_theme_that_stays_tried_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut tide = listed("Tide", [12, 96, 60], Style::default());
+    tide.theme.mode = None;
+    tide.theme.style.light.window = Some(Color([200, 240, 220]).into());
+    let mut shown = open(cx, vec![tide, listed("Harbor", [12, 24, 96], Style::default())]);
+    shown
+        .visual
+        .update(|_, cx| state::update(cx, |s| s.title_bar.mode_switch = true));
+    frames(&mut shown.visual);
+    let own = shown.window();
+    shown.tells(actions::OpenThemes);
+    let mut turns = Vec::new();
+    for _ in 0..2 {
+        shown.press("space");
+        let name = by_id(&mut shown.visual, "trial-name")
+            .label()
+            .unwrap_or_default()
+            .to_owned();
+        let before = shown.window();
+        shown.click("mode-switch");
+        let is_other = shown.window() != before;
+        shown.click("mode-switch");
+        assert_eq!(shown.window(), before, "{name} is back");
+        turns.push((name, is_other));
+        let is_held = shown.visual.update(|_, cx| persistence::held_look(cx).is_some());
+        assert!(is_held && shown.has_id(BAR), "nobody has said that it stays");
+        // Off again, and to the other one.
+        shown.press("escape");
+        assert_eq!(shown.window(), own);
+        shown.press("right");
+    }
+    turns.sort_unstable();
+    let named = |name: &str, turns: bool| (name.to_owned(), turns);
+    assert_eq!(
+        turns,
+        [named("Harbor", false), named("Tide", true)],
+        "one is for the dark alone"
+    );
+}
+
+#[gpui_kit::test]
 fn the_studio_goes_on_from_the_theme_that_is_tried_on(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut shown = open(cx, community());

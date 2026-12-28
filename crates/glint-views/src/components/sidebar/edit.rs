@@ -18,6 +18,7 @@ use crate::components::slim::Along;
 use crate::kit::prelude::*;
 use crate::{art, state, t, theme};
 use glint_model::sidebar::SidebarFoot;
+use glint_model::store::RailSettings;
 use gpui_kit::Toggled;
 use theme::Tokens;
 
@@ -60,7 +61,7 @@ impl Sidebar {
             s.sidebar_hidden.clear();
             s.sidebar_order.clear();
             s.sidebar_foot_order.clear();
-            s.rail.compact_footer = false;
+            s.rail.compact_footer = RailSettings::default().compact_footer;
         });
     }
 
@@ -252,7 +253,13 @@ impl Sidebar {
                         gap: 2.,
                         end: 2.,
                     },
-                    faded(art::emblem(emblem, theme::rem_size(cx) * 1.125, t.primary, false, cx)),
+                    faded(art::emblem(
+                        emblem,
+                        theme::rem_size(cx) * 1.125,
+                        theme::page_tone(cx),
+                        false,
+                        cx,
+                    )),
                     first_foot.then(|| title_gap(false)),
                     space(0.25),
                     true,

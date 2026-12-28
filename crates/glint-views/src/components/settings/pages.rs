@@ -329,6 +329,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Appearance,
+        glint_model::english!("Theme switch in the title bar"),
+        "dark mode light mode toggle button header maker creator studio",
+    ),
+    entry(
+        Page::Appearance,
         glint_model::english!("Backdrop"),
         "mica transparency glass solid window desktop wallpaper",
     ),
@@ -1293,7 +1298,7 @@ mod tests {
     fn search_matches_the_start_of_words_and_puts_names_first() {
         let labels = |q: &str| find(q).iter().map(|e| e.label).collect::<Vec<_>>();
         assert_eq!(labels("tray"), ["Keep running in the tray", "Hide the tray icon"]);
-        assert_eq!(labels("dark"), ["Theme"]);
+        assert_eq!(labels("dark"), ["Theme", "Theme switch in the title bar"]);
         assert_eq!(labels("startup"), ["Reopen my tabs", "Start with Windows"]);
         assert!(labels("hid").contains(&"Show hidden items"));
         assert!(labels("index drives").contains(&"Instant search"));

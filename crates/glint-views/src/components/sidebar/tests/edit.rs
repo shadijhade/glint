@@ -2,6 +2,7 @@
 
 use super::order::full;
 use super::*;
+use glint_model::sidebar::SidebarFoot;
 
 impl World {
     /// What the sidebar lists while it is edited: "+" for what it shows and "-" for what it doesn't.
@@ -293,8 +294,8 @@ fn workspaces_add_connection_and_foot_buttons_can_be_hidden_reordered_and_reset(
     let foot_order = w.cx.update(|_, cx| state::settings(cx).sidebar_foot_order.clone());
     assert_eq!(foot_order, ["foot:plugins", "foot:settings", "foot:themes"]);
 
-    // Compact footer sets Reset eligible and Reset clears all sidebar customization.
-    w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = true));
+    // Rows with names in place of the icons are a change too, and Reset takes all of them back.
+    w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = false));
     w.frame();
     w.press("end");
     assert_eq!(w.cursor_row().as_deref(), Some("reset"));
@@ -310,6 +311,52 @@ fn workspaces_add_connection_and_foot_buttons_can_be_hidden_reordered_and_reset(
     });
     assert_eq!(
         (hidden, order, foot_order, compact),
-        (Vec::new(), Vec::new(), Vec::new(), false)
+        (Vec::new(), Vec::new(), Vec::new(), true)
     );
+    // Each of the two is reason enough for it, and a sidebar as Glint comes has none.
+    let offers_reset = |w: &mut World| w.sidebar.read_with(&w.cx, |s, _| s.rows.contains(&Row::Reset));
+    w.frame();
+    assert!(!offers_reset(&mut w));
+    w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = false));
+    w.frame();
+    assert!(offers_reset(&mut w));
+}
+
+#[gpui_kit::test]
+fn a_button_at_the_foot_is_moved_along_its_row_or_up_and_down_among_names(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let mut w = full(cx);
+        testing::set_rtl(rtl);
+        let menu = |w: &mut World, foot: SidebarFoot| {
+            w.sidebar.update_in(&mut w.cx, |sidebar, window, cx| {
+                sidebar.open_foot_menu(foot, point(px(5.), px(5.)), window, cx);
+            });
+            w.frame();
+            w.title_rows().into_iter().map(|(_, name, _)| name).collect::<Vec<_>>()
+        };
+        let rest = ["Hide from sidebar", "Compact sidebar footer", "Edit sidebar"];
+        let (before, after) = if rtl {
+            ("Move right", "Move left")
+        } else {
+            ("Move left", "Move right")
+        };
+        assert_eq!(
+            menu(&mut w, SidebarFoot::Themes),
+            [&[before, after], &rest[..]].concat()
+        );
+        assert_eq!(menu(&mut w, SidebarFoot::Plugins), [&[after], &rest[..]].concat());
+        assert_eq!(menu(&mut w, SidebarFoot::Settings), [&[before], &rest[..]].concat());
+        w.choose(before);
+        let order = w.cx.update(|_, cx| state::settings(cx).sidebar_foot_order.clone());
+        assert_eq!(order, ["foot:plugins", "foot:settings", "foot:themes"]);
+        // The same menu has the names back.
+        menu(&mut w, SidebarFoot::Settings);
+        w.choose("Compact sidebar footer");
+        assert_eq!(
+            menu(&mut w, SidebarFoot::Settings),
+            [&["Move up", "Move down"], &rest[..]].concat()
+        );
+    }
+    testing::set_rtl(false);
 }

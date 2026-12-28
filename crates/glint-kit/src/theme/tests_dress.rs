@@ -2,8 +2,8 @@
 
 use super::*;
 use glint_model::style::{
-    Backcloth, BarEdge, BarFill, BarShape, Depth, Fill, HeadCover, Hues, Lines, Marks, Motif, Palette, Role, Scene,
-    SheetShape, StickOn, Sticker, Stickers, Style, TabsAt, Tones,
+    Backcloth, BarEdge, BarFill, BarShape, Depth, Drawing, Fill, HeadCover, Hues, Lines, Marks, Motif, Palette, Role,
+    Scene, SheetShape, StickOn, Sticker, Stickers, Style, TabsAt, Tones,
 };
 
 /// Has Glint wear `style`, dark.
@@ -281,6 +281,52 @@ fn folders_and_kinds_have_the_tones_chosen() {
         ..Hues::default()
     };
     assert_eq!(as_color(folder(Tones::Kinds, hues).folder).hex(), "#c0ff33");
+}
+
+#[gpui_kit::test]
+fn a_page_of_glints_own_has_the_accent_and_a_light_sign_is_seen_on_it(cx: &mut gpui_kit::TestAppContext) {
+    const PALE: &str = "#ffc36b";
+    let _guard = crate::testing::lock();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        // With a theme's drawing of places, where one is asked for, and the sign on it in that color.
+        let mut tone = |accent: &str, tones, sign: Option<&str>| {
+            let mut style = Style::default();
+            style.dark.accent = Some(fill(accent));
+            style.drawn.tones = tones;
+            let drawing = sign.map(|sign| {
+                let svg = format!(
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="@color"/><rect id="mark" width="12" height="12" fill="{sign}"/></svg>"#
+                );
+                Drawing::read(&svg).expect("it reads")
+            });
+            style.drawings = style.drawings.with(Drawings::PLACE, drawing);
+            wear(cx, style);
+            (page_tone(cx), tokens(cx).clone())
+        };
+        for sign in [None, Some("#201040"), Some("@dark"), Some("@color")] {
+            let (own, t) = tone(PALE, Tones::Kinds, sign);
+            assert_eq!(own, t.primary, "{sign:?}");
+        }
+        let (own, t) = tone("#c0407a", Tones::Kinds, Some("white"));
+        assert_eq!(own, t.primary, "a deep one stays what it is");
+        for sign in ["white", "#fdf6e3"] {
+            let (deep, t) = tone(PALE, Tones::Kinds, Some(sign));
+            let white = |color| as_color(color).contrast(Color::WHITE);
+            assert!(white(t.primary) < 2., "it is pale");
+            assert!(white(deep) >= 3. && white(deep) < 3.8, "{}", white(deep));
+            assert!((deep.h - t.primary.h).abs() < 0.02, "and of the same hue");
+        }
+        // As every other picture where all are to have one color.
+        for (tones, of) in [
+            (Tones::Two, (|t| t.primary) as fn(&Tokens) -> Hsla),
+            (Tones::One, |t| t.folder),
+            (Tones::Ink, |t| t.foreground),
+        ] {
+            let (one, t) = tone(PALE, tones, Some("white"));
+            assert_eq!(one, of(&t), "{tones:?}");
+        }
+    });
 }
 
 #[test]

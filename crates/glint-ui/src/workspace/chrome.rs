@@ -23,8 +23,9 @@ use crate::components::keyed::keys_of;
 use crate::components::menus::{Entry, MenuHost, Node};
 use crate::components::palette;
 use crate::components::preview;
+use crate::components::style::turn_over;
 use crate::components::tab_strip::menu as tab_menu;
-use crate::components::theme_gallery::Presses;
+use crate::components::theme_gallery::{Presses, Trial};
 use crate::explorer;
 use crate::explorer::{Explorer, Tab};
 use crate::kit::parts::{self, Part};
@@ -195,9 +196,9 @@ impl Workspace {
         start.child(div().when_some(aside, Styled::ml).child(self.mark(cx)))
     }
 
-    /// The end of the bar, before the window's own buttons: what is being shared, and Update while a newer Glint
-    /// is ready. Empty most of the time.
-    fn bar_end(cx: &mut Context<Self>) -> impl IntoElement {
+    /// The end of the bar, before the window's own buttons: Update while a newer Glint is ready, and the switch between
+    /// the light and the dark. Empty most of the time.
+    fn bar_end(&self, cx: &mut Context<Self>) -> impl IntoElement {
         row_start()
             .id("bar-end")
             // Pressing these never drags the window.
@@ -207,6 +208,35 @@ impl Workspace {
             .px(space(1.))
             // 'Update' while a newer Glint is ready (a spinner while it downloads).
             .children(crate::updater::update_button(cx))
+            // Last, so that it stays where it is while Update comes and goes.
+            .children(self.mode_switch(cx))
+    }
+
+    /// The switch between the light and the dark, for whoever has it in the bar. A theme that is only tried on stays so:
+    /// it is turned as its own bar does that, where it has another side.
+    fn mode_switch(&self, cx: &mut Context<Self>) -> Option<Button> {
+        if self.dialog.is_some() || !state::settings(cx).title_bar.mode_switch {
+            return None;
+        }
+        let (sign, name) = if theme::is_dark(cx) {
+            (IconName::Sun, t!("Switch to light theme"))
+        } else {
+            (IconName::Moon, t!("Switch to dark theme"))
+        };
+        let has_other = self.trial().is_none_or(|trial| trial.read(cx).turns_over());
+        let switch = Button::new("mode-switch")
+            .ghost()
+            .small()
+            .icon(sign)
+            .accessibility_label(name.clone())
+            .tooltip(name)
+            .disabled(!has_other);
+        Some(
+            switch.on_click(cx.listener(|this, _, _, cx| match this.trial().cloned() {
+                Some(trial) => trial.update(cx, Trial::turn_over),
+                None => turn_over(cx),
+            })),
+        )
     }
 
     /// The bar: the mark and the room that moves the window at the start edge (before the address in English, after it in
@@ -228,7 +258,7 @@ impl Workspace {
                 self.address.clone().into_any_element()
             }
         });
-        let end = region::on(Region::Title, || Self::bar_end(cx));
+        let end = region::on(Region::Title, || self.bar_end(cx));
         region::on(part(over_rail && Self::rail_is_right(cx)), || {
             let over = div()
                 .absolute()

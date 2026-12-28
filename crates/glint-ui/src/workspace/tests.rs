@@ -1014,29 +1014,40 @@ fn settings_are_at_the_sidebars_foot_and_a_press_opens_them(cx: &mut TestAppCont
             bounds_of(&mut visual, "sidebar-themes"),
             bounds_of(&mut visual, "sidebar-settings"),
         );
+        // Three icons side by side, as wide as one another, the first where reading starts.
+        let (first, last) = if rtl { (button, plugins) } else { (plugins, button) };
+        let beside = |one: Bounds<Pixels>, next: Bounds<Pixels>| {
+            (one.top() - next.top()).abs() < px(1.)
+                && (one.size.width - next.size.width).abs() < px(1.)
+                && one.right() <= next.left()
+        };
         assert!(
-            rail.contains(&plugins.origin)
-                && plugins.bottom() <= themes.top()
-                && themes.bottom() <= button.top()
+            rail.contains(&first.origin)
+                && beside(first, themes)
+                && beside(themes, last)
                 && rail.bottom() - button.bottom() < button.size.height,
             "{plugins:?} / {themes:?} / {button:?} in {rail:?}"
+        );
+        // The line over them is the one that the places end with, and isn't a second one under it.
+        let places = bounds_of(&mut visual, "places");
+        assert!(
+            (button.top() - places.bottom() - px(6.)).abs() < px(0.5),
+            "{button:?} under {places:?}"
         );
         // It stays there as the preview pane comes over it.
         visual.update(|window, cx| window.dispatch_action(Box::new(actions::MovePreview), cx));
         visual.run_until_parked();
         assert_eq!(bounds_of(&mut visual, "sidebar-settings"), button);
         assert!(bounds_of(&mut visual, "preview-pane").bottom() <= plugins.top());
-        // Compact footer puts all three side by side on a single row.
-        visual.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = true));
+        // With their names they are one over another.
+        visual.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = false));
         settle(&mut visual);
-        let (cp, ct, cs) = (
+        let (plugins, themes, button) = (
             bounds_of(&mut visual, "sidebar-plugins"),
             bounds_of(&mut visual, "sidebar-themes"),
             bounds_of(&mut visual, "sidebar-settings"),
         );
-        assert!((cp.top() - ct.top()).abs() < px(1.) && (ct.top() - cs.top()).abs() < px(1.));
-        visual.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = false));
-        settle(&mut visual);
+        assert!(plugins.bottom() <= themes.top() && themes.bottom() <= button.top());
         // Reordering puts Settings above Plugins.
         visual.update(|_, cx| {
             state::update(cx, |s| {

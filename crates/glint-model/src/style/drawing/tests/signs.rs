@@ -235,3 +235,48 @@ fn the_sample_of_a_folder_takes_a_sign() {
     let place = r##"<g stroke-opacity=".9" transform="translate(16 20) scale(.6666667)" fill="none" stroke="#ffffff""##;
     assert!(shown.contains(place), "{shown}");
 }
+
+#[test]
+fn a_drawing_says_how_large_the_sign_on_it_is() {
+    const SQUARE: &str = r#"<path d="M0 0h24v24H0z"/>"#;
+    for (more, share) in [
+        (r#"<rect id="mark" width="24" height="24"/>"#, 1.),
+        (
+            r#"<rect id="mark" x="6" y="6" width="12" height="12" fill="red"/>"#,
+            0.5,
+        ),
+        // It is as large as fits.
+        (r#"<rect id="mark" width="18" height="6"/>"#, 0.25),
+        (r#"<rect id="mark" width="50%" height="50%"/>"#, 0.5),
+        ("", 0.),
+        (r#"<rect width="12" height="12"/>"#, 0.),
+        // Another shape of that name is only a shape.
+        (r#"<path id="mark" d="M0 0h12v12H0z"/>"#, 0.),
+    ] {
+        let drawing = read(&framed(&format!("{SQUARE}{more}")));
+        assert!((drawing.sign_share() - share).abs() < 1e-9, "{more}");
+    }
+}
+
+#[test]
+fn a_drawing_says_what_color_the_sign_on_it_has() {
+    const SQUARE: &str = r#"<path d="M0 0h24v24H0z"/>"#;
+    let of = |role| color(if role == Role::Text { TEXT } else { "#101010" });
+    let drawing = |more: &str| read(&framed(&format!("{SQUARE}{more}")));
+    let has = |more: &str| drawing(more).sign_color(color(OWN), of).map(Color::hex);
+    for (said, own) in [
+        (r#"fill="white""#, "#ffffff"),
+        (r##"fill="#fdf6e3""##, "#fdf6e3"),
+        (r#"fill="@color""#, OWN),
+        (r#"fill="@text""#, TEXT),
+        // As a sign has it that is drawn: that of text where nothing else is said.
+        ("", TEXT),
+    ] {
+        let mark = format!(r#"<rect id="mark" x="6" y="6" width="12" height="12" {said}/>"#);
+        assert_eq!(has(&mark).as_deref(), Some(own), "{said}");
+        let drawn = drawing(&mark).svg(Some(SIGN), color(OWN), of);
+        assert!(drawn.contains(&format!(r#"stroke="{own}""#)), "{drawn}");
+    }
+    assert_eq!(has(""), None);
+    assert_eq!(has(r#"<rect width="12" height="12" fill="white"/>"#), None);
+}

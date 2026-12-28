@@ -162,7 +162,7 @@ impl Workspace {
     }
 
     /// The bar of the theme that is tried on.
-    fn trial(&self) -> Option<&Entity<Trial>> {
+    pub(super) fn trial(&self) -> Option<&Entity<Trial>> {
         self.gallery.as_ref()?.trial.as_ref().map(|tried| &tried.bar)
     }
 

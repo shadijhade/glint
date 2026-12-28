@@ -128,6 +128,34 @@ impl Drawing {
         self.colors.to_vec()
     }
 
+    /// How large the sign is that it leaves a place for ([`Self::svg`]), next to all of it: 0.5 is half as large. 0 where it
+    /// leaves none, and so is the same picture for all that it is drawn for.
+    #[must_use]
+    pub fn sign_share(&self) -> f64 {
+        let long = |name: &str| Some(Length::read(self.said_of_sign(name)?)?.within(100.));
+        let across = long("width").zip(long("height"));
+        across.map_or(0., |(wide, high)| wide.min(high)) / f64::from(self.sides.0.max(self.sides.1).max(1))
+    }
+
+    /// The color of the sign that it leaves a place for, in the colors [`Self::svg`] takes. None where it leaves none.
+    #[must_use]
+    pub fn sign_color(&self, own: Color, of: impl Fn(Role) -> Color) -> Option<Color> {
+        self.said_of_sign("width")?;
+        let fill = self.said_of_sign("fill").and_then(|fill| match fill.strip_prefix('@') {
+            Some(name) => Named::read(name).map(|named| named.color(own, &of)),
+            None => Color::parse(fill),
+        });
+        Some(fill.unwrap_or_else(|| of(Role::Text)))
+    }
+
+    /// What it says of the place that it leaves for a sign, by the `name` of an attribute.
+    fn said_of_sign(&self, name: &str) -> Option<&str> {
+        let (_, after) = self.text.split_once(writer::MARK)?;
+        let (mark, _) = after.split_once("/>")?;
+        let mut all = mark.split(' ');
+        all.find_map(|said| said.strip_prefix(name)?.strip_prefix("=\"")?.strip_suffix('"'))
+    }
+
     /// It with `ink` wherever it has the color `from`.
     #[must_use]
     pub fn with(&self, from: Color, ink: Ink) -> Self {
