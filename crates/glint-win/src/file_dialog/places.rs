@@ -23,8 +23,13 @@ const MOST_READ: usize = 2000;
 /// The most times a name is looked for. The lines of a list take one each, and a few more where the list has what is
 /// beside the folders.
 const MOST_LOOKS: usize = 96;
-/// How long a list is followed for. One of Windows 11 took 50 ms here.
-const LED_WITHIN: Duration = Duration::from_millis(400);
+/// How long a list is followed for. One of Windows 11 took 50 ms here. Tests are about where it leads, and wait for a
+/// busy PC to read the desktop.
+const LED_WITHIN: Duration = if cfg!(test) {
+    Duration::from_secs(60)
+} else {
+    Duration::from_millis(400)
+};
 
 /// Where the folder is that the last of `names` calls: they are the lines of a list of places down to the one chosen.
 /// `None` for a place that is no folder on a disk, such as This PC, and where the names lead to none. COM should be
