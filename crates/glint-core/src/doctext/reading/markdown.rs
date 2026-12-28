@@ -446,6 +446,8 @@ pub(super) struct Markdown {
     more: bool,
     /// The last item, after those it is in.
     items: Vec<Open>,
+    /// Where each slide begins.
+    slides: Vec<usize>,
 }
 
 impl Markdown {
@@ -456,6 +458,7 @@ impl Markdown {
             most,
             more: false,
             items: Vec::new(),
+            slides: Vec::new(),
         }
     }
 
@@ -487,6 +490,15 @@ impl Markdown {
         }
     }
 
+    /// Begins the next slide of a presentation, which has this `title`.
+    pub(super) fn begin_slide(&mut self, title: &str) {
+        self.push(Block::Rule);
+        let heading = format!("## {title}");
+        if self.add("\n\n", &heading) {
+            self.slides.push(self.text.len() - heading.len());
+        }
+    }
+
     /// Adds the text of the note `number`. There is as much room for all the notes as for the rest, since the signs
     /// that lead to them are there already.
     pub(super) fn push_note(&mut self, number: usize, text: &str) {
@@ -504,6 +516,7 @@ impl Markdown {
         Reading {
             text: self.text,
             more: self.more,
+            slides: self.slides,
         }
     }
 

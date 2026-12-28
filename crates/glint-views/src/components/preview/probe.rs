@@ -257,7 +257,7 @@ impl TextProbe {
                 self.shows(view, window, cx)
             }
             Ok(Found::Markdown(document)) => {
-                let view = cx.new(|cx| MarkdownPreview::new(entry, &document, cx).at(self.at));
+                let view = cx.new(|cx| MarkdownPreview::new(entry, &document, cx).at(self.at, window, cx));
                 self.shows(view, window, cx)
             }
         };

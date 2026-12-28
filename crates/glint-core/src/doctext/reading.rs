@@ -19,6 +19,7 @@ use super::{Error, MAX_FILE};
 use crate::sheet::extension;
 use markdown::Markdown;
 use serde::{Deserialize, Serialize};
+pub(super) use slides::slide_parts;
 use std::io::{self, Read};
 use std::path::Path;
 
@@ -38,6 +39,9 @@ pub struct Reading {
     pub text: String,
     /// The document goes on after it.
     pub more: bool,
+    /// Where in `text` each slide of a presentation begins, in bytes.
+    #[serde(default)]
+    pub slides: Vec<usize>,
 }
 
 /// Whether there is something in the document at `path`, as far as that is known without a look into it.

@@ -7,12 +7,13 @@ use super::{
     format_date_shared, format_full_date, format_size, i18n, icon, isolate, label_and_value, nearest_f32, plural,
     relative, rems, row_start, space, t, theme, tooltip_if_cut, tooltip_under,
 };
-use crate::components::preview::{FoundAt, Passage, SheetRow};
+use crate::components::preview::{FoundAt, Passage, Quoted, SheetRow};
 use crate::explorer::Hit;
 use crate::i18n::Separator;
 use crate::plugins::draw::{is_at_its_end, on_a_line};
 use glint_core::doctext::Place;
 use glint_model::num::usize_from_u64;
+use glint_model::quote::Quote;
 
 /// The date's title: the full date and time ("Deleted …" in the Recycle Bin).
 pub(super) fn full_date_title(modified: i64, recycled: bool) -> SharedString {
@@ -81,9 +82,11 @@ pub(super) fn hit_parts(
     )
 }
 
-/// Where `hit` is, for a preview to go there: a line of a text, one on a page of a PDF or a row of a workbook. None in
-/// any other document, whose lines only the search counts.
-pub(super) fn found_at(hit: &Hit) -> Option<FoundAt> {
+/// Where the line at `index` of a file's `hits` is, for a preview to go there: a line of a text, one on a page of a PDF,
+/// a row of a workbook, or one that the text of a document has as it is here. None in what has no preview to go to a
+/// line of: a book, and the text in a picture.
+pub(super) fn found_at(hits: &[Hit], index: usize) -> Option<FoundAt> {
+    let hit = hits.get(index)?;
     let (line, first) = (hit.line?, hit.first.clone());
     let Some(label) = &hit.label else {
         return Some(FoundAt::Line { line, first });
@@ -103,8 +106,23 @@ pub(super) fn found_at(hit: &Hit) -> Option<FoundAt> {
             first: first.filter(|_| line == 1),
             words,
         }),
-        _ => return None,
+        Place::Paragraph(_) => FoundAt::Quote(Quoted {
+            slide: None,
+            line: Quote::new(&hit.parts, same_before(hits, index, |_| true))?,
+        }),
+        Place::Slide(slide) => FoundAt::Quote(Quoted {
+            slide: Some(slide),
+            line: Quote::new(&hit.parts, same_before(hits, index, |other| other.label == hit.label))?,
+        }),
+        Place::Chapter(_) | Place::Line(_) => return None,
     })
+}
+
+/// How many of the `hits` before the one at `index` are the same line, of those that `counts`.
+fn same_before(hits: &[Hit], index: usize, counts: impl Fn(&Hit) -> bool) -> usize {
+    let (before, rest) = hits.split_at(index);
+    let is_same = |other: &&Hit| rest.first().is_some_and(|hit| hit.parts == other.parts) && counts(other);
+    before.iter().filter(is_same).count()
 }
 
 /// A line that matched a search, with the matches marked. The matches' places are byte offsets into the text

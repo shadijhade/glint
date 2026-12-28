@@ -203,18 +203,15 @@ impl FileList {
         // Pressed, the line is what the preview of its file shows; double-pressed, it is where the editor opens.
         // A "more" line is for opening the rest of the lines instead. The search inside files names files by
         // their paths as text, and so do these.
-        let found = (at.more == 0).then_some(hit).and_then(found_at);
-        let spot = found.map(|at| Found {
-            path: into_text(entry.path.clone()),
-            at,
-        });
-        let expands = (at.more > 0).then(|| into_text(entry.path.clone()));
+        let (path, is_more) = (into_text(entry.path.clone()), at.more > 0);
+        let hits = frame.rows.hits(row).filter(|_| !is_more).cloned();
         // Under the name: past the row's inset, its padding, the icon and the gap after it.
         let indent = INSET + px(6.) + rems(1.).to_pixels(px(frame.box_px)) + px(8.);
         let (place, body, said) = hit_parts(hit, at.more, &mono, t);
         // The place that takes the most room is most often the last one's. With it in each of them, the lines of a file
         // all begin under each other.
-        let last = frame.rows.hits(row).last().map(place_of).unwrap_or_default();
+        let last = frame.rows.hits(row).and_then(|hits| hits.last());
+        let last = last.map(place_of).unwrap_or_default();
         let fill = row_start()
             .id(("file-hit-fill", line))
             .size_full()
@@ -267,7 +264,10 @@ impl FileList {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    this.hit_down(row, event, spot.as_ref(), expands.as_deref(), window, cx);
+                    let found = hits.as_ref().and_then(|hits| found_at(hits, at.hit as usize));
+                    let spot = found.map(|at| Found { path: path.clone(), at });
+                    let expands = is_more.then_some(path.as_str());
+                    this.hit_down(row, event, spot.as_ref(), expands, window, cx);
                 }),
             )
             .on_mouse_down(

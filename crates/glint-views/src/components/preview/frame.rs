@@ -199,6 +199,7 @@ fn body_for_found(entry: &FileEntry, place: Place, cx: &App) -> Option<Body> {
         FoundAt::Line { .. } => Body::Text,
         FoundAt::Page(_) => Body::Pdf,
         FoundAt::Row(_) => Body::Sheet,
+        FoundAt::Quote(_) => Body::Document,
     })
 }
 

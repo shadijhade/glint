@@ -395,14 +395,13 @@ impl Rows {
     /// "more" line).
     pub fn hit(&self, line: HitLine) -> Option<(&FileEntry, &Hit)> {
         let entry = self.get(line.row as usize)?;
-        let hit = self.hits(line.row as usize).get(line.hit as usize)?;
+        let hit = self.hits(line.row as usize)?.get(line.hit as usize)?;
         Some((entry, hit))
     }
 
-    /// The lines that matched in the file of row `i`, those that aren't shown too.
-    pub fn hits(&self, i: usize) -> &[Hit] {
-        let inside = self.inside.as_ref().and_then(|inside| inside.get(i));
-        inside.map_or(&[], |hits| hits)
+    /// The lines that matched in the file of row `i`, those that aren't shown too, in the order they have there.
+    pub fn hits(&self, i: usize) -> Option<&Arc<[Hit]>> {
+        self.inside.as_ref()?.get(i)
     }
 
     /// Whether the rows are a search's two parts (by name, inside files), and which headers those are.

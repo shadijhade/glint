@@ -305,6 +305,7 @@ impl Fake {
                 Ok(Reading {
                     text: "document".to_string(),
                     more: false,
+                    ..Reading::default()
                 })
             };
             let answer = set.unwrap_or_else(plain).map_err(|failure| failure());

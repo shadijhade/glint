@@ -142,6 +142,28 @@ fn reads_word_powerpoint_opendocument_and_epub() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Office writes a text box twice, the second time for older versions of it.
+#[test]
+fn the_words_in_a_text_box_are_found_once() {
+    let dir = std::env::temp_dir().join(format!("glint-text-box-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text_box = "<w:txbxContent><w:p><w:r><w:t>In a box</w:t></w:r></w:p></w:txbxContent>";
+    let body = format!(
+        "<w:p><w:r><mc:AlternateContent><mc:Choice>{text_box}</mc:Choice><mc:Fallback><w:pict>{text_box}</w:pict></mc:Fallback>
+            </mc:AlternateContent></w:r></w:p><w:p><w:r><w:t>After it</w:t></w:r></w:p>"
+    );
+    let path = dir.join("a.docx");
+    zip(
+        &path,
+        &[(
+            "word/document.xml",
+            &format!("<w:document><w:body>{body}</w:body></w:document>"),
+        )],
+    );
+    assert_eq!(read(&path).unwrap(), pairs(&[("¶ 1", "In a box"), ("¶ 2", "After it")]));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn matches_as_ripgrep_would() {
     let search = |query: &str, case_sensitive, whole_word, regex| TextSearch {

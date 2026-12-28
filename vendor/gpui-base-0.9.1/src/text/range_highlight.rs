@@ -28,7 +28,7 @@ use std::{
 #[cfg(target_family = "wasm")]
 use web_time::Instant;
 
-use gpui::{Bounds, EntityId, Hsla, Pixels, SharedString};
+use gpui::{Bounds, EntityId, Hsla, Pixels, SharedString, px};
 
 use super::{
     document::ParsedDocument,
@@ -105,6 +105,13 @@ impl RenderedText {
     /// Whether the view renders no text.
     pub fn is_empty(&self) -> bool {
         self.index().text.is_empty()
+    }
+
+    /// Where in this text the pieces are that are each read on their own, in
+    /// order: a paragraph, a heading, a code block or the cell of a table.
+    pub fn pieces(&self) -> Vec<Range<usize>> {
+        let leaves = self.index().leaves.iter();
+        leaves.map(|leaf| leaf.range.clone()).collect()
     }
 
     /// The source this text was rendered from, whose byte ranges
@@ -1565,6 +1572,17 @@ pub(super) struct PendingReveal {
     /// laid out.
     report: Arc<Mutex<Option<RevealReport>>>,
     attempts: usize,
+    to_middle: Option<ToMiddle>,
+}
+
+/// What brings a line that is out of view to the middle of it.
+#[derive(Clone, Copy, Debug, Default)]
+struct ToMiddle {
+    /// The height of the view that scrolls, of which a cell of a table sees
+    /// only its own part. None before the view is first laid out.
+    view_height: Option<Pixels>,
+    /// Whether the line's block was out of view.
+    was_out_of_view: bool,
 }
 
 /// How a pending reveal went in one frame.
@@ -1586,7 +1604,25 @@ impl PendingReveal {
             requested_at: now,
             report: Arc::default(),
             attempts: 0,
+            to_middle: None,
         })
+    }
+
+    /// The same, of a line that comes to the middle of a scrollable view when
+    /// it is out of it, and not only to its edge.
+    pub(super) fn to_middle(mut self) -> Self {
+        self.to_middle = Some(ToMiddle::default());
+        self
+    }
+
+    /// Takes note of the view as it is before a frame: where it is, and
+    /// whether the line's block is out of it, to which it scrolls before the
+    /// line is laid out.
+    pub(super) fn is_seen_from(&mut self, view: Bounds<Pixels>, is_out_of_view: bool) {
+        if let Some(to_middle) = &mut self.to_middle {
+            to_middle.view_height = Some(view.size.height).filter(|height| *height > px(0.));
+            to_middle.was_out_of_view |= is_out_of_view;
+        }
     }
 
     pub(super) fn is_expired(&self, now: Instant) -> bool {
@@ -1629,6 +1665,7 @@ impl PendingReveal {
             key,
             offset,
             report: self.report.clone(),
+            to_middle: self.to_middle,
         })
     }
 
@@ -1666,6 +1703,7 @@ pub(crate) struct RevealRequest {
     key: TextLeafKey,
     offset: usize,
     report: Arc<Mutex<Option<RevealReport>>>,
+    to_middle: Option<ToMiddle>,
 }
 
 impl RevealRequest {
@@ -1683,6 +1721,7 @@ impl RevealRequest {
         RevealAt {
             offset: self.offset,
             report: self.report.clone(),
+            to_middle: self.to_middle,
         }
         .rebase(start, end)
     }
@@ -1693,6 +1732,7 @@ impl RevealRequest {
 pub(crate) struct RevealAt {
     offset: usize,
     report: Arc<Mutex<Option<RevealReport>>>,
+    to_middle: Option<ToMiddle>,
 }
 
 impl RevealAt {
@@ -1705,7 +1745,7 @@ impl RevealAt {
     pub(crate) fn rebase(&self, start: usize, end: usize) -> Option<Self> {
         (start..end).contains(&self.offset).then(|| Self {
             offset: self.offset - start,
-            report: self.report.clone(),
+            ..self.clone()
         })
     }
 
@@ -1715,13 +1755,28 @@ impl RevealAt {
     pub(crate) fn clamp(&self, start: usize, end: usize) -> Self {
         Self {
             offset: self.offset.clamp(start, end) - start,
-            report: self.report.clone(),
+            ..self.clone()
+        }
+    }
+
+    /// How much of the view is to be above the line, and as much below it: none
+    /// for a line that is shown where it is. `seen` is the height of the part
+    /// of the view that the line is in, and `visible` whether it is there.
+    pub(crate) fn room_around(&self, line_height: Pixels, seen: Pixels, visible: bool) -> Pixels {
+        match self.to_middle {
+            Some(to) if to.was_out_of_view || !visible => {
+                let view_height = to.view_height.unwrap_or(seen);
+                (view_height - line_height).max(px(0.)) / 2.
+            }
+            _ => px(0.),
         }
     }
 
     /// Report where the line the reveal starts on was laid out, in window
     /// coordinates, and whether it was inside the visible area.
     pub(crate) fn report(&self, line: Bounds<Pixels>, visible: bool) {
+        // Glint: where the middle is isn't known before the next frame.
+        let visible = visible && self.to_middle.is_none_or(|to| to.view_height.is_some());
         if let Ok(mut report) = self.report.lock() {
             *report = Some(RevealReport { line, visible });
         }

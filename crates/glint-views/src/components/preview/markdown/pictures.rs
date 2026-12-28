@@ -693,6 +693,7 @@ mod tests {
             let reading = Reading {
                 text: text.to_owned(),
                 more: false,
+                ..Reading::default()
             };
             Document::converted(file(dir), reading).expect("there is text in it")
         });

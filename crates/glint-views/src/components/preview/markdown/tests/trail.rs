@@ -114,7 +114,7 @@ impl Docs {
 }
 
 /// The document in the pane.
-fn in_pane(env: &mut Env) -> Entity<MarkdownPreview> {
+pub(super) fn in_pane(env: &mut Env) -> Entity<MarkdownPreview> {
     let probe = env.body_as::<TextProbe>().expect("a text is read");
     read_by(&probe, env)
 }
@@ -456,6 +456,7 @@ fn a_word_document_written_since_is_read_again_as_one(cx: &mut TestAppContext) {
         let reading = Reading {
             text: text.to_owned(),
             more: false,
+            ..Reading::default()
         };
         env.fake.documents.borrow_mut().insert(copy.to_owned(), Ok(reading));
     }

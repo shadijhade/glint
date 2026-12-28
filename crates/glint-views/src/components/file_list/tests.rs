@@ -2,7 +2,7 @@
 //! presses and keys change the explorer, an Arabic name, and the Arabic interface.
 
 use super::*;
-use crate::components::preview::{Found, FoundAt, Passage, SheetRow, Spot};
+use crate::components::preview::{Found, FoundAt, Passage, Quoted, SheetRow, Spot};
 use crate::components::shortened::{drawn_instead, width_at};
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
 use crate::explorer::{Choosing, ClipboardMode, ExplorerEvent, LaunchTarget, NavOptions, OpenHow, Request, ViewMode};
@@ -14,6 +14,8 @@ use glint_model::file_dialog::FileKind;
 use glint_model::file_lego::LegoAction;
 use glint_model::groups::GroupBy;
 use glint_model::num::nearest_f64;
+use glint_model::quote::Quote;
+use glint_model::text::Segment;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, Modifiers, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -3497,7 +3499,7 @@ fn a_passage_of_a_pdf_shows_in_the_preview_when_pressed_and_opens_the_pdf_in_its
     cx: &mut TestAppContext,
 ) {
     let _guard = testing::lock();
-    let (mut ui, disk) = found_in_a_document(cx, "report.pdf", &[("p. 3", 4), ("slide 3", 4)]);
+    let (mut ui, disk) = found_in_a_document(cx, "report.pdf", &[("p. 3", 4), ("line 3", 4)]);
     // What opens it in its own app is told by the folder that comes up, as with a shortcut to one.
     disk.folder("C:\\opened", Vec::new());
     disk.on_open("C:\\x\\report.pdf", Some("C:\\opened"));
@@ -3518,7 +3520,7 @@ fn a_passage_of_a_pdf_shows_in_the_preview_when_pressed_and_opens_the_pdf_in_its
         at: FoundAt::Page(passage),
     };
     assert_eq!(ui.asked_by(2), Some(found));
-    assert_eq!(ui.asked_by(3), None, "a slide has no page to go to");
+    assert_eq!(ui.asked_by(3), None, "the text in a picture has no page to go to");
     assert_eq!(ui.path(), "C:\\x");
     ui.visual.update(|window, cx| {
         window.render_frame(cx);
@@ -3527,6 +3529,42 @@ fn a_passage_of_a_pdf_shows_in_the_preview_when_pressed_and_opens_the_pdf_in_its
     ui.frame();
     assert_eq!(ui.path(), "C:\\opened");
     assert_eq!(disk.opened(), Vec::<(PathBuf, OpenHow)>::new(), "not by the editor");
+}
+
+/// What a press on the lines of [`found_in_a_document`] asks for in a document that is shown as one text.
+fn quoted(name: &str, slide: Option<usize>, same_before: usize) -> Option<Found> {
+    let parts = [("a ", false), ("needle", true), (" here", false)];
+    let parts = parts.map(|(text, hit)| Segment { text: text.into(), hit });
+    let line = Quote::new(&parts, same_before)?;
+    Some(Found {
+        path: format!("C:\\x\\{name}"),
+        at: FoundAt::Quote(Quoted { slide, line }),
+    })
+}
+
+/// The preview doesn't number a document's lines as the search does. It is told what the line says, and how many say the
+/// same before it.
+#[gpui_kit::test]
+fn a_line_of_a_word_document_shows_in_the_preview_when_pressed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let name = "letter.docx";
+    let (mut ui, _disk) = found_in_a_document(cx, name, &[("¶ 2", 1), ("¶ 7", 1)]);
+    assert_eq!(ui.asked_by(2), quoted(name, None, 0));
+    assert_eq!(ui.asked_by(3), quoted(name, None, 1));
+}
+
+#[gpui_kit::test]
+fn a_line_of_a_slide_shows_in_the_preview_when_pressed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let name = "deck.pptx";
+    let (mut ui, _disk) = found_in_a_document(cx, name, &[("slide 1", 1), ("slide 4", 1), ("slide 4", 6)]);
+    assert_eq!(ui.asked_by(2), quoted(name, Some(1), 0));
+    assert_eq!(
+        ui.asked_by(3),
+        quoted(name, Some(4), 0),
+        "the same line before it is on another slide"
+    );
+    assert_eq!(ui.asked_by(4), quoted(name, Some(4), 1));
 }
 
 #[gpui_kit::test]

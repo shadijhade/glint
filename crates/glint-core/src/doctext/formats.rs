@@ -2,7 +2,7 @@
 //! PowerPoint and OpenDocument slides, workbook rows and EPUB chapters.
 
 use super::pdf::Pdf;
-use super::{Error, Lines};
+use super::{Error, Lines, reading};
 use glint_model::num::usize_from_u64;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -178,7 +178,8 @@ pub(super) fn entity(name: &str) -> Option<String> {
 
 /// The text of each paragraph (`paras`, by local name) in XML, the text taken from inside `texts`
 /// elements (Word's w:t, PowerPoint's a:t) or, without them, all of it (OpenDocument's, XHTML's); tabs
-/// and line breaks as spaces.
+/// and line breaks as spaces. What Office writes a second time for older programs (mc:Fallback, a text box's
+/// text) is left out.
 pub(super) fn paragraphs(xml: &str, paras: &[&str], texts: Option<&[&str]>) -> Vec<String> {
     use quick_xml::events::Event;
     let mut reader = quick_xml::Reader::from_str(xml);
@@ -193,7 +194,11 @@ pub(super) fn paragraphs(xml: &str, paras: &[&str], texts: Option<&[&str]>) -> V
         match reader.read_event() {
             Ok(Event::Start(e)) => {
                 let name = e.local_name().into_inner();
-                if paras.contains(&name) {
+                if name == "Fallback" {
+                    if reader.read_to_end(e.name()).is_err() {
+                        break;
+                    }
+                } else if paras.contains(&name) {
                     depth += 1;
                 } else if texts.is_some_and(|t| t.contains(&name)) {
                     inside_text += 1;
@@ -241,13 +246,13 @@ pub(super) fn numbered(paragraphs: Vec<String>) -> Lines {
         .collect()
 }
 
-/// Reads a deck's slides in order.
-///
-/// # Errors
-///
-/// When the file isn't a readable zip or a slide can't be read.
-pub(super) fn slides(path: &Path) -> Result<Lines, Error> {
-    let mut archive = open_zip(path)?;
+/// The slides of a deck by their numbers, each with the part it is in. In a deck that doesn't say which slides it shows,
+/// they are the numbers in the names of their files.
+fn numbered_slides(archive: &mut Zip) -> Vec<(usize, String)> {
+    let shown = reading::slide_parts(archive).unwrap_or_default();
+    if !shown.is_empty() {
+        return (1..).zip(shown).collect();
+    }
     let mut numbers: Vec<usize> = archive
         .file_names()
         .filter_map(|name| {
@@ -259,9 +264,22 @@ pub(super) fn slides(path: &Path) -> Result<Lines, Error> {
         })
         .collect();
     numbers.sort_unstable();
+    let part = |n| (n, format!("ppt/slides/slide{n}.xml"));
+    numbers.into_iter().map(part).collect()
+}
+
+/// Reads a deck's slides in the order they are shown in. One that isn't there is passed over.
+///
+/// # Errors
+///
+/// When the file isn't a readable zip.
+pub(super) fn slides(path: &Path) -> Result<Lines, Error> {
+    let mut archive = open_zip(path)?;
     let mut lines = Vec::new();
-    for n in numbers {
-        let xml = part_in(&mut archive, &format!("ppt/slides/slide{n}.xml"))?;
+    for (n, part) in numbered_slides(&mut archive) {
+        let Ok(xml) = part_in(&mut archive, &part) else {
+            continue;
+        };
         lines.extend(
             paragraphs(&xml, &["p"], Some(&["t"]))
                 .into_iter()

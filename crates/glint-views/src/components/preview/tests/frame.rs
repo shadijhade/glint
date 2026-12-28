@@ -2,9 +2,11 @@
 //! "…" menu, and the details under it.
 
 use super::*;
-use crate::components::preview::{Found, FoundAt, Passage, SheetRow, quick_look, spot};
+use crate::components::preview::{Found, FoundAt, Passage, Quoted, SheetRow, quick_look, spot};
 use crate::explorer::{FileOp, MoveItem, Taken};
 use glint_model::file_types::DataFormat;
+use glint_model::quote::Quote;
+use glint_model::text::Segment;
 
 #[gpui_kit::test]
 fn a_file_that_is_empty_or_unreadable_is_told_so(cx: &mut TestAppContext) {
@@ -93,7 +95,13 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
 fn what_a_search_found_on_a_page_or_in_a_sheet_is_shown_there(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
-    env.open_files("paper", &[("a.pdf", b"%PDF"), ("b.pdf", b"%PDF"), ("c.xlsx", b"PK")]);
+    let files: [(&str, &[u8]); 4] = [
+        ("a.pdf", b"%PDF"),
+        ("b.pdf", b"%PDF"),
+        ("c.xlsx", b"PK"),
+        ("d.docx", b"PK"),
+    ];
+    env.open_files("paper", &files);
     env.show_as(View::Hex);
     let passage = Passage {
         page: 1,
@@ -107,9 +115,18 @@ fn what_a_search_found_on_a_page_or_in_a_sheet_is_shown_there(cx: &mut TestAppCo
         first: Some(0..1),
         words: "a".into(),
     };
+    let words = Segment {
+        text: "a".into(),
+        hit: true,
+    };
+    let quoted = Quoted {
+        slide: None,
+        line: Quote::new(&[words], 0).expect("there are words in it"),
+    };
     for (name, at, body) in [
         ("a.pdf", FoundAt::Page(passage), Body::Pdf),
         ("c.xlsx", FoundAt::Row(row), Body::Sheet),
+        ("d.docx", FoundAt::Quote(quoted), Body::Document),
     ] {
         env.select(name);
         assert_eq!(env.body(), Some(Body::Hex));

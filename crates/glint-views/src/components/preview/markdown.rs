@@ -4,7 +4,7 @@
 //! `document.rs` has a document and the view that draws it, and `trail.rs` the ones that take each other's place. What
 //! is in one: the properties before its text (`properties.rs`), its alerts (`alerts.rs`), its headings (`outline.rs`),
 //! where its links lead (`links.rs`), its pictures (`pictures.rs`), and the buttons that copy its code and its tables
-//! (`copy.rs`).
+//! (`copy.rs`). `quoted.rs` shows a line of it that the list's search found.
 
 mod alerts;
 mod copy;
@@ -13,11 +13,11 @@ mod links;
 mod outline;
 mod pictures;
 mod properties;
+mod quoted;
 mod trail;
 
 pub use document::Document;
 
-use super::Place;
 use super::find::{FindCommand, FindStatus, Searched, TextSearch};
 use super::more;
 use super::previewer::{Copyable, Previewer};
@@ -25,7 +25,9 @@ use super::probe::NoText;
 use super::room::Room;
 use super::states::only_the_start;
 use super::toolbar::{corner_tools, in_corner};
+use super::{Place, Quoted};
 use crate::components::menus::{OpenMenu, Opens};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use document::Opened;
@@ -43,6 +45,10 @@ pub struct MarkdownPreview {
     search: Option<TextSearch>,
     /// The words to look for once there is a text to look in.
     words: SharedString,
+    /// What the list's search found, to be shown then as well.
+    wanted: Option<Quoted>,
+    /// Hears of the lines pressed in the list.
+    pressed: Keep<Subscription>,
     /// The outline, while it is open.
     menu: Option<OpenMenu>,
     /// Where the document is, and so when its tools show.
@@ -54,10 +60,12 @@ pub struct MarkdownPreview {
 impl EventEmitter<NoText> for MarkdownPreview {}
 
 impl MarkdownPreview {
-    /// The document drawn at `place`, which says how much room there is for its tools.
+    /// The document drawn at `place`, which says how much room there is for its tools. What the list's search found in it
+    /// is shown there.
     #[must_use]
-    pub(super) fn at(mut self, place: Place) -> Self {
+    pub(super) fn at(mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) -> Self {
         self.room.is_at(place);
+        self.show_quoted(place, window, cx);
         self
     }
 
@@ -72,6 +80,7 @@ impl MarkdownPreview {
                 if !words.is_empty() {
                     this.look_for(words, cx);
                 }
+                this.show_wanted(cx);
                 cx.notify();
             })
             .ok();
@@ -81,20 +90,25 @@ impl MarkdownPreview {
             trail: Trail::new(cx),
             search: None,
             words: SharedString::default(),
+            wanted: None,
+            pressed: Keep::default(),
             menu: None,
             room: Room::new(cx),
             _parsing: parsing,
         }
     }
 
-    /// Looks for what is typed from the match gone to last on, from the selection, or from the beginning. An empty
-    /// text ends the search.
+    /// Looks for what is typed from what was gone to last on, from the selection, or from the beginning. An empty text
+    /// ends the search.
     fn look_for(&mut self, typed: SharedString, cx: &mut Context<Self>) {
         if !self.shown.is_parsed(cx) {
             self.words = typed;
             return;
         }
-        let gone_to = self.search.as_ref().and_then(|search| search.matches.current());
+        let gone_to = self
+            .shown
+            .leave_found()
+            .or_else(|| self.search.as_ref()?.matches.current());
         let from = gone_to.or_else(|| self.shown.selection(cx));
         self.search_from(from.map_or(0, |place| place.start), typed, true, cx);
     }
@@ -188,6 +202,7 @@ impl Previewer for MarkdownPreview {
             FindCommand::Previous => false,
         };
         if let Some(search) = &mut self.search {
+            self.shown.leave_found();
             search.matches.step(forward);
             self.show_matches(true, cx);
         }

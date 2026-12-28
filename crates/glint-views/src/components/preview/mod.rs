@@ -43,6 +43,7 @@ pub mod trouble;
 
 use crate::explorer::{self, ExplorerEvent};
 use glint_model::paths::same_path;
+use glint_model::quote::Quote;
 use std::ops::Range;
 use std::path::Path;
 
@@ -70,6 +71,8 @@ pub enum FoundAt {
     Page(Passage),
     /// In a sheet of a workbook.
     Row(SheetRow),
+    /// In a document that is shown as one text.
+    Quote(Quoted),
 }
 
 /// What was found on a page of a PDF.
@@ -97,6 +100,15 @@ pub struct SheetRow {
     pub words: String,
 }
 
+/// What was found in a text document or a presentation. Its preview doesn't number the lines as the search does, so it is
+/// told by the line itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Quoted {
+    /// The slide that the line is on, from 1. None in what has no slides.
+    pub slide: Option<usize>,
+    pub line: Quote,
+}
+
 #[cfg(test)]
 impl Found {
     /// All of line `line` of the file at `path`.
@@ -109,8 +121,8 @@ impl Found {
 }
 
 /// What to show of a file in its preview: a search's matching line that was pressed in the list. The preview of that file
-/// turns to its text, a PDF's pages or a workbook's sheets ([`frame`]), and the previewer scrolls to what was found and
-/// selects it, once.
+/// turns to its text, a PDF's pages, a workbook's sheets or a document ([`frame`]), and the previewer scrolls to what was
+/// found and selects or marks it, once.
 pub struct Spot {
     pub found: Found,
     /// Where a previewer has shown it: the pane and Quick Look each do so once.

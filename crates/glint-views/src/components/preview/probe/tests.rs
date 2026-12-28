@@ -283,6 +283,7 @@ fn what_is_read_of_a_document_is_shown_as_one(cx: &mut TestAppContext) {
         Ok(Reading {
             text: "# A letter\n\nDear **all**".to_owned(),
             more: true,
+            ..Reading::default()
         })
     };
     let (view, mut visual) = opened_document(cx, 10, written);

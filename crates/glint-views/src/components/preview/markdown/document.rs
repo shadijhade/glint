@@ -6,6 +6,7 @@ use super::pictures::{Pictures, StandIn};
 use super::properties::{Front, Mark};
 use super::{MarkdownPreview, alerts, copy};
 use crate::components::menus::Node;
+use crate::components::preview::Quoted;
 use crate::components::preview::find::Matches;
 use crate::kit::prelude::*;
 use crate::kit::{MarkdownExtensions, RangeHighlight, RenderedText, TextView, TextViewState};
@@ -45,6 +46,8 @@ pub struct Document {
     more: bool,
     /// The file that has its pictures in it, if it is a document made into Markdown.
     holder: Option<Arc<Path>>,
+    /// Where in `text` each slide begins, if it is a presentation.
+    slides: Arc<[usize]>,
 }
 
 impl Document {
@@ -64,6 +67,7 @@ impl Document {
             front,
             more: read.truncated || more,
             holder: None,
+            slides: Arc::default(),
         }
     }
 
@@ -71,7 +75,10 @@ impl Document {
     #[must_use]
     pub fn converted(file: PathBuf, reading: Reading) -> Option<Self> {
         let (text, more) = start_of(reading.text);
+        let slides = reading.slides.into_iter().filter(|start| *start < text.len());
+        let slides = slides.collect();
         (!text.is_empty()).then(|| Self {
+            slides,
             headings: Arc::new(outline::headings(&text, 0)),
             text: text.into(),
             front: Front::Nothing,
@@ -89,6 +96,9 @@ pub(super) struct Opened {
     /// The file goes on past what is shown.
     pub(super) more: bool,
     front: Front,
+    slides: Arc<[usize]>,
+    /// The words that the list's search found, in its [`text`](Self::text), until something else is gone to.
+    found: Option<Range<usize>>,
     /// How the view draws what isn't plain Markdown.
     extensions: MarkdownExtensions,
     state: Entity<TextViewState>,
@@ -129,6 +139,8 @@ impl Opened {
             links,
             more: document.more,
             front: document.front.clone(),
+            slides: document.slides.clone(),
+            found: None,
             extensions,
             state,
             pictures,
@@ -230,12 +242,43 @@ impl Opened {
         });
     }
 
-    /// Marks `matches`, places in its [`text`](Self::text), and over them the one gone to, which is scrolled to if it
-    /// is to be `revealed`.
+    /// Looks for the line that the list's search found, and gives where the words found in it are, to be marked. A slide
+    /// has lines that aren't shown, those of its notes: it is scrolled to instead.
+    pub(super) fn find(&mut self, wanted: &Quoted, cx: &mut App) -> Option<Range<usize>> {
+        let text = self.text(cx);
+        let mut pieces = text.pieces();
+        let mut slide = None;
+        if let Some(number) = wanted.slide {
+            slide = self.slide(number, text.source().len());
+            let shown = slide.clone().and_then(|slide| text.range_for_source(slide));
+            let shown = shown.unwrap_or_default();
+            pieces.retain(|piece| shown.contains(&piece.start));
+        }
+        self.found = wanted.line.place_in(text.as_str(), &pieces, self.more);
+        if let (None, Some(slide)) = (&self.found, slide) {
+            self.go_to(slide, cx);
+        }
+        self.found.clone()
+    }
+
+    /// Where the slide `number` (1 is the first) is in its source, which has `length` bytes.
+    fn slide(&self, number: usize, length: usize) -> Option<Range<usize>> {
+        let mut from = self.slides.iter().copied().skip(number.checked_sub(1)?);
+        Some(from.next()?..from.next().unwrap_or(length))
+    }
+
+    /// Something else is gone to than the words that the list's search found. Gives where those are.
+    pub(super) fn leave_found(&mut self) -> Option<Range<usize>> {
+        self.found.take()
+    }
+
+    /// Marks `matches`, places in its [`text`](Self::text), and over them the one gone to, or what the list's search
+    /// found. That is scrolled to if it is to be `revealed`.
     pub(super) fn mark(&mut self, matches: Option<&Matches<usize>>, revealed: bool, cx: &mut App) {
         let t = theme::tokens(cx);
         let (others, found) = (theme::match_tone(t), theme::found_tone(t));
-        let current = matches.and_then(Matches::current);
+        let is_found = self.found.is_some();
+        let current = self.found.clone().or_else(|| matches.and_then(Matches::current));
         let places = || matches.into_iter().flat_map(Matches::places).cloned();
         // The kit draws no marks in the properties.
         let each = places().map(|place| {
@@ -252,6 +295,7 @@ impl Opened {
         let marked = self.state.update(cx, |state, cx| {
             state.set_range_highlights(marks.chain(mark), cx)?;
             match &current {
+                Some(place) if revealed && is_found => state.reveal_range_in_middle(place.clone(), cx),
                 Some(place) if revealed => state.reveal_range(place.clone(), cx),
                 _ => Ok(()),
             }
@@ -275,6 +319,7 @@ impl Opened {
     /// Readies it to be kept out of sight, as it is and where it is. Its pictures, the most of it, are read again when
     /// it is back.
     pub(super) fn rest(&mut self, cx: &mut App) {
+        self.leave_found();
         self.mark(None, false, cx);
         self.pictures.update(cx, |pictures, _| pictures.let_go());
     }
@@ -306,6 +351,10 @@ fn extensions(front: &Front, marks: impl Iterator<Item = Mark>) -> MarkdownExten
 
 #[cfg(test)]
 impl Opened {
+    pub(super) fn found(&self) -> Option<Range<usize>> {
+        self.found.clone()
+    }
+
     pub(super) fn state(&self) -> &Entity<TextViewState> {
         &self.state
     }

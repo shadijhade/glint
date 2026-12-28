@@ -887,14 +887,19 @@ impl Inline {
                 bounds.top() + line_height * (row + 1) as f32,
             ),
         );
-        window.request_autoscroll(line);
         // A list scrolls the line to its edge, which layout may miss by a
         // fraction of a pixel.
-        let visible = window.content_mask().bounds.dilate(px(0.5));
-        reveal.report(
-            line,
-            line.top() >= visible.top() && line.bottom() <= visible.bottom(),
-        );
+        let seen = window.content_mask().bounds;
+        let visible = seen.dilate(px(0.5));
+        let is_visible = line.top() >= visible.top() && line.bottom() <= visible.bottom();
+        // Glint: with as much above and below it as the view has room for, a
+        // line comes to its middle.
+        let around = reveal.room_around(line_height, seen.size.height, is_visible);
+        window.request_autoscroll(Bounds::from_corners(
+            point(line.left(), line.top() - around),
+            point(line.right(), line.bottom() + around),
+        ));
+        reveal.report(line, is_visible);
     }
 
     /// Get link at given mouse position.

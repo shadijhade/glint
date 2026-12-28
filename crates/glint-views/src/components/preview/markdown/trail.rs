@@ -98,6 +98,17 @@ impl MarkdownPreview {
         }
     }
 
+    /// The path of the document that is previewed, from which links may have led on.
+    pub(super) fn previewed(&self) -> &str {
+        &self.trail.left.first().unwrap_or(&self.shown).links.path
+    }
+
+    /// Goes back to the document that is previewed.
+    pub(super) fn go_back_to_first(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.trail.left.truncate(1);
+        self.go_back(window, cx);
+    }
+
     /// Shows the document of `entry`'s file, the one previewed, as it is now that it was written since. The old one
     /// stays until then.
     pub(super) fn read_anew(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {

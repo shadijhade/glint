@@ -781,6 +781,23 @@ impl TextViewState {
         Ok(())
     }
 
+    /// [`Self::reveal_range`] of a scrollable view, but a line that is out of
+    /// view comes to the middle of it, with the lines around it, and not only
+    /// to its edge.
+    pub fn reveal_range_in_middle(
+        &mut self,
+        range: Range<usize>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), RangeHighlightError> {
+        if self.list_state.viewport_bounds().is_empty() {
+            // Its first frame isn't of its beginning then.
+            self.scroll_to_block(range.clone(), cx)?;
+        }
+        self.reveal_range(range, cx)?;
+        self.pending_reveal = self.pending_reveal.take().map(PendingReveal::to_middle);
+        Ok(())
+    }
+
     /// Scroll a scrollable view so that the block `range` starts in is at its
     /// top, or as near to it as the end of the content lets it be.
     ///
@@ -1175,7 +1192,7 @@ impl TextViewState {
         {
             self.pending_reveal = None;
         }
-        let Some(pending) = &self.pending_reveal else {
+        let Some(pending) = &mut self.pending_reveal else {
             return (None, None);
         };
 
@@ -1191,6 +1208,7 @@ impl TextViewState {
                 && (pending.is_block() || !pending.was_laid_out())
                 && block_off_screen(*ix)
         });
+        pending.is_seen_from(self.list_state.viewport_bounds(), reveal_block.is_some());
         let request = pending.request();
         if pending.is_block() {
             // A block has no line to wait for.

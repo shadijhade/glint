@@ -15,11 +15,16 @@ impl Scratch {
         Self(dir)
     }
 
-    /// The Markdown of a document named `name` with these `parts`.
-    fn read(&self, name: &str, parts: &[(&str, &str)]) -> String {
+    /// A document named `name` with these `parts`.
+    fn file(&self, name: &str, parts: &[(&str, &str)]) -> PathBuf {
         let path = self.0.join(name);
         zip(&path, parts);
-        let reading = read(&path).unwrap();
+        path
+    }
+
+    /// The Markdown of a document named `name` with these `parts`.
+    fn read(&self, name: &str, parts: &[(&str, &str)]) -> String {
+        let reading = read(&self.file(name, parts)).unwrap();
         assert!(!reading.more);
         reading.text
     }
@@ -398,8 +403,8 @@ fn a_table_has_its_cells_and_one_for_layout_is_taken_apart() {
     );
 }
 
-/// The Markdown of a presentation with the `slides`, which are in another order in its file, and `parts` beside them.
-fn presentation(test: &str, slides: &[&str], parts: &[(&str, &str)]) -> String {
+/// The parts of a presentation with the `slides`, which are in another order in its file.
+fn deck(slides: &[&str]) -> Vec<(String, String)> {
     let count = slides.len();
     let mut ids = String::new();
     let mut relations = String::new();
@@ -417,17 +422,28 @@ fn presentation(test: &str, slides: &[&str], parts: &[(&str, &str)]) -> String {
     }
     let ids = format!("<p:presentation><p:sldMasterIdLst/><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>");
     let relations = format!("<Relationships>{relations}</Relationships>");
+    let main = r#"<Relationships><Relationship Id="r" Type="x/officeDocument" Target="ppt/show.xml"/></Relationships>"#;
     let mut all = vec![
-        (
-            "_rels/.rels",
-            r#"<Relationships><Relationship Id="r" Type="x/officeDocument" Target="ppt/show.xml"/></Relationships>"#,
-        ),
-        ("ppt/show.xml", &ids),
-        ("ppt/_rels/show.xml.rels", &relations),
+        ("_rels/.rels".to_owned(), main.to_owned()),
+        ("ppt/show.xml".to_owned(), ids),
+        ("ppt/_rels/show.xml.rels".to_owned(), relations),
     ];
-    all.extend(trees.iter().map(|(name, tree)| (name.as_str(), tree.as_str())));
-    all.extend(parts);
-    Scratch::new(test).read("a.pptx", &all)
+    all.extend(trees);
+    all
+}
+
+/// `parts`, for a document's file.
+fn borrowed(parts: &[(String, String)]) -> Vec<(&str, &str)> {
+    parts
+        .iter()
+        .map(|(name, part)| (name.as_str(), part.as_str()))
+        .collect()
+}
+
+/// The Markdown of a presentation with the `slides`, and `parts` beside them.
+fn presentation(test: &str, slides: &[&str], parts: &[(&str, &str)]) -> String {
+    let deck = deck(slides);
+    Scratch::new(test).read("a.pptx", &[&borrowed(&deck), parts].concat())
 }
 
 /// A shape of the kind `place` in its layout, with the `paragraphs`.
@@ -493,6 +509,38 @@ Its line
 ## Slide 3"#;
     let parts = [("ppt/slides/_rels/slide2.xml.rels", relations)];
     assert_eq!(presentation("slides", &[&first.concat(), second, ""], &parts), expected);
+}
+
+/// Bug (issue #149): a search counted the slides by the names of their files, which stay as they are when a slide is
+/// moved, so a line said it was on another slide than the one that the preview has it on.
+#[test]
+fn a_slide_has_one_number_to_the_search_and_in_the_preview() {
+    let slides = ["Welcome", "Costs", "Thanks"].map(|text| shape("", &line("", text)));
+    let deck = deck(&slides.each_ref().map(String::as_str));
+    let scratch = Scratch::new("slide-numbers");
+    let path = scratch.file("a.pptx", &borrowed(&deck));
+    let found = crate::doctext::formats::slides(&path).unwrap();
+    let lines = [("slide 1", "Welcome"), ("slide 2", "Costs"), ("slide 3", "Thanks")];
+    assert_eq!(found, lines.map(|(label, text)| (label.to_owned(), text.to_owned())));
+
+    let reading = read(&path).unwrap();
+    let begin = reading.slides.iter().map(|&slide| reading.text.split_at(slide).1);
+    let shown: Vec<&str> = begin.map(|slide| slide.split("\n\n---").next().unwrap()).collect();
+    assert_eq!(
+        shown,
+        ["## Slide 1\n\nWelcome", "## Slide 2\n\nCosts", "## Slide 3\n\nThanks"]
+    );
+
+    // One whose file is gone keeps its number.
+    let parts: Vec<_> = borrowed(&deck)
+        .into_iter()
+        .filter(|(name, _)| *name != "ppt/slides/slide2.xml")
+        .collect();
+    let found = crate::doctext::formats::slides(&scratch.file("b.pptx", &parts)).unwrap();
+    assert_eq!(
+        found.iter().map(|(label, _)| label.as_str()).collect::<Vec<_>>(),
+        ["slide 1", "slide 3"]
+    );
 }
 
 #[test]

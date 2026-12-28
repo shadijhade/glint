@@ -17,12 +17,13 @@ const PER_PIXEL: u32 = 9525;
 /// How deep in one another lists can be on a slide.
 const DEPTHS: usize = 9;
 
-/// Writes the presentation `zip` to `to`.
+/// The parts of the presentation `zip` that have its slides, in the order they are shown in. The numbers in the names of
+/// their files are those of when they were made.
 ///
 /// # Errors
 ///
 /// When it has no main part, or that can't be read.
-pub(super) fn read(zip: &mut Zip, to: &mut Markdown) -> Result<(), Error> {
+pub(in crate::doctext) fn slide_parts(zip: &mut Zip) -> Result<Vec<String>, Error> {
     let (main, relations) = Relations::of_main(zip, "ppt/presentation.xml");
     let text = part_in(zip, &main)?;
     let mut xml = Xml::new(&text);
@@ -33,8 +34,17 @@ pub(super) fn read(zip: &mut Zip, to: &mut Markdown) -> Result<(), Error> {
             parts.extend(id.and_then(|id| relations.part(&id).map(str::to_owned)));
         });
     }
+    Ok(parts)
+}
+
+/// Writes the presentation `zip` to `to`.
+///
+/// # Errors
+///
+/// When it has no main part, or that can't be read.
+pub(super) fn read(zip: &mut Zip, to: &mut Markdown) -> Result<(), Error> {
     let mut layouts = HashMap::new();
-    for (nth, part) in parts.iter().enumerate() {
+    for (nth, part) in slide_parts(zip)?.iter().enumerate() {
         if to.is_full() {
             break;
         }
@@ -69,8 +79,7 @@ pub(super) fn push_slide(number: usize, title: &str, blocks: Vec<Block>, to: &mu
     } else {
         format!("{number}. {title}")
     };
-    to.push(Block::Rule);
-    to.push(Block::Heading(2, title));
+    to.begin_slide(&title);
     for block in blocks {
         to.push(block);
     }
