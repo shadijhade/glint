@@ -13111,6 +13111,19 @@ msgstr "סמלי קבצים"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Rename with a second click"
+msgstr "שנה שם בלחיצה שנייה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Click the name of the selected item to rename it, as in File Explorer. A "
+"double-click still opens it"
+msgstr ""
+"לחץ על שם הפריט הנבחר כדי לשנות את שמו, כמו בסייר הקבצים. לחיצה כפולה עדיין "
+"פותחת את הפריט"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Name a new archive right away"
 msgstr "תן שם לארכיון חדש מיד"
 

@@ -13042,6 +13042,19 @@ msgstr "Dosya simgeleri"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Rename with a second click"
+msgstr "İkinci tıklamayla yeniden adlandır"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Click the name of the selected item to rename it, as in File Explorer. A "
+"double-click still opens it"
+msgstr ""
+"Dosya Gezgini’ndeki gibi, seçili öğenin adına tıklayarak onu yeniden "
+"adlandırın. Çift tıklama öğeyi yine açar"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Name a new archive right away"
 msgstr "Yeni arşivi hemen adlandır"
 

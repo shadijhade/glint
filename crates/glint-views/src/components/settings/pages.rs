@@ -905,6 +905,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Rename with a second click"),
+        "slow double click twice single name edit f2 mouse pen file explorer",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Name a new archive right away"),
         "compress zip 7z rename after compressing select only",
     ),

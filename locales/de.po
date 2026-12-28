@@ -13201,6 +13201,19 @@ msgstr "Dateisymbole"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Rename with a second click"
+msgstr "Mit einem zweiten Klick umbenennen"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Click the name of the selected item to rename it, as in File Explorer. A "
+"double-click still opens it"
+msgstr ""
+"Klicken Sie auf den Namen des ausgewählten Elements, um es umzubenennen, wie "
+"im Datei-Explorer. Ein Doppelklick öffnet es weiterhin"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Name a new archive right away"
 msgstr "Ein neues Archiv gleich benennen"
 

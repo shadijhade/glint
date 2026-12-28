@@ -12556,6 +12556,17 @@ msgstr "文件图标"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Rename with a second click"
+msgstr "再次单击以重命名"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Click the name of the selected item to rename it, as in File Explorer. A "
+"double-click still opens it"
+msgstr "单击选中项目的名称即可重命名，与文件资源管理器相同。双击仍会打开该项目"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Name a new archive right away"
 msgstr "立即为新压缩包命名"
 

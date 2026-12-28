@@ -13056,6 +13056,19 @@ msgstr "Ícones de arquivos"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Rename with a second click"
+msgstr "Renomear com um segundo clique"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Click the name of the selected item to rename it, as in File Explorer. A "
+"double-click still opens it"
+msgstr ""
+"Clique no nome do item selecionado para renomeá-lo, como no Explorador de "
+"Arquivos. Clicar duas vezes continua a abri-lo"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Name a new archive right away"
 msgstr "Dar nome a um novo arquivo compactado na hora"
 

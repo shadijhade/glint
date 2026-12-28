@@ -529,7 +529,7 @@ pub struct FileList {
     rename: Option<RenameBox>,
     typeahead: Entity<TypeAhead>,
     press: Option<Press>,
-    /// A pen's second tap on a name, which renames the item.
+    /// A second click on a name, which renames the item.
     name_click: Entity<NameClick>,
     /// The press being handled is on an item's icon or its name.
     on_name: bool,

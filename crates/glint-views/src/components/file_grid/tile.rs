@@ -111,7 +111,7 @@ pub(super) struct Frame {
     pub on_down: Handler<(usize, MouseDownEvent)>,
     /// Shift and the letters of a tile's badge in hop mode.
     pub on_pick: Handler<PathBuf>,
-    /// A pen's second tap on a name, which renames the item.
+    /// A second click on a name, which renames the item.
     pub name_click: Entity<NameClick>,
     pub on_right_up: Handler<(usize, MouseUpEvent)>,
     pub on_hover: Handler<(usize, bool)>,
@@ -647,7 +647,7 @@ fn dimmed(frame: &Frame, entry: &FileEntry, selected: bool, status: Option<DiffS
     }
 }
 
-/// The name of `entry` listens for a pen's second tap where it is all that is selected, in the pane the keyboard is in.
+/// The name of `entry` listens for a second click where it is all that is selected, in the pane the keyboard is in.
 fn clicks_on<'a>(frame: &'a Frame, paint: &Paint, entry: &'a FileEntry) -> Clicks<'a> {
     let only_one = paint.selected && paint.shown_focus && frame.selection.len() == 1;
     only_one.then_some((&frame.name_click, entry.path.as_path()))
@@ -920,7 +920,7 @@ impl Plate {
     }
 }
 
-/// What hears a pen's second tap on a name, and the item it renames.
+/// What hears a second click on a name, and the item it renames.
 type Clicks<'a> = Option<(&'a Entity<NameClick>, &'a Path)>;
 
 /// `name`, listening to the `clicks` on it.

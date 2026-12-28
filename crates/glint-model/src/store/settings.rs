@@ -469,11 +469,16 @@ pub struct ListSettings {
 pub struct NamingSettings {
     /// Whether it does on an archive that was just made, on by default. Off, the archive is only selected.
     pub new_archives: bool,
+    /// Whether it does on a slow second click on the name of the one item selected, on by default.
+    pub slow_click: bool,
 }
 
 impl Default for NamingSettings {
     fn default() -> Self {
-        Self { new_archives: true }
+        Self {
+            new_archives: true,
+            slow_click: true,
+        }
     }
 }
 
@@ -991,6 +996,7 @@ impl Settings {
             !self.for_good.confirm,
             self.list.double_click_up,
             !self.naming.new_archives,
+            !self.naming.slow_click,
             self.tray.hide_icon,
             is_chosen(&self.file_dialogs),
         ];
@@ -1092,6 +1098,7 @@ impl Serialize for Settings {
         out.serialize_field("readmeOpen", &self.folder.readme_open)?;
         write_chosen(&mut out, "doubleClickUp", &self.list.double_click_up)?;
         write_switched_off(&mut out, "nameNewArchives", self.naming.new_archives)?;
+        write_switched_off(&mut out, "slowClickRenames", self.naming.slow_click)?;
         out.serialize_field("autoUpdate", &self.app.auto_update)?;
         out.serialize_field("haptics", &self.app.haptics)?;
         out.serialize_field("labels", &self.labels)?;
@@ -1207,6 +1214,7 @@ lenient_deserialize!(Settings {
     "readmeOpen" => folder.readme_open,
     "doubleClickUp" => list.double_click_up,
     "nameNewArchives" => naming.new_archives,
+    "slowClickRenames" => naming.slow_click,
     "autoUpdate" => app.auto_update,
     "haptics" => app.haptics,
     "labels" => labels,

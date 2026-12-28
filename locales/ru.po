@@ -13549,6 +13549,19 @@ msgstr "Значки файлов"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Rename with a second click"
+msgstr "Переименовывать вторым щелчком"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Click the name of the selected item to rename it, as in File Explorer. A "
+"double-click still opens it"
+msgstr ""
+"Щёлкните имя выделенного элемента, чтобы его изменить, как в Проводнике. "
+"Двойной щелчок по-прежнему открывает элемент"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Name a new archive right away"
 msgstr "Сразу давать имя новому архиву"
 

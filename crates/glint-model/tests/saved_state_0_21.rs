@@ -205,7 +205,10 @@ fn expected() -> AppState {
                 wide_folders: false,
             },
             list: ListSettings::default(),
-            naming: NamingSettings { new_archives: true },
+            naming: NamingSettings {
+                new_archives: true,
+                slow_click: true,
+            },
             quick_look: QuickLookSettings { plays: true },
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),

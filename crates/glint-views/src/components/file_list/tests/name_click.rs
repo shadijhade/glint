@@ -1,22 +1,8 @@
-//! A pen's second tap on a name, which renames the item as in File Explorer, and what keeps one from doing so.
+//! A second click on a name, which renames the item as in File Explorer, and what keeps one from doing so.
 
 use super::*;
 
-/// [`open`], with a pen in the hand.
-fn open_with_pen(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Ui {
-    let mut ui = open(cx, disk, path);
-    ui.take_pen();
-    ui
-}
-
 impl Ui {
-    /// Every press from now on is a pen's.
-    fn take_pen(&mut self) {
-        self.list.update(&mut self.visual, |list, cx| {
-            list.name_click.update(cx, |click, _| click.take_pen());
-        });
-    }
-
     /// A point on the name in row `i`.
     fn name_at(&mut self, i: usize) -> Point<Pixels> {
         let row = self.row_at(i);
@@ -50,39 +36,43 @@ impl Ui {
 }
 
 #[gpui_kit::test]
-fn a_mouses_second_click_on_a_name_renames_nothing(cx: &mut TestAppContext) {
+fn a_second_click_on_a_name_opens_its_box_once_it_cant_be_a_double_click(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &small_disk(), "C:\\x");
     let name = ui.name_at(1);
-    for _ in 0..3 {
-        ui.click_and_wait(name);
-        assert_eq!((ui.selected(), ui.renaming()), (vec!["alpha.txt".to_string()], None));
-    }
-    // The mouse has selected the item, so the pen's first tap on the name is a second one.
-    ui.take_pen();
-    ui.click_and_wait(name);
-    assert_eq!(ui.renaming().as_deref(), Some("alpha.txt"));
-}
-
-#[gpui_kit::test]
-fn a_second_tap_on_a_name_opens_its_box_once_it_cant_be_a_double_tap(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut ui = open_with_pen(cx, &small_disk(), "C:\\x");
-    let name = ui.name_at(1);
-    // The first tap selects the item, and nothing comes of it later.
+    // The first click selects the item, and nothing comes of it later.
     ui.click_and_wait(name);
     assert_eq!((ui.selected(), ui.renaming()), (vec!["alpha.txt".to_string()], None));
     ui.click_at(name, 1);
-    assert_eq!(ui.renaming(), None, "it may be half of a double tap");
+    assert_eq!(ui.renaming(), None, "it may be half of a double click");
     ui.wait_out();
     assert_eq!(ui.renaming().as_deref(), Some("alpha.txt"));
     assert_eq!(ui.role_of("New name"), Some(Role::TextInput));
 }
 
 #[gpui_kit::test]
-fn a_double_tap_on_a_name_opens_the_item_and_leaves_its_name(cx: &mut TestAppContext) {
+fn a_second_click_on_a_name_renames_nothing_where_settings_say_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open_with_pen(cx, &small_disk(), "C:\\x");
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let set = |ui: &mut Ui, on: bool| {
+        ui.visual
+            .update(|_, cx| state::update(cx, |s| s.naming.slow_click = on));
+    };
+    set(&mut ui, false);
+    let name = ui.name_at(1);
+    for _ in 0..3 {
+        ui.click_and_wait(name);
+        assert_eq!((ui.selected(), ui.renaming()), (vec!["alpha.txt".to_string()], None));
+    }
+    set(&mut ui, true);
+    ui.click_and_wait(name);
+    assert_eq!(ui.renaming().as_deref(), Some("alpha.txt"));
+}
+
+#[gpui_kit::test]
+fn a_double_click_on_a_name_opens_the_item_and_leaves_its_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
     let name = ui.name_at(0);
     ui.click_and_wait(name);
     ui.click_at(name, 1);
@@ -93,9 +83,9 @@ fn a_double_tap_on_a_name_opens_the_item_and_leaves_its_name(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn a_tap_beside_the_name_or_not_a_second_one_renames_nothing(cx: &mut TestAppContext) {
+fn a_click_beside_the_name_or_not_a_second_one_renames_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open_with_pen(cx, &small_disk(), "C:\\x");
+    let mut ui = open(cx, &small_disk(), "C:\\x");
     let (row, name) = (ui.row_at(1), ui.name_at(1));
     ui.click_and_wait(name);
     // Its picture, and the row beyond its name.
@@ -103,7 +93,7 @@ fn a_tap_beside_the_name_or_not_a_second_one_renames_nothing(cx: &mut TestAppCon
         ui.click_and_wait(beside);
         assert_eq!(ui.renaming(), None, "{beside:?}");
     }
-    // With a key held, or the tap that brings the window to the front.
+    // With a key held, or the click that brings the window to the front.
     let click = MouseDownEvent {
         position: name,
         button: MouseButton::Left,
@@ -133,9 +123,9 @@ fn a_tap_beside_the_name_or_not_a_second_one_renames_nothing(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn a_tap_on_the_name_of_one_of_several_selects_it_alone(cx: &mut TestAppContext) {
+fn a_click_on_the_name_of_one_of_several_selects_it_alone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open_with_pen(cx, &small_disk(), "C:\\x");
+    let mut ui = open(cx, &small_disk(), "C:\\x");
     ui.click(1);
     ui.click_with(2, Modifiers::control());
     let name = ui.name_at(2);
@@ -151,11 +141,11 @@ fn a_names_tooltip_doesnt_come_over_its_box(cx: &mut TestAppContext) {
     let disk = FakeDisk::new();
     let long = format!("{}.txt", "a long name".repeat(30));
     disk.folder("C:\\x", vec![file("C:\\x", &long, 1, 0)]);
-    let mut ui = open_with_pen(cx, &disk, "C:\\x");
+    let mut ui = open(cx, &disk, "C:\\x");
     let name = ui.name_at(0);
     ui.click_and_wait(name);
     assert!(testing::has_a_tip(&mut ui.visual, name));
-    // The pen is still over the name when the box opens there.
+    // The pointer is still over the name when the box opens there.
     ui.click_and_wait(name);
     assert_eq!(ui.renaming(), Some(long));
     assert!(!testing::has_a_tip(&mut ui.visual, name));
@@ -168,7 +158,7 @@ type Act = fn(&mut Ui);
 fn anything_done_before_the_box_opens_keeps_it_shut(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = big_disk(60);
-    let mut ui = open_with_pen(cx, &disk, "C:\\big");
+    let mut ui = open(cx, &disk, "C:\\big");
     let name = ui.name_at(1);
     ui.click_and_wait(name);
     let chosen = ui.selected();

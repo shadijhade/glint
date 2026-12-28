@@ -327,7 +327,7 @@ pub struct FileGrid {
     /// It had no row then: a new file in a big folder is selected a moment before the rows are in order with it.
     awaits_row: bool,
     press: Option<Press>,
-    /// A pen's second tap on a name, which renames the item.
+    /// A second click on a name, which renames the item.
     name_click: Entity<NameClick>,
     /// The pointer rests on a tile: the wait before its item is looked at ahead (`aware::rest_on`).
     resting: Option<Task<()>>,

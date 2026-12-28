@@ -13873,6 +13873,19 @@ msgstr "أيقونات الملفات"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Rename with a second click"
+msgstr "إعادة التسمية بنقرة ثانية"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Click the name of the selected item to rename it, as in File Explorer. A "
+"double-click still opens it"
+msgstr ""
+"انقر اسم العنصر المحدد لإعادة تسميته، كما في مستكشف الملفات. ويبقى النقر "
+"المزدوج لفتحه"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Name a new archive right away"
 msgstr "تسمية الأرشيف الجديد فورًا"
 
