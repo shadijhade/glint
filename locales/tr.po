@@ -13151,6 +13151,26 @@ msgstr "Onları kenar çubuğuna da, sizinkilerden sonra sabitler"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Switch to new tabs"
+msgstr "Yeni sekmelere geç"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A folder that you open in a new tab is shown at once. Off, its tab waits "
+"beside the one you are in"
+msgstr ""
+"Yeni sekmede açtığınız klasör hemen gösterilir. Kapalıyken sekmesi, "
+"bulunduğunuz sekmenin yanında bekler"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "Sekmeler"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Her bölmenin üstünde yol"
 
@@ -14547,12 +14567,6 @@ msgstr "Hava durumu"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Over everything"
 msgstr "Her şeyin üstünde"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Tabs"
-msgstr "Sekmeler"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

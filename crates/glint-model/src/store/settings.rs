@@ -338,6 +338,8 @@ pub struct Settings {
     pub quick_look: QuickLookSettings,
     /// How the two panes look side by side.
     pub panes: PanesSettings,
+    /// What becomes of a tab that is opened from a folder.
+    pub tabs: TabSettings,
     /// What This PC shows.
     pub this_pc: ThisPcSettings,
     /// How Glint starts and stays.
@@ -470,6 +472,13 @@ pub struct QuickLookSettings {
 pub struct PanesSettings {
     /// Whether each pane has its folder's path over its files, off by default.
     pub paths: bool,
+}
+
+/// A tab that is opened from a folder: with the middle button, by a key or from a menu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TabSettings {
+    /// Whether it is shown at once rather than beside the one in front, off by default.
+    pub new_in_front: bool,
 }
 
 /// What This PC shows.
@@ -823,6 +832,7 @@ impl Default for Settings {
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             panes: PanesSettings::default(),
+            tabs: TabSettings::default(),
             this_pc: ThisPcSettings { folders: true },
             startup: StartupSettings {
                 restore_tabs: true,
@@ -949,6 +959,7 @@ impl Settings {
             self.list.stripes,
             !self.quick_look.plays,
             self.panes.paths,
+            self.tabs.new_in_front,
             !self.this_pc.folders,
             !self.for_good.confirm,
             self.list.double_click_up,
@@ -956,6 +967,25 @@ impl Settings {
             is_chosen(&self.file_dialogs),
         ];
         chosen.iter().filter(|chosen| **chosen).count()
+    }
+
+    /// The sidebar's part of the file: what it shows, in which order, and how it looks.
+    ///
+    /// # Errors
+    ///
+    /// When `out` can't take a field.
+    fn write_sidebar<S>(&self, out: &mut S) -> Result<(), S::Error>
+    where
+        S: serde::ser::SerializeStruct,
+    {
+        out.serialize_field("sidebarTiles", &self.sidebar.sidebar_tiles)?;
+        out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
+        write_chosen(out, "sidebarHidden", &self.sidebar_hidden)?;
+        write_chosen(out, "sidebarOrder", &self.sidebar_order)?;
+        write_chosen(out, "sidebarFootOrder", &self.sidebar_foot_order)?;
+        write_switched_off(out, "compactFooter", self.rail.compact_footer)?;
+        write_chosen(out, "sidebarClouds", &self.clouds.in_sidebar)?;
+        write_chosen(out, "sidebarOpensOnHover", &self.rail.opens_on_hover)
     }
 }
 
@@ -1006,6 +1036,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
+        write_chosen(&mut out, "newTabsInFront", &self.tabs.new_in_front)?;
         write_switched_off(&mut out, "thisPcFolders", self.this_pc.folders)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
         write_switched_off(&mut out, "confirmDeleteForGood", self.for_good.confirm)?;
@@ -1036,14 +1067,7 @@ impl Serialize for Settings {
         out.serialize_field("haptics", &self.app.haptics)?;
         out.serialize_field("labels", &self.labels)?;
         out.serialize_field("followXyplorer", &self.app.follow_xyplorer)?;
-        out.serialize_field("sidebarTiles", &self.sidebar.sidebar_tiles)?;
-        out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
-        write_chosen(&mut out, "sidebarHidden", &self.sidebar_hidden)?;
-        write_chosen(&mut out, "sidebarOrder", &self.sidebar_order)?;
-        write_chosen(&mut out, "sidebarFootOrder", &self.sidebar_foot_order)?;
-        write_switched_off(&mut out, "compactFooter", self.rail.compact_footer)?;
-        write_chosen(&mut out, "sidebarClouds", &self.clouds.in_sidebar)?;
-        write_chosen(&mut out, "sidebarOpensOnHover", &self.rail.opens_on_hover)?;
+        self.write_sidebar(&mut out)?;
         write_chosen(&mut out, "hideHead", &self.hides.head)?;
         write_chosen(&mut out, "hideColumnHeads", &self.hides.column_heads)?;
         write_chosen(&mut out, "hideToolbar", &self.hides.toolbar)?;
@@ -1125,6 +1149,7 @@ lenient_deserialize!(Settings {
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
     "panePaths" => panes.paths,
+    "newTabsInFront" => tabs.new_in_front,
     "thisPcFolders" => this_pc.folders,
     "confirmDelete" => file_ops.confirm_delete,
     "confirmDeleteForGood" => for_good.confirm,

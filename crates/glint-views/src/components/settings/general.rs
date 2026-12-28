@@ -270,6 +270,7 @@ impl SettingsView {
             "grid" => Self::grid(&s, t, cx),
             "file-icons" => self.file_icons(&s, t),
             "sidebar" => Self::sidebar(&s, t),
+            "tabs" => Self::tabs(&s, t),
             "panes" => Self::panes(&s, t),
             "this-pc" => Self::this_pc(&s, t),
             "gallery" => Self::gallery(&s, t, cx),

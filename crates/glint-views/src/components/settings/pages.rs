@@ -238,6 +238,7 @@ impl Page {
                 "grid",
                 "file-icons",
                 "sidebar",
+                "tabs",
                 "panes",
                 "this-pc",
                 "gallery",
@@ -895,6 +896,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Files,
         glint_model::english!("Double-click an empty part to go up"),
         "double click background blank space parent folder back mouse",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Switch to new tabs"),
+        "open in new tab front foreground background behind middle click go to follow immediately at once browser",
     ),
     entry(
         Page::Files,

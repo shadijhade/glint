@@ -245,13 +245,6 @@ impl Explorer {
         }
     }
 
-    /// Opens each of `folders` in a tab of its own ([`Explorer::open_in_new_tab`]).
-    pub fn open_in_tabs(&mut self, folders: Vec<Location>, cx: &mut Context<Self>) {
-        for folder in folders {
-            self.open_in_new_tab(folder, cx);
-        }
-    }
-
     /// `typed` as a whole path: a name, `..` or `\Windows` is read from the folder shown, as a prompt there reads it.
     /// `None` for one of those where no folder is shown.
     fn read_from_shown(&self, typed: &str) -> Option<String> {

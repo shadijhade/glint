@@ -13232,6 +13232,26 @@ msgstr "Las ancla también en la barra lateral, después de las tuyas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Switch to new tabs"
+msgstr "Ir a las pestañas nuevas"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A folder that you open in a new tab is shown at once. Off, its tab waits "
+"beside the one you are in"
+msgstr ""
+"Una carpeta que abres en una pestaña nueva se muestra al momento. Si está "
+"desactivado, su pestaña espera junto a la actual"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "Pestañas"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Una ruta sobre cada panel"
 
@@ -14637,12 +14657,6 @@ msgstr "Clima"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Over everything"
 msgstr "Capa superior"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Tabs"
-msgstr "Pestañas"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

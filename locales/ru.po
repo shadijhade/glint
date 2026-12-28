@@ -13656,6 +13656,26 @@ msgstr "Закрепляет их и на боковой панели, посл�
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Switch to new tabs"
+msgstr "Переходить на новые вкладки"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A folder that you open in a new tab is shown at once. Off, its tab waits "
+"beside the one you are in"
+msgstr ""
+"Папка, открытая в новой вкладке, показывается сразу. Если выключено, её "
+"вкладка ждёт рядом с текущей"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "Вкладки"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Путь над каждой панелью"
 
@@ -15074,12 +15094,6 @@ msgstr "Погода"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Over everything"
 msgstr "Поверх всего"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Tabs"
-msgstr "Вкладки"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

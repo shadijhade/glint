@@ -13508,6 +13508,26 @@ msgstr "Przypina je także do paska bocznego, za Twoimi"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Switch to new tabs"
+msgstr "Przechodź do nowych kart"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A folder that you open in a new tab is shown at once. Off, its tab waits "
+"beside the one you are in"
+msgstr ""
+"Folder otwarty w nowej karcie pojawia się od razu. Po wyłączeniu jego karta "
+"czeka obok bieżącej"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "Karty"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Ścieżka nad każdym panelem"
 
@@ -14916,12 +14936,6 @@ msgstr "Pogoda"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Over everything"
 msgstr "Nad wszystkim"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Tabs"
-msgstr "Karty"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

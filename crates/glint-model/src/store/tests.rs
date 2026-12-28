@@ -263,6 +263,18 @@ fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
+fn a_new_tab_opens_behind_until_that_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.tabs.new_in_front);
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("newTabsInFront"), "{json}");
+    state.settings.tabs.new_in_front = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""newTabsInFront":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn deleting_for_good_asks_and_is_saved_once_it_doesnt() {
     let mut state = AppState::default();
     assert!(state.settings.for_good.confirm);

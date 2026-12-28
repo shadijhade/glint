@@ -902,6 +902,24 @@ fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAp
     assert_eq!(h.path(cx), "C:\\b");
 }
 
+/// Issue #145.
+#[gpui_kit::test]
+fn a_new_tab_is_shown_at_once_where_settings_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    cx.update(|cx| crate::state::update(cx, |s| s.tabs.new_in_front = true));
+    h.run(cx, |e, cx| e.open_in_new_tab(Location::from_path("C:\\b"), cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b"]);
+    assert_eq!(h.path(cx), "C:\\b");
+    // Of several the first is shown, and the others wait after it.
+    let several = ["C:\\c", "C:\\a"].map(Location::from_path).to_vec();
+    h.run(cx, |e, cx| e.open_in_tabs(several, cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c", "C:\\a"]);
+    assert_eq!(h.path(cx), "C:\\c");
+}
+
 #[gpui_kit::test]
 fn dual_pane_view_keeps_the_right_panes_tabs_while_hidden(cx: &mut TestAppContext) {
     let _guard = testing::lock();

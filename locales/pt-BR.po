@@ -13163,6 +13163,26 @@ msgstr "Fixa-as também na barra lateral, depois das suas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Switch to new tabs"
+msgstr "Ir para as novas guias"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A folder that you open in a new tab is shown at once. Off, its tab waits "
+"beside the one you are in"
+msgstr ""
+"Uma pasta que você abre em uma nova guia aparece na hora. Se desativado, a "
+"guia dela espera ao lado da atual"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "Guias"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Um caminho por painel"
 
@@ -14558,12 +14578,6 @@ msgstr "Clima"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Over everything"
 msgstr "Sobre tudo"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Tabs"
-msgstr "Guias"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

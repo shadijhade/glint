@@ -13215,6 +13215,26 @@ msgstr "מצמיד אותן גם לסרגל הצד, אחרי אלה שלך"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Switch to new tabs"
+msgstr "עבור לכרטיסיות חדשות"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A folder that you open in a new tab is shown at once. Off, its tab waits "
+"beside the one you are in"
+msgstr ""
+"תיקייה שנפתחת בכרטיסייה חדשה מוצגת מיד. כשכבוי, הכרטיסייה שלה מחכה ליד "
+"הנוכחית"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "כרטיסיות"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "נתיב מעל כל חלונית"
 
@@ -14587,12 +14607,6 @@ msgstr "מזג אוויר"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Over everything"
 msgstr "מעל הכול"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Tabs"
-msgstr "כרטיסיות"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

@@ -178,16 +178,30 @@ impl Explorer {
         self.activate_tab(id, cx);
     }
 
-    /// Middle-click on a folder: a new tab for it next to the current one, staying where you are.
-    /// Several in a row go after each other, as in a browser.
+    /// Middle-click on a folder: a new tab for it next to the current one, staying where you are unless Settings say to
+    /// go there. Several in a row go after each other, as in a browser.
     pub fn open_in_new_tab(&mut self, location: Location, cx: &mut Context<Self>) {
-        if self.add_next_tab(location, cx).is_some() {
+        self.open_in_tabs(vec![location], cx);
+    }
+
+    /// Opens each of `folders` in a tab of its own ([`Explorer::open_in_new_tab`]). The first of them is the one gone to.
+    pub fn open_in_tabs(&mut self, folders: Vec<Location>, cx: &mut Context<Self>) {
+        let mut first = None;
+        for folder in folders {
+            let added = self.add_next_tab(folder, cx);
+            first = first.or(added);
+        }
+        let Some(first) = first else { return };
+        if crate::state::settings(cx).tabs.new_in_front {
+            self.activate_tab(first, cx);
+        } else {
             cx.emit(ExplorerEvent::TabsChanged);
             self.changed(cx);
         }
     }
 
-    /// Middle-click on a folder of the sidebar's tree, which nothing else opens there: the same, and the new tab is shown.
+    /// Middle-click on a folder of the sidebar's tree, which nothing else opens there: the same, and the new tab is shown
+    /// whatever Settings say.
     pub fn show_in_new_tab(&mut self, location: Location, cx: &mut Context<Self>) {
         if let Some(added) = self.add_next_tab(location, cx) {
             self.activate_tab(added, cx);

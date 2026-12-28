@@ -299,6 +299,17 @@ fn patterns_are_added_trimmed_once_and_taken_out_with_their_cross(cx: &mut TestA
     assert!(has(&mut visual, "Stop excluding مجلد_قديم"));
 }
 
+/// Issue #145.
+#[gpui_kit::test]
+fn where_a_new_tab_goes_can_be_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    assert!(!settings(&mut visual).tabs.new_in_front);
+    go_to(&mut visual, "tabs");
+    click(&mut visual, "settings-switch-new-tabs-in-front");
+    assert!(settings(&mut visual).tabs.new_in_front);
+}
+
 /// Issue #117.
 #[gpui_kit::test]
 fn the_types_with_windows_icons_are_there_with_their_switch_and_can_be_typed_in_one_go(cx: &mut TestAppContext) {

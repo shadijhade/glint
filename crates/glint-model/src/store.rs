@@ -39,8 +39,8 @@ pub use settings::{
     Accent, AppSettings, Backdrop, CleanupSettings, CloudSettings, Column, ColumnWidths, CompareSettings,
     FileOpSettings, FolderSettings, FontSize, ForGoodSettings, GridSettings, HiddenSettings, InterfaceSize,
     ListSettings, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RailSettings,
-    Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TextSearchSettings, TextWeight, Theme,
-    ThisPcSettings, TitleBarSettings, TransferSettings, TraySettings, TreeSettings, WindowsIcons,
+    Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TabSettings, TextSearchSettings,
+    TextWeight, Theme, ThisPcSettings, TitleBarSettings, TransferSettings, TraySettings, TreeSettings, WindowsIcons,
 };
 pub use theme_memory::{Brought, Sent, ThemeMemory, Worn};
 pub use travel::{Anchors, Travel, Volume};

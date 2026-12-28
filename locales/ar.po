@@ -13980,6 +13980,26 @@ msgstr "يثبّتها في الشريط الجانبي أيضًا، بعد ما
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Switch to new tabs"
+msgstr "الانتقال إلى علامات التبويب الجديدة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A folder that you open in a new tab is shown at once. Off, its tab waits "
+"beside the one you are in"
+msgstr ""
+"يظهر المجلد الذي تفتحه في علامة تبويب جديدة على الفور. عند الإيقاف، تنتظر "
+"علامته بجانب العلامة التي أنت فيها"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "علامات التبويب"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "مسار فوق كل جزء"
 
@@ -15409,12 +15429,6 @@ msgstr "الطقس"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Over everything"
 msgstr "فوق كل شيء"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Tabs"
-msgstr "علامات التبويب"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

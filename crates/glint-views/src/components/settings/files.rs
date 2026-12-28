@@ -363,6 +363,21 @@ impl SettingsView {
         )
     }
 
+    /// What becomes of a folder's new tab.
+    pub(super) fn tabs(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "new-tabs-in-front",
+            t!("Switch to new tabs"),
+            Some(t!(
+                "A folder that you open in a new tab is shown at once. Off, its tab waits beside the one you are in"
+            )),
+            s.tabs.new_in_front,
+            |s, v| s.tabs.new_in_front = v,
+            t,
+        )];
+        widgets::section("tabs", t!("Tabs"), None, rows, t)
+    }
+
     /// Folders side by side.
     pub(super) fn panes(s: &Settings, t: &theme::Tokens) -> AnyElement {
         let rows = vec![Self::flag(
