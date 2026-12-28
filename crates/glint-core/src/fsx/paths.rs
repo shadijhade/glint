@@ -5,7 +5,10 @@ use super::network::on_other_computer;
 use super::win::stat;
 use crate::archive;
 use crate::host::async_runtime::spawn_blocking;
-use glint_model::paths::{device_path, into_text, is_device_path, server_alone};
+use glint_model::aware::path::{below_this_pc, copied_path};
+use glint_model::paths::{device_name, device_path, into_text, is_device_path, server_alone};
+use glint_win::com::Sta;
+use glint_win::shell::device;
 use glint_win::text::{absolute, exact_path};
 use glint_win::volumes::NoDiskDialogs;
 use std::collections::{HashMap, HashSet};
@@ -148,6 +151,12 @@ pub fn normalize(input: &str) -> Result<String, Error> {
     if let Some(path) = device_path(trimmed) {
         return Ok(path);
     }
+    if let Some(path) = from_this_pc(trimmed) {
+        return Ok(path);
+    }
+    if is_this_pc_path(trimmed) {
+        return Err(Error::NotFound(trimmed.to_owned()));
+    }
     // Windows' own clean-up, which drops them.
     let path = std::path::absolute(expand(trimmed))?;
     Ok(into_text(normalize_path(&path)?))
@@ -169,7 +178,54 @@ pub fn normalize_exact(input: &str) -> Result<String, Error> {
     if let Some(path) = device_path(text.trim_start()) {
         return Ok(path);
     }
+    let shown = text.trim_start();
+    if let Some(path) = from_this_pc(shown) {
+        return Ok(path);
+    }
+    if is_this_pc_path(shown) {
+        return Err(Error::NotFound(shown.to_owned()));
+    }
     Ok(into_text(normalize_path(Path::new(&expand(text.trim_start())))?))
+}
+
+/// The `shell:Devices\…` path of a phone path File Explorer shows under This PC, such as `This PC\Pixel 8\DCIM`. None
+/// when `text` is not that shape, or no plugged-in device has that name.
+fn from_this_pc(text: &str) -> Option<String> {
+    let rest = this_pc_rest(text)?;
+    let mut names = rest.split(['\\', '/']).filter(|name| !name.is_empty());
+    let asked = names.next()?;
+    let _apartment = Sta::enter().ok()?;
+    let found = device::devices().ok()?;
+    let device = found
+        .iter()
+        .find(|path| device_name(&into_text(path.as_os_str())).is_some_and(|name| name.eq_ignore_ascii_case(asked)))?;
+    let mut path = into_text(device.as_os_str());
+    for name in names {
+        path.push('\\');
+        path.push_str(name);
+    }
+    device_path(&path)
+}
+
+/// Whether `text` is a phone path File Explorer shows under This PC, whether or not that phone is plugged in.
+pub(crate) fn shown_on_this_pc(text: &str) -> bool {
+    is_this_pc_path(text)
+}
+
+/// Whether `text` is a phone path File Explorer shows under This PC, whether or not that phone is plugged in.
+fn is_this_pc_path(text: &str) -> bool {
+    this_pc_rest(text).is_some()
+}
+
+/// The names after This PC in `text`, as [`from_this_pc`] reads them.
+fn this_pc_rest(text: &str) -> Option<String> {
+    let path = copied_path(text).unwrap_or(text);
+    if let Some(rest) = below_this_pc(path, None) {
+        return Some(rest.to_owned());
+    }
+    let _apartment = Sta::enter().ok()?;
+    let shown = device::this_pc_name().map(|name| into_text(name))?;
+    below_this_pc(path, Some(&shown)).map(str::to_owned)
 }
 
 /// `text` with %VARS% and ~ expanded, its slashes flipped, and "c:" made "c:\".

@@ -29,7 +29,7 @@ use windows::Win32::System::SystemServices::{SFGAO_FOLDER, SFGAO_STREAM};
 use windows::Win32::UI::Shell::{
     FOLDERID_ComputerFolder, IShellItem, IShellItem2, IShellItemArray, KF_FLAG_DEFAULT,
     SHCreateShellItemArrayFromDataObject, SHGetKnownFolderItem, SIGDN_DESKTOPABSOLUTEEDITING,
-    SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_PARENTRELATIVEFORADDRESSBAR,
+    SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEFORADDRESSBAR,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     DBT_DEVTYP_DEVICEINTERFACE, DEV_BROADCAST_DEVICEINTERFACE_W, DEVICE_NOTIFY_WINDOW_HANDLE, HDEVNOTIFY,
@@ -39,6 +39,16 @@ use windows::core::{GUID, Interface as _, PCWSTR};
 
 /// What the path of a device begins with, and that of everything on it.
 pub const DEVICES: &str = "shell:Devices";
+
+/// The name Windows gives This PC, such as "Dieser PC". None when Windows can't say.
+///
+/// COM should be initialized on the calling thread, as for the rest of this module.
+#[must_use]
+pub fn this_pc_name() -> Option<OsString> {
+    // SAFETY: the ID is a static, and without a token the call reads this account's folders.
+    let this_pc: IShellItem = unsafe { SHGetKnownFolderItem(&FOLDERID_ComputerFolder, KF_FLAG_DEFAULT, None) }.ok()?;
+    display_name(&this_pc, SIGDN_NORMALDISPLAY)
+}
 
 /// The class of the interfaces that Windows has for portable devices (`GUID_DEVINTERFACE_WPD`).
 const PORTABLE: GUID = GUID::from_u128(0x6ac27878_a6fa_4155_ba85_f98f491d4f33);

@@ -4,13 +4,43 @@
 //! `glint_core::fsx::peek_path` finds out whether anything is there.
 
 /// The path that `text` is, without the quotes, white space and invisible marks around it: one that starts at a drive
-/// (`C:\Users`) or at another computer (`\\nas\films`). None for any other text, and for several paths.
+/// (`C:\Users`), at another computer (`\\nas\films`), or at This PC and a phone (`This PC\Pixel 8\DCIM`). None for any
+/// other text, and for several paths.
 #[must_use]
 pub fn copied_path(text: &str) -> Option<&str> {
     let path = text.trim_matches(|c: char| c == '"' || c.is_whitespace() || is_direction_mark(c));
-    let below = below_drive(path).or_else(|| below_server(path))?;
+    let below = below_drive(path)
+        .or_else(|| below_server(path))
+        .or_else(|| below_this_pc(path, None))?;
     let in_no_name = |c: char| c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*');
     (!below.contains(in_no_name)).then_some(path)
+}
+
+/// What follows This PC in `path`, when `path` is a phone path File Explorer shows: This PC, in English, as Glint's
+/// catalogs name it, or as `windows` names it, then the device and the folders in it. None for any other text.
+#[must_use]
+pub fn below_this_pc<'a>(path: &'a str, windows: Option<&str>) -> Option<&'a str> {
+    let (first, rest) = path.split_once(['\\', '/'])?;
+    let named = this_pc_name(first) || windows.is_some_and(|shown| first.eq_ignore_ascii_case(shown));
+    (named && !rest.is_empty() && !rest.starts_with(['\\', '/'])).then_some(rest)
+}
+
+/// Names File Explorer and Glint's catalogs give This PC. A pasted phone path starts with one of them.
+#[must_use]
+pub fn this_pc_name(name: &str) -> bool {
+    const NAMES: &[&str] = &[
+        "This PC",
+        "Dieser PC",
+        "Este equipo",
+        "Este Computador",
+        "Ten komputer",
+        "Bu bilgisayar",
+        "Этот компьютер",
+        "此电脑",
+        "מחשב זה",
+        "هذا الكمبيوتر",
+    ];
+    NAMES.iter().any(|known| name.eq_ignore_ascii_case(known))
 }
 
 /// A mark that only says which way text runs. Windows puts one before a path copied from the Security page of a file's
@@ -58,6 +88,13 @@ mod tests {
             ("\u{202A}C:\\Users\\me\\notes.txt", r"C:\Users\me\notes.txt"),
             // Other programs: forward slashes, and a line break after it.
             ("c:/work/glint\r\n", "c:/work/glint"),
+            // A phone, as File Explorer's address bar shows it.
+            (
+                r"Dieser PC\POCO X8 Pro Max\Interner gemeinsamer Speicher",
+                r"Dieser PC\POCO X8 Pro Max\Interner gemeinsamer Speicher",
+            ),
+            (r"This PC\POCO X8 Pro Max", r"This PC\POCO X8 Pro Max"),
+            ("\"This PC\\Pixel 8\\DCIM\"", r"This PC\Pixel 8\DCIM"),
         ] {
             assert_eq!(copied_path(text), Some(path), "{text:?}");
         }
@@ -91,8 +128,25 @@ mod tests {
             r"\\\\nas\\films",
             r"\\.\PhysicalDrive0",
             r"\\?\C:\Users",
+            "This PC",
+            r"This PC\",
+            r"Users\me",
+            r"This PC\Pixel 8\DCIM\*.jpg",
         ] {
             assert_eq!(copied_path(text), None, "{text:?}");
         }
+    }
+
+    #[test]
+    fn a_phone_path_under_this_pc_keeps_the_names_after_it() {
+        assert_eq!(below_this_pc(r"This PC\Pixel 8\DCIM", None), Some(r"Pixel 8\DCIM"));
+        assert_eq!(below_this_pc(r"Dieser PC/Pixel 8", None), Some("Pixel 8"));
+        assert_eq!(
+            below_this_pc(r"My Computer\Pixel 8", Some("My Computer")),
+            Some("Pixel 8")
+        );
+        assert_eq!(below_this_pc(r"My Computer\Pixel 8", None), None);
+        assert_eq!(below_this_pc("This PC", None), None);
+        assert_eq!(below_this_pc(r"C:\Users", None), None);
     }
 }

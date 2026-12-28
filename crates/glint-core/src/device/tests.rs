@@ -255,3 +255,15 @@ fn an_item_is_made_renamed_and_deleted_there() {
     assert_eq!(gone.items.len(), 2);
     assert_eq!(phone.list(""), ["New (2)", "b.txt", "New (3)"]);
 }
+
+#[test]
+fn a_path_file_explorer_shows_under_this_pc_opens_as_the_phone() {
+    let phone = Phone::with("Copied", &["DCIM\\a.jpg"]);
+    let shown = r"This PC\Copied\Internal\DCIM";
+    let opened = crate::host::async_runtime::block_on(fsx::resolve_path(shown.into())).unwrap();
+    assert_eq!(opened.path, into_text(phone.at("DCIM")));
+    assert!(opened.dir);
+    let peek = |path: &str| crate::host::async_runtime::block_on(fsx::peek_path(path.to_owned()));
+    assert_eq!(peek(shown).as_deref(), Some(into_text(phone.at("DCIM")).as_str()));
+    assert_eq!(peek(r"This PC\Nobody\Internal"), None);
+}

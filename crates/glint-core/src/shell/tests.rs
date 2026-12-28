@@ -308,6 +308,10 @@ fn the_clipboards_kind_is_what_a_paste_would_make_a_file_of() {
     assert!(copied_hash(md5).is_some());
     assert_eq!(kind(&[], Some(md5)), Clip::Text(copied_hash(md5)));
     assert_eq!(kind(&[], Some("\"C:\\a b\"\r\n")), Clip::Path("C:\\a b".into()));
+    assert_eq!(
+        kind(&[], Some(r"This PC\Pixel 8\DCIM")),
+        Clip::Path(r"This PC\Pixel 8\DCIM".into())
+    );
 }
 
 /// A cloud file whose attributes can't be read fails with Windows' error as the cause, under its exact path, a name

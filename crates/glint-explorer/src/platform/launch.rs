@@ -10,8 +10,9 @@
 use crate::platform::shell_window;
 use crate::unheard::{Unheard, unheard};
 use glint_core::{archive, fsx};
+use glint_model::aware::path::{below_this_pc, copied_path};
 use glint_model::cut::after_prefix;
-use glint_model::paths::{into_text, is_device_path, percent_decode};
+use glint_model::paths::{into_text, is_device_path, parent_path, percent_decode};
 use glint_win::com::Sta;
 use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
 use glint_win::shell::{self, KnownFolder};
@@ -175,6 +176,29 @@ pub(crate) fn says_where(text: &str) -> bool {
         || text.starts_with('%')
         || text.strip_prefix('~').is_some_and(from_home)
         || is_shell_location(text)
+        || is_this_pc_path(text)
+}
+
+/// Whether `text` is a phone path File Explorer shows under This PC, such as `This PC\Pixel 8\DCIM`.
+fn is_this_pc_path(text: &str) -> bool {
+    let text = text.trim().trim_matches('"');
+    if copied_path(text).is_some_and(|path| below_this_pc(path, None).is_some()) {
+        return true;
+    }
+    let Some(shown) = this_pc_shown() else {
+        return false;
+    };
+    below_this_pc(text, Some(&shown)).is_some()
+}
+
+/// The name Windows gives This PC, asked once.
+fn this_pc_shown() -> Option<String> {
+    static NAME: OnceLock<Option<String>> = OnceLock::new();
+    NAME.get_or_init(|| {
+        let _apartment = Sta::enter().ok()?;
+        shell::device::this_pc_name().map(into_text)
+    })
+    .clone()
 }
 
 /// The path that `text`, typed as a place, stands for when it is a `file:` address or one of Windows' own places
@@ -183,6 +207,9 @@ pub(crate) fn typed_path(text: &str) -> Option<String> {
     let text = text.trim().trim_matches('"');
     if is_device_path(text) {
         return Some(text.to_owned());
+    }
+    if is_this_pc_path(text) {
+        return fsx::normalize(text).ok();
     }
     if let Some(place) = resolve_virtual_location(text) {
         return Some(place.path);
@@ -224,6 +251,9 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     let Ok(path) = fsx::as_there(&text) else {
         return Goes::ToExplorer(arg.to_string());
     };
+    if is_device_path(&path) {
+        return device_target(&path, force_select);
+    }
     let Some(info) = fsx::stat(Path::new(&path)) else {
         return Goes::ToExplorer(path);
     };
@@ -252,6 +282,32 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
         })
     } else {
         Goes::ToExplorer(path)
+    }
+}
+
+/// Where a path on a phone goes: the folder, or the folder it is in with the file selected.
+fn device_target(path: &str, force_select: bool) -> Goes {
+    let _apartment = Sta::enter().ok();
+    let Ok(item) = shell::device::item(Path::new(path)) else {
+        return Goes::ToExplorer(path.to_owned());
+    };
+    if item.is_folder && !force_select {
+        return Goes::Here(Target {
+            path: path.to_owned(),
+            select: None,
+        });
+    }
+    let folder = parent_path(path);
+    if folder.is_empty() {
+        Goes::Here(Target {
+            path: path.to_owned(),
+            select: None,
+        })
+    } else {
+        Goes::Here(Target {
+            path: folder,
+            select: Some(path.to_owned()),
+        })
     }
 }
 
@@ -1209,6 +1265,8 @@ mod tests {
             "%TEMP%",
             "file:///C:/x",
             "shell:x",
+            r"This PC\Pixel 8",
+            r"Dieser PC\Pixel 8\DCIM",
         ] {
             assert!(says_where(whole), "{whole}");
         }

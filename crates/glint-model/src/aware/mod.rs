@@ -15,6 +15,6 @@ pub mod want;
 
 pub use clip::{Clip, ClipboardMode};
 pub use hash::{Algo, CopiedHash, HASH_CAP, Sums, SumsWant, Verdict, copied_hash, verdict};
-pub use path::copied_path;
+pub use path::{below_this_pc, copied_path, this_pc_name};
 pub use probed::{Inside, Kind, Media, Origin, Part, Probed, Signer, Text, Want};
 pub use want::want_for;
