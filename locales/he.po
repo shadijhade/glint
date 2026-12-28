@@ -13019,6 +13019,19 @@ msgstr ""
 "ברשת, התמונות הראשונות בתיקייה מופיעות בכיס שלה, או תמונת העטיפה של האלבום."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger folders in the grid"
+msgstr "תיקיות גדולות יותר ברשת"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"As wide as photos at every tile size, so the pictures on them are larger "
+"too. Off, they leave some room at their sides in smaller tiles."
+msgstr ""
+"ברוחב של תמונות בכל גודל אריח, וכך גם התמונות שעליהן גדולות יותר. כשכבוי, הן "
+"משאירות מעט מקום בצדדים באריחים קטנים יותר."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "הרשת"
 

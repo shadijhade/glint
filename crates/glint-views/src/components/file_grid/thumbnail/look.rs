@@ -101,28 +101,38 @@ const FOLDER_GROWS: Range<f32> = 8.0..16.0;
 ///
 /// A folder is heavier to the eye than a page, so in a small tile it leaves some room beside it. That room would grow with
 /// the tile, and in a large one a folder is as wide as a photo instead: two folders are then as near each other as two
-/// photos are. What is empty in the square of its picture reaches past the tile's.
+/// photos are. With [`wide_folders`](glint_model::store::GridSettings::wide_folders) it is so in a tile of any size. What is
+/// empty in the square of its picture reaches past the tile's.
 pub fn icon_across(folder: bool, box_px: f32, cx: &App) -> f32 {
     if !folder {
         return (box_px * PAGE_FILLS).round();
     }
-    let rems = box_px / f32::from(theme::rem_size(cx));
-    let grown = (rems - FOLDER_GROWS.start) / (FOLDER_GROWS.end - FOLDER_GROWS.start);
+    let grown = if crate::state::settings(cx).grid.wide_folders {
+        1.
+    } else {
+        let rems = box_px / f32::from(theme::rem_size(cx));
+        ((rems - FOLDER_GROWS.start) / (FOLDER_GROWS.end - FOLDER_GROWS.start)).clamp(0., 1.)
+    };
     // As wide as a photo, but never so large that what is over its foot could reach over the tile's square.
     let as_wide = 1. / (1. - 2. * crate::art::beside(true, cx));
     let most = as_wide.min(1. / (1. - crate::art::under(true, cx)));
-    (box_px * (FOLDER_FILLS + (most - FOLDER_FILLS) * grown.clamp(0., 1.))).round()
+    (box_px * (FOLDER_FILLS + (most - FOLDER_FILLS) * grown)).round()
 }
 
 /// How far below the middle of its `box_px` square a tile draws Glint's own picture of a folder, or of a file,
 /// `icon_px` across: so far that it stands no more than a rem over the name, however big the tile is. On a shelf it stands
 /// on the board.
 pub fn lowered(folder: bool, box_px: f32, icon_px: f32, cx: &App) -> Pixels {
-    let under = (box_px - icon_px) / 2. + icon_px * crate::art::under(folder, cx);
+    let to_the_foot = to_the_foot(folder, box_px, icon_px, cx);
     if theme::tiles(cx) == Tiles::Shelf {
-        return px(under);
+        return to_the_foot;
     }
-    (px(under) - theme::rem_size(cx)).max(px(0.))
+    (to_the_foot - theme::rem_size(cx)).max(px(0.))
+}
+
+/// [`lowered`], so far that it stands on the foot of the square.
+fn to_the_foot(folder: bool, box_px: f32, icon_px: f32, cx: &App) -> Pixels {
+    px((box_px - icon_px) / 2. + icon_px * crate::art::under(folder, cx))
 }
 
 /// Where the lower corners of what a tile draws are, in logical pixels: its marks stand on them.
@@ -171,15 +181,26 @@ pub(crate) const GIVEN_ICON: &str = "folder-given-icon";
 /// A folder has Glint's unless it was given an icon in Windows.
 pub struct Face {
     kind: &'static Kind,
-    windows: Option<WindowsIcon>,
+    pub(super) windows: Option<WindowsIcon>,
 }
 
 impl Face {
     /// That of `entry`, in the place of a thumbnail `square` wide. A folder's is in the place of Glint's own picture of it.
     pub fn of(entry: &FileEntry, square: Pixels, cx: &App) -> Self {
+        Self::within(entry, square, None, cx)
+    }
+
+    /// That of `entry` in a tile's `box_px` square, where Glint's own picture is `icon_px` across.
+    pub fn in_tile(entry: &FileEntry, box_px: f32, icon_px: f32, cx: &App) -> Self {
+        let square = if entry.dir { icon_px } else { box_px };
+        Self::within(entry, px(square), Some(px(box_px)), cx)
+    }
+
+    /// [`Face::of`], where an icon that a folder was given has only so much `room`.
+    fn within(entry: &FileEntry, square: Pixels, room: Option<Pixels>, cx: &App) -> Self {
         if entry.dir {
             let given = try_explorer(cx).and_then(|explorer| explorer.read(cx).icon_of(entry, cx));
-            return Self::of_folder(given.as_deref(), square, cx);
+            return Self::of_folder(given.as_deref(), square, room, cx);
         }
         Self::with(kind_of(entry), entry.ext(), square, cx)
     }
@@ -187,13 +208,13 @@ impl Face {
     /// [`Face::of`] for the folder at `place`, where that is only named.
     pub fn at(place: &Location, square: Pixels, cx: &App) -> Self {
         let given = try_explorer(cx).and_then(|explorer| explorer.read(cx).icon_at(place, cx));
-        Self::of_folder(given.as_deref(), square, cx)
+        Self::of_folder(given.as_deref(), square, None, cx)
     }
 
-    fn of_folder(given: Option<&FolderIcon>, square: Pixels, cx: &App) -> Self {
+    fn of_folder(given: Option<&FolderIcon>, square: Pixels, room: Option<Pixels>, cx: &App) -> Self {
         Self {
             kind: folder_kind(),
-            windows: given.and_then(|icon| crate::art::of_folder(icon, square, cx)),
+            windows: given.and_then(|icon| crate::art::of_folder(icon, square, room, cx)),
         }
     }
 
@@ -227,6 +248,19 @@ impl Face {
             icon.child(div().id(GIVEN_ICON).test_support().absolute())
         })
     }
+
+    /// How far below the middle of its `box_px` square a tile draws a folder's, `icon_px` across, as [`lowered`] says it. An
+    /// icon that it was given can be as high as the square, and goes further down where it would reach over its top.
+    pub fn lowered(&self, box_px: f32, icon_px: f32, cx: &App) -> Pixels {
+        let lowered = lowered(true, box_px, icon_px, cx);
+        match &self.windows {
+            Some(icon) if !is_lost(icon.size, px(icon_px)) => {
+                let room_under = px(box_px) - icon.size.height;
+                lowered.max(to_the_foot(true, box_px, icon_px, cx) - room_under)
+            }
+            _ => lowered,
+        }
+    }
 }
 
 /// The picture of a file or a folder, `across` wide, where none of what is in it is shown ([`Face`]).
@@ -236,11 +270,11 @@ pub fn picture_of(entry: &FileEntry, across: Pixels, cx: &App) -> Div {
 
 /// The `icon` of a file, of its type or of a folder, and how large it is shown, in the square its kind's picture would have,
 /// `across` wide: in the middle of it or, with `bottom`, on the foot that picture has there. One that is too small for the
-/// square stands on the kind's picture, in the place of its sign: alone it would be lost, and made larger a blur.
+/// square ([`is_lost`]) stands on the kind's picture, in the place of its sign.
 fn own_icon(icon: (&Arc<RenderImage>, Size<Pixels>), kind: &Kind, across: Pixels, bottom: bool, cx: &App) -> Div {
     let (icon, size) = icon;
     let is_folder = kind.icon == KindIcon::Folder;
-    if size.width.max(size.height) * 2. <= across {
+    if is_lost(size, across) {
         let color = theme::kind_tone(kind, cx).color;
         return if is_folder {
             crate::art::folder_with(across, color, icon.clone(), size, cx)
@@ -260,6 +294,12 @@ fn own_icon(icon: (&Arc<RenderImage>, Size<Pixels>), kind: &Kind, across: Pixels
         .w(size.width)
         .h(size.height);
     div().relative().flex_none().size(across).child(icon)
+}
+
+/// Whether an icon of this `size` is too small for a square `across` wide: alone it would be lost there, and made larger a
+/// blur.
+fn is_lost(size: Size<Pixels>, across: Pixels) -> bool {
+    size.width.max(size.height) * 2. <= across
 }
 
 /// A picture of what is in a file. A tile's is a small print: rounded, lifted off the sheet. A row's stays a plain square

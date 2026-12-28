@@ -202,6 +202,7 @@ fn expected() -> AppState {
             grid: GridSettings {
                 folder_pictures: true,
                 names: true,
+                wide_folders: false,
             },
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },

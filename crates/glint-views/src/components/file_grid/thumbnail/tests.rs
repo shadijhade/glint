@@ -302,8 +302,9 @@ fn a_file_has_windows_icon_where_its_type_was_chosen(cx: &mut TestAppContext) {
     assert!(by_its_name("Another one.Zip") && !by_its_name("a.docx") && !by_its_name("zip"));
 }
 
+/// Issue #60, and #139 for `wide_folders`.
 #[gpui_kit::test]
-fn a_folder_in_a_large_tile_is_as_wide_as_a_photo(cx: &mut TestAppContext) {
+fn a_folder_is_as_wide_as_a_photo_in_a_large_tile_or_in_every_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     cx.update(testing::init);
     cx.update(|cx| {
@@ -315,20 +316,73 @@ fn a_folder_in_a_large_tile_is_as_wide_as_a_photo(cx: &mut TestAppContext) {
                 "{rems} rem: {share} of it is empty at either side"
             );
         }
-        for rems in [16., 24., 32.] {
+        let is_as_wide = |rems: f32, cx: &App| {
             let (beside, under, _) = room(true, rem * rems, cx);
             assert!(
                 (0.0..=rem * rems * 0.01).contains(&beside),
                 "{rems} rem: {beside} at either side"
             );
             assert!((0.0..=rem + 1.).contains(&under), "{rems} rem: {under} under it");
+        };
+        for rems in [16., 24., 32.] {
+            is_as_wide(rems, cx);
         }
         let widths: Vec<f32> = (16_u16..=140)
             .map(|quarters| icon_across(true, rem * f32::from(quarters) / 4., cx))
             .collect();
         assert!(widths.is_sorted(), "it grows with its tile: {widths:?}");
+        crate::state::update(cx, |s| s.grid.wide_folders = true);
+        for rems in [3., 4., 6., 8., 12., 16., 24., 32.] {
+            is_as_wide(rems, cx);
+        }
         assert_eq!(icon_across(false, 200., cx), 168.);
     });
+}
+
+/// It can be as high as it is wide, unlike Glint's own folder.
+#[gpui_kit::test]
+fn an_icon_that_a_folder_was_given_stays_in_its_tiles_square(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let disk = FakeDisk::new();
+    testing::give_icon(&disk, "C:\\x\\trip");
+    cx.update(|cx| explorer::init_with(cx, disk.source()));
+    let folder = testing::folder_with_icon("C:\\x", "trip");
+    let squares = (48_u16..=512).step_by(8).map(f32::from);
+    for (square, wide_folders) in squares.flat_map(|square| [(square, false), (square, true)]) {
+        cx.update(|cx| crate::state::update(cx, |s| s.grid.wide_folders = wide_folders));
+        let across = cx.read(|cx| icon_across(true, square, cx));
+        let face = |cx: &App| Face::in_tile(&folder, square, across, cx);
+        // It is looked for when the folder is drawn for the first time, and read at each size.
+        for _ in 0..2 {
+            cx.read(|cx| face(cx).is_of_windows());
+            cx.run_until_parked();
+        }
+        cx.read(|cx| {
+            let face = face(cx);
+            let size = face.windows.as_ref().expect("its icon was read").size;
+            let foot =
+                |lowered: Pixels| (square - across) / 2. + across * crate::art::under(true, cx) - f32::from(lowered);
+            let glints = foot(lowered(true, square, across, cx));
+            let foot = foot(face.lowered(square, across, cx));
+            let (wide, high) = (f32::from(size.width), f32::from(size.height));
+            // The nearest size icons are drawn for is within an eighth of that.
+            let folders = across * (1. - 2. * crate::art::beside(true, cx));
+            assert!(
+                wide <= square && (wide - folders).abs() <= folders / 8. + 1.,
+                "{square}: {wide} wide, a folder is {folders}"
+            );
+            assert!(
+                foot >= -0.01 && foot + high <= square + 0.01,
+                "{square}: {high} high, {foot} over its foot"
+            );
+            // Beside Glint's folders it stands on one line with them, unless it is too high for that.
+            assert!(
+                (foot - glints).abs() < 0.01 || (foot + high - square).abs() < 0.01,
+                "{square}: {foot} over its foot, a folder is {glints}"
+            );
+        });
+    }
 }
 
 #[gpui_kit::test]
@@ -337,16 +391,21 @@ fn marks_stand_on_the_picture_however_round_its_corners_are(cx: &mut TestAppCont
     cx.update(testing::init);
     cx.update(|cx| {
         let rem = f32::from(theme::rem_size(cx));
-        for (folder, rems) in [true, false]
+        for (wide_folders, folder, rems) in [(false, true), (true, true), (false, false)]
             .into_iter()
-            .flat_map(|folder| [4., 8., 16., 24., 32.].map(|rems| (folder, rems)))
+            .flat_map(|(wide, folder)| [4., 8., 16., 24., 32.].map(|rems| (wide, folder, rems)))
         {
+            crate::state::update(cx, |s| s.grid.wide_folders = wide_folders);
             let square = rem * rems;
             let (beside, under, across) = room(folder, square, cx);
             let corners = corners(&Look::Icon, folder, square, across, cx);
             let further = corners.side - beside;
             assert!((corners.foot - under - further).abs() < 0.01, "as far up as it is in");
-            assert!(further >= 0. && (rems > 8. || further == 0.), "{rems} rem: {further}");
+            let small = if wide_folders { 4. } else { 8. };
+            assert!(
+                further >= 0. && (rems > small || further == 0.),
+                "{rems} rem: {further}"
+            );
             // The corner of a mark, which leaves a quarter of a rem beside it, is no further from the middle of the round
             // corner than the corner's edge.
             let round = across * look::ROUND;

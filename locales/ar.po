@@ -13782,6 +13782,19 @@ msgstr ""
 "في الشبكة، تظهر أولى الصور الموجودة في المجلد داخل جيبه، أو غلاف ألبومه."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger folders in the grid"
+msgstr "مجلدات أكبر في الشبكة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"As wide as photos at every tile size, so the pictures on them are larger "
+"too. Off, they leave some room at their sides in smaller tiles."
+msgstr ""
+"بعرض الصور في كل أحجام المربعات، فتكبر الصور التي عليها أيضًا. عند الإيقاف، "
+"تترك بعض الفراغ على جانبيها في المربعات الأصغر."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "الشبكة"
 

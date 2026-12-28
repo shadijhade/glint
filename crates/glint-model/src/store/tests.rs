@@ -219,6 +219,17 @@ fn pictures_on_folders_stay_out_of_the_file_until_they_are_switched_off() {
 }
 
 #[test]
+fn folders_as_wide_as_photos_are_off_and_kept_once_they_were_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.grid.wide_folders);
+    assert!(!persisted_json(&state).unwrap().contains("wideFolders"));
+    state.settings.grid.wide_folders = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""wideFolders":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn fast_moves_stay_out_of_the_file_until_they_are_switched_off() {
     let mut state = AppState::default();
     assert!(state.settings.transfers.fast);

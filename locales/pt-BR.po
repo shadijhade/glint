@@ -12960,6 +12960,20 @@ msgstr ""
 "Na grade, o ícone da pasta exibe as primeiras imagens ou a capa do álbum."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger folders in the grid"
+msgstr "Pastas maiores na grade"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"As wide as photos at every tile size, so the pictures on them are larger "
+"too. Off, they leave some room at their sides in smaller tiles."
+msgstr ""
+"Com a mesma largura das fotos em todos os tamanhos de bloco, então as "
+"imagens nelas também ficam maiores. Se desativado, elas deixam um pouco de "
+"espaço nas laterais em blocos menores."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "Grade"
 
@@ -16669,7 +16683,8 @@ msgstr "Atrás dos arquivos selecionados"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "How full each drive is. One that is nearly full stays red"
-msgstr "O quanto cada unidade está cheia. A de uma quase sem espaço continua vermelha"
+msgstr ""
+"O quanto cada unidade está cheia. A de uma quase sem espaço continua vermelha"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

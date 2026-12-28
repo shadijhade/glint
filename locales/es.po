@@ -13029,6 +13029,20 @@ msgstr ""
 "bolsillo, o la portada de su álbum."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger folders in the grid"
+msgstr "Carpetas más grandes en la cuadrícula"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"As wide as photos at every tile size, so the pictures on them are larger "
+"too. Off, they leave some room at their sides in smaller tiles."
+msgstr ""
+"Tan anchas como las fotos en todos los tamaños de mosaico, así que sus "
+"imágenes también se ven más grandes. Si está desactivado, dejan algo de "
+"espacio a los lados en los mosaicos más pequeños."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "La cuadrícula"
 

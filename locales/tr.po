@@ -12944,6 +12944,20 @@ msgstr ""
 "Izgarada klasör simgeleri ilk birkaç resmi veya albüm kapağını gösterir."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger folders in the grid"
+msgstr "Izgarada daha büyük klasörler"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"As wide as photos at every tile size, so the pictures on them are larger "
+"too. Off, they leave some room at their sides in smaller tiles."
+msgstr ""
+"Klasörler her döşeme boyutunda fotoğraflar kadar geniş olur, üzerlerindeki "
+"resimler de büyür. Kapalıyken küçük döşemelerde yanlarında biraz boşluk "
+"kalır."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "Izgara"
 
@@ -16645,7 +16659,9 @@ msgstr "Seçili dosyaların arkası"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "How full each drive is. One that is nearly full stays red"
-msgstr "Her sürücünün ne kadar dolu olduğu. Neredeyse dolu olanın çubuğu kırmızı kalır"
+msgstr ""
+"Her sürücünün ne kadar dolu olduğu. Neredeyse dolu olanın çubuğu kırmızı "
+"kalır"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

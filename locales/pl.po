@@ -13303,6 +13303,20 @@ msgstr ""
 "okładkę albumu."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger folders in the grid"
+msgstr "Większe foldery w siatce"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"As wide as photos at every tile size, so the pictures on them are larger "
+"too. Off, they leave some room at their sides in smaller tiles."
+msgstr ""
+"Tak szerokie jak zdjęcia przy każdym rozmiarze kafelków, więc obrazy na nich "
+"też są większe. Po wyłączeniu w mniejszych kafelkach zostaje trochę miejsca "
+"po bokach folderów."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "Siatka"
 
@@ -17105,7 +17119,9 @@ msgstr "Za zaznaczonymi plikami"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "How full each drive is. One that is nearly full stays red"
-msgstr "Jak bardzo zapełniony jest każdy dysk. Pasek prawie pełnego pozostaje czerwony"
+msgstr ""
+"Jak bardzo zapełniony jest każdy dysk. Pasek prawie pełnego pozostaje "
+"czerwony"
 
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The pictures of folders that have no color of their own"

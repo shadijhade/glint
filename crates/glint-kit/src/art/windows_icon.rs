@@ -109,12 +109,16 @@ pub fn of_type(extension: &str, square: Pixels, cx: &App) -> Option<WindowsIcon>
     icon(Asked::new(extension, size), reading, cx)
 }
 
-/// The `given` icon of a folder, as wide as Glint's own folder is in a square `across` wide. `None` where it can't be read,
-/// and until it was: the windows are drawn again then.
+/// The `given` icon of a folder, as wide as Glint's own folder is in a square `across` wide, and never larger than the
+/// `room` there is, where that is little. `None` where it can't be read, and until it was: the windows are drawn again then.
 #[must_use]
-pub fn of_folder(given: &FolderIcon, across: Pixels, cx: &App) -> Option<WindowsIcon> {
-    let wide = f32::from(across) * (1. - 2. * BESIDE_FOLDER) * SCALE.with(Cell::get);
-    let size = icon_size_near(saturating_u32(wide.round()).min(LARGEST_THUMB));
+pub fn of_folder(given: &FolderIcon, across: Pixels, room: Option<Pixels>, cx: &App) -> Option<WindowsIcon> {
+    let device = |side: Pixels| saturating_u32((f32::from(side) * SCALE.with(Cell::get)).round());
+    let wide = device(across * (1. - 2. * BESIDE_FOLDER)).min(LARGEST_THUMB);
+    // The size nearest to it that icons are drawn for can be a little larger.
+    let near = icon_size_near(wide);
+    let fits = room.is_none_or(|room| near <= device(room));
+    let size = if fits { near } else { wide };
     let reading = || {
         let (given, reader) = (given.clone(), OF_FOLDER.get());
         move || reader(&given, size)
@@ -217,7 +221,8 @@ mod tests {
             _ => None,
         });
         let wide = |icon: &FolderIcon, across: f32, cx: &mut TestAppContext| {
-            let wide = |cx: &TestAppContext| cx.read(|cx| of_folder(icon, px(across), cx).map(|icon| icon.size.width));
+            let read = |cx: &App| of_folder(icon, px(across), None, cx).map(|icon| icon.size.width);
+            let wide = |cx: &TestAppContext| cx.read(read);
             wide(cx);
             cx.run_until_parked();
             wide(cx).map(f32::from)
@@ -233,5 +238,17 @@ mod tests {
             [16., 32., 32., 32.].map(Some)
         );
         assert_eq!(squares.map(|across| wide(&none, across, cx)), [None; 4]);
+        // Icons are drawn for 128 pixels, and there are only 120.
+        let mut within = |room: Option<Pixels>| {
+            let wide =
+                |cx: &TestAppContext| cx.read(|cx| of_folder(&every, px(142.), room, cx).map(|icon| icon.size.width));
+            wide(cx);
+            cx.run_until_parked();
+            wide(cx)
+        };
+        assert_eq!(
+            [None, Some(px(130.)), Some(px(120.))].map(&mut within),
+            [128., 128., 118.].map(|wide| Some(px(wide)))
+        );
     }
 }

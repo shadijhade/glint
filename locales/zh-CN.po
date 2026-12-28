@@ -12475,6 +12475,17 @@ msgid ""
 msgstr "在网格中，文件夹会露出其中的前几张图片，或其专辑的封面。"
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger folders in the grid"
+msgstr "在网格中显示更大的文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"As wide as photos at every tile size, so the pictures on them are larger "
+"too. Off, they leave some room at their sides in smaller tiles."
+msgstr "无论磁贴是什么大小，文件夹都和照片一样宽，上面的图片也会更大。关闭后，在较小的磁贴中，文件夹两侧会留出一些空白。"
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "网格"
 

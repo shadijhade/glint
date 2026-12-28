@@ -433,6 +433,8 @@ pub struct GridSettings {
     pub folder_pictures: bool,
     /// Whether a tile says its item's name under the picture, on by default.
     pub names: bool,
+    /// Whether a folder is as wide as a photo in a tile of any size, not only in a large one, off by default.
+    pub wide_folders: bool,
 }
 
 /// How the list's rows look, and what a double-click beside them and beside the grid's cells does.
@@ -792,6 +794,7 @@ impl Default for Settings {
             grid: GridSettings {
                 folder_pictures: true,
                 names: true,
+                wide_folders: false,
             },
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },
@@ -916,6 +919,7 @@ impl Settings {
             !self.transfers.fast,
             !self.grid.folder_pictures,
             !self.grid.names,
+            self.grid.wide_folders,
             self.list.stripes,
             !self.quick_look.plays,
             self.panes.paths,
@@ -972,6 +976,7 @@ impl Serialize for Settings {
         out.serialize_field("tileSize", &self.tile_size)?;
         write_switched_off(&mut out, "folderPictures", self.grid.folder_pictures)?;
         write_switched_off(&mut out, "tileNames", self.grid.names)?;
+        write_chosen(&mut out, "wideFolders", &self.grid.wide_folders)?;
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
@@ -1089,6 +1094,7 @@ lenient_deserialize!(Settings {
     "tileSize" => tile_size,
     "folderPictures" => grid.folder_pictures,
     "tileNames" => grid.names,
+    "wideFolders" => grid.wide_folders,
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
     "panePaths" => panes.paths,

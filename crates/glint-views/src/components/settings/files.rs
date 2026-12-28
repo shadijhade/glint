@@ -194,6 +194,16 @@ impl SettingsView {
                 |s, v| s.grid.folder_pictures = v,
                 t,
             ),
+            Self::flag(
+                "wide-folders",
+                t!("Larger folders in the grid"),
+                Some(t!(
+                    "As wide as photos at every tile size, so the pictures on them are larger too. Off, they leave some room at their sides in smaller tiles."
+                )),
+                s.grid.wide_folders,
+                |s, v| s.grid.wide_folders = v,
+                t,
+            ),
         ];
         widgets::section("grid", t!("The grid"), None, rows, t)
     }

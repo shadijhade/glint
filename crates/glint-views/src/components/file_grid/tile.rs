@@ -724,7 +724,7 @@ fn picture_square(frame: &Frame, spot: Spot, entry: &FileEntry, cx: &App) -> (Di
         .marks_of(&frame.facts_key, &entry.path)
         .filter(|_| entry.dir && known.is_none())
         .and_then(|marks| label_color(&crate::state::settings(cx).labels, marks));
-    let framed = |picture: Div| {
+    let lowered_by = |down: Pixels, picture: Div| {
         div()
             .relative()
             .flex_none()
@@ -732,12 +732,15 @@ fn picture_square(frame: &Frame, spot: Spot, entry: &FileEntry, cx: &App) -> (Di
             .flex()
             .items_center()
             .justify_center()
-            .child(picture.relative().top(lowered(true, thumb, icon_px, cx)))
+            .child(picture.relative().top(down))
     };
-    let face = Face::of(entry, px(if entry.dir { icon_px } else { thumb }), cx);
+    let framed = |picture: Div| lowered_by(lowered(true, thumb, icon_px, cx), picture);
+    let face = Face::in_tile(entry, thumb, icon_px, cx);
     let square = match (known, prints_in(frame, spot.square, entry, cx).as_slice()) {
         // The icon that a folder was given in Windows, before all that Glint would draw it as.
-        _ if entry.dir && face.is_of_windows() => framed(face.drawn(px(icon_px), true, cx)),
+        _ if entry.dir && face.is_of_windows() => {
+            lowered_by(face.lowered(thumb, icon_px, cx), face.drawn(px(icon_px), true, cx))
+        }
         // Documents, Pictures…: the folder in the place's own color, its sign on it.
         (Some(known), _) => framed(crate::art::known_folder(known, px(icon_px), cx)),
         // A folder with pictures in it: the first of them stand in its pocket.
