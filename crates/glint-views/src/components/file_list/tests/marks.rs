@@ -165,6 +165,26 @@ fn a_known_folder_keeps_its_own_picture_with_a_label(cx: &mut TestAppContext) {
     assert!(!has_a_red_folder(&mut ui));
 }
 
+/// Issue #140.
+#[gpui_kit::test]
+fn a_folder_has_the_icon_it_was_given_in_windows_and_its_label_washes_the_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    disk.folder("C:\\x", vec![testing::folder_with_icon("C:\\x", "docs")]);
+    testing::give_icon(&disk, DOCS);
+    let (mut ui, gate) = open_marked(cx, &disk, "C:\\x", &[(DOCS, marks(Some("Red"), &[], None))]);
+    gate.open();
+    until(&mut ui, "its icon", |ui| testing::has_given_icon(&mut ui.visual));
+    until(&mut ui, "its wash", |ui| has(ui, ("file-row-wash", 0usize)));
+    assert!(!has_a_red_folder(&mut ui));
+    // It was taken off in Windows meanwhile.
+    disk.give_icon(DOCS, None);
+    let explorer = ui.explorer.clone();
+    explorer.update(&mut ui.visual, Explorer::look_again);
+    until(&mut ui, "a red folder", has_a_red_folder);
+    assert!(!testing::has_given_icon(&mut ui.visual));
+}
+
 /// Yellow on its own light wash is the weakest. The folder without a label is at 2.1 on the light sheet.
 #[test]
 fn a_folder_in_its_labels_color_stands_out_from_the_wash_of_its_row() {

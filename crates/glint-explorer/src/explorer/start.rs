@@ -249,6 +249,7 @@ impl Explorer {
     /// folder without a word, and never tells of a USB stick, which isn't watched, or the Recycle Bin.
     pub fn look_again(&mut self, cx: &mut Context<Self>) {
         self.watch_shown(true);
+        self.folder_icons.look_again();
         self.reload_recycle_bins(cx);
     }
 

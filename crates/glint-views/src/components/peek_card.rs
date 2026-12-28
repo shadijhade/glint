@@ -9,6 +9,7 @@
 //!
 //! A view keeps one [`PeekHost`] and draws each element that has a card through [`hover`].
 
+use crate::components::file_grid::given_icon;
 use crate::components::pane_head::{holds, shares};
 use crate::components::status_bar::summary::spectrum_sized;
 use crate::explorer::{Explorer, KnownId, Listed};
@@ -360,9 +361,11 @@ impl PeekHost {
     }
 }
 
-/// The folder's picture: a known folder's own, or a plain one.
-fn folder_art(known: Option<KnownId>, cx: &App) -> Div {
-    if let Some(id) = known {
+/// The folder's picture: the icon it was given in Windows, a known folder's own, or a plain one.
+fn folder_art(shown: &Shown, cx: &App) -> Div {
+    if let Some(icon) = given_icon(&shown.target.location, px(20.), cx) {
+        icon
+    } else if let Some(id) = shown.known {
         crate::art::known_folder(id, px(20.), cx)
     } else {
         use glint_model::entries::{RawEntry, with_details};
@@ -459,7 +462,7 @@ fn placement(rtl: bool, is_tab: bool) -> (Anchor, f32, f32) {
 
 /// The card: the picture and name, the path, what is known of the folder, and the hint.
 fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> impl IntoElement + Styled + use<> {
-    let folder_art = folder_art(shown.known, cx);
+    let folder_art = folder_art(shown, cx);
     let facts_block = shown
         .facts
         .as_ref()

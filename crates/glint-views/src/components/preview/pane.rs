@@ -382,7 +382,7 @@ impl PreviewPane {
             (t!("This PC"), mark)
         } else {
             let picture = if summary.is_archive {
-                Glyph::Archive.picture(px(56.), true, cx)
+                Glyph::Archive.picture(None, px(56.), true, cx)
             } else {
                 open_folder(&Location::parse(&summary.path), px(56.), cx)
             };

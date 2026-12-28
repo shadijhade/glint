@@ -112,6 +112,7 @@ mod create;
 mod errors;
 mod find;
 mod find_types;
+mod folder_icons;
 mod freeze;
 mod gone;
 mod history;
@@ -215,6 +216,7 @@ pub use core_source::CoreSource;
 pub use find_types::{FindEngine, FindNotice, Wider};
 #[cfg(any(test, feature = "test-support"))]
 pub use find_types::{Found, SearchIndex};
+pub use folder_icons::Reach;
 pub use freeze::FrozenInfo;
 pub use history::Visit;
 pub use memory::Memory;

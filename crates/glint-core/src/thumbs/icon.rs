@@ -11,12 +11,13 @@ use super::{Outcome, Pixels};
 use crate::fsx::expand_vars_os;
 use crate::textenc;
 use file::{Error, Which};
-use glint_model::entries::attr::{OFFLINE, RECALL_ON_DATA_ACCESS, RECALL_ON_OPEN};
+use glint_model::entries::attr::ONLINE_ONLY;
 use glint_model::grid::icon_size;
 use glint_model::num::nearest_f32;
 use glint_win::files::attributes;
 use glint_win::shell::Shortcut;
 use glint_win::volumes::{DriveType, NoDiskDialogs, drive_type};
+use of_folder::FolderIcon;
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read};
@@ -24,14 +25,15 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 mod file;
+pub(super) mod of_folder;
 pub(super) mod of_type;
 mod picture;
 
 #[cfg(test)]
 pub(super) use picture::testing::png;
 
-/// The most bytes that are read of an internet shortcut, which has a few lines.
-const MOST_OF_A_LINK: u64 = 64 << 10;
+/// The most bytes that are read of an internet shortcut or a folder's `desktop.ini`, which have a few lines.
+const MOST_OF_AN_INI: u64 = 64 << 10;
 
 /// A kind of file that is shown by an icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,10 +117,14 @@ fn of_shortcut(path: &Path, size: u32) -> Result<Found, Error> {
     if let Ok(Some(icon)) = own {
         return Ok(Found::Icon(icon));
     }
-    if link.leads_to_folder() {
-        return Ok(Found::Folder);
-    }
     let target = expand_vars_os(&link.raw_target().unwrap_or_default());
+    if link.leads_to_folder() {
+        let icon = on_this_pc(&target).ok().flatten().and_then(|folder| {
+            let icon = FolderIcon::of(&folder).ok().flatten()?;
+            icon.read(size)
+        });
+        return Ok(icon.map_or(Found::Folder, Found::Icon));
+    }
     if Carrier::of(Path::new(&target)) == Some(Carrier::Program) {
         return named(&target, Which::Place(0), size).map(Found::from);
     }
@@ -141,10 +147,7 @@ fn of_shortcut(path: &Path, size: u32) -> Result<Found, Error> {
 ///
 /// When it or the file the icon is in can't be read.
 fn of_web_link(path: &Path, size: u32) -> Result<Option<Pixels>, Error> {
-    let mut bytes = Vec::new();
-    opened(path)?.take(MOST_OF_A_LINK).read_to_end(&mut bytes)?;
-    let text = textenc::decode(&bytes, false).text;
-    match icon_in_link(&text) {
+    match icon_in_link(&ini_text(path)?) {
         Some((file, index)) => named(file.as_ref(), index.into(), size),
         None => Ok(None),
     }
@@ -152,21 +155,44 @@ fn of_web_link(path: &Path, size: u32) -> Result<Option<Pixels>, Error> {
 
 /// The file an internet shortcut with this `text` says its icon is in, and which one it is there.
 fn icon_in_link(text: &str) -> Option<(&str, i32)> {
+    let said = |key| said_in(text, "InternetShortcut", key);
+    let index = said("IconIndex").and_then(|index| index.parse().ok());
+    Some((said("IconFile")?, index.unwrap_or(0)))
+}
+
+/// The text of the INI file at `path`.
+///
+/// # Errors
+///
+/// When it can't be read.
+fn ini_text(path: &Path) -> io::Result<String> {
+    let mut bytes = Vec::new();
+    opened(path)?.take(MOST_OF_AN_INI).read_to_end(&mut bytes)?;
+    Ok(textenc::decode(&bytes, false).text)
+}
+
+/// What the `section` of an INI file with this `text` says for `key`, without the quotes round it.
+fn said_in<'t>(text: &'t str, section: &str, key: &str) -> Option<&'t str> {
     let mut lines = text.lines().map(str::trim);
-    lines.find(|line| line.eq_ignore_ascii_case("[InternetShortcut]"))?;
-    let (mut file, mut index) = (None, 0);
-    for line in lines.take_while(|line| !line.starts_with('[')) {
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let (key, value) = (key.trim_end(), value.trim_start());
-        if key.eq_ignore_ascii_case("IconFile") {
-            file = Some(value.trim_matches('"'));
-        } else if key.eq_ignore_ascii_case("IconIndex") {
-            index = value.parse().unwrap_or(0);
-        }
-    }
-    Some((file?, index))
+    lines.find(|line| {
+        let name = line.strip_prefix('[').and_then(|line| line.strip_suffix(']'));
+        name.is_some_and(|name| name.eq_ignore_ascii_case(section))
+    })?;
+    lines
+        .take_while(|line| !line.starts_with('['))
+        .filter_map(|line| line.split_once('='))
+        .find(|(name, _)| name.trim_end().eq_ignore_ascii_case(key))
+        .map(|(_, value)| value.trim_start().trim_matches('"'))
+}
+
+/// The file that an icon is in which Windows writes as `text`, and which one it is there: a path, in quotes or not, and
+/// after a comma its place, or below 0 its ID.
+fn place_in(text: &str) -> (&str, i32) {
+    let place = text
+        .rsplit_once(',')
+        .and_then(|(file, index)| Some((file, index.trim().parse().ok()?)));
+    let (file, index) = place.unwrap_or((text, 0));
+    (file.trim().trim_matches('"'), index)
 }
 
 /// Where the file at `path` is, which a shortcut names with any environment variables in it unexpanded. `None` for one
@@ -176,7 +202,6 @@ fn icon_in_link(text: &str) -> Option<(&str, i32)> {
 ///
 /// When it isn't there.
 fn on_this_pc(path: &OsStr) -> io::Result<Option<PathBuf>> {
-    const ELSEWHERE: u32 = OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS;
     // With a `\` for each `/`, which some have.
     let path: PathBuf = Path::new(&expand_vars_os(path)).components().collect();
     let [letter, b':', b'\\', ..] = path.as_os_str().as_encoded_bytes() else {
@@ -186,7 +211,16 @@ fn on_this_pc(path: &OsStr) -> io::Result<Option<PathBuf>> {
     if drive_type(Path::new(&drive)) == DriveType::Remote {
         return Ok(None);
     }
-    let is_here = attributes(&path)? & ELSEWHERE == 0;
+    not_online(path)
+}
+
+/// `path`, unless what is there would have to be downloaded.
+///
+/// # Errors
+///
+/// When there is nothing.
+fn not_online(path: PathBuf) -> io::Result<Option<PathBuf>> {
+    let is_here = attributes(&path)? & ONLINE_ONLY == 0;
     Ok(is_here.then_some(path))
 }
 
@@ -234,19 +268,22 @@ fn opened(path: &Path) -> io::Result<File> {
 /// Where the icons of the program or library at `path` are if it is one of Windows' own without any: since Windows 10
 /// 1903, most of those have them in a file of their own.
 fn resources_of(path: &Path) -> Option<PathBuf> {
+    let windows = windows_with(path)?;
+    let mut name = path.file_name()?.to_os_string();
+    name.push(".mun");
+    Some(windows.join("SystemResources").join(name))
+}
+
+/// Windows' folder, if the file at `path` is in it: one of Windows' own.
+fn windows_with(path: &Path) -> Option<PathBuf> {
     let windows = PathBuf::from(std::env::var_os("SystemRoot")?);
     let mut parts = path.components();
-    let is_windows_own = windows.components().all(|folder| {
+    let is_in_it = windows.components().all(|folder| {
         parts
             .next()
             .is_some_and(|part| part.as_os_str().eq_ignore_ascii_case(folder.as_os_str()))
     });
-    if !is_windows_own {
-        return None;
-    }
-    let mut name = path.file_name()?.to_os_string();
-    name.push(".mun");
-    Some(windows.join("SystemResources").join(name))
+    is_in_it.then_some(windows)
 }
 
 #[cfg(test)]
@@ -340,6 +377,9 @@ mod tests {
         make_shortcut(&link, &folder, None);
         std::fs::remove_dir(&folder).expect("it is removed");
         assert!(matches!(outcome(Carrier::Shortcut, &link, 64), Some(Outcome::Folder)));
+        // A folder with an icon of its own is told by that here too.
+        of_folder::testing::folder(&folder, Some("IconResource=..\\green.ico,0"));
+        assert_eq!(shown(&link), Some(GREEN));
     }
 
     #[test]

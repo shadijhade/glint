@@ -29,7 +29,7 @@ pub mod thumbnail;
 pub use folder_picture::FolderPicture;
 #[cfg(test)]
 pub(crate) use folder_picture::labeled_in;
-pub(crate) use folder_picture::{SmallFolders, label_read, labeled_folder, open_folder};
+pub(crate) use folder_picture::{SmallFolders, folder_at, given_icon, label_read, labeled_folder, open_folder};
 pub(crate) use tile::faded;
 
 #[cfg(test)]

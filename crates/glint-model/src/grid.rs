@@ -339,7 +339,13 @@ const ICON_SIZES: [u32; 10] = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 /// that is no more than an eighth away, so that few are scaled and blurred.
 #[must_use]
 pub fn icon_size(thumb: u32) -> u32 {
-    let wanted = (thumb.min(LARGEST_THUMB) * 3).div_ceil(4);
+    icon_size_near((thumb.min(LARGEST_THUMB) * 3).div_ceil(4))
+}
+
+/// How large to have an icon that should be `wanted` device pixels wide: the nearest size icons are drawn for when that is no
+/// more than an eighth away, as in [`icon_size`].
+#[must_use]
+pub fn icon_size_near(wanted: u32) -> u32 {
     ICON_SIZES
         .into_iter()
         .min_by_key(|size| size.abs_diff(wanted))
@@ -507,6 +513,7 @@ mod tests {
         assert_eq!([64, 96, 128, 192, 384, 80].map(icon_size), [48, 64, 96, 128, 256, 64]);
         // None is near: three quarters of the square.
         assert_eq!([104, 256, 512].map(icon_size), [78, 192, 384]);
+        assert_eq!([17, 50, 73, 78, 90].map(icon_size_near), [16, 48, 64, 78, 96]);
         // Never smaller than an icon is, and always inside its square.
         assert_eq!([0, 16, u32::MAX].map(icon_size), [16, 16, 768]);
         assert!((16..=LARGEST_THUMB).all(|thumb| icon_size(thumb) <= thumb));

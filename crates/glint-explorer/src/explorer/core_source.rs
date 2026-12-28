@@ -8,6 +8,7 @@ use super::errors::{
     VersionError,
 };
 use super::find_types::{FindOptions, Found, SearchIndex};
+use super::folder_icons::Reach;
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{
     ClipboardFiles, ClipboardMode, CopyingInto, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
@@ -19,6 +20,7 @@ use crate::platform::launch;
 use crate::unheard::{Unheard, unheard};
 use glint_core::access::Access;
 use glint_core::archive::{ExtractPurpose, Forgotten};
+use glint_core::aware::{self, Lane};
 use glint_core::fsx::{Fingerprint, fingerprint};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
@@ -26,6 +28,7 @@ use glint_core::host::{AppHandle, Manager as _, Window};
 use glint_core::index::Elsewhere;
 use glint_core::plugins::{Carried, Step};
 use glint_core::shell::Mover;
+use glint_core::thumbs::FolderIcon;
 use glint_core::{links, plugins};
 use glint_model::better_names::Told;
 use glint_model::covers::{self, Covers};
@@ -33,6 +36,7 @@ use glint_model::location::{Location, Place};
 use glint_model::paths::{THIS_PC, into_text};
 use glint_win::text::exact_path;
 use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -671,6 +675,28 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.unwrap_or_default() })
     }
 
+    fn folder_icon(&self, folder: &Path, reach: Reach) -> Fut<io::Result<Option<FolderIcon>>> {
+        let is_far = folder.to_str().is_some_and(glint_core::fsx::on_other_computer);
+        let folder = folder.to_path_buf();
+        if is_far {
+            return Box::pin(async move {
+                if reach < Reach::Anywhere {
+                    return Err(io::ErrorKind::WouldBlock.into());
+                }
+                let path = folder.clone();
+                let found = glint_core::fsx::look_far(&folder, move || Some(FolderIcon::of(&path))).await;
+                found.unwrap_or_else(|| Err(io::ErrorKind::TimedOut.into()))
+            });
+        }
+        let finding = looked_for(Lane::Now, move || {
+            if reach < Reach::Anywhere && !folder.to_str().is_none_or(glint_core::fsx::is_awake) {
+                return Err(io::ErrorKind::WouldBlock.into());
+            }
+            FolderIcon::of(&folder)
+        });
+        Box::pin(async move { finding.await.unwrap_or_else(|| Err(io::ErrorKind::Other.into())) })
+    }
+
     fn covers(&self, folder: &Path) -> Fut<Covers> {
         let path = folder.to_path_buf();
         let look = move || {
@@ -685,14 +711,8 @@ impl Source for CoreSource {
             let folder = folder.to_path_buf();
             return Box::pin(async move { glint_core::fsx::look_far(&folder, look).await });
         }
-        let (found, finding) = async_channel::bounded(1);
-        glint_core::aware::pool::spawn(glint_core::aware::Lane::Quiet, move || {
-            // Nobody waits for it any more: the folder was scrolled past before its turn came.
-            if !found.is_closed() {
-                let _ = found.try_send(look());
-            }
-        });
-        Box::pin(async move { finding.recv().await.unwrap_or_default() })
+        let finding = looked_for(Lane::Quiet, look);
+        Box::pin(async move { finding.await.unwrap_or_default() })
     }
 
     fn told(&self, path: &Path) -> Fut<Told> {
@@ -795,6 +815,21 @@ impl Source for CoreSource {
             Effect::BenchFirstFolder => glint_core::startup::bench_first_folder(&self.app),
         }
     }
+}
+
+/// Has `look` run in `lane`, now, unless nobody waits any more for what it finds when its turn comes: its future was dropped,
+/// as when a folder was scrolled past. `None` when it couldn't be run.
+fn looked_for<T: Send + 'static>(
+    lane: Lane,
+    look: impl FnOnce() -> T + Send + 'static,
+) -> impl Future<Output = Option<T>> + 'static {
+    let (found, finding) = async_channel::bounded(1);
+    aware::pool::spawn(lane, move || {
+        if !found.is_closed() {
+            let _ = found.try_send(look());
+        }
+    });
+    async move { finding.recv().await.ok() }
 }
 
 /// A channel core's staging work reports to: only a changed percent is passed on (core reports often).

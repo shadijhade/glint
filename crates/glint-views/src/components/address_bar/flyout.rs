@@ -3,7 +3,7 @@
 
 use super::completion::{Look, Suggestion};
 use super::keys::{self, ListAccept, ListAcceptSame, ListCancel, ListDown, ListFirst, ListLast, ListUp};
-use super::look::{look_icon, suggestion_name, tip};
+use super::look::{icon_of, suggestion_name, tip};
 use super::roots::{RootKind, roots};
 use super::{AddressBar, CrumbView};
 use crate::components::peek_card::{self, PeekHost};
@@ -835,7 +835,7 @@ impl AddressBar {
                         }),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| this.flyout_choose(index, window, cx)))
-                    .child(look_icon(item.look, theme::rem_size(cx), cx))
+                    .child(icon_of(&item, theme::rem_size(cx), cx))
                     .child(
                         div()
                             .when(same.is_none(), Styled::flex_1)

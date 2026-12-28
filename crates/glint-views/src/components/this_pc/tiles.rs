@@ -1,6 +1,7 @@
 //! How a folder tile and a drive tile are drawn, and what each does.
 
 use super::{DriveTile, FOLDER_GROUP, FolderCards, KnownTile, ThisPc, ThisPcEvent, model};
+use crate::components::file_grid::given_icon;
 use crate::explorer::DriveKind;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -25,8 +26,10 @@ impl ThisPc {
         let drop_path = tile.path.clone();
         let drag_name = tile.name.clone();
         let (primary, accent, ring) = (t.primary, t.accent, t.ring);
-        // The folder's icon: a tinted square.
-        let glyph = crate::art::known_folder(tile.id, (theme::rem_size(cx) * 2.5).round(), cx);
+        // The folder's icon: the one it was given in Windows, or a tinted square.
+        let across = (theme::rem_size(cx) * 2.5).round();
+        let given = given_icon(&tile.path, across, cx);
+        let glyph = given.unwrap_or_else(|| crate::art::known_folder(tile.id, across, cx));
 
         div()
             .id(("this-pc-folder", index))

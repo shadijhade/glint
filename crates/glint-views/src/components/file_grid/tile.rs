@@ -734,7 +734,10 @@ fn picture_square(frame: &Frame, spot: Spot, entry: &FileEntry, cx: &App) -> (Di
             .justify_center()
             .child(picture.relative().top(lowered(true, thumb, icon_px, cx)))
     };
+    let face = Face::of(entry, px(if entry.dir { icon_px } else { thumb }), cx);
     let square = match (known, prints_in(frame, spot.square, entry, cx).as_slice()) {
+        // The icon that a folder was given in Windows, before all that Glint would draw it as.
+        _ if entry.dir && face.is_of_windows() => framed(face.drawn(px(icon_px), true, cx)),
         // Documents, Pictures…: the folder in the place's own color, its sign on it.
         (Some(known), _) => framed(crate::art::known_folder(known, px(icon_px), cx)),
         // A folder with pictures in it: the first of them stand in its pocket.
@@ -745,7 +748,7 @@ fn picture_square(frame: &Frame, spot: Spot, entry: &FileEntry, cx: &App) -> (Di
         (None, []) if entry.dir => framed(labeled_folder(label, &[], px(icon_px), cx)),
         // A frame of the video stands in the picture's place while the pointer is on it: one of the two, never both.
         (None, []) if frame.scrubs(entry, cx) => framed(div()),
-        (None, []) => thumbnail_square(&look, &Face::of(entry, px(thumb), cx), thumb, icon_px, true, cx),
+        (None, []) => thumbnail_square(&look, &face, thumb, icon_px, true, cx),
     };
     (square, corners)
 }

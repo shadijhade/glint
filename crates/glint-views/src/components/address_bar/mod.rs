@@ -33,7 +33,7 @@ use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::mosaic::Mosaic;
 use glint_model::plugins::Plugin;
-use look::{eased, look_icon, suggestion_name, tip};
+use look::{eased, icon_of, look_icon, suggestion_name, tip};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

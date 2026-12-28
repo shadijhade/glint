@@ -5,7 +5,7 @@ use super::layout::Dates;
 use super::name_line::name_line;
 use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::labeled_folder;
-use crate::components::file_grid::thumbnail::{Face, picture_of, thumbnail_square};
+use crate::components::file_grid::thumbnail::{Face, thumbnail_square};
 use crate::components::held_files::spring_bar;
 use crate::components::menus::{on_disk, tooltip_if_cut, tooltip_under};
 use crate::components::preview::Found;
@@ -612,18 +612,17 @@ impl FileList {
             .then(|| self.explorer.read(cx).known_id_of(&entry.path))
             .flatten();
         let across = px(frame.box_px);
+        let face = Face::of(entry, across, cx);
         let mark = match (self.look_of(frame, entry, cx), known) {
-            (Some(look), _) => {
-                let face = Face::of(entry, across, cx);
-                thumbnail_square(&look, &face, frame.box_px, frame.box_px, false, cx)
-            }
+            (Some(look), _) => thumbnail_square(&look, &face, frame.box_px, frame.box_px, false, cx),
+            // A folder has the icon it was given in Windows, before any color of its own.
+            (None, _) if !entry.dir || face.is_of_windows() => face.drawn(across, false, cx),
             (None, Some(known)) => crate::art::known_folder(known, across, cx),
             // A folder is in the color of its label.
-            (None, None) if entry.dir => {
+            (None, None) => {
                 let label = read.marked.as_ref().and_then(|marked| marked.label.as_ref());
                 labeled_folder(label.map(|label| label.tone), &[], across, cx)
             }
-            (None, None) => picture_of(entry, across, cx),
         }
         .into_any_element();
         // The grid has just given way to the list: the picture is on its way from its tile.

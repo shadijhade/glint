@@ -2,11 +2,14 @@
 //! ([`Face`]), and how big it is drawn.
 
 use super::{
-    App, Arc, Div, FileEntry, FluentBuilder, IconName, IntoElement, Kind, ParentElement, Pixels, RenderImage, Size,
-    Styled, div, img, pixels_of, px, size, theme,
+    App, Arc, Div, FileEntry, FluentBuilder, IconName, InteractiveElement, IntoElement, Kind, ParentElement, Pixels,
+    RenderImage, Size, Styled, TestSupportExt, div, img, pixels_of, px, size, theme,
 };
-use crate::art::TypeIcon;
+use crate::art::WindowsIcon;
+use crate::explorer::try_explorer;
+use glint_core::thumbs::FolderIcon;
 use glint_model::file_types::{Icon as KindIcon, folder_kind, kind_of, kind_of_name};
+use glint_model::location::Location;
 use glint_model::style::Tiles;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::ops::Range;
@@ -160,18 +163,38 @@ pub fn corners(look: &Look, folder: bool, box_px: f32, icon_px: f32, cx: &App) -
     }
 }
 
+/// The id by which a test finds a folder that is drawn by the icon it was given in Windows.
+pub(crate) const GIVEN_ICON: &str = "folder-given-icon";
+
 /// What a file is shown by where there is no picture of what is in it: the icon that Windows has for its type, if the
 /// person would rather have that ([`WindowsIcons`](glint_model::store::WindowsIcons)), or Glint's own picture of its kind.
-/// A folder always has Glint's.
+/// A folder has Glint's unless it was given an icon in Windows.
 pub struct Face {
     kind: &'static Kind,
-    windows: Option<TypeIcon>,
+    windows: Option<WindowsIcon>,
 }
 
 impl Face {
-    /// That of `entry`, in the place of a thumbnail `square` wide.
+    /// That of `entry`, in the place of a thumbnail `square` wide. A folder's is in the place of Glint's own picture of it.
     pub fn of(entry: &FileEntry, square: Pixels, cx: &App) -> Self {
+        if entry.dir {
+            let given = try_explorer(cx).and_then(|explorer| explorer.read(cx).icon_of(entry, cx));
+            return Self::of_folder(given.as_deref(), square, cx);
+        }
         Self::with(kind_of(entry), entry.ext(), square, cx)
+    }
+
+    /// [`Face::of`] for the folder at `place`, where that is only named.
+    pub fn at(place: &Location, square: Pixels, cx: &App) -> Self {
+        let given = try_explorer(cx).and_then(|explorer| explorer.read(cx).icon_at(place, cx));
+        Self::of_folder(given.as_deref(), square, cx)
+    }
+
+    fn of_folder(given: Option<&FolderIcon>, square: Pixels, cx: &App) -> Self {
+        Self {
+            kind: folder_kind(),
+            windows: given.and_then(|icon| crate::art::of_folder(icon, square, cx)),
+        }
     }
 
     /// [`Face::of`] for a file called `name` that wasn't read.
@@ -188,18 +211,21 @@ impl Face {
     }
 
     /// Whether it is Windows' icon.
-    #[cfg(test)]
     #[must_use]
     pub fn is_of_windows(&self) -> bool {
         self.windows.is_some()
     }
 
-    /// It, in a square `across` wide: Windows' icon in the middle of it or, with `bottom`, on the foot a page has there.
+    /// It, in a square `across` wide: Windows' icon in the middle of it or, with `bottom`, on the foot that Glint's own
+    /// picture has there.
     pub fn drawn(&self, across: Pixels, bottom: bool, cx: &App) -> Div {
-        match &self.windows {
-            Some(icon) => own_icon((&icon.picture, icon.size), self.kind, across, bottom, cx),
-            None => crate::art::kind(self.kind, across, cx),
-        }
+        let Some(icon) = &self.windows else {
+            return crate::art::kind(self.kind, across, cx);
+        };
+        let icon = own_icon((&icon.picture, icon.size), self.kind, across, bottom, cx);
+        icon.when(self.kind.icon == KindIcon::Folder, |icon| {
+            icon.child(div().id(GIVEN_ICON).test_support().absolute())
+        })
     }
 }
 
@@ -208,16 +234,22 @@ pub fn picture_of(entry: &FileEntry, across: Pixels, cx: &App) -> Div {
     Face::of(entry, across, cx).drawn(across, false, cx)
 }
 
-/// The `icon` of a file or of its type, and how large it is shown, in the square its kind's picture would have, `across`
-/// wide: in the middle of it or, with `bottom`, on the foot a page has there. One that is too small for the square stands
-/// on the kind's page, in the place of its sign: alone it would be lost, and made larger a blur.
+/// The `icon` of a file, of its type or of a folder, and how large it is shown, in the square its kind's picture would have,
+/// `across` wide: in the middle of it or, with `bottom`, on the foot that picture has there. One that is too small for the
+/// square stands on the kind's picture, in the place of its sign: alone it would be lost, and made larger a blur.
 fn own_icon(icon: (&Arc<RenderImage>, Size<Pixels>), kind: &Kind, across: Pixels, bottom: bool, cx: &App) -> Div {
     let (icon, size) = icon;
+    let is_folder = kind.icon == KindIcon::Folder;
     if size.width.max(size.height) * 2. <= across {
-        return crate::art::page_with(across, theme::kind_tone(kind, cx).color, icon.clone(), size, cx);
+        let color = theme::kind_tone(kind, cx).color;
+        return if is_folder {
+            crate::art::folder_with(across, color, icon.clone(), size, cx)
+        } else {
+            crate::art::page_with(across, color, icon.clone(), size, cx)
+        };
     }
     let under = if bottom {
-        across * crate::art::under(false, cx)
+        across * crate::art::under(is_folder, cx)
     } else {
         (across - size.height) / 2.
     };

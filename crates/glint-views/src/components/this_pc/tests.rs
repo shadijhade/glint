@@ -483,6 +483,17 @@ fn an_arabic_drive_name_is_drawn_and_the_arrows_mirror(cx: &mut TestAppContext) 
     testing::set_rtl(false);
 }
 
+/// Issue #140.
+#[gpui_kit::test]
+fn a_known_folder_has_the_icon_that_a_person_chose_for_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _view, explorer, disk) = setup(cx, standard_drives(), false);
+    assert!(!testing::has_given_icon(&mut visual));
+    testing::give_icon(&disk, DOWNLOADS);
+    explorer.update(&mut visual, Explorer::look_again);
+    testing::settle(&mut visual, "its icon", testing::has_given_icon);
+}
+
 #[gpui_kit::test]
 fn a_known_folder_is_named_in_the_interface_language(cx: &mut TestAppContext) {
     use glint_model::i18n::{Language, speaking};

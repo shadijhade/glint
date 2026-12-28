@@ -277,6 +277,7 @@ impl Explorer {
             cx.emit(ExplorerEvent::PageRefreshed(id));
         }
         cx.emit(ExplorerEvent::ListAgain);
+        self.folder_icons.look_again();
         Refresh::Folder(self.reload(Some(id), cx))
     }
 
@@ -321,6 +322,7 @@ impl Explorer {
     fn show_drives(&mut self, drives: Vec<Drive>, cx: &mut Context<Self>) {
         let before = std::mem::replace(&mut self.drives, drives.into());
         let drives = self.drives.clone();
+        self.folder_icons.look_again();
         cx.emit(ExplorerEvent::DrivesChanged);
         // The drives name their tabs ("Local Disk (C:)").
         cx.notify();

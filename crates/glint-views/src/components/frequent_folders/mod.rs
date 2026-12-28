@@ -283,7 +283,7 @@ impl FrequentFolders {
     fn tile(&self, index: usize, tile: &Tile, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let glyph = glyph_at(explorer(cx).read(cx), &tile.path);
-        let picture = glyph.picture(theme::rem_size(cx) * 1.5, true, cx);
+        let picture = glyph.picture(Some(&tile.path), theme::rem_size(cx) * 1.5, true, cx);
         let (open_path, middle_path, menu_path, tip) = (
             tile.path.clone(),
             tile.path.clone(),

@@ -1,9 +1,11 @@
 //! The fake disk's folders, drives and listings, as a test sets them up.
 
 use super::{BIN_STORE, FakeDisk, Folder, empty_folder, key};
+use crate::explorer::folder_icons::Reach;
 use crate::explorer::source::{Effect, Resolved, Source};
 use crate::explorer::types::{Drive, KnownFolder, ListKind};
 use glint_core::index::Elsewhere;
+use glint_core::thumbs::FolderIcon;
 use glint_model::better_names::Told;
 use glint_model::entries::{FileEntry, FoldersAt, Sort, SortKey, sort_entries};
 use glint_model::location::Location;
@@ -229,6 +231,21 @@ impl FakeDisk {
     #[must_use]
     pub fn looked_into(&self) -> Vec<PathBuf> {
         self.state.borrow().looked_into.clone()
+    }
+
+    /// The folder at `path` was given this icon in Windows, or has it no more.
+    pub fn give_icon(&self, path: impl Into<PathBuf>, icon: Option<FolderIcon>) {
+        let (path, icons) = (path.into(), &mut self.state.borrow_mut().folder_icons);
+        match icon {
+            Some(icon) => icons.insert(path, icon),
+            None => icons.remove(&path),
+        };
+    }
+
+    /// The folders that were asked for their icons since the last call, and how far that was to go.
+    #[must_use]
+    pub fn take_icons_asked(&self) -> Vec<(PathBuf, Reach)> {
+        std::mem::take(&mut self.state.borrow_mut().icons_asked)
     }
 
     /// The last set of watched folders.

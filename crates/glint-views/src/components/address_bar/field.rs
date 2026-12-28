@@ -2,7 +2,7 @@
 
 use super::{
     AddressBar, AddressBarEvent, Beside, CrumbView, DRAG_THRESHOLD, Look, Needs, Start, Suggestion, crumb_folder,
-    crumb_takes_files, flyout, keys, look_icon, suggestion_name, tip,
+    crumb_takes_files, flyout, icon_of, keys, look_icon, suggestion_name, tip,
 };
 use super::{ListCancel, ListComplete, ListDown, ListUp};
 use crate::actions::{self, GoToCopied};
@@ -214,7 +214,7 @@ impl AddressBar {
                         }
                     }))
                     .on_click(cx.listener(move |this, _, window, cx| this.choose(&chosen, window, cx)))
-                    .child(look_icon(item.look, theme::rem_size(cx), cx))
+                    .child(icon_of(item, theme::rem_size(cx), cx))
                     .child(div().truncate().font_weight(FontWeight::MEDIUM).child(isolate(name)))
                     .children(item.detail.as_ref().map(|detail| {
                         div()

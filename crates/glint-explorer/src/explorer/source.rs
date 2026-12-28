@@ -13,6 +13,7 @@ use super::errors::{
     VersionError,
 };
 use super::find_types::{FindOptions, Found, SearchIndex};
+use super::folder_icons::Reach;
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, NewKind, Performed};
 use super::types::{Drive, KnownFolder, ListError, Listed};
@@ -25,11 +26,13 @@ use glint_core::index::Elsewhere;
 use glint_core::links;
 use glint_core::plugins::{Carried, Step};
 use glint_core::shell::Mover;
+use glint_core::thumbs::FolderIcon;
 use glint_model::better_names::Told;
 use glint_model::covers::Covers;
 use glint_model::location::Location;
 use glint_win::security::secret::Secret;
 use std::future::Future;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -236,6 +239,9 @@ pub trait Source {
     /// The files that stand for `folder` on its picture, from the first of its items; none when it can't be read.
     /// Looked up when nothing else wants the disk. One no longer waited for (its future dropped) isn't looked up.
     fn covers(&self, folder: &Path) -> Fut<Covers>;
+    /// The icon that `folder` was given in Windows, if it was, looked for no further than `reach`. An error when that can't
+    /// be told now.
+    fn folder_icon(&self, folder: &Path, reach: Reach) -> Fut<io::Result<Option<FolderIcon>>>;
     /// What a file on this PC says of itself that a name can be made of. One no longer waited for (its future dropped)
     /// isn't begun, and a document is left in the middle.
     fn told(&self, path: &Path) -> Fut<Told>;

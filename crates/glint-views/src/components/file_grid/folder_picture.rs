@@ -1,8 +1,8 @@
-//! A folder's picture: in the color of its label, as every view draws it, and by itself for the preview of a folder,
-//! larger than any tile has it.
+//! A folder's picture: by the icon it was given in Windows or in the color of its label, as every view draws it, and by
+//! itself for the preview of a folder, larger than any tile has it.
 
 use super::covers::{FolderCovers, PrintSize};
-use super::thumbnail::{self, Thumbnails, Want};
+use super::thumbnail::{self, Face, Thumbnails, Want};
 use crate::art::Print;
 use crate::components::row_facts::{self, on_this_disk};
 use crate::dialogs::tags::label_color;
@@ -32,6 +32,18 @@ pub(crate) fn labeled_in(color: Hsla) -> ElementId {
     ("folder-labeled", u32::from(Rgba::from(color))).into()
 }
 
+/// The folder at `place` by the icon it was given in Windows, if it was, in a square `across` wide. For where a folder is only
+/// named: one in a listing has its [`Face`].
+pub(crate) fn given_icon(place: &Location, across: Pixels, cx: &App) -> Option<Div> {
+    let face = Face::at(place, across, cx);
+    face.is_of_windows().then(|| face.drawn(across, false, cx))
+}
+
+/// [`given_icon`], or else the folder in the color of its `label`.
+pub(crate) fn folder_at(place: &Location, label: Option<Hsla>, across: Pixels, cx: &App) -> Div {
+    given_icon(place, across, cx).unwrap_or_else(|| labeled_folder(label, &[], across, cx))
+}
+
 /// The folder that is open at `place`, for the head of its pane and its card in the preview. They follow [`RowFacts`].
 ///
 /// [`RowFacts`]: row_facts::RowFacts
@@ -40,7 +52,7 @@ pub(crate) fn open_folder(place: &Location, across: Pixels, cx: &mut App) -> Div
         Location::Disk(path) => label_of(path, cx),
         Location::Archive { .. } | Location::Place(_) => None,
     };
-    labeled_folder(label, &[], across, cx)
+    folder_at(place, label, across, cx)
 }
 
 /// The color of the label of the folder at `path`. Its marks are read for it, and until they are those of its row or tile
@@ -105,8 +117,9 @@ impl SmallFolders {
     }
 }
 
-/// A folder as its tile in the grid draws it: in its own color with its sign for Documents or Pictures, and otherwise in
-/// the color of its label with the first of the pictures that are in it standing in its pocket, once they are read.
+/// A folder as its tile in the grid draws it: by the icon it was given in Windows, in its own color with its sign for
+/// Documents or Pictures, and otherwise in the color of its label with the first of the pictures that are in it standing in
+/// its pocket, once they are read.
 pub struct FolderPicture {
     folder: FileEntry,
     across: Rems,
@@ -152,6 +165,10 @@ impl FolderPicture {
 impl Render for FolderPicture {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let across = self.across.to_pixels(window.rem_size()).round();
+        let face = Face::of(&self.folder, across, cx);
+        if face.is_of_windows() {
+            return face.drawn(across, false, cx);
+        }
         let known = explorer::explorer(cx).read(cx).known_id_of(&self.folder.path);
         if let Some(known) = known {
             return art::known_folder(known, across, cx);

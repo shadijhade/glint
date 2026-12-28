@@ -242,7 +242,7 @@ impl PreviewPane {
                 .shadow(theme::elevation::raised(cx))
                 .child(thumbnail::thumbnail_square(
                     &look,
-                    &Face::of(entry, px(side), cx),
+                    &Face::of(entry, px(if entry.dir { icon } else { side }), cx),
                     side,
                     icon,
                     false,

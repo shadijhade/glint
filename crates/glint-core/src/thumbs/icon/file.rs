@@ -45,7 +45,7 @@ impl From<io::Error> for Error {
 }
 
 /// One of the things of a kind in a file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Which {
     /// By its place, from 0 on. A program's first icon is the one it is shown by.
     Place(usize),

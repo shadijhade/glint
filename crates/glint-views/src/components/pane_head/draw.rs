@@ -420,7 +420,7 @@ impl PaneHead {
                     .gap(space(0.5))
                     .child(match head.glyph {
                         Glyph::Folder => open_folder(&head.location, across, cx),
-                        glyph => glyph.picture(across, true, cx),
+                        glyph => glyph.picture(Some(&head.location), across, true, cx),
                     })
                     .child(
                         icon(IconName::ChevronDown)

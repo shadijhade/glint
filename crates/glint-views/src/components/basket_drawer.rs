@@ -460,7 +460,8 @@ impl BasketDrawer {
         let Some(entry) = self.entries.get(path) else {
             return div().size(across).flex_none().into_any_element();
         };
-        let face = Face::of(entry, across, cx);
+        let drawn = across * 0.9;
+        let face = Face::of(entry, if entry.dir { drawn } else { across }, cx);
         if has_row_picture(entry) {
             let look = self.thumbs.read(cx).look(entry, PICTURE, window.scale_factor());
             if !matches!(look, Look::Icon) {
@@ -469,8 +470,8 @@ impl BasketDrawer {
         }
         let of_label = entry.dir.then(|| self.folders.label_of(&Location::from_path(path), cx));
         let art = match of_label.flatten() {
-            Some(color) => labeled_folder(Some(color), &[], across * 0.9, cx),
-            None => face.drawn(across * 0.9, false, cx),
+            Some(color) if !face.is_of_windows() => labeled_folder(Some(color), &[], drawn, cx),
+            _ => face.drawn(drawn, false, cx),
         };
         div()
             .size(across)

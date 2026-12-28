@@ -4,7 +4,7 @@
 //! of them.
 
 use super::file::Which;
-use super::{Outcome, Pixels, named};
+use super::{Outcome, Pixels, named, place_in};
 use crate::thumbs::win::makes_thumbnails;
 use glint_model::file_types::is_known_name;
 use glint_model::grid::icon_size;
@@ -122,19 +122,15 @@ fn extension_of(path: &Path) -> Option<String> {
     (!is_known_name(name)).then(|| format!(".{}", extension.to_lowercase()))
 }
 
-/// Where an icon is that Windows says as `text`: the path of a file, in quotes or not, and after a comma its place in
-/// there, or below 0 its ID; or the name of a picture that an app from the Store has (`@{Package?ms-resource://…}`).
+/// Where an icon is that Windows says as `text`: in a file ([`place_in`]), or by the name of a picture that an app from the
+/// Store has (`@{Package?ms-resource://…}`).
 /// `None` for the plain page, which is what a type has that no program has claimed, and where each file has an icon of its
 /// own in it (`%1`).
 fn place_of(text: &str) -> Option<(String, Which)> {
     if text.starts_with("@{") {
         return Some((indirect_string(text).ok()?, Which::Place(0)));
     }
-    let place = text
-        .rsplit_once(',')
-        .and_then(|(file, index)| Some((file, index.trim().parse::<i32>().ok()?)));
-    let (file, index) = place.unwrap_or((text, 0));
-    let file = file.trim().trim_matches('"');
+    let (file, index) = place_in(text);
     let name = file.rsplit(['\\', '/']).next()?;
     let is_plain = index == 0 && name.eq_ignore_ascii_case("shell32.dll");
     (!name.is_empty() && !file.contains("%1") && !is_plain).then(|| (file.to_owned(), index.into()))

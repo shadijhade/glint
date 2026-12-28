@@ -920,6 +920,7 @@ pub fn straighten_alpha(bgra: &mut [u8]) {
 
 mod icon;
 mod own;
+pub use icon::of_folder::FolderIcon;
 pub use icon::of_type::icon_of_type;
 use own::smaller;
 pub(crate) use own::{decoded_png, postscript};

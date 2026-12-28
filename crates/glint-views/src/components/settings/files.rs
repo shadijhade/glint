@@ -11,6 +11,7 @@ use crate::platform::pickers;
 use crate::{actions, core_bridge, i18n, state, t, theme};
 use glint_model::entries::FoldersAt;
 use glint_model::grid::{TILE_SIZES, TileSize};
+use glint_model::location::Location;
 use glint_model::store::{PreviewPlace, Settings, StartFolder, ViewMode};
 
 impl SettingsView {
@@ -428,7 +429,7 @@ impl SettingsView {
                     .px(space(4.))
                     .py(space(1.5))
                     .text_size(theme::size::SM)
-                    .child(Glyph::Folder.picture(across, false, cx))
+                    .child(Glyph::Folder.picture(Some(&Location::from_path(path)), across, false, cx))
                     .child(widgets::path_line(folder.clone().into()))
                     .child(
                         Button::new(widgets::id(&["settings-gallery-remove", &i.to_string()]))

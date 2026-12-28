@@ -8,7 +8,7 @@ use crate::components::menus::Node;
 use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags::set_tags;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
-use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
+use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, Reach, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, DropPlace};
 use crate::platform::file_dialog::testing::{FakeDialog, asked_with};
 use crate::testing;
@@ -2295,6 +2295,28 @@ fn a_folder_with_a_label_has_its_color_and_follows_it(cx: &mut TestAppContext) {
     w.press("right");
     w.settle(|w| w.names().contains(&"> Pictures".to_string()));
     w.settle(is_red);
+}
+
+/// Issue #140. Documents looks as Glint draws it until a person chooses an icon for it.
+#[gpui_kit::test]
+fn a_folder_has_the_icon_it_was_given_in_windows_and_so_has_documents(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.pin(r"D:\Work");
+    for path in [r"D:\Work", DOCS] {
+        assert!(!testing::has_given_icon(&mut w.cx), "{path}");
+        testing::give_icon(&w.disk, path);
+        w.explorer.update(&mut w.cx, Explorer::look_again);
+        w.settle(|w| testing::has_given_icon(&mut w.cx));
+        w.disk.give_icon(path, None);
+        w.explorer.update(&mut w.cx, Explorer::look_again);
+        w.settle(|w| !testing::has_given_icon(&mut w.cx));
+    }
+    let asked = w.disk.take_icons_asked();
+    assert!(
+        !asked.is_empty() && asked.iter().all(|(_, reach)| *reach == Reach::Near),
+        "naming a folder asks nothing over the network: {asked:?}"
+    );
 }
 
 mod workspace_tests {

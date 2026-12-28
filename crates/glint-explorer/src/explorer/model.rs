@@ -9,6 +9,7 @@ use super::archive::ArchiveState;
 use super::choose::Choosing;
 use super::compare::CompareState;
 use super::find::Searching;
+use super::folder_icons::FolderIcons;
 use super::freeze::Freezes;
 use super::memory::Memory;
 use super::mosaic::side_by_side;
@@ -332,6 +333,8 @@ pub struct Explorer {
     pub(super) freezes: Freezes,
     /// What a program's dialog asks for, in the window that answers it (`choose.rs`).
     pub(super) choosing: Option<Choosing>,
+    /// The icons that folders were given in Windows ([`Explorer::icon_of`]).
+    pub(super) folder_icons: Rc<FolderIcons>,
     pub(super) _subscriptions: Vec<Subscription>,
 }
 
@@ -402,6 +405,7 @@ impl Explorer {
             compare: CompareState::default(),
             freezes: Freezes::default(),
             choosing: None,
+            folder_icons: Rc::default(),
             _subscriptions: subscriptions,
         }
     }

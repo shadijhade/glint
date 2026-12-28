@@ -151,6 +151,29 @@ fn a_tab_on_a_folder_with_a_label_has_its_color_and_follows_it(cx: &mut TestAppC
     testing::settle(&mut cx, "an ordinary folder", |cx| !is_red(cx));
 }
 
+/// Issue #140.
+#[gpui_kit::test]
+fn a_tab_on_a_folder_has_the_icon_that_was_given_in_windows_before_the_color_of_its_label(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let red = testing::marks(Some("Red"), &[], None);
+    cx.update(|cx| init(cx, &[("C:\\a", red)]));
+    let disk = disk();
+    testing::give_icon(&disk, "C:\\a");
+    cx.update(|cx| explorer::init_with(cx, disk.source()));
+    testing::set_rtl(false);
+    let (mut cx, _strip) = testing::open_window(cx, |window, cx| cx.new(|cx| TabStrip::new(window, cx)));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    testing::settle(&mut cx, "its icon", testing::has_given_icon);
+    // Also while another tab is in front.
+    act(&mut cx, |e, cx| e.select_tab(1, cx));
+    testing::settle(&mut cx, "its icon behind", testing::has_given_icon);
+    disk.give_icon("C:\\a", None);
+    act(&mut cx, Explorer::look_again);
+    let is_red = |cx: &mut VisualTestContext| testing::has_id(cx, labeled_in(theme::label_tone(0x00ef_4444)));
+    testing::settle(&mut cx, "a red folder", is_red);
+    assert!(!testing::has_given_icon(&mut cx));
+}
+
 /// Bug: a tab that showed an archive, and the head over its files, had a folder's picture.
 #[gpui_kit::test]
 fn a_tab_on_an_archive_has_an_archives_picture_and_one_on_a_folder_in_it_a_folders(cx: &mut TestAppContext) {

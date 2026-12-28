@@ -2,7 +2,7 @@
 
 use super::{
     DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, MOST_SHOWN, Seat, Slot, TAB_HEIGHT, TAB_WIDTH,
-    TAB_WIDTH_LEAST, TabData, TabDrag, TabStrip, gap_at, is_joined, menu, pane_at, picture_of,
+    TAB_WIDTH_LEAST, TabData, TabDrag, TabStrip, gap_at, is_joined, menu, pane_at,
 };
 use crate::components::cursor::menu_under;
 use crate::components::held_files::spring_bar;
@@ -61,14 +61,7 @@ impl TabStrip {
             .id(busy_id.clone())
             .test_support()
             .flex_shrink_0()
-            .child(picture_of(
-                d.glyph,
-                d.label,
-                d.group.as_ref(),
-                theme::rem_size(cx) * 1.125,
-                active,
-                cx,
-            ));
+            .child(d.picture.drawn(theme::rem_size(cx) * 1.125, active, cx));
         if d.busy {
             // The busy pulse.
             glyph
@@ -89,7 +82,7 @@ impl TabStrip {
     fn close_button(&self, d: &TabData, selected: bool, group: &SharedString, cx: &mut Context<Self>) -> Stateful<Div> {
         let id = d.id;
         // A group's × closes all of it, where Ctrl+W closes one of its folders.
-        let tip = if d.group.is_some() {
+        let tip = if d.picture.group.is_some() {
             t!("Close group")
         } else {
             keyed("Close tab ({0})", &[&crate::actions::CloseTab])
@@ -226,7 +219,8 @@ impl TabStrip {
     /// has its path too (so it has no tooltip).
     fn peek_target(d: &TabData, selected: bool) -> Option<peek_card::Target> {
         let id = d.id;
-        d.peek.clone().filter(|_| !selected).map(|location| peek_card::Target {
+        let folder = d.picture.folder.clone().filter(|_| !selected);
+        folder.map(|location| peek_card::Target {
             key: SharedString::from(format!("tab-{}", id.0)),
             element: SharedString::from(format!("tab-{}", id.0)),
             location,
@@ -384,23 +378,19 @@ impl TabStrip {
     fn drag_and_drop<E: StatefulInteractiveElement>(tab: E, seat: &Seat, d: &TabData, cx: &mut Context<Self>) -> E {
         let Seat { list, count, .. } = *seat;
         let id = d.id;
-        let group = d.group.is_some();
+        let group = d.picture.group.is_some();
         let drop_into = d.drop_into.clone();
         let over_name = d.name.to_string();
         let drop_dest = d.drop_into.clone();
         let drag = DraggedTab {
             id,
             name: d.name.clone(),
-            glyph: d.glyph,
-            label: d.label,
-            group: d.group.clone(),
+            picture: d.picture.clone(),
         };
         tab.on_drag(drag, |drag, _, _, cx| {
             let chip = cx.new(|_| DragChip {
                 name: drag.name.clone(),
-                glyph: drag.glyph,
-                label: drag.label,
-                group: drag.group.clone(),
+                picture: drag.picture.clone(),
             });
             cx.set_global(TabDrag(chip.downgrade()));
             chip

@@ -32,3 +32,5 @@ test-support = ["gpui-kit/test-support"]
 # only: the app itself is built without it.
 [dev-dependencies]
 gpui-kit = { version = "=0.9.1", features = ["test-support"] }
+# A folder's icon that no file is read for.
+glint-core = { path = "../glint-core", features = ["test-support"] }

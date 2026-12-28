@@ -67,7 +67,7 @@ pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option
     }
     Head {
         title: name,
-        picture: HeadPicture::Folder(None),
+        picture: HeadPicture::FOLDER,
         facts: parts,
         badges: Vec::new(),
         changed: None,
@@ -94,7 +94,7 @@ fn one(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Head {
     Head {
         title: entry.name.clone().into(),
         picture: if entry.dir {
-            HeadPicture::Folder(None)
+            HeadPicture::FOLDER
         } else {
             HeadPicture::File
         },

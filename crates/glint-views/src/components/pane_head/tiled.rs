@@ -155,7 +155,7 @@ impl PaneHead {
         let explorer = self.explorer.read(cx);
         let tab = explorer.pane_tab(self.pane);
         let active = explorer.active_pane() == self.pane;
-        let name = name_of(explorer, tab);
+        let (name, place) = (name_of(explorer, tab), tab.map(|tab| &tab.location));
         let signs = self.head.as_ref().map(|head| Self::signs(head, t, cx));
         let line = row_start()
             .id(("pane-line", self.pane))
@@ -171,7 +171,7 @@ impl PaneHead {
             .text_size(theme::size::SM)
             .text_color(if active { t.foreground } else { t.muted_foreground })
             .children(up)
-            .child(glyph_of(explorer, tab).picture(theme::rem_size(cx) * 1.125, active, cx))
+            .child(glyph_of(explorer, tab).picture(place, theme::rem_size(cx) * 1.125, active, cx))
             .child(
                 self.zooms(
                     div()

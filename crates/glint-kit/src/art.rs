@@ -3,11 +3,12 @@
 //! Each is an SVG rasterized once at the exact pixel size it covers and cached, so a frame costs a lookup. Sizes are
 //! logical pixels; [`set_scale`] gives the device pixels per logical one.
 //!
-//! [`folder`], [`page()`], [`page_with`] (a page with a picture on it), [`emblem()`] (the rail, tabs, This PC, the
-//! address bar and the preview pane) and [`kind`] (a folder or a page by file kind) are Glint's own drawings, or those of
-//! another look the person chose ([`Icons`](glint_model::style::Icons)), or drawings of their own ([`Drawings`]). [`of_type()`]
-//! is the icon that Windows has for a type of files. [`Light`], [`scene()`], [`pattern()`], [`weather()`], [`stickers()`] and
-//! [`film()`] are what is behind the window, on it and over it.
+//! [`folder`], [`page()`], [`folder_with`] and [`page_with`] (those with a picture on them), [`emblem()`] (the rail, tabs,
+//! This PC, the address bar and the preview pane) and [`kind`] (a folder or a page by file kind) are Glint's own drawings, or
+//! those of another look the person chose ([`Icons`](glint_model::style::Icons)), or drawings of their own ([`Drawings`]).
+//! [`of_type()`] is the icon that Windows has for a type of files, and [`of_folder()`] the one that a folder was given there.
+//! [`Light`], [`scene()`], [`pattern()`], [`weather()`], [`stickers()`] and [`film()`] are what is behind the window, on it
+//! and over it.
 
 mod emblem;
 mod film;
@@ -15,7 +16,6 @@ mod focus;
 mod light;
 mod looks;
 mod motif;
-mod of_type;
 mod own;
 mod page;
 mod pattern;
@@ -25,15 +25,13 @@ mod stickers;
 mod strokes;
 mod tiled;
 mod weather;
+mod windows_icon;
 
 pub use emblem::{Emblem, drive_letter, is_system_drive};
 pub use film::film;
 pub use light::Light;
 pub use looks::dressed;
 pub use motif::{motif, motif_on_folders, name_of_sign, sign_named, signs, signs_like, sticker_names, turns, wide};
-#[cfg(any(test, feature = "test-support"))]
-pub use of_type::read_types_with;
-pub use of_type::{TypeIcon, of_type};
 pub use own::{Pose, fitted};
 pub use pattern::pattern;
 pub use scene::{Lettering, Part, banner, has_banner, has_head_drawing, poster, scene, scene_is_in_head, scene_swatch};
@@ -44,6 +42,9 @@ pub use stickers::{
 };
 pub use strokes::{Assets, path_for};
 pub use weather::{tints, weather};
+pub use windows_icon::{WindowsIcon, of_folder, of_type};
+#[cfg(any(test, feature = "test-support"))]
+pub use windows_icon::{read_folders_with, read_types_with};
 
 use crate::kit::IconName;
 use crate::theme;
@@ -371,7 +372,7 @@ pub fn take_evicted() -> Vec<Arc<RenderImage>> {
         film::begin_frame(back, &mut evicted);
         scene::begin_frame(back, &mut evicted);
         own::begin_frame(back, &mut evicted);
-        of_type::begin_frame(back, &mut evicted);
+        windows_icon::begin_frame(back, &mut evicted);
         std::mem::take(&mut *evicted)
     })
 }
@@ -639,18 +640,28 @@ fn folder_named(names: &[&str], across: Pixels, color: Hsla, mark: Option<IconNa
     match looks::sign(cx) {
         None => plain(None),
         Some(Motif::Sign(name)) => plain(sign_named(&name)),
-        Some(sign) => {
-            let (folder, unit) = (plain(None), across / 48.);
-            let Some((sign, room)) = motif(&sign, unit * 16., Pose::UPRIGHT, gpui_kit::white(), cx) else {
-                return folder;
-            };
-            let on_its_front = div()
-                .absolute()
-                .left(unit * 24. - room.width / 2.)
-                .top(unit * 28.6 - room.height / 2.);
-            folder.relative().child(on_its_front.child(sign))
-        }
+        Some(sign) => match motif(&sign, across / 3., Pose::UPRIGHT, gpui_kit::white(), cx) {
+            Some((sign, room)) => on_its_front(plain(None), across, sign, room),
+            None => plain(None),
+        },
     }
+}
+
+/// `folder`, which is `across` wide, with `sign` in the middle of its front, as large as `room` says.
+fn on_its_front(folder: Div, across: Pixels, sign: impl IntoElement, room: Size<Pixels>) -> Div {
+    let unit = across / 48.;
+    let place = div()
+        .absolute()
+        .left(unit * 24. - room.width / 2.)
+        .top(unit * 28.6 - room.height / 2.);
+    folder.relative().child(place.child(sign))
+}
+
+/// A folder, `across` wide, in `color`, with `image` on it, drawn at `size`, in the place of a sign.
+pub fn folder_with(across: Pixels, color: Hsla, image: Arc<RenderImage>, size: Size<Pixels>, cx: &App) -> Div {
+    let own = looks::own(&[Drawings::FOLDER], cx).and_then(|drawing| fitted(&drawing, across, color, None, cx));
+    let folder = own.unwrap_or_else(|| shown(Shape::Folder, across, color, None, IconName::Folder, cx));
+    on_its_front(folder, across, img(image).w(size.width).h(size.height), size)
 }
 
 /// Where an open folder's pocket begins and ends, and where a closed one's begins, from the top. These and the numbers
@@ -683,10 +694,13 @@ const fn under_glints(folder: bool) -> f32 {
     1. - if folder { POCKET_FOOT } else { PAGE_FOOT } / 48.
 }
 
+/// How much of its picture's square is empty at either side of Glint's own folder.
+const BESIDE_FOLDER: f32 = 4. / 48.;
+
 /// How much of a picture's square is empty at either side of a folder, or of a file's page, as [`under`] says it.
 #[must_use]
 pub fn beside(folder: bool, cx: &App) -> f32 {
-    let side = if folder { 4. / 48. } else { 8. / 48. };
+    let side = if folder { BESIDE_FOLDER } else { 8. / 48. };
     own_margins(folder, cx).map_or(side, |own| own.side)
 }
 

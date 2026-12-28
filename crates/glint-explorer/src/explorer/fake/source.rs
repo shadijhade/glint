@@ -19,6 +19,7 @@ use crate::explorer::errors::{
     VersionError,
 };
 use crate::explorer::find_types::{FindOptions, Found, SearchIndex};
+use crate::explorer::folder_icons::Reach;
 use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, NewKind, Performed};
 use crate::explorer::source::{CompressRequest, DriveList, Effect, Fut, Resolved, Source};
@@ -31,11 +32,13 @@ use glint_core::host::ipc::Channel;
 use glint_core::index::Elsewhere;
 use glint_core::plugins::{Carried, Step};
 use glint_core::shell::{Done, Mover, WindowsError};
+use glint_core::thumbs::FolderIcon;
 use glint_model::better_names::Told;
 use glint_model::covers::{Covers, covers};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::paths::{RECYCLE_BIN, into_text, parent_path};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -698,7 +701,7 @@ impl Source for FakeDisk {
             let failure = state.arch.fail_open.take().map(|message| match &how {
                 OpenHow::Default => OpenWithError::Open(OpenError::Shell(core_error(message))),
                 OpenHow::Picker => OpenWithError::Shell(core_error(message)),
-                OpenHow::Editor(_) | OpenHow::EditorAt { .. } => OpenWithError::Editor(std::io::Error::other(message)),
+                OpenHow::Editor(_) | OpenHow::EditorAt { .. } => OpenWithError::Editor(io::Error::other(message)),
             });
             state.arch.opened.push((path, how));
             failure.map_or(Ok(()), Err)
@@ -866,6 +869,23 @@ impl Source for FakeDisk {
             state.looked_into.push(folder.clone());
             let held = state.folders.get(&key(&folder));
             covers(held.into_iter().flat_map(|held| held.entries.iter().cloned()))
+        })
+    }
+
+    fn folder_icon(&self, folder: &Path, reach: Reach) -> Fut<io::Result<Option<FolderIcon>>> {
+        let state = self.state.clone();
+        let folder = folder.to_path_buf();
+        let gate = state.borrow().gates.get(&key(&folder)).cloned();
+        state.borrow_mut().icons_asked.push((folder.clone(), reach));
+        let icon = state.borrow().folder_icons.get(&folder).cloned();
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                let _ = gate.recv().await;
+            }
+            if is_away(&state.borrow(), &folder) {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            Ok(icon)
         })
     }
 

@@ -2,7 +2,7 @@
 
 use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row, Why};
 use super::{Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring, row_pad, shown_here};
-use crate::components::file_grid::labeled_folder;
+use crate::components::file_grid::{given_icon, labeled_folder};
 use crate::components::held_files::spring_bar;
 use crate::components::slim::{self, Along, Slim};
 use crate::components::this_pc;
@@ -530,9 +530,12 @@ impl Sidebar {
         )
     }
 
-    /// The picture of the folder at `place`, in the color of its label if it has one.
+    /// The picture of the folder at `place`: the icon it was given in Windows, or in the color of its label if it has one.
     fn folder_art(&self, place: &Location, across: Pixels, t: &Tokens, cx: &mut App) -> Div {
         let label = self.folders.label_of(place, cx);
+        if let Some(icon) = given_icon(place, across, cx) {
+            return icon;
+        }
         match label {
             Some(_) => labeled_folder(label, &[], across, cx),
             None => crate::art::folder(across, self.folder_color(t), None, cx),
@@ -551,7 +554,12 @@ impl Sidebar {
             Glyph::Plugin(sign) => return crate::art::place(*sign, across, t.primary, active, cx),
             Glyph::Recent => (Emblem::Recent, theme::place_tone(Tone::Recent, cx)),
             Glyph::Gallery => (Emblem::Gallery, theme::place_tone(Tone::Gallery, cx)),
-            Glyph::Known(id) => (Emblem::for_known(*id), theme::place_tone(Tone::Known(*id), cx)),
+            Glyph::Known(id) => {
+                if let Some(icon) = given_icon(&place.location, across, cx) {
+                    return icon;
+                }
+                (Emblem::for_known(*id), theme::place_tone(Tone::Known(*id), cx))
+            }
             Glyph::Drive(kind) => {
                 let path = place.location.text();
                 let mark = Emblem::for_drive(*kind, &path, nearly);

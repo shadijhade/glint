@@ -1,6 +1,7 @@
 //! What the bar draws that has no state: the eased buttons, the tooltip, the look icons and the sample entries.
 
 use super::completion::{Look, Suggestion};
+use crate::components::file_grid::given_icon;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
@@ -32,6 +33,15 @@ fn sample_folder() -> &'static FileEntry {
 
 fn sample_archive() -> &'static FileEntry {
     &SAMPLE_ARCHIVE
+}
+
+/// The icon of `item`: the one that its folder was given in Windows, or that of its [`Look`].
+pub(super) fn icon_of(item: &Suggestion, across: Pixels, cx: &App) -> AnyElement {
+    let given = match item.look {
+        Look::Folder | Look::Known(_) => given_icon(&item.location, across, cx),
+        _ => None,
+    };
+    given.map_or_else(|| look_icon(item.look, across, cx), IntoElement::into_any_element)
 }
 
 /// The icon and art badge of a [`Look`].

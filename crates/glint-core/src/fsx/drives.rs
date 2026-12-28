@@ -78,8 +78,7 @@ pub async fn list_drives(late: impl Fn(Drive) + Clone + Send + 'static) -> Resul
     .await
 }
 
-/// For each of `paths`, in order, whether it can be read without starting a hard disk that stands still. A drive that
-/// can't tell counts as awake.
+/// For each of `paths`, in order, whether [`is_awake`] says that it can be read.
 ///
 /// # Errors
 ///
@@ -88,16 +87,23 @@ pub async fn are_awake(paths: Vec<String>) -> Result<Vec<bool>, JoinError> {
     spawn_blocking(move || {
         let mut asked: HashMap<&str, bool> = HashMap::new();
         let mut is_awake = |path| {
-            let Some(root) = <str>::get(path, ..3).filter(|root| root.ends_with(r":\")) else {
-                return true;
-            };
-            *asked
-                .entry(root)
-                .or_insert_with(|| volumes::is_awake(Path::new(root)).unwrap_or(true))
+            let root = root_of(path)?;
+            Some(*asked.entry(root).or_insert_with(|| is_awake(root)))
         };
-        paths.iter().map(|path| is_awake(path.as_str())).collect()
+        paths.iter().map(|path| is_awake(path).unwrap_or(true)).collect()
     })
     .await
+}
+
+/// Whether `path` can be read without starting a hard disk that stands still. A drive that can't tell counts as awake.
+#[must_use]
+pub fn is_awake(path: &str) -> bool {
+    root_of(path).is_none_or(|root| volumes::is_awake(Path::new(root)).unwrap_or(true))
+}
+
+/// The root of the drive that `path` is on, if it begins with a letter.
+fn root_of(path: &str) -> Option<&str> {
+    path.get(..3).filter(|root| root.ends_with(r":\"))
 }
 
 /// How long a list of the drives waits for each of them.

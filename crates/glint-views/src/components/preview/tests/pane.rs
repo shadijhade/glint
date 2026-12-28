@@ -42,6 +42,17 @@ fn the_folder_on_the_card_is_in_the_color_of_its_label_and_follows_it(cx: &mut T
     env.until("an ordinary folder", |env| !is_red(env));
 }
 
+/// Issue #140.
+#[gpui_kit::test]
+fn the_folder_on_the_card_has_the_icon_it_was_given_in_windows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    assert!(!testing::has_given_icon(&mut env.visual));
+    testing::give_icon(&env.disk, &env.folder);
+    env.explorer.update(&mut env.visual, Explorer::look_again);
+    env.until("its icon", |env| testing::has_given_icon(&mut env.visual));
+}
+
 /// The card counts the items of a folder that has been read. Of one whose first listing is on its way it says the
 /// name alone: "0 items" would be said of a folder that has some.
 #[gpui_kit::test]

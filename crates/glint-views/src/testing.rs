@@ -22,12 +22,20 @@ pub use glint_kit::testing::{
 };
 
 use crate::clipboard::{NotCopied, Refusing, refusing};
+#[cfg(test)]
+use crate::components::file_grid::thumbnail::GIVEN_ICON;
 use crate::components::status_bar::index::{Index, IndexState, Volume};
+#[cfg(test)]
+use crate::explorer::fake::{FakeDisk, folder};
 use crate::kit::prelude::{Role, WindowExt};
 use crate::platform::secondary::{SecondaryGuard, as_secondary, window_on};
 #[cfg(test)]
 use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
 use glint_core::fsx::{Unreported, unreported};
+#[cfg(test)]
+use glint_core::thumbs::{FolderIcon, Pixels as IconPixels};
+#[cfg(test)]
+use glint_model::entries::{FileEntry, attr};
 use glint_model::store::AppState;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, AppContext as _, ClipboardItem, TestAppContext, VisualTestContext};
@@ -138,6 +146,35 @@ pub fn choose(visual: &mut VisualTestContext, name: &str) {
     }
     visual.run_until_parked();
     press(visual, "enter");
+}
+
+/// Gives the folder at `path` an icon in Windows, which is there in every size.
+#[cfg(test)]
+pub fn give_icon(disk: &FakeDisk, path: &str) {
+    crate::art::read_folders_with(|_, size| {
+        let pixels = usize::try_from(size * size).ok()?;
+        Some(IconPixels {
+            width: size,
+            height: size,
+            bgra: [0, 0, 255, 255].repeat(pixels),
+        })
+    });
+    disk.give_icon(path, Some(FolderIcon::in_file("C:\\icons.dll", 1)));
+}
+
+/// The folder `name` in `dir` as a listing has it once it was given an icon ([`give_icon`]).
+#[cfg(test)]
+#[must_use]
+pub fn folder_with_icon(dir: &str, name: &str) -> FileEntry {
+    let mut folder = folder(dir, name);
+    folder.attrs |= attr::READONLY;
+    folder
+}
+
+/// Renders a frame, then says whether a folder is drawn by the icon it was given.
+#[cfg(test)]
+pub fn has_given_icon(cx: &mut VisualTestContext) -> bool {
+    has_id(cx, GIVEN_ICON)
 }
 
 /// An index status with no version or error.

@@ -5,6 +5,7 @@
 use super::actions_types::{Measured, PinState, QuarterTurn};
 use super::archive_types::{OpenHow, StagePurpose};
 use super::find_types::{FindOptions, Found, SearchIndex};
+use super::folder_icons::Reach;
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
 use super::source::{CompressRequest, Effect, Resolved};
 use super::types::{Drive, KnownFolder, ListKind};
@@ -12,6 +13,7 @@ use glint_core::archive::Forgotten;
 use glint_core::index::Elsewhere;
 use glint_core::marks::carry::Uncarried;
 use glint_core::shell::Mover;
+use glint_core::thumbs::FolderIcon;
 use glint_model::better_names::Told;
 use glint_model::entries::{
     FileEntry, FoldersAt, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details,
@@ -160,6 +162,9 @@ struct State {
     elsewhere: Option<Elsewhere>,
     /// The folders asked for what stands for them ([`Source::covers`](super::Source::covers)), in order.
     looked_into: Vec<PathBuf>,
+    /// The icons that folders were given in Windows, and those asked for one, in order.
+    folder_icons: HashMap<PathBuf, FolderIcon>,
+    icons_asked: Vec<(PathBuf, Reach)>,
     /// What files say of themselves.
     told: HashMap<PathBuf, Told>,
     window: bool,

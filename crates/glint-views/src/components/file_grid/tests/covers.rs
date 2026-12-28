@@ -99,6 +99,31 @@ fn the_first_pictures_in_a_folder_stand_in_it(cx: &mut TestAppContext) {
     assert_eq!(env.tile_names(), ["notes", "trip", "own.jpg"]);
 }
 
+/// Issue #140.
+#[gpui_kit::test]
+fn a_folder_that_was_given_an_icon_shows_it_and_not_its_label_or_pictures_also_in_the_preview(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let trip = "C:\\x\\trip";
+    let backend = MarksBackend::with(&[(trip, marks(Some("Red"), &[], None))]);
+    marked_tiles::read_from(cx, &backend);
+    let disk = disk();
+    disk.folder("C:\\x", vec![testing::folder_with_icon("C:\\x", "trip")]);
+    testing::give_icon(&disk, trip);
+    let mut env = env(cx, &disk, pictures(&IN_TRIP));
+    let (mut preview, _) = testing::open_window(&mut env.visual, |_, cx| {
+        cx.new(|cx| FolderPicture::new(testing::folder_with_icon("C:\\x", "trip"), rems(8.), cx))
+    });
+    env.settle(|env| env.prints(0) == 2);
+    env.settle(|env| testing::has_given_icon(&mut env.visual) && testing::has_given_icon(&mut preview));
+    assert!(!env.is_open(0));
+    assert!(!has_a_red_folder(&mut env.visual) && !has_a_red_folder(&mut preview));
+    // It was taken off in Windows meanwhile.
+    disk.give_icon(trip, None);
+    env.explorer.update(&mut env.visual, Explorer::look_again);
+    env.settle(|env| env.is_open(0) && has_a_red_folder(&mut env.visual) && has_a_red_folder(&mut preview));
+    assert!(!testing::has_given_icon(&mut env.visual) && !testing::has_given_icon(&mut preview));
+}
+
 #[gpui_kit::test]
 fn a_labeled_folder_with_pictures_in_it_is_open_in_its_labels_color_also_in_the_preview(cx: &mut TestAppContext) {
     let _guard = testing::lock();

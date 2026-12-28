@@ -99,10 +99,11 @@ impl Head {
         i18n::join(&self.facts, i18n::Separator::Dot).into()
     }
 
-    /// The head with its folder, the one at `path`, in the color that the rows draw it in.
+    /// The head with its folder, the one at `path`, as the rows draw it.
     #[must_use]
-    pub(super) fn labeled(mut self, path: &Path, cx: &App) -> Self {
-        if let HeadPicture::Folder(label) = &mut self.picture {
+    pub(super) fn of_folder_at(mut self, path: &Path, cx: &App) -> Self {
+        if let HeadPicture::Folder { place, label } = &mut self.picture {
+            *place = Some(Location::from_path(path));
             *label = label_read(path, cx);
         }
         self
@@ -114,10 +115,23 @@ impl Head {
 pub enum HeadPicture {
     /// The file that is called as the head's title says.
     File,
-    /// A folder, in the color of its label if it has one.
-    Folder(Option<Hsla>),
+    /// A folder.
+    Folder {
+        /// Where it is, once that is known: it can have an icon of its own.
+        place: Option<Location>,
+        /// The color of its label, if it has one.
+        label: Option<Hsla>,
+    },
     /// Several items.
     Several,
+}
+
+impl HeadPicture {
+    /// A folder of which no more is known.
+    pub const FOLDER: Self = Self::Folder {
+        place: None,
+        label: None,
+    };
 }
 
 /// One thing worth pointing out in a menu's head: "In use by Word", "From github.com".

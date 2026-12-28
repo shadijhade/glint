@@ -56,16 +56,20 @@ impl TileIsland {
         let mut picture = mosaic(small, held.would(), |_, _, _| ()).in_small(MAP_GAP);
         for &(pane, rect) in &laid.panes {
             let new = pane == VISITOR;
-            let (glyph, name) = if new {
+            let (glyph, place, name) = if new {
                 let folders = drops::folders(cx);
-                let name = match folders {
-                    [folder] => base_name(&into_text(folder)).to_string(),
-                    _ => plural(folders.len(), "folder"),
+                let (place, name) = match folders {
+                    [folder] => {
+                        let name = base_name(&into_text(folder)).to_string();
+                        (Some(Location::from_path(folder)), name)
+                    }
+                    _ => (None, plural(folders.len(), "folder")),
                 };
-                (Glyph::Folder, name)
+                (Glyph::Folder, place, name)
             } else {
                 let tab = explorer.pane_tab(pane);
-                (glyph_of(explorer, tab), name_of(explorer, tab))
+                let place = tab.map(|tab| tab.location.clone());
+                (glyph_of(explorer, tab), place, name_of(explorer, tab))
             };
             let tile = div()
                 .size_full()
@@ -82,7 +86,7 @@ impl TileIsland {
                 .px(px(4.))
                 .text_size(theme::size::XS)
                 .text_color(if new { t.foreground } else { t.muted_foreground })
-                .child(glyph.picture(px(16.), true, cx))
+                .child(glyph.picture(place.as_ref(), px(16.), true, cx))
                 // A name for as long as there is room for some of it.
                 .when(rect.w >= 48. && rect.h >= 40., |tile| {
                     tile.child(div().max_w_full().truncate().child(isolate(name)))

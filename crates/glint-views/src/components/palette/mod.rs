@@ -528,9 +528,9 @@ impl Palette {
 /// A line's picture: a place has the one it has in the sidebar, and a command its sign.
 fn picture(command: &Command, t: &theme::Tokens, cx: &App) -> AnyElement {
     let e = explorer(cx).read(cx);
-    let glyph = match &command.run {
-        Run::Navigate(place) | Run::Reopen { place, .. } => glyph_at(e, place),
-        Run::Tab(id) => glyph_of(e, e.tab(*id)),
+    let (glyph, place) = match &command.run {
+        Run::Navigate(place) | Run::Reopen { place, .. } => (glyph_at(e, place), Some(place)),
+        Run::Tab(id) => (glyph_of(e, e.tab(*id)), e.tab(*id).map(|tab| &tab.location)),
         _ => {
             return icon(command.icon)
                 .size_4()
@@ -538,7 +538,8 @@ fn picture(command: &Command, t: &theme::Tokens, cx: &App) -> AnyElement {
                 .into_any_element();
         }
     };
-    glyph.picture(theme::rem_size(cx) * 1.125, true, cx).into_any_element()
+    let across = theme::rem_size(cx) * 1.125;
+    glyph.picture(place, across, true, cx).into_any_element()
 }
 
 /// A line's second text, dimmed after the name and the first to be cut short: the English name that found a
