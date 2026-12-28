@@ -1411,12 +1411,19 @@ fn in_an_archive_the_folder_menu_is_read_only() {
         &FolderCtx::default(),
     );
     assert_eq!(find(&menu, "Paste into folder").map(|e| e.disabled), Some(true));
+    // Windows has properties for the archive's file, and none for what is in it.
+    assert!(find(&menu, "Properties").is_none());
+    let menu = folder_menu(&Location::from_path("C:\\x\\pack.zip"), false, &FolderCtx::default());
+    assert!(find(&menu, "Properties").is_some());
 }
 
 #[test]
-fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
+fn this_pc_and_the_recycle_bin_have_menus_of_their_own() {
     let _guard = english();
-    let menu = folder_menu(&Location::Place(Place::ThisPc), false, &FolderCtx::default());
+    let this_pc = Location::Place(Place::ThisPc);
+    let menu = folder_menu(&this_pc, false, &FolderCtx::default());
+    assert_eq!(labels(&menu), ["Open", "Open in new tab", "-", "Refresh"]);
+    let menu = folder_menu(&this_pc, true, &FolderCtx::default());
     assert_eq!(labels(&menu), ["Refresh"]);
     assert_eq!(
         find(&menu, "Refresh").map(|e| e.run.clone()),

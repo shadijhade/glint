@@ -251,11 +251,14 @@ pub(super) fn why_find() -> SharedString {
 pub fn folder_menu(place: &Location, current: bool, c: &FolderCtx) -> Vec<Node> {
     let view = c.view.as_ref().filter(|_| current);
     if place.is_this_pc() {
-        return vec![
-            Entry::task(t!("Refresh"), IconName::RotateCw, Task::RefreshDrives)
-                .hint_of(Command::Refresh)
-                .node(),
+        let refresh = Entry::task(t!("Refresh"), IconName::RotateCw, Task::RefreshDrives);
+        let rows = vec![
+            when(!current, || Node::Item(open_entry(place))),
+            when(!current, || Node::Item(open_in_new_tab_entry(place))),
+            when(!current, separator),
+            Some(refresh.hint_of(Command::Refresh).node()),
         ];
+        return visible_items(rows.into_iter().flatten().collect());
     }
     // The Recycle Bin: its items go back, or for good.
     // The rows name the folder by its text.
@@ -753,7 +756,10 @@ impl Facts<'_> {
             ..
         } = *self;
         let is_server = matches!(keeper, Some(Keeper::Server(_)));
-        m.push(when(self.is_folder() && !is_server, || {
+        // Nor of a folder in an archive that isn't open, whose own file isn't known here.
+        let is_inside = archive.is_none()
+            && matches!(self.place, Location::Archive { inside, .. } if !inside.trim_matches(['\\', '/']).is_empty());
+        m.push(when(self.is_folder() && !is_server && !is_inside, || {
             if let Some(archive) = archive {
                 Entry::task(
                     t!("Archive properties"),

@@ -272,8 +272,8 @@ fn this_pcs_menu_has_no_head(cx: &mut TestAppContext) {
     let mut rig = rig(cx, "C:\\x");
     rig.ui.open_folder(glint_model::paths::THIS_PC, at(100., 10.));
     let nodes = rig.ui.nodes();
-    assert_eq!(nodes.len(), 1, "{:?}", labels(&nodes));
-    assert!(matches!(&nodes[0], Node::Item(e) if e.label == "Refresh"));
+    assert_eq!(labels(&nodes), ["Open", "Open in new tab", "-", "Refresh"]);
+    assert!(!nodes.iter().any(|node| matches!(node, Node::Head(_))));
 }
 
 #[gpui_kit::test]

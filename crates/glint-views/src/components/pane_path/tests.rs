@@ -5,7 +5,9 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
 use glint_model::location::Place;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
+use std::cell::RefCell;
+use std::rc::Rc;
 
 /// A window holding the path over the second pane, with two panes open on `C:\Work\src` and the keyboard in the first.
 fn open(cx: &mut TestAppContext) -> (Entity<PanePath>, VisualTestContext) {
@@ -73,6 +75,40 @@ fn a_folder_of_the_path_opens_in_its_own_pane_without_picking_the_pane_first(cx:
     visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
     testing::frames(&mut visual);
     assert!(!testing::has_id(&mut visual, ("pane-path", 1usize)));
+}
+
+/// The menu of a folder of the path is the pane's: what is chosen from it happens in this pane.
+#[gpui_kit::test]
+fn a_right_click_on_a_folder_of_the_path_asks_for_its_menu_in_its_own_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (path, mut visual) = open(cx);
+    show(&mut visual, true);
+    let asked: Rc<RefCell<Vec<PanePathEvent>>> = Rc::default();
+    let sink = Rc::clone(&asked);
+    visual.update(|_, cx| {
+        cx.subscribe(&path, move |_, event: &PanePathEvent, _| {
+            sink.borrow_mut().push(event.clone());
+        })
+        .detach();
+    });
+    let right_click = |visual: &mut VisualTestContext, id: ElementId| {
+        let at = testing::by_id(visual, id).bounds().center();
+        visual.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+        visual.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+        testing::frames(visual);
+        at
+    };
+    assert_eq!(panes(&mut visual).1, 0);
+    let at = right_click(&mut visual, "pane-path-1-1".into());
+    let folder = Location::parse("C:\\Work");
+    assert_eq!(asked.take(), [PanePathEvent::FolderMenu { folder, at }]);
+    assert_eq!(panes(&mut visual), (vec!["C:\\Work\\src".into(); 2], 1));
+    // This PC has no head, so its own name is in the line.
+    visual.update(|_, cx| places::go(&explorer::explorer(cx), 1, Location::default(), cx));
+    testing::frames(&mut visual);
+    let at = right_click(&mut visual, ("pane-path-here", 1usize).into());
+    let folder = Location::default();
+    assert_eq!(asked.take(), [PanePathEvent::FolderMenu { folder, at }]);
 }
 
 #[gpui_kit::test]

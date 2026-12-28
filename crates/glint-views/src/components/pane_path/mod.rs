@@ -22,6 +22,13 @@ mod tests;
 /// The widest a folder above the one shown gets, in rem: a long name is cut, and its tooltip says it whole.
 const WIDEST: f32 = 11.;
 
+/// What the path asks of its window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PanePathEvent {
+    /// A right click on a folder of the path: its menu, at `at` in the window.
+    FolderMenu { folder: Location, at: Point<Pixels> },
+}
+
 /// The path over one pane.
 pub struct PanePath {
     explorer: Entity<Explorer>,
@@ -32,6 +39,8 @@ pub struct PanePath {
     above: Dropdown,
     _subscriptions: [Subscription; 2],
 }
+
+impl EventEmitter<PanePathEvent> for PanePath {}
 
 impl PanePath {
     pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -145,16 +154,33 @@ impl PanePath {
     }
 
     /// The folder shown, at the end of the line: it has what room is left, and its name is cut from there on.
-    fn here_crumb(&self, crumb: &CrumbView, t: &theme::Tokens) -> AnyElement {
+    fn here_crumb(&self, crumb: &CrumbView, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let path: SharedString = crumb.location.text().into_owned().into();
-        name_of(crumb)
+        let name = name_of(crumb)
             .id(("pane-path-here", self.pane))
             .test_support()
             .flex_1()
             .px(space(1.))
             .text_color(t.foreground)
-            .tooltip(crate::components::tab_strip::menu::tip(path))
-            .into_any_element()
+            .tooltip(crate::components::tab_strip::menu::tip(path));
+        Self::with_menu(name, crumb.location.clone(), cx).into_any_element()
+    }
+
+    /// `part` of the line, which is `folder`, with that folder's menu on a right click. The pane becomes the one the
+    /// keyboard is in, so what is opened from the menu opens there.
+    fn with_menu<E: InteractiveElement>(part: E, folder: Location, cx: &mut Context<Self>) -> E {
+        part.on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                window.prevent_default();
+                let pane = this.pane;
+                this.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
+                cx.emit(PanePathEvent::FolderMenu {
+                    folder: folder.clone(),
+                    at: event.position,
+                });
+            }),
+        )
     }
 
     /// The folders of the line in a place `room` wide: those there is room for, after the "…" that has the
@@ -178,8 +204,8 @@ impl PanePath {
             .enumerate()
             .skip(folded)
             .map(|(i, crumb)| match i == last {
-                true if !headed => self.here_crumb(crumb, &t),
-                is_last => self.crumb(i, crumb, !is_last, &t),
+                true if !headed => self.here_crumb(crumb, &t, cx),
+                is_last => self.crumb(i, crumb, !is_last, &t, cx),
             });
         row_start()
             .size_full()
@@ -192,21 +218,27 @@ impl PanePath {
     }
 
     /// A folder above the one shown, with the chevron to the next one in the line when there is one.
-    fn crumb(&self, i: usize, crumb: &CrumbView, chevron: bool, t: &theme::Tokens) -> AnyElement {
+    fn crumb(
+        &self,
+        i: usize,
+        crumb: &CrumbView,
+        chevron: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let path: SharedString = crumb.location.text().into_owned().into();
         let (explorer, pane, location) = (self.explorer.clone(), self.pane, crumb.location.clone());
+        let button = Button::new(SharedString::from(format!("pane-path-{pane}-{i}")))
+            .ghost()
+            .xsmall()
+            .tooltip(path)
+            .accessibility_label(crumb.name.clone())
+            .on_click(move |_, _, cx| places::go(&explorer, pane, location.clone(), cx))
+            .child(name_of(crumb).max_w(rems(WIDEST)).text_color(t.muted_foreground));
         row_start()
             .flex_none()
             .items_center()
-            .child(
-                Button::new(SharedString::from(format!("pane-path-{pane}-{i}")))
-                    .ghost()
-                    .xsmall()
-                    .tooltip(path)
-                    .accessibility_label(crumb.name.clone())
-                    .on_click(move |_, _, cx| places::go(&explorer, pane, location.clone(), cx))
-                    .child(name_of(crumb).max_w(rems(WIDEST)).text_color(t.muted_foreground)),
-            )
+            .child(Self::with_menu(button, crumb.location.clone(), cx))
             .when(chevron, |row| {
                 row.child(
                     icon(if i18n::is_rtl() {

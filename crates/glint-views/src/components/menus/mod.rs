@@ -507,7 +507,7 @@ impl MenuHost {
         Self::dressed(nodes, head, extra, cx)
     }
 
-    /// The own menu of `folder`, dressed: its name and how many items it shows in the head.
+    /// The own menu of `folder`, dressed: its name and how many items it shows in the head. This PC's has none.
     fn folder_nodes(
         nodes: Vec<Node>,
         folder: &Location,
@@ -516,6 +516,10 @@ impl MenuHost {
         probed: Option<&Probed>,
         cx: &App,
     ) -> Vec<Node> {
+        // It is no folder, and a head would show it as one.
+        if folder.is_this_pc() {
+            return nodes;
+        }
         let head = || {
             let head = head::folder_head_with(title, items, probed);
             match folder {

@@ -127,6 +127,42 @@ fn a_pane_carried_by_its_head_is_laid_out_where_it_lands(cx: &mut TestAppContext
     );
 }
 
+/// A right click on a folder of the path, in the address bar and over a pane, has that folder's menu, and what is chosen
+/// there happens in the pane whose path it is ([#143](https://github.com/shadijhade/glint/issues/143)).
+#[gpui_kit::test]
+fn a_folder_of_a_path_opens_in_a_new_tab_from_its_menu(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx);
+    visual.update(|_, cx| {
+        crate::state::update(cx, |settings| settings.panes.paths = true);
+        explorer::explorer(cx).update(cx, |explorer, cx| {
+            explorer.toggle_dual(cx);
+            explorer.focus_pane(0, cx);
+        });
+    });
+    visual.run_until_parked();
+    let tabs = |visual: &VisualTestContext| -> Vec<usize> {
+        visual.read(|cx| {
+            let explorer = explorer::explorer(cx).read(cx);
+            explorer.panes().iter().map(|pane| pane.tabs.len()).collect()
+        })
+    };
+    assert_eq!(tabs(&visual), [1, 1]);
+    let parts: [(ElementId, [usize; 2]); 2] = [
+        (("address-crumb", 0usize).into(), [2, 1]),
+        ("pane-path-1-0".into(), [2, 2]),
+    ];
+    for (part, after) in parts {
+        let at = testing::by_id(&mut visual, part).bounds().center();
+        visual.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+        visual.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+        visual.run_until_parked();
+        testing::click_label(&mut visual, "Open in new tab");
+        visual.run_until_parked();
+        assert_eq!(tabs(&visual), after);
+    }
+}
+
 /// Where a list of tabs is drawn.
 fn list_at(visual: &mut VisualTestContext, list: &'static str) -> Bounds<Pixels> {
     visual.update(|window, cx| {

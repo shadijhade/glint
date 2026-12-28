@@ -163,6 +163,9 @@ impl Workspace {
             AddressBarEvent::LeaveFind => Self::explorer(cx, |e, cx| e.leave_find(None, cx)),
             AddressBarEvent::ClearFind => Self::explorer(cx, Explorer::clear_find),
             AddressBarEvent::RerunFind { .. } => Self::explorer(cx, |e, cx| e.rerun_find(cx).detach()),
+            AddressBarEvent::FolderMenu { folder, at } => self
+                .menus
+                .update(cx, |menus, cx| menus.open_folder_menu(folder, *at, window, cx)),
         }
     }
 

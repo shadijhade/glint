@@ -41,7 +41,7 @@ use crate::components::menus::MenuHost;
 use crate::components::mosaic::MosaicHand;
 use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
-use crate::components::pane_path::PanePath;
+use crate::components::pane_path::{PanePath, PanePathEvent};
 use crate::components::places::KnownPlace;
 use crate::components::plugin_pages::PluginPages;
 use crate::components::preview::{self, PreviewPane};
@@ -608,6 +608,15 @@ impl Workspace {
                         .menus
                         .update(cx, |menus, cx| menus.open_folder_menu(path, *position, window, cx)),
                 }
+            },
+        ));
+        // A folder of the path over the pane has the same menu.
+        views.subscriptions.push(cx.subscribe_in(
+            &views.path,
+            window,
+            |this, _, PanePathEvent::FolderMenu { folder, at }: &PanePathEvent, window, cx| {
+                this.menus
+                    .update(cx, |menus, cx| menus.open_folder_menu(folder, *at, window, cx));
             },
         ));
         // A month chosen beside the Gallery starts at the top of the files.
