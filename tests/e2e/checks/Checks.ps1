@@ -104,7 +104,7 @@ Add-Check 'address-bar' 'a path typed into the address bar (Ctrl+L) opens that f
     Select-Row 'inbox'
     Send-Key 'enter'
     Assert-Eventually { (Get-TabTitle) -eq 'inbox' } 'into inbox'
-    $up = Find-El -Type Button -Name 'Up (Alt+Up, Ctrl+Backspace)'
+    $up = Find-El -Type Button -Name 'Up (Alt+Up)'
     Invoke-Click $up
     Assert-Eventually { (Get-TabTitle) -eq $script:ArenaLeaf } 'the Up button goes to the parent'
 }
