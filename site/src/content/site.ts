@@ -53,7 +53,7 @@ export const HERO = {
   sub: "The file explorer for Windows that doesn't make you wait.",
   body: "Glint opens folders in milliseconds, shows the size of every folder, and finds any file on any drive as you type. Free, open source, and no account.",
   stats: [
-    { value: 12, decimals: 0, unit: "ms", label: "System32 on screen, all 5,097 items" },
+    { value: 9.4, decimals: 1, unit: "ms", label: "System32 on screen, all 5,133 items" },
     { value: 0.4, decimals: 1, unit: "ms", label: "Every folder in C:\\Windows sized" },
     { value: 7.7, decimals: 1, unit: "ms", label: "One file found among 3 million names" },
     { text: "MIT", label: "Free and open source, on GitHub" },
@@ -63,13 +63,13 @@ export const HERO = {
 export const OPEN = {
   label: "Open",
   lines: ["Open before", "you blink."],
-  body: "A blink lasts 100 to 400 milliseconds. Glint reads a folder in one pass, sorts it in Rust and draws only the rows you can see, so System32's 5,097 items are on screen in 12.",
+  body: "A blink lasts 100 to 400 milliseconds. Glint reads a folder in one pass, sorts it in Rust and draws only the rows you can see, so System32's 5,133 items are on screen in 9.4.",
   blink: { from: 100, to: 400, label: "A blink" },
   marks: [
-    { ms: 9.8, where: "C:\\Windows", what: "114 items" },
-    { ms: 12, where: "System32", what: "5,097 items" },
-    { ms: 23, where: "WinSxS", what: "25,228 items" },
-    { ms: 47, where: "A test folder", what: "100,000 files" },
+    { ms: 6.8, where: "C:\\Windows", what: "114 items" },
+    { ms: 9.4, where: "System32", what: "5,133 items" },
+    { ms: 29, where: "WinSxS", what: "21,629 items" },
+    { ms: 53, where: "A test folder", what: "100,000 files" },
   ],
   source: { text: "A blink, 0.1 to 0.4 s: BioNumbers 100706, after Schiffman, Sensation and Perception (2001)", href: "https://bionumbers.hms.harvard.edu/bionumber.aspx?id=100706" },
 };
@@ -131,7 +131,7 @@ export const THEMES = {
     },
     {
       sheet: "plugins",
-      title: "13 plugins to begin with",
+      title: "15 plugins to begin with",
       text: "Plugins add what Glint doesn't have: Git, tools for photos, videos, PDFs and mail, 3D models as thumbnails, files on servers. Glint says what a plugin may do before you install it.",
       alt: "Four plugins at work in Glint: a film being cut, the pages of a PDF being put in order, a 3D model in the preview, and a photo before and after its colors are changed",
       link: "See the plugins",
