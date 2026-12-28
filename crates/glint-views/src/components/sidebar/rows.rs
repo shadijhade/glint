@@ -496,8 +496,9 @@ pub(super) struct Inputs<'a> {
     pub order: &'a [String],
     /// The foot buttons' order, by their codes (`settings.sidebar_foot_order`).
     pub foot_order: &'a [String],
-    /// Whether the foot buttons are drawn compactly (`settings.rail.compact_footer`).
-    pub compact_footer: bool,
+    /// Whether the foot buttons are drawn one under the other, with their names, as they aren't by default
+    /// (`settings.rail.compact_footer` is off).
+    pub stacked_footer: bool,
     pub tree: &'a Tree,
     /// Saved searches' counts, by [`count_key`].
     pub counts: &'a HashMap<String, String>,
@@ -638,7 +639,7 @@ pub(super) fn build_edit_rows(i: &Inputs) -> Vec<Row> {
             }));
         }
     }
-    if !i.hidden.is_empty() || !i.order.is_empty() || !i.foot_order.is_empty() || i.compact_footer {
+    if !i.hidden.is_empty() || !i.order.is_empty() || !i.foot_order.is_empty() || i.stacked_footer {
         rows.push(Row::Reset);
     }
     rows
@@ -1333,7 +1334,7 @@ mod tests {
         hidden: Vec<String>,
         order: Vec<String>,
         foot_order: Vec<String>,
-        compact_footer: bool,
+        stacked_footer: bool,
         offer: Option<Offer>,
     }
 
@@ -1370,7 +1371,7 @@ mod tests {
                 hidden: Vec::new(),
                 order: Vec::new(),
                 foot_order: Vec::new(),
-                compact_footer: false,
+                stacked_footer: false,
                 offer: None,
             }
         }
@@ -1407,7 +1408,7 @@ mod tests {
                 hidden: &self.hidden,
                 order: &self.order,
                 foot_order: &self.foot_order,
-                compact_footer: self.compact_footer,
+                stacked_footer: self.stacked_footer,
                 tree: &self.tree,
                 counts: &self.counts,
                 offer: self.offer.as_ref(),
