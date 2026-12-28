@@ -11,7 +11,8 @@
 //! are kept there whole as well, and asked for again only once the list is another or a day has gone by.
 //!
 //! A theme that is kept is downloaded as the file it is ([`theme`]). GitHub counts those downloads, and the list says how
-//! many there were: that is all anyone learns of it.
+//! many there were: that is all anyone learns of it. A theme of one's own goes the other way ([`offer`]), when the person
+//! asks for that.
 
 use crate::checksums::hex;
 use crate::host::async_runtime::{self, JoinError};
@@ -28,6 +29,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
+
+mod offering;
+
+pub use offering::{OfferError, new_key, offer, sent_address};
 
 /// The folder the list is in.
 const LIST: &str = "https://shadijhade.github.io/glint-themes";

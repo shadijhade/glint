@@ -108,13 +108,16 @@ impl Look {
         Self { hides, ..self.clone() }
     }
 
+    /// The same with this `name`.
+    #[must_use]
+    pub fn named(&self, name: SharedString) -> Self {
+        Self { name, ..self.clone() }
+    }
+
     /// The same with no name, for a stage that is too low for one.
     #[must_use]
     pub fn nameless(&self) -> Self {
-        Self {
-            name: SharedString::default(),
-            ..self.clone()
-        }
+        self.named(SharedString::default())
     }
 
     /// What the folder is called that is open in it: as the theme, and as Glint where that has no name.

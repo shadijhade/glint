@@ -2053,6 +2053,49 @@ msgstr "Es ist bereits UTF-8"
 msgid "It has no file name"
 msgstr "Es hat keinen Dateinamen"
 
+#: crates/glint-core/src/themes/offering.rs
+msgid "Couldn't send the theme: {error}"
+msgstr "Das Design konnte nicht gesendet werden: {error}"
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "Something in the theme has to be changed first:"
+msgstr "Am Design muss zuerst etwas geändert werden:"
+
+#: crates/glint-core/src/themes/offering.rs
+msgid ""
+"Somebody has sent a theme with this name already. Give yours another one."
+msgstr ""
+"Jemand hat schon ein Design mit diesem Namen eingereicht. Geben Sie Ihrem "
+"einen anderen."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The gallery has a theme with this name already. Give yours another one."
+msgstr ""
+"In der Galerie hängt schon ein Design mit diesem Namen. Geben Sie Ihrem "
+"einen anderen."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The gallery has this theme already, just as it is."
+msgstr "Dieses Design hängt schon genau so in der Galerie."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid ""
+"So many themes wait to be looked at that there is no room for another. Try "
+"again in a few days."
+msgstr ""
+"Es warten so viele Designs darauf, angesehen zu werden, dass für ein "
+"weiteres kein Platz ist. Versuchen Sie es in ein paar Tagen erneut."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "Many themes were sent from here today. Try again tomorrow."
+msgstr ""
+"Heute wurden von hier schon viele Designs eingereicht. Versuchen Sie es "
+"morgen erneut."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The theme wasn't taken: {error}"
+msgstr "Das Design wurde nicht angenommen: {error}"
+
 #: crates/glint-core/src/themes.rs
 msgid "Couldn't get the community's themes: {error}"
 msgstr "Die Designs der Community konnten nicht abgerufen werden: {error}"
@@ -3578,6 +3621,7 @@ msgstr "Label"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
 msgstr "Tags"
@@ -4340,6 +4384,7 @@ msgstr "Neueste"
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Name"
 msgstr "Name"
@@ -7573,7 +7618,7 @@ msgid "Clean up this folder…"
 msgstr "Diesen Ordner aufräumen…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/components/style/keep.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 msgid "Share"
 msgstr "Teilen"
@@ -7866,6 +7911,7 @@ msgstr "Fragt Sie"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Done"
 msgstr "Fertig"
 
@@ -15135,6 +15181,27 @@ msgstr ""
 "Fenster."
 
 #: crates/glint-views/src/components/settings/themes.rs
+msgid "Press Submit"
+msgstr "Klicken Sie auf „Einreichen“"
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Glint sends it to the gallery. You need no account for that."
+msgstr "Glint sendet es an die Galerie. Dafür brauchen Sie kein Konto."
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Press Share"
+msgstr "Klicken Sie auf „Teilen“"
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid ""
+"The theme is copied and GitHub opens with an empty file. Paste it there, "
+"then press Commit changes and Propose changes."
+msgstr ""
+"Das Design wird kopiert und GitHub öffnet sich mit einer leeren Datei. Fügen "
+"Sie es dort ein und klicken Sie dann auf „Commit changes“ und „Propose "
+"changes“."
+
+#: crates/glint-views/src/components/settings/themes.rs
 msgid "Make it yours"
 msgstr "Passen Sie es an"
 
@@ -15149,19 +15216,6 @@ msgstr "Speichern Sie es unter einem Namen"
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "A line about it and a few tags help others find it"
 msgstr "Eine Zeile dazu und ein paar Tags helfen anderen, es zu finden"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Press Share"
-msgstr "Klicken Sie auf „Teilen“"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid ""
-"The theme is copied and GitHub opens with an empty file. Paste it there, "
-"then press Commit changes and Propose changes."
-msgstr ""
-"Das Design wird kopiert und GitHub öffnet sich mit einer leeren Datei. Fügen "
-"Sie es dort ein und klicken Sie dann auf „Commit changes“ und „Propose "
-"changes“."
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "See who gets it"
@@ -16527,6 +16581,19 @@ msgid "Exported {name}"
 msgstr "{name} exportiert"
 
 #: crates/glint-views/src/components/style/keep.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Submit"
+msgstr "Einreichen"
+
+#: crates/glint-views/src/components/style/keep.rs
+msgid "Sends the theme to the gallery, where everyone can have it"
+msgstr "Sendet das Design an die Galerie, wo alle es bekommen können"
+
+#: crates/glint-views/src/components/style/keep.rs
+msgid "Copies the theme and opens GitHub, where you offer it to everyone"
+msgstr "Kopiert das Design und öffnet GitHub, wo Sie es für alle anbieten"
+
+#: crates/glint-views/src/components/style/keep.rs
 msgid "Couldn't copy the theme"
 msgstr "Das Design konnte nicht kopiert werden"
 
@@ -16841,14 +16908,17 @@ msgid "Colors of the light theme"
 msgstr "Farben des hellen Designs"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Name of the theme"
 msgstr "Name des Designs"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Your name (optional)"
 msgstr "Ihr Name (optional)"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "A line about it (optional)"
 msgstr "Eine Zeile dazu (optional)"
 
@@ -16875,10 +16945,6 @@ msgstr "Überschreiben"
 #: crates/glint-views/src/components/style/saving.rs
 msgid "Think of a name"
 msgstr "Denken Sie sich einen Namen aus"
-
-#: crates/glint-views/src/components/style/saving.rs
-msgid "Copies the theme and opens GitHub, where you offer it to everyone"
-msgstr "Kopiert das Design und öffnet GitHub, wo Sie es für alle anbieten"
 
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
@@ -17200,6 +17266,12 @@ msgstr "Anprobieren"
 #: crates/glint-views/src/components/theme_gallery/tells.rs
 msgid "Show its page on the web"
 msgstr "Im Web ansehen"
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Submit to the gallery"
+msgstr "Bei der Galerie einreichen"
 
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 msgid "Deleted {name}"
@@ -20076,6 +20148,7 @@ msgid "In the marketplace it can't be changed any more."
 msgstr "Auf dem Marktplatz lässt er sich nicht mehr ändern."
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Made by"
 msgstr "Erstellt von"
 
@@ -20226,12 +20299,14 @@ msgstr "{n} Tests bestanden"
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "And {n} more fault"
 msgstr "Und {n} weiterer Fehler"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "And {n} more faults"
 msgstr "Und {n} weitere Fehler"
 
@@ -20754,6 +20829,72 @@ msgstr "In den Papierkorb, dann weiter zum nächsten Element"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "{0} shows this sheet from anywhere in Glint"
 msgstr "{0} zeigt diese Übersicht überall in Glint"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "dark, calm, blue"
+msgstr "dunkel, ruhig, blau"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "About it"
+msgstr "Beschreibung"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "{n} drawing of its own goes with it."
+msgstr "{n} eigene Zeichnung wird mitgesendet."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "{n} drawings of its own go with it."
+msgstr "{n} eigene Zeichnungen werden mitgesendet."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"The picture behind the window is no part of a theme. It stays on this PC."
+msgstr ""
+"Das Bild hinter dem Fenster gehört nicht zum Design. Es bleibt auf diesem PC."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"I made this theme, or whoever did is fine with this. Everybody may use and "
+"change it, under the MIT license."
+msgstr ""
+"Ich habe dieses Design erstellt, oder wer es erstellt hat, ist damit "
+"einverstanden. Alle dürfen es unter der MIT-Lizenz verwenden und ändern."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Do it on GitHub"
+msgstr "Auf GitHub einreichen"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"Everybody can see what you send, with the name you give. Somebody looks at "
+"it first, and then it hangs in the gallery."
+msgstr ""
+"Was Sie senden, ist für alle sichtbar, mit dem Namen, den Sie angeben. "
+"Zuerst sieht es sich jemand an, dann hängt es in der Galerie."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "The theme is sent"
+msgstr "Das Design wurde gesendet"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"Somebody looks at it first. Once it's accepted it hangs in the gallery for "
+"everyone, and you see there how many have it."
+msgstr ""
+"Zuerst sieht es sich jemand an. Sobald es angenommen ist, hängt es für alle "
+"in der Galerie, und Sie sehen dort, wie viele es haben."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "See it on GitHub"
+msgstr "Auf GitHub ansehen"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "You have sent a theme with this name before. This one takes its place."
+msgstr ""
+"Sie haben schon einmal ein Design mit diesem Namen eingereicht. Dieses tritt "
+"an seine Stelle."
 
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Work, Taxes 2026, Red"

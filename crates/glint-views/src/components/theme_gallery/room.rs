@@ -10,7 +10,8 @@ use super::{Gallery, GalleryEvent, TITLE_HIGH};
 use crate::art::Clock;
 use crate::components::miniature::Files;
 use crate::components::settings::widgets;
-use crate::components::style::keep::called;
+use crate::components::style::has_studio;
+use crate::components::style::keep::{self, called};
 use crate::components::style::saving::Saving;
 use crate::i18n::{self, Separator};
 use crate::kit::page_scroll;
@@ -88,7 +89,10 @@ impl Room {
             if work.is_worn() {
                 Some(look.unwrap_or(work).clone())
             } else if let Some(name) = work.saved_name() {
-                saved.iter().find(|theme| theme.is_named(name)).map(Work::saved)
+                let called = saved.iter().find(|theme| theme.is_named(name));
+                // It has another name by now where it was sent under that.
+                let renamed = || saved.iter().find(|theme| theme.looks_like(work.theme()));
+                called.or_else(renamed).map(Work::saved)
             } else {
                 let nth = there.place(work.file());
                 Some(nth.map_or_else(|| work.clone(), |nth| Work::listed(there.themes(), nth)))
@@ -565,6 +569,18 @@ impl Gallery {
                 .child(self.heart(own, t))
                 .on_click(cx.listener(move |this, _, _, cx| this.like(&liked, cx)))
         });
+        // One that was only just mixed is saved before it is sent.
+        let is_own = own.saved_name().is_some() && !is_mixed;
+        let submit = (is_own && has_studio(cx)).then(|| {
+            let (theme, name) = (own.theme().clone(), t!("Submit to the gallery"));
+            Button::new("room-submit")
+                .outline()
+                .small()
+                .icon(IconName::Share2)
+                .tooltip(name.clone())
+                .accessibility_label(name)
+                .on_click(move |_, window, cx| keep::share(&theme, window, cx))
+        });
         let asked = if is_mixed { work.clone() } else { own.clone() };
         let more = Button::new("room-more")
             .outline()
@@ -580,6 +596,7 @@ impl Gallery {
             .gap(space(1.5))
             .child(act)
             .children(like)
+            .children(submit)
             .child(more)
             .into_any_element()
     }

@@ -105,7 +105,9 @@ Two more things are there for every plugin: `"beside": true` has a page stand be
 
 `glint_core::themes` asks `https://shadijhade.github.io/glint-themes/index.json` for the list, and only when somebody opens the gallery. The last list is kept on the PC, so the gallery is there at once and without a connection. The list has every theme in it, so looking at one and trying it on need no other request. A theme whose drawings are large is listed without them (`partial`), and these come from `whole/` beside the list once it is looked at. **Keep it** downloads the theme's file from the repository's release, because GitHub counts those downloads; the repository's own workflow reads the counts and writes them into the list. Looking and trying count as nothing. Glint sends nothing about the person or the PC.
 
-**Share** copies the theme and opens GitHub's page for a new file, `themes/<name>.json`, in the repository. The rest is a pull request in the person's own name, checked by the repository's workflow.
+**Submit to the gallery** is for people who have the Theme Studio (`dialogs/submit_theme.rs`). It sends the theme's file, which has all of its drawings in it, to a server that opens a pull request with it (`glint_core::themes::offer`), so nobody needs an account at GitHub. The server is the folder `server` of the repository, and looks at a theme as the repository's workflow does. Beside the theme it gets a key that Glint made up for this and nothing else, and it writes that down nowhere. Whoever sends a theme with the same name and the same key again changes the one that waits, or proposes a new version of the one that was taken in. `ThemeMemory` keeps the key, and the number of the pull request that each theme is in.
+
+**Share** is there without the Studio, and the dialog offers it too when the server takes nothing. It copies the theme and opens GitHub's page for a new file, `themes/<name>.json`, in the repository. The rest is a pull request in the person's own name.
 
 To work on this without the internet, build the repository's site and point a debug build at it:
 
@@ -113,6 +115,8 @@ To work on this without the internet, build the repository's site and point a de
 node scripts/build.mjs --local; python -m http.server 8137 --directory dist
 $env:GLINT_THEMES = "http://127.0.0.1:8137"; .\Glint.exe
 ```
+
+`GLINT_THEMES_SERVER` does the same for the server that takes themes. `tests/pulls.mjs` in the repository has a GitHub for it that is made up.
 
 ## Adding an option
 

@@ -14,7 +14,7 @@ use glint_model::style::{Opened, Place, Shade, ThemeFile};
 use gpui_kit::accesskit::Live;
 
 /// How round the corners of what hangs are.
-pub(super) const ROUND: Pixels = px(10.);
+pub(crate) const ROUND: Pixels = px(10.);
 /// How large what is on a poster is: how many of its pixels one of the window's own is.
 const POSTER: f32 = 0.72;
 /// How wide what a poster is a picture of is at the least. The smaller ones have everything smaller that is on them.
@@ -474,7 +474,7 @@ pub(super) fn open_words(
 }
 
 /// `day` and `night`, each a picture `wide` of one and the same, with a line between them so far along: before it is day.
-pub(super) fn halves(wide: Pixels, line: f32, day: AnyElement, night: AnyElement) -> AnyElement {
+pub(crate) fn halves(wide: Pixels, line: f32, day: AnyElement, night: AnyElement) -> AnyElement {
     let before = wide * line.clamp(0., 1.);
     let rtl = i18n::is_rtl();
     let part = |picture: AnyElement, across: Pixels, at_left: bool| {

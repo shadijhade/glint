@@ -5,7 +5,7 @@ use super::room::Room;
 use super::works::Work;
 use super::{Gallery, GalleryEvent};
 use crate::components::menus::{Entry, Node, Opens, visible_items};
-use crate::components::style::keep;
+use crate::components::style::{has_studio, keep};
 use crate::components::tab_strip::menu::Popup;
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
@@ -41,7 +41,7 @@ impl Gallery {
     /// Shows the menu of `work` at `at`, where its poster was pressed.
     fn menu_of(&mut self, work: &Work, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         self.at = Some(work.key());
-        let (nodes, label, work) = (self.menu(work), keep::called(work.theme()), work.clone());
+        let (nodes, label, work) = (self.menu(work, cx), keep::called(work.theme()), work.clone());
         self.popup = Popup::show(
             nodes,
             label,
@@ -62,7 +62,7 @@ impl Gallery {
 
     /// Shows the menu of `work`, which one is in the room of, under the button for more.
     pub(super) fn show_more(&mut self, work: &Work, window: &mut Window, cx: &mut Context<Self>) {
-        let (nodes, label, work) = (self.menu(work), keep::called(work.theme()), work.clone());
+        let (nodes, label, work) = (self.menu(work, cx), keep::called(work.theme()), work.clone());
         self.more.open(
             visible_items(nodes),
             label,
@@ -81,7 +81,7 @@ impl Gallery {
     }
 
     /// What there is to do with `work`.
-    fn menu(&self, work: &Work) -> Vec<Node> {
+    fn menu(&self, work: &Work, cx: &App) -> Vec<Node> {
         let pick = |label: SharedString, sign: IconName, does: Does| Node::Item(Entry::pick(label, sign, does));
         let mut nodes = Vec::new();
         if !work.is_worn() {
@@ -97,7 +97,12 @@ impl Gallery {
         }
         let saved = work.saved_name().is_some();
         if saved {
-            nodes.push(pick(t!("Share"), IconName::Share2, Does::Share));
+            let share = if has_studio(cx) {
+                t!("Submit to the gallery")
+            } else {
+                t!("Share")
+            };
+            nodes.push(pick(share, IconName::Share2, Does::Share));
         }
         nodes.push(pick(t!("Export"), IconName::Download, Does::Export));
         if saved {

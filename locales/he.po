@@ -1969,6 +1969,43 @@ msgstr "הוא כבר ב-UTF-8"
 msgid "It has no file name"
 msgstr "אין לו שם קובץ"
 
+#: crates/glint-core/src/themes/offering.rs
+msgid "Couldn't send the theme: {error}"
+msgstr "לא ניתן היה לשלוח את ערכת הנושא: {error}"
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "Something in the theme has to be changed first:"
+msgstr "קודם צריך לשנות משהו בערכת הנושא:"
+
+#: crates/glint-core/src/themes/offering.rs
+msgid ""
+"Somebody has sent a theme with this name already. Give yours another one."
+msgstr "מישהו כבר שלח ערכת נושא בשם הזה. תן לשלך שם אחר."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The gallery has a theme with this name already. Give yours another one."
+msgstr "בגלריה כבר יש ערכת נושא בשם הזה. תן לשלך שם אחר."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The gallery has this theme already, just as it is."
+msgstr "ערכת הנושא הזו כבר נמצאת בגלריה, בדיוק כפי שהיא."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid ""
+"So many themes wait to be looked at that there is no room for another. Try "
+"again in a few days."
+msgstr ""
+"ערכות נושא רבות כל כך ממתינות לבדיקה, שאין מקום לעוד אחת. נסה שוב בעוד כמה "
+"ימים."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "Many themes were sent from here today. Try again tomorrow."
+msgstr "ערכות נושא רבות נשלחו מכאן היום. נסה שוב מחר."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The theme wasn't taken: {error}"
+msgstr "ערכת הנושא לא התקבלה: {error}"
+
 #: crates/glint-core/src/themes.rs
 msgid "Couldn't get the community's themes: {error}"
 msgstr "לא ניתן היה לקבל את ערכות הנושא של הקהילה: {error}"
@@ -3462,6 +3499,7 @@ msgstr "תווית"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
 msgstr "תגיות"
@@ -4221,6 +4259,7 @@ msgstr "החדשים ביותר"
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Name"
 msgstr "שם"
@@ -7389,7 +7428,7 @@ msgid "Clean up this folder…"
 msgstr "נקה תיקייה זו…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/components/style/keep.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 msgid "Share"
 msgstr "שתף"
@@ -7689,6 +7728,7 @@ msgstr "ממתין לתשובתך"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Done"
 msgstr "הושלם"
 
@@ -15010,6 +15050,26 @@ msgid ""
 msgstr "פותח את המראה בעורך שלך. בכל פעם שתשמור אותו שם, החלון ישתנה."
 
 #: crates/glint-views/src/components/settings/themes.rs
+msgid "Press Submit"
+msgstr "לחץ על שלח"
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Glint sends it to the gallery. You need no account for that."
+msgstr "Glint שולח אותה לגלריה. לא נדרש חשבון לשם כך."
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Press Share"
+msgstr "לחץ על שתף"
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid ""
+"The theme is copied and GitHub opens with an empty file. Paste it there, "
+"then press Commit changes and Propose changes."
+msgstr ""
+"ערכת הנושא מועתקת, ו-GitHub נפתח עם קובץ ריק. הדבק אותה שם, ולאחר מכן לחץ על "
+"Commit changes ועל Propose changes."
+
+#: crates/glint-views/src/components/settings/themes.rs
 msgid "Make it yours"
 msgstr "הפוך אותה לשלך"
 
@@ -15024,18 +15084,6 @@ msgstr "שמור אותה תחת שם"
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "A line about it and a few tags help others find it"
 msgstr "שורה עליה וכמה תגיות עוזרות לאחרים למצוא אותה"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Press Share"
-msgstr "לחץ על שתף"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid ""
-"The theme is copied and GitHub opens with an empty file. Paste it there, "
-"then press Commit changes and Propose changes."
-msgstr ""
-"ערכת הנושא מועתקת, ו-GitHub נפתח עם קובץ ריק. הדבק אותה שם, ולאחר מכן לחץ על "
-"Commit changes ועל Propose changes."
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "See who gets it"
@@ -16447,6 +16495,19 @@ msgid "Exported {name}"
 msgstr "ייצוא {name} הושלם"
 
 #: crates/glint-views/src/components/style/keep.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Submit"
+msgstr "שלח"
+
+#: crates/glint-views/src/components/style/keep.rs
+msgid "Sends the theme to the gallery, where everyone can have it"
+msgstr "שולח את ערכת הנושא לגלריה, שם כל אחד יכול לקבל אותה"
+
+#: crates/glint-views/src/components/style/keep.rs
+msgid "Copies the theme and opens GitHub, where you offer it to everyone"
+msgstr "מעתיק את ערכת הנושא ופותח את GitHub, שם תציע אותה לכולם"
+
+#: crates/glint-views/src/components/style/keep.rs
 msgid "Couldn't copy the theme"
 msgstr "לא ניתן היה להעתיק את ערכת הנושא"
 
@@ -16751,14 +16812,17 @@ msgid "Colors of the light theme"
 msgstr "צבעי ערכת הנושא הבהירה"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Name of the theme"
 msgstr "שם ערכת הנושא"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Your name (optional)"
 msgstr "שמך (לא חובה)"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "A line about it (optional)"
 msgstr "שורה עליה (לא חובה)"
 
@@ -16785,10 +16849,6 @@ msgstr "שמור במקום הקיימת"
 #: crates/glint-views/src/components/style/saving.rs
 msgid "Think of a name"
 msgstr "המצא שם"
-
-#: crates/glint-views/src/components/style/saving.rs
-msgid "Copies the theme and opens GitHub, where you offer it to everyone"
-msgstr "מעתיק את ערכת הנושא ופותח את GitHub, שם תציע אותה לכולם"
 
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
@@ -17117,6 +17177,12 @@ msgstr "נסה אותה"
 #: crates/glint-views/src/components/theme_gallery/tells.rs
 msgid "Show its page on the web"
 msgstr "הצג את הדף שלה באינטרנט"
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Submit to the gallery"
+msgstr "שלח לגלריה"
 
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 msgid "Deleted {name}"
@@ -20069,6 +20135,7 @@ msgid "In the marketplace it can't be changed any more."
 msgstr "בחנות כבר לא ניתן לשנות אותו."
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Made by"
 msgstr "יוצר"
 
@@ -20224,6 +20291,7 @@ msgstr "שתי בדיקות עברו"
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "And {n} more fault"
 msgstr "ועוד שגיאה אחת"
 
@@ -20231,6 +20299,7 @@ msgstr "ועוד שגיאה אחת"
 #. and in this language 0, 3 and up, and the next form if left empty
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "And {n} more faults"
 msgstr "ועוד {n} שגיאות"
 
@@ -20754,6 +20823,74 @@ msgstr "לסל המיחזור, ואז אל הפריט הבא"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "{0} shows this sheet from anywhere in Glint"
 msgstr "{0} מציג גיליון זה מכל מקום ב-Glint"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "dark, calm, blue"
+msgstr "כהה, רגועה, כחולה"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "About it"
+msgstr "כמה מילים עליה"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "{n} drawing of its own goes with it."
+msgstr "ציור אחד משלה נשלח איתה."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "{n} drawings of its own go with it."
+msgstr "{n} ציורים משלה נשלחים איתה."
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} drawings of its own go with it."
+msgstr "שני ציורים משלה נשלחים איתה."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"The picture behind the window is no part of a theme. It stays on this PC."
+msgstr "התמונה שמאחורי החלון אינה חלק מערכת הנושא. היא נשארת במחשב הזה."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"I made this theme, or whoever did is fine with this. Everybody may use and "
+"change it, under the MIT license."
+msgstr ""
+"יצרתי את ערכת הנושא הזו, או שמי שיצר אותה מסכים לכך. כולם רשאים להשתמש בה "
+"ולשנות אותה, לפי רישיון MIT."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Do it on GitHub"
+msgstr "המשך ב-GitHub"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"Everybody can see what you send, with the name you give. Somebody looks at "
+"it first, and then it hangs in the gallery."
+msgstr ""
+"מה שתשלח גלוי לכולם, עם השם שתיתן. קודם מישהו בודק אותו, ואז הוא נתלה בגלריה."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "The theme is sent"
+msgstr "ערכת הנושא נשלחה"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"Somebody looks at it first. Once it's accepted it hangs in the gallery for "
+"everyone, and you see there how many have it."
+msgstr ""
+"קודם מישהו בודק אותה. לאחר שהיא מתקבלת היא נתלית בגלריה לכולם, ושם תראה כמה "
+"אנשים הורידו אותה."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "See it on GitHub"
+msgstr "הצג ב-GitHub"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "You have sent a theme with this name before. This one takes its place."
+msgstr "כבר שלחת בעבר ערכת נושא בשם הזה. זו באה במקומה."
 
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Work, Taxes 2026, Red"

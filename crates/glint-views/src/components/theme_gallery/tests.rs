@@ -10,10 +10,10 @@ mod whole;
 mod words;
 
 use super::*;
-use crate::components::settings::tests::{Fake, lock, press_notice};
-use crate::components::style::keep;
+use crate::components::settings::tests::{Fake, lock, press_notice, stand_in};
+use crate::components::style::{has_studio_from_now_on, keep};
 use crate::platform::pickers::fake;
-use crate::testing::{self, Scratch, by_id, frames, has, has_id, press};
+use crate::testing::{self, Scratch, by_id, click, frames, has, has_id, press};
 use glint_model::store::{AppState, Settings, Theme, ThemeMemory, Worn};
 use glint_model::style::{Color, Drawing, Drawings, Moves, Palette, Shade, Sticker, Style, ThemeFile, Weather};
 use gpui_kit::accesskit::Live;
@@ -808,6 +808,40 @@ fn a_saved_theme_is_written_to_a_file_and_shared(cx: &mut TestAppContext) {
         shown.visual.opened_url().as_deref(),
         Some("https://github.com/shadijhade/glint-themes/new/master/themes?filename=cabin.json")
     );
+}
+
+#[gpui_kit::test]
+fn with_the_studio_a_saved_theme_is_sent_from_here(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let saved = AppState {
+        settings: with_two_saved(),
+        ..AppState::default()
+    };
+    let mut shown = open_with(cx, community(), saved);
+    let fake = shown.fake.clone();
+    shown.visual.update(|_, cx| {
+        stand_in(cx, &fake);
+        has_studio_from_now_on(cx);
+    });
+    shown.show(Section::Yours);
+    shown.menu("gallery-poster-saved:Cabin", "Submit to the gallery");
+    assert!(shown.has_id("submit-theme"));
+    assert_eq!(shown.visual.opened_url(), None, "nothing is left to do at GitHub");
+    shown.press("escape");
+    // The same from its room, where one stays also when it goes out under another name.
+    shown.click("gallery-poster-saved:Cabin");
+    shown.click("room-submit");
+    click(&mut shown.visual, "submit-theme-theirs");
+    shown.visual.update(|window, cx| {
+        window.press("ctrl-a", cx);
+        window.input("Cottage", cx);
+        window.press("enter", cx);
+    });
+    frames(&mut shown.visual);
+    assert_eq!(lock(&fake.offered).len(), 1);
+    shown.press("enter");
+    assert!(!shown.has_id("submit-theme"));
+    assert_eq!(shown.room().as_deref(), Some("Cottage"));
 }
 
 #[gpui_kit::test]

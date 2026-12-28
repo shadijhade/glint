@@ -733,6 +733,18 @@ fn a_strangers_name_is_one_short_line() {
     assert_eq!(named(&"a".repeat(500)).len(), 40);
 }
 
+#[test]
+fn a_label_is_what_is_typed_and_no_look() {
+    let typed = whole().labeled(" Night\tTrain ", "Mara", "", "#Calm ruhig,ruhig، هادئ；深色、安静");
+    assert_eq!(
+        (&*typed.name, &*typed.author, &*typed.about),
+        ("Night Train", "Mara", "")
+    );
+    assert_eq!(typed.tags, ["calm", "ruhig", "هادئ", "深色", "安静"]);
+    assert!(typed != whole() && typed.looks_like(&whole()));
+    assert!(!ThemeFile::default().looks_like(&whole()));
+}
+
 const USUAL_DARK: Usual = Usual {
     window: Color([18, 18, 20]),
     sheet: Color([26, 26, 30]),

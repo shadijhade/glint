@@ -56,7 +56,7 @@ mod watch;
 mod wish;
 
 pub use agents::serves_an_agent;
-pub(crate) use agents::worker;
+pub(crate) use agents::{ticket, worker};
 pub use around::around;
 pub use calls::{Answer, Leads, columns, given, marks, open, question, search, take_back};
 pub use check::check;

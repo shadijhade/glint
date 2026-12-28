@@ -15,6 +15,7 @@ use glint_core::host::async_runtime::{JoinError, spawn_blocking};
 use glint_core::host::{self, Manager as _};
 use glint_core::index::{VolumeSource, VolumeState};
 pub(super) use glint_core::proc::Origin;
+use glint_core::themes::OfferError;
 use glint_core::{openers, verbs};
 use glint_model::style::{Listed, ThemeFile};
 use glint_win::fonts::{self, Family};
@@ -215,6 +216,12 @@ pub trait Backend: Send + Sync + 'static {
     fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
         Box::pin(async move { Ok(listed.theme) })
     }
+    /// Sends the theme whose file says `text` to the community's gallery with this `key`, and gives the number of the
+    /// pull request that it is in. A backend without a gallery has no room for any.
+    fn offer_theme(&self, text: String, key: String) -> Fut<u64, OfferError> {
+        drop((text, key));
+        Box::pin(async { Err(OfferError::Full) })
+    }
     // The PC.
     /// A folder the person picks (`None`: cancelled). `owner` is the window it belongs to.
     fn pick_folder(
@@ -385,6 +392,10 @@ impl Backend for CoreBackend {
 
     fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
         core_bridge::call(async move { glint_core::themes::theme(&listed).await })
+    }
+
+    fn offer_theme(&self, text: String, key: String) -> Fut<u64, OfferError> {
+        core_bridge::call(glint_core::themes::offer(text, key))
     }
 
     fn pick_folder(

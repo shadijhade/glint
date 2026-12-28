@@ -20,6 +20,7 @@ pub(super) use crate::testing::type_into;
 use crate::testing::{self, Host};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::index::{VolumeSource, VolumeState};
+use glint_core::themes::OfferError;
 use glint_core::{openers, verbs};
 #[cfg(test)]
 use glint_model::entries::FoldersAt;
@@ -82,6 +83,10 @@ pub struct Fake {
     pub hides_whole_themes: Mutex<bool>,
     /// They can be looked at only once the sender of this is gone.
     pub holds_whole_themes: Mutex<Option<async_channel::Receiver<()>>>,
+    /// What becomes of the themes that are sent, one after another. Any after those is taken, as number 7.
+    pub offers: Mutex<VecDeque<Result<u64, OfferError>>>,
+    /// The texts and the keys of those that were sent.
+    pub offered: Mutex<Vec<(String, String)>>,
     /// How turning instant search off fails next.
     pub fail_disable: Mutex<Option<CallError>>,
 }
@@ -113,6 +118,8 @@ impl Fake {
             whole_themes: Mutex::new(Vec::new()),
             hides_whole_themes: Mutex::new(false),
             holds_whole_themes: Mutex::new(None),
+            offers: Mutex::new(VecDeque::new()),
+            offered: Mutex::new(Vec::new()),
             fail_disable: Mutex::new(None),
         }
     }
@@ -333,6 +340,11 @@ impl Backend for Fake {
         } else {
             Ok(self.whole(&listed.file).unwrap_or(listed.theme))
         })
+    }
+
+    fn offer_theme(&self, text: String, key: String) -> Fut<u64, OfferError> {
+        lock(&self.offered).push((text, key));
+        ready(lock(&self.offers).pop_front().unwrap_or(Ok(7)))
     }
 
     fn pick_settings_file(&self, _owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {

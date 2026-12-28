@@ -1985,6 +1985,44 @@ msgstr "Zaten UTF-8"
 msgid "It has no file name"
 msgstr "Dosya adı yok"
 
+#: crates/glint-core/src/themes/offering.rs
+msgid "Couldn't send the theme: {error}"
+msgstr "Tema gönderilemedi: {error}"
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "Something in the theme has to be changed first:"
+msgstr "Önce temada bir şeyin değiştirilmesi gerekiyor:"
+
+#: crates/glint-core/src/themes/offering.rs
+msgid ""
+"Somebody has sent a theme with this name already. Give yours another one."
+msgstr ""
+"Bu adda bir temayı başka biri zaten gönderdi. Sizinkine başka bir ad verin."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The gallery has a theme with this name already. Give yours another one."
+msgstr "Galeride bu adda bir tema zaten var. Sizinkine başka bir ad verin."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The gallery has this theme already, just as it is."
+msgstr "Bu tema galeride zaten var, aynen bu hâliyle."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid ""
+"So many themes wait to be looked at that there is no room for another. Try "
+"again in a few days."
+msgstr ""
+"İncelenmeyi bekleyen o kadar çok tema var ki bir tane daha sığmıyor. Birkaç "
+"gün sonra tekrar deneyin."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "Many themes were sent from here today. Try again tomorrow."
+msgstr "Bugün buradan çok sayıda tema gönderildi. Yarın tekrar deneyin."
+
+#: crates/glint-core/src/themes/offering.rs
+msgid "The theme wasn't taken: {error}"
+msgstr "Tema kabul edilmedi: {error}"
+
 #: crates/glint-core/src/themes.rs
 msgid "Couldn't get the community's themes: {error}"
 msgstr "Topluluk temaları alınamadı: {error}"
@@ -3488,6 +3526,7 @@ msgstr "Renk etiketi"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
 msgstr "Etiketler"
@@ -4248,6 +4287,7 @@ msgstr "En yeni"
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Name"
 msgstr "Ad"
@@ -7450,7 +7490,7 @@ msgid "Clean up this folder…"
 msgstr "Bu klasörü temizle…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/components/style/keep.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 msgid "Share"
 msgstr "Paylaş"
@@ -7742,6 +7782,7 @@ msgstr "Yanıt bekleniyor"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Done"
 msgstr "Bitti"
 
@@ -14962,6 +15003,26 @@ msgstr ""
 "Görünümü düzenleyicinizde açar. Orada her kaydettiğinizde pencere değişir."
 
 #: crates/glint-views/src/components/settings/themes.rs
+msgid "Press Submit"
+msgstr "Gönder'e basın"
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Glint sends it to the gallery. You need no account for that."
+msgstr "Glint onu galeriye gönderir. Bunun için hesabınızın olması gerekmez."
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Press Share"
+msgstr "Paylaş'a basın"
+
+#: crates/glint-views/src/components/settings/themes.rs
+msgid ""
+"The theme is copied and GitHub opens with an empty file. Paste it there, "
+"then press Commit changes and Propose changes."
+msgstr ""
+"Tema kopyalanır ve GitHub boş bir dosyayla açılır. Oraya yapıştırın, sonra "
+"Commit changes ve Propose changes düğmelerine basın."
+
+#: crates/glint-views/src/components/settings/themes.rs
 msgid "Make it yours"
 msgstr "Sizin olsun"
 
@@ -14977,18 +15038,6 @@ msgstr "Bir adla kaydedin"
 msgid "A line about it and a few tags help others find it"
 msgstr ""
 "Kısa bir açıklama ve birkaç etiket, başkalarının onu bulmasına yardımcı olur"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Press Share"
-msgstr "Paylaş'a basın"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid ""
-"The theme is copied and GitHub opens with an empty file. Paste it there, "
-"then press Commit changes and Propose changes."
-msgstr ""
-"Tema kopyalanır ve GitHub boş bir dosyayla açılır. Oraya yapıştırın, sonra "
-"Commit changes ve Propose changes düğmelerine basın."
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "See who gets it"
@@ -16337,6 +16386,19 @@ msgid "Exported {name}"
 msgstr "Dışa aktarıldı: {name}"
 
 #: crates/glint-views/src/components/style/keep.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Submit"
+msgstr "Gönder"
+
+#: crates/glint-views/src/components/style/keep.rs
+msgid "Sends the theme to the gallery, where everyone can have it"
+msgstr "Temayı galeriye gönderir; orada herkes alabilir"
+
+#: crates/glint-views/src/components/style/keep.rs
+msgid "Copies the theme and opens GitHub, where you offer it to everyone"
+msgstr "Temayı kopyalar ve GitHub'ı açar; orada herkese sunabilirsiniz"
+
+#: crates/glint-views/src/components/style/keep.rs
 msgid "Couldn't copy the theme"
 msgstr "Tema kopyalanamadı"
 
@@ -16647,14 +16709,17 @@ msgid "Colors of the light theme"
 msgstr "Açık temanın renkleri"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Name of the theme"
 msgstr "Temanın adı"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Your name (optional)"
 msgstr "Adınız (isteğe bağlı)"
 
 #: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "A line about it (optional)"
 msgstr "Kısa bir açıklama (isteğe bağlı)"
 
@@ -16681,10 +16746,6 @@ msgstr "Üzerine kaydet"
 #: crates/glint-views/src/components/style/saving.rs
 msgid "Think of a name"
 msgstr "Bir ad düşünün"
-
-#: crates/glint-views/src/components/style/saving.rs
-msgid "Copies the theme and opens GitHub, where you offer it to everyone"
-msgstr "Temayı kopyalar ve GitHub'ı açar; orada herkese sunabilirsiniz"
 
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
@@ -17002,6 +17063,12 @@ msgstr "Dene"
 #: crates/glint-views/src/components/theme_gallery/tells.rs
 msgid "Show its page on the web"
 msgstr "Web sayfasını aç"
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Submit to the gallery"
+msgstr "Galeriye gönder"
 
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 msgid "Deleted {name}"
@@ -19863,6 +19930,7 @@ msgid "In the marketplace it can't be changed any more."
 msgstr "Mağazaya girdikten sonra değiştirilemez."
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "Made by"
 msgstr "Hazırlayan"
 
@@ -20011,12 +20079,14 @@ msgstr "{n} test başarılı"
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "And {n} more fault"
 msgstr "Ve {n} hata daha"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "And {n} more faults"
 msgstr "Ve {n} hata daha"
 
@@ -20528,6 +20598,70 @@ msgstr "Geri Dönüşüm Kutusu’na taşı, sonra sonraki öğeye geç"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "{0} shows this sheet from anywhere in Glint"
 msgstr "{0} bu sayfayı Glint'in herhangi bir yerinden gösterir"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "dark, calm, blue"
+msgstr "koyu, sakin, mavi"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "About it"
+msgstr "Açıklama"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "{n} drawing of its own goes with it."
+msgstr "Kendine ait {n} çizim onunla birlikte gider."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "{n} drawings of its own go with it."
+msgstr "Kendine ait {n} çizim onunla birlikte gider."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"The picture behind the window is no part of a theme. It stays on this PC."
+msgstr ""
+"Pencerenin arkasındaki resim temanın parçası değildir. Bu bilgisayarda kalır."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"I made this theme, or whoever did is fine with this. Everybody may use and "
+"change it, under the MIT license."
+msgstr ""
+"Bu temayı ben yaptım ya da yapan kişinin buna rızası var. Herkes onu MIT "
+"lisansıyla kullanabilir ve değiştirebilir."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Do it on GitHub"
+msgstr "GitHub'da yap"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"Everybody can see what you send, with the name you give. Somebody looks at "
+"it first, and then it hangs in the gallery."
+msgstr ""
+"Gönderdiğinizi, verdiğiniz adla birlikte herkes görür. Önce biri inceler, "
+"sonra galeride yerini alır."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "The theme is sent"
+msgstr "Tema gönderildi"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid ""
+"Somebody looks at it first. Once it's accepted it hangs in the gallery for "
+"everyone, and you see there how many have it."
+msgstr ""
+"Önce biri inceler. Kabul edildiğinde galeride herkese görünür ve kaç kişinin "
+"indirdiğini orada görürsünüz."
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "See it on GitHub"
+msgstr "GitHub'da görüntüle"
+
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "You have sent a theme with this name before. This one takes its place."
+msgstr "Bu adda bir temayı daha önce gönderdiniz. Bu, onun yerini alır."
 
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Work, Taxes 2026, Red"

@@ -8,9 +8,9 @@
 //! 4. A headless test opens it with fake data from a `Source` the model takes, so no test touches the real core.
 //! 5. An action (`ShowRecentChanges`), and where it makes sense a button, opens it; the workspace handles the action.
 
-use crate::i18n;
 use crate::kit::breaks_at_folders;
 use crate::kit::prelude::*;
+use crate::{i18n, theme};
 use std::path::Path;
 
 pub mod action_run;
@@ -27,6 +27,7 @@ pub mod password;
 pub mod plugin;
 pub mod remote;
 pub mod shortcuts;
+pub mod submit_theme;
 pub mod tags;
 pub mod timeline;
 pub mod versions;
@@ -358,6 +359,37 @@ pub fn cancel_button(id: &'static str) -> Button {
 /// A dialog's last line: `buttons` at its end, the main one last.
 pub fn last_line(buttons: impl IntoIterator<Item = Button>) -> Div {
     row_start().pack_end().gap(space(2.)).pt(space(1.)).children(buttons)
+}
+
+/// Something in small print.
+pub(crate) fn hint(words: SharedString, t: &theme::Tokens) -> Div {
+    div()
+        .text_size(theme::size::XS)
+        .text_start()
+        .text_color(t.muted_foreground)
+        .child(words)
+}
+
+/// A box after its `label`, and `more` about it under that.
+pub(crate) fn field(
+    label: SharedString,
+    text: &Entity<InputState>,
+    more: Option<AnyElement>,
+    t: &theme::Tokens,
+) -> Div {
+    let name = row_start()
+        .w(space(25.))
+        .h(space(6.))
+        .flex_none()
+        .text_color(t.muted_foreground)
+        .child(label.clone());
+    let text = col()
+        .flex_1()
+        .min_w_0()
+        .gap(space(1.))
+        .child(Input::new(text).small().aria_label(label))
+        .children(more);
+    row_start().items_start().gap(space(3.)).child(name).child(text)
 }
 
 /// What kind of question [`confirm`] or [`choose`] asks, which decides how its main button is drawn and whether Enter

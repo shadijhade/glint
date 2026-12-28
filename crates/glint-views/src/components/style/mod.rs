@@ -35,6 +35,16 @@ pub fn goes_on(cx: &mut App) {
     keep::begins(cx);
 }
 
+/// Puts the Theme Studio on the PC that a test runs on.
+#[cfg(test)]
+pub(crate) fn has_studio_from_now_on(cx: &mut App) {
+    use crate::explorer::{explorer, fake::FakeDisk, init_with};
+    let about = r#"{"name": "Theme Studio", "main": "main.js", "commands": [{"label": "Open", "call": "open"}]}"#;
+    let studio = Plugin::read(STUDIO.0, about).expect("a plugin");
+    init_with(cx, FakeDisk::new().source());
+    explorer(cx).update(cx, |explorer, cx| explorer.set_plugins(&[studio].into(), cx));
+}
+
 /// Whether the Theme Studio is one of `plugins`.
 pub(crate) fn is_studio_in(plugins: &[Plugin]) -> bool {
     plugins.iter().any(|plugin| plugin.id == STUDIO.0)

@@ -42,7 +42,7 @@ pub use settings::{
     Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TextSearchSettings, TextWeight, Theme,
     ThisPcSettings, TransferSettings, TraySettings, TreeSettings, WindowsIcons,
 };
-pub use theme_memory::{Brought, ThemeMemory, Worn};
+pub use theme_memory::{Brought, Sent, ThemeMemory, Worn};
 pub use travel::{Anchors, Travel, Volume};
 
 /// The saved wrapper's version, always 0. A file of another version is not read.

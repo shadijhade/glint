@@ -19,6 +19,8 @@ const MOST_LISTED: usize = 2000;
 /// The most words a theme is found by, and the most characters of one.
 const MOST_TAGS: usize = 5;
 const LONGEST_TAG: usize = 16;
+/// What stands between two of them, beside a space: the commas and semicolons of the scripts that Glint is written in.
+const BETWEEN_TAGS: [char; 7] = [',', ';', '،', '؛', '，', '、', '；'];
 /// The version of the format this Glint writes, and the newest it reads.
 const VERSION: u64 = 1;
 
@@ -95,7 +97,7 @@ impl ThemeFile {
     #[must_use]
     pub fn labeled(self, name: &str, author: &str, about: &str, tags: &str) -> Self {
         let mut found: Vec<String> = Vec::new();
-        for tag in tags.split(|c: char| c == ',' || c.is_whitespace()) {
+        for tag in tags.split(|c: char| c.is_whitespace() || BETWEEN_TAGS.contains(&c)) {
             let tag = one_line(tag.trim_start_matches('#'), LONGEST_TAG).to_lowercase();
             if found.len() < MOST_TAGS && !tag.is_empty() && !found.contains(&tag) {
                 found.push(tag);
@@ -144,6 +146,13 @@ impl ThemeFile {
             && self.code_font == settings.code_font
             && self.text_weight == settings.text_weight
             && self.stripes == settings.list.stripes
+    }
+
+    /// Whether `other` looks the same, whatever each of them says of itself.
+    #[must_use]
+    pub fn looks_like(&self, other: &Self) -> bool {
+        let unlabeled = |theme: &Self| theme.clone().labeled("", "", "", "");
+        unlabeled(self) == unlabeled(other)
     }
 
     /// Whether `other` is this one, of the same name and by the same person, whatever it looks like by now.

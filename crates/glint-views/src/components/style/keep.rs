@@ -1,9 +1,11 @@
 //! Themes as files: saved, shared, taken in and put on. What Settings → Themes, the gallery and the Theme Studio all do with
 //! one.
 
+use super::has_studio;
 use super::live::Live;
 use crate::clipboard::{copy_text, not_copied};
 use crate::components::settings::widgets;
+use crate::dialogs::submit_theme;
 use crate::kit::prelude::*;
 use crate::platform::pickers::{self, Filter, Options};
 use crate::{core_bridge, persistence, state, t};
@@ -369,6 +371,40 @@ pub(crate) fn save(theme: ThemeFile, cx: &mut App) {
     });
 }
 
+/// Gives the theme that is saved here as `name` the label of `theme`: what it is called, who made it and what is said of it.
+/// Not where another one is called that already.
+pub(crate) fn relabel(name: &str, theme: &ThemeFile, cx: &mut App) {
+    let is_free = |s: &Settings| {
+        let mut others = s.themes.iter().filter(|saved| !saved.is_named(name));
+        others.all(|saved| !saved.is_named(&theme.name))
+    };
+    let has_new = |before: &ThemeFile| {
+        let mut after = before.clone().labeled(&theme.name, &theme.author, &theme.about, "");
+        // A tag can be of two words.
+        after.tags.clone_from(&theme.tags);
+        after
+    };
+    if !is_free(state::settings(cx)) {
+        return;
+    }
+    if let Some(worn) = &mut cx.default_global::<Kept>().worn
+        && worn.is_named(name)
+    {
+        *worn = has_new(worn);
+    }
+    state::update(cx, |s| {
+        if let Some(saved) = s.themes.iter_mut().find(|saved| saved.is_named(name)) {
+            *saved = has_new(saved);
+        }
+    });
+}
+
+/// Who made the last of the themes saved here that says so. Whoever that was makes the next one too.
+pub(crate) fn last_author(s: &Settings) -> Option<String> {
+    let mut authors = s.themes.iter().rev().map(|theme| &theme.author);
+    authors.find(|author| !author.is_empty()).cloned()
+}
+
 /// The text of `theme`'s file, which is one that can be read again.
 ///
 /// # Errors
@@ -481,8 +517,32 @@ pub(crate) fn export(theme: &ThemeFile, window: &mut Window, cx: &mut App) {
         .detach();
 }
 
-/// Copies `theme` and opens the page of GitHub where it is pasted and proposed.
+/// Offers `theme` to everyone. Glint sends it itself for those who have the Theme Studio.
 pub(crate) fn share(theme: &ThemeFile, window: &mut Window, cx: &mut App) {
+    if has_studio(cx) {
+        submit_theme::open(theme, window, cx);
+    } else {
+        share_by_hand(theme, window, cx);
+    }
+}
+
+/// What a button says that does [`share`], and what its tooltip does.
+pub(crate) fn share_words(cx: &App) -> (SharedString, SharedString) {
+    if has_studio(cx) {
+        (
+            t!("Submit"),
+            t!("Sends the theme to the gallery, where everyone can have it"),
+        )
+    } else {
+        (
+            t!("Share"),
+            t!("Copies the theme and opens GitHub, where you offer it to everyone"),
+        )
+    }
+}
+
+/// Copies `theme` and opens the page of GitHub where it is pasted and proposed.
+pub(crate) fn share_by_hand(theme: &ThemeFile, window: &mut Window, cx: &mut App) {
     let text = match text_of(theme) {
         Ok(text) => text,
         Err(error) => {

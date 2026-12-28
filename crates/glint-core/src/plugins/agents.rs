@@ -612,7 +612,7 @@ fn is_id(id: &str) -> bool {
 }
 
 /// A word that nobody can guess.
-fn ticket() -> String {
+pub(crate) fn ticket() -> String {
     // Each of these has other keys, of which Windows made up the first.
     let part = || RandomState::new().hash_one(());
     format!("{:016x}{:016x}", part(), part())

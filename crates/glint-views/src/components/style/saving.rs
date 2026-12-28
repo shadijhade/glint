@@ -79,13 +79,7 @@ impl Saving {
     fn fill(&self, worn: &ThemeFile, window: &mut Window, cx: &mut Context<Self>) {
         let s = state::settings(cx);
         let own = s.themes.iter().any(|theme| theme.is_named(&worn.name));
-        // Whoever made the last one makes the next.
-        let author = s
-            .themes
-            .iter()
-            .rev()
-            .map(|theme| theme.author.clone())
-            .find(|author| !author.is_empty());
+        let author = keep::last_author(s);
         let (name, author, about) = if own || worn.name.is_empty() || worn.name == keep::plain().name {
             let name = if own { worn.name.clone() } else { String::new() };
             (name, author.unwrap_or_else(|| worn.author.clone()), worn.about.clone())
@@ -246,6 +240,7 @@ impl Render for Saving {
                     .child(field(&self.name, t!("Name of the theme"))),
             )
             .child(think);
+        let (share, shares) = keep::share_words(cx);
         let actions = row_start()
             .w_full()
             .flex_wrap()
@@ -256,8 +251,8 @@ impl Render for Saving {
                     .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
             )
             .child(
-                widgets::button("theme-share", t!("Share"), Some(IconName::Share2))
-                    .tooltip(t!("Copies the theme and opens GitHub, where you offer it to everyone"))
+                widgets::button("theme-share", share, Some(IconName::Share2))
+                    .tooltip(shares)
                     .disabled(typed.is_empty())
                     .on_click(cx.listener(|this, _, window, cx| this.save_and_share(window, cx))),
             )

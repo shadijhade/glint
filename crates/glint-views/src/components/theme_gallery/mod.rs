@@ -52,6 +52,7 @@ use works::{Looks, Work};
 use yours::Kind;
 
 pub use door::{Door, way_back};
+pub(crate) use poster::{ROUND, halves};
 pub use presses::Presses;
 pub use trial::{Trial, TrialEvent};
 

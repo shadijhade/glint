@@ -175,19 +175,27 @@ impl ThemesPanel {
     }
 
     /// How a theme of one's own comes to be among them.
-    fn sharing(t: &theme::Tokens) -> AnyElement {
+    fn sharing(t: &theme::Tokens, cx: &App) -> AnyElement {
+        let send = if has_studio(cx) {
+            (
+                t!("Press Submit"),
+                t!("Glint sends it to the gallery. You need no account for that."),
+            )
+        } else {
+            (
+                t!("Press Share"),
+                t!(
+                    "The theme is copied and GitHub opens with an empty file. Paste it there, then press Commit changes and Propose changes."
+                ),
+            )
+        };
         let steps = [
             (t!("Make it yours"), t!("In the Studio, or with any option in Settings")),
             (
                 t!("Save it with a name"),
                 t!("A line about it and a few tags help others find it"),
             ),
-            (
-                t!("Press Share"),
-                t!(
-                    "The theme is copied and GitHub opens with an empty file. Paste it there, then press Commit changes and Propose changes."
-                ),
-            ),
+            send,
             (
                 t!("See who gets it"),
                 t!("Once it's accepted it hangs in the gallery for everyone, with your name and its downloads"),
@@ -249,6 +257,6 @@ impl Render for ThemesPanel {
             .child(self.community(&t, window, cx))
             .child(self.mine(&t, window, cx))
             .child(Self::maker(&t, cx))
-            .child(Self::sharing(&t))
+            .child(Self::sharing(&t, cx))
     }
 }

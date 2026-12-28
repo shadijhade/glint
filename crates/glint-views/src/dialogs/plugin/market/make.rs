@@ -4,6 +4,7 @@
 use super::model::Market;
 use super::rows::above_buttons;
 use crate::components::settings::widgets;
+use crate::dialogs::{field, hint};
 use crate::kit::prelude::*;
 use crate::plugins::making::making;
 use crate::plugins::{Engine, engine, known};
@@ -493,15 +494,6 @@ fn tile(sign: IconName, ground: &Ground, side: Rems) -> Div {
         .child(as_written(sign).size(side * 0.52).text_color(white()))
 }
 
-/// Something in small print.
-fn hint(words: SharedString, t: &theme::Tokens) -> Div {
-    div()
-        .text_size(theme::size::XS)
-        .text_start()
-        .text_color(t.muted_foreground)
-        .child(words)
-}
-
 /// A part of the dialog under its `title`, with `more` at the end of that.
 fn part(title: SharedString, more: Option<AnyElement>) -> Div {
     let title = div()
@@ -513,23 +505,6 @@ fn part(title: SharedString, more: Option<AnyElement>) -> Div {
     col()
         .gap(space(2.))
         .child(row_start().h(space(6.)).child(title).children(more))
-}
-
-/// A box after its `label`, and `more` about it under that.
-fn field(label: SharedString, text: &Entity<InputState>, more: Option<AnyElement>, t: &theme::Tokens) -> Div {
-    let name = row_start()
-        .w(space(18.))
-        .h(space(6.))
-        .flex_none()
-        .text_color(t.muted_foreground)
-        .child(label.clone());
-    let text = col()
-        .flex_1()
-        .min_w_0()
-        .gap(space(1.))
-        .child(Input::new(text).small().aria_label(label))
-        .children(more);
-    row_start().items_start().gap(space(3.)).child(name).child(text)
 }
 
 impl Render for Make {
