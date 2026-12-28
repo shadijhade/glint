@@ -6,9 +6,11 @@
 use crate::host::async_runtime::JoinError;
 use crate::said;
 use glint_model::english;
+use glint_model::entries::attr::READONLY;
 use glint_model::marks::lines::BESIDE_MAX_BYTES;
 use glint_model::marks::{BESIDE_NAME, Beside, Line, Marks, read_beside, write_beside};
 use glint_model::paths::into_text;
+use glint_win::files::attributes;
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -320,7 +322,8 @@ pub fn waiting_in(folder: &Path) -> u64 {
 }
 
 /// The lines of `folder`'s `.glint-marks`, `side`, that wait to move: an item that is there, holds marks, and whose
-/// own streams hold none (a stream wins over a line: that line is stale, not waiting). Names were refused by
+/// own streams hold none (a stream wins over a line: that line is stale, not waiting). One that is read-only, as every
+/// folder with an icon of its own is, doesn't wait: Windows lets nobody write its streams. Names were refused by
 /// `read_beside` when they leave the folder; the path is only `folder` and a name.
 fn waiting(folder: &Path, side: Beside) -> Vec<(String, Marks)> {
     side.lines
@@ -328,7 +331,7 @@ fn waiting(folder: &Path, side: Beside) -> Vec<(String, Marks)> {
         .filter(|l| !l.marks.is_empty())
         .filter(|l| {
             let path = folder.join(&l.name);
-            std::fs::symlink_metadata(&path).is_ok() && super::streams::read(&path).is_none()
+            attributes(&path).is_ok_and(|item| item & READONLY == 0) && super::streams::read(&path).is_none()
         })
         .map(|l| (l.name, l.marks))
         .collect()
@@ -485,6 +488,33 @@ mod tests {
         assert_eq!(streams::read(&path(&dir, "a.txt")), Some(marks("A")));
         assert_eq!(streams::read(&path(&dir, "b.txt")), None);
         assert_eq!(names(&dir), vec!["b.txt".to_string()]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The pane's head offered to move the label of a folder with an icon of its own into it, and nothing came of it.
+    #[test]
+    fn a_read_only_file_or_folder_waits_only_once_it_can_be_written() {
+        use glint_win::files::set_attributes;
+        let dir = folder();
+        if !caps::has_streams(&dir) {
+            return;
+        }
+        let items = [dir.join("a.txt"), dir.join("inner")];
+        std::fs::write(&items[0], b"x").unwrap();
+        std::fs::create_dir(&items[1]).unwrap();
+        change(&dir, &[("a.txt".into(), marks("A")), ("inner".into(), marks("B"))], 5).unwrap();
+        assert_eq!(waiting_in(&dir), 2);
+        for item in &items {
+            set_attributes(item, attributes(item).unwrap() | READONLY).unwrap();
+            assert!(streams::write(item, &marks("C")).is_err(), "{}", item.display());
+        }
+        assert_eq!(waiting_in(&dir), 0);
+        assert_eq!(move_in(&dir).unwrap(), 0);
+        for item in &items {
+            set_attributes(item, attributes(item).unwrap() & !READONLY).unwrap();
+        }
+        assert_eq!(waiting_in(&dir), 2);
+        assert_eq!(move_in(&dir).unwrap(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
