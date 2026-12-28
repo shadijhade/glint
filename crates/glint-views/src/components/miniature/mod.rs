@@ -66,6 +66,8 @@ pub struct Look {
     stripes: bool,
     /// What of the window isn't shown.
     hides: HiddenSettings,
+    /// Whether the foot of the files says how fast they were there.
+    is_timed: bool,
 }
 
 impl Look {
@@ -99,13 +101,18 @@ impl Look {
             name,
             stripes: settings.list.stripes,
             hides: settings.hides,
+            is_timed: !settings.status.hide_times,
         }
     }
 
-    /// The same without what is hidden of the window.
+    /// The same without what `settings` hide of the window.
     #[must_use]
-    pub fn hiding(&self, hides: HiddenSettings) -> Self {
-        Self { hides, ..self.clone() }
+    pub fn hiding(&self, settings: &Settings) -> Self {
+        Self {
+            hides: settings.hides,
+            is_timed: !settings.status.hide_times,
+            ..self.clone()
+        }
     }
 
     /// The same with this `name`.

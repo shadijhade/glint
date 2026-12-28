@@ -12060,6 +12060,17 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the loading times"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"How long folders, thumbnails and searches took, at the end of the status "
+"bar. The folder's details, which open with a click there, still show them"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr ""
 
@@ -15502,6 +15513,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "fuzzy"
+msgstr ""
+
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{found} found"
 msgstr ""
 
 #: crates/glint-views/src/components/status_bar/summary.rs

@@ -263,14 +263,20 @@ fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
-fn a_new_tab_opens_behind_until_that_was_chosen() {
+fn a_new_tab_opens_behind_and_the_bar_says_the_times_until_that_was_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.tabs.new_in_front);
+    assert!(!state.settings.status.hide_times);
     let json = persisted_json(&state).unwrap();
-    assert!(!json.contains("newTabsInFront"), "{json}");
+    assert!(
+        !json.contains("newTabsInFront") && !json.contains("hideTimes"),
+        "{json}"
+    );
     state.settings.tabs.new_in_front = true;
+    state.settings.status.hide_times = true;
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""newTabsInFront":true"#), "{json}");
+    assert!(json.contains(r#""hideTimes":true"#), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 

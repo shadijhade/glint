@@ -88,6 +88,16 @@ fn parts_of_the_window_can_be_hidden_and_a_theme_leaves_them_so(cx: &mut TestApp
     assert_eq!(about_them(&mut visual), [true, false]);
 }
 
+/// Issue #144.
+#[gpui_kit::test]
+fn the_times_can_be_hidden_beside_the_parts(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "hidden-parts");
+    click(&mut visual, "settings-switch-hide-times");
+    assert!(settings(&mut visual).status.hide_times);
+}
+
 /// Search still finds what there is to choose about a hidden part, which has no row then.
 #[gpui_kit::test]
 fn search_marks_the_switch_that_hides_what_it_found(cx: &mut TestAppContext) {

@@ -12670,6 +12670,20 @@ msgstr ""
 "({0}). Der Korb erscheint weiterhin, sobald etwas darin ist"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the loading times"
+msgstr "Ladezeiten ausblenden"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"How long folders, thumbnails and searches took, at the end of the status "
+"bar. The folder's details, which open with a click there, still show them"
+msgstr ""
+"Wie lange Ordner, Miniaturansichten und Suchen gedauert haben, am Ende der "
+"Statusleiste. Die Ordnerdetails, die dort per Klick aufgehen, zeigen es "
+"weiterhin"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Mehr Platz für die Dateien"
 
@@ -16385,6 +16399,10 @@ msgstr "Suche läuft… {found} gefunden"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "fuzzy"
 msgstr "unscharf"
+
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{found} found"
+msgstr "{found} gefunden"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs

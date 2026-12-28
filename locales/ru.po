@@ -13030,6 +13030,20 @@ msgstr ""
 "по-прежнему появляется, когда в ней что-то есть"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the loading times"
+msgstr "Скрыть время загрузки"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"How long folders, thumbnails and searches took, at the end of the status "
+"bar. The folder's details, which open with a click there, still show them"
+msgstr ""
+"Сколько времени заняли папки, эскизы и поиск, в конце строки состояния. "
+"Подробности о папке, которые открываются там щелчком, по-прежнему его "
+"показывают"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Больше места для файлов"
 
@@ -16879,6 +16893,10 @@ msgstr "поиск… найдено {found}"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "fuzzy"
 msgstr "нечёткий"
+
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{found} found"
+msgstr "найдено {found}"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs

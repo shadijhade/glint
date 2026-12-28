@@ -528,6 +528,13 @@ fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppCo
             .expect("a tooltip")
             .starts_with("pdu mapped this folder in 1.5 ms; it was on screen ")
     );
+    // Without the times it says who mapped it and what size.
+    let line = env.visual.update(|_, cx| {
+        crate::state::update(cx, |s| s.status.hide_times = true);
+        status(cx, env.tab)
+    });
+    let line = line.expect("a status line");
+    assert_eq!((&*line.text, line.brief, line.tooltip), ("pdu · 1000 B", None, None));
 }
 
 #[gpui_kit::test]

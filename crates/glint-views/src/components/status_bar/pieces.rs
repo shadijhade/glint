@@ -225,8 +225,12 @@ impl StatusBar {
                 )
                 .children(find.running.then(|| spinner(t)))
                 .children(crate::kit::set_apart(
-                    std::iter::once(div().child(summary::search_text(find)).into_any_element())
-                        .chain(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
+                    std::iter::once(
+                        div()
+                            .child(summary::search_text(find, wide.told > Told::Never))
+                            .into_any_element(),
+                    )
+                    .chain(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
                     i18n::Separator::Dot,
                 ))
                 .children((fd_offer && wide.reaches(Room::Large)).then(|| self.turn_on_button(t, cx)))
@@ -530,6 +534,14 @@ impl StatusBar {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (title, pieces) = Self::work_pieces(work, wide, t);
+        // Without the times it says what a click opens.
+        let title = title.map(|title| {
+            if wide.told == Told::Never {
+                t!("What's in this folder")
+            } else {
+                title
+            }
+        });
         let pieces = self.fade_in(pieces, cx);
         let trigger = Button::new("status-bar-details")
             .custom(

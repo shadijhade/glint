@@ -8,6 +8,7 @@ use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want}
 use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::explorer::{self, Drive, DriveKind, Explorer, NavOptions};
 use crate::kit::prelude::*;
+use crate::state;
 use crate::testing::{self, has, index, role_of};
 use glint_kit::testing::passes_on;
 use glint_model::format::format_duration;
@@ -768,6 +769,30 @@ fn the_work_line_says_what_the_folder_sizes_took_once_they_are_measured(cx: &mut
         .into_iter()
         .find(|category| category.group == summary::FOLDERS);
     assert_eq!(folders.map(|category| category.bytes), Some(1));
+}
+
+/// Issue #144: no part of the bar says how long anything took, nor its button's hover; what a click opens still does.
+#[gpui_kit::test]
+fn the_times_are_left_out_of_the_bar_where_settings_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    go(&mut setup, "C:\\a");
+    with_explorer(&mut setup, Explorer::calc_sizes);
+    let sized = |setup: &mut Setup| label_starting(setup, "pdu sized").is_some();
+    settle(&mut setup.visual, |visual| has(visual, "pdu sized 601 B in 1.5 ms"));
+    assert!(sized(&mut setup));
+    let button = |setup: &mut Setup| testing::by_id(&mut setup.visual, "status-bar-details").bounds();
+    let wide = button(&mut setup).size.width;
+    setup
+        .visual
+        .update(|_, cx| state::update(cx, |s| s.status.hide_times = true));
+    setup.visual.run_until_parked();
+    assert!(!sized(&mut setup));
+    assert!(button(&mut setup).size.width < wide / 2., "its picture alone is left");
+    // The counts stay, and the details say the times to whoever opens them.
+    assert!(has(&mut setup.visual, "4 items · 1 hidden item"));
+    click(&mut setup, "status-bar-details");
+    assert!(has(&mut setup.visual, "Folder read · from the drive, 1.5 ms"));
 }
 
 /// Selects the listed items of the open folder with these names, the first alone and the rest added to it.

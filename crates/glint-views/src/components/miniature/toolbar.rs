@@ -185,7 +185,7 @@ pub(super) fn toolbar(brush: &mut Brush<'_>, plan: &Plan, look: &Look, files: Fi
     // Between islands it is on the window itself.
     let around = if is_apart { Region::Window } else { Region::Sheet };
     let Some(at) = look.bar_at() else {
-        return around.within(|| foot(brush, (plan.sheet.x, plan.sheet.right), 0., plan.foot));
+        return around.within(|| foot(brush, look, (plan.sheet.x, plan.sheet.right), 0., plan.foot));
     };
     let under_address = at == BarAt::Rows;
     let own = Region::of_bar(look.style(), brush.cx);
@@ -228,7 +228,7 @@ pub(super) fn toolbar(brush: &mut Brush<'_>, plan: &Plan, look: &Look, files: Fi
         (BarEdge::Bottom, BarAlign::Center) => (dock.x, dock.right, wide),
         (BarEdge::Bottom, BarAlign::End) => (dock.x, island.x, 0.),
     };
-    words.within(|| foot(brush, (from, to), between, plan.foot));
+    words.within(|| foot(brush, look, (from, to), between, plan.foot));
 }
 
 /// What the toolbar is on: a strip from side to side, a bar of its own, or nothing.
@@ -335,7 +335,7 @@ fn button(brush: &mut Brush<'_>, shown: &Shown, (x, middle): (f32, f32)) {
 /// What the foot of the files says between `x` and `right`: what is there and selected at its start, and how fast it
 /// was there at its end. Each has half of the room that is left beside what is so wide and `between` them, and says
 /// less where that is little.
-fn foot(brush: &mut Brush<'_>, (x, right): (f32, f32), between: f32, middle: f32) {
+fn foot(brush: &mut Brush<'_>, look: &Look, (x, right): (f32, f32), between: f32, middle: f32) {
     let (t, world) = (brush.tokens(), World::now());
     let side = (right - x - between) / 2. - 24.;
     let quiet = Words::of(t.muted_foreground).sized(12.);
@@ -349,7 +349,7 @@ fn foot(brush: &mut Brush<'_>, (x, right): (f32, f32), between: f32, middle: f32
         brush.say(world.selected.clone(), (x, middle - 8.), &words);
         brush.say(world.size.clone(), (x, middle + 8.), &words.sized(11.));
     }
-    let wide = if side >= 128. {
+    let wide = if look.is_timed && side >= 128. {
         brush.say(world.shown.clone(), (right, middle), &quiet.to(To::End)) + 4.
     } else {
         0.

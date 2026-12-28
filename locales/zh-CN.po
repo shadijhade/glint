@@ -12079,6 +12079,17 @@ msgid ""
 msgstr "其命令也在右键菜单和命令面板（{0}）中。收集篮中有内容时仍会显示"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the loading times"
+msgstr "隐藏加载用时"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"How long folders, thumbnails and searches took, at the end of the status "
+"bar. The folder's details, which open with a click there, still show them"
+msgstr "状态栏末尾显示的文件夹、缩略图和搜索用时。单击该处打开的文件夹详情中仍会显示这些用时"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "给文件更多空间"
 
@@ -15548,6 +15559,10 @@ msgstr "正在搜索… 已找到 {found} 个"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "fuzzy"
 msgstr "模糊"
+
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{found} found"
+msgstr "找到 {found} 个"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs

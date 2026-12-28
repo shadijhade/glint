@@ -12534,6 +12534,20 @@ msgstr ""
 "comandos ({0}). A cesta ainda aparece quando há algo nela"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the loading times"
+msgstr "Ocultar os tempos de carregamento"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"How long folders, thumbnails and searches took, at the end of the status "
+"bar. The folder's details, which open with a click there, still show them"
+msgstr ""
+"Quanto tempo as pastas, as miniaturas e as pesquisas levaram, no fim da "
+"barra de status. Os detalhes da pasta, que abrem com um clique ali, "
+"continuam a mostrá-los"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Mais espaço para os arquivos"
 
@@ -16212,6 +16226,10 @@ msgstr "pesquisando… resultados: {found}"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "fuzzy"
 msgstr "aproximada"
+
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{found} found"
+msgstr "resultados: {found}"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs

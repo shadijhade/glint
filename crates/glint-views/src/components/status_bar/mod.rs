@@ -23,7 +23,7 @@ use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::shortened::width_at;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
-use crate::{clipboard, i18n, t, theme};
+use crate::{clipboard, i18n, state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::paths::into_text;
@@ -477,6 +477,8 @@ impl Room {
 /// How much the bar's end says of how the folder was read. What comes last goes first where there is little room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Told {
+    /// Nothing, and no time on hover either: Settings leave the times out.
+    Never,
     /// Nothing: its picture alone.
     Nothing,
     /// How long it was until the folder was shown.
@@ -737,11 +739,14 @@ impl Render for StatusBar {
         // In the dock each end has the room beside the island, and says what fits there; alone, the bar goes by
         // the window's width.
         let side = self.beside.get();
-        let wide = if side > 0. {
+        let mut wide = if side > 0. {
             Wide::beside(side, window)
         } else {
             Wide::of(window)
         };
+        if state::settings(cx).status.hide_times {
+            wide.told = Told::Never;
+        }
         let thumbs = self.thumbs_here(cx);
         // What is known about the selection, and the numbers' rolls from what was drawn before.
         let deep = self.deep(cx);

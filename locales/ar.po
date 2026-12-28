@@ -13368,6 +13368,19 @@ msgstr ""
 "تظهر حين يكون فيها شيء"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the loading times"
+msgstr "إخفاء أزمنة التحميل"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"How long folders, thumbnails and searches took, at the end of the status "
+"bar. The folder's details, which open with a click there, still show them"
+msgstr ""
+"كم استغرقت المجلدات والصور المصغرة وعمليات البحث، في نهاية شريط الحالة. "
+"وتبقى ظاهرة في تفاصيل المجلد التي تفتحها نقرة هناك"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "مساحة أكبر للملفات"
 
@@ -17326,6 +17339,10 @@ msgstr "جارٍ البحث… عُثر على {found}"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "fuzzy"
 msgstr "تقريبي"
+
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{found} found"
+msgstr "عُثر على {found}"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs

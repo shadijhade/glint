@@ -358,6 +358,8 @@ pub struct Settings {
     pub rail: RailSettings,
     /// What of the window is hidden, whatever the theme has there.
     pub hides: HiddenSettings,
+    /// What the bar under the files says.
+    pub status: StatusSettings,
     /// What the title bar has besides.
     pub title_bar: TitleBarSettings,
     /// Which files are shown by Windows' icons.
@@ -571,6 +573,13 @@ pub struct HiddenSettings {
     pub column_heads: bool,
     /// Whether the toolbar is, off by default.
     pub toolbar: bool,
+}
+
+/// What the bar under the files says.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StatusSettings {
+    /// Whether it leaves out how long things took, off by default.
+    pub hide_times: bool,
 }
 
 /// What the title bar has besides the address or the tabs.
@@ -846,6 +855,7 @@ impl Default for Settings {
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
             hides: HiddenSettings::default(),
+            status: StatusSettings::default(),
             title_bar: TitleBarSettings::default(),
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
@@ -946,6 +956,7 @@ impl Settings {
             self.hides.head,
             self.hides.column_heads,
             self.hides.toolbar,
+            self.status.hide_times,
             self.title_bar.mode_switch,
             self.windows_icons.on,
             is_chosen(&self.windows_icons.types),
@@ -1071,6 +1082,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "hideHead", &self.hides.head)?;
         write_chosen(&mut out, "hideColumnHeads", &self.hides.column_heads)?;
         write_chosen(&mut out, "hideToolbar", &self.hides.toolbar)?;
+        write_chosen(&mut out, "hideTimes", &self.status.hide_times)?;
         write_chosen(&mut out, "modeSwitch", &self.title_bar.mode_switch)?;
         write_chosen(&mut out, "windowsIcons", &self.windows_icons.on)?;
         write_chosen(&mut out, "windowsIconTypes", &self.windows_icons.types)?;
@@ -1191,6 +1203,7 @@ lenient_deserialize!(Settings {
     "hideHead" => hides.head,
     "hideColumnHeads" => hides.column_heads,
     "hideToolbar" => hides.toolbar,
+    "hideTimes" => status.hide_times,
     "modeSwitch" => title_bar.mode_switch,
     "windowsIcons" => windows_icons.on,
     "windowsIconTypes" => windows_icons.types,

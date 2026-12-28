@@ -436,8 +436,8 @@ pub(crate) fn count_parts(s: &Summary) -> Vec<String> {
 }
 
 /// What the bar says about a search that is running or finished, set apart as the language sets apart facts on one
-/// line.
-pub(crate) fn search_text(find: &FindInfo) -> SharedString {
+/// line. How long it took is said only if it is `timed`.
+pub(crate) fn search_text(find: &FindInfo, timed: bool) -> SharedString {
     let engine: SharedString = find.engine.map(|engine| engine.to_string().into()).unwrap_or_default();
     let found = format_count(find.found);
     let parts: Vec<SharedString> = if find.running {
@@ -446,11 +446,15 @@ pub(crate) fn search_text(find: &FindInfo) -> SharedString {
         [
             Some(engine),
             find.fuzzy.then(|| t!("fuzzy")),
-            Some(t!(
-                "{found} found in {time}",
-                found = found,
-                time = format_took(find.elapsed)
-            )),
+            Some(if timed {
+                t!(
+                    "{found} found in {time}",
+                    found = found,
+                    time = format_took(find.elapsed)
+                )
+            } else {
+                t!("{found} found", found = found)
+            }),
             find.limited.then(|| t!("stopped at the limit")),
         ]
         .into_iter()
@@ -641,7 +645,7 @@ impl Work {
         if let Some(find) = &s.find {
             return Work::Search {
                 running: find.running,
-                text: search_text(find),
+                text: search_text(find, true),
             };
         }
         if s.this_pc {
@@ -1044,7 +1048,8 @@ mod tests {
             found: 12,
             ..Default::default()
         };
-        assert_eq!(search_text(&running), "index · searching… 12 found");
+        assert_eq!(search_text(&running, true), "index · searching… 12 found");
+        assert_eq!(search_text(&running, false), "index · searching… 12 found");
         let done = FindInfo {
             engine: Some(FindEngine::IndexAndFd),
             fuzzy: true,
@@ -1054,15 +1059,19 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            search_text(&done),
+            search_text(&done, true),
             "index + fd · fuzzy · 15 found in 1.23 s · stopped at the limit"
+        );
+        assert_eq!(
+            search_text(&done, false),
+            "index + fd · fuzzy · 15 found · stopped at the limit"
         );
         let bare = FindInfo {
             found: 0,
             elapsed: Duration::from_millis(4),
             ..Default::default()
         };
-        assert_eq!(search_text(&bare), "0 found in 4.0 ms");
+        assert_eq!(search_text(&bare, true), "0 found in 4.0 ms");
     }
 
     #[test]
@@ -1092,12 +1101,12 @@ mod tests {
         };
         speaking(Language::Pseudo, || {
             assert_eq!(
-                search_text(&running),
+                search_text(&running, true),
                 dotted(vec!["index".into(), t!("searching… {found} found", found = 12)])
             );
             let found = t!("{found} found in {time}", found = 15, time = format_took(done.elapsed));
             assert_eq!(
-                search_text(&done),
+                search_text(&done, true),
                 dotted(vec![
                     "index + fd".into(),
                     t!("fuzzy"),
@@ -1123,7 +1132,7 @@ mod tests {
             ..running.clone()
         };
         for find in [running, done] {
-            let said = speaking(Language::Ar, || search_text(&find));
+            let said = speaking(Language::Ar, || search_text(&find, true));
             assert!(said.starts_with("\u{200F}index\u{200F} · "), "{said:?}");
         }
     }

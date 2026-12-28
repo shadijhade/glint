@@ -594,6 +594,11 @@ pub const SEARCH: &[Entry] = &[
         glint_model::english!("Hide the toolbar"),
         "command bar buttons bottom island dock remove off space room",
     ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Hide the loading times"),
+        "status bar bottom corner speed milliseconds ms seconds read in shown in found in time count remove off",
+    ),
     entry(Page::Layout, glint_model::english!("Corners"), "rounded square radius"),
     entry(
         Page::Layout,

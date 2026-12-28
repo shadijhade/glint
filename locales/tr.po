@@ -12516,6 +12516,20 @@ msgstr ""
 "bir şey olduğunda sepet yine görünür"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the loading times"
+msgstr "Yükleme sürelerini gizle"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"How long folders, thumbnails and searches took, at the end of the status "
+"bar. The folder's details, which open with a click there, still show them"
+msgstr ""
+"Durum çubuğunun sonundaki, klasörlerin, küçük resimlerin ve aramaların ne "
+"kadar sürdüğü bilgisi. Oraya tıklayınca açılan klasör ayrıntıları bunları "
+"göstermeye devam eder"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Dosyalara daha çok yer"
 
@@ -16190,6 +16204,10 @@ msgstr "aranıyor… {found} bulundu"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "fuzzy"
 msgstr "bulanık"
+
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{found} found"
+msgstr "{found} bulundu"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs

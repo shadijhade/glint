@@ -64,7 +64,8 @@ pub fn toggle(cx: &mut App, tab: TabId) {
 pub struct StatusLine {
     /// The work is under way: a spinner rather than the bolt.
     pub busy: bool,
-    /// "pdu · measuring…", "index · mapped 12 GB in 3.2 ms · shown in 41 ms".
+    /// "pdu · measuring…", "index · mapped 12 GB in 3.2 ms · shown in 41 ms", or "index · 12 GB" where Settings leave out
+    /// the times.
     pub text: SharedString,
     /// The same in a word or two, for where there is little room: "mapped in 3.2 ms".
     pub brief: Option<SharedString>,
@@ -132,8 +133,16 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     }
     let shown = current?;
     let map = &shown.map;
-    let took = format_duration(map.elapsed);
     let size = format_size(saturating_u64(map.size.first().copied().unwrap_or(0.)));
+    if crate::state::settings(cx).status.hide_times {
+        return Some(StatusLine {
+            busy: false,
+            text: i18n::join(&[map.engine.to_string(), size], i18n::Separator::Dot).into(),
+            brief: None,
+            tooltip: None,
+        });
+    }
+    let took = format_duration(map.elapsed);
     let shown_in = run.shown_in.map(|shown| format_duration(shown.as_secs_f64() * 1000.0));
     let text = if let Some(shown) = &shown_in {
         t!(

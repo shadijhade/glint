@@ -129,6 +129,16 @@ impl SettingsView {
                 |s, v| s.hides.toolbar = v,
                 t,
             ),
+            Self::flag(
+                "hide-times",
+                t!("Hide the loading times"),
+                Some(t!(
+                    "How long folders, thumbnails and searches took, at the end of the status bar. The folder's details, which open with a click there, still show them"
+                )),
+                s.status.hide_times,
+                |s, v| s.status.hide_times = v,
+                t,
+            ),
         ];
         widgets::section("hidden-parts", t!("More room for the files"), None, rows, t)
     }
