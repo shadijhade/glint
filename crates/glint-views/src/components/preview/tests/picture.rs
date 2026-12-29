@@ -10,7 +10,7 @@ use crate::components::preview::trouble::Trouble;
 use crate::components::settings::tests::Fake as Installs;
 use crate::explorer::{Drive, DriveKind};
 use crate::testing::around::{Around, turn_wheel};
-use crate::testing::pictures::{png, psd};
+use crate::testing::pictures::{AVIF, png, psd};
 use glint_core::postscript;
 use gpui_kit::{PinchEvent, ScrollEvent};
 use std::sync::LazyLock;
@@ -883,6 +883,34 @@ fn a_picture_gpui_cannot_decode_is_shown_from_windows_thumbnail(cx: &mut TestApp
     });
     assert_eq!(view.read_with(&env.visual, |p, _| p.dimensions()), Some((6., 3.)));
     assert_eq!(env.fake.count("thumbnail"), 1);
+}
+
+/// Windows' thumbnail of an AVIF can have other colors, so all of it is read at once, as of a photo. One that was saved
+/// from the web may have another picture's name.
+#[gpui_kit::test]
+fn an_avif_is_shown_by_windows_thumbnail_only_when_it_cant_be_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    *env.fake.thumbnail.borrow_mut() = Some(thumbnail_answer(60, 40, [1, 2, 3]));
+    *env.fake.codecs.size.lock().unwrap() = Some((2400, 1600));
+    env.open_files("photos", &[("sea.avif", AVIF), ("sky.jpg", AVIF), ("sun.avif", AVIF)]);
+    let asked = |env: &Env| {
+        (
+            env.fake.codecs.read.load(Ordering::Relaxed),
+            env.fake.count("thumbnail"),
+        )
+    };
+    for (name, of_both) in [("sea.avif", (1, 0)), ("sky.jpg", (2, 0))] {
+        env.select(name);
+        assert_eq!(
+            (size_shown(&mut env), asked(&env)),
+            (Some((2400., 1600.)), of_both),
+            "{name}"
+        );
+    }
+    env.fake.codecs.is_broken.store(true, Ordering::Relaxed);
+    env.select("sun.avif");
+    assert_eq!((size_shown(&mut env), asked(&env)), (Some((60., 40.)), (3, 1)));
 }
 
 /// A photo of 2400 x 1800 that only Windows' codecs read, with a thumbnail of `small`.

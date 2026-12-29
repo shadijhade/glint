@@ -273,19 +273,27 @@ fn a_photo_is_copied_the_way_up_it_is_shown() {
     assert_eq!(shown.bgra, [0, 0, 255, 255, 255, 0, 0, 255], "red is above blue");
 }
 
-/// Windows' codec for it comes with extensions that not every PC has. The answer is the same with them.
+/// Windows' codec for it comes with extensions that not every PC has, and gets 10 bits and what is see-through wrong.
 #[test]
-fn an_avif_is_read_with_windows_codec_and_without_it() {
-    use crate::avif::testing::{BY_WINDOWS, QUARTERS, quarters};
+fn an_avif_is_read_in_its_own_colors_with_windows_codec_and_without_it() {
+    use crate::avif::testing::{QUARTERS, SEE_THROUGH, TEN_BITS, quarters};
     let folder = crate::testing::Scratch::new("decoded-avif");
-    for name in ["photo.avif", "photo.jpg"] {
+    for (name, file) in [
+        ("photo.avif", QUARTERS),
+        ("ten bits.avif", TEN_BITS),
+        ("ten bits.jpg", TEN_BITS),
+    ] {
         let path = folder.path().join(name);
-        std::fs::write(&path, QUARTERS).unwrap();
+        std::fs::write(&path, file).unwrap();
         assert_eq!(decoded_size(&path).unwrap(), (48, 32), "{name}");
         let Decoded { own, pixels } = decoded(&path).unwrap();
         assert_eq!((own, pixels.width, pixels.height), ((48, 32), 48, 32), "{name}");
-        assert_eq!(quarters(&pixels, BY_WINDOWS), "rgby", "{name}");
+        assert_eq!(quarters(&pixels, 2), "rgby", "{name}");
     }
+    let half = folder.path().join("half.avif");
+    std::fs::write(&half, SEE_THROUGH).unwrap();
+    let pixels = decoded(&half).unwrap().pixels;
+    assert_eq!([pixels.bgra[3], pixels.bgra[47 * 4 + 3]], [255, 0]);
     let cut = folder.path().join("cut.avif");
     std::fs::write(&cut, &QUARTERS[..200]).unwrap();
     assert!(decoded(&cut).is_err());

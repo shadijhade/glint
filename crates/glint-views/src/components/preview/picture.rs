@@ -2,9 +2,9 @@
 //! Copy text, Rotate and Wallpaper.
 //!
 //! The file is read and decoded on a background thread, one in an archive from a temp copy of it. A picture that can't
-//! be read here (HEIC, AVIF, RAW…) is shown from Windows' own thumbnail of it, large, until more of its pixels are wanted
-//! than that has: Windows' codecs give those. Of an AVIF the core makes both where Windows has no codec for it. An EPS
-//! drawing is shown as stet draws it, where that tool is installed.
+//! be read here (HEIC, RAW…) is shown from Windows' own thumbnail of it, large, until more of its pixels are wanted than
+//! that has: Windows' codecs give those. An AVIF is read by the core, all of it at once. An EPS drawing is shown as stet
+//! draws it, where that tool is installed.
 //! Only as many of a picture's pixels are held as it is drawn on: zoomed in past those it is read again for more, which
 //! are let go of when it is zoomed out (`PictureView::keep_sharp`). What isn't shown any more is let go of the GPU's atlas
 //! by the next frame ([`release_retired`]). A picture read before is kept so going back to it is not read again: up to a
@@ -1014,7 +1014,7 @@ mod tests {
             Some(ImageFormat::Svg)
         );
         assert_eq!(sniff(b"anything", "svg"), Some(ImageFormat::Svg));
-        // HEIC, AVIF and the rest are not GPUI's: Windows' thumbnail stands in.
+        // HEIC and the rest are not GPUI's: Windows' thumbnail stands in.
         assert_eq!(sniff(b"\0\0\0\x18ftypheic", "heic"), None);
     }
 

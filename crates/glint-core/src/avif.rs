@@ -1,11 +1,14 @@
-//! AVIF pictures, read here where Windows doesn't read them: its codec for them comes with two of Microsoft's
-//! extensions, for HEIF and for AV1, which not every PC has. Windows is asked first everywhere, so nothing changes where
-//! it reads one.
+//! AVIF pictures, read here on every PC. Windows' codec for them comes with two of Microsoft's extensions, for HEIF and
+//! for AV1, which not every PC has, and it gets some of them wrong ([`is_misread`]). It is asked for a picture that can't
+//! be read here, and for the thumbnail of one that it gets right: Windows keeps that on the disk, so a folder that is
+//! opened again has it at once.
 //!
 //! heifer reads them, in Rust without `unsafe`. It is built without what reads HEVC, so a HEIC stays Windows' alone.
 
 use crate::thumbs::{Pixels, smaller};
-use heifer::Options;
+use glint_model::entries::attr::ONLINE_ONLY;
+use glint_win::files::attributes;
+use heifer::{ImageInfo, Options};
 use std::fs::File;
 use std::io::Read as _;
 use std::num::NonZero;
@@ -49,14 +52,29 @@ pub(crate) fn size(path: &Path) -> Option<(u32, u32)> {
 }
 
 /// Whether the file at `path` is an AVIF, whatever its name says.
-pub(crate) fn is_one(path: &Path) -> bool {
+#[must_use]
+pub fn is_one(path: &Path) -> bool {
     open(path).is_some()
+}
+
+/// Whether the AVIF at `path` is one that Windows' codec gets wrong: with more than 8 bits to a color, as HDR pictures
+/// have, the colors come out too bright, and what is see-through comes out solid. A file that only a cloud has is never
+/// said to be one, as reading it would fetch it.
+pub(crate) fn is_misread(path: &Path) -> bool {
+    let is_here = attributes(path).is_ok_and(|marks| marks & ONLINE_ONLY == 0);
+    let file = is_here.then(|| open(path)).flatten();
+    file.and_then(|file| info_in(&file))
+        .is_some_and(|info| info.bit_depth > 8 || info.has_alpha)
 }
 
 /// How many pixels the picture in `file` has each way, turned as its file says it stands.
 fn size_in(file: &File) -> Option<(u32, u32)> {
-    let info = unbroken(|| heifer::read_info_reader(file).ok())?;
-    Some((info.width, info.height))
+    info_in(file).map(|info| (info.width, info.height))
+}
+
+/// What `file` says of its picture. None of its pixels are read for that.
+fn info_in(file: &File) -> Option<ImageInfo> {
+    unbroken(|| heifer::read_info_reader(file).ok())
 }
 
 /// The picture in `file`, which is read on `threads` threads.
@@ -154,15 +172,17 @@ pub(crate) mod testing {
     pub(crate) const QUARTERS: &[u8] = include_bytes!("avif/fixtures/quarters.avif");
     /// The same, which says that it is to be turned a quarter to the right.
     pub(super) const TURNED: &[u8] = include_bytes!("avif/fixtures/turned.avif");
+    /// The same, with 10 bits to a color.
+    pub(crate) const TEN_BITS: &[u8] = include_bytes!("avif/fixtures/ten-bits.avif");
     /// The same, with nothing in its right half.
-    pub(super) const SEE_THROUGH: &[u8] = include_bytes!("avif/fixtures/see-through.avif");
+    pub(crate) const SEE_THROUGH: &[u8] = include_bytes!("avif/fixtures/see-through.avif");
     /// The same as the first of two pictures. The other one is upside down.
     pub(super) const MOVES: &[u8] = include_bytes!("avif/fixtures/moves.avif");
     /// The words "Glint reads AVIF", black on white.
     pub(crate) const WORDS: &[u8] = include_bytes!("avif/fixtures/words.avif");
 
-    /// How far off the colors may be that Windows' codec gives: it takes no notice of how the file says that they are
-    /// written.
+    /// How far off the colors may be that Windows' codec gives of [`QUARTERS`], where it is there and asked: it takes no
+    /// notice of how the file says that they are written.
     pub(crate) const BY_WINDOWS: u8 = 24;
 
     /// The colors of the middles of `pixels`' quarters, line by line, each by its first letter, and "?" for one that is
@@ -191,9 +211,10 @@ pub(crate) mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{MOVES, QUARTERS, SEE_THROUGH, TURNED, quarters};
+    use super::testing::{MOVES, QUARTERS, SEE_THROUGH, TEN_BITS, TURNED, quarters};
     use super::*;
     use crate::testing::Scratch;
+    use glint_model::entries::attr::OFFLINE;
     use std::sync::mpsc::channel;
     use std::time::Duration;
 
@@ -203,6 +224,7 @@ mod tests {
         let path = folder.path().join("picture.avif");
         for (file, sides, colors) in [
             (QUARTERS, (48, 32), "rgby"),
+            (TEN_BITS, (48, 32), "rgby"),
             (MOVES, (48, 32), "rgby"),
             (TURNED, (32, 48), "bryg"),
         ] {
@@ -230,6 +252,39 @@ mod tests {
         for (n, [.., alpha]) in picture.bgra.as_chunks::<4>().0.iter().enumerate() {
             assert_eq!(*alpha, if n % 48 < 24 { 255 } else { 0 }, "pixel {n}");
         }
+    }
+
+    #[test]
+    fn what_windows_codec_gets_wrong_is_told_from_the_file() {
+        let folder = Scratch::new("avif-misread");
+        let path = folder.path().join("picture.avif");
+        assert!(!is_misread(&path), "there is none");
+        let not_one: &[u8] = b"\x89PNG\r\n\x1a\n";
+        for (file, is_wrong) in [
+            (TEN_BITS, true),
+            (SEE_THROUGH, true),
+            (QUARTERS, false),
+            (TURNED, false),
+            (MOVES, false),
+            (&TEN_BITS[..100], false),
+            (not_one, false),
+        ] {
+            std::fs::write(&path, file).unwrap();
+            assert_eq!(is_misread(&path), is_wrong, "{} bytes", file.len());
+        }
+    }
+
+    /// A lookup asks this of every file in a folder, and reading one that is only online would download it.
+    #[test]
+    fn a_file_that_is_only_online_is_not_read_for_it() {
+        let folder = Scratch::new("avif-online");
+        let path = folder.path().join("picture.avif");
+        std::fs::write(&path, TEN_BITS).unwrap();
+        let marks = attributes(&path).unwrap();
+        glint_win::files::set_attributes(&path, marks | OFFLINE).unwrap();
+        assert!(!is_misread(&path));
+        glint_win::files::set_attributes(&path, marks).unwrap();
+        assert!(is_misread(&path));
     }
 
     /// Of the pictures of its family it is the only one that is read here.

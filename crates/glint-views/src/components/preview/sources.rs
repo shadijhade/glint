@@ -42,8 +42,8 @@ pub type TextFn = Rc<dyn Fn(&Path, usize, Option<String>) -> Fut<Result<TextRead
 /// Windows' thumbnail of a picture, as core answers: the path, its date and its size.
 pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, ThumbnailError>>>;
 
-/// Windows' codecs, which read pictures the preview can't decode itself. An AVIF that they don't read is read by the core.
-/// Both are work for a background thread.
+/// Windows' codecs, which read pictures the preview can't decode itself. An AVIF is read by the core, and by them only
+/// when that fails. Both are work for a background thread.
 #[derive(Clone)]
 pub struct Codecs {
     /// How many pixels the picture at a path has each way.

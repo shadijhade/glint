@@ -9,7 +9,7 @@ use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// An AVIF of 48 x 32 pixels, which the core reads with or without Windows' codec for it.
+/// An AVIF of 48 x 32 pixels, which the core reads.
 pub const AVIF: &[u8] = include_bytes!("../../../glint-core/src/avif/fixtures/quarters.avif");
 
 /// A stand-in for stet. Every drawing is 300 x 150 points, and white.

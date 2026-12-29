@@ -1,5 +1,6 @@
-//! Reading a picture: its format from its first bytes, then its pixels or its shapes, an EPS drawing as stet draws it,
-//! and by Windows' codecs what can't be read here: its thumbnail first, and all of it when more is wanted.
+//! Reading a picture: its format from its first bytes, then its pixels or its shapes, an EPS drawing as stet draws it, an
+//! AVIF as the core reads it, and by Windows' codecs what can't be read here: its thumbnail first, and all of it when more
+//! is wanted.
 //!
 //! A picture is read [`Whole`] and then made as large as it is drawn, which is all the GPU has to hold of it.
 
@@ -198,10 +199,10 @@ pub(crate) struct Decoded {
 }
 
 /// Reads the picture `entry` whole from `path` (a temp copy for one in an archive), off the UI thread and until the
-/// future is dropped. What can't be read here (HEIC, AVIF, RAW…), or is bigger than [`MAX_BYTES`], comes from Windows: its
-/// large thumbnail, which is there soon, or all of the picture when `all` says so and its codecs read it. A Photoshop
-/// document is read whatever its size: most of it is its layers, which are passed over. An EPS drawing is not read here:
-/// stet does that, and without it there is the small picture saved in it.
+/// future is dropped. What can't be read here (HEIC, RAW…), or is bigger than [`MAX_BYTES`], comes from Windows: its
+/// large thumbnail, which is there soon, or all of the picture when `all` says so and its codecs read it. All of an AVIF
+/// is read at once, by the core. A Photoshop document is read whatever its size: most of it is its layers, which are
+/// passed over. An EPS drawing is not read here: stet does that, and without it there is the small picture saved in it.
 ///
 /// # Errors
 ///
@@ -249,11 +250,16 @@ pub(crate) async fn open(
             Err(why) => why,
         }
     };
-    if all {
+    let is_avif = matches!(why, NoPicture::Unknown) && {
+        let path = path.to_path_buf();
+        background.spawn(async move { shell::is_avif(&path) }).await
+    };
+    if all && !is_avif {
         background.timer(PASSED_BY).await;
-        if let Some(whole) = by_codecs(path, permits, &sources.codecs, background).await {
-            return Ok(whole);
-        }
+    }
+    let all = all || is_avif;
+    if all && let Some(whole) = by_codecs(path, is_avif, permits, &sources.codecs, background).await {
+        return Ok(whole);
     }
     let own = {
         let (path, size, permits) = (path.to_path_buf(), sources.codecs.size.clone(), permits.size.clone());
@@ -281,7 +287,7 @@ pub(crate) async fn open(
     let stands_for_it = small.is_some_and(|small| own.is_none_or(|own| is_as_wide_for_its_height(small, own)));
     if !all
         && !stands_for_it
-        && let Some(whole) = by_codecs(path, permits, &sources.codecs, background).await
+        && let Some(whole) = by_codecs(path, false, permits, &sources.codecs, background).await
     {
         return Ok(whole);
     }
@@ -295,9 +301,20 @@ pub(crate) async fn open(
     })
 }
 
-/// All of the picture at `path`, by Windows' codecs. None when they don't read it.
-async fn by_codecs(path: &Path, permits: &Permits, codecs: &Codecs, background: &BackgroundExecutor) -> Option<Whole> {
-    let alone = permits.codec.take().await;
+/// All of the picture at `path`, by Windows' codecs, or by the core when it `is_avif`: that takes no longer than a photo
+/// does here. None when it isn't read.
+async fn by_codecs(
+    path: &Path,
+    is_avif: bool,
+    permits: &Permits,
+    codecs: &Codecs,
+    background: &BackgroundExecutor,
+) -> Option<Whole> {
+    let alone = if is_avif {
+        None
+    } else {
+        Some(permits.codec.take().await)
+    };
     let permit = permits.take().await;
     let (path, read) = (path.to_path_buf(), codecs.read.clone());
     let reading = background.spawn(async move {

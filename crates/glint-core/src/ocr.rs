@@ -40,7 +40,7 @@ pub enum Error {
 }
 
 /// The pictures OCR reads: what Windows decodes (WebP and HEIC with Microsoft's extensions for them), and AVIF, which is
-/// read here where Windows doesn't.
+/// read here.
 pub const PICTURES: &[&str] = &[
     "png", "jpg", "jpeg", "jpe", "jfif", "bmp", "gif", "tif", "tiff", "webp", "heic", "heif", "avif", "jxr",
 ];
@@ -55,9 +55,7 @@ pub const LONGEST_SIDE: u32 = 2600;
 ///
 /// When the picture can't be opened or decoded, or Windows' OCR can't read it.
 pub fn page(path: &Path) -> Result<PageText, Error> {
-    recognize(|longest_side| {
-        by_codecs(path, longest_side).or_else(|error| by_glint(path, longest_side).unwrap_or(Err(error)))
-    })
+    recognize(|longest_side| by_glint(path, longest_side).unwrap_or_else(|| by_codecs(path, longest_side)))
 }
 
 /// The picture at `path` as Windows' codecs read it, its long side at most `longest_side`.

@@ -188,6 +188,15 @@ pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
             own_outcome(own, path, size)
         };
     }
+    // Windows has a wrong one in its cache, or would make it.
+    if is_misread(path) {
+        if lookup {
+            return Outcome::NotCached;
+        }
+        if let made @ Outcome::Found { .. } = own_outcome(Own::Avif, path, size) {
+            return made;
+        }
+    }
     let started = Instant::now();
     let here = photo_provider(path);
     let made = if lookup {
@@ -388,7 +397,7 @@ pub(crate) enum Own {
     Photoshop,
     /// The small picture saved in an EPS drawing.
     PostScript,
-    /// An AVIF, for which not every PC has a codec.
+    /// An AVIF, for which not every PC has a codec, and which that codec can get wrong.
     Avif,
 }
 
@@ -418,6 +427,12 @@ fn after_handler(path: &Path) -> Option<Own> {
     let ext = path.extension()?.to_str()?;
     let is_picture = ocr::PICTURES.iter().any(|picture| picture.eq_ignore_ascii_case(ext));
     (is_picture && avif::is_one(path)).then_some(Own::Avif)
+}
+
+/// Whether `path` is an AVIF of which Windows' handler makes a wrong thumbnail. It is told by its name first, for no other
+/// picture to be opened for that.
+fn is_misread(path: &Path) -> bool {
+    own_index(path).is_some_and(|at| OWN[at].1 == Own::Avif) && avif::is_misread(path)
 }
 
 /// How Glint makes the thumbnail of files like `path`, if it does: a type in `OWN` with no thumbnail

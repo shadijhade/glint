@@ -790,6 +790,31 @@ fn an_avif_is_shown_where_windows_has_no_codec_for_it() {
     assert!(matches!(made, Outcome::Nothing { lasting: true }), "{made:?}");
 }
 
+/// Windows' codec shows 10 bits too bright and fills what is see-through. Its cache is asked for neither.
+#[test]
+fn an_avif_that_windows_gets_wrong_is_shown_as_it_is() {
+    use crate::avif::testing::{SEE_THROUGH, TEN_BITS, quarters};
+    win::init_thread(false);
+    let folder = crate::testing::Scratch::new("thumbs-avif-colors");
+    let thumbnail = |name: &str, file: &[u8]| {
+        let path = folder.path().join(name);
+        std::fs::write(&path, file).unwrap();
+        // Windows makes its own where it has the codec, and keeps that.
+        let _ = win::from_shell(&path, 24, false);
+        let looked = win::outcome(&path, 24, true);
+        assert!(matches!(looked, Outcome::NotCached), "{name}: {looked:?}");
+        match win::outcome(&path, 24, false) {
+            Outcome::Found { pixels, .. } => pixels,
+            other => panic!("{name}: {other:?}"),
+        }
+    };
+    assert_eq!(quarters(&thumbnail("ten bits.avif", TEN_BITS), 2), "rgby");
+    let half = thumbnail("HALF.AVIF", SEE_THROUGH);
+    assert_eq!((half.width, half.height), (24, 16));
+    let alpha = |x: usize| half.bgra.as_chunks::<4>().0[8 * 24 + x][3];
+    assert_eq!((alpha(4), alpha(20)), (255, 0));
+}
+
 #[test]
 fn draws_a_pdfs_first_page() {
     let pdf = crate::testing::pdf_page((200, 100), "0 0 1 rg 20 20 160 60 re f");

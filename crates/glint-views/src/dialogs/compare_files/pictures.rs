@@ -483,7 +483,7 @@ pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImag
         .map_err(|_| PictureError::Unsupported)
 }
 
-/// The picture at `path` by Windows' codecs: HEIC, a camera's RAW, and AVIF, which is read without them as well.
+/// The picture at `path` by Windows' codecs: HEIC and a camera's RAW. An AVIF is read by the core.
 ///
 /// # Errors
 /// When they can't read it, or it has more pixels than are read of one.
@@ -496,8 +496,8 @@ fn by_codecs(path: &Path) -> Result<Arc<RenderImage>, PictureError> {
     Ok(Arc::new(RenderImage::new([Frame::new(pixels)])))
 }
 
-/// Whether the file at `path` is an AVIF or HEIC that moves, of which Windows' codecs read the first picture. It says so at
-/// its start.
+/// Whether the file at `path` is an AVIF or HEIC that moves, of which only the first picture is read. It says so at its
+/// start.
 pub(super) fn is_sequence(path: &str) -> bool {
     use std::io::Read as _;
     let mut start = [0; 12];
