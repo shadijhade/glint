@@ -33,6 +33,8 @@ image = { version = "0.25", default-features = false, features = [
     "tiff",
     "webp",
 ] }
+# An AVIF in the preview, where Windows has no codec for it. Pure Rust.
+heifer = { version = "1.12", default-features = false, features = ["avif"] }
 thiserror = { workspace = true }
 # glint-ui built these before, so the build's features don't change.
 windows = { workspace = true, features = [
