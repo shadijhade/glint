@@ -492,7 +492,7 @@ fn sorting_by_dimensions_and_missing_facts() {
 
 /// Every sort key. (The match makes a key added to `SortKey` fail to build here until it is listed, so that the test
 /// of which sorts go by what files say asks it too.)
-fn every_sort_key() -> [SortKey; 13] {
+fn every_sort_key() -> [SortKey; 15] {
     use SortKey as K;
     let commit = OfPlugin::new("git", "Last commit").expect("neither is empty");
     let listed = |key: K| match key {
@@ -502,6 +502,8 @@ fn every_sort_key() -> [SortKey; 13] {
         | K::Type
         | K::Size
         | K::Dimensions
+        | K::Width
+        | K::Height
         | K::Duration
         | K::Artist
         | K::Album
@@ -517,6 +519,8 @@ fn every_sort_key() -> [SortKey; 13] {
         K::Type,
         K::Size,
         K::Dimensions,
+        K::Width,
+        K::Height,
         K::Duration,
         K::Artist,
         K::Album,
@@ -528,13 +532,13 @@ fn every_sort_key() -> [SortKey; 13] {
     .map(listed)
 }
 
-/// Three photos whose dates taken, pixels, lengths, artists and albums each put them in another order than their
+/// Three photos whose dates taken, sides, pixels, lengths, artists and albums each put them in another order than their
 /// names and dates modified do, and what each says (by name).
 fn three_said() -> (Vec<FileEntry>, HashMap<String, MediaFacts>) {
-    let said = |taken, side, duration, artist: &str, album: &str| MediaFacts {
+    let said = |taken, (width, height), duration, artist: &str, album: &str| MediaFacts {
         taken: Some(taken),
-        width: Some(side),
-        height: Some(side),
+        width: Some(width),
+        height: Some(height),
         duration: Some(duration),
         artist: Some(artist.into()),
         album: Some(album.into()),
@@ -546,9 +550,9 @@ fn three_said() -> (Vec<FileEntry>, HashMap<String, MediaFacts>) {
         entry_with("c.jpg", 3, 10),
     ];
     let facts = [
-        ("a.jpg", said(300, 100, 30.0, "Zed", "Zulu")),
-        ("b.jpg", said(100, 400, 10.0, "Muse", "alpha")),
-        ("c.jpg", said(200, 200, 20.0, "abba", "Mid")),
+        ("a.jpg", said(300, (300, 100), 30.0, "Zed", "Zulu")),
+        ("b.jpg", said(100, (200, 500), 10.0, "Muse", "alpha")),
+        ("c.jpg", said(200, (100, 400), 20.0, "abba", "Mid")),
     ]
     .into_iter()
     .map(|(name, facts)| (name.to_string(), facts))
@@ -580,11 +584,11 @@ fn order_reading(list: &[FileEntry], sort: Sort, said: Option<&HashMap<String, M
 #[test]
 fn the_media_sorts_go_by_what_files_say_and_no_other_sort_does() {
     let (list, said) = three_said();
-    // When each was taken (not modified), then the pixels, the length, the artist and the album (case ignored).
+    // When each was taken (not modified), then the pixels, each side, the length, the artist and the album (case ignored).
     let wanted = |key| match key {
         SortKey::Taken | SortKey::Duration | SortKey::Album => Some("b.jpg,c.jpg,a.jpg"),
-        SortKey::Dimensions => Some("a.jpg,c.jpg,b.jpg"),
-        SortKey::Artist => Some("c.jpg,b.jpg,a.jpg"),
+        SortKey::Dimensions | SortKey::Height => Some("a.jpg,c.jpg,b.jpg"),
+        SortKey::Width | SortKey::Artist => Some("c.jpg,b.jpg,a.jpg"),
         _ => None,
     };
     for key in every_sort_key() {

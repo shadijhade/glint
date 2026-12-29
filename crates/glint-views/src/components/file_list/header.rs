@@ -11,7 +11,7 @@ use crate::plugins::draw::is_at_its_end;
 use crate::plugins::showing::waits_for_engine;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
-use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING, FolderKind};
+use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING, FolderKind, media_sort_label};
 use glint_model::entries::{FoldersAt, Sort, SortKey};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::num::nearest_f32;
@@ -639,12 +639,14 @@ impl HeaderMenu {
         }
         let mut sorting = Vec::new();
         let mut keys: Vec<(SortKey, SharedString, Option<ColumnId>)> = vec![(SortKey::Name, t!("Name"), None)];
-        keys.extend(
-            COLUMN_ORDER
-                .iter()
-                .filter(|&&id| !self.fixed || shown(id))
-                .map(|&id| (id.def().sort, i18n::translate(id.def().label), Some(id))),
-        );
+        for id in COLUMN_ORDER.into_iter().filter(|&id| !self.fixed || shown(id)) {
+            keys.push((id.def().sort, i18n::translate(id.def().label), Some(id)));
+            // Each side by itself, which the column of both shows.
+            if id == ColumnId::Dimensions {
+                let sides = [SortKey::Width, SortKey::Height].into_iter();
+                keys.extend(sides.filter_map(|key| Some((key, i18n::translate(media_sort_label(key)?), Some(id)))));
+            }
+        }
         // Plugins can have many, and most aren't for the files here: only those that are shown.
         keys.extend(
             added()

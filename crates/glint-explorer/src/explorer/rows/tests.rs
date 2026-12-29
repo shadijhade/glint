@@ -555,6 +555,27 @@ fn a_sort_by_what_files_say_goes_by_the_map_handed_in_and_without_it_by_dates_mo
     );
 }
 
+/// Issue #152: the bar that offers them doesn't change with each letter of a filter.
+#[test]
+fn the_media_sorts_stay_while_a_filter_leaves_the_photos_out() {
+    let entries = media_listing();
+    let rows = |filter: &str| {
+        let spec = RowSpec {
+            filter: filter.into(),
+            ..Default::default()
+        };
+        build_rows(&entries, &spec, 0)
+    };
+    let offered = rows("").media_sorts();
+    assert_eq!(offered.first(), Some(&SortKey::Dimensions));
+    let notes = rows("notes");
+    assert_eq!(
+        (names(&notes), notes.media_sorts()),
+        (vec!["notes.txt".to_string()], offered)
+    );
+    assert_eq!(Rows::empty().media_sorts(), []);
+}
+
 #[test]
 fn specs_with_the_very_same_media_map_are_equal_and_only_the_media_sorts_read_one() {
     let one = sample_media();

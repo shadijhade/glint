@@ -3686,6 +3686,16 @@ msgstr "الوسوم"
 msgid "Comment"
 msgstr "التعليق"
 
+#. pictures and videos are sorted by how wide they are.
+#: crates/glint-model/src/columns.rs
+msgid "Width"
+msgstr "العرض"
+
+#. pictures and videos are sorted by how high they are.
+#: crates/glint-model/src/columns.rs
+msgid "Height"
+msgstr "الارتفاع"
+
 #: crates/glint-model/src/columns.rs
 msgid "Any folder"
 msgstr "أي مجلد"

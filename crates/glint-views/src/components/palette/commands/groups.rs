@@ -16,6 +16,7 @@ use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
 use glint_model::aware::Algo;
+use glint_model::columns::media_sort_label;
 use glint_model::entries::{FoldersAt, SortKey, is_closed};
 use glint_model::format::format_date_shared;
 use glint_model::grid::{TILE_SIZES, TileSize};
@@ -182,6 +183,18 @@ fn sort_rows(inputs: &Inputs, shape: Shape, push: &mut impl FnMut(bool, Command)
             Command::change(
                 id,
                 t!("Sort by {name}", name = label),
+                I::ArrowUpDown,
+                Change::Sort(key),
+            ),
+        );
+    }
+    for &key in inputs.view.media_sorts {
+        let Some(name) = media_sort_label(key) else { continue };
+        push(
+            shape != Shape::ListOnly,
+            Command::change(
+                format!("sort-{}", name.to_lowercase()),
+                t!("Sort by {name}", name = i18n::translate(name)),
                 I::ArrowUpDown,
                 Change::Sort(key),
             ),

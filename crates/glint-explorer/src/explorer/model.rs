@@ -1211,7 +1211,7 @@ impl Explorer {
 }
 
 /// About how many of a big folder's entries are looked at to say what kind of folder it is.
-const KIND_SAMPLE: usize = 8_192;
+pub(super) const KIND_SAMPLE: usize = 8_192;
 
 /// A spec the engine's own order already satisfies and that cuts nothing out: building it is O(n) at most,
 /// and so never worth a background thread.

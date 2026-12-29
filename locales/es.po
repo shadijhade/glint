@@ -3605,6 +3605,16 @@ msgstr "Etiquetas"
 msgid "Comment"
 msgstr "Comentario"
 
+#. pictures and videos are sorted by how wide they are.
+#: crates/glint-model/src/columns.rs
+msgid "Width"
+msgstr "Ancho"
+
+#. pictures and videos are sorted by how high they are.
+#: crates/glint-model/src/columns.rs
+msgid "Height"
+msgstr "Alto"
+
 #: crates/glint-model/src/columns.rs
 msgid "Any folder"
 msgstr "Cualquier carpeta"

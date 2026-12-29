@@ -30,6 +30,7 @@ pub use folder_picture::FolderPicture;
 #[cfg(test)]
 pub(crate) use folder_picture::labeled_in;
 pub(crate) use folder_picture::{SmallFolders, folder_at, given_icon, label_read, labeled_folder, open_folder};
+pub(crate) use header::media_sorts_named;
 pub(crate) use tile::faded;
 
 #[cfg(test)]
@@ -374,6 +375,8 @@ pub struct FileGrid {
     /// the first frame is laid out before the window has its size, where every key may fit).
     sort_bar: ScrollHandle,
     sort_bar_shows: Option<(SortKey, Pixels)>,
+    /// The sorts of pictures and videos that the bar has, and the rows they are for ([`Rows::id`]).
+    media_sorts: Option<(u64, &'static [SortKey])>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -469,6 +472,7 @@ impl FileGrid {
             room: None,
             sort_bar: ScrollHandle::new(),
             sort_bar_shows: None,
+            media_sorts: None,
             _subscriptions: subscriptions,
         };
         grid.follow(window, cx);
@@ -860,7 +864,7 @@ impl FileGrid {
                     )
                 });
         let is_headed = !state::settings(cx).hides.column_heads;
-        let header = is_headed.then(|| self.header(sort, scope, cx).into_any_element());
+        let header = is_headed.then(|| self.header(sort, scope, &pane.rows, cx).into_any_element());
         let frame = self.frame(pane, &measured, drop_over.as_ref(), window, cx);
         let body = self.body(&frame, empty, &measured, sort.key, window, cx);
         let body = col()

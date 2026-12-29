@@ -2,11 +2,26 @@
 
 use super::{
     Button, ButtonVariants as _, Context, DESCENDING, FileGrid, FluentBuilder as _, FontWeight, IconName,
-    InteractiveElement as _, IntoElement, ParentElement as _, Role, Selectable as _, SharedString, Sizable as _, Sort,
-    SortKey, SortPlace, SortScope, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div, icon,
-    row_start, space, t, theme,
+    InteractiveElement as _, IntoElement, ParentElement as _, Role, Rows, Selectable as _, SharedString, Sizable as _,
+    Sort, SortKey, SortPlace, SortScope, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div, i18n,
+    icon, row_start, space, t, theme,
 };
 use crate::plugins;
+use glint_model::columns::media_sort_label;
+
+/// `offered`, sorts by what pictures and videos say of themselves, with their names, and `now`, the sort in force, when it is
+/// one that is neither among them nor in `listed`.
+pub(crate) fn media_sorts_named(
+    offered: &[SortKey],
+    now: SortKey,
+    listed: &[(SortKey, SharedString)],
+) -> Vec<(SortKey, SharedString)> {
+    let is_listed = offered.contains(&now) || listed.iter().any(|(key, _)| *key == now);
+    let now = (!is_listed).then_some(now);
+    let keys = offered.iter().copied().chain(now);
+    keys.filter_map(|key| Some((key, i18n::translate(media_sort_label(key)?))))
+        .collect()
+}
 
 impl FileGrid {
     /// The keys the "Sort by" header offers, in order, with their words.
@@ -35,11 +50,31 @@ impl FileGrid {
         columns
     }
 
+    /// The sorts by how large and how long the pictures and videos among `rows` are, looked up again when the rows are
+    /// others.
+    fn media_sorts(&mut self, rows: &Rows) -> &'static [SortKey] {
+        match self.media_sorts {
+            Some((of, sorts)) if of == rows.id() => sorts,
+            _ => {
+                let sorts = rows.media_sorts();
+                self.media_sorts = Some((rows.id(), sorts));
+                sorts
+            }
+        }
+    }
+
     /// The "Sort by" header (`Header`): the sort in force, and a click sorts by that. In a pane too narrow for every
     /// key it scrolls sideways (the wheel moves it), and the sort in force is brought into view when it changes.
-    pub(super) fn header(&mut self, sort: Sort, scope: SortScope, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn header(
+        &mut self,
+        sort: Sort,
+        scope: SortScope,
+        rows: &Rows,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let t = theme::tokens(cx).clone();
         let mut columns = Self::sort_keys(scope);
+        columns.extend(media_sorts_named(self.media_sorts(rows), sort.key, &columns));
         // Sorted by a plugin's column, as the list can be: it says so.
         if let SortKey::Plugin(of) = sort.key {
             let known = plugins::known(cx).read(cx);

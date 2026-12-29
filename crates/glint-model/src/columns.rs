@@ -159,20 +159,60 @@ pub const MARK_SORTS: [SortKey; 3] = [SortKey::Label, SortKey::Tags, SortKey::Co
 
 /// Sorts by what a file says of itself (when a photo or video was taken, how many pixels, how long a video or song
 /// lasts, a song's artist and album): every row's media facts are read before they sort.
-pub const MEDIA_SORTS: [SortKey; 5] = [
+pub const MEDIA_SORTS: [SortKey; 7] = [
     SortKey::Taken,
     SortKey::Dimensions,
+    SortKey::Width,
+    SortKey::Height,
     SortKey::Duration,
     SortKey::Artist,
     SortKey::Album,
 ];
 
+/// What one of the [`MEDIA_SORTS`] is called, for the window to translate; None for any other sort.
+#[must_use]
+pub const fn media_sort_label(key: SortKey) -> Option<&'static str> {
+    Some(match key {
+        SortKey::Taken => crate::english!("Date taken"),
+        SortKey::Dimensions => crate::english!("Dimensions"),
+        // For translators: pictures and videos are sorted by how wide they are.
+        SortKey::Width => crate::english!("Width"),
+        // For translators: pictures and videos are sorted by how high they are.
+        SortKey::Height => crate::english!("Height"),
+        SortKey::Duration => crate::english!("Duration"),
+        SortKey::Artist => crate::english!("Artist"),
+        SortKey::Album => crate::english!("Album"),
+        _ => return None,
+    })
+}
+
+/// The sorts by how large pictures and videos are, and how long videos last, that `entries` are offered: none where they have
+/// neither, and the last only where there are videos. What is in an archive or on a phone has none, as [`folder_kind_of`]
+/// says.
+pub fn media_sorts_of<'a>(entries: impl IntoIterator<Item = &'a FileEntry>) -> &'static [SortKey] {
+    const PICTURES: &[SortKey] = &[SortKey::Dimensions, SortKey::Width, SortKey::Height];
+    const VIDEOS: &[SortKey] = &[SortKey::Dimensions, SortKey::Width, SortKey::Height, SortKey::Duration];
+    let mut sorts: &[SortKey] = &[];
+    for entry in entries.into_iter().filter(|e| !e.dir && !is_off_disk(e)) {
+        let group = type_group(entry);
+        if *group == TYPE_GROUPS.video {
+            return VIDEOS;
+        }
+        if *group == TYPE_GROUPS.images {
+            sorts = PICTURES;
+        }
+    }
+    sorts
+}
+
 /// Sorts whose first click puts the biggest, longest or newest first.
-pub const DESCENDING: [SortKey; 5] = [
+pub const DESCENDING: [SortKey; 7] = [
     SortKey::Modified,
     SortKey::Taken,
     SortKey::Size,
     SortKey::Dimensions,
+    SortKey::Width,
+    SortKey::Height,
     SortKey::Duration,
 ];
 
@@ -530,6 +570,36 @@ mod tests {
             }
             assert_eq!(folder_kind(&photos, None), FolderKind::General);
         }
+    }
+
+    /// Issue #152.
+    #[test]
+    fn the_sorts_by_how_large_pictures_are_are_offered_where_there_are_some() {
+        use SortKey::{Dimensions, Duration, Height, Width};
+        let offered = |names: &[&str]| media_sorts_of(&named(names));
+        assert_eq!(offered(&["a.txt", "b.mp3", "c.pdf"]), []);
+        assert_eq!(offered(&["a.txt", "b.JPG"]), [Dimensions, Width, Height]);
+        assert_eq!(
+            offered(&["b.jpg", "a.mkv", "c.txt"]),
+            [Dimensions, Width, Height, Duration]
+        );
+        // A folder isn't one by its name, and nobody reads the size of a photo that is on a phone.
+        let mut photo = named(&["a.jpg"]);
+        photo[0].attrs |= attr::ON_DEVICE;
+        assert_eq!(media_sorts_of(&photo), []);
+        let mut folder = named(&["a.jpg"]);
+        folder[0].dir = true;
+        assert_eq!(media_sorts_of(&folder), []);
+        // Each has a name, and is one whose files are read before they are sorted by it.
+        for key in MEDIA_SORTS {
+            assert!(media_sort_label(key).is_some(), "{key:?}");
+        }
+        assert_eq!(media_sort_label(SortKey::Size), None);
+        assert!(
+            offered(&["a.mp4"])
+                .iter()
+                .all(|key| MEDIA_SORTS.contains(key) && DESCENDING.contains(key))
+        );
     }
 
     #[test]

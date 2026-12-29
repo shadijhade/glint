@@ -13,6 +13,7 @@ use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use super::{NoCleanup, custom, plugins, quick, why_not_clean_up};
 use crate::components::disk_usage;
+use crate::components::file_grid::media_sorts_named;
 use crate::components::sidebar::pins::moves_to;
 use crate::explorer::{NoAccess, Tab, TabId};
 use crate::kit::prelude::*;
@@ -54,6 +55,8 @@ pub struct FolderView {
 pub struct Look {
     pub view: ViewMode,
     pub sort: Sort,
+    /// The sorts by how large and how long pictures and videos are, where there are some.
+    pub media_sorts: &'static [SortKey],
     /// Where the folders are among the files. None where there are never any.
     pub folders_at: Option<FoldersAt>,
     pub group: GroupBy,
@@ -70,6 +73,7 @@ impl Default for Look {
                 key: SortKey::Name,
                 desc: false,
             },
+            media_sorts: &[],
             folders_at: Some(FoldersAt::First),
             group: GroupBy::None,
             hidden: false,
@@ -841,7 +845,8 @@ fn view_menu(look: &Look) -> Node {
     Node::menu(t!("View"), IconName::LayoutGrid, items)
 }
 
-/// Sort by: the columns the list's header sorts by, which way, then where the folders are.
+/// Sort by: the columns the list's header sorts by, and how large pictures and videos are where there are some, which way,
+/// then where the folders are.
 fn sort_menu(look: &Look) -> Node {
     let sort = look.sort;
     let choice = |label: SharedString, task: Task, on: bool| {
@@ -850,13 +855,15 @@ fn sort_menu(look: &Look) -> Node {
         Some(Node::Item(entry))
     };
     let mut items: Vec<Option<Node>> = Vec::new();
-    for (key, label) in [
+    let mut keys = vec![
         (SortKey::Name, t!("Name")),
         (SortKey::Modified, t!("Date modified")),
         (SortKey::Type, t!("Type")),
         (SortKey::Size, t!("Size")),
         (SortKey::Taken, t!("Date taken")),
-    ] {
+    ];
+    keys.extend(media_sorts_named(look.media_sorts, sort.key, &keys));
+    for (key, label) in keys {
         items.push(choice(label, Task::SortBy(key), sort.key == key));
     }
     items.push(Some(separator()));

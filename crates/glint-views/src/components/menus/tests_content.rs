@@ -7,7 +7,7 @@ use super::*;
 use crate::explorer::QuarterTurn;
 use crate::explorer::fake::{file_at, folder, path_with_unit};
 use glint_model::aware::{Inside, Probed};
-use glint_model::entries::{FoldersAt, attr};
+use glint_model::entries::{FoldersAt, SortKey, attr};
 use glint_model::location::Place;
 
 /// The rows a menu has at its top level (not the strip's buttons, headings or lines).
@@ -633,13 +633,11 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
     // Tile sizes only matter in the grid.
     assert!(find(view, "Larger tiles").is_none());
     let sort = submenu(&menu, "Sort by");
-    assert_eq!(
-        run(sort, "Size"),
-        Some(Run::Do(Task::SortBy(glint_model::entries::SortKey::Size)))
-    );
+    assert_eq!(run(sort, "Size"), Some(Run::Do(Task::SortBy(SortKey::Size))));
     assert_eq!(run(sort, "Descending"), Some(Run::Do(Task::SortOrder { desc: true })));
     assert_eq!(find(sort, "Name").and_then(|e| e.check), Some(true));
     assert_eq!(find(sort, "Ascending").and_then(|e| e.check), Some(true));
+    assert!(find(sort, "Width").is_none(), "there are no pictures");
     let places = [
         ("Folders first", FoldersAt::First),
         ("Files first", FoldersAt::Last),
@@ -655,10 +653,12 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
         run(group, "Kind"),
         Some(Run::Do(Task::GroupBy(glint_model::groups::GroupBy::Kind)))
     );
-    // The grid adds its tile sizes.
+    // The grid adds its tile sizes, and pictures what they can be sorted by.
     let mut grid = c;
     if let Some(v) = &mut grid.view {
         v.look.view = glint_model::store::ViewMode::Grid;
+        v.look.media_sorts = &[SortKey::Dimensions, SortKey::Width, SortKey::Height];
+        v.look.sort.key = SortKey::Height;
     }
     let menu = folder_menu(&Location::from_path("C:\\x"), true, &grid);
     let view = submenu(&menu, "View");
@@ -667,6 +667,10 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
         run(view, "Small"),
         Some(Run::Do(Task::TileSize(glint_model::grid::TileSize::Small)))
     );
+    let sort = submenu(&menu, "Sort by");
+    assert_eq!(run(sort, "Width"), Some(Run::Do(Task::SortBy(SortKey::Width))));
+    let ticked = ["Dimensions", "Width", "Height"].map(|label| find(sort, label).and_then(|e| e.check));
+    assert_eq!(ticked, [Some(false), Some(false), Some(true)]);
     // The Gallery has no folders.
     if let Some(v) = &mut grid.view {
         v.look.folders_at = None;

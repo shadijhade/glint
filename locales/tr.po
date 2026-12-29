@@ -3545,6 +3545,16 @@ msgstr "Etiketler"
 msgid "Comment"
 msgstr "Yorum"
 
+#. pictures and videos are sorted by how wide they are.
+#: crates/glint-model/src/columns.rs
+msgid "Width"
+msgstr "Genişlik"
+
+#. pictures and videos are sorted by how high they are.
+#: crates/glint-model/src/columns.rs
+msgid "Height"
+msgstr "Yükseklik"
+
 #: crates/glint-model/src/columns.rs
 msgid "Any folder"
 msgstr "Herhangi bir klasör"

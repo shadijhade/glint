@@ -316,9 +316,13 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
             "Tags",
             "Comment",
             "Size",
+            "Dimensions",
+            "Width",
+            "Height",
         ] {
             assert_eq!(window.find_by_label(name).role(), Some(Role::Button), "{name}");
         }
+        assert!(window.try_find_by_label("Duration").is_none(), "there is no video");
         assert_eq!(window.find_by_label("Sort by").role(), Some(Role::Toolbar));
     });
     // Size sorts largest first; a second click flips it.
@@ -339,6 +343,52 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
     env.visual
         .update(|window, cx| window.click(("file-grid-sort", 7usize), cx));
     assert_eq!(sort(&env).map(|s| s.desc), Some(false));
+}
+
+/// Issue #152: what the pictures and videos say is offered where there are some, and the sort in force always.
+#[gpui_kit::test]
+fn the_header_offers_how_large_pictures_are_where_there_are_some(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    disk.folder("C:\\text", vec![file("C:\\text", "a.txt", 1, 1)]);
+    disk.folder("C:\\films", vec![file("C:\\films", "a.mkv", 1, 1)]);
+    let mut env = env(cx, &disk, plain());
+    let sorts = ["Dimensions", "Width", "Height", "Duration"];
+    let offered = |env: &mut Env, folder: &str| {
+        env.go(folder);
+        env.frame();
+        env.visual
+            .update(|window, _| sorts.map(|name| window.try_find_by_label(name).is_some()))
+    };
+    assert_eq!(offered(&mut env, "C:\\films"), [true; 4]);
+    assert_eq!(offered(&mut env, "C:\\text"), [false; 4]);
+    env.go("C:\\films");
+    env.frame();
+    // The largest first, as with every sort by a size.
+    env.visual
+        .update(|window, cx| window.click(("file-grid-sort", 9usize), cx));
+    let sort = env
+        .explorer
+        .read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| t.sort));
+    assert_eq!(
+        sort,
+        Some(Sort {
+            key: SortKey::Width,
+            desc: true
+        })
+    );
+    // Sorted so by the list's header, a folder of texts says it.
+    env.go("C:\\text");
+    let by_height = Sort {
+        key: SortKey::Height,
+        desc: true,
+    };
+    env.explorer.update(&mut env.visual, |e, cx| e.set_sort(by_height, cx));
+    env.frame();
+    let shown = env
+        .visual
+        .update(|window, _| sorts.map(|name| window.try_find_by_label(name).is_some()));
+    assert_eq!(shown, [false, false, true, false]);
 }
 
 /// Issue #114: the row over the tiles gives its room to them.
@@ -415,7 +465,7 @@ fn the_header_has_the_plugins_column_that_the_tiles_are_sorted_by(cx: &mut TestA
     sort(&mut env, true);
     assert_eq!(testing::role_of(&mut env.visual, "Commits"), Some(Role::Button));
     env.visual
-        .update(|window, cx| window.click(("file-grid-sort", 8usize), cx));
+        .update(|window, cx| window.click(("file-grid-sort", 11usize), cx));
     let order = env
         .explorer
         .read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| (t.sort.key, t.sort.desc)));

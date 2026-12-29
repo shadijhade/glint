@@ -28,6 +28,10 @@ pub enum SortKey {
     Size,
     /// By pixel area of pictures and videos.
     Dimensions,
+    /// By how many pixels pictures and videos are wide, as they show.
+    Width,
+    /// By how many pixels pictures and videos are high, as they show.
+    Height,
     /// By the length of audio and video.
     Duration,
     /// By the artist from audio tags.
@@ -374,9 +378,16 @@ impl<'a, 'f> FactOrder<'a, 'f> {
         self.facts_of.and_then(|f| f(e))
     }
 
-    fn pixels(&self, e: &FileEntry) -> u64 {
+    /// How wide and how high it is in pixels, none where that isn't known.
+    fn sides(&self, e: &FileEntry) -> (u32, u32) {
         let f = self.facts(e);
-        u64::from(f.and_then(|f| f.width).unwrap_or(0)) * u64::from(f.and_then(|f| f.height).unwrap_or(0))
+        let side = |side: fn(&MediaFacts) -> Option<u32>| f.and_then(side).unwrap_or(0);
+        (side(|f| f.width), side(|f| f.height))
+    }
+
+    fn pixels(&self, e: &FileEntry) -> u64 {
+        let (wide, high) = self.sides(e);
+        u64::from(wide) * u64::from(high)
     }
 
     /// The artist's or the album's sort key; a file that names none sorts as empty text, before every other.
@@ -469,6 +480,8 @@ where
                     // Folders first, then by extension. (Extensions compare by code point.)
                     SortKey::Type => b.dir.cmp(&a.dir).then_with(|| a.ext().cmp(b.ext())),
                     SortKey::Dimensions => facts.pixels(a).cmp(&facts.pixels(b)),
+                    SortKey::Width => facts.sides(a).0.cmp(&facts.sides(b).0),
+                    SortKey::Height => facts.sides(a).1.cmp(&facts.sides(b).1),
                     // A NaN duration compares as "equal".
                     SortKey::Duration => facts
                         .duration(a)

@@ -3560,6 +3560,16 @@ msgstr "Tags"
 msgid "Comment"
 msgstr "Comentário"
 
+#. pictures and videos are sorted by how wide they are.
+#: crates/glint-model/src/columns.rs
+msgid "Width"
+msgstr "Largura"
+
+#. pictures and videos are sorted by how high they are.
+#: crates/glint-model/src/columns.rs
+msgid "Height"
+msgstr "Altura"
+
 #: crates/glint-model/src/columns.rs
 msgid "Any folder"
 msgstr "Qualquer pasta"

@@ -380,6 +380,10 @@ fn the_columns_view_and_the_sorts_are_offered_where_a_list_is() {
     assert_eq!(make().name(), keys::ColumnsView.name());
     assert!(matches!(change(&inputs, "sort-size"), Change::Sort(SortKey::Size)));
     assert!(matches!(change(&inputs, "sort-taken"), Change::Sort(SortKey::Taken)));
+    // How large they are, where there are pictures.
+    assert!(!listed(&inputs, "sort-width"));
+    inputs.view.media_sorts = &[SortKey::Dimensions, SortKey::Width, SortKey::Height];
+    assert!(matches!(change(&inputs, "sort-width"), Change::Sort(SortKey::Width)));
     assert!(matches!(change(&inputs, "sort-ascending"), Change::SortOrder(false)));
     assert!(matches!(change(&inputs, "sort-descending"), Change::SortOrder(true)));
     // Typing "sort" finds the order as well as the keys.

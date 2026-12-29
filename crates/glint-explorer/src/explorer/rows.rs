@@ -10,7 +10,9 @@
 //! [`build_rows`] is a pure function of its inputs so a huge folder can be ordered on a background thread.
 
 use super::choose::Choosing;
+use super::model::KIND_SAMPLE;
 use super::types::{Hit, Hits};
+use glint_model::columns::media_sorts_of;
 use glint_model::entries::{
     CellOf, DiffStatus, EntryTest, FactsOf, FileEntry, FoldersAt, MarkReads, MarksOf, MediaFacts, Reads, SizeOf, Sort,
     SortKey, TakenOf, by_name, entry_order_by, is_filter_term, is_hidden, is_marks_term, matcher, matcher_marks,
@@ -407,6 +409,15 @@ impl Rows {
     /// Whether the rows are a search's two parts (by name, inside files), and which headers those are.
     pub fn sections(&self) -> Option<Sections> {
         self.groups.as_ref()?.sections
+    }
+
+    /// The sorts by how large and how long pictures and videos are that these rows are offered
+    /// ([`media_sorts_of`]). What a filter leaves out counts too, so they stay while one is typed, and a large folder's
+    /// items are looked at in an even sample.
+    #[must_use]
+    pub fn media_sorts(&self) -> &'static [SortKey] {
+        let step = (self.entries.len() / KIND_SAMPLE).max(1);
+        media_sorts_of(self.entries.iter().step_by(step))
     }
 
     /// Number of rows (not counting group headers).

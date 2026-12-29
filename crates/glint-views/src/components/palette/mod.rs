@@ -1062,6 +1062,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
         view: View {
             can_flat: e.can_flatten(tab.id),
             mode: tab.view,
+            media_sorts: tab.rows.media_sorts(),
             folders_at: tab.place_of_folders(),
             mapped: disk_usage::shows(cx, tab.id),
             covered: cover(tab.id, cx).is_some(),

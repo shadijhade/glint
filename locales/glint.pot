@@ -3377,6 +3377,16 @@ msgstr ""
 msgid "Comment"
 msgstr ""
 
+#. pictures and videos are sorted by how wide they are.
+#: crates/glint-model/src/columns.rs
+msgid "Width"
+msgstr ""
+
+#. pictures and videos are sorted by how high they are.
+#: crates/glint-model/src/columns.rs
+msgid "Height"
+msgstr ""
+
 #: crates/glint-model/src/columns.rs
 msgid "Any folder"
 msgstr ""

@@ -3382,6 +3382,16 @@ msgstr "标签"
 msgid "Comment"
 msgstr "注释"
 
+#. pictures and videos are sorted by how wide they are.
+#: crates/glint-model/src/columns.rs
+msgid "Width"
+msgstr "宽度"
+
+#. pictures and videos are sorted by how high they are.
+#: crates/glint-model/src/columns.rs
+msgid "Height"
+msgstr "高度"
+
 #: crates/glint-model/src/columns.rs
 msgid "Any folder"
 msgstr "任意文件夹"
