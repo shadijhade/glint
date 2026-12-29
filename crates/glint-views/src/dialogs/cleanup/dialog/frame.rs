@@ -42,6 +42,8 @@ pub(super) struct Snap {
     pub(super) root: String,
     pub(super) options: Options,
     pub(super) busy: bool,
+    /// How what was chosen goes, while it does.
+    pub(super) going: Option<crate::explorer::Deleting>,
     /// Stop was pressed and the look hasn't answered: the loading notice says it is stopping.
     pub(super) stopping: bool,
     /// A recycle's rescan listed fewer items: the footer offers to look for folders that are now empty.

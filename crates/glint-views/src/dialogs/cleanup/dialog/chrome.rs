@@ -8,6 +8,7 @@ use crate::dialogs::cleanup::rules::{
     BadgeTier, Kind, Options, SIZES, grouping_at, grouping_titles, in_root, size_at, size_titles, sort_at, sort_titles,
     summary,
 };
+use crate::explorer::Deleting;
 use crate::kit::prelude::*;
 use crate::{actions, i18n, state, t, theme};
 use glint_core::recycle::has_no_bin;
@@ -456,7 +457,8 @@ impl CleanupDialog {
         )
     }
 
-    /// The quick ways to choose, None, and Recycle at the end; nothing while a fresh look has no answer to act on.
+    /// The quick ways to choose, None, and at the end Delete for good and Recycle; nothing while a fresh look
+    /// has no answer to act on.
     fn footer_actions(shown: Option<&(Foot, bool)>, snap: &Snap, cx: &mut Context<Self>) -> Option<Div> {
         let (foot, greyed) = shown?;
         if *greyed {
@@ -475,8 +477,8 @@ impl CleanupDialog {
                     this.apply_shown_helper(helper, cx);
                 }))
         });
-        let for_good = has_no_bin(&snap.root);
-        let label = if for_good {
+        let no_bin = has_no_bin(&snap.root);
+        let label = if no_bin {
             t!("Delete for good")
         } else if chosen_count == 0 {
             t!("Recycle")
@@ -494,7 +496,7 @@ impl CleanupDialog {
             .small()
             .icon(IconName::Trash)
             .label(label)
-            .tooltip(if for_good {
+            .tooltip(if no_bin {
                 t!("There is no Recycle Bin on this drive: they can't be restored afterwards")
             } else {
                 keyed(
@@ -502,16 +504,35 @@ impl CleanupDialog {
                     &[&actions::Undo],
                 )
             })
-            .loading(snap.busy)
+            .loading(snap.busy && snap.going != Some(Deleting::ForGood))
             .disabled(snap.busy || chosen_count == 0)
-            .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.recycle(window, cx); }));
-        // The quick ways to choose, one compact row, then the one danger button at the end.
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.park_focus(window, cx);
+                this.remove(Deleting::ToRecycleBin, window, cx);
+            }));
+        // Where there is no Recycle Bin, the big button is this one already.
+        let for_good = (!no_bin).then(|| {
+            Button::new("cleanup-delete-for-good")
+                .danger()
+                .outline()
+                .small()
+                .label(t!("Delete for good"))
+                .loading(snap.going == Some(Deleting::ForGood))
+                .disabled(snap.busy || chosen_count == 0)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.park_focus(window, cx);
+                    this.remove(Deleting::ForGood, window, cx);
+                }))
+        });
+        // The quick ways to choose, one compact row, then what takes the chosen away, at the end: on a line of its own
+        // where the dialog is too narrow for both.
         Some(
             row_start()
+                .flex_wrap()
                 .items_center()
                 .gap(space(2.))
                 .child(
-                    align_row(1.5).flex_none().children(helpers).child(
+                    align_row(1.5).flex_wrap().min_w_0().children(helpers).child(
                         Button::new("cleanup-none")
                             .ghost()
                             .small()
@@ -523,8 +544,17 @@ impl CleanupDialog {
                             })),
                     ),
                 )
-                .child(div().flex_1())
-                .child(main),
+                .child(
+                    row_start()
+                        .flex_grow(1.)
+                        .flex_wrap()
+                        .min_w_0()
+                        .items_center()
+                        .gap(space(2.))
+                        .child(div().flex_1())
+                        .children(for_good)
+                        .child(main),
+                ),
         )
     }
 
@@ -661,21 +691,23 @@ impl CleanupDialog {
         )
     }
 
-    /// Recycles what is chosen, asking first (with how many and how much) unless Settings says not to.
-    fn recycle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Recycles what is chosen, asking first (with how many and how much) unless Settings says not to, or deletes it for
+    /// good, as `how` says. That is always asked about: nothing brings it back, and the button is beside Recycle.
+    fn remove(&mut self, how: Deleting, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = self.model.read(cx).chosen_items();
         if chosen.is_empty() || self.model.read(cx).busy() {
             return;
         }
-        let ask = state::try_settings(cx).is_none_or(|settings| settings.cleanup.confirm_before_recycle);
+        let ask = how == Deleting::ForGood
+            || state::try_settings(cx).is_none_or(|settings| settings.cleanup.confirm_before_recycle);
         if !ask {
-            self.model.update(cx, Cleanup::recycle);
+            self.model.update(cx, |model, cx| model.remove(how, cx));
             return;
         }
         let model = self.model.read(cx);
         let what = model.kind().count(chosen.len());
         let size: u64 = chosen.iter().map(|item| item.size).sum();
-        let (title, message, yes) = if has_no_bin(model.root()) {
+        let (title, message, yes) = if how == Deleting::ForGood || has_no_bin(model.root()) {
             let one = match chosen.as_slice() {
                 [one] => Some(base_name(&one.path)),
                 _ => None,
@@ -706,7 +738,7 @@ impl CleanupDialog {
             yes,
             crate::dialogs::Question::Danger,
             move |_, cx| {
-                model.update(cx, Cleanup::recycle);
+                model.update(cx, |model, cx| model.remove(how, cx));
             },
         );
     }

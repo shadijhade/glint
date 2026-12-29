@@ -808,6 +808,7 @@ fn on_a_drive_with_no_recycle_bin_they_are_said_to_go_for_good(cx: &mut TestAppC
         label_of(&mut visual, "cleanup-recycle").as_deref(),
         Some("Delete for good")
     );
+    assert!(!has_id(&mut visual, "cleanup-delete-for-good"), "one button says it");
 
     let said = Rc::new(std::cell::Cell::new(None));
     let heard = said.clone();
@@ -836,6 +837,82 @@ fn on_a_drive_with_no_recycle_bin_they_are_said_to_go_for_good(cx: &mut TestAppC
     click(&mut visual, "confirm-ok");
     settle(&mut visual, |cx| !has_check(cx, "a.mkv"));
     assert_eq!(said.get(), Some(true));
+}
+
+/// Beside Recycle, and always asked about, whatever Settings say of recycling: nothing brings it back.
+#[gpui_kit::test]
+fn what_is_chosen_can_be_deleted_for_good_once_that_is_answered(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\Repos\\app", vec![folder("C:\\Repos\\app", "target")]);
+    with_explorer(&mut visual, &disk);
+    visual.update(|_, cx| state::update(cx, |settings| settings.cleanup.confirm_before_recycle = false));
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let said = Rc::new(std::cell::Cell::new(None));
+    let heard = said.clone();
+    let model = view.read_with(&visual, |view, _| view.model().clone());
+    let _subscription = visual.update(|_, cx| {
+        cx.subscribe(&model, move |_, event: &CleanupEvent, _| {
+            if let CleanupEvent::Recycled { for_good, .. } = event {
+                heard.set(Some(*for_good));
+            }
+        })
+    });
+    assert_eq!(disabled_id(&mut visual, "cleanup-delete-for-good"), Some(true));
+    click(&mut visual, ("cleanup-line", 1usize));
+    click(&mut visual, "cleanup-delete-for-good");
+    let asked = by_id(&mut visual, "confirm");
+    assert_eq!(asked.label(), Some("Delete for good"));
+    let message = asked.description().unwrap_or_default().to_string();
+    assert!(message.contains("“target” for good?"), "{message}");
+    click(&mut visual, "confirm-cancel");
+    visual.run_until_parked();
+    assert_eq!(disk.ops().len(), 0);
+
+    *lock(&fake.gone) = vec!["C:\\Repos\\app\\target".into()];
+    click(&mut visual, "cleanup-delete-for-good");
+    click(&mut visual, "confirm-ok");
+    settle(&mut visual, |cx| !has_check(cx, "app\\target"));
+    assert_eq!(
+        disk.ops(),
+        [FileOp::Delete {
+            paths: vec!["C:\\Repos\\app\\target".into()],
+            how: explorer::Deleting::ForGood,
+            confirm: explorer::Confirmation::Skip,
+        }]
+    );
+    assert_eq!(said.get(), Some(true));
+}
+
+/// The two that take the chosen away are beside each other, and in the dialog also where it is at its narrowest.
+#[gpui_kit::test]
+fn the_buttons_that_delete_are_in_the_dialog_in_a_narrow_window_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    click(&mut visual, ("cleanup-helper", 0usize));
+    for (width, one_line) in [(1000., true), (760., true), (560., false)] {
+        visual.simulate_resize(size(px(width), px(700.)));
+        visual.run_until_parked();
+        let [dialog, for_good, recycle] =
+            ["surface", "cleanup-delete-for-good", "cleanup-recycle"].map(|id| bounds_of(&mut visual, id));
+        if one_line {
+            assert_eq!(for_good.top(), recycle.top());
+            assert!(for_good.right() < recycle.left(), "{for_good:?} / {recycle:?}");
+        }
+        assert!(
+            for_good.left() > dialog.left() && recycle.right() < dialog.right(),
+            "{for_good:?} / {recycle:?} in {dialog:?}"
+        );
+        assert!(recycle.bottom() < dialog.bottom(), "{recycle:?} in {dialog:?}");
+    }
 }
 
 #[gpui_kit::test]
@@ -976,6 +1053,9 @@ fn a_recycle_that_shortens_the_list_offers_to_check_for_empty_folders(cx: &mut T
         view.read_with(&visual, |view, cx| view.model().read(cx).kind()),
         Kind::Junk
     );
+    // The notice of what went is over the offer where the footer has two lines, as it does with the tests' font.
+    visual.update(WindowExt::clear_notifications);
+    settle(&mut visual, |cx| testing::notices(cx) == 0);
     click(&mut visual, "cleanup-check-empties");
     settle(&mut visual, |cx| has_check(cx, "app\\cache"));
     assert_eq!(

@@ -30,13 +30,17 @@ pub enum Outcome {
 /// What the model tells the view to say.
 #[derive(Clone, Debug)]
 pub enum CleanupEvent {
-    /// `Couldn't recycle the files` (or folders), with the reason.
-    RecycleFailed { folders: bool, reason: SharedString },
-    /// Couldn't check which recycled items are gone, with the reason: the list may still show them.
-    MissingFailed { reason: SharedString },
-    /// What went to the Recycle Bin, or `for_good` where there is none, for the notice: `kind.count(count)` and what
-    /// it took up, and how many of what was asked stayed (Windows' own question cancelled partway: they are still
-    /// listed and still chosen).
+    /// `Couldn't recycle the files` (or folders), or `Couldn't delete` them `for_good`, with the reason.
+    RecycleFailed {
+        folders: bool,
+        for_good: bool,
+        reason: SharedString,
+    },
+    /// Couldn't check which recycled or deleted items are gone, with the reason: the list may still show them.
+    MissingFailed { for_good: bool, reason: SharedString },
+    /// What went to the Recycle Bin, or `for_good` where there is none or as it was asked, for the notice:
+    /// `kind.count(count)` and what it took up, and how many of what was asked stayed (Windows' own question cancelled
+    /// partway: they are still listed and still chosen).
     Recycled {
         kind: Kind,
         count: usize,
@@ -60,8 +64,8 @@ pub struct Cleanup {
     ignored: Ignored,
     /// Whether the person wants what will be shown looked ahead (Settings): read, not used yet.
     prefetch: bool,
-    /// Recycling is under way.
-    busy: bool,
+    /// How what was chosen goes, while it does.
+    going: Option<Deleting>,
     /// The run the person asked to stop: while it is still the run shown, and looking, its notice says it is
     /// stopping.
     stopping: Option<u64>,
@@ -98,7 +102,7 @@ impl Cleanup {
             wide: HashSet::new(),
             ignored,
             prefetch: cleanup.prefetch,
-            busy: false,
+            going: None,
             stopping: None,
             empties_hint: false,
             run: 0,
@@ -128,7 +132,13 @@ impl Cleanup {
 
     /// Recycling is under way.
     pub fn busy(&self) -> bool {
-        self.busy
+        self.going.is_some()
+    }
+
+    /// How what was chosen goes, while it does.
+    #[must_use]
+    pub fn going(&self) -> Option<Deleting> {
+        self.going
     }
 
     /// Whether the look shown was asked to stop and hasn't answered yet: its notice says it is stopping.
@@ -223,7 +233,7 @@ impl Cleanup {
     /// is chosen (of the paths that still exist), and the kind stays that way while the dialog is open. Not while
     /// a look or a recycle runs, and not once everything is listed.
     pub fn show_everything(&mut self, cx: &mut Context<Self>) {
-        if self.busy || matches!(self.outcomes.get(&self.kind), Some(Outcome::Loading)) {
+        if self.busy() || matches!(self.outcomes.get(&self.kind), Some(Outcome::Loading)) {
             return;
         }
         let Some(Outcome::Ready(ready)) = self.outcomes.get(&self.kind) else {
@@ -239,7 +249,7 @@ impl Cleanup {
 
     /// Looks for `kind`, keeping what is chosen when `keep_chosen` (the choice is cut to what the answer holds).
     fn start_scan(&mut self, kind: Kind, options: Options, keep_chosen: bool, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy() {
             return;
         }
         self.run += 1;
@@ -315,7 +325,7 @@ impl Cleanup {
 
     /// Looks again at the current kind (Refresh, Look again).
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy() {
             return;
         }
         let (kind, options) = (self.kind, self.options);
@@ -326,7 +336,7 @@ impl Cleanup {
     /// Only a folder on a disk is taken (not a place or an archive), and nothing changes while a recycle runs.
     /// Whether it changed.
     pub fn change_root(&mut self, root: String, cx: &mut Context<Self>) -> bool {
-        if self.busy || !matches!(Location::parse(&root), Location::Disk(_)) {
+        if self.busy() || !matches!(Location::parse(&root), Location::Disk(_)) {
             return false;
         }
         self.root = root;
@@ -353,7 +363,7 @@ impl Cleanup {
 
     /// Shows another kind, looking for it the first time, and remembers it in Settings. Not while a recycle runs.
     pub fn select_kind(&mut self, kind: Kind, cx: &mut Context<Self>) {
-        if kind == self.kind || self.busy {
+        if kind == self.kind || self.busy() {
             return;
         }
         self.kind = kind;
@@ -366,7 +376,7 @@ impl Cleanup {
     /// Shows Empty folders, looking for them again: a recycle may have left folders empty. It never recycles
     /// anything itself; what it finds is listed to choose from. Not while a recycle runs.
     pub fn check_empties(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy() {
             return;
         }
         self.empties_hint = false;
@@ -382,7 +392,7 @@ impl Cleanup {
     /// Changes the options and looks again at the current kind, remembering the Big files size in Settings. Not
     /// while a recycle runs.
     pub fn change_options(&mut self, change: impl FnOnce(&mut Options), cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy() {
             return;
         }
         let before = self.options;
@@ -399,7 +409,7 @@ impl Cleanup {
 
     /// Keeps `path` (and what is below it) out of every look from now on, saves it, and looks again (`keep`).
     pub fn ignore(&mut self, path: &str, cx: &mut Context<Self>) {
-        if self.busy || !self.ignored.add(path) {
+        if self.busy() || !self.ignored.add(path) {
             return;
         }
         self.save_ignored(cx);
@@ -409,7 +419,7 @@ impl Cleanup {
 
     /// Stops keeping `path` out, saves that, and looks again (`keep`).
     pub fn unignore(&mut self, path: &str, cx: &mut Context<Self>) {
-        if self.busy || !self.ignored.remove(path) {
+        if self.busy() || !self.ignored.remove(path) {
             return;
         }
         self.save_ignored(cx);
@@ -437,7 +447,7 @@ impl Cleanup {
 
     /// Chooses or unchooses these paths of the current kind (`toggle`). Not while a recycle runs.
     pub fn toggle(&mut self, paths: &[String], on: bool, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy() {
             return;
         }
         let chosen = Rc::make_mut(self.chosen.entry(self.kind).or_default());
@@ -454,7 +464,7 @@ impl Cleanup {
     /// Chooses exactly `paths` of the current kind, instead of what was chosen (a helper, Ctrl+A over what is
     /// listed). Not while a recycle runs.
     pub fn choose(&mut self, paths: Vec<String>, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy() {
             return;
         }
         self.chosen.insert(self.kind, Rc::new(paths.into_iter().collect()));
@@ -477,7 +487,7 @@ impl Cleanup {
 
     /// Chooses nothing (`None`). Not while a recycle runs.
     pub fn choose_none(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy() {
             return;
         }
         self.chosen.insert(self.kind, Rc::default());
@@ -572,15 +582,15 @@ impl Cleanup {
         .detach();
     }
 
-    /// Moves what is chosen to the Recycle Bin, Windows asking first where it does (`recycle`); the view asks its
-    /// own question first (`CleanupDialog::recycle`). The explorer runs the operation, so Undo and its notice are
-    /// the explorer's, and `Recycled` says what went for the dialog's notice. What went leaves the list; what a
-    /// cancelled dialog left stays, and the kind is looked at again quietly so what was below a removed folder goes
-    /// too.
-    pub fn recycle(&mut self, cx: &mut Context<Self>) {
+    /// Moves what is chosen to the Recycle Bin, Windows asking first where it does, or deletes it for good, as `how`
+    /// says; the view asks its own question first (`CleanupDialog::remove`), and always about the second.
+    /// The explorer runs the operation, so Undo and its notice are the explorer's, and `Recycled` says what went for
+    /// the dialog's notice. What went leaves the list; what a cancelled dialog left stays, and the kind is looked at
+    /// again quietly so what was below a removed folder goes too.
+    pub fn remove(&mut self, how: Deleting, cx: &mut Context<Self>) {
         let going: Vec<String> = self.chosen_items().into_iter().map(|item| item.path).collect();
         let at = self.kind;
-        if going.is_empty() || self.busy {
+        if going.is_empty() || self.busy() {
             return;
         }
         let Some(explorer) = explorer::try_explorer(cx) else {
@@ -590,15 +600,19 @@ impl Cleanup {
         // is empty now.
         let listed_before = self.found_count(at);
         let asked = going.len();
-        let for_good = recycle::has_no_bin(&self.root);
+        let for_good = how == Deleting::ForGood || recycle::has_no_bin(&self.root);
         self.empties_hint = false;
-        self.busy = true;
+        self.going = Some(how);
         cx.notify();
         // The scan names its items as text.
         let op = FileOp::Delete {
             paths: going.iter().map(PathBuf::from).collect(),
-            how: Deleting::ToRecycleBin,
-            confirm: Confirmation::Ask,
+            how,
+            // Windows' question would be the second one, about the same.
+            confirm: match how {
+                Deleting::ForGood => Confirmation::Skip,
+                Deleting::ToRecycleBin | Deleting::ToRecycleBinAlone => Confirmation::Ask,
+            },
         };
         let task = explorer.update(cx, |_, cx| Explorer::file_op(op, cx));
         let missing = self.source.missing.clone();
@@ -608,6 +622,7 @@ impl Cleanup {
                 this.update(cx, |_, cx| {
                     cx.emit(CleanupEvent::RecycleFailed {
                         folders: at.folders(),
+                        for_good,
                         reason: error.to_string().into(),
                     });
                 })
@@ -620,9 +635,10 @@ impl Cleanup {
                     // The list may still show what is gone: say why it wasn't checked, and free the button.
                     this.update(cx, |this, cx| {
                         cx.emit(CleanupEvent::MissingFailed {
+                            for_good,
                             reason: error.to_string().into(),
                         });
-                        this.busy = false;
+                        this.going = None;
                         cx.notify();
                     })
                     .ok();
@@ -634,7 +650,7 @@ impl Cleanup {
                 // What was asked for and isn't gone is still there, and still chosen.
                 let stayed = asked.saturating_sub(gone.len());
                 this.drop_items(at, &gone, cx);
-                this.busy = false;
+                this.going = None;
                 if count > 0 {
                     cx.emit(CleanupEvent::Recycled {
                         kind: at,
