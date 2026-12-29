@@ -500,7 +500,7 @@ pub enum Notice {
     },
     /// `In the Recycle Bin`: restore an item to use it again.
     InRecycleBin,
-    /// `Archives are read-only`.
+    /// `Not possible in an archive`: files can only be added there, and only to a zip or a 7z.
     ReadOnly,
     /// `Shared by {server}`: only the server adds, renames and removes the folders it shares.
     SharedBy {

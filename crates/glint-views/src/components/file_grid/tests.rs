@@ -10,7 +10,7 @@ use crate::actions::QuickLook;
 use crate::components::shortened::drawn_instead;
 use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{FileOp, LaunchTarget, NavOptions, ViewMode};
+use crate::explorer::{AddRequest, FileOp, LaunchTarget, NavOptions, ViewMode};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, DropPlace};
 use crate::plugins::fake::{fake, fake_with_marks};
 use crate::plugins::look_again;
@@ -1855,6 +1855,44 @@ fn a_drop_that_would_do_nothing_or_that_nothing_can_take_is_refused(cx: &mut Tes
     env.go("");
     assert_eq!(elsewhere.over(&mut env, below, false), Answer::Refuse);
     assert_eq!(drop_over(&env), None);
+}
+
+#[gpui_kit::test]
+fn files_dropped_on_an_archive_or_in_an_open_one_are_added_to_it_and_no_new_one_is_made(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    let (zip, report) = (r"C:\x\photos.zip", r"C:\x\report.pdf");
+    disk.folder(
+        r"C:\x",
+        vec![file(r"C:\x", "photos.zip", 300, 0), file(r"C:\x", "report.pdf", 50, 0)],
+    );
+    disk.archive_folder(zip, zip, vec![folder(zip, "2024"), file(zip, "readme.txt", 1, 0)]);
+    let mut env = env(cx, &disk, plain());
+    let files = Dragging::new(&[report]);
+    // On its tile, after the pointer has rested there.
+    let (tile, _) = spots(&mut env, 0);
+    files.over(&mut env, tile, true);
+    env.visual.executor().advance_clock(Duration::from_millis(300));
+    env.frame();
+    files.drop_at(&mut env, tile, DropEffect::Copy);
+    // In its window: on a folder in it, and on the empty part.
+    env.go(zip);
+    let (inner, below) = spots(&mut env, 0);
+    for (at, name) in [(inner, "2024"), (below, "photos.zip")] {
+        let answer = files.over(&mut env, at, true);
+        assert!(
+            matches!(&answer, Answer::Accept(under) if under.name == name && under.copy == "Add to %1"),
+            "{answer:?}"
+        );
+        files.drop_at(&mut env, at, DropEffect::Copy);
+    }
+    let added = disk.additions();
+    let folders: Vec<&str> = added.iter().map(|(request, _)| request.folder.as_str()).collect();
+    assert_eq!(folders, ["", "2024", ""]);
+    let is_the_zip = |request: &AddRequest| request.archive == Path::new(zip) && request.paths == [Path::new(report)];
+    assert!(added.iter().all(|(request, _)| is_the_zip(request)), "{added:?}");
+    assert!(disk.compressions().is_empty());
+    assert_eq!(disk.ops(), []);
 }
 
 /// Bug: the dragged picture named the folder, and the files that were let go stayed where they were.

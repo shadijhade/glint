@@ -326,7 +326,7 @@ pub(super) fn edits_menu(f: &Facts, fold: Fold, copied_path: bool) -> Vec<Node> 
     }
     if f.can_make() && every {
         nodes.push(Node::Item(
-            Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste).disabled(f.access.read_only),
+            Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste).disabled(!f.takes_files()),
         ));
     }
     if copied_path {
@@ -512,15 +512,13 @@ pub(super) fn tools_menu(f: &Facts, selected: &[FileEntry], fold: Fold, sizing: 
 const BASKET_LISTED: usize = 12;
 
 /// The basket's menu: Move here, Copy here, Zip and Batch rename for what it holds, the list of what it holds (each
-/// row takes its item out), and Empty. Move and Copy need a folder that can take them.
+/// row takes its item out), and Empty. Move and Copy need a folder or an archive that takes them.
 pub(super) fn basket_menu(items: &[String], f: &Facts) -> Vec<Node> {
     if items.is_empty() {
         return Vec::new();
     }
-    // Move and Copy need a folder that can take them.
-    let can_drop_here = f.folder.in_folder && !f.shows.find && !f.access.read_only;
     let mut nodes = Vec::new();
-    if can_drop_here {
+    if f.takes_files() {
         nodes.push(Node::Item(Entry::ask(
             t!("Move here"),
             IconName::FolderInput,

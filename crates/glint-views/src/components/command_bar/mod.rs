@@ -369,8 +369,8 @@ impl CommandBar {
             _ => None,
         };
         self.basket = self.explorer.read(cx).basket().len();
-        let here = facts.folder.in_folder && !facts.shows.find && !facts.access.read_only;
-        self.drawer.update(cx, |drawer, cx| drawer.set_here(here, cx));
+        self.drawer
+            .update(cx, |drawer, cx| drawer.set_here(facts.takes_files(), cx));
         self.facts = facts;
     }
 
@@ -395,7 +395,7 @@ impl CommandBar {
             f.pair.is_some(),
             // Cut, Copy, Rename and Delete are there only while something is selected.
             f.selected > 0,
-            f.access.read_only,
+            (f.access.read_only, f.access.adds_files),
             f.access.closed,
             f.access.bin,
             f.whole_archive.is_some(),
@@ -633,7 +633,7 @@ impl CommandBar {
             Run::Command(command) => self.dispatch(command.action(), window, cx),
             Run::Do(MenuTask::OpenTerminal(folder)) => self.open_terminal(folder, window, cx),
             Run::Ask(event) => cx.emit(CommandBarEvent::Menu(event)),
-            Run::Do(_) | Run::Pick(_) | Run::Nothing => {}
+            Run::Do(_) | Run::Pick(_) | Run::Toggle(_) | Run::Nothing => {}
         }
     }
 

@@ -483,7 +483,7 @@ impl CommandBar {
     /// was, because the end-to-end checks press it by that name.
     fn paste_button(&self, fold: Fold, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let f = &self.facts;
-        let off = !f.folder.in_folder || f.shows.find || f.access.read_only;
+        let off = !f.takes_files();
         let name = keyed("Paste ({0})", &[&actions::Paste]);
         let on_click = cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Paste), window, cx));
         let files = paste::paste_words(&self.clip).filter(|_| !off && self.has_words(fold, Fold::Pictures));
@@ -558,7 +558,8 @@ impl CommandBar {
         Some(fade("copied-in", 0, div().flex_none().child(button)))
     }
 
-    /// "Read-only archive", "No access", "Shared by nas" or "Storages of Pixel 8": why the rest is greyed out.
+    /// "Read-only archive", "Files can only be added here", "No access", "Shared by nas" or "Storages of Pixel 8": why the
+    /// rest is greyed out.
     fn read_only_note(&self, labels: bool, t: &Tokens, _cx: &mut Context<Self>) -> impl IntoElement {
         let warning = (t.warning, t.warning.opacity(0.1));
         let (icon_name, words, tip, (ink, fill)) = if self.facts.access.closed {
@@ -581,12 +582,22 @@ impl CommandBar {
                 // That a server looks after its own shares is no warning.
                 (t.muted_foreground, t.muted),
             )
+        } else if self.facts.access.adds_files {
+            (
+                IconName::PencilOff,
+                notices::only_added(),
+                keyed(
+                    "Paste ({0}) or drop files to add them to the archive. To rename, change or delete what's in it, copy it out first.",
+                    &[&actions::Paste],
+                ),
+                (t.muted_foreground, t.muted),
+            )
         } else {
             (
                 IconName::PencilOff,
                 t!("Read-only archive"),
                 keyed(
-                    "Glint opens archives read-only. Copy ({0}), copy to the other pane or drag items to get them out; to change what's in the archive, copy it out first.",
+                    "Glint can't change this archive. Copy ({0}), copy to the other pane or drag items to get them out; to change what's in the archive, copy it out first.",
                     &[&actions::Copy],
                 ),
                 warning,
@@ -611,7 +622,7 @@ impl CommandBar {
             .font_weight(FontWeight::MEDIUM)
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .child(icon(icon_name).small())
-            // A server can have a long name.
+            // A server can have a long name, and these words can be long in other languages.
             .when(labels, |note| {
                 note.child(div().max_w(space(60.)).truncate().child(words))
             })

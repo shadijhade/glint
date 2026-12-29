@@ -1,7 +1,7 @@
 //! File operations: copy and move through Windows' file engine or the copy queue, delete, drops, copy to the other
 //! pane, and the "busy" toast that slow work shows.
 //!
-//! The method checks first (archives, closed folders and the Recycle Bin are read-only: it
+//! The method checks first (what is in an archive, a closed folder or the Recycle Bin can't be changed: it
 //! raises the matching notice), then spawns a task that asks the [`Source`](super::Source). Windows' file engine runs
 //! on a blocking thread of core's, with its own progress and conflict dialogs; the UI thread only awaits. When it is
 //! done the model offers Undo, reads the folder again and selects what arrived. Every method returns a `Task` that
@@ -11,6 +11,7 @@ use super::archive::{fetching, unstage};
 use super::archive_types::Promise;
 use super::clipboard::link_into;
 use super::errors::{FileOpError, ResolveError};
+use super::into_archive::{add_into, archive_at};
 use super::model::{Explorer, Prefs, Seen};
 use super::nav::same_item;
 use super::ops_state::BusyWork;
@@ -506,18 +507,21 @@ impl Explorer {
         stays.then(|| self.show_in(tab, Location::from_path(dest), select, began, cx))
     }
 
-    /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
-    /// folder Windows keeps closed, nor a server's list of shares or a phone's of its storages, nor the Recycle Bin.
+    /// The folder open in the other pane, when there is one to copy or move into: an archive is one only if files can be
+    /// added to it ([`Explorer::takes_files`]), and a folder Windows keeps closed isn't, nor a server's list of shares or a
+    /// phone's of its storages, nor the Recycle Bin.
     #[must_use]
     pub fn other_pane_folder(&self) -> Option<(TabId, PathBuf)> {
         let other = self.other_pane(self.active_pane)?;
         let tab = self.pane_tab(other)?;
-        let can_take = tab.ready && tab.shows_a_folder() && tab.archive().is_none() && !tab.is_closed();
-        can_take.then(|| (tab.id, tab.location.to_path_buf()))
+        let folder = tab.location.to_path_buf();
+        let can_take = tab.ready && tab.shows_a_folder() && !tab.is_closed() && self.takes_files(&folder);
+        can_take.then_some((tab.id, folder))
     }
 
     /// Dual-pane view: copies (or moves) items (the selection by default) to the folder open in the other pane, through
-    /// Windows' file engine. Items in an archive are extracted first ([`ArchiveJob::CopyTo`]).
+    /// Windows' file engine, or adds them to the archive open there. Items in an archive are extracted first
+    /// ([`ArchiveJob::CopyTo`]).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_to_other_pane(
         &mut self,
@@ -554,6 +558,8 @@ impl Explorer {
         if self.archive_of(Some(tab_id)).is_some() {
             if kind == JobKind::Move {
                 Self::read_only_notice(cx);
+            } else if paths.iter().any(|path| in_folder(path, &target)) {
+                cx.emit(ExplorerEvent::Operation(OpNotice::OtherPane(OtherPane::Same)));
             } else if !paths.is_empty() {
                 cx.emit(ExplorerEvent::FromArchive(ArchiveJob::CopyTo {
                     // Paths inside an archive are text.
@@ -617,8 +623,8 @@ impl Explorer {
 
     /// Files dropped on a folder (from File Explorer, the desktop, another pane or tab): copied, moved or linked, as
     /// `action` says (and the drag's picture said), links made as [`Explorer::paste_as_links`] makes them. On the
-    /// Recycle Bin they are recycled, whatever `action` is. Which folder is under the pointer, and the drag's
-    /// picture, are the drag and drop part's.
+    /// Recycle Bin they are recycled, whatever `action` is, and on a zip or a 7z, or a folder in one, they are added to it.
+    /// Which folder is under the pointer, and the drag's picture, are the drag and drop part's.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn drop_files(paths: Vec<PathBuf>, dest: &Path, action: DropAction, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.to_path_buf();
@@ -642,11 +648,38 @@ impl Explorer {
         if sources.is_empty() {
             return Task::ready(());
         }
+        if action == DropAction::Fetch {
+            return Self::fetch_dropped(dest, cx);
+        }
+        if !Location::from_path(&dest).in_archive_path() {
+            return Self::drop_on_disk(sources, dest, action, cx);
+        }
+        cx.spawn(async move |this, cx| {
+            let dropping = if let Some(into) = archive_at(&this, cx, &dest).await {
+                let kind = match action {
+                    DropAction::Move => JobKind::Move,
+                    _ => JobKind::Copy,
+                };
+                let is_back = this.read_with(cx, |this, _| this.were_dragged_from(&sources, &dest));
+                if is_back.is_ok_and(|is_back| !is_back) {
+                    add_into(&this, cx, sources, into, kind).await;
+                }
+                return;
+            } else {
+                this.update(cx, |_, cx| Self::drop_on_disk(sources, dest, action, cx))
+            };
+            if let Ok(dropping) = dropping {
+                dropping.await;
+            }
+        })
+    }
+
+    /// [`Explorer::drop_files`] on a folder that is in no archive.
+    fn drop_on_disk(sources: Vec<PathBuf>, dest: PathBuf, action: DropAction, cx: &mut Context<Self>) -> Task<()> {
         let kind = match action {
-            DropAction::Copy => JobKind::Copy,
+            DropAction::Copy | DropAction::Fetch => JobKind::Copy,
             DropAction::Move => JobKind::Move,
             DropAction::Link => return Self::link_dropped(sources, dest, cx),
-            DropAction::Fetch => return Self::fetch_dropped(dest, cx),
         };
         let (count, began) = (sources.len(), Instant::now());
         cx.spawn(async move |this, cx| {
@@ -762,7 +795,7 @@ impl Explorer {
     }
 
     /// The tab on screen that shows the folder `dest` itself, where what a drop made there can be selected.
-    fn showing(&self, dest: &Path) -> Option<TabId> {
+    pub(super) fn showing(&self, dest: &Path) -> Option<TabId> {
         self.visible_tabs()
             .into_iter()
             .find(|&id| self.tabs.get(&id).is_some_and(|t| !t.is_this_pc()) && self.shows(id, dest))
@@ -869,8 +902,8 @@ pub(super) struct CopyInto {
 }
 
 /// Copies or moves the items of `job` into its target, and selects them in its target tab while that still shows it. What
-/// was done, `None` when it failed or the queue has it. The common half of [`Explorer::copy_to_other_pane`] and
-/// [`Explorer::copy_staged`].
+/// was done, `None` when it failed, the queue has it or the target is in an archive. The common half of
+/// [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
 pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto) -> Option<Performed> {
     let CopyInto {
         kind,
@@ -878,6 +911,10 @@ pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, jo
         target_tab,
         target,
     } = job;
+    if let Some(into) = archive_at(this, cx, &target).await {
+        add_into(this, cx, sources, into, kind).await;
+        return None;
+    }
     let (count, began) = (sources.len(), Instant::now());
     let (op, working) = copy_or_move(kind, sources.clone(), target.clone());
     match run_op_busy(this, cx, op, working).await {

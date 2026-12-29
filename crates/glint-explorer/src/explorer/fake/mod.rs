@@ -3,11 +3,11 @@
 //! arrive out of order.
 
 use super::actions_types::{Measured, PinState, QuarterTurn};
-use super::archive_types::{OpenHow, StagePurpose};
+use super::archive_types::{AddRequest, CompressRequest, OpenHow, StagePurpose};
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::folder_icons::Reach;
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
-use super::source::{CompressRequest, Effect, Resolved};
+use super::source::{Effect, Resolved};
 use super::types::{Drive, KnownFolder, Late, ListKind};
 use glint_core::archive::Forgotten;
 use glint_core::index::Elsewhere;
@@ -257,8 +257,8 @@ struct ArchiveFake {
     progress: Vec<(u64, u64)>,
     stages: Vec<StageCall>,
     compressions: Vec<(CompressRequest, String)>,
-    /// Each Pack archive asked for: the paths, the archive and the lane.
-    additions: Vec<(Vec<PathBuf>, PathBuf, String)>,
+    /// Each adding to an archive asked for, with its lane.
+    additions: Vec<(AddRequest, String)>,
     extractions: Vec<(PathBuf, String)>,
     /// The lanes asked to stop.
     stopped: Vec<String>,
@@ -278,6 +278,8 @@ struct ArchiveFake {
     fail_open: Option<String>,
     /// Items that can't be extracted (lower-case path to reason).
     skip: HashMap<String, String>,
+    /// Items that change while they are packed (lower-case paths).
+    changing: HashSet<String>,
     /// What an archive file extracts to (lower-case path to names and sizes); a readme otherwise.
     contents: HashMap<String, Vec<(String, u64)>>,
     /// A single compressed file (lower-case path) extracts as this one file.

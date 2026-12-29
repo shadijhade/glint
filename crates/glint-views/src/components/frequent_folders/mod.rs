@@ -13,7 +13,7 @@ mod tests;
 
 use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::tab_strip::glyph_at;
-use crate::explorer::{Explorer, NavOptions, Tab, droppable, explorer};
+use crate::explorer::{Explorer, NavOptions, Tab, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
 use crate::{drops, theme};
@@ -24,7 +24,6 @@ use glint_model::paths::{base_name, parent_path};
 use glint_model::rank::{Visit, frecency};
 use std::cell::RefCell;
 use std::cmp::Ordering;
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// The most folders shown.
@@ -173,12 +172,6 @@ impl FrequentFolders {
         });
     }
 
-    /// Whether a drop of `paths` on the folder is taken: not into an archive (read-only), and not where every file
-    /// already is.
-    fn drop_accepted(paths: &[PathBuf], dest: &Location) -> bool {
-        !dest.in_archive_path() && paths.iter().any(|path| droppable(path, Path::new(&*dest.os_text())))
-    }
-
     /// Files dragged over tile `index`: says what a drop would do, and lights the tile while it is taken.
     fn drag_over_tile(&mut self, index: usize, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
         let Some(tile) = self.tiles.get(index) else {
@@ -188,9 +181,10 @@ impl FrequentFolders {
             self.drop_over.leave(index, cx);
             return;
         }
-        if Self::drop_accepted(drops::dragged(event), &tile.path) {
-            let dest = tile.path.to_path_buf();
-            drops::answer(cx, Answer::Accept(drops::into_folder(tile.name.to_string(), &dest)));
+        let dest = tile.path.to_path_buf();
+        if drops::are_taken(drops::dragged(event), &dest, cx) {
+            let under = drops::into_folder(tile.name.to_string(), &dest, cx);
+            drops::answer(cx, Answer::Accept(under));
             self.drop_over.enter(index, cx);
         } else {
             drops::answer(cx, Answer::Refuse);
@@ -202,13 +196,13 @@ impl FrequentFolders {
     fn drop_on_tile(&mut self, index: usize, dropped: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over.clear();
         cx.notify();
-        let Some(dest) = self.tiles.get(index).map(|tile| tile.path.clone()) else {
+        let Some(dest) = self.tiles.get(index).map(|tile| tile.path.to_path_buf()) else {
             return;
         };
-        if !Self::drop_accepted(dropped.paths(), &dest) {
+        if !drops::are_taken(dropped.paths(), &dest, cx) {
             return;
         }
-        let (dest, paths) = (dest.to_path_buf(), dropped.paths().to_vec());
+        let paths = dropped.paths().to_vec();
         let Some(action) = drops::action(&paths, &dest, cx) else {
             return;
         };

@@ -495,6 +495,8 @@ pub struct Inputs {
     pub pair: Option<((String, String), (String, String))>,
     /// The archive file on disk the tab is in, when the tab is inside an archive (the outer one when archives nest).
     pub archive_outer: Option<PathBuf>,
+    /// Files can be added to the archive that the tab is in.
+    pub adds_files: bool,
     /// Saved searches.
     pub saved_searches: Vec<SavedSearch>,
     /// Named workspaces: id, name, and whether the window shows that layout now.

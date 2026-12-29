@@ -79,6 +79,9 @@ struct Rig {
     disk: FakeDisk,
 }
 
+/// An archive that Glint can read and not write.
+const RAR: &str = "C:\\Work\\old.rar";
+
 fn disk() -> FakeDisk {
     let disk = FakeDisk::new();
     disk.folder(
@@ -107,6 +110,7 @@ fn disk() -> FakeDisk {
         "C:\\Work\\pack.zip",
         vec![file("C:\\Work\\pack.zip\\docs", "deep.md", 4, 0)],
     );
+    disk.archive_folder(RAR, RAR, vec![file(RAR, "inner.txt", 4, 0)]);
     disk
 }
 
@@ -465,22 +469,22 @@ fn a_selection_turns_on_what_acts_on_it_and_names_how_many_rename_takes(cx: &mut
 }
 
 #[gpui_kit::test]
-fn an_archive_is_read_only_copies_out_and_can_be_extracted_whole_at_its_top(cx: &mut TestAppContext) {
+fn an_archive_only_takes_files_copies_out_and_can_be_extracted_whole_at_its_top(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work\\pack.zip");
     let f = rig.facts();
-    assert!(f.access.read_only && !f.access.closed && !f.access.bin);
+    assert!(f.access.read_only && f.access.adds_files && !f.access.closed && !f.access.bin);
     assert_eq!(
         f.whole_archive.as_deref(),
         Some(std::path::Path::new("C:\\Work\\pack.zip"))
     );
-    assert!(rig.present("Read-only archive"));
+    assert!(rig.present("Files can only be added here"));
     assert!(rig.present("Extract all"));
     // The tools are for folders you may read and change: where they would be is the note.
     assert!(!rig.present("Tools"));
     assert!(!rig.enabled("New folder"));
-    assert!(!rig.enabled("Paste (Ctrl+V)"));
+    assert!(rig.enabled("Paste (Ctrl+V)"));
     rig.select(&["C:\\Work\\pack.zip\\inner.txt"]);
     // Copy works from an archive (extracted), and says so; cut, rename and delete don't.
     assert!(rig.enabled("Copy (Ctrl+C): extracted, to paste anywhere"));
@@ -491,7 +495,11 @@ fn an_archive_is_read_only_copies_out_and_can_be_extracted_whole_at_its_top(cx: 
     // A folder inside the archive can't be extracted whole.
     rig.go("C:\\Work\\pack.zip\\docs");
     assert!(rig.facts().whole_archive.is_none());
-    assert!(rig.present("Read-only archive") && !rig.present("Extract all"));
+    assert!(rig.present("Files can only be added here") && !rig.present("Extract all"));
+
+    rig.go(RAR);
+    assert!(rig.facts().access.read_only && !rig.facts().access.adds_files);
+    assert!(rig.present("Read-only archive") && !rig.enabled("Paste (Ctrl+V)"));
     testing::set_rtl(false);
 }
 
@@ -671,8 +679,8 @@ fn the_edit_buttons_run_the_workspaces_actions(cx: &mut TestAppContext) {
 fn a_disabled_button_does_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, false, WIDE);
-    // An archive can't be changed: New folder and Paste are there, greyed out, and pressing them does nothing.
-    rig.go("C:\\Work\\pack.zip");
+    // This archive can't be changed: New folder and Paste are there, greyed out, and pressing them does nothing.
+    rig.go(RAR);
     assert!(!rig.enabled("New folder") && !rig.enabled("Paste (Ctrl+V)"));
     rig.click("new-folder");
     rig.click("paste");
@@ -1791,7 +1799,7 @@ fn the_arabic_bar_in_the_recycle_bin_and_an_archive_names_things_in_arabic_or_en
     let mut rig = open(cx, true, WIDE);
     rig.go("C:\\Work\\pack.zip");
     // The catalog has "Restore"; the archive note has no Arabic yet and stays English.
-    assert!(rig.present("Read-only archive") && rig.present("Extract all"));
+    assert!(rig.present("Files can only be added here") && rig.present("Extract all"));
     rig.go(glint_model::paths::RECYCLE_BIN);
     assert!(rig.present("Restore"), "{:?}", rig.buttons());
     testing::set_rtl(false);
@@ -2303,8 +2311,10 @@ fn compare_needs_two_files_and_move_and_copy_need_a_folder_that_can_take_them(cx
     rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\src".into()], cx));
     rig.act(|e, cx| e.remove_from_basket("C:\\Work\\notes.txt", cx));
     assert!(!rig.enabled("Compare"));
-    // Inside an archive nothing can be put.
+    // A zip takes them too, and an archive that can't be written doesn't.
     rig.go("C:\\Work\\pack.zip");
+    assert!(rig.enabled("Move here") && rig.enabled("Copy here"));
+    rig.go(RAR);
     assert!(!rig.enabled("Move here") && !rig.enabled("Copy here"));
     rig.clear();
     rig.click_id("basket-move");

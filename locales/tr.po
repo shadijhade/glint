@@ -111,6 +111,10 @@ msgid "the compressor failed"
 msgstr "sıkıştırma işlemi başarısız oldu"
 
 #: crates/glint-core/src/archive/compress.rs
+msgid "The new archive didn't read back as it was written"
+msgstr "Yeni arşiv yazıldığı gibi okunmadı"
+
+#: crates/glint-core/src/archive/compress.rs
 #: crates/glint-core/src/data_folder.rs
 msgid "Couldn't read “{path}”: {error}"
 msgstr "“{path}” okunamadı: {error}"
@@ -940,11 +944,11 @@ msgstr "Kullanılmayan bir ad bulunamadı"
 
 #: crates/glint-core/src/fsx.rs
 msgid ""
-"Archives open read-only in Glint. Copy items out of the archive to change "
+"Glint can't change what's in this archive. Copy items out of it to change "
 "them."
 msgstr ""
-"Arşivler Glint'te salt okunur olarak açılır. Değiştirmek için öğeleri "
-"arşivden dışarı kopyalayın."
+"Glint bu arşivdekileri değiştiremez. Değiştirmek için öğeleri arşivden "
+"dışarı kopyalayın."
 
 #: crates/glint-core/src/fsx.rs crates/glint-views/src/notices.rs
 msgid "Shared folders are added, renamed and removed on {server} itself"
@@ -3619,7 +3623,9 @@ msgstr "Görseller"
 msgid "Audio"
 msgstr "Ses"
 
+#. the title of the settings about zip and 7z files.
 #: crates/glint-model/src/file_types.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "Archives"
@@ -5735,15 +5741,15 @@ msgstr "Geri Dönüşüm Kutusu'nda"
 
 #: crates/glint-ui/src/startup/toasts.rs
 msgid ""
-"Glint opens archives to look inside and copy out. To change what's in one, "
-"copy it out first."
+"Files can be added to a zip or a 7z. To change what's in an archive, copy it "
+"out first."
 msgstr ""
-"Glint arşivleri, içlerine bakmanız ve dışarı kopyalamanız için açar. "
-"İçindekini değiştirmek için önce dışarı kopyalayın."
+"Dosyalar zip veya 7z arşivlerine eklenebilir. Bir arşivdekileri değiştirmek "
+"için önce dışarı kopyalayın."
 
 #: crates/glint-ui/src/startup/toasts.rs
-msgid "Archives are read-only"
-msgstr "Arşivler salt okunurdur"
+msgid "Not possible in an archive"
+msgstr "Arşivde mümkün değil"
 
 #. the items are on a phone, a camera or a player that is plugged in.
 #: crates/glint-ui/src/startup/toasts.rs
@@ -6504,8 +6510,8 @@ msgid "Copy folder path ({0})"
 msgstr "Klasör yolunu kopyala ({0})"
 
 #: crates/glint-views/src/components/address_bar/field.rs
-msgid "An archive, opened like a folder (read-only)"
-msgstr "Klasör gibi açılan bir arşiv (salt okunur)"
+msgid "An archive, opened like a folder"
+msgstr "Klasör gibi açılan bir arşiv"
 
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "What you deleted, to restore or delete for good"
@@ -7282,6 +7288,15 @@ msgstr ""
 "açılamaz veya değiştirilemez. Klasörün kendisinden veya sağ tıklama "
 "menüsünden erişim sağlayın."
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid ""
+"Paste ({0}) or drop files to add them to the archive. To rename, change or "
+"delete what's in it, copy it out first."
+msgstr ""
+"Dosyaları arşive eklemek için yapıştırın ({0}) veya bırakın. İçindekileri "
+"yeniden adlandırmak, değiştirmek veya silmek için önce dışarı kopyalayın."
+
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Read-only archive"
 msgstr "Salt okunur arşiv"
@@ -7289,12 +7304,12 @@ msgstr "Salt okunur arşiv"
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
-"Glint opens archives read-only. Copy ({0}), copy to the other pane or drag "
+"Glint can't change this archive. Copy ({0}), copy to the other pane or drag "
 "items to get them out; to change what's in the archive, copy it out first."
 msgstr ""
-"Glint arşivleri salt okunur olarak açar. Öğeleri çıkarmak için kopyalayın "
-"({0}), diğer bölmeye kopyalayın veya sürükleyin; arşivdekileri değiştirmek "
-"için önce dışarı kopyalayın."
+"Glint bu arşivi değiştiremez. Öğeleri çıkarmak için kopyalayın ({0}), diğer "
+"bölmeye kopyalayın veya sürükleyin; arşivdekileri değiştirmek için önce "
+"dışarı kopyalayın."
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -9474,12 +9489,6 @@ msgstr "Yıldız"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
 #: crates/glint-views/src/components/menus/mod.rs
-msgid "Nothing changes inside an archive"
-msgstr "Arşivin içinde hiçbir şey değişmez"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
 msgid "Windows keeps this folder closed"
 msgstr "Windows bu klasörü kapalı tutuyor"
 
@@ -10008,6 +10017,16 @@ msgstr "tar.zst dosyası"
 msgid "With a password…"
 msgstr "Parolayla…"
 
+#. turned on and off in the menu "Compress to". The originals are the files that are compressed. They go to the Recycle Bin once the archive is made.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Delete the originals afterwards"
+msgstr "Ardından orijinalleri sil"
+
+#. turned on and off in the menu "Compress to". "It" is the new archive.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Save it in the other pane"
+msgstr "Diğer bölmeye kaydet"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Rename {n} item…"
@@ -10083,6 +10102,11 @@ msgstr "Diğer bölmede öğe alabilecek hiçbir şey gösterilmiyor"
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Import marks…"
 msgstr "İşaretleri içe aktar…"
+
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Nothing changes inside an archive"
+msgstr "Arşivin içinde hiçbir şey değişmez"
 
 #: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
@@ -13453,6 +13477,34 @@ msgid "Deleting"
 msgstr "Silme"
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Delete the originals after archiving"
+msgstr "Arşivledikten sonra orijinalleri sil"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Items that are compressed or dropped on an archive go to the Recycle Bin "
+"once the archive is checked to hold all of them. Undo brings them back"
+msgstr ""
+"Sıkıştırılan veya bir arşive bırakılan öğeler, arşivin hepsini içerdiği "
+"denetlendikten sonra Geri Dönüşüm Kutusu'na gider. Geri al onları geri "
+"getirir"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Save new archives in the other pane"
+msgstr "Yeni arşivleri diğer bölmeye kaydet"
+
+#. "Compress to" is a menu's name.
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"With two panes, Compress to makes the archive in the folder of the other "
+"pane instead of beside the items"
+msgstr ""
+"İki bölme varken “Şu biçimde sıkıştır” arşivi öğelerin yanında değil, diğer "
+"bölmenin klasöründe oluşturur"
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "Dosya Gezgini"
 
@@ -16421,21 +16473,19 @@ msgstr "{format} · {items}, {time} içinde okundu ·"
 msgid ""
 "Glint already had the list of what's in {name} ({items}) in memory, and "
 "listed this folder from it in {read}; it was on screen {shown} after the "
-"click. The archive is read-only."
+"click."
 msgstr ""
 "Glint, {name} içindekilerin listesini ({items}) zaten bellekte tutuyordu ve "
 "bu klasörü oradan {read} içinde listeledi; tıklamadan {shown} sonra "
-"ekrandaydı. Arşiv salt okunurdur."
+"ekrandaydı."
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid ""
 "Glint read the list of what's in {name} ({items}) in {archive_read}, without "
-"extracting anything; this folder was on screen {shown} after the click. The "
-"archive is read-only."
+"extracting anything; this folder was on screen {shown} after the click."
 msgstr ""
 "Glint, {name} içindekilerin listesini ({items}) hiçbir şey çıkarmadan "
-"{archive_read} içinde okudu; bu klasör tıklamadan {shown} sonra ekrandaydı. "
-"Arşiv salt okunurdur."
+"{archive_read} içinde okudu; bu klasör tıklamadan {shown} sonra ekrandaydı."
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "index · listed in {time} ·"
@@ -21313,6 +21363,11 @@ msgstr "Sağlama toplamları"
 msgid "File X-Ray: {name}"
 msgstr "Dosya Röntgeni: {name}"
 
+#. said beside files held over an archive, %1 being its name, such as "photos.zip".
+#: crates/glint-views/src/drops.rs
+msgid "Add to %1"
+msgstr "%1 arşivine ekle"
+
 #: crates/glint-views/src/drops.rs
 msgid "Copy to %1"
 msgstr "%1 konumuna kopyala"
@@ -22172,10 +22227,15 @@ msgstr "Yalnızca {device} depolama alanlarının içindekiler değiştirilebili
 msgid "Not possible on {device}"
 msgstr "{device} üzerinde mümkün değil"
 
+#. said in a zip or a 7z that is open like a folder. Files can be put into it, and what is in it can't be renamed, changed or deleted there.
 #: crates/glint-views/src/notices.rs
-msgid "Archives are read-only: open a folder in the other pane to copy into"
-msgstr ""
-"Arşivler salt okunurdur: içine kopyalamak için diğer bölmede bir klasör açın"
+msgid "Files can only be added here"
+msgstr "Burada yalnızca dosya eklenebilir"
+
+#: crates/glint-views/src/notices.rs
+msgid ""
+"Files can't go into the archive in the other pane: open a folder there first"
+msgstr "Diğer bölmedeki arşive dosya konulamaz: önce orada bir klasör açın"
 
 #: crates/glint-views/src/notices.rs
 msgid ""
@@ -22588,6 +22648,29 @@ msgid "Added {what} to “{archive}”"
 msgstr "{what} “{archive}” arşivine eklendi"
 
 #: crates/glint-views/src/notices.rs
+msgid "Moved “{name}” into “{archive}”"
+msgstr "“{name}” “{archive}” arşivine taşındı"
+
+#: crates/glint-views/src/notices.rs
+msgid "Moved {what} into “{archive}”"
+msgstr "{what} “{archive}” arşivine taşındı"
+
+#. the file was to be deleted, as it is in an archive now. It wasn't.
+#: crates/glint-views/src/notices.rs
+msgid "“{name}” stays where it is"
+msgstr "“{name}” olduğu yerde kalıyor"
+
+#. {what} is such as "3 items". They were to be deleted, as they are in an archive now. They weren't.
+#: crates/glint-views/src/notices.rs
+msgid "{what} stay where they are"
+msgstr "{what} olduğu yerde kalıyor"
+
+#. {archive} is the name of an archive, such as "photos.zip". "It" is the file, the folder or the items that the title names.
+#: crates/glint-views/src/notices.rs
+msgid "“{archive}” doesn't hold all of it as it is now"
+msgstr "“{archive}” hepsini şu anki haliyle içermiyor"
+
+#: crates/glint-views/src/notices.rs
 msgid "{doing}… {percent}%"
 msgstr "{doing}… %{percent}"
 
@@ -22947,6 +23030,58 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid ""
+#~ "Archives open read-only in Glint. Copy items out of the archive to change "
+#~ "them."
+#~ msgstr ""
+#~ "Arşivler Glint'te salt okunur olarak açılır. Değiştirmek için öğeleri "
+#~ "arşivden dışarı kopyalayın."
+
+#~ msgid "An archive, opened like a folder (read-only)"
+#~ msgstr "Klasör gibi açılan bir arşiv (salt okunur)"
+
+#~ msgid ""
+#~ "Glint opens archives read-only. Copy ({0}), copy to the other pane or "
+#~ "drag items to get them out; to change what's in the archive, copy it out "
+#~ "first."
+#~ msgstr ""
+#~ "Glint arşivleri salt okunur olarak açar. Öğeleri çıkarmak için kopyalayın "
+#~ "({0}), diğer bölmeye kopyalayın veya sürükleyin; arşivdekileri "
+#~ "değiştirmek için önce dışarı kopyalayın."
+
+#~ msgid ""
+#~ "Glint already had the list of what's in {name} ({items}) in memory, and "
+#~ "listed this folder from it in {read}; it was on screen {shown} after the "
+#~ "click. The archive is read-only."
+#~ msgstr ""
+#~ "Glint, {name} içindekilerin listesini ({items}) zaten bellekte tutuyordu "
+#~ "ve bu klasörü oradan {read} içinde listeledi; tıklamadan {shown} sonra "
+#~ "ekrandaydı. Arşiv salt okunurdur."
+
+#~ msgid ""
+#~ "Glint read the list of what's in {name} ({items}) in {archive_read}, "
+#~ "without extracting anything; this folder was on screen {shown} after the "
+#~ "click. The archive is read-only."
+#~ msgstr ""
+#~ "Glint, {name} içindekilerin listesini ({items}) hiçbir şey çıkarmadan "
+#~ "{archive_read} içinde okudu; bu klasör tıklamadan {shown} sonra "
+#~ "ekrandaydı. Arşiv salt okunurdur."
+
+#~ msgid ""
+#~ "Glint opens archives to look inside and copy out. To change what's in "
+#~ "one, copy it out first."
+#~ msgstr ""
+#~ "Glint arşivleri, içlerine bakmanız ve dışarı kopyalamanız için açar. "
+#~ "İçindekini değiştirmek için önce dışarı kopyalayın."
+
+#~ msgid "Archives are read-only"
+#~ msgstr "Arşivler salt okunurdur"
+
+#~ msgid "Archives are read-only: open a folder in the other pane to copy into"
+#~ msgstr ""
+#~ "Arşivler salt okunurdur: içine kopyalamak için diğer bölmede bir klasör "
+#~ "açın"
 
 #~ msgid "To the Recycle Bin (Shift: for good)"
 #~ msgstr "Geri Dönüşüm Kutusu’na taşı (Shift ile kalıcı olarak sil)"

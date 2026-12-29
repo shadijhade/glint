@@ -6,6 +6,7 @@
 //! checked against the disk only when it is used, so an item that is gone by then is dropped
 //! ([`Explorer::prune_basket`]).
 
+use super::into_archive::{add_into, archive_at};
 use super::model::Explorer;
 use super::nav::same_item;
 use super::ops::{CopyInto, copy_into, notify_failed, queues};
@@ -113,9 +114,9 @@ impl Explorer {
     }
 
     /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue, but for what
-    /// that doesn't do (`queues`): a copy beside its original, and what comes from a phone or goes to one. A move takes each
-    /// item out of the basket once it arrived (`basket_moved`), so what fails or is cancelled stays. A copy keeps them for
-    /// the next folder, and so does a move the queue won't take, which is said.
+    /// that doesn't do (`queues`): a copy beside its original, and what comes from a phone or goes to one. In an archive it is
+    /// added to that. A move takes each item out of the basket once it arrived (`basket_moved`), so what fails or is
+    /// cancelled stays. A copy keeps them for the next folder, and so does a move the queue won't take, which is said.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
         let dest = self.current_dest();
@@ -138,6 +139,13 @@ impl Explorer {
             }
             // The basket holds its items as text.
             let sources: Vec<PathBuf> = items.into_iter().map(PathBuf::from).collect();
+            if let Some(into) = archive_at(&this, cx, &dest).await {
+                let went = add_into(&this, cx, sources, into, kind).await.unwrap_or_default();
+                let went = went.iter().filter_map(|path| path.to_str());
+                // The basket has them where they were.
+                this.update(cx, |this, cx| this.basket_moved(went, cx)).ok();
+                return;
+            }
             if !queues(&sources, &dest) {
                 let job = CopyInto {
                     kind,

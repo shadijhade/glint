@@ -105,6 +105,10 @@ msgid "the compressor failed"
 msgstr "压缩程序出错"
 
 #: crates/glint-core/src/archive/compress.rs
+msgid "The new archive didn't read back as it was written"
+msgstr "新压缩包回读的内容与写入的不一致"
+
+#: crates/glint-core/src/archive/compress.rs
 #: crates/glint-core/src/data_folder.rs
 msgid "Couldn't read “{path}”: {error}"
 msgstr "无法读取“{path}”：{error}"
@@ -899,9 +903,9 @@ msgstr "找不到可用的名称"
 
 #: crates/glint-core/src/fsx.rs
 msgid ""
-"Archives open read-only in Glint. Copy items out of the archive to change "
+"Glint can't change what's in this archive. Copy items out of it to change "
 "them."
-msgstr "Glint 以只读方式打开压缩包。要更改其中的项目，请先将其复制出来。"
+msgstr "Glint 无法更改此压缩包中的内容。要更改其中的项目，请先将其复制出来。"
 
 #: crates/glint-core/src/fsx.rs crates/glint-views/src/notices.rs
 msgid "Shared folders are added, renamed and removed on {server} itself"
@@ -3456,7 +3460,9 @@ msgstr "图片"
 msgid "Audio"
 msgstr "音频"
 
+#. the title of the settings about zip and 7z files.
 #: crates/glint-model/src/file_types.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "Archives"
@@ -5518,13 +5524,13 @@ msgstr "在回收站中"
 
 #: crates/glint-ui/src/startup/toasts.rs
 msgid ""
-"Glint opens archives to look inside and copy out. To change what's in one, "
-"copy it out first."
-msgstr "Glint 打开压缩包以查看内部并复制出来。要更改其中一个的内容，请先复制出来。"
+"Files can be added to a zip or a 7z. To change what's in an archive, copy it "
+"out first."
+msgstr "可以向 zip 或 7z 添加文件。要更改压缩包中的内容，请先将其复制出来。"
 
 #: crates/glint-ui/src/startup/toasts.rs
-msgid "Archives are read-only"
-msgstr "压缩包为只读"
+msgid "Not possible in an archive"
+msgstr "无法在压缩包中执行此操作"
 
 #. the items are on a phone, a camera or a player that is plugged in.
 #: crates/glint-ui/src/startup/toasts.rs
@@ -6259,8 +6265,8 @@ msgid "Copy folder path ({0})"
 msgstr "复制文件夹路径（{0}）"
 
 #: crates/glint-views/src/components/address_bar/field.rs
-msgid "An archive, opened like a folder (read-only)"
-msgstr "压缩包，以文件夹方式打开（只读）"
+msgid "An archive, opened like a folder"
+msgstr "压缩包，以文件夹方式打开"
 
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "What you deleted, to restore or delete for good"
@@ -7019,6 +7025,13 @@ msgid ""
 "right-click menu."
 msgstr "Windows 对你的账户关闭了此文件夹：此处无法打开或更改其中任何内容。请从文件夹本身或其右键菜单获取访问权限。"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid ""
+"Paste ({0}) or drop files to add them to the archive. To rename, change or "
+"delete what's in it, copy it out first."
+msgstr "粘贴（{0}）或拖放文件即可将其添加到压缩包。要重命名、更改或删除其中的内容，请先将其复制出来。"
+
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Read-only archive"
 msgstr "只读压缩包"
@@ -7026,9 +7039,9 @@ msgstr "只读压缩包"
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
-"Glint opens archives read-only. Copy ({0}), copy to the other pane or drag "
+"Glint can't change this archive. Copy ({0}), copy to the other pane or drag "
 "items to get them out; to change what's in the archive, copy it out first."
-msgstr "Glint 以只读方式打开压缩包。复制（{0}）、复制到另一窗格或拖动项目将其取出；要更改压缩包中的内容，请先将其复制出来。"
+msgstr "Glint 无法更改此压缩包。复制（{0}）、复制到另一窗格或拖动项目将其取出；要更改压缩包中的内容，请先将其复制出来。"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -9102,12 +9115,6 @@ msgstr "星形"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
 #: crates/glint-views/src/components/menus/mod.rs
-msgid "Nothing changes inside an archive"
-msgstr "压缩包内无任何更改"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
 msgid "Windows keeps this folder closed"
 msgstr "Windows 关闭了此文件夹"
 
@@ -9634,6 +9641,16 @@ msgstr "tar.zst 文件"
 msgid "With a password…"
 msgstr "带密码…"
 
+#. turned on and off in the menu "Compress to". The originals are the files that are compressed. They go to the Recycle Bin once the archive is made.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Delete the originals afterwards"
+msgstr "之后删除原件"
+
+#. turned on and off in the menu "Compress to". "It" is the new archive.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Save it in the other pane"
+msgstr "保存到另一窗格"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Rename {n} item…"
@@ -9709,6 +9726,11 @@ msgstr "另一窗格没有可接收项目的内容"
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Import marks…"
 msgstr "导入标记…"
+
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Nothing changes inside an archive"
+msgstr "压缩包内无任何更改"
 
 #: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
@@ -12925,6 +12947,29 @@ msgid "Deleting"
 msgstr "删除"
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Delete the originals after archiving"
+msgstr "归档后删除原件"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Items that are compressed or dropped on an archive go to the Recycle Bin "
+"once the archive is checked to hold all of them. Undo brings them back"
+msgstr "压缩或拖放到压缩包的项目，在确认压缩包完整包含它们之后会移到回收站。撤销可将其恢复"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Save new archives in the other pane"
+msgstr "将新压缩包保存到另一窗格"
+
+#. "Compress to" is a menu's name.
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"With two panes, Compress to makes the archive in the folder of the other "
+"pane instead of beside the items"
+msgstr "有两个窗格时，“压缩为”会在另一窗格的文件夹中创建压缩包，而不是在项目旁边"
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "文件资源管理器"
 
@@ -15766,18 +15811,15 @@ msgstr "{format} · 用时 {time} 读取 {items} ·"
 msgid ""
 "Glint already had the list of what's in {name} ({items}) in memory, and "
 "listed this folder from it in {read}; it was on screen {shown} after the "
-"click. The archive is read-only."
-msgstr ""
-"Glint 内存中已有 {name}（{items}）的列表，并据此用时 {read} 列出此文件夹；点击后 {shown} 显示到屏幕。压缩包为只读。"
+"click."
+msgstr "Glint 内存中已有 {name}（{items}）的列表，并据此用时 {read} 列出此文件夹；点击后 {shown} 显示到屏幕。"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid ""
 "Glint read the list of what's in {name} ({items}) in {archive_read}, without "
-"extracting anything; this folder was on screen {shown} after the click. The "
-"archive is read-only."
+"extracting anything; this folder was on screen {shown} after the click."
 msgstr ""
-"Glint 用时 {archive_read} 读取了 {name}（{items}）的列表，未解压任何内容；点击后 {shown} "
-"显示到屏幕。压缩包为只读。"
+"Glint 用时 {archive_read} 读取了 {name}（{items}）的列表，未解压任何内容；点击后 {shown} 显示到屏幕。"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "index · listed in {time} ·"
@@ -20482,6 +20524,11 @@ msgstr "校验和"
 msgid "File X-Ray: {name}"
 msgstr "文件 X-Ray：{name}"
 
+#. said beside files held over an archive, %1 being its name, such as "photos.zip".
+#: crates/glint-views/src/drops.rs
+msgid "Add to %1"
+msgstr "添加到 %1"
+
 #: crates/glint-views/src/drops.rs
 msgid "Copy to %1"
 msgstr "复制到 %1"
@@ -21337,9 +21384,15 @@ msgstr "只能更改 {device} 的存储中的内容"
 msgid "Not possible on {device}"
 msgstr "无法在 {device} 上执行此操作"
 
+#. said in a zip or a 7z that is open like a folder. Files can be put into it, and what is in it can't be renamed, changed or deleted there.
 #: crates/glint-views/src/notices.rs
-msgid "Archives are read-only: open a folder in the other pane to copy into"
-msgstr "压缩包为只读：在另一窗格打开一个文件夹以复制进去"
+msgid "Files can only be added here"
+msgstr "此处只能添加文件"
+
+#: crates/glint-views/src/notices.rs
+msgid ""
+"Files can't go into the archive in the other pane: open a folder there first"
+msgstr "无法将文件放入另一窗格中的压缩包：请先在那里打开一个文件夹"
 
 #: crates/glint-views/src/notices.rs
 msgid ""
@@ -21741,6 +21794,29 @@ msgid "Added {what} to “{archive}”"
 msgstr "已将 {what} 添加到“{archive}”"
 
 #: crates/glint-views/src/notices.rs
+msgid "Moved “{name}” into “{archive}”"
+msgstr "已将“{name}”移动到“{archive}”"
+
+#: crates/glint-views/src/notices.rs
+msgid "Moved {what} into “{archive}”"
+msgstr "已将 {what} 移动到“{archive}”"
+
+#. the file was to be deleted, as it is in an archive now. It wasn't.
+#: crates/glint-views/src/notices.rs
+msgid "“{name}” stays where it is"
+msgstr "“{name}”仍留在原处"
+
+#. {what} is such as "3 items". They were to be deleted, as they are in an archive now. They weren't.
+#: crates/glint-views/src/notices.rs
+msgid "{what} stay where they are"
+msgstr "{what} 仍留在原处"
+
+#. {archive} is the name of an archive, such as "photos.zip". "It" is the file, the folder or the items that the title names.
+#: crates/glint-views/src/notices.rs
+msgid "“{archive}” doesn't hold all of it as it is now"
+msgstr "“{archive}”未完整包含其当前内容"
+
+#: crates/glint-views/src/notices.rs
 msgid "{doing}… {percent}%"
 msgstr "{doing}… {percent}%"
 
@@ -22091,6 +22167,47 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid ""
+#~ "Archives open read-only in Glint. Copy items out of the archive to change "
+#~ "them."
+#~ msgstr "Glint 以只读方式打开压缩包。要更改其中的项目，请先将其复制出来。"
+
+#~ msgid "An archive, opened like a folder (read-only)"
+#~ msgstr "压缩包，以文件夹方式打开（只读）"
+
+#~ msgid ""
+#~ "Glint opens archives read-only. Copy ({0}), copy to the other pane or "
+#~ "drag items to get them out; to change what's in the archive, copy it out "
+#~ "first."
+#~ msgstr "Glint 以只读方式打开压缩包。复制（{0}）、复制到另一窗格或拖动项目将其取出；要更改压缩包中的内容，请先将其复制出来。"
+
+#~ msgid ""
+#~ "Glint already had the list of what's in {name} ({items}) in memory, and "
+#~ "listed this folder from it in {read}; it was on screen {shown} after the "
+#~ "click. The archive is read-only."
+#~ msgstr ""
+#~ "Glint 内存中已有 {name}（{items}）的列表，并据此用时 {read} 列出此文件夹；点击后 {shown} "
+#~ "显示到屏幕。压缩包为只读。"
+
+#~ msgid ""
+#~ "Glint read the list of what's in {name} ({items}) in {archive_read}, "
+#~ "without extracting anything; this folder was on screen {shown} after the "
+#~ "click. The archive is read-only."
+#~ msgstr ""
+#~ "Glint 用时 {archive_read} 读取了 {name}（{items}）的列表，未解压任何内容；点击后 {shown} "
+#~ "显示到屏幕。压缩包为只读。"
+
+#~ msgid ""
+#~ "Glint opens archives to look inside and copy out. To change what's in "
+#~ "one, copy it out first."
+#~ msgstr "Glint 打开压缩包以查看内部并复制出来。要更改其中一个的内容，请先复制出来。"
+
+#~ msgid "Archives are read-only"
+#~ msgstr "压缩包为只读"
+
+#~ msgid "Archives are read-only: open a folder in the other pane to copy into"
+#~ msgstr "压缩包为只读：在另一窗格打开一个文件夹以复制进去"
 
 #~ msgid "To the Recycle Bin (Shift: for good)"
 #~ msgstr "移到回收站（按 Shift：彻底删除）"

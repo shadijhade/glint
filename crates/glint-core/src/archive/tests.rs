@@ -2154,7 +2154,7 @@ fn an_archive_in_a_password_protected_one_is_forgotten_with_it() {
     let inner = dir.join("inner.zip");
     write_zip(&inner, &[("note.txt", b"a note")], zip::CompressionMethod::Deflated);
     let outer = dir.join("outer.zip");
-    compress::compress_as(
+    compress::testing::compress_as(
         &[inner],
         &outer,
         glint_model::archives::CompressFormat::Zip,

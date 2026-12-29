@@ -67,7 +67,7 @@ fn works(run: &Run) -> bool {
                 | MenuEvent::ImportMarks { .. }
                 | MenuEvent::ExportMarks { .. }
         ),
-        Run::Pick(_) | Run::Nothing => true,
+        Run::Pick(_) | Run::Toggle(_) | Run::Nothing => true,
     }
 }
 

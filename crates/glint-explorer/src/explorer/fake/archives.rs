@@ -1,14 +1,17 @@
 //! Archives, disk images and previous versions on the fake disk.
 
-use super::{ArchiveFake, FakeDisk, StageCall, State, core_error, key};
-use crate::explorer::archive_types::{OpenHow, ProgressSink, StageProgress};
+use super::operations::{entry_of, numbered};
+use super::{ArchiveFake, FakeDisk, StageCall, State, core_error, key, sorted};
+use crate::explorer::archive_types::{
+    AddRequest, CompressRequest, OpenHow, Packed, ProgressSink, Skipped, StageProgress,
+};
 use crate::explorer::errors::ArchiveError;
-use crate::explorer::source::CompressRequest;
+use crate::explorer::ops_types::NewItem;
 use glint_core::archive::Forgotten;
 use glint_model::archives::archive_in_path;
-use glint_model::entries::{FileEntry, InArchive, attr};
+use glint_model::entries::{FileEntry, InArchive, RawEntry, attr, with_details};
 use glint_model::location::Location;
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, into_text};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -75,6 +78,11 @@ impl FakeDisk {
         self.state.borrow_mut().arch.skip.insert(key(path), reason.to_string());
     }
 
+    /// The item at `path` changes while it is packed, so no archive holds it as it is then.
+    pub fn change_while_packed(&self, path: &str) {
+        self.state.borrow_mut().arch.changing.insert(key(path));
+    }
+
     /// What the archive file at `path` extracts to: names with sizes.
     pub fn archive_contents(&self, path: &str, files: &[(&str, u64)]) {
         self.state
@@ -111,9 +119,9 @@ impl FakeDisk {
         self.state.borrow().arch.compressions.clone()
     }
 
-    /// Every Pack archive asked for: the paths added, the archive and the lane.
+    /// Every adding to an archive asked for, with its lane.
     #[must_use]
-    pub fn additions(&self) -> Vec<(Vec<PathBuf>, PathBuf, String)> {
+    pub fn additions(&self) -> Vec<(AddRequest, String)> {
         self.state.borrow().arch.additions.clone()
     }
 
@@ -222,6 +230,104 @@ pub(super) fn contents_of(arch: &ArchiveFake, path: impl AsRef<Path>) -> Vec<(St
         .get(&key(path))
         .cloned()
         .unwrap_or_else(|| vec![("readme.txt".to_string(), 10)])
+}
+
+/// Looks at each of `paths` as core packs them: the files it leaves out, with why, and those that the archive holds whole
+/// afterwards.
+///
+/// # Errors
+///
+/// When one isn't there.
+pub(super) fn pack(state: &State, paths: &[PathBuf]) -> Result<(Vec<Skipped>, Vec<PathBuf>), ArchiveError> {
+    let (mut skipped, mut whole) = (Vec::new(), Vec::new());
+    for path in paths {
+        if let Some(reason) = state.arch.skip.get(&key(path)) {
+            skipped.push(Skipped {
+                path: into_text(path),
+                reason: reason.clone(),
+            });
+        } else if entry_of(state, path).is_none() {
+            return Err(archive_failure(format!("Can't find “{}”", into_text(path))));
+        } else if !state.arch.changing.contains(&key(path)) {
+            whole.push(path.clone());
+        }
+    }
+    Ok((skipped, whole))
+}
+
+/// Adds what `request` says to its archive, a name that is taken there numbered, and to the list of the folder in it.
+///
+/// # Errors
+///
+/// When the archive, the folder in it or one of the items isn't there.
+pub(super) fn add(state: &mut State, request: &AddRequest) -> Result<Packed, ArchiveError> {
+    let AddRequest {
+        paths,
+        archive,
+        folder,
+        check,
+    } = request;
+    let into = if folder.is_empty() {
+        archive.clone()
+    } else {
+        archive.join(folder)
+    };
+    if entry_of(state, archive).is_none() {
+        return Err(archive_failure(format!("Can't find “{}”", into_text(archive))));
+    }
+    if !folder.is_empty() && !state.folders.contains_key(&key(&into)) {
+        return Err(archive_failure(format!("Can't find “{folder}”")));
+    }
+    let (skipped, whole) = pack(state, paths)?;
+    let mut held = contents_of(&state.arch, archive);
+    let mut items = Vec::new();
+    for path in paths {
+        let Some(entry) = entry_of(state, path) else {
+            continue;
+        };
+        let listed = state.folders.get(&key(&into)).map(|folder| folder.entries.as_slice());
+        let is_taken = |name: &str| {
+            let is_it = |taken: &str| taken.eq_ignore_ascii_case(name);
+            listed.unwrap_or_default().iter().any(|entry| is_it(&entry.name))
+                || (folder.is_empty() && held.iter().any(|(taken, _)| is_it(taken)))
+        };
+        let item = if entry.dir { NewItem::Folder } else { NewItem::File };
+        let free = (1..10_000)
+            .map(|n| numbered(&entry.name, item, n))
+            .find(|name| !is_taken(name));
+        let free = free.ok_or_else(|| archive_failure(format!("No free name for “{}”", entry.name)))?;
+        items.push(into_text(into.join(&free)));
+        if state.arch.skip.contains_key(&key(path)) {
+            continue;
+        }
+        let added = with_details(
+            RawEntry {
+                name: free.clone().into(),
+                dir: entry.dir,
+                size: entry.size,
+                modified: entry.modified,
+                attrs: attr::IN_ARCHIVE,
+                ..Default::default()
+            },
+            &into,
+        );
+        if let Some(listed) = state.folders.get_mut(&key(&into)) {
+            listed.entries.push(added);
+            listed.entries = sorted(std::mem::take(&mut listed.entries));
+            listed.stamp += 1.0;
+        }
+        if folder.is_empty() {
+            held.push((free, entry.size));
+        }
+    }
+    state.arch.contents.insert(key(archive), held);
+    Ok(Packed {
+        archive: into_text(archive),
+        items,
+        skipped,
+        bytes: 1,
+        whole: if *check { whole } else { Vec::new() },
+    })
 }
 
 /// What a staging sends to its progress sink when it starts.

@@ -89,12 +89,18 @@ pub enum DropPlace {
         /// The drive ("C:") or share it is on, "" for neither.
         drive: String,
     },
+    /// An archive that files can be added to, or a folder in one.
+    Archive {
+        /// Whether a drop moves the files there when nothing else says what it does. Otherwise it copies them.
+        moves: bool,
+    },
     /// The Recycle Bin, where a drop always moves.
     RecycleBin,
 }
 
 impl DropPlace {
-    /// What the folder `dest` is to a drop.
+    /// What the folder `dest` is to a drop, unless it is in an archive
+    /// ([`Explorer::drop_place`](crate::explorer::Explorer::drop_place)).
     #[must_use]
     pub fn of(dest: &Path) -> Self {
         if is_bin(dest) {
@@ -199,16 +205,18 @@ pub enum DropEvent {
 
 /// What a drop into `place` does, by File Explorer's rule: files that are all on the folder's drive move there, and any
 /// others are copied. `from` is the drive all of them are on ([`drive_of_all`]). Ctrl copies and Shift moves whatever the
-/// drives, and Alt or both of them make shortcuts. The Recycle Bin always moves.
+/// drives, and Alt or both of them make shortcuts. The Recycle Bin always moves, and an archive takes no shortcuts: it gets
+/// the files.
 ///
 /// A source that doesn't allow that gets what it does allow, a copy before anything else.
 #[must_use]
 pub fn effect_for(drag: &Drag, from: Option<&str>, place: &DropPlace) -> DropEffect {
     let Keys { shift, control, alt } = drag.keys;
+    let links = !matches!(place, DropPlace::Archive { .. });
     let wanted = if *place == DropPlace::RecycleBin {
         DropEffect::Move
     } else if alt || (control && shift) {
-        DropEffect::Link
+        if links { DropEffect::Link } else { DropEffect::Copy }
     } else if shift {
         DropEffect::Move
     } else if control {
@@ -218,20 +226,24 @@ pub fn effect_for(drag: &Drag, from: Option<&str>, place: &DropPlace) -> DropEff
     };
     [wanted, DropEffect::Copy, DropEffect::Move, DropEffect::Link]
         .into_iter()
+        .filter(|effect| links || *effect != DropEffect::Link)
         .find(|effect| drag.allowed.contains(effect.to_win()))
         .unwrap_or_default()
 }
 
-/// [`effect_for`] with no key held: what the source asks for, else what the drives say. With the right button File
-/// Explorer asks with a menu, which Glint doesn't have, so there it copies: that loses nothing.
+/// [`effect_for`] with no key held: what the source asks for, else what the drives say, or Settings for an archive. With
+/// the right button File Explorer asks with a menu, which Glint doesn't have, so there it copies: that loses nothing.
 fn plain_effect(drag: &Drag, from: Option<&str>, place: &DropPlace) -> DropEffect {
     let asked = [DropEffect::Copy, DropEffect::Move, DropEffect::Link]
         .into_iter()
         .find(|effect| drag.preferred.contains(effect.to_win()));
     asked.unwrap_or_else(|| {
-        let on_one_drive = matches!(place, DropPlace::Folder { drive }
-            if from.is_some_and(|from| from.eq_ignore_ascii_case(drive)));
-        if on_one_drive && !drag.right_button {
+        let moves = match place {
+            DropPlace::Folder { drive } => from.is_some_and(|from| from.eq_ignore_ascii_case(drive)),
+            DropPlace::Archive { moves } => *moves,
+            DropPlace::Aside | DropPlace::RecycleBin => false,
+        };
+        if moves && !drag.right_button {
             DropEffect::Move
         } else {
             DropEffect::Copy
@@ -390,7 +402,7 @@ enum Carried {
     Nothing,
     /// Files on a disk.
     Files,
-    /// Files that have no path yet ([`are_promised`]): they can only be copied, and only into a folder.
+    /// Files that have no path yet ([`are_promised`]): they can only be copied, and only into a folder or an archive.
     Promised,
 }
 
@@ -461,7 +473,10 @@ impl Handler {
                 effect_for(&drag, from.as_deref(), place.unwrap_or(&DropPlace::Aside))
             }
             Carried::Promised => {
-                let taken = place.is_none_or(|place| matches!(place, DropPlace::Folder { .. }));
+                let taken = place.is_none_or(|place| match place {
+                    DropPlace::Folder { .. } | DropPlace::Archive { .. } => true,
+                    DropPlace::Aside | DropPlace::RecycleBin => false,
+                });
                 if !taken || !drag.allowed.contains(Effects::COPY) {
                     return refused;
                 }
@@ -740,6 +755,41 @@ mod tests {
             effect_for(&copies, Some("C:"), &DropPlace::RecycleBin),
             DropEffect::Copy
         );
+    }
+
+    /// Issue #148.
+    #[test]
+    fn an_archive_gets_a_copy_unless_settings_or_a_key_say_a_move_and_never_a_shortcut() {
+        let into = |moves, drag: Drag| effect_for(&drag, Some("C:"), &DropPlace::Archive { moves });
+        for (keys, copying, moving) in [
+            (PLAIN, DropEffect::Copy, DropEffect::Move),
+            (CONTROL, DropEffect::Copy, DropEffect::Copy),
+            (SHIFT, DropEffect::Move, DropEffect::Move),
+            (ALT, DropEffect::Copy, DropEffect::Copy),
+            (Keys { control: true, ..SHIFT }, DropEffect::Copy, DropEffect::Copy),
+        ] {
+            assert_eq!(into(false, holding(keys)), copying, "{keys:?}");
+            assert_eq!(into(true, holding(keys)), moving, "{keys:?}");
+        }
+        // What the source asks for comes before Settings, and the right button copies.
+        let asking = |preferred| Drag {
+            preferred,
+            ..holding(PLAIN)
+        };
+        assert_eq!(into(true, asking(Effects::COPY)), DropEffect::Copy);
+        assert_eq!(into(false, asking(Effects::MOVE)), DropEffect::Move);
+        assert_eq!(into(false, asking(Effects::LINK)), DropEffect::Copy);
+        let right = Drag {
+            right_button: true,
+            ..holding(PLAIN)
+        };
+        assert_eq!(into(true, right), DropEffect::Copy);
+        // A source that only makes shortcuts has nothing for it.
+        let links = Drag {
+            allowed: Effects::LINK,
+            ..holding(PLAIN)
+        };
+        assert_eq!(into(true, links), DropEffect::None);
     }
 
     #[test]

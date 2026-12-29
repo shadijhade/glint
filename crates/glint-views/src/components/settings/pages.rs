@@ -245,7 +245,7 @@ impl Page {
                 "gallery",
             ],
             Page::Preview => &["preview", "quick-look"],
-            Page::Copying => &["copying", "deleting"],
+            Page::Copying => &["copying", "deleting", "archives"],
             Page::Labels => &["labels", "marks"],
             Page::Menu => &["context-menu", "plugins", "quick-names"],
             Page::Shortcuts => &["shortcuts"],
@@ -1078,6 +1078,16 @@ pub const SEARCH: &[Entry] = &[
         Page::Copying,
         glint_model::english!("Ask before deleting for good"),
         "delete confirm permanently shift+del question without asking",
+    ),
+    entry(
+        Page::Copying,
+        glint_model::english!("Delete the originals after archiving"),
+        "zip 7z compress pack add move files into archive recycle bin remove source",
+    ),
+    entry(
+        Page::Copying,
+        glint_model::english!("Save new archives in the other pane"),
+        "zip 7z compress pack to opposite panel two panes dual folder",
     ),
     entry(
         Page::Windows,

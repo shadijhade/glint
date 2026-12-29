@@ -1,59 +1,43 @@
 //! Adds to a 7z without unpacking it. The original's blocks go into the new 7z as they are packed, then the new items
-//! as Compress packs them, with LZMA2 and a block for each file. A block that holds a top `.glint-marks` that the
-//! merged one replaces, or that lacks an entry's CRC, is unpacked and its other entries packed again.
+//! as Compress packs them, with LZMA2 and a block for each file. A block that holds a `.glint-marks` that the merged one
+//! replaces, or that lacks an entry's CRC, is unpacked and its other entries packed again.
 
 use super::super::compress::{Error as CompressError, seven_z_items, seven_z_marks};
 use super::super::extract::read_failure;
-use super::super::pack::{Counted, Item, Tally, check_read, marks_lines};
+use super::super::pack::{Counted, Item, Tally, check_read};
 use super::super::read::{Format, Source};
+use super::super::staging::Packed;
 use super::super::stream::Scan;
 use super::super::tree::{self, ENCRYPTED};
 use super::super::{Damage, Error as ArchiveError, Failure, Skipped, guarded};
-use super::{
-    Error, MARKS_READ, MarksEntries, Stamp, WriteError, is_top_marks, merged_marks, named, read_top_marks, rewrite,
-    top_names,
-};
+use super::{Adding, Error, MARKS_READ, MarksEntries, OldMarks, WriteError, merged_marks};
 use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, ArchiveWriter, Password};
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, IntoInnerError, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Writes the 7z `archive` again with `tops` after its entries and the marks of both merged. Returns the files left
-/// out because they couldn't be read.
-///
-/// # Errors
-///
-/// As [`super::add_to`].
-pub(super) fn add_to_7z(
-    archive: &Path,
-    stamp: &Stamp,
-    tops: Vec<Vec<Item>>,
-    mut skipped: Vec<Skipped>,
-    cancel: &AtomicBool,
-    progress: &dyn Fn(u64, u64),
-) -> Result<Vec<Skipped>, ArchiveError> {
-    let (source, entries) = open(archive)?;
-    let Some(seven_z) = source.seven_z() else {
-        return Err(Failure::Damaged(Damage::NotSevenZip).into());
-    };
-    let added: u64 = tops.iter().flatten().map(|i| i.size).sum();
-    let items = named(tops, top_names(entries.iter().map(|entry| entry.path.as_str())))?;
-    let marks_at: Vec<usize> = entries
-        .iter()
-        .enumerate()
-        .filter(|(_, entry)| !entry.dir && is_top_marks(&entry.path))
-        .map(|(i, _)| i)
-        .collect();
-    let texts = read_texts(&source, archive, &marks_at, cancel)?;
-    let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items)?;
-    let original = Original::new(archive, &source, seven_z, if replaced { marks_at } else { Vec::new() });
-    let tally = Tally::new(original.bytes() + added, cancel, progress);
-    rewrite(archive, stamp, |file| {
-        write_7z(file, &original, &items, marks, &tally, &mut skipped)
-    })?;
-    tally.finish();
-    Ok(skipped)
+impl Adding<'_> {
+    /// Writes the 7z again with what is added after its entries, and the marks of both merged.
+    ///
+    /// # Errors
+    ///
+    /// As [`super::add_to`].
+    pub(super) fn into_7z(mut self) -> Result<Packed, ArchiveError> {
+        let archive = &self.request.archive;
+        let (source, entries) = open(archive)?;
+        let Some(seven_z) = source.seven_z() else {
+            return Err(Failure::Damaged(Damage::NotSevenZip).into());
+        };
+        let (place, marks_at) = self.place(entries.iter().map(|entry| (entry.path.as_str(), entry.dir)))?;
+        let texts = read_texts(&source, archive, &marks_at, self.cancel)?;
+        let (marks, replaced) = merged_marks(&self.gathered.items, &place, OldMarks::read(texts))?;
+        let original = Original::new(archive, &source, seven_z, if replaced { marks_at } else { Vec::new() });
+        let tally = self.tally(original.bytes());
+        self.finish(Format::SevenZ, &tally, |file, items, skipped| {
+            write_7z(file, &original, items, marks, &tally, skipped)
+        })
+    }
 }
 
 /// Opens the 7z at `archive` and lists its entries as a listing does.
@@ -128,7 +112,7 @@ struct Original<'a> {
     /// The entries with data in each block, in order.
     in_block: Vec<Vec<usize>>,
     copies: Vec<BlockCopy>,
-    /// The top `.glint-marks` entries that the merged one replaces, which are left out.
+    /// The `.glint-marks` entries that the merged one replaces, which are left out.
     dropped: Vec<usize>,
 }
 
@@ -442,7 +426,7 @@ impl<R: Seek> Seek for Noted<R> {
 #[cfg(test)]
 mod tests {
     use super::super::add_to;
-    use super::super::testing::{add, fixture, marks, noise, past_the_caps};
+    use super::super::testing::{add, add_checked, fixture, marks, noise, past_the_caps, request};
     use super::*;
     use crate::archive::compress::testing::{lines_of, mark};
     use crate::archive::extract::testing::Scratch;
@@ -675,6 +659,27 @@ mod tests {
     }
 
     #[test]
+    fn files_go_into_a_folder_of_the_7z_beside_what_it_holds() {
+        let dir = Scratch::new("add-7z-folder");
+        let seven = dir.join("bundle.7z");
+        write_7z(
+            &seven,
+            &[("Docs/", b""), ("Docs/a.txt", b"alpha"), ("a.txt", b"top")],
+            true,
+        );
+        let new = dir.join("a.txt");
+        fs::write(&new, "new").unwrap();
+        let packed = add_checked(&[&new], &seven, "docs").unwrap();
+        assert_eq!(
+            names_of(&listed(&seven)),
+            ["Docs", "Docs/a.txt", "a.txt", "Docs/a (2).txt"]
+        );
+        assert_eq!(texts_of(&seven)["Docs/a (2).txt"], b"new");
+        assert_eq!(packed.items, [into_text(seven.join("Docs").join("a (2).txt"))]);
+        assert_eq!(packed.whole, [new]);
+    }
+
+    #[test]
     fn the_new_items_marks_join_a_7zs_whether_its_marks_have_a_block_of_their_own_or_share_one() {
         let dir = Scratch::new("add-7z-marks");
         let top = marks_text(vec![
@@ -744,7 +749,7 @@ mod tests {
         fs::write(&big, noise(32 << 20)).unwrap();
         let cancel = AtomicBool::new(false);
         let reported = Cell::new(0);
-        let result = add_to(std::slice::from_ref(&big), &seven, &cancel, &|done, total| {
+        let result = add_to(&request(&[&big], &seven), &cancel, &|done, total| {
             if done < total {
                 reported.set(done);
                 cancel.store(true, Ordering::Relaxed);

@@ -1131,13 +1131,14 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
         };
         let v = view.read(cx);
         (
-            v.drop_target(which, row_at(index.unwrap()), list, &elsewhere, window),
+            v.drop_target(which, row_at(index.unwrap()), list, &elsewhere, window, cx),
             v.drop_target(
                 which,
                 point(list.origin.x + px(20.), list.origin.y + list.size.height - px(4.)),
                 list,
                 &elsewhere,
                 window,
+                cx,
             ),
             v.drop_target(
                 which,
@@ -1145,6 +1146,7 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
                 list,
                 &[PathBuf::from(r"C:\Users\me\x.txt")],
                 window,
+                cx,
             ),
         )
     });
@@ -1290,6 +1292,34 @@ fn files_held_at_the_bottom_of_a_column_scroll_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_column_of_a_zip_takes_files_and_that_of_a_rar_does_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let dragged = [PathBuf::from(r"D:\Elsewhere\a.txt")];
+    for (archive, takes) in [(r"C:\Users\me\photos.zip", true), (r"C:\Users\me\old.rar", false)] {
+        let inside = format!("{archive}\\2024");
+        rig.disk.archive_folder(archive, archive, vec![folder(archive, "2024")]);
+        rig.disk.archive_folder(&inside, archive, vec![]);
+        rig.navigate(&inside);
+        rig.frame();
+        let view = rig.view.clone();
+        let goes = rig.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let list = window.find("columns-parent-drop").bounds();
+            view.update(cx, |v, _| v.side_mut(Which::Parent).list_at = list);
+            let row = window.find(row_id(Which::Parent, 0)).bounds().center();
+            let below = point(list.origin.x + px(20.), list.origin.y + list.size.height - px(4.));
+            [row, below].map(|at| {
+                let dest = view.read(cx).drop_target(Which::Parent, at, list, &dragged, window, cx);
+                dest.map(|(_, dest)| dest)
+            })
+        });
+        let wanted = [&inside, archive].map(|dest| takes.then(|| PathBuf::from(dest)));
+        assert_eq!(goes, wanted, "{archive}");
+    }
+}
+
+#[gpui_kit::test]
 fn a_drop_above_a_rows_first_pixel_goes_to_the_row_above(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = setup(cx, false);
@@ -1313,7 +1343,7 @@ fn a_drop_above_a_rows_first_pixel_goes_to_the_row_above(cx: &mut TestAppContext
                 wrapper.origin.x + px(20.),
                 inner_top + px(height * nearest_f32(row) + dy),
             );
-            view.drop_target(which, at, wrapper, &dragged, window)
+            view.drop_target(which, at, wrapper, &dragged, window, cx)
         };
         (row, probe(0.), probe(-1.))
     });
@@ -1358,7 +1388,8 @@ fn a_folder_above_whose_name_is_not_unicode_keeps_every_unit_and_takes_a_drop(cx
         view.update(cx, |v, _| v.side_mut(Which::Parent).list_at = list);
         let under = point(list.origin.x + px(20.), list.origin.y + list.size.height - px(4.));
         let dragged = [PathBuf::from(r"D:\Elsewhere\a.txt")];
-        view.read(cx).drop_target(Which::Parent, under, list, &dragged, window)
+        view.read(cx)
+            .drop_target(Which::Parent, under, list, &dragged, window, cx)
     });
     assert_eq!(below_the_rows, Some((DropOver::Column(Which::Parent), odd)));
 }

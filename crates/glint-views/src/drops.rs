@@ -4,12 +4,13 @@
 //! says what the drop does, by File Explorer's rule). Glint's drop target (`platform::dragdrop`) shows Windows' cursor and
 //! drag picture; this module turns its events into GPUI's, and carries the view's answer back.
 
-use crate::explorer::{DropAction, Opening, explorer};
+use crate::explorer::{DropAction, Opening, droppable, explorer, try_explorer};
 use crate::platform::dragdrop::{
     Answer, DropAnswers, DropEffect, DropEvent, DropPlace, Under, are_promised, drive_of_all, effect_for,
 };
 use crate::t;
 use glint_model::location::Location;
+use glint_model::paths::in_archive_path;
 use glint_win::window::drop::Drag;
 use gpui_kit::{
     App, AppContext as _, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, Pixels, PlatformInput,
@@ -110,15 +111,36 @@ fn forget_folders(cx: &mut App) {
     }
 }
 
-/// What the drop being made does with `files` in the folder `dest`: copy, move or link them. It is worked out for the
-/// folder that takes them, as the dragged picture may still be of the place the pointer was over just before. `None`
+/// What `dest` is to a drop: a folder, the Recycle Bin, or an archive that files are added to.
+fn place(dest: &Path, cx: &App) -> DropPlace {
+    match try_explorer(cx) {
+        Some(explorer) => explorer.read(cx).drop_place(dest, cx),
+        None => DropPlace::of(dest),
+    }
+}
+
+/// Whether a drop of `files` into `dest` is taken, for a place of which no more is known than its path: a folder that
+/// they aren't all in already, nor in one of them, or an archive that files can be added to. A folder that is only called
+/// like an archive that takes none is refused too.
+#[must_use]
+pub fn are_taken(files: &[PathBuf], dest: &Path, cx: &App) -> bool {
+    // Paths inside an archive are text.
+    let is_archived = dest.to_str().is_some_and(in_archive_path);
+    let Some(explorer) = try_explorer(cx).map(|explorer| explorer.read(cx)) else {
+        return !is_archived && files.iter().any(|file| droppable(file, dest));
+    };
+    (!is_archived || explorer.adds_to_archive(dest)) && explorer.takes_drop(files, dest)
+}
+
+/// What the drop being made does with `files` in `dest`, a folder or an archive: copy, move or link them. It is worked out
+/// for the place that takes them, as the dragged picture may still be of the one the pointer was over just before. `None`
 /// only outside a drop: a refused drop isn't handed over, so a view's `on_drop` always has one.
 pub fn action(files: &[PathBuf], dest: &Path, cx: &App) -> Option<DropAction> {
     let drag = cx.try_global::<Drops>()?.dropped?;
     if are_promised(files) {
         return Some(DropAction::Fetch);
     }
-    match effect_for(&drag, drive_of_all(files).as_deref(), &DropPlace::of(dest)) {
+    match effect_for(&drag, drive_of_all(files).as_deref(), &place(dest, cx)) {
         DropEffect::None => None,
         DropEffect::Copy => Some(DropAction::Copy),
         DropEffect::Move => Some(DropAction::Move),
@@ -288,14 +310,20 @@ pub(crate) fn serial(cx: &App) -> usize {
     cx.try_global::<FolderDrag>().map_or(0, |drag| drag.serial)
 }
 
-/// What the dragged picture says for a drop into the folder `dest`, called `name`: "Copy to Documents", "Move to
-/// Documents".
-pub fn into_folder(name: impl Into<String>, dest: &Path) -> Under {
+/// What the dragged picture says for a drop into `dest`, a folder or an archive called `name`: "Copy to Documents", "Move
+/// to Documents", "Add to photos.zip".
+pub fn into_folder(name: impl Into<String>, dest: &Path, cx: &App) -> Under {
+    let place = place(dest, cx);
+    let copy = match place {
+        // For translators: said beside files held over an archive, %1 being its name, such as "photos.zip".
+        DropPlace::Archive { .. } => t!("Add to %1"),
+        DropPlace::Aside | DropPlace::Folder { .. } | DropPlace::RecycleBin => t!("Copy to %1"),
+    };
     Under {
         name: name.into(),
-        copy: t!("Copy to %1").to_string(),
+        copy: copy.to_string(),
         moves: t!("Move to %1").to_string(),
-        place: DropPlace::of(dest),
+        place,
     }
 }
 
@@ -351,6 +379,8 @@ impl Lit {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::explorer::fake::FakeDisk;
+    use crate::explorer::init_with;
     use crate::kit::prelude::*;
     use crate::testing::{self, drag_for, plain_drag};
     use gpui_kit::test::TestWindowExt as _;
@@ -375,7 +405,8 @@ mod tests {
                     .on_drag_move::<ExternalPaths>(cx.listener(
                         move |_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
                             if are_over(event) {
-                                answer(cx, Answer::Accept(into_folder(folder, Path::new(folder))));
+                                let under = into_folder(folder, Path::new(folder), cx);
+                                answer(cx, Answer::Accept(under));
                             }
                         },
                     ))
@@ -473,6 +504,22 @@ mod tests {
         visual.run_until_parked();
         let dropped = visual.update(|_, cx| view.read(cx).dropped.clone());
         assert_eq!(dropped, vec![(files, FOLDERS[1], Some(DropAction::Copy))]);
+    }
+
+    #[gpui_kit::test]
+    fn an_archive_takes_files_where_it_can_be_written_and_says_that_they_are_added(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        cx.update(|cx| init_with(cx, FakeDisk::new().source()));
+        let files = [PathBuf::from(r"C:\Docs\report.pdf")];
+        cx.update(|cx| {
+            let taken = |dest: &str| are_taken(&files, Path::new(dest), cx);
+            assert!(taken(r"C:\Docs\photos.zip") && taken(r"C:\Docs\photos.7z\2024"));
+            assert!(!taken(r"C:\Docs\photos.rar") && !taken(r"C:\Docs\photos.zip\inner.zip"));
+            let under = into_folder("photos.zip", Path::new(r"C:\Docs\photos.zip"), cx);
+            assert_eq!((under.copy.as_str(), under.moves.as_str()), ("Add to %1", "Move to %1"));
+            assert_eq!(under.place, DropPlace::Archive { moves: false });
+        });
     }
 
     #[gpui_kit::test]

@@ -699,6 +699,35 @@ impl SettingsView {
         widgets::section("deleting", t!("Deleting"), None, rows, t)
     }
 
+    /// Where a new archive is made, and what becomes of what it is made of.
+    pub(super) fn archives(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![
+            Self::flag(
+                "archives-delete-originals",
+                t!("Delete the originals after archiving"),
+                Some(t!(
+                    "Items that are compressed or dropped on an archive go to the Recycle Bin once the archive is checked to hold all of them. Undo brings them back"
+                )),
+                s.archives.deletes_originals,
+                |s, v| s.archives.deletes_originals = v,
+                t,
+            ),
+            Self::flag(
+                "archives-in-other-pane",
+                t!("Save new archives in the other pane"),
+                // For translators: "Compress to" is a menu's name.
+                Some(t!(
+                    "With two panes, Compress to makes the archive in the folder of the other pane instead of beside the items"
+                )),
+                s.archives.in_other_pane,
+                |s, v| s.archives.in_other_pane = v,
+                t,
+            ),
+        ];
+        // For translators: the title of the settings about zip and 7z files.
+        widgets::section("archives", t!("Archives"), None, rows, t)
+    }
+
     /// Glint on File Explorer's menu, and in its place.
     pub(super) fn file_explorer(&self, t: &theme::Tokens) -> AnyElement {
         let rows = vec![self.integration.clone().into_any_element()];

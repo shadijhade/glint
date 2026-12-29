@@ -74,6 +74,10 @@ fn disk() -> FakeDisk {
         vec![file("C:\\Users\\me\\Documents", "a.txt", 1, 1)],
     );
     disk.folder("C:\\Users\\me\\Downloads", vec![]);
+    for archive in [r"C:\Users\backup.zip", r"C:\Users\old.rar"] {
+        disk.archive_folder(archive, archive, vec![folder(archive, "docs")]);
+        disk.archive_folder(&format!("{archive}\\docs"), archive, vec![]);
+    }
     for place in ["shell:RecycleBinFolder", "shell:Recent", "shell:Gallery"] {
         disk.folder(place, vec![]);
     }
@@ -2048,6 +2052,38 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
         "moved into me, got {:?}",
         rig.disk.ops()
     );
+}
+
+#[gpui_kit::test]
+fn the_crumb_of_a_zip_takes_files_and_that_of_a_rar_does_not(cx: &mut TestAppContext) {
+    use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+    let _guard = testing::lock();
+    let answers = DropAnswers::default();
+    let paths = vec![PathBuf::from(r"C:\Users\readme.txt")];
+    for (archive, takes) in [("old.rar", false), ("backup.zip", true)] {
+        let mut rig = rig(cx, false, 1400., &format!(r"C:\Users\{archive}\docs"));
+        let (x, y) = rig.centre(archive);
+        let enter = DropEvent::Enter {
+            paths: paths.clone(),
+            x,
+            y,
+        };
+        rig.drop_event(&answers, enter);
+        rig.drop_event(&answers, DropEvent::Over { x, y });
+        let accepts = matches!(answers.get(), Answer::Accept(under) if under.copy == "Add to %1");
+        assert_eq!(accepts, takes, "{archive}");
+        let drop = DropEvent::Drop {
+            paths: paths.clone(),
+            x,
+            y,
+            drag: testing::drag_for(DropEffect::Copy),
+        };
+        rig.drop_event(&answers, drop);
+        let added = rig.disk.additions();
+        let added: Vec<_> = added.iter().map(|(add, _)| (&add.paths, add.folder.as_str())).collect();
+        let wanted = takes.then_some((&paths, ""));
+        assert_eq!(added, wanted.into_iter().collect::<Vec<_>>(), "{archive}");
+    }
 }
 
 #[gpui_kit::test]

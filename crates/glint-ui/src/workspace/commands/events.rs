@@ -308,9 +308,8 @@ impl Workspace {
                 // The compare dialog holds its two sides as text.
                 dialogs::compare_files::open(window, cx, into_text(left), into_text(right));
             }
-            LegoAction::PackArchive { files, target_archive } => {
-                Self::explorer(cx, |e, cx| e.add_to_archive(files, target_archive, cx).detach());
-            }
+            // The list and the grid add the files themselves, as only the drop tells whether they are moved.
+            LegoAction::PackArchive { .. } => {}
             LegoAction::OpenIn { files, program } => {
                 let failed = t!("Couldn't open it in {name}", name = isolate(program_name(&program)));
                 notices::report(failed, glint_core::shell::drop_on(program, files), window, cx);

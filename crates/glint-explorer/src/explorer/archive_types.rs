@@ -6,12 +6,13 @@
 //! item's `“{name}”` for one item and one with `{what}`, `plural(count, "item")` ("3 items"), for several. A name is
 //! the last part of a path.
 
+use super::undo_types::UndoId;
 pub use glint_model::archives::CompressFormat;
 use std::path::PathBuf;
 
-/// Core's own types for what a staging, a compression or an extraction made, what it skipped, how far it has come,
-/// and what files are staged for.
-pub use glint_core::archive::{Skipped, StageProgress, StagePurpose, Staged};
+/// Core's own types for what is to be packed and where, what a staging, a packing or an extraction made, what it skipped,
+/// how far it has come, and what files are staged for.
+pub use glint_core::archive::{AddRequest, CompressRequest, Packed, Skipped, StageProgress, StagePurpose, Staged};
 
 /// Where a source reports progress to. Cheap to clone and safe to send from any thread: core's workers send.
 pub type ProgressSink = async_channel::Sender<StageProgress>;
@@ -61,7 +62,8 @@ impl Subject {
 pub enum Doing {
     /// `Compressing “{name}”`, or `Compressing {what}` for several (Compress to).
     Compressing(Subject),
-    /// `Adding “{name}” to “{archive}”`, or `Adding {what} to “{archive}”` for several (Pack archive).
+    /// `Adding “{name}” to “{archive}”`, or `Adding {what} to “{archive}”` for several (files dropped, pasted or copied
+    /// into an archive).
     AddingTo {
         /// What is added.
         what: Subject,
@@ -227,12 +229,31 @@ pub enum ArchiveNotice {
         /// Path of the archive that was made.
         zip: PathBuf,
     },
-    /// Success: `Added “{name}” to “{name of archive}”`, or `Added {what} to “{name of archive}”` for several (the
-    /// archive isn't in the folder shown, so it can't be selected there).
+    /// Success: `Added “{name}” to “{name of archive}”`, or `Added {what} to “{name of archive}”` for several (neither
+    /// what was added nor the archive could be selected on screen).
     Added {
         /// What was added.
         what: Subject,
         /// Path of the archive it was added to.
+        archive: PathBuf,
+    },
+    /// Success, with an Undo button when `undo` is there: `Moved “{name}” into “{name of archive}”`, or `Moved {what} into
+    /// “{name of archive}”` for several (files whose originals are deleted, now that the archive holds them).
+    Moved {
+        /// The originals that were deleted.
+        what: Subject,
+        /// Path of the archive that holds them.
+        archive: PathBuf,
+        /// The step that brings the originals back. None when they were deleted for good, where there is no Recycle Bin.
+        undo: Option<UndoId>,
+    },
+    /// Warning with a description: title `“{name}” stays where it is`, or `{what} stay where they are` for several,
+    /// description `“{name of archive}” doesn't hold all of it as it is now` (files that were to be moved into an
+    /// archive, and weren't deleted).
+    Stayed {
+        /// The originals that stay.
+        what: Subject,
+        /// Path of the archive.
         archive: PathBuf,
     },
     /// Success: `Extracted “{name of archive}” {as|into} “{name of folder}”` (`as` when `file`, a single

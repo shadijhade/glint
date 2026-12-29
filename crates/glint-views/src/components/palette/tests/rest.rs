@@ -118,6 +118,22 @@ fn new_text_document_and_each_kind_are_offered_in_a_writable_folder() {
 }
 
 #[test]
+fn an_archive_that_takes_files_is_offered_paste_and_the_basket_and_nothing_else_that_changes_it() {
+    let mut inputs = in_folder();
+    inputs.path = Location::parse("C:\\work\\pack.zip");
+    inputs.listing.in_archive = true;
+    inputs.files_on_clipboard = true;
+    inputs.basket = 2;
+    let adds = ["paste", "basket-move", "basket-copy"];
+    let changes = ["paste-as-link", "new-folder", "new-file"];
+    let offered = |inputs: &Inputs, ids: [&str; 3]| ids.map(|id| listed(inputs, id));
+    assert_eq!(offered(&inputs, adds), [false; 3]);
+    inputs.adds_files = true;
+    assert_eq!(offered(&inputs, adds), [true; 3]);
+    assert_eq!(offered(&inputs, changes), [false; 3]);
+}
+
+#[test]
 fn the_recycle_bin_restores_and_deletes_the_selection_for_good() {
     let mut inputs = Inputs {
         path: Location::Place(Place::RecycleBin),

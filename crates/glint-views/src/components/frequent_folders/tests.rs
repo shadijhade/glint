@@ -13,6 +13,7 @@ use glint_model::store::{AppState, OrderedMap, StartFolder};
 use gpui_kit::test::{ClickOptions, TestWindowExt};
 use gpui_kit::{Entity, MouseButton, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 const DOCS: &str = "C:\\Users\\me\\Documents";

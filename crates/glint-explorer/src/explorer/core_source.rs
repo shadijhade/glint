@@ -1,7 +1,9 @@
 //! [`CoreSource`] is the [`Source`] the app uses, which runs each call through glint-core on core's runtime.
 
 use super::actions_types::{Measured, PinState, QuarterTurn};
-use super::archive_types::{OpenHow, ProgressSink, Promise, StageProgress, StagePurpose, Staged};
+use super::archive_types::{
+    AddRequest, CompressRequest, OpenHow, Packed, ProgressSink, Promise, StageProgress, StagePurpose, Staged,
+};
 use super::errors::{
     AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
     MountError, NewMenuError, OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, SizesError,
@@ -13,7 +15,7 @@ use super::inside::InsideRequest;
 use super::ops_types::{
     ClipboardFiles, ClipboardMode, CopyingInto, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
 };
-use super::source::{CompressRequest, DriveList, Effect, Fut, Resolved, Source};
+use super::source::{DriveList, Effect, Fut, Resolved, Source};
 use super::types::{KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge;
 use crate::platform::launch;
@@ -379,14 +381,10 @@ impl Source for CoreSource {
         request: CompressRequest,
         lane: &str,
         progress: ProgressSink,
-    ) -> Fut<Result<Staged, ArchiveError>> {
+    ) -> Fut<Result<Packed, ArchiveError>> {
         let running = async_runtime::spawn(glint_core::archive::archive_compress(
-            request.paths,
-            request.folder,
-            request.name,
+            request,
             lane.to_string(),
-            request.format,
-            request.password,
             progress_channel(progress),
         ));
         Box::pin(async move { Ok(running.await??) })
@@ -394,14 +392,12 @@ impl Source for CoreSource {
 
     fn add_to_archive(
         &self,
-        paths: Vec<PathBuf>,
-        archive: &Path,
+        request: AddRequest,
         lane: &str,
         progress: ProgressSink,
-    ) -> Fut<Result<Staged, ArchiveError>> {
+    ) -> Fut<Result<Packed, ArchiveError>> {
         let running = async_runtime::spawn(glint_core::archive::archive_add(
-            paths,
-            archive.to_path_buf(),
+            request,
             lane.to_string(),
             progress_channel(progress),
         ));

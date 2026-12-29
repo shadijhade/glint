@@ -103,7 +103,8 @@ pub enum FileGridEvent {
     ZoomOut { anchor: Option<crate::stage::Anchor> },
     /// The zoom has nowhere to go: the tiles are at their biggest. The pane's stage gives a little, to say so.
     Limit { inward: bool },
-    /// Contextual file-on-file drop ("File Lego") was dropped onto a target file tile.
+    /// Contextual file-on-file drop ("File Lego") was dropped onto a target file tile. Never one for an archive, which has
+    /// its files already.
     FileLego(glint_model::file_lego::LegoAction),
 }
 

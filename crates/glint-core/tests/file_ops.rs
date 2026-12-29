@@ -94,13 +94,18 @@ fn delete(items: &[&str]) -> FileOp {
     }
 }
 
-/// Moves a folder that was emptied to the Recycle Bin.
-fn emptied(folder: &str) -> FileOp {
+/// Moves items to the Recycle Bin without asking, and nothing that Windows would take along with them.
+fn delete_alone(items: &[&str]) -> FileOp {
     FileOp::Delete {
-        paths: paths(&[folder]),
+        paths: paths(items),
         how: Deleting::ToRecycleBinAlone,
         confirm: Confirmation::Skip,
     }
+}
+
+/// Moves a folder that was emptied to the Recycle Bin.
+fn emptied(folder: &str) -> FileOp {
+    delete_alone(&[folder])
 }
 
 /// The item at `path`, to be moved or copied to `to`.
@@ -582,10 +587,14 @@ fn an_empty_folder_restored_into_one_that_is_there_leaves_the_recycle_bin() {
 #[test]
 fn a_folder_that_only_a_restore_brings_is_told_whole() {
     let folder = Folder::new("restore-together");
-    let (album, song) = (folder.path("album"), folder.file(r"album\song.txt", "a song"));
+    // Windows recycles a web page and the folder of one's files, and so it restores them too.
+    folder.file("album.htm", "a page");
+    let (album, song) = (
+        folder.path("album_files"),
+        folder.file(r"album_files\song.htm", "a song"),
+    );
     let mut recycled = Vec::new();
-    for (gone, made) in [(&song, r"album\note.txt"), (&album, r"album\new.txt")] {
-        // Windows recycles it, and so it restores it too.
+    for (gone, made) in [(&song, r"album_files\note.txt"), (&album, r"album_files\new.txt")] {
         recycled.extend(done(emptied(gone)));
         folder.file(made, "made");
     }
@@ -594,9 +603,9 @@ fn a_folder_that_only_a_restore_brings_is_told_whole() {
     let mut back: Vec<&str> = restored.iter().filter_map(|(_, to)| to.as_deref()).collect();
     back.sort_unstable();
     assert_eq!(back, [&album, &album, &song]);
-    assert_eq!(names(&album), ["new.txt", "note.txt", "song.txt"]);
-    done(delete(&back));
-    assert_eq!(names(&folder.path("")), Vec::<String>::new());
+    assert_eq!(names(&album), ["new.txt", "note.txt", "song.htm"]);
+    done(delete_alone(&back));
+    assert_eq!(names(&folder.path("")), ["album.htm"]);
 }
 
 /// What Glint knows of the folder goes along with it, so it has to be told of, unlike when it is moved there at first.
@@ -653,6 +662,19 @@ fn a_web_page_stays_when_the_folder_of_its_files_was_emptied() {
     done(FileOp::MoveBack { items: undo(&out) });
     assert_eq!(names(&folder.path("")), ["page.htm", "page_files"]);
     assert_eq!((read(&page), read(&picture)), ("a page".into(), "a picture".into()));
+}
+
+/// Only the page is in an archive when it was packed by itself, so the folder of its files has to stay.
+#[test]
+fn a_web_page_can_go_without_the_folder_of_its_files() {
+    let folder = Folder::new("page-alone");
+    let (page, note) = (folder.file("page.htm", "a page"), folder.file("note.txt", "a note"));
+    folder.file(r"page_files\picture.txt", "a picture");
+    let gone = done(delete_alone(&[&page, &note]));
+    assert_eq!(names(&folder.path("")), ["page_files"]);
+    done(restore(undo(&gone)));
+    assert_eq!(names(&folder.path("")), ["note.txt", "page.htm", "page_files"]);
+    assert_eq!((read(&page), read(&note)), ("a page".into(), "a note".into()));
 }
 
 /// The one that is there stays until it is said what to do with it.

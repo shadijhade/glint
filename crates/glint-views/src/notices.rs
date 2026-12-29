@@ -154,10 +154,18 @@ pub fn not_on(device: &str) -> SharedString {
     t!("Not possible on {device}", device = device)
 }
 
+/// Why nothing can be made, renamed or deleted in an archive that files can be added to.
+#[must_use]
+pub fn only_added() -> SharedString {
+    // For translators: said in a zip or a 7z that is open like a folder. Files can be put into it, and what is in it can't
+    // be renamed, changed or deleted there.
+    t!("Files can only be added here")
+}
+
 /// Why nothing can be copied into the other pane.
 fn other_pane(why: OtherPane) -> SharedString {
     match why {
-        OtherPane::ReadOnly => t!("Archives are read-only: open a folder in the other pane to copy into"),
+        OtherPane::ReadOnly => t!("Files can't go into the archive in the other pane: open a folder there first"),
         OtherPane::Closed => {
             t!("Windows keeps the other pane's folder closed: open another one there to copy into")
         }
@@ -822,6 +830,39 @@ fn added(what: &Subject, archive: &Path) -> SharedString {
     }
 }
 
+/// What is said once the originals of what `archive` holds are gone.
+fn moved_into(what: &Subject, archive: &Path) -> SharedString {
+    match what {
+        Subject::One(name) => t!(
+            "Moved “{name}” into “{archive}”",
+            name = name,
+            archive = name_of(archive)
+        ),
+        Subject::Many(count) => t!(
+            "Moved {what} into “{archive}”",
+            what = items(*count),
+            archive = name_of(archive)
+        ),
+    }
+}
+
+/// The warning that originals which were to go are still there, as `archive` doesn't hold them whole.
+fn stayed(what: &Subject, archive: &Path) -> Notification {
+    let title = match what {
+        // For translators: the file was to be deleted, as it is in an archive now. It wasn't.
+        Subject::One(name) => t!("“{name}” stays where it is", name = name),
+        // For translators: {what} is such as "3 items". They were to be deleted, as they are in an archive now. They weren't.
+        Subject::Many(count) => t!("{what} stay where they are", what = items(*count)),
+    };
+    // For translators: {archive} is the name of an archive, such as "photos.zip". "It" is the file, the folder or the items
+    // that the title names.
+    let why = t!(
+        "“{archive}” doesn't hold all of it as it is now",
+        archive = name_of(archive)
+    );
+    Notification::warning(why).title(title)
+}
+
 /// The work notice: "Extracting “a.zip”…" or "… 40%", with Stop where the work can stop.
 fn working(id: u64, what: &Doing, percent: Option<u8>) -> Notification {
     let message = match percent {
@@ -889,6 +930,12 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
         }
         ArchiveNotice::Added { what, archive } => {
             window.push_notification(Notification::success(added(what, archive)), cx);
+        }
+        ArchiveNotice::Moved { what, archive, undo } => {
+            window.push_notification(done(moved_into(what, archive), *undo), cx);
+        }
+        ArchiveNotice::Stayed { what, archive } => {
+            window.push_notification(failed(stayed(what, archive), window), cx);
         }
         ArchiveNotice::Extracted { archive, folder, file } => extracted(archive, folder, *file, window, cx),
         ArchiveNotice::ReadyToDrag => window.push_notification(
@@ -1639,11 +1686,12 @@ mod service_tests {
 mod tests {
     use super::show;
     use crate::explorer::fake::FakeDisk;
-    use crate::explorer::{self, ArchiveNotice, Doing, Failing, OpNotice, Promise, UndoAction, UndoWhat};
+    use crate::explorer::{self, ArchiveNotice, Doing, Failing, OpNotice, Promise, Subject, UndoAction, UndoWhat};
     use crate::kit::prelude::*;
     use crate::{testing, theme};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::Cell;
+    use std::path::PathBuf;
     use std::rc::Rc;
     use std::time::Duration;
 
@@ -1680,6 +1728,37 @@ mod tests {
         assert!(stays(true, 7));
         assert!(!stays(true, 12));
         assert!(stays(false, 60));
+    }
+
+    #[gpui_kit::test]
+    fn originals_that_went_are_told_of_with_undo_and_those_that_stay_without(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        visual.update(|_, cx| explorer::init_with(cx, FakeDisk::new().source()));
+        let undo = visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |explorer, cx| {
+                explorer.remember_undo(UndoWhat::Delete(1), UndoAction::Restore(Vec::new()), cx)
+            })
+        });
+        let (one, archive) = (Subject::One("one.txt".into()), PathBuf::from(r"C:\a\photos.zip"));
+        assert_eq!(super::moved_into(&one, &archive), "Moved “one.txt” into “photos.zip”");
+        let went = ArchiveNotice::Moved {
+            what: one,
+            archive: archive.clone(),
+            undo: Some(undo),
+        };
+        let stayed = ArchiveNotice::Stayed {
+            what: Subject::Many(3),
+            archive,
+        };
+        for (notice, has_undo) in [(went, true), (stayed, false)] {
+            visual.update(|window, cx| super::archive(&notice, window, cx));
+            testing::settle_notifications(&mut visual);
+            assert_eq!(testing::notices(&mut visual), 1);
+            assert_eq!(testing::has(&mut visual, "Undo"), has_undo);
+            visual.update(WindowExt::clear_notifications);
+            testing::settle_notifications(&mut visual);
+        }
     }
 
     /// Bug: each percent was a new notice in the place of the last one, so it slid in and faded in again, many times a

@@ -788,8 +788,8 @@ impl Explorer {
         last
     }
 
-    /// Keeps which of the files that `id` shows changed since its folder was `last` open. A folder on disk only: nothing
-    /// writes into an archive while nobody looks.
+    /// Keeps which of the files that `id` shows changed since its folder was `last` open. A folder on disk only: what goes
+    /// into an archive keeps the date it had, so the dates don't tell what is new there.
     fn tell_changed(&mut self, id: TabId, last: Option<i64>, cx: &Context<Self>) {
         let hidden = crate::state::settings(cx).show_hidden;
         self.update_tab(id, |tab| {

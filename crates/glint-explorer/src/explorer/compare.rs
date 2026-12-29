@@ -45,10 +45,10 @@
 use super::Tab;
 use super::model::{Explorer, Prefs};
 use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::{CopyingInto, Failing, FileOp, JobKind, MoveItem, Working};
+use super::ops_types::{CopyingInto, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Working};
 use super::source::Fut;
 use super::tab::{PathSet, Selection};
-use super::types::TabId;
+use super::types::{ExplorerEvent, TabId};
 use crate::core_bridge::CallError;
 use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden, is_link};
 use glint_model::location::Location;
@@ -947,6 +947,12 @@ impl Explorer {
             .map(|c| c.sync_paths.clone())
             .unwrap_or_default();
         if paths.is_empty() {
+            return Task::ready(());
+        }
+        // An archive would keep what is older there beside what is newer here, under a number.
+        let other = self.other_pane_folder();
+        if other.is_some_and(|(_, folder)| self.adds_to_archive(&folder)) {
+            cx.emit(ExplorerEvent::Operation(OpNotice::OtherPane(OtherPane::ReadOnly)));
             return Task::ready(());
         }
         self.copy_to_other_pane(JobKind::Copy, Some(paths), cx)

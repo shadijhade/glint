@@ -87,6 +87,8 @@ fn the_paste_tooltip_names_the_files_and_where_they_are_from() {
 }
 
 const ZIP: &str = "C:\\Work\\pack.zip";
+/// An archive that Glint can read and not write.
+const RAR: &str = "C:\\Work\\old.rar";
 
 /// The window's content: the bar in a box of a width the test sets.
 struct Shell {
@@ -126,11 +128,9 @@ fn disk() -> FakeDisk {
     );
     disk.folder("C:\\Other", vec![file("C:\\Other", "x.txt", 7, 0)]);
     disk.on_resolve("C:\\Other", "C:\\Other", true);
-    disk.archive_folder(
-        "C:\\Work\\pack.zip",
-        "C:\\Work\\pack.zip",
-        vec![file("C:\\Work\\pack.zip", "inner.txt", 4, 0)],
-    );
+    for archive in [ZIP, RAR] {
+        disk.archive_folder(archive, archive, vec![file(archive, "inner.txt", 4, 0)]);
+    }
     disk
 }
 
@@ -241,17 +241,19 @@ fn files_on_the_clipboard_give_paste_words_and_keep_its_name(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn in_an_archive_paste_never_says_what_it_would_paste(cx: &mut TestAppContext) {
+fn in_an_archive_paste_says_what_it_would_add_only_where_it_can(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, WIDE);
-    rig.go(ZIP);
-    rig.put_on_clipboard(copied(3, None, &["a", "b", "c"]));
-    let (disabled, bounds) = rig.find("Paste (Ctrl+V)").expect("Paste");
-    assert!(disabled, "an archive is read-only");
-    // No wider than with nothing copied.
-    rig.put_on_clipboard(Clip::Empty);
-    let (_, plain) = rig.find("Paste (Ctrl+V)").expect("Paste");
-    assert_eq!(bounds.size.width, plain.size.width);
+    for (archive, adds) in [(ZIP, true), (RAR, false)] {
+        rig.go(archive);
+        rig.put_on_clipboard(Clip::Empty);
+        let (_, plain) = rig.find("Paste (Ctrl+V)").expect("Paste");
+        rig.put_on_clipboard(copied(3, None, &["a", "b", "c"]));
+        let (disabled, bounds) = rig.find("Paste (Ctrl+V)").expect("Paste");
+        assert_eq!(!disabled, adds, "{archive}");
+        // The words make it wider.
+        assert_eq!(bounds.size.width > plain.size.width, adds, "{archive}");
+    }
 }
 
 #[gpui_kit::test]
@@ -332,7 +334,7 @@ fn the_copied_paths_button_is_in_every_place_but_the_recycle_bin(cx: &mut TestAp
     let _guard = testing::lock();
     let mut rig = open(cx, WIDE);
     rig.put_on_clipboard(Clip::Path("D:\\".into()));
-    rig.go(ZIP);
+    rig.go(RAR);
     assert!(rig.find("Paste (Ctrl+V)").is_some_and(|(disabled, _)| disabled));
     assert!(rig.find(GO).is_some_and(|(disabled, _)| !disabled));
     rig.go(glint_model::paths::THIS_PC);

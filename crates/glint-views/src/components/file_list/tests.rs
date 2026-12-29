@@ -3101,6 +3101,7 @@ mod added;
 mod facts;
 mod find_states;
 mod held;
+mod into_archive;
 mod marks;
 mod name_click;
 mod name_line;
@@ -4219,7 +4220,7 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
         Some((PathBuf::from(r"C:\pack\bundle.zip"), words.to_string()))
     );
     assert!(
-        matches!(&answers.get(), Answer::Accept(u) if u.copy == words),
+        matches!(&answers.get(), Answer::Accept(u) if u.copy == "Add to %1" && u.name == "bundle.zip"),
         "{:?}",
         answers.get()
     );

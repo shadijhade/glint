@@ -16,17 +16,17 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-struct Harness {
-    explorer: Entity<Explorer>,
-    disk: FakeDisk,
+pub(super) struct Harness {
+    pub explorer: Entity<Explorer>,
+    pub disk: FakeDisk,
     events: Rc<RefCell<Vec<ExplorerEvent>>>,
 }
 
 /// An Arabic archive and an Arabic file, so every name that is shown is also shown right to left.
-const ARCHIVE: &str = "C:\\a\\أرشيف.zip";
+pub(super) const ARCHIVE: &str = "C:\\a\\أرشيف.zip";
 const ARCHIVE_DIR: &str = "C:\\a\\أرشيف.zip";
 
-fn harness(cx: &mut TestAppContext) -> Harness {
+pub(super) fn harness(cx: &mut TestAppContext) -> Harness {
     let (explorer, disk, events) = explorer_on_disk(cx);
     fixture(&disk);
     Harness { explorer, disk, events }
@@ -97,7 +97,7 @@ impl EventRig for Harness {
 }
 
 impl Harness {
-    fn selected(&self, cx: &TestAppContext) -> Vec<String> {
+    pub(super) fn selected(&self, cx: &TestAppContext) -> Vec<String> {
         self.read(cx, |e| {
             e.active_tab()
                 .map(|t| t.selection.iter().map(|p| p.to_str().unwrap().to_owned()).collect())
@@ -106,7 +106,7 @@ impl Harness {
     }
 
     /// What archive work told the person, in order.
-    fn said(&self) -> Vec<ArchiveNotice> {
+    pub(super) fn said(&self) -> Vec<ArchiveNotice> {
         self.events()
             .into_iter()
             .filter_map(|e| match e {
@@ -117,7 +117,7 @@ impl Harness {
     }
 
     /// The newest archive job raised for the window, as the workspace receives it.
-    fn archive_job(&self) -> Option<ArchiveJob> {
+    pub(super) fn archive_job(&self) -> Option<ArchiveJob> {
         self.events().into_iter().rev().find_map(|e| match e {
             ExplorerEvent::FromArchive(job) => Some(job),
             _ => None,
@@ -143,7 +143,7 @@ impl Harness {
     }
 
     /// Two panes: the left on `C:\a`, the right on `C:\b`, the keyboard in the left.
-    fn two_panes(&self, cx: &mut TestAppContext) {
+    pub(super) fn two_panes(&self, cx: &mut TestAppContext) {
         assert!(self.go(cx, "C:\\a"));
         self.run(cx, Explorer::toggle_dual);
         assert!(self.go(cx, "C:\\b"));
@@ -394,103 +394,6 @@ fn a_failed_compression_is_told_with_its_reason_and_a_stopped_one_is_silent(cx: 
     let said = h.said();
     assert_eq!(said.len(), before + 1, "only its end");
     assert!(matches!(said.last(), Some(ArchiveNotice::Ended { .. })));
-}
-
-#[gpui_kit::test]
-fn pack_archive_adds_to_the_archive_in_a_lane_of_its_own_and_selects_it_with_no_undo(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    assert!(h.go(cx, "C:\\a"));
-    let before = h.names(cx);
-    let paths = vec![PathBuf::from("C:\\a\\one.txt"), PathBuf::from("C:\\a\\sub")];
-    h.task(cx, |e, cx| e.add_to_archive(paths.clone(), ARCHIVE.into(), cx));
-
-    assert_eq!(
-        h.disk.additions(),
-        [(paths, PathBuf::from(ARCHIVE), "tab1.1".to_string())]
-    );
-    assert_eq!(h.disk.archive_names(ARCHIVE), ["readme.txt", "one.txt", "sub"]);
-    assert!(h.disk.compressions().is_empty());
-    assert_eq!(h.names(cx), before, "no archive is made beside it");
-    assert_eq!(h.selected(cx), [ARCHIVE]);
-    assert_eq!(h.read(cx, |e| e.active_tab().and_then(|t| t.renaming.clone())), None);
-    assert!(matches!(
-        &h.said()[..],
-        [ArchiveNotice::Ended {
-            was_shown: false,
-            idle: true,
-            ..
-        }]
-    ));
-    assert!(h.next_undo(cx).is_none(), "the archive was rewritten in place");
-}
-
-#[gpui_kit::test]
-fn pack_archive_numbers_a_taken_name_reports_what_it_skipped_and_says_where_it_is_not_shown(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    h.disk.archive_contents(ARCHIVE, &[("one.txt", 5)]);
-    h.disk.skip_in_archive("C:\\a\\two.txt", "Access is denied");
-    assert!(h.go(cx, "C:\\b"));
-    h.task(cx, |e, cx| {
-        e.add_to_archive(
-            vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
-            ARCHIVE.into(),
-            cx,
-        )
-    });
-
-    assert_eq!(h.disk.archive_names(ARCHIVE), ["one.txt", "one (2).txt"]);
-    assert!(h.said().contains(&ArchiveNotice::Skipped {
-        count: 1,
-        names: vec!["two.txt".into()],
-        more: 0,
-        reason: "Access is denied".into(),
-        verb: SkippedVerb::Added,
-    }));
-    assert!(h.said().contains(&ArchiveNotice::Added {
-        what: Subject::Many(2),
-        archive: ARCHIVE.into(),
-    }));
-    assert_eq!(h.names(cx), ["b1.txt"], "the folder on screen is left alone");
-}
-
-#[gpui_kit::test]
-fn a_failed_pack_archive_names_the_archive_and_a_stopped_one_is_silent(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    assert!(h.go(cx, "C:\\a"));
-    h.disk
-        .fail_archive_next("Files can't be added to a password-protected archive");
-    h.task(cx, |e, cx| {
-        e.add_to_archive(vec!["C:\\a\\one.txt".into()], ARCHIVE.into(), cx)
-    });
-    assert!(h.said().contains(&ArchiveNotice::Failed {
-        what: ArchiveFailure::AddTo {
-            what: Subject::One("one.txt".into()),
-            archive: "أرشيف.zip".into(),
-        },
-        message: "Files can't be added to a password-protected archive".into(),
-    }));
-    assert_eq!(
-        h.disk.archive_names(ARCHIVE),
-        ["readme.txt"],
-        "the archive is left as it was"
-    );
-
-    let before = h.said().len();
-    h.disk.stop_archive_next();
-    h.task(cx, |e, cx| {
-        e.add_to_archive(vec!["C:\\a\\one.txt".into()], ARCHIVE.into(), cx)
-    });
-    let said = h.said();
-    assert_eq!(said.len(), before + 1, "only its end");
-    assert!(matches!(said.last(), Some(ArchiveNotice::Ended { .. })));
-
-    // Nothing to add does nothing.
-    h.task(cx, |e, cx| e.add_to_archive(Vec::new(), ARCHIVE.into(), cx));
-    assert_eq!(h.said().len(), before + 1);
-    assert_eq!(h.disk.additions(), []);
 }
 
 #[gpui_kit::test]

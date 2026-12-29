@@ -10,7 +10,7 @@
 //! The dwell itself is [`under`], which the list and the grid ([`Host`]) both call as files are dragged over them.
 
 use crate::drops;
-use crate::explorer::Rows;
+use crate::explorer::{Explorer, Rows};
 use crate::kit::prelude::*;
 use crate::kit::spoken;
 use crate::platform::dragdrop::{Answer, Under, are_promised};
@@ -56,6 +56,11 @@ thread_local! {
 pub(crate) fn snap(cx: &App) {
     #[cfg(test)]
     SNAPS.with(|snaps| snaps.set(snaps.get() + 1));
+    click(cx);
+}
+
+/// A touchpad's click, if the PC has one and the setting is on.
+fn click(cx: &App) {
     haptics::trigger(
         HapticCue::BasketSnap,
         state::try_settings(cx).is_none_or(|s| s.app.haptics),
@@ -102,18 +107,34 @@ pub(crate) trait Host: 'static {
 }
 
 /// Tells Windows that a drop here runs `recipe` on the file called `name`: the pill's words go on the dragged
-/// picture.
+/// picture. An archive's say whether the files are added or moved there.
 pub(crate) fn accept(name: String, recipe: &LegoAction, cx: &App) {
-    let words = pill_text(recipe).to_string();
-    drops::answer(
-        cx,
-        Answer::Accept(Under {
+    let under = if let LegoAction::PackArchive { target_archive, .. } = recipe {
+        drops::into_folder(name, target_archive, cx)
+    } else {
+        let words = pill_text(recipe).to_string();
+        Under {
             name,
             copy: words.clone(),
             moves: words,
             ..Under::default()
-        }),
-    );
+        }
+    };
+    drops::answer(cx, Answer::Accept(under));
+}
+
+/// Adds the files that were dropped on an archive to it, or moves them there, as the drop being made says. Any other recipe
+/// is given back, for the window to run.
+pub(crate) fn added(recipe: LegoAction, explorer: &Entity<Explorer>, cx: &mut App) -> Option<LegoAction> {
+    let LegoAction::PackArchive { files, target_archive } = recipe else {
+        return Some(recipe);
+    };
+    let action = drops::action(&files, &target_archive, cx)?;
+    click(cx);
+    explorer.update(cx, |_, cx| {
+        Explorer::drop_files(files, &target_archive, action, cx).detach();
+    });
+    None
 }
 
 /// The File Lego recipe for dropping `dragged` on `entry`, if there is one. What a shortcut leads to is asked for, and

@@ -610,7 +610,7 @@ impl Sidebar {
         let files = drops::dragged(event);
         let pins = matches!(drop::target_of(row), Some(drop::Target::Pins(_)));
         let row = row.clone();
-        let accepted = if let Some(file) = row.file() {
+        let accepted = if let Some(file) = row.opener() {
             let opens = self.opens_in(&file.location, files, cx);
             if let Some(opens) = &opens {
                 lego::accept(name, opens, cx);
@@ -618,7 +618,7 @@ impl Sidebar {
             opens.is_some()
         } else {
             let pins = pins && self.has_pins(files, cx);
-            let accepted = drop::under(&row, &name, files, pins);
+            let accepted = drop::under(&row, &name, files, pins, cx);
             if let Some(under) = &accepted {
                 drops::answer(cx, Answer::Accept(under.clone()));
             }
@@ -745,7 +745,7 @@ impl Sidebar {
         let Some(ix) = (0..self.rows.len()).find(|&row| over.is_on(&self.rows[row].key(), at, row == ix)) else {
             return;
         };
-        if let Some(file) = self.rows.get(ix).and_then(Row::file) {
+        if let Some(file) = self.rows.get(ix).and_then(Row::opener) {
             let program = file.location.clone();
             self.open_dropped(&program, files.paths(), window, cx);
             return;

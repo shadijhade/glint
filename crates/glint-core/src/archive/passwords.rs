@@ -283,7 +283,7 @@ pub(super) fn delete(copies: Vec<(String, Copied)>) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::compress::compress_as;
+    use super::super::compress::testing::compress_as;
     use super::super::open::spot;
     use super::super::tests::scratch;
     use super::super::unlock::unlock;

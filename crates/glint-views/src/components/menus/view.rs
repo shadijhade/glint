@@ -13,7 +13,7 @@ mod fit;
 pub(super) mod side;
 
 use super::filter::{self, Found};
-use super::spec::{Entry, Glyph, Head, Node, Run};
+use super::spec::{Entry, Glyph, Head, Node, Run, Switch};
 use super::windows::WindowsMenus;
 use crate::kit::menu_max_height;
 use crate::kit::prelude::*;
@@ -72,6 +72,17 @@ impl Spot {
         match self {
             Spot::Row(lv, _) => lv,
             Spot::Found(_) => 0,
+        }
+    }
+}
+
+/// Shows whether `switch` is `on` in every row of `nodes` that turns it on and off.
+fn tick(nodes: &mut [Node], switch: Switch, on: bool) {
+    for node in nodes {
+        match node {
+            Node::Item(entry) if entry.run == Run::Toggle(switch) => entry.check = Some(on),
+            Node::Menu { items, .. } => tick(items, switch, on),
+            _ => {}
         }
     }
 }
@@ -621,28 +632,41 @@ impl MenuView {
     fn activate(&mut self, cx: &mut Context<Self>) {
         let lv = self.active;
         let Some(level) = self.levels.get(lv) else { return };
-        match level.stop() {
+        let entry = match level.stop() {
+            Some(Stop::Row(i)) if self.opens(lv, i) => return self.enter(lv, i, cx),
             Some(Stop::Row(i)) => match level.nodes.get(i) {
-                _ if self.opens(lv, i) => self.enter(lv, i, cx),
-                Some(Node::Item(entry)) => Self::choose(entry, cx),
-                _ => {}
+                Some(Node::Item(entry)) => Some(entry),
+                _ => None,
             },
-            Some(Stop::Button(i, j)) => {
-                if let Some(Node::Strip(entries) | Node::Swatches(entries)) = level.nodes.get(i)
-                    && let Some(entry) = entries.get(j)
-                {
-                    Self::choose(entry, cx);
-                }
-            }
-            None => {}
+            Some(Stop::Button(i, j)) => match level.nodes.get(i) {
+                Some(Node::Strip(entries) | Node::Swatches(entries)) => entries.get(j),
+                _ => None,
+            },
+            None => None,
+        };
+        if let Some(run) = entry.filter(|entry| !entry.disabled).map(|entry| entry.run.clone()) {
+            self.choose(run, cx);
         }
     }
 
-    fn choose(entry: &Entry, cx: &mut Context<Self>) {
-        if entry.disabled || entry.run == Run::Nothing {
-            return;
+    /// Does `run`: a setting is turned on or off here, and the menu stays open. The host does the rest.
+    fn choose(&mut self, run: Run, cx: &mut Context<Self>) {
+        match run {
+            Run::Nothing => {}
+            Run::Toggle(switch) => {
+                let on = switch.flip(cx);
+                for level in &mut self.levels {
+                    tick(&mut level.nodes, switch, on);
+                }
+                for found in &mut self.found {
+                    if found.entry.run == run {
+                        found.entry.check = Some(on);
+                    }
+                }
+                cx.notify();
+            }
+            _ => cx.emit(MenuViewEvent::Chose(run)),
         }
-        cx.emit(MenuViewEvent::Chose(entry.run.clone()));
     }
 
     /// The keyboard.
@@ -785,8 +809,9 @@ impl MenuView {
 
     /// Chooses the found row the keyboard is on (nothing when nothing was found).
     fn choose_found(&mut self, cx: &mut Context<Self>) {
-        if let Some(found) = self.found.get(self.found_at) {
-            Self::choose(&found.entry, cx);
+        // Only what can be chosen is found.
+        if let Some(run) = self.found.get(self.found_at).map(|found| found.entry.run.clone()) {
+            self.choose(run, cx);
         }
     }
 

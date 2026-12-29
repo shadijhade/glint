@@ -786,7 +786,7 @@ impl AddressBar {
     fn crumb_peek(crumb: &CrumbView, hint: Option<SharedString>) -> Option<peek_card::Target> {
         // The card and its elements are told apart by the folder's key.
         let key = crumb.location.map_key();
-        crumb_takes_files(crumb).then(|| peek_card::Target {
+        crumb_folder(crumb).is_some().then(|| peek_card::Target {
             key: SharedString::from(format!("crumb-{key}")),
             element: SharedString::from(format!("{}-{key}", if hint.is_some() { "arrow" } else { "crumb" })),
             location: crumb.location.clone(),
@@ -797,8 +797,8 @@ impl AddressBar {
     }
 }
 
-/// The folder on disk or on a phone that a crumb is, when it takes files dropped on it and can be dragged out: not an
-/// archive, the phone itself, This PC, the Recycle Bin, Recent or the Gallery.
+/// The folder on disk or on a phone that a crumb is, when it can be dragged out: not an archive, the phone itself, This PC,
+/// the Recycle Bin, Recent or the Gallery.
 fn crumb_folder(crumb: &CrumbView) -> Option<&Path> {
     match &crumb.location {
         Location::Disk(folder) if !crumb.archive => Some(folder),
@@ -807,9 +807,14 @@ fn crumb_folder(crumb: &CrumbView) -> Option<&Path> {
     }
 }
 
-/// Whether a folder crumb takes files dropped on it and can be dragged out ([`crumb_folder`]).
-fn crumb_takes_files(crumb: &CrumbView) -> bool {
-    crumb_folder(crumb).is_some()
+/// Where `files` that are dropped on a crumb go: into its folder ([`crumb_folder`]), or into the archive or the folder in
+/// one that it is, if that takes them.
+fn crumb_dest(crumb: &CrumbView, files: &[PathBuf], cx: &App) -> Option<PathBuf> {
+    if let Some(folder) = crumb_folder(crumb) {
+        return Some(folder.to_path_buf());
+    }
+    let dest = crumb.location.in_archive_path().then(|| crumb.location.to_path_buf())?;
+    crate::drops::are_taken(files, &dest, cx).then_some(dest)
 }
 
 #[cfg(test)]

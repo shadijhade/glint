@@ -2064,6 +2064,30 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
 }
 
 #[gpui_kit::test]
+fn a_pinned_folder_in_a_zip_takes_files_and_one_in_a_rar_does_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let (yes, no) = (r"D:\pack.zip\2024", r"D:\old.rar\2024");
+    w.pin(yes);
+    w.pin(no);
+    let files = vec![PathBuf::from(r"D:\Inbox\a.txt")];
+    let answers = DropAnswers::default();
+    let row = w.row_of(&format!("p:{no}"));
+    w.drag_over(&answers, &files, ("place", row));
+    assert_eq!((answers.get(), w.lit()), (Answer::Refuse, None));
+    let row = w.row_of(&format!("p:{yes}"));
+    w.drag_over(&answers, &files, ("place", row));
+    assert!(matches!(answers.get(), Answer::Accept(under) if under.name == "2024" && under.copy == "Add to %1"));
+    w.drop_at(&answers, &files, ("place", row), DropEffect::Copy);
+    let added = w.disk.additions();
+    let added: Vec<_> = added
+        .iter()
+        .map(|(add, _)| (&add.archive, add.folder.as_str()))
+        .collect();
+    assert_eq!(added, [(&PathBuf::from(r"D:\pack.zip"), "2024")]);
+}
+
+#[gpui_kit::test]
 fn files_that_rest_on_a_closed_folder_open_it_in_the_tree(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);

@@ -128,7 +128,8 @@ pub enum FileListEvent {
     /// The zoom has nowhere to go: the list is as far out as it gets (or its tab is in columns, which have one
     /// size). The pane's stage gives a little, to say so.
     Limit { inward: bool },
-    /// Contextual file-on-file drop ("File Lego") was dropped onto a target file row.
+    /// Contextual file-on-file drop ("File Lego") was dropped onto a target file row. Never one for an archive, which has
+    /// its files already.
     FileLego(glint_model::file_lego::LegoAction),
 }
 

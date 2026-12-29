@@ -113,6 +113,10 @@ msgid "the compressor failed"
 msgstr "сбой компрессора"
 
 #: crates/glint-core/src/archive/compress.rs
+msgid "The new archive didn't read back as it was written"
+msgstr "Новый архив не прочитался так, как был записан"
+
+#: crates/glint-core/src/archive/compress.rs
 #: crates/glint-core/src/data_folder.rs
 msgid "Couldn't read “{path}”: {error}"
 msgstr "Не удалось прочитать «{path}»: {error}"
@@ -965,11 +969,11 @@ msgstr "Не удалось найти свободное имя"
 
 #: crates/glint-core/src/fsx.rs
 msgid ""
-"Archives open read-only in Glint. Copy items out of the archive to change "
+"Glint can't change what's in this archive. Copy items out of it to change "
 "them."
 msgstr ""
-"Архивы открываются в Glint только для чтения. Скопируйте элементы из архива, "
-"чтобы изменить их."
+"Glint не может изменить содержимое этого архива. Скопируйте элементы из "
+"архива, чтобы изменить их."
 
 #: crates/glint-core/src/fsx.rs crates/glint-views/src/notices.rs
 msgid "Shared folders are added, renamed and removed on {server} itself"
@@ -3724,7 +3728,9 @@ msgstr "Изображения"
 msgid "Audio"
 msgstr "Аудио"
 
+#. the title of the settings about zip and 7z files.
 #: crates/glint-model/src/file_types.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "Archives"
@@ -5846,15 +5852,15 @@ msgstr "В Корзине"
 
 #: crates/glint-ui/src/startup/toasts.rs
 msgid ""
-"Glint opens archives to look inside and copy out. To change what's in one, "
-"copy it out first."
+"Files can be added to a zip or a 7z. To change what's in an archive, copy it "
+"out first."
 msgstr ""
-"Glint открывает архивы, чтобы заглянуть внутрь и скопировать наружу. Чтобы "
-"изменить содержимое, сначала скопируйте его наружу."
+"Файлы можно добавлять в архивы zip и 7z. Чтобы изменить содержимое архива, "
+"сначала скопируйте его наружу."
 
 #: crates/glint-ui/src/startup/toasts.rs
-msgid "Archives are read-only"
-msgstr "Архивы доступны только для чтения"
+msgid "Not possible in an archive"
+msgstr "В архиве это невозможно"
 
 #. the items are on a phone, a camera or a player that is plugged in.
 #: crates/glint-ui/src/startup/toasts.rs
@@ -6643,8 +6649,8 @@ msgid "Copy folder path ({0})"
 msgstr "Скопировать путь к папке ({0})"
 
 #: crates/glint-views/src/components/address_bar/field.rs
-msgid "An archive, opened like a folder (read-only)"
-msgstr "Архив, открытый как папка (только для чтения)"
+msgid "An archive, opened like a folder"
+msgstr "Архив, открытый как папка"
 
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "What you deleted, to restore or delete for good"
@@ -7415,6 +7421,16 @@ msgstr ""
 "открыть или изменить. Получите доступ в самой папке или в её контекстном "
 "меню."
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid ""
+"Paste ({0}) or drop files to add them to the archive. To rename, change or "
+"delete what's in it, copy it out first."
+msgstr ""
+"Вставьте ({0}) или перетащите файлы, чтобы добавить их в архив. Чтобы "
+"переименовать, изменить или удалить его содержимое, сначала скопируйте его "
+"наружу."
+
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Read-only archive"
 msgstr "Архив только для чтения"
@@ -7422,12 +7438,12 @@ msgstr "Архив только для чтения"
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
-"Glint opens archives read-only. Copy ({0}), copy to the other pane or drag "
+"Glint can't change this archive. Copy ({0}), copy to the other pane or drag "
 "items to get them out; to change what's in the archive, copy it out first."
 msgstr ""
-"Glint открывает архивы только для чтения. Чтобы достать элементы, скопируйте "
-"их ({0}), скопируйте в другую панель или перетащите; чтобы изменить "
-"содержимое архива, сначала скопируйте его наружу."
+"Glint не может изменить этот архив. Чтобы достать элементы, скопируйте их "
+"({0}), скопируйте в другую панель или перетащите; чтобы изменить содержимое "
+"архива, сначала скопируйте его наружу."
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -9725,12 +9741,6 @@ msgstr "Звезда"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
 #: crates/glint-views/src/components/menus/mod.rs
-msgid "Nothing changes inside an archive"
-msgstr "Внутри архива ничего не меняется"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
 msgid "Windows keeps this folder closed"
 msgstr "Windows держит эту папку закрытой"
 
@@ -10325,6 +10335,16 @@ msgstr "Файл tar.zst"
 msgid "With a password…"
 msgstr "С паролем…"
 
+#. turned on and off in the menu "Compress to". The originals are the files that are compressed. They go to the Recycle Bin once the archive is made.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Delete the originals afterwards"
+msgstr "Затем удалить оригиналы"
+
+#. turned on and off in the menu "Compress to". "It" is the new archive.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Save it in the other pane"
+msgstr "Сохранить в другой панели"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Rename {n} item…"
@@ -10411,6 +10431,11 @@ msgstr "В другой панели не показано ничего, куд�
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Import marks…"
 msgstr "Импорт отметок…"
+
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Nothing changes inside an archive"
+msgstr "Внутри архива ничего не меняется"
 
 #: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
@@ -13957,6 +13982,33 @@ msgid "Deleting"
 msgstr "Удаление"
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Delete the originals after archiving"
+msgstr "Удалять оригиналы после архивации"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Items that are compressed or dropped on an archive go to the Recycle Bin "
+"once the archive is checked to hold all of them. Undo brings them back"
+msgstr ""
+"Элементы, сжатые или перетащенные на архив, отправляются в Корзину, когда "
+"проверено, что архив содержит их полностью. «Отменить» возвращает их"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Save new archives in the other pane"
+msgstr "Сохранять новые архивы в другой панели"
+
+#. "Compress to" is a menu's name.
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"With two panes, Compress to makes the archive in the folder of the other "
+"pane instead of beside the items"
+msgstr ""
+"Когда открыты две панели, «Сжать в» создаёт архив в папке другой панели, а "
+"не рядом с элементами"
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "Проводник"
 
@@ -17120,21 +17172,19 @@ msgstr "{format} · {items} прочитано за {time} ·"
 msgid ""
 "Glint already had the list of what's in {name} ({items}) in memory, and "
 "listed this folder from it in {read}; it was on screen {shown} after the "
-"click. The archive is read-only."
+"click."
 msgstr ""
 "Список содержимого {name} ({items}) уже был у Glint в памяти, и эта папка "
 "получена из него за {read}; на экране она появилась через {shown} после "
-"клика. Архив доступен только для чтения."
+"клика."
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid ""
 "Glint read the list of what's in {name} ({items}) in {archive_read}, without "
-"extracting anything; this folder was on screen {shown} after the click. The "
-"archive is read-only."
+"extracting anything; this folder was on screen {shown} after the click."
 msgstr ""
 "Glint прочитал список содержимого {name} ({items}) за {archive_read}, ничего "
-"не распаковывая; эта папка появилась на экране через {shown} после клика. "
-"Архив доступен только для чтения."
+"не распаковывая; эта папка появилась на экране через {shown} после клика."
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "index · listed in {time} ·"
@@ -22368,6 +22418,11 @@ msgstr "Контрольные суммы"
 msgid "File X-Ray: {name}"
 msgstr "Рентген файла: {name}"
 
+#. said beside files held over an archive, %1 being its name, such as "photos.zip".
+#: crates/glint-views/src/drops.rs
+msgid "Add to %1"
+msgstr "Добавить в %1"
+
 #: crates/glint-views/src/drops.rs
 msgid "Copy to %1"
 msgstr "Копировать в %1"
@@ -23854,11 +23909,16 @@ msgstr ""
 msgid "Not possible on {device}"
 msgstr "Невозможно на устройстве {device}"
 
+#. said in a zip or a 7z that is open like a folder. Files can be put into it, and what is in it can't be renamed, changed or deleted there.
 #: crates/glint-views/src/notices.rs
-msgid "Archives are read-only: open a folder in the other pane to copy into"
+msgid "Files can only be added here"
+msgstr "Здесь файлы можно только добавлять"
+
+#: crates/glint-views/src/notices.rs
+msgid ""
+"Files can't go into the archive in the other pane: open a folder there first"
 msgstr ""
-"Архивы доступны только для чтения: откройте в другой панели папку, чтобы "
-"копировать в неё"
+"В архив в другой панели нельзя поместить файлы: сначала откройте там папку"
 
 #: crates/glint-views/src/notices.rs
 msgid ""
@@ -24322,6 +24382,29 @@ msgid "Added {what} to “{archive}”"
 msgstr "Добавлено в «{archive}»: {what}"
 
 #: crates/glint-views/src/notices.rs
+msgid "Moved “{name}” into “{archive}”"
+msgstr "Перемещено в «{archive}»: «{name}»"
+
+#: crates/glint-views/src/notices.rs
+msgid "Moved {what} into “{archive}”"
+msgstr "Перемещено в «{archive}»: {what}"
+
+#. the file was to be deleted, as it is in an archive now. It wasn't.
+#: crates/glint-views/src/notices.rs
+msgid "“{name}” stays where it is"
+msgstr "«{name}» остаётся на месте"
+
+#. {what} is such as "3 items". They were to be deleted, as they are in an archive now. They weren't.
+#: crates/glint-views/src/notices.rs
+msgid "{what} stay where they are"
+msgstr "Остаются на месте: {what}"
+
+#. {archive} is the name of an archive, such as "photos.zip". "It" is the file, the folder or the items that the title names.
+#: crates/glint-views/src/notices.rs
+msgid "“{archive}” doesn't hold all of it as it is now"
+msgstr "В «{archive}» есть не всё в нынешнем виде"
+
+#: crates/glint-views/src/notices.rs
 msgid "{doing}… {percent}%"
 msgstr "{doing}… {percent}%"
 
@@ -24742,6 +24825,58 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid ""
+#~ "Archives open read-only in Glint. Copy items out of the archive to change "
+#~ "them."
+#~ msgstr ""
+#~ "Архивы открываются в Glint только для чтения. Скопируйте элементы из "
+#~ "архива, чтобы изменить их."
+
+#~ msgid "An archive, opened like a folder (read-only)"
+#~ msgstr "Архив, открытый как папка (только для чтения)"
+
+#~ msgid ""
+#~ "Glint opens archives read-only. Copy ({0}), copy to the other pane or "
+#~ "drag items to get them out; to change what's in the archive, copy it out "
+#~ "first."
+#~ msgstr ""
+#~ "Glint открывает архивы только для чтения. Чтобы достать элементы, "
+#~ "скопируйте их ({0}), скопируйте в другую панель или перетащите; чтобы "
+#~ "изменить содержимое архива, сначала скопируйте его наружу."
+
+#~ msgid ""
+#~ "Glint already had the list of what's in {name} ({items}) in memory, and "
+#~ "listed this folder from it in {read}; it was on screen {shown} after the "
+#~ "click. The archive is read-only."
+#~ msgstr ""
+#~ "Список содержимого {name} ({items}) уже был у Glint в памяти, и эта папка "
+#~ "получена из него за {read}; на экране она появилась через {shown} после "
+#~ "клика. Архив доступен только для чтения."
+
+#~ msgid ""
+#~ "Glint read the list of what's in {name} ({items}) in {archive_read}, "
+#~ "without extracting anything; this folder was on screen {shown} after the "
+#~ "click. The archive is read-only."
+#~ msgstr ""
+#~ "Glint прочитал список содержимого {name} ({items}) за {archive_read}, "
+#~ "ничего не распаковывая; эта папка появилась на экране через {shown} после "
+#~ "клика. Архив доступен только для чтения."
+
+#~ msgid ""
+#~ "Glint opens archives to look inside and copy out. To change what's in "
+#~ "one, copy it out first."
+#~ msgstr ""
+#~ "Glint открывает архивы, чтобы заглянуть внутрь и скопировать наружу. "
+#~ "Чтобы изменить содержимое, сначала скопируйте его наружу."
+
+#~ msgid "Archives are read-only"
+#~ msgstr "Архивы доступны только для чтения"
+
+#~ msgid "Archives are read-only: open a folder in the other pane to copy into"
+#~ msgstr ""
+#~ "Архивы доступны только для чтения: откройте в другой панели папку, чтобы "
+#~ "копировать в неё"
 
 #~ msgid "To the Recycle Bin (Shift: for good)"
 #~ msgstr "В Корзину (Shift: навсегда)"

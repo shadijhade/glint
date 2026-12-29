@@ -318,6 +318,23 @@ fn when_a_name_opens_and_where_a_new_tab_goes_can_be_chosen(cx: &mut TestAppCont
     assert_eq!(chosen(&mut visual), (false, false, true));
 }
 
+/// Issue #148.
+#[gpui_kit::test]
+fn originals_can_go_once_they_are_archived_and_archives_be_made_in_the_other_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    let chosen = |visual: &mut VisualTestContext| {
+        let archives = settings(visual).archives;
+        (archives.deletes_originals, archives.in_other_pane)
+    };
+    assert_eq!(chosen(&mut visual), (false, false));
+    go_to(&mut visual, "copying");
+    click(&mut visual, "settings-switch-archives-delete-originals");
+    assert_eq!(chosen(&mut visual), (true, false));
+    click(&mut visual, "settings-switch-archives-in-other-pane");
+    assert_eq!(chosen(&mut visual), (true, true));
+}
+
 /// Issue #155.
 #[gpui_kit::test]
 fn videos_can_begin_with_their_covers(cx: &mut TestAppContext) {

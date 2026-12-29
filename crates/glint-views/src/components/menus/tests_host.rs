@@ -963,6 +963,31 @@ fn of_two_compared_files_the_one_in_the_pane_that_reads_first_is_on_the_left(cx:
     assert_eq!([left(), left(), left()], [ALPHA, "C:\\y\\alpha.txt", ALPHA]);
 }
 
+/// Issue #148.
+#[gpui_kit::test]
+fn a_new_archive_is_offered_a_place_in_the_other_pane_where_it_can_be_made(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = host_disk();
+    disk.folder("C:\\y", vec![]);
+    disk.archive_folder("C:\\x\\pack.zip", "C:\\x\\pack.zip", vec![]);
+    disk.archive_folder("C:\\x\\old.rar", "C:\\x\\old.rar", vec![]);
+    let mut rig = rig_on(cx, &disk, "C:\\x");
+    let explorer = rig.ui.explorer.clone();
+    let mut is_offered_beside = |other: &str| {
+        let beside = explorer.update(&mut rig.ui.visual, |e, cx| {
+            e.open_in_other_pane(Location::from_path(other), None, cx)
+        });
+        rig.ui.visual.foreground_executor().block_test(beside);
+        rig.ui.visual.run_until_parked();
+        rig.opened_on(ALPHA);
+        let menu = rig.ui.nodes();
+        let row = find(submenu(&menu, "Compress to"), "Save it in the other pane");
+        !row.expect("the row").disabled
+    };
+    let others = ["C:\\y", "C:\\x\\pack.zip", "C:\\x\\old.rar", "C:\\x"];
+    assert_eq!(others.map(&mut is_offered_beside), [true, false, false, true]);
+}
+
 #[test]
 fn a_dual_panes_rows_say_what_the_other_pane_cannot_do() {
     let _guard = english();

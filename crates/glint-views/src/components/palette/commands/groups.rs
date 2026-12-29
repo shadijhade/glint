@@ -868,7 +868,7 @@ pub(super) fn edit_commands(inputs: &Inputs, place: &Place, push: &mut impl FnMu
         );
     }
     push(
-        makes,
+        place.takes_files(),
         Command::action("paste", t!("Paste"), I::ClipboardPaste, || Box::new(actions::Paste)),
     );
     push(
@@ -886,7 +886,7 @@ pub(super) fn edit_commands(inputs: &Inputs, place: &Place, push: &mut impl FnMu
 }
 
 /// The basket's drawer, Add to basket, and the basket's own jobs while it holds something.
-fn basket_rows(inputs: &Inputs, writable: bool, place: &Place, push: &mut impl FnMut(bool, Command)) {
+fn basket_rows(inputs: &Inputs, place: &Place, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
         true,
@@ -912,7 +912,7 @@ fn basket_rows(inputs: &Inputs, writable: bool, place: &Place, push: &mut impl F
     // Its drawer calls these "Zip" or "Move here". Here they stand among the selection's own commands, so each says that
     // it is the basket's.
     let holds = inputs.basket > 0;
-    let here = holds && writable && !inputs.listing.finding && !place.shut();
+    let here = holds && place.takes_files();
     push(
         here,
         menu(
@@ -968,7 +968,7 @@ pub(super) fn basket_and_properties(
     push: &mut impl FnMut(bool, Command),
 ) {
     use IconName as I;
-    basket_rows(inputs, writable, place, push);
+    basket_rows(inputs, place, push);
     push(
         writable
             && !inputs.listing.finding
@@ -1210,6 +1210,7 @@ pub(super) struct Shares {
 }
 
 /// Where the tab is, worked out once for every condition.
+#[expect(clippy::struct_excessive_bools, reason = "each is one thing about the place")]
 pub(super) struct Place {
     /// In the Recycle Bin (not a search of it).
     pub(super) bin: bool,
@@ -1221,6 +1222,8 @@ pub(super) struct Place {
     pub(super) shares: Shares,
     /// What the tab lists.
     pub(super) listing: Listing,
+    /// Whether the tab is in an archive that files can be added to.
+    pub(super) adds_files: bool,
     /// Whether Windows keeps this account out of the folder.
     pub(super) closed: Closed,
     /// The other pane's folder, when things can go into it.
@@ -1243,6 +1246,7 @@ impl Place {
                 chosen: inputs.chosen_entries.iter().any(|e| kept_by(e).is_some()),
             },
             listing: inputs.listing,
+            adds_files: inputs.adds_files,
             closed: inputs.closed,
             other: inputs.other_pane.clone(),
         }
@@ -1252,6 +1256,12 @@ impl Place {
     /// its storages.
     pub(super) fn writable(&self) -> bool {
         self.in_folder && !self.listing.in_archive && !self.shares.listed
+    }
+
+    /// Whether files can be put in what the tab shows: a folder where things can be made, or an archive that they can be
+    /// added to.
+    pub(super) fn takes_files(&self) -> bool {
+        (self.writable() || self.adds_files) && !self.listing.finding && !self.shut()
     }
 
     /// Windows keeps this account out of the folder.

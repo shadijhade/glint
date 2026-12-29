@@ -2,7 +2,7 @@
 
 use super::{
     AddressBar, AddressBarEvent, Beside, CrumbView, DRAG_THRESHOLD, Look, Needs, PathPart, Start, Suggestion,
-    crumb_folder, crumb_takes_files, flyout, icon_of, keys, look_icon, suggestion_name, tip,
+    crumb_dest, crumb_folder, flyout, icon_of, keys, look_icon, suggestion_name, tip,
 };
 use super::{ListCancel, ListComplete, ListDown, ListUp};
 use crate::actions::{self, GoToCopied};
@@ -656,12 +656,14 @@ impl AddressBar {
                     shown.map(|shown| m.first + shown)
                 } else {
                     None
-                }
-                .filter(|&i| this.seen.crumbs.get(i).is_some_and(crumb_takes_files));
-                if let Some(crumb) = under.and_then(|i| this.seen.crumbs.get(i))
-                    && let Some(folder) = crumb_folder(crumb)
-                {
-                    let words = crate::drops::into_folder(crumb.name.clone(), folder);
+                };
+                let found = under.and_then(|i| {
+                    let crumb = this.seen.crumbs.get(i)?;
+                    let dest = crumb_dest(crumb, crate::drops::dragged(event), cx)?;
+                    Some((i, crate::drops::into_folder(crumb.name.clone(), &dest, cx)))
+                });
+                let under = found.as_ref().map(|(i, _)| *i);
+                if let Some((_, words)) = found {
                     crate::drops::answer(cx, dragdrop::Answer::Accept(words));
                 }
                 if this.drop_over != under {
@@ -674,10 +676,11 @@ impl AddressBar {
                     return;
                 };
                 cx.notify();
-                let Some(dest) = this.seen.crumbs.get(i).and_then(crumb_folder).map(Path::to_path_buf) else {
+                let paths = drop.paths().to_vec();
+                let crumb = this.seen.crumbs.get(i);
+                let Some(dest) = crumb.and_then(|crumb| crumb_dest(crumb, &paths, cx)) else {
                     return;
                 };
-                let paths = drop.paths().to_vec();
                 let Some(action) = crate::drops::action(&paths, &dest, cx) else {
                     return;
                 };
@@ -852,7 +855,7 @@ impl AddressBar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + ParentElement + use<> {
         let title: SharedString = if crumb.archive {
-            t!("An archive, opened like a folder (read-only)")
+            t!("An archive, opened like a folder")
         } else if crumb.location.is_recycle_bin() {
             t!("What you deleted, to restore or delete for good")
         } else if let Some(place) = crumb.location.plugin_place() {

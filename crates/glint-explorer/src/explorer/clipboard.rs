@@ -2,11 +2,13 @@
 //!
 //! Files go on the clipboard the way File Explorer puts them, so they paste there too, and files copied there
 //! paste here. Cut items show dimmed until pasted ([`Explorer::cut_paths`]). A paste is a copy or move through
-//! Windows' file engine (or the copy queue where Settings say so). Files that another program has there without a path are
-//! written to disk first, and with no files at all, a picture or text on the clipboard becomes a new file.
+//! Windows' file engine (or the copy queue where Settings say so), and in a zip or a 7z the files are added to it. Files
+//! that another program has there without a path are written to disk first, and with no files at all, a picture or text on
+//! the clipboard becomes a new file.
 
 use super::archive::{fetching, unstage};
 use super::archive_types::Promise;
+use super::into_archive::{add_into, archive_at};
 use super::model::Explorer;
 use super::nav::same_item;
 use super::ops::{droppable, keeper_of, listed_by, notify_failed, placed, queues, run_op_busy};
@@ -197,14 +199,14 @@ impl Explorer {
         if !pastes_into(dest) || Self::kept_notice(listed_by(dest), cx) {
             return None;
         }
+        if !self.takes_files(dest) {
+            Self::read_only_notice(cx);
+            return None;
+        }
         let here = self
             .tabs
             .get(&tab)
             .is_some_and(|t| same_item(dest, Path::new(&t.location.os_text())));
-        if here && self.archive_of(Some(tab)).is_some() {
-            Self::read_only_notice(cx);
-            return None;
-        }
         if here && self.closed_of(Some(tab)) {
             self.closed_notice(Some(tab), cx);
             return None;
@@ -214,14 +216,14 @@ impl Explorer {
 
     /// Paste with the copy queue: what's on the clipboard copied (or, cut, moved) into `dest` in turn, with Pause
     /// and Resume, and checked after copying (Settings → Copying and deleting). What the queue doesn't do is pasted as ever
-    /// (`queues`).
+    /// (`queues`), and what goes into an archive.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
-        if !pastes_into(&dest) || Self::kept_notice(listed_by(&dest), cx) {
+        let Some(tab) = self.paste_target(&dest, cx) else {
             return Task::ready(());
-        }
-        let (tab, reading) = (self.active_tab_id(), self.source.clipboard_get_files());
+        };
+        let reading = self.source.clipboard_get_files();
         cx.spawn(async move |this, cx| {
             let files = match reading.await {
                 Ok(files) => files,
@@ -238,7 +240,7 @@ impl Explorer {
                 ClipboardMode::Cut => JobKind::Move,
                 ClipboardMode::Copy => JobKind::Copy,
             };
-            if !queues(&files.paths, &dest) {
+            if !queues(&files.paths, &dest) || archive_at(&this, cx, &dest).await.is_some() {
                 return paste_files(&this, cx, files, dest, tab).await;
             }
             match queue_take(&this, cx, kind, files.paths, dest).await {
@@ -261,6 +263,10 @@ impl Explorer {
         let Some(tab) = self.paste_target(&dest, cx) else {
             return Task::ready(());
         };
+        if self.adds_to_archive(&dest) {
+            Self::read_only_notice(cx);
+            return Task::ready(());
+        }
         let (reading, began) = (self.source.clipboard_get_files(), Instant::now());
         cx.spawn(async move |this, cx| {
             let files = match reading.await {
@@ -292,6 +298,17 @@ impl Explorer {
 /// Copies `files`, or moves them when they were cut, into `dest`, and selects them there while `tab` still shows it.
 async fn paste_files(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: ClipboardFiles, dest: PathBuf, tab: TabId) {
     let ClipboardFiles { paths: sources, mode } = files;
+    if let Some(into) = archive_at(this, cx, &dest).await {
+        let kind = match mode {
+            ClipboardMode::Cut => JobKind::Move,
+            ClipboardMode::Copy => JobKind::Copy,
+        };
+        let added = add_into(this, cx, sources, into, kind).await;
+        if added.is_some() && mode == ClipboardMode::Cut {
+            forget_cut(this, cx).await;
+        }
+        return;
+    }
     let (count, began) = (sources.len(), Instant::now());
     let (from, to) = (sources.clone(), dest.clone());
     let (op, working) = match mode {
@@ -352,13 +369,19 @@ async fn copy_into_each(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: V
 }
 
 /// Ctrl+V with no files on disk on the clipboard. Those that another program has for it are written into a folder of
-/// Glint's own and pasted from there like any others. With none, the picture or text on it becomes a new file.
+/// Glint's own and pasted from there like any others. With none, the picture or text on it becomes a new file, but not in
+/// an archive.
 async fn paste_the_rest(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: PathBuf, tab: TabId) {
     let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
         return;
     };
     if !source.clipboard_promises() {
-        return paste_as_file(this, cx, &*source, dest, tab).await;
+        if archive_at(this, cx, &dest).await.is_none() {
+            return paste_as_file(this, cx, &*source, dest, tab).await;
+        }
+        let nothing = OpNotice::NoFilesOnClipboard;
+        this.update(cx, |_, cx| cx.emit(ExplorerEvent::Operation(nothing))).ok();
+        return;
     }
     let Ok(staged) = fetching(this, cx, Promise::Copied).await else {
         return;

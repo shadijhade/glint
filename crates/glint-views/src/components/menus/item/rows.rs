@@ -3,7 +3,7 @@
 use super::{Cloud, Facts, entry_node, is_program, path_text};
 use crate::components::menus::folder::why_find;
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk, windows_reads};
-use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
+use crate::components::menus::spec::{Command, Entry, Node, Run, Switch, Task, separator, when};
 use crate::components::menus::{CloudPin, CompressFormat, MenuData, MenuEvent, custom, plugins, quick, send_to};
 use crate::components::sidebar::pins::MOST_AT_ONCE;
 use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
@@ -13,7 +13,7 @@ use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
-use glint_model::store::PinKind;
+use glint_model::store::{ArchiveSettings, PinKind};
 use glint_model::text::shortened;
 use std::borrow::Cow;
 use std::cell::LazyCell;
@@ -40,13 +40,14 @@ impl Facts<'_> {
             Entry::command(t!("Copy"), IconName::Copy, Command::Copy),
         ];
         if let Some(e) = one.filter(|e| e.dir) {
+            let takes_files = !fixed || (self.archived.is_some() && self.c.adds_files);
             strip.push(
                 Entry::ask(
                     t!("Paste into folder"),
                     IconName::ClipboardPaste,
                     MenuEvent::PasteInto { folder: e.path.clone() },
                 )
-                .disabled_because(fixed, why_fixed.as_ref()),
+                .disabled_because(!takes_files, why_fixed.as_ref()),
             );
         } else if n > 1 && targets.iter().all(|e| e.dir) {
             let folders = targets.iter().map(|e| e.path.clone()).collect();
@@ -701,9 +702,19 @@ impl Facts<'_> {
         }
     }
 
-    /// The Compress to submenu: a format each, then with a password.
+    /// The Compress to submenu: a format each, then with a password, then what becomes of the originals and where the archive
+    /// is made.
     fn compress_menu(&self) -> Node {
         let paths = &self.paths;
+        let ArchiveSettings {
+            deletes_originals,
+            in_other_pane,
+        } = self.c.archives;
+        let toggle = |label: SharedString, switch: Switch, on: bool| {
+            let mut entry = Entry::new(label, IconName::Check, Run::Toggle(switch)).checked(on);
+            entry.icon = None;
+            entry
+        };
         let compress = |label: SharedString, format| {
             Some(
                 Entry::ask(
@@ -733,6 +744,28 @@ impl Facts<'_> {
                     )
                     .node(),
                 ),
+                Some(separator()),
+                // For translators: turned on and off in the menu "Compress to". The originals are the files that are
+                // compressed. They go to the Recycle Bin once the archive is made.
+                Some(
+                    toggle(
+                        t!("Delete the originals afterwards"),
+                        Switch::DeletesOriginals,
+                        deletes_originals,
+                    )
+                    .node(),
+                ),
+                when(self.c.split, || {
+                    // For translators: turned on and off in the menu "Compress to". "It" is the new archive.
+                    let label = t!("Save it in the other pane");
+                    // Beside the items, while there is no folder for it there.
+                    toggle(label, Switch::InOtherPane, in_other_pane)
+                        .disabled_because(
+                            !self.c.other_holds_archive,
+                            Some(&t!("Open a folder in the other pane first")),
+                        )
+                        .node()
+                }),
             ],
         )
     }

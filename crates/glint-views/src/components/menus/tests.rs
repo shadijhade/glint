@@ -187,7 +187,15 @@ fn a_file_gets_its_items_in_order() {
     assert_eq!(labels(submenu(&menu, "Inspect & check")), ["File X-Ray"]);
     assert_eq!(
         labels(submenu(&menu, "Compress to")),
-        ["Zip file", "7z file", "tar.zst file", "-", "With a password…"]
+        [
+            "Zip file",
+            "7z file",
+            "tar.zst file",
+            "-",
+            "With a password…",
+            "-",
+            "Delete the originals afterwards",
+        ]
     );
     assert_eq!(
         labels(submenu(&menu, "More")),
@@ -664,6 +672,62 @@ fn inside_an_archive_changes_are_greyed_out_and_a_note_says_why() {
         find(&menu, "Read-only: inside an archive").map(|e| e.disabled),
         Some(true)
     );
+}
+
+#[test]
+fn an_archive_that_takes_files_offers_paste_and_nothing_else_that_changes_it() {
+    let _guard = english();
+    let only_added = "Files can only be added here";
+    let is_on = |menu: &[Node], label: &str| find(menu, label).map(|e| !e.disabled);
+    let why = |menu: &[Node], label: &str| find(menu, label).and_then(|e| e.why_not.clone());
+
+    let inner = with_attrs(folder("C:\\x\\pack.zip", "2024"), attr::IN_ARCHIVE);
+    let mut c = ctx();
+    c.archive = Some(an_archive());
+    c.adds_files = true;
+    let menu = item_menu(&[inner], &c);
+    assert_eq!(is_on(&menu, "Paste into folder"), Some(true));
+    for fixed in ["Cut", "Rename", "Delete"] {
+        assert_eq!(is_on(&menu, fixed), Some(false), "{fixed}");
+        assert_eq!(why(&menu, fixed).as_deref(), Some(only_added), "{fixed}");
+    }
+    assert_eq!(labels(&menu).last().map(String::as_str), Some(only_added));
+
+    let mut c = shown_folder();
+    if let Some(view) = &mut c.view {
+        view.archive = Some(an_archive());
+    }
+    c.adds_files = true;
+    let menu = folder_menu(&Location::from_path("C:\\x\\pack.zip"), true, &c);
+    assert_eq!(is_on(&menu, "Paste"), Some(true));
+    assert_eq!(is_on(&menu, "New folder"), Some(false));
+    assert_eq!(why(&menu, "New folder").as_deref(), Some(only_added));
+    assert_eq!(labels(&menu).last().map(String::as_str), Some(only_added));
+}
+
+#[test]
+fn compress_to_shows_what_settings_say_of_the_originals_and_with_two_panes_of_the_place() {
+    let _guard = english();
+    let mut c = ctx();
+    c.archives.deletes_originals = true;
+    let rows = ["Delete the originals afterwards", "Save it in the other pane"];
+    let ticks = |c: &ItemCtx| {
+        let menu = item_menu(&[text("alpha.txt")], c);
+        rows.map(|row| find(submenu(&menu, "Compress to"), row).and_then(|entry| entry.check))
+    };
+    assert_eq!(ticks(&c), [Some(true), None]);
+    c.split = true;
+    assert_eq!(ticks(&c), [Some(true), Some(false)]);
+
+    // The place is greyed out while the other pane has none for it.
+    let why = |c: &ItemCtx| {
+        let menu = item_menu(&[text("alpha.txt")], c);
+        find(submenu(&menu, "Compress to"), "Save it in the other pane").map(|e| (e.disabled, e.why_not.clone()))
+    };
+    let first = "Open a folder in the other pane first";
+    assert_eq!(why(&c), Some((true, Some(first.into()))));
+    c.other_holds_archive = true;
+    assert_eq!(why(&c), Some((false, None)));
 }
 
 #[test]
@@ -2045,6 +2109,60 @@ fn a_submenu_opens_beside_the_menu_and_choosing_in_it_tells_the_window(cx: &mut 
         [MenuEvent::Compress {
             paths: [ALPHA.to_string()].into(),
             format: CompressFormat::SevenZ,
+        }]
+    );
+}
+
+#[gpui_kit::test]
+fn a_row_that_turns_a_setting_on_or_off_ticks_and_the_menu_stays_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &disk(), "C:\\x");
+    ui.select(&[ALPHA]);
+    ui.open_menu(Some(ALPHA), Some(at(100., 10.)), false);
+    let label = "Delete the originals afterwards";
+    // What the row shows, and what Settings say.
+    let now = |ui: &mut Ui| {
+        let ticked = find(&ui.nodes(), label).and_then(|entry| entry.check);
+        let set = ui
+            .visual
+            .update(|_, cx| crate::state::settings(cx).archives.deletes_originals);
+        (ticked, set)
+    };
+    ui.click("Compress to");
+    assert_eq!(now(&mut ui), (Some(false), false));
+    ui.click(label);
+    assert_eq!((ui.is_open(), ui.depth()), (true, 2));
+    assert_eq!(now(&mut ui), (Some(true), true));
+    // By the keyboard, on the row that has it.
+    ui.press("up");
+    ui.press("down");
+    assert_eq!(ui.selected().as_deref(), Some(label));
+    ui.press("enter");
+    assert_eq!((ui.is_open(), ui.depth()), (true, 2));
+    assert_eq!(now(&mut ui), (Some(false), false));
+    // Found by its words, it works as well, and what is chosen next goes by it.
+    ui.press("left");
+    for letter in ["o", "r", "i", "g", "i", "n", "a", "l"] {
+        ui.press(letter);
+    }
+    assert_eq!(ui.selected().as_deref(), Some(label));
+    ui.press("enter");
+    assert!(ui.is_open());
+    let set = |ui: &mut Ui| {
+        ui.visual
+            .update(|_, cx| crate::state::settings(cx).archives.deletes_originals)
+    };
+    assert!(set(&mut ui));
+    ui.press("escape");
+    ui.click("Compress to");
+    assert_eq!(now(&mut ui), (Some(true), true));
+    ui.click("Zip file");
+    assert!(!ui.is_open());
+    assert_eq!(
+        ui.events(),
+        [MenuEvent::Compress {
+            paths: [ALPHA.to_string()].into(),
+            format: CompressFormat::Zip,
         }]
     );
 }

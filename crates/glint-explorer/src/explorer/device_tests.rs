@@ -176,7 +176,17 @@ fn what_needs_a_disk_says_so_on_a_phone(cx: &mut TestAppContext) {
     h.disk.set_clipboard(&[ONE], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste_as_links(None, cx));
     assert_eq!(heard(&h), (not_there(), vec![]), "a link on it");
-    assert_eq!((h.disk.compressions().len(), h.disk.linked().len()), (0, 0));
+    h.disk.folder("C:\\z", vec![file("C:\\z", "old.zip", 9, 1)]);
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(photo(), Path::new("C:\\z\\old.zip"), DropAction::Copy, cx)
+    });
+    assert_eq!(heard(&h), (not_there(), vec![]), "adding to an archive");
+    let asked = (
+        h.disk.compressions().len(),
+        h.disk.linked().len(),
+        h.disk.additions().len(),
+    );
+    assert_eq!(asked, (0, 0, 0));
 }
 
 /// Every folder of it is asked for by itself, and slowly: what is shown is narrowed as it is typed, and nothing goes below.

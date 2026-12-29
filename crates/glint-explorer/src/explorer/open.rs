@@ -59,7 +59,7 @@ impl Explorer {
         cx.emit(ExplorerEvent::Notice(Notice::InRecycleBin));
     }
 
-    /// Archives open read-only: says so when something would change one.
+    /// What is in an archive can't be changed: says so when something would.
     pub fn read_only_notice(cx: &mut Context<Self>) {
         cx.emit(ExplorerEvent::Notice(Notice::ReadOnly));
     }

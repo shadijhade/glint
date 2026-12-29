@@ -1059,6 +1059,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
             in_archive: archive.is_some(),
             flat: e.is_flat(tab.id),
         },
+        adds_files: archive.is_some() && e.adds_to_archive(&tab.location.to_path_buf()),
         view: View {
             can_flat: e.can_flatten(tab.id),
             mode: tab.view,

@@ -54,10 +54,13 @@ pub struct FolderFacts {
 
 /// Whether a tab's items can be changed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each is one thing about the place")]
 pub struct Access {
     /// Nothing in it can be changed: an archive, the Recycle Bin, a folder Windows keeps closed, a server's list of
     /// shares.
     pub read_only: bool,
+    /// It is an archive that files can be added to.
+    pub adds_files: bool,
     /// Windows keeps the folder closed to this account.
     pub closed: bool,
     /// The Recycle Bin itself (not a search in it).
@@ -154,6 +157,7 @@ impl Facts {
             view: cover.is_none().then_some(tab.view),
             access: Access {
                 read_only: archive.is_some() || closed || bin || is_kept,
+                adds_files: archive.is_some() && explorer.adds_to_archive(&tab.location.to_path_buf()),
                 closed,
                 bin,
             },
@@ -166,7 +170,7 @@ impl Facts {
             panes: Panes {
                 dual: explorer.is_dual(),
                 compare: explorer.compared_panes().is_some(),
-                // An archive in the other pane is read-only, and Windows may keep its folder closed: nothing goes
+                // An archive in the other pane may take no files, and Windows may keep its folder closed: nothing goes
                 // into either.
                 other: explorer.other_pane_folder().is_some(),
             },
@@ -200,6 +204,12 @@ impl Facts {
     #[must_use]
     pub fn can_make(&self) -> bool {
         self.folder.in_folder && !self.shows.find
+    }
+
+    /// Files can be put here: in a folder that can be changed, or in an archive that they can be added to.
+    #[must_use]
+    pub fn takes_files(&self) -> bool {
+        self.can_make() && (!self.access.read_only || self.access.adds_files)
     }
 
     /// Disk usage's map and Folder sizes are for a folder on disk you may read.

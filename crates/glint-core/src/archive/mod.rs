@@ -44,8 +44,8 @@ mod sizes;
 pub use sizes::{Sizes, Usage, folder_sizes, usage};
 mod staging;
 pub use staging::{
-    Skipped, StagePurpose, Staged, archive_add, archive_compress, archive_extract_here, archive_stage, archive_unstage,
-    cancel_archive_stage,
+    AddRequest, CompressRequest, Packed, Skipped, StagePurpose, Staged, archive_add, archive_compress,
+    archive_extract_here, archive_stage, archive_unstage, cancel_archive_stage,
 };
 mod stream;
 mod tar;
@@ -53,6 +53,7 @@ pub(crate) mod tree;
 pub(crate) use tree::clean_name;
 mod unlock;
 pub use unlock::archive_unlock;
+mod whole;
 
 use crate::host::async_runtime::JoinError;
 use crate::{fsx, said};

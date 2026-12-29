@@ -107,9 +107,9 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
         ))
         .title(t!("In the Recycle Bin")),
         Notice::ReadOnly => Notification::info(t!(
-            "Glint opens archives to look inside and copy out. To change what's in one, copy it out first."
+            "Files can be added to a zip or a 7z. To change what's in an archive, copy it out first."
         ))
-        .title(t!("Archives are read-only")),
+        .title(t!("Not possible in an archive")),
         Notice::SharedBy { server } => only_there(Keeper::Server(server)),
         Notice::StoragesOf { device } => only_there(Keeper::Device(device)),
         // For translators: the items are on a phone, a camera or a player that is plugged in.

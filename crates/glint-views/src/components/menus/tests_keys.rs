@@ -16,6 +16,7 @@ impl Run {
             Run::Command(command) => Some(command_key(*command).to_string()),
             Run::Do(task) => Some(task_key(task)),
             Run::Ask(event) => event_key(event),
+            Run::Toggle(switch) => Some(format!("toggle:{switch:?}")),
         }
     }
 }

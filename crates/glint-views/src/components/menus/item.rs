@@ -30,6 +30,7 @@ use glint_model::entries::{
 };
 use glint_model::location::Location;
 use glint_model::paths::{Keeper, device_name, into_text, same_path};
+use glint_model::store::ArchiveSettings;
 use std::cell::OnceCell;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -49,6 +50,8 @@ pub struct ItemCtx {
     pub find: bool,
     /// The archive the folder is in.
     pub archive: Option<InArchive>,
+    /// Files can be added to that archive.
+    pub adds_files: bool,
     /// Another pane is shown beside this one.
     pub split: bool,
     /// A folder is opened side by side in this tab. False in dual-pane view, where that is the other pane.
@@ -75,6 +78,11 @@ pub struct ItemCtx {
     /// The one target, when it is a folder that everything can be taken out of
     /// ([`Explorer::can_take_out`](crate::explorer::Explorer::can_take_out)).
     pub comes_apart: Option<FileEntry>,
+    /// What Settings say of new archives.
+    pub archives: ArchiveSettings,
+    /// An archive of the targets can be made in the other pane's folder
+    /// ([`Explorer::other_pane_for_archive`](crate::explorer::Explorer::other_pane_for_archive)).
+    pub other_holds_archive: bool,
 }
 
 /// What the menu's parts share: the items and what was worked out about them.
@@ -139,7 +147,7 @@ impl<'a> Facts<'a> {
         let fixed = archived.is_some() || closed;
         // Why what changes things is greyed out: the first cause that holds.
         let why_fixed: Option<SharedString> = if archived.is_some() {
-            Some(t!("Nothing changes inside an archive"))
+            Some(why_archived(c.adds_files))
         } else if closed {
             Some(t!("Windows keeps this folder closed"))
         } else {
@@ -335,9 +343,24 @@ pub(super) fn import_marks_row(path: &str, name: &str) -> Option<Node> {
     Some(Node::Item(entry))
 }
 
-/// The note that ends a menu in an archive: why what changes things is greyed out.
-pub(super) fn read_only_note() -> Node {
-    Entry::note(t!("Read-only: inside an archive"), IconName::PencilOff).node()
+/// Why what changes things is greyed out in an archive. `adds_files` says that files can be added to it.
+pub(super) fn why_archived(adds_files: bool) -> SharedString {
+    if adds_files {
+        notices::only_added()
+    } else {
+        t!("Nothing changes inside an archive")
+    }
+}
+
+/// The note that ends a menu in an archive: why what changes things is greyed out. `adds_files` says that files can be
+/// added to it.
+pub(super) fn read_only_note(adds_files: bool) -> Node {
+    let words = if adds_files {
+        notices::only_added()
+    } else {
+        t!("Read-only: inside an archive")
+    };
+    Entry::note(words, IconName::PencilOff).node()
 }
 
 /// In a folder listed from the index: why nothing opens or changes.

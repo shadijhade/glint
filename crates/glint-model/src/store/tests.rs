@@ -315,6 +315,23 @@ fn a_name_that_opens_by_itself_is_on_and_kept_once_it_was_switched_off() {
 }
 
 #[test]
+fn files_stay_beside_their_archive_until_it_was_chosen_otherwise() {
+    let mut state = AppState::default();
+    assert_eq!(state.settings.archives, ArchiveSettings::default());
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("archives"), "{json}");
+    state.settings.archives.deletes_originals = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""archivesDeleteOriginals":true"#), "{json}");
+    assert!(!json.contains("archivesInOtherPane"), "each for itself: {json}");
+    assert_eq!(load_persisted(&json), state);
+    state.settings.archives.in_other_pane = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""archivesInOtherPane":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn a_new_tab_opens_behind_and_the_bar_says_the_times_until_that_was_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.tabs.new_in_front);

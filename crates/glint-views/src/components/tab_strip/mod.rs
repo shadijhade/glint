@@ -451,13 +451,13 @@ fn tab_data(explorer: &Explorer, id: TabId, cx: &App) -> TabData {
         busy: tab.is_some_and(is_busy),
         drop_into: tab
             .filter(|t| {
+                let archived = t.location.in_archive_path() || t.archive().is_some();
                 t.find.is_none()
                     && !t.location.is_page()
-                    && t.listing.as_ref().is_none_or(|l| l.archive.is_none())
                     && !t.is_closed()
-                    && !t.location.in_archive_path()
                     && !t.location.is_recent()
                     && !t.location.is_gallery()
+                    && (!archived || explorer.adds_to_archive(&t.location.to_path_buf()))
             })
             .map(|t| t.location.to_path_buf()),
     }

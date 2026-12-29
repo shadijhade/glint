@@ -72,8 +72,9 @@
 //! | `pages.rs` | the pages that plugins add, and what they are called |
 //! | `start.rs` | start-up, session, watches, hints |
 //! | `requested.rs` | folders a later launch hands over |
-//! | `archive_types.rs` | archives' types: [`CompressFormat`], [`Staged`], [`Doing`], [`ArchiveNotice`]… |
+//! | `archive_types.rs` | archives' types: [`CompressFormat`], [`Staged`], [`Packed`], [`Doing`], [`ArchiveNotice`]… |
 //! | `archive.rs` | compress, extract here, copy out, drag out, open from an archive, mount, previous versions |
+//! | `into_archive.rs` | what is dropped, pasted, copied or moved into a zip or a 7z, and the originals of a move |
 //! | `passwords.rs` | the passwords of archives: when Glint forgets them, and what is on screen then |
 //! | `ops_types.rs` | file operations' types: [`FileOp`], [`OpNotice`], [`Ask`], [`Failing`]… |
 //! | `ops.rs` | copy, move, delete, drops, the busy toast |
@@ -119,6 +120,7 @@ mod gone;
 mod history;
 mod in_comments;
 mod inside;
+mod into_archive;
 mod into_folder;
 mod memory;
 mod model;
@@ -185,6 +187,8 @@ mod group_tests;
 mod history_tests;
 #[cfg(test)]
 mod inside_tests;
+#[cfg(test)]
+mod into_archive_tests;
 #[cfg(test)]
 mod into_folder_tests;
 #[cfg(test)]

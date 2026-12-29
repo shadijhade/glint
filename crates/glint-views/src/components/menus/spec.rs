@@ -12,9 +12,8 @@ use super::event::MenuEvent;
 use crate::actions;
 use crate::components::file_grid::label_read;
 use crate::components::keyed::keys_of;
-use crate::i18n;
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{i18n, state, t};
 use glint_model::location::Location;
 use glint_model::mosaic::Arrangement;
 use std::any::Any;
@@ -398,8 +397,35 @@ pub enum Run {
     /// A choice the part that showed the menu reads back itself, as a value of its own type ([`Run::picked`]).
     /// Nothing anywhere else acts on it.
     Pick(Picked),
+    /// Turned on or off by the menu itself, which stays open.
+    Toggle(Switch),
     /// Nothing: a note.
     Nothing,
+}
+
+/// A setting that a menu's row turns on and off, for what the rows beside it do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Switch {
+    /// What is compressed or dropped on an archive goes to the Recycle Bin once the archive holds it.
+    DeletesOriginals,
+    /// A new archive is made in the other pane's folder.
+    InOtherPane,
+}
+
+impl Switch {
+    /// Turns the setting on if it is off, or off if it is on, and gives what it is then.
+    pub(super) fn flip(self, cx: &mut App) -> bool {
+        let mut on = false;
+        state::update(cx, |settings| {
+            let setting = match self {
+                Switch::DeletesOriginals => &mut settings.archives.deletes_originals,
+                Switch::InOtherPane => &mut settings.archives.in_other_pane,
+            };
+            *setting = !*setting;
+            on = *setting;
+        });
+        on
+    }
 }
 
 impl Run {

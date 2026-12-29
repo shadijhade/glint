@@ -356,6 +356,8 @@ pub struct Settings {
     pub list: ListSettings,
     /// When the box for an item's name opens by itself.
     pub naming: NamingSettings,
+    /// What happens around packing files into an archive.
+    pub archives: ArchiveSettings,
     /// What Quick Look does when it opens.
     pub quick_look: QuickLookSettings,
     /// What previews show of videos.
@@ -511,6 +513,17 @@ impl Default for NamingSettings {
             slow_click: true,
         }
     }
+}
+
+/// What happens around packing files into an archive.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ArchiveSettings {
+    /// Whether the files go to the Recycle Bin once the archive that holds them was checked, off by default. Those that
+    /// were cut or moved into one always do.
+    pub deletes_originals: bool,
+    /// Whether a new one is made in the folder of the other pane, while there is one, off by default. Otherwise it is
+    /// made beside the files.
+    pub in_other_pane: bool,
 }
 
 /// What Quick Look does when Space opens it.
@@ -902,6 +915,7 @@ impl Default for Settings {
             grid: GridSettings::default(),
             list: ListSettings::default(),
             naming: NamingSettings::default(),
+            archives: ArchiveSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             videos: VideoSettings::default(),
             panes: PanesSettings::default(),
@@ -1044,6 +1058,8 @@ impl Settings {
             self.list.double_click_up,
             !self.naming.new_archives,
             !self.naming.slow_click,
+            self.archives.deletes_originals,
+            self.archives.in_other_pane,
             self.tray.hide_icon,
             is_chosen(&self.file_dialogs),
         ];
@@ -1067,6 +1083,21 @@ impl Settings {
         write_switched_off(out, "compactFooter", self.rail.compact_footer)?;
         write_chosen(out, "sidebarClouds", &self.clouds.in_sidebar)?;
         write_chosen(out, "sidebarOpensOnHover", &self.rail.opens_on_hover)
+    }
+
+    /// What the file has of the box for an item's name and of packing files into archives.
+    ///
+    /// # Errors
+    ///
+    /// When `out` can't take a field.
+    fn write_names_and_archives<S>(&self, out: &mut S) -> Result<(), S::Error>
+    where
+        S: serde::ser::SerializeStruct,
+    {
+        write_switched_off(out, "nameNewArchives", self.naming.new_archives)?;
+        write_switched_off(out, "slowClickRenames", self.naming.slow_click)?;
+        write_chosen(out, "archivesDeleteOriginals", &self.archives.deletes_originals)?;
+        write_chosen(out, "archivesInOtherPane", &self.archives.in_other_pane)
     }
 }
 
@@ -1150,8 +1181,7 @@ impl Serialize for Settings {
         out.serialize_field("showReadme", &self.folder.show_readme)?;
         out.serialize_field("readmeOpen", &self.folder.readme_open)?;
         write_chosen(&mut out, "doubleClickUp", &self.list.double_click_up)?;
-        write_switched_off(&mut out, "nameNewArchives", self.naming.new_archives)?;
-        write_switched_off(&mut out, "slowClickRenames", self.naming.slow_click)?;
+        self.write_names_and_archives(&mut out)?;
         out.serialize_field("autoUpdate", &self.app.auto_update)?;
         out.serialize_field("haptics", &self.app.haptics)?;
         out.serialize_field("labels", &self.labels)?;
@@ -1290,6 +1320,8 @@ lenient_deserialize!(Settings {
     "doubleClickUp" => list.double_click_up,
     "nameNewArchives" => naming.new_archives,
     "slowClickRenames" => naming.slow_click,
+    "archivesDeleteOriginals" => archives.deletes_originals,
+    "archivesInOtherPane" => archives.in_other_pane,
     "autoUpdate" => app.auto_update,
     "haptics" => app.haptics,
     "labels" => labels,

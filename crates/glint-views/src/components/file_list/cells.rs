@@ -12,14 +12,14 @@ use crate::components::menus::{tooltip_if_cut, tooltip_under};
 use crate::components::preview::Found;
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
-use crate::explorer::{HitLine, Line};
+use crate::explorer::{Explorer, HitLine, Line};
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::plugins::draw::{sign, sign_words};
 use crate::theme::{self, Region, Tailwind, Tokens, region};
 use crate::{i18n, t};
 use glint_model::columns::ColumnId;
-use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_link, is_locked};
+use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_archived, is_hidden, is_link, is_locked};
 use glint_model::file_types::{kind_of, push_type_label, type_label};
 use glint_model::format::{format_date_shared, format_day_shared, format_full_date, format_size, plural};
 use glint_model::groups::GroupHeader;
@@ -90,11 +90,12 @@ pub(super) fn size_words(entry: &FileEntry, size: Option<u64>, measuring: bool) 
     }
 }
 
-/// A folder that files dragged in can be dropped on: not one in an archive (read-only), nor one Windows keeps
-/// closed, nor one in the Recycle Bin. The drag part uses it to answer a drop over a row.
+/// A folder that files dragged in can be dropped on: not one Windows keeps closed, nor one in the Recycle Bin or in an
+/// archive that takes no files. The drag part uses it to answer a drop over a row.
 #[must_use]
-pub fn drop_path(entry: &FileEntry) -> Option<&Path> {
-    (entry.dir && in_shell(entry)).then_some(entry.path.as_path())
+pub fn drop_path<'a>(entry: &'a FileEntry, explorer: &Explorer) -> Option<&'a Path> {
+    let takes = || in_shell(entry) || (is_archived(entry) && explorer.adds_to_archive(&entry.path));
+    (entry.dir && takes()).then_some(entry.path.as_path())
 }
 
 /// Why an item in an archive can't be opened, for its lock mark.

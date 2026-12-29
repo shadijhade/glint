@@ -582,7 +582,7 @@ impl DiskUsage {
     }
 
     /// What a drop of `dragged` on the map would go into: the folder mapped. `None`
-    /// where nothing can be dropped (an archive is read-only, a folder Windows keeps closed takes nothing) or
+    /// where nothing can be dropped (an archive has no map, a folder Windows keeps closed takes nothing) or
     /// where it would do nothing (they are in it already).
     fn drop_target(&self, dragged: &[PathBuf], cx: &App) -> Option<PathBuf> {
         let explorer = self.explorer.read(cx);
@@ -597,7 +597,7 @@ impl DiskUsage {
 
     /// The words on the drag's picture for a drop into `dest`.
     fn drop_words(&self, dest: &Path, cx: &App) -> Under {
-        drops::into_folder(self.explorer.read(cx).tab_name(&Location::from_path(dest)), dest)
+        drops::into_folder(self.explorer.read(cx).tab_name(&Location::from_path(dest)), dest, cx)
     }
 
     /// Files dragged over the window moved (every listener hears every move): when the pointer is over the map,

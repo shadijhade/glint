@@ -1,11 +1,10 @@
 //! What a drop on a place, a folder in the tree or a section's title does.
 //!
-//! A pure function from the row to its [`Target`], and from the target and the files being dragged to the
-//! words on the drag picture ([`Under`]), so the rules are tested without a window.
+//! A function from the row to its [`Target`], and one from the target and the files being dragged to the words on the drag
+//! picture ([`Under`]), so the rules are tested without a window.
 
 use super::rows::Row;
-use crate::drops::{self, into_folder};
-use crate::explorer::droppable;
+use crate::drops::{self, are_taken, into_folder};
 use crate::platform::dragdrop::Under;
 use crate::t;
 use glint_model::location::{Location, Place};
@@ -90,7 +89,7 @@ impl Over {
 /// Where a drop on a row goes.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Target {
-    /// Into this folder: copied, moved or linked, as the drop says.
+    /// Into this folder: copied, moved or linked, as the drop says. In an archive they are added, if it takes files.
     Folder(PathBuf),
     /// The Recycle Bin: the files are recycled, whatever the keys.
     Bin,
@@ -99,11 +98,11 @@ pub(super) enum Target {
 }
 
 /// What a drop on `row` would do, or `None` for a row that takes no files: Recent and Gallery (views, not folders), a
-/// pinned folder in an archive (read-only), a pinned file (a program opens them: `Sidebar::opens_in`), and a section's
-/// title but for two: Pinned, and Quick access, which File Explorer pins to and which is there before anything is pinned.
+/// pinned file but for a zip or a 7z (a program opens them: `Sidebar::opens_in`), and a section's title but for two:
+/// Pinned, and Quick access, which File Explorer pins to and which is there before anything is pinned.
 pub(super) fn target_of(row: &Row) -> Option<Target> {
     let place = match row {
-        Row::Place(p) if !p.is_file() => &p.location,
+        Row::Place(p) if row.opener().is_none() => &p.location,
         Row::Folder(f) => &f.location,
         Row::Heading {
             section: section @ (SidebarSection::Pinned | SidebarSection::QuickAccess),
@@ -116,7 +115,8 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
         // What is put on a phone goes into one of its storages.
         Location::Device(_) if place.keeper().is_some() => None,
         Location::Disk(folder) | Location::Device(folder) => Some(Target::Folder(folder.clone())),
-        Location::Place(_) | Location::Archive { .. } => None,
+        Location::Archive { .. } => Some(Target::Folder(place.to_path_buf())),
+        Location::Place(_) => None,
     }
 }
 
@@ -124,13 +124,10 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
 /// refused: the row takes nothing, or the files are already there (or are that folder or above it), so there
 /// is nothing to do. `name` is the row's name as the person reads it. `pins` is whether there is one among them that can
 /// be pinned.
-pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], pins: bool) -> Option<Under> {
+pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], pins: bool, cx: &App) -> Option<Under> {
     match target_of(row)? {
-        Target::Folder(dest) => dragged
-            .iter()
-            .any(|path| droppable(path, &dest))
-            .then(|| into_folder(name, &dest)),
-        Target::Bin => Some(into_folder(name, Path::new(RECYCLE_BIN))),
+        Target::Folder(dest) => are_taken(dragged, &dest, cx).then(|| into_folder(name, &dest, cx)),
+        Target::Bin => Some(into_folder(name, Path::new(RECYCLE_BIN), cx)),
         // Nothing is copied or moved, whichever the keys say.
         Target::Pins(section) => pins.then(|| {
             let says = if section == SidebarSection::QuickAccess {
@@ -153,6 +150,7 @@ mod tests {
     use super::*;
     use crate::platform::dragdrop::DropPlace;
     use glint_model::paths::{GALLERY, RECENT};
+    use gpui_kit::TestAppContext;
 
     fn place(glyph: Glyph, path: &str) -> Row {
         Row::Place(Place {
@@ -204,19 +202,22 @@ mod tests {
         assert_eq!(target_of(&place(Glyph::Gallery, GALLERY)), None);
         assert_eq!(
             target_of(&place(Glyph::Folder, "D:\\a.zip")),
-            None,
-            "an archive is read-only"
+            Some(Target::Folder(PathBuf::from("D:\\a.zip"))),
+            "the files over it tell whether it takes them"
         );
+        for file in ["D:\\a.txt", "D:\\a.exe", "D:\\a.rar"] {
+            assert_eq!(target_of(&place(Glyph::File, file)), None, "a pinned file is no folder");
+        }
         assert_eq!(
-            target_of(&place(Glyph::File, "D:\\a.txt")),
-            None,
-            "a pinned file is no folder"
+            target_of(&place(Glyph::File, "D:\\a.zip")),
+            Some(Target::Folder(PathBuf::from("D:\\a.zip"))),
+            "but files are added to a zip"
         );
         assert_eq!(target_of(&Row::AddConnection), None);
     }
 
-    #[test]
-    fn the_titles_of_pinned_and_quick_access_pin_what_is_dropped_on_them() {
+    #[gpui_kit::test]
+    fn the_titles_of_pinned_and_quick_access_pin_what_is_dropped_on_them(cx: &mut TestAppContext) {
         let title = |section| Row::Heading {
             section,
             link: None,
@@ -231,20 +232,22 @@ mod tests {
             (SidebarSection::QuickAccess, "Pin to Quick access"),
         ] {
             let row = title(section);
-            let says = under(&row, "Pinned", &dragged, true).expect("it is pinned");
+            let says = cx.update(|cx| under(&row, "Pinned", &dragged, true, cx));
+            let says = says.expect("it is pinned");
             assert!(
                 says.copy == words && says.moves == words && says.place == DropPlace::Aside,
                 "nothing is moved: {says:?}"
             );
-            assert_eq!(under(&row, "Pinned", &dragged, false), None, "it isn't there");
+            let says = cx.update(|cx| under(&row, "Pinned", &dragged, false, cx));
+            assert_eq!(says, None, "it isn't there");
         }
         assert_eq!(target_of(&title(SidebarSection::ThisPc)), None);
     }
 
-    #[test]
-    fn files_already_in_the_folder_are_refused_and_the_bin_always_moves() {
+    #[gpui_kit::test]
+    fn files_already_in_the_folder_are_refused_and_the_bin_always_moves(cx: &mut TestAppContext) {
         let dragged = vec![PathBuf::from("D:\\Work\\a.txt")];
-        let under = |row: &Row, name| under(row, name, &dragged, false);
+        let under = |row: &Row, name: &str| cx.update(|cx| under(row, name, &dragged, false, cx));
         assert_eq!(under(&folder("D:\\Work"), "Work"), None, "already there");
         let into = under(&folder("D:\\Other"), "Other");
         assert!(matches!(&into, Some(u) if u.name == "Other" && u.place == DropPlace::Folder { drive: "D:".into() }));

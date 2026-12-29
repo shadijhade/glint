@@ -678,7 +678,7 @@ impl Work {
                 };
                 let title = if archive.cached {
                     t!(
-                        "Glint already had the list of what's in {name} ({items}) in memory, and listed this folder from it in {read}; it was on screen {shown} after the click. The archive is read-only.",
+                        "Glint already had the list of what's in {name} ({items}) in memory, and listed this folder from it in {read}; it was on screen {shown} after the click.",
                         name = archive.name,
                         items = plural(archive.entries, "item"),
                         read = read,
@@ -686,7 +686,7 @@ impl Work {
                     )
                 } else {
                     t!(
-                        "Glint read the list of what's in {name} ({items}) in {archive_read}, without extracting anything; this folder was on screen {shown} after the click. The archive is read-only.",
+                        "Glint read the list of what's in {name} ({items}) in {archive_read}, without extracting anything; this folder was on screen {shown} after the click.",
                         name = archive.name,
                         items = plural(archive.entries, "item"),
                         archive_read = format_duration(archive.read_ms),

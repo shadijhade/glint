@@ -94,7 +94,7 @@ pub enum Error {
     /// A file in an archive couldn't be read.
     #[error(transparent)]
     InArchive(#[from] archive::Failure),
-    /// The archive is opened read-only, so nothing can be written into it.
+    /// It would change what is in an archive, which can't be done there.
     #[error("{}", said(READ_ONLY, &[]))]
     ReadOnlyArchive,
     /// A share would be added, renamed, moved or deleted, which only its server does. Holds the server.
@@ -167,7 +167,7 @@ impl Error {
 }
 
 /// What a change inside an archive is answered with.
-pub const READ_ONLY: &str = english!("Archives open read-only in Glint. Copy items out of the archive to change them.");
+pub const READ_ONLY: &str = english!("Glint can't change what's in this archive. Copy items out of it to change them.");
 
 /// What a change to a share itself, rather than to what is in it, is answered with.
 pub(crate) fn only_on_server(server: &str) -> String {

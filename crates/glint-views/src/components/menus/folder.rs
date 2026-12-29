@@ -8,7 +8,7 @@
 
 use super::data::MenuData;
 use super::event::MenuEvent;
-use super::item::{closed_note, keeper_note, open_in_menu, read_only_note};
+use super::item::{closed_note, keeper_note, open_in_menu, read_only_note, why_archived};
 use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use super::{NoCleanup, custom, plugins, quick, why_not_clean_up};
@@ -105,6 +105,8 @@ pub struct FolderCtx {
     pub data: MenuData,
     /// Files or folders are on the clipboard: Paste as link is offered.
     pub files_on_clipboard: bool,
+    /// The folder is in an archive that files can be added to.
+    pub adds_files: bool,
     /// Where in the sidebar the menu was opened on it, if it was there.
     pub seat: SidebarSeat,
     /// The pane that the folder can be opened beside, in the same tab: the active one.
@@ -226,7 +228,7 @@ impl<'a> Facts<'a> {
     /// it.
     fn why_not(&self) -> Option<SharedString> {
         if self.in_archive {
-            Some(t!("Nothing changes inside an archive"))
+            Some(why_archived(self.c.adds_files))
         } else if self.is_shut() {
             Some(why_shut())
         } else if let Some(keeper) = self.keeper {
@@ -235,6 +237,15 @@ impl<'a> Facts<'a> {
             Some(why_find())
         } else {
             None
+        }
+    }
+
+    /// Why no files are put in the folder: as [`Facts::why_not`], but that some archives take them.
+    fn why_no_files(&self) -> Option<SharedString> {
+        if self.c.adds_files {
+            self.find.then(why_find)
+        } else {
+            self.why_not()
         }
     }
 }
@@ -461,7 +472,7 @@ impl Facts<'_> {
     /// The strip: Paste, Undo, Redo, Copy path, Pin and Refresh.
     fn strip_entries(&self) -> Vec<Entry> {
         let Facts { folder, current, c, .. } = *self;
-        let (pinned, why_not) = (self.pinned(), self.why_not());
+        let (pinned, why_not) = (self.pinned(), self.why_no_files());
         let mut strip: Vec<Entry> = Vec::new();
         let paste = || {
             if current {
@@ -508,6 +519,7 @@ impl Facts<'_> {
         } = *self;
         let (pinned, unlisted, can_get) = (self.pinned(), self.unlisted(), self.can_get());
         let (takes, why_not) = (current && self.is_folder(), self.why_not());
+        let why_no_files = self.why_no_files();
         // A phone takes an empty folder, and no file that an app makes.
         let new_menu = when(takes && !place.is_on_device(), || Node::Menu {
             label: t!("New"),
@@ -551,7 +563,7 @@ impl Facts<'_> {
             when(takes && c.files_on_clipboard, || {
                 Node::Item(
                     Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
-                        .disabled_because(why_not.is_some(), why_not.as_ref()),
+                        .disabled_because(why_no_files.is_some(), why_no_files.as_ref()),
                 )
             }),
             when(current && view.is_some(), || Node::Item(select_all_entry(unlisted))),
@@ -643,7 +655,7 @@ impl Facts<'_> {
             ref archive,
             ..
         } = *self;
-        let (reads, why_not) = (self.reads(), self.why_not());
+        let (reads, why_not, why_no_files) = (self.reads(), self.why_not(), self.why_no_files());
         // Neither the queue nor a link reaches a phone.
         let is_there = self.is_folder() && !place.is_on_device();
         let mut more: Vec<Option<Node>> = vec![
@@ -681,7 +693,7 @@ impl Facts<'_> {
                         folder: self.folder_path(),
                     },
                 )
-                .disabled_because(why_not.is_some(), why_not.as_ref()),
+                .disabled_because(why_no_files.is_some(), why_no_files.as_ref()),
             )
         }));
         more.push(when(is_there && c.files_on_clipboard, || {
@@ -790,7 +802,7 @@ impl Facts<'_> {
             m.push(Some(separator()));
         }
         if archive.is_some() {
-            m.push(Some(read_only_note()));
+            m.push(Some(read_only_note(self.c.adds_files)));
         }
         if from_index {
             m.push(Some(closed_note()));

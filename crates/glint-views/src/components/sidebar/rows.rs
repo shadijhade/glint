@@ -10,6 +10,7 @@ use crate::components::this_pc::{is_ejectable, portable_device};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_core::fsx::CloudDrive;
 use glint_model::file_dialog::Offered;
+use glint_model::file_lego::is_packable_archive;
 use glint_model::location::{self, Location};
 use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::mosaic::Mosaic;
@@ -427,6 +428,13 @@ impl Row {
             Row::Place(place) if place.is_file() => Some(place),
             _ => None,
         }
+    }
+
+    /// The pinned file that files dropped on the row are opened in, if it is a program. Not a zip or a 7z: they go into
+    /// that.
+    pub(super) fn opener(&self) -> Option<&Place> {
+        self.file()
+            .filter(|file| !is_packable_archive(&file.location.to_path_buf()))
     }
 
     /// The folder or page that the row opens.

@@ -27,7 +27,7 @@ use crate::components::type_ahead::{self, TypeAhead};
 use crate::core_bridge::{self, CoreEvent};
 use crate::explorer::{
     CoreSource, Explorer, ExplorerEvent, Fut, ListError, Listed, NavOptions, RowSpec, Rows, Source, Tab, ViewMode,
-    build_rows, droppable, explorer, is_bin, same_item,
+    build_rows, explorer, same_item,
 };
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
@@ -36,7 +36,7 @@ use glint_model::entries::{FileEntry, FoldersAt, is_archive_file, is_archived, i
 use glint_model::format::format_count;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::{in_archive_path, into_text, same_path};
+use glint_model::paths::{into_text, same_path};
 use gpui_kit::{AsyncApp, ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
 use std::ops::Range;

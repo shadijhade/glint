@@ -819,6 +819,21 @@ fn sync_without_a_deeper_answer_copies_the_unique_and_newer_items_to_the_other_p
     );
 }
 
+/// An archive would keep both versions of a file that is newer here, the new one under a number.
+#[gpui_kit::test]
+fn sync_adds_nothing_to_an_archive(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    two_folders(&h, cx);
+    let zip = "C:\\right\\old.zip";
+    h.disk.archive_folder(zip, zip, vec![]);
+    h.run(cx, Explorer::toggle_compare_panes);
+    assert!(h.go(cx, zip));
+    h.task(cx, |e, cx| e.sync_pane(0, cx));
+    assert_eq!(h.operations().last(), Some(&OpNotice::OtherPane(OtherPane::ReadOnly)));
+    assert_eq!((h.disk.additions(), h.disk.ops()), (vec![], vec![]));
+}
+
 /// A person goes through two trees one side after the other. Between two steps, Sync would copy what is in a folder to the
 /// other one's parent.
 #[gpui_kit::test]

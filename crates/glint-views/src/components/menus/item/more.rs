@@ -305,7 +305,7 @@ impl Facts<'_> {
             ));
         }
         if archived.is_some() {
-            m.push(Some(read_only_note()));
+            m.push(Some(read_only_note(self.c.adds_files)));
         }
         if closed {
             m.push(Some(closed_note()));

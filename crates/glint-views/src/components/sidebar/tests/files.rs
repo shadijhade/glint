@@ -400,3 +400,29 @@ fn files_dropped_on_a_pinned_program_open_in_it_and_nothing_else_takes_them(cx: 
         [(PathBuf::from(PAINT), photo.to_vec())]
     );
 }
+
+/// Issue #148.
+#[gpui_kit::test]
+fn files_dropped_on_a_pinned_zip_are_added_to_it_and_a_pinned_rar_refuses_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let (zip, rar) = (r"D:\Docs\photos.zip", r"D:\Docs\old.rar");
+    w.pin_files(&[zip, rar]);
+    let answers = DropAnswers::default();
+    let photo = [PathBuf::from(r"C:\a\photo.png")];
+    let row = w.row_of(&World::key(rar));
+    w.drag_over(&answers, &photo, ("place", row));
+    assert_eq!((answers.get(), w.lit()), (Answer::Refuse, None));
+    w.drop_at(&answers, &photo, ("place", row), DropEffect::Copy);
+    let row = w.row_of(&World::key(zip));
+    w.drag_over(&answers, &photo, ("place", row));
+    assert!(matches!(answers.get(), Answer::Accept(says) if says.name == "photos.zip" && says.copy == "Add to %1"));
+    assert_eq!(w.lit(), Some(World::key(zip)));
+    w.drop_at(&answers, &photo, ("place", row), DropEffect::Copy);
+    let added = w.disk.additions();
+    let added: Vec<_> = added
+        .iter()
+        .map(|(add, _)| (&add.archive, add.folder.as_str()))
+        .collect();
+    assert_eq!(added, [(&PathBuf::from(zip), "")]);
+}

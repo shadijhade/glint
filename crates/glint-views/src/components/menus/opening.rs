@@ -538,7 +538,9 @@ impl MenuHost {
             ctx.folder = tab.location.text().into_owned();
             ctx.find = tab.find.is_some();
             ctx.archive = tab.archive().cloned();
+            ctx.adds_files = ex.adds_to_archive(&tab.location.to_path_buf());
         }
+        ctx.archives = state::settings(cx).archives;
         ctx.split = ex.is_split();
         ctx.tiles = !ex.is_dual();
         if ctx.split {
@@ -549,7 +551,7 @@ impl MenuHost {
                 if tab.ready
                     && tab.location.is_folder_path()
                     && tab.find.is_none()
-                    && tab.archive().is_none()
+                    && ex.takes_files(&tab.location.to_path_buf())
                     && tab.no_access().is_none()
                 {
                     ctx.other_folder = Some(ex.tab_name(&tab.location));
@@ -590,6 +592,7 @@ impl MenuHost {
         ctx.beside = try_explorer(cx).map(|e| e.read(cx).active_pane());
         // What Undo would take back and Redo do again: their rows say it.
         if let Some(explorer) = try_explorer(cx).map(|e| e.read(cx)) {
+            ctx.adds_files = explorer.adds_to_archive(&folder.to_path_buf());
             ctx.data.undo = explorer.next_undo().map(|(_, what)| what.clone());
             ctx.data.redo = explorer.next_redo().cloned();
             let mut drives = explorer.drives().iter().filter(|drive| is_ejectable(drive.kind));

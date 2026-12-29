@@ -139,7 +139,7 @@ impl MenuHost {
             Run::Command(command) => window.dispatch_action(command.action(), cx),
             Run::Do(task) => self.perform(task, pane, at, window, cx),
             Run::Ask(event) => cx.emit(event),
-            Run::Pick(_) | Run::Nothing => {}
+            Run::Pick(_) | Run::Toggle(_) | Run::Nothing => {}
         }
     }
 

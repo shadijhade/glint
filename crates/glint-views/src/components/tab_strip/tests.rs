@@ -622,6 +622,41 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
 }
 
 #[gpui_kit::test]
+fn files_dropped_on_the_tab_of_a_zip_are_added_to_the_folder_that_it_shows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _, disk) = open_on_disk(cx, false);
+    let zip = r"C:\b\pack.zip";
+    disk.archive_folder(r"C:\b\pack.zip\2024", zip, vec![]);
+    disk.archive_folder(r"C:\b\old.rar", r"C:\b\old.rar", vec![]);
+    for place in [r"C:\b\pack.zip\2024", r"C:\b\old.rar", r"C:\a"] {
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse(place)), cx));
+    }
+    let answers = DropAnswers::default();
+    let paths = vec![PathBuf::from(r"C:\a\one.txt")];
+    for (tab, takes) in [("tab-3", false), ("tab-2", true)] {
+        let (x, y) = middle(&mut cx, tab);
+        let enter = DropEvent::Enter {
+            paths: paths.clone(),
+            x,
+            y,
+        };
+        drag_event(&mut cx, &answers, enter);
+        drag_event(&mut cx, &answers, DropEvent::Over { x, y });
+        let accepts = matches!(answers.get(), Answer::Accept(under) if under.copy == "Add to %1");
+        assert_eq!(accepts, takes, "{tab}");
+        let drag = testing::drag_for(DropEffect::Copy);
+        let paths = paths.clone();
+        drag_event(&mut cx, &answers, DropEvent::Drop { paths, x, y, drag });
+    }
+    let added = disk.additions();
+    let added: Vec<_> = added
+        .iter()
+        .map(|(add, _)| (&add.archive, add.folder.as_str()))
+        .collect();
+    assert_eq!(added, [(&PathBuf::from(zip), "2024")]);
+}
+
+#[gpui_kit::test]
 fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_in_arabic(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _, disk) = open_on_disk(cx, true);

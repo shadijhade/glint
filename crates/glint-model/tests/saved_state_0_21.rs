@@ -13,13 +13,14 @@ use glint_model::marks::Label;
 use glint_model::rank::Visit;
 use glint_model::shortcuts::Shortcuts;
 use glint_model::store::{
-    Accent, AppSettings, AppState, Backdrop, CleanupSettings, CloudSettings, ColumnWidths, CompareSettings,
-    FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings, HiddenSettings, HistoryItem,
-    InterfaceSize, ListSettings, MatchOptions, Mode, NamingSettings, OrderedMap, PanesSettings, PinnedSettings,
-    PreviewPlace, PreviewSettings, QuickLookSettings, RailSettings, RemoteConnection, SavedSearch, SearchOptions,
-    Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StatusSettings, StripSettings,
-    TabScroll, TabSettings, TextSearchSettings, TextWeight, Theme, ThisPcSettings, TitleBarSettings, TransferSettings,
-    TraySettings, TreeSettings, VideoSettings, ViewMode, WindowsIcons, Workspace, parse_persisted, persisted_json,
+    Accent, AppSettings, AppState, ArchiveSettings, Backdrop, CleanupSettings, CloudSettings, ColumnWidths,
+    CompareSettings, FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings,
+    HiddenSettings, HistoryItem, InterfaceSize, ListSettings, MatchOptions, Mode, NamingSettings, OrderedMap,
+    PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RailSettings, RemoteConnection,
+    SavedSearch, SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings,
+    StatusSettings, StripSettings, TabScroll, TabSettings, TextSearchSettings, TextWeight, Theme, ThisPcSettings,
+    TitleBarSettings, TransferSettings, TraySettings, TreeSettings, VideoSettings, ViewMode, WindowsIcons, Workspace,
+    parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -211,6 +212,7 @@ fn expected() -> AppState {
                 new_archives: true,
                 slow_click: true,
             },
+            archives: ArchiveSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             videos: VideoSettings::default(),
             panes: PanesSettings::default(),

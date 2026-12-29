@@ -59,7 +59,9 @@ fn is_checksum(path: &Path) -> bool {
     name.is_some_and(|name| Algo::of_sums_file(name).is_some())
 }
 
-fn is_packable_archive(path: &Path) -> bool {
+/// Whether files can be added to the archive at `path`, by its name: to a .zip or a .7z.
+#[must_use]
+pub fn is_packable_archive(path: &Path) -> bool {
     matches!(ext_lower(path).as_str(), "zip" | "7z")
 }
 

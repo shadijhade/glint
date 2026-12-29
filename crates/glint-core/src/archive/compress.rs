@@ -3,19 +3,25 @@
 //! or a 7z can be password-protected with AES-256; a 7z's file names are encrypted too, so nothing of
 //! what's in it shows without the password. File Explorer's own Compress to can't encrypt.
 
-use super::Skipped;
+use super::codec::Codec;
 use super::pack::{
-    Counted, HIDDEN_ENTRY, Item, Tally, check_read, items_of, left_out, marks_entries, marks_lines, zip_time,
+    Counted, Gathered, HIDDEN_ENTRY, Item, Tally, check_read, gather, left_out, marks_entries, marks_lines, zip_time,
 };
-use super::read::KeyInUse;
+use super::passwords::{Kept, Text};
+use super::read::{Format, KeyInUse};
+use super::staging::{CompressRequest, Packed};
+use super::whole::held_whole;
+use super::{Failure, Skipped};
 use crate::said;
 use glint_model::archives::CompressFormat;
 use glint_model::english;
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter, NtTime};
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{BufWriter, IntoInnerError, Read, Seek, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::SystemTime;
 use zip::write::SimpleFileOptions;
@@ -45,6 +51,9 @@ pub enum Error {
     /// The thread that compresses panicked.
     #[error("{}", said(english!("the compressor failed"), &[]))]
     CompressorPanicked,
+    /// The new archive didn't read back as it was written.
+    #[error("{}", said(english!("The new archive didn't read back as it was written"), &[]))]
+    Mismatch,
     /// The zip writer failed.
     #[error(transparent)]
     Zip(#[from] zip::result::ZipError),
@@ -64,47 +73,71 @@ fn unreadable(path: impl std::fmt::Display, why: impl std::fmt::Display) -> Stri
     )
 }
 
-/// Writes `paths` (files and folders on disk) into the zip at `dest`, which exists (empty). Reports
-/// (bytes read, bytes in all) as it goes; stops when `cancel` is set. Files that can't be read (in use,
-/// no permission) are left out and reported; fails when nothing could be read.
+/// Makes the archive that `request` asks for at `dest`, which exists (empty), and with [`CompressRequest::check`] reads it
+/// back. Reports (bytes read, bytes in all) as it goes; stops when `cancel` is set. Files that can't be read (in use, no
+/// permission) are left out and reported.
 ///
 /// # Errors
 ///
-/// Any error from `compress_as` into a zip.
-#[cfg(test)]
+/// When the archive can't be created or written, a file can't be read to its end, no file could be read, the archive
+/// doesn't read back, or `cancel` is set.
 pub(super) fn compress(
-    paths: &[PathBuf],
-    dest: &Path,
+    request: &CompressRequest,
+    dest: &str,
     cancel: &AtomicBool,
     progress: &dyn Fn(u64, u64),
-) -> Result<(u64, Vec<Skipped>), Error> {
-    compress_as(paths, dest, CompressFormat::Zip, None, cancel, progress)
+) -> Result<Packed, super::Error> {
+    let paths: Vec<PathBuf> = request.paths.iter().map(PathBuf::from).collect();
+    let mut gathered = gather(&paths);
+    gathered.name_in("", HashSet::new());
+    let bytes = gathered.bytes();
+    let read_back = if request.check { bytes } else { 0 };
+    let tally = Tally::new(bytes + read_back, cancel, progress);
+    let archive = Path::new(dest);
+    {
+        let password = request.password.as_ref().map(Text::of).transpose()?;
+        write(&mut gathered, archive, request.format, password.as_deref(), &tally)?;
+    }
+    let whole = if request.check {
+        let format = match request.format {
+            CompressFormat::Zip => Format::Zip,
+            CompressFormat::SevenZ => Format::SevenZ,
+            CompressFormat::TarZst => Format::Tar(Codec::Zst),
+        };
+        let password = request.password.clone();
+        let password = password.map(|password| Arc::new(Kept::new(password, dest.to_string())));
+        held_whole(archive, format, password.as_ref(), &gathered, &tally).map_err(|failure| match failure {
+            Failure::Cancelled => Error::Cancelled,
+            _ => Error::Mismatch,
+        })?
+    } else {
+        Vec::new()
+    };
+    tally.finish();
+    Ok(gathered.packed(dest.to_string(), whole))
 }
 
-/// `compress`, into `format`, encrypted with `password` (a zip or a 7z) when one is given.
+/// Writes what was `gathered` into the archive at `dest`, encrypted with `password` (a zip or a 7z) when there is one.
+/// What can't be opened goes to what was skipped.
 ///
 /// # Errors
 ///
-/// When the archive can't be created or written, a file can't be read to its end, no file could be read, or `cancel` is
-/// set.
-pub(super) fn compress_as(
-    paths: &[PathBuf],
+/// When the archive can't be created or written, a file can't be read to its end, no file could be read, or the tab
+/// cancels.
+fn write(
+    gathered: &mut Gathered,
     dest: &Path,
     format: CompressFormat,
     password: Option<&str>,
-    cancel: &AtomicBool,
-    progress: &dyn Fn(u64, u64),
-) -> Result<(u64, Vec<Skipped>), Error> {
-    let (items, skipped) = items_of(paths);
-    let total: u64 = items.iter().map(|i| i.size).sum();
-    let tally = Tally::new(total, cancel, progress);
+    tally: &Tally,
+) -> Result<(), Error> {
     let password = password.filter(|p| !p.is_empty());
-    let skipped = match format {
-        CompressFormat::Zip => zip(&items, skipped, dest, password, &tally),
-        CompressFormat::SevenZ => seven_z(&items, skipped, dest, password, &tally),
-        CompressFormat::TarZst => tar_zst(&items, skipped, dest, &tally),
-    }?;
-    Ok((total, skipped))
+    let Gathered { items, skipped, .. } = gathered;
+    match format {
+        CompressFormat::Zip => zip(items, skipped, dest, password, tally),
+        CompressFormat::SevenZ => seven_z(items, skipped, dest, password, tally),
+        CompressFormat::TarZst => tar_zst(items, skipped, dest, tally),
+    }
 }
 
 /// A zip (Deflate), its files encrypted with AES-256 when there's a password.
@@ -115,21 +148,20 @@ pub(super) fn compress_as(
 /// cancels.
 fn zip(
     items: &[Item],
-    mut skipped: Vec<Skipped>,
+    skipped: &mut Vec<Skipped>,
     dest: &Path,
     password: Option<&str>,
     tally: &Tally,
-) -> Result<Vec<Skipped>, Error> {
+) -> Result<(), Error> {
     let mut zip = ZipWriter::new(BufWriter::new(File::create(dest)?));
-    let written = zip_items(&mut zip, items, password, tally, &mut skipped)?;
-    check_read(written, items, &skipped)?;
+    let written = zip_items(&mut zip, items, password, tally, skipped)?;
+    check_read(written, items, skipped)?;
     zip_marks(&mut zip, marks_entries(marks_lines(items)), password)?;
     zip.finish()?
         .into_inner()
         .map_err(IntoInnerError::into_error)?
         .sync_all()?;
-    tally.finish();
-    Ok(skipped)
+    Ok(())
 }
 
 /// Writes `items` into `zip` with Deflate (zip64 only for a file past 4 GiB) and each one's date, encrypted with
@@ -243,11 +275,11 @@ const KEY_CYCLES: u8 = 19;
 /// cancels.
 fn seven_z(
     items: &[Item],
-    mut skipped: Vec<Skipped>,
+    skipped: &mut Vec<Skipped>,
     dest: &Path,
     password: Option<&str>,
     tally: &Tally,
-) -> Result<Vec<Skipped>, Error> {
+) -> Result<(), Error> {
     use sevenz_rust2::EncoderMethod;
     use sevenz_rust2::encoder_options::AesEncoderOptions;
     let _key = password.map(|_| KeyInUse::new());
@@ -258,16 +290,15 @@ fn seven_z(
         archive.set_content_methods(vec![encryption.into(), EncoderMethod::LZMA2.into()]);
         archive.set_encrypt_header(true);
     }
-    let written = seven_z_items(&mut archive, items, tally, &mut skipped)?;
-    check_read(written, items, &skipped)?;
+    let written = seven_z_items(&mut archive, items, tally, skipped)?;
+    check_read(written, items, skipped)?;
     seven_z_marks(&mut archive, marks_entries(marks_lines(items)))?;
     archive
         .finish()?
         .into_inner()
         .map_err(IntoInnerError::into_error)?
         .sync_all()?;
-    tally.finish();
-    Ok(skipped)
+    Ok(())
 }
 
 /// Writes `items` into `archive` with its content methods (LZMA2 unless set otherwise), each with its dates. A file
@@ -512,13 +543,11 @@ impl<W: Write> Write for Sink<'_, W> {
 ///
 /// When the file can't be created or written, a file can't be read to its end, no file could be read, the compressor
 /// fails, or the tab cancels.
-fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, dest: &Path, tally: &Tally) -> Result<Vec<Skipped>, Error> {
+fn tar_zst(items: &[Item], skipped: &mut Vec<Skipped>, dest: &Path, tally: &Tally) -> Result<(), Error> {
     let out = BufWriter::new(File::create(dest)?);
-    let (written, out) = tar_zst_into(items, &mut skipped, out, tally)?;
+    let (written, out) = tar_zst_into(items, skipped, out, tally)?;
     out.into_inner().map_err(IntoInnerError::into_error)?.sync_all()?;
-    check_read(written, items, &skipped)?;
-    tally.finish();
-    Ok(skipped)
+    check_read(written, items, skipped)
 }
 
 /// Writes `items` into `out` as a tar compressed with Zstandard on another thread, adding the files that can't be
@@ -674,11 +703,56 @@ struct Shrank;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 pub(super) mod testing {
+    use super::{Error, Skipped, Tally, gather, write};
+    use glint_model::archives::CompressFormat;
     use glint_model::marks::Marks;
     use glint_model::marks::lines::read_beside;
     use std::fs::File;
     use std::io::Read;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::AtomicBool;
+
+    /// Writes `paths` into the archive at `dest` in `format`, encrypted with `password` when there is one. Returns the
+    /// bytes of the files and those that were left out.
+    ///
+    /// # Errors
+    ///
+    /// As [`write`].
+    pub(crate) fn compress_as(
+        paths: &[PathBuf],
+        dest: &Path,
+        format: CompressFormat,
+        password: Option<&str>,
+        cancel: &AtomicBool,
+        progress: &dyn Fn(u64, u64),
+    ) -> Result<(u64, Vec<Skipped>), Error> {
+        let mut gathered = gather(paths);
+        let bytes = gathered.bytes();
+        write(
+            &mut gathered,
+            dest,
+            format,
+            password,
+            &Tally::new(bytes, cancel, progress),
+        )?;
+        Ok((bytes, gathered.skipped))
+    }
+
+    /// `compress_as` a zip without a password, which nothing stops.
+    ///
+    /// # Errors
+    ///
+    /// As [`write`].
+    pub(crate) fn zipped(paths: &[PathBuf], dest: &Path) -> Result<(u64, Vec<Skipped>), Error> {
+        compress_as(
+            paths,
+            dest,
+            CompressFormat::Zip,
+            None,
+            &AtomicBool::new(false),
+            &|_, _| {},
+        )
+    }
 
     /// Gives the file or folder at `path` these marks.
     pub(crate) fn mark(path: &Path, label: Option<&str>, tags: &[&str], comment: Option<&str>) {
@@ -719,10 +793,11 @@ pub(super) mod testing {
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
-    use super::testing::{lines_of, mark, zip_names, zip_text};
+    use super::testing::{compress_as, lines_of, mark, zip_names, zip_text, zipped};
     use super::*;
 
     use crate::archive::pack::SKIP_MARKS;
+    use glint_model::paths::into_text;
     use std::sync::atomic::Ordering;
     use std::time::Instant;
 
@@ -735,7 +810,7 @@ mod tests {
 
     fn zip_of(paths: &[&Path], dest: &Path) -> (u64, usize) {
         let paths: Vec<PathBuf> = paths.iter().map(|p| p.to_path_buf()).collect();
-        let (bytes, skipped) = compress(&paths, dest, &AtomicBool::new(false), &|_, _| {}).unwrap();
+        let (bytes, skipped) = zipped(&paths, dest).unwrap();
         (bytes, skipped.len())
     }
 
@@ -817,6 +892,48 @@ mod tests {
         assert!(zip_text(&dest, "photos/2026/.glint-marks").is_some());
         assert!(zip_text(&dest, "photos/.glint-marks").is_none());
         assert!(zip_text(&dest, ".glint-marks").is_none());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Bug: two items of one name, as a search finds them in several folders, failed a zip and were one entry twice in the
+    /// others.
+    #[test]
+    fn items_of_one_name_from_several_folders_each_keep_a_name_of_their_own() {
+        let dir = scratch("one-name");
+        let paths = ["a/x.txt", "b/X.txt", "a/x (2).txt", "c/f", "b/f"].map(|name| dir.join(name));
+        for folder in &paths[3..] {
+            fs::create_dir_all(folder).unwrap();
+            fs::write(folder.join("in.txt"), "in").unwrap();
+        }
+        fs::create_dir_all(dir.join("a")).unwrap();
+        for file in &paths[..3] {
+            fs::write(file, "x").unwrap();
+        }
+        let dest = into_text(dir.join("out.zip"));
+        let request = CompressRequest {
+            paths: paths.iter().map(into_text).collect(),
+            folder: into_text(&dir),
+            name: "out.zip".into(),
+            format: CompressFormat::Zip,
+            password: None,
+            check: true,
+        };
+        let packed = compress(&request, &dest, &AtomicBool::new(false), &|_, _| {}).unwrap();
+        assert_eq!(
+            zip_names(Path::new(&dest)),
+            [
+                "X (2).txt",
+                "f (2)/",
+                "f (2)/in.txt",
+                "f/",
+                "f/in.txt",
+                "x (2) (2).txt",
+                "x.txt"
+            ]
+        );
+        let names = ["x.txt", "X (2).txt", "x (2) (2).txt", "f", "f (2)"];
+        assert_eq!(packed.items, names.map(|name| format!("{dest}\\{name}")));
+        assert_eq!(packed.whole, paths);
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -969,7 +1086,7 @@ mod tests {
         let run = |skip: bool| {
             SKIP_MARKS.store(skip, Ordering::Relaxed);
             let t = Instant::now();
-            compress(&paths, &dir.join("out.zip"), &AtomicBool::new(false), &|_, _| {}).unwrap();
+            zipped(&paths, &dir.join("out.zip")).unwrap();
             t.elapsed().as_millis()
         };
         let (mut before, mut after) = (Vec::new(), Vec::new());
@@ -1054,7 +1171,7 @@ mod tests {
         fs::write(dir.join("notes é.txt"), "note").unwrap();
         let dest = dir.join("out.zip");
         let paths = [dir.join("photos"), dir.join("notes é.txt")];
-        let (bytes, skipped) = compress(&paths, &dest, &AtomicBool::new(false), &|_, _| {}).unwrap();
+        let (bytes, skipped) = zipped(&paths, &dest).unwrap();
         assert_eq!((bytes, skipped.len()), (21, 0));
         let mut zip = zip::ZipArchive::new(File::open(&dest).unwrap()).unwrap();
         let mut names: Vec<String> = zip.file_names().map(|n| n.unwrap().into_owned()).collect();
@@ -1150,7 +1267,7 @@ mod tests {
         let dir = scratch("gone");
         let folder = dir.join("folder");
         fs::create_dir_all(&folder).unwrap();
-        let (items, mut skipped) = items_of(std::slice::from_ref(&folder));
+        let Gathered { items, mut skipped, .. } = gather(std::slice::from_ref(&folder));
         fs::remove_dir_all(&folder).unwrap();
         let cancel = AtomicBool::new(false);
         let tally = Tally::new(0, &cancel, &|_, _| {});
@@ -1169,7 +1286,7 @@ mod tests {
         let (folder, after) = (dir.join("folder"), dir.join("after.txt"));
         fs::create_dir_all(&folder).unwrap();
         fs::write(&after, b"after").unwrap();
-        let (items, mut skipped) = items_of(&[folder.clone(), after]);
+        let Gathered { items, mut skipped, .. } = gather(&[folder.clone(), after]);
         fs::remove_dir_all(&folder).unwrap();
         fs::write(&folder, [b'f'; 600]).unwrap();
         let cancel = AtomicBool::new(false);
@@ -1197,7 +1314,7 @@ mod tests {
         let dir = scratch("gone7z");
         let folder = dir.join("folder");
         fs::create_dir_all(&folder).unwrap();
-        let (items, mut skipped) = items_of(std::slice::from_ref(&folder));
+        let Gathered { items, mut skipped, .. } = gather(std::slice::from_ref(&folder));
         fs::remove_dir_all(&folder).unwrap();
         let cancel = AtomicBool::new(false);
         let tally = Tally::new(0, &cancel, &|_, _| {});
@@ -1222,7 +1339,7 @@ mod tests {
             .unwrap()
             .set_modified(modified)
             .unwrap();
-        let (items, _) = items_of(std::slice::from_ref(&path));
+        let Gathered { items, .. } = gather(std::slice::from_ref(&path));
         let file = File::open(&path).unwrap();
         // Another program moves the open file away and makes a folder of its name.
         fs::rename(&path, dir.join("moved.txt")).unwrap();
@@ -1418,7 +1535,7 @@ mod tests {
         for (name, len) in [("small.txt", 1), ("large.bin", 1 << 20)] {
             let path = dir.join(name);
             fs::write(&path, vec![b'g'; len]).unwrap();
-            let (items, mut skipped) = items_of(&[path]);
+            let Gathered { items, mut skipped, .. } = gather(&[path]);
             let tally = Tally::new(len as u64, &cancel, &|_, _| {});
             match tar_zst_into(&items, &mut skipped, FullDisk, &tally) {
                 Err(Error::Io(error)) => {

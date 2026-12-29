@@ -1,30 +1,34 @@
-//! Adding files and folders to an existing zip or 7z. A new archive is written next to it under a temp name, with the
-//! original's entries copied as they are stored, then the new items packed as Compress packs them, and the archive's
-//! top `.glint-marks` merged with theirs. Only once the new archive reads back as written, and no other program has
-//! written the original meanwhile, does `ReplaceFileW` put it in the original's place, so a failure or Cancel leaves
-//! the archive as it was.
+//! Adding files and folders to an existing zip or 7z, at its top or in a folder of it. A new archive is written next to
+//! it under a temp name, with the original's entries copied as they are stored, then the new items packed as Compress
+//! packs them, and the `.glint-marks` of the folder they go in merged with theirs. Only once the new archive reads back
+//! as written, and no other program has written the original meanwhile, does `ReplaceFileW` put it in the original's
+//! place, so a failure or Cancel leaves the archive as it was.
 
+mod place;
 mod sevenz;
 
 use super::compress::{Error as CompressError, zip_items, zip_marks};
 use super::extract::read_failure;
-use super::pack::{Counted, Item, Tally, check_read, items_of, marks_entries, marks_entry, marks_lines};
+use super::pack::{Counted, Gathered, Item, Tally, check_read, gather, marks_entries, marks_entry, marks_lines};
 use super::read::{Format, MAX_ENTRIES, zip_failure, zip_name};
-use super::tree::clean_path;
+use super::staging::{AddRequest, Packed};
+use super::whole::held_whole;
 use super::{Damage, Failure, Skipped, is_inside, locate};
 use crate::fsx::{self, Transient};
 use crate::said;
 use glint_model::english;
-use glint_model::marks::BESIDE_NAME;
-use glint_model::marks::lines::{BESIDE_MAX_BYTES, Beside, Line, read_beside};
+use glint_model::marks::lines::{BESIDE_MAX_BYTES, Beside, read_beside};
 use glint_model::paths::into_text;
-use std::collections::{BTreeMap, HashSet};
+use place::Place;
+use std::cell::Cell;
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, IntoInnerError, Read, Seek, SeekFrom};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
-use std::time::SystemTime;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex, PoisonError};
+use std::time::{Duration, SystemTime};
 use zip::read::ZipFileEntry;
 use zip::result::ZipError;
 use zip::{ZipArchive, ZipWriter};
@@ -48,11 +52,12 @@ pub enum Error {
     /// The zip lists two entries under one name, and a copy would keep only one of them.
     #[error("{}", said(english!("The archive lists two files under one name, so adding to it would lose one"), &[]))]
     SameNames,
-    /// The archive's top `.glint-marks` goes past the caps of what is read. A merged one would lose the lines past
-    /// them, and a line there may mark a new item that takes its name.
+    /// The `.glint-marks` of the folder that files are added to goes past the caps of what is read. A merged one would
+    /// lose the lines past them, and a line there may mark a new item that takes its name.
     #[error("{}", said(english!("The archive's marks file is too big to change, so nothing was added"), &[]))]
     MarksTooBig,
-    /// The archive's top `.glint-marks` isn't UTF-8. A merged one would write its lines with replacement characters.
+    /// The `.glint-marks` of the folder that files are added to isn't UTF-8. A merged one would write its lines with
+    /// replacement characters.
     #[error(
         "{}",
         said(english!("The archive's marks file isn't text Glint can read, so nothing was added"), &[])
@@ -119,54 +124,97 @@ impl From<WriteError> for super::Error {
     }
 }
 
-/// Adds `paths` (files and folders on disk) at the top of the zip or 7z `archive`, reporting (bytes read, bytes in
-/// all) as it goes and stopping when `cancel` is set. Returns the bytes of the files added, and the files left out
-/// because they couldn't be read.
+/// The archives that files are being added to, by their real paths, and what says that one of them is done.
+static TURNS: (Mutex<BTreeSet<PathBuf>>, Condvar) = (Mutex::new(BTreeSet::new()), Condvar::new());
+
+/// A turn at one archive. Of two jobs that add to it at the same time, neither would have in its new archive what the
+/// other adds, so the later one waits until the earlier one is done.
+#[derive(Debug)]
+struct Turn(PathBuf);
+
+impl Turn {
+    /// How long a job that waits goes without looking whether it was stopped.
+    const LOOKS: Duration = Duration::from_millis(100);
+
+    /// Waits for the turn at the archive whose real path is `archive`.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Cancelled`] when `cancel` is set before the turn comes.
+    fn at(archive: PathBuf, cancel: &AtomicBool) -> Result<Self, Failure> {
+        let (turns, done) = &TURNS;
+        let mut taken = turns.lock().unwrap_or_else(PoisonError::into_inner);
+        while taken.contains(&archive) {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Failure::Cancelled);
+            }
+            (taken, _) = done
+                .wait_timeout(taken, Self::LOOKS)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        taken.insert(archive.clone());
+        Ok(Self(archive))
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let (turns, done) = &TURNS;
+        turns.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.0);
+        done.notify_all();
+    }
+}
+
+/// Adds what `request` asks for to its zip or 7z, reporting (bytes read, bytes in all) as it goes and stopping when
+/// `cancel` is set. While another job adds to the same archive, this one waits.
 ///
 /// # Errors
 ///
-/// When the archive can't be added to (see [`Error`]) or read, a path is inside another archive, nothing in `paths`
-/// could be read, the new archive can't be written, or `cancel` is set. The archive is then as it was.
+/// When the archive can't be added to (see [`Error`]) or read, or has no such folder, a path is inside another archive,
+/// nothing that was asked for could be read, the new archive can't be written, or `cancel` is set. The archive is then
+/// as it was.
 pub(super) fn add_to(
-    paths: &[PathBuf],
-    archive: &Path,
+    request: &AddRequest,
     cancel: &AtomicBool,
     progress: &dyn Fn(u64, u64),
-) -> Result<(u64, Vec<Skipped>), super::Error> {
-    refuse(paths, archive)?;
+) -> Result<Packed, super::Error> {
+    let archive = &request.archive;
+    let _turn = Turn::at(refuse(&request.paths, archive)?, cancel)?;
     // Taken before the archive is read, so that a write by another program while files are added is found.
     let stamp = Stamp::of(archive).map_err(Failure::from)?;
     let format = format_of(archive)?;
     if !matches!(format, Format::Zip | Format::SevenZ) {
         return Err(Error::Unsupported(format).into());
     }
-    let (tops, skipped) = gather(paths);
-    if tops.iter().all(Vec::is_empty) {
-        return Err(skipped
-            .first()
-            .cloned()
+    let gathered = gather(&request.paths);
+    if gathered.items.is_empty() {
+        let unread = gathered.skipped.into_iter().next();
+        return Err(unread
             .map_or(CompressError::NothingRead, CompressError::NoneRead)
             .into());
     }
-    let bytes = tops.iter().flatten().map(|i| i.size).sum();
-    // What is read of the original can pass its length a little, as parts of it are read twice.
-    let progress = |done: u64, total: u64| progress(done.min(total), total);
-    let skipped = if format == Format::Zip {
-        add_to_zip(archive, &stamp, tops, skipped, cancel, &progress)
+    let adding = Adding {
+        request,
+        stamp,
+        gathered,
+        cancel,
+        progress,
+    };
+    if format == Format::Zip {
+        adding.into_zip()
     } else {
-        sevenz::add_to_7z(archive, &stamp, tops, skipped, cancel, &progress)
-    }?;
-    Ok((bytes, skipped))
+        adding.into_7z()
+    }
 }
 
 /// Refuses an archive inside another one or read-only, and a path to add that is the archive, holds it, or is inside
-/// an archive.
+/// an archive. Gives the archive's real path.
 ///
 /// # Errors
 ///
 /// [`fsx::Error::ReadOnlyArchive`] for an archive inside another or a path inside another archive, [`Error::ReadOnly`],
 /// [`Error::Itself`], or a failure to find the archive.
-fn refuse(paths: &[PathBuf], archive: &Path) -> Result<(), super::Error> {
+fn refuse(paths: &[PathBuf], archive: &Path) -> Result<PathBuf, super::Error> {
     // Paths into archives are text.
     if is_inside(&into_text(archive)) {
         return Err(fsx::Error::ReadOnlyArchive.into());
@@ -191,7 +239,7 @@ fn refuse(paths: &[PathBuf], archive: &Path) -> Result<(), super::Error> {
             return Err(Error::Itself.into());
         }
     }
-    Ok(())
+    Ok(real)
 }
 
 /// The archive's format, by its first bytes.
@@ -207,72 +255,9 @@ fn format_of(archive: &Path) -> Result<Format, super::Error> {
     Format::detect(&head).ok_or(super::Error::NotAnArchive)
 }
 
-/// Gathers each of `paths` with everything under it as Compress gathers them, in one list per path with the path's own
-/// item first. A path left out, a link to a folder or a `.glint-marks` gets an empty list.
-fn gather(paths: &[PathBuf]) -> (Vec<Vec<Item>>, Vec<Skipped>) {
-    let mut skipped = Vec::new();
-    let tops = paths
-        .iter()
-        .map(|path| {
-            let (items, left) = items_of(std::slice::from_ref(path));
-            skipped.extend(left);
-            items
-        })
-        .collect();
-    (tops, skipped)
-}
-
-/// The new items under the names they take at the archive's top. A name taken there (`taken`, in lowercase) gets the
-/// next free number, as a new file on disk does ("report (2).pdf"), and what a folder holds moves with it.
-///
-/// # Errors
-///
-/// [`fsx::Error::NoFreeName`] when every number is taken.
-fn named(tops: Vec<Vec<Item>>, mut taken: HashSet<String>) -> Result<Vec<Item>, fsx::Error> {
-    let mut items = Vec::new();
-    for mut top in tops {
-        let Some(first) = top.first() else { continue };
-        let name = first.name.trim_end_matches('/').to_string();
-        let item = if first.dir {
-            fsx::NewItem::Folder
-        } else {
-            fsx::NewItem::File
-        };
-        let free = (1..10_000)
-            // Numbering a name that is text keeps it text.
-            .map(|n| into_text(fsx::numbered(&name, item, n)))
-            .find(|free| !taken.contains(&free.to_lowercase()))
-            .ok_or(fsx::Error::NoFreeName)?;
-        taken.insert(free.to_lowercase());
-        if free != name {
-            for item in &mut top {
-                if let Some(rest) = item.name.strip_prefix(name.as_str()) {
-                    item.name = format!("{free}{rest}");
-                }
-            }
-        }
-        items.append(&mut top);
-    }
-    Ok(items)
-}
-
-/// The lowercase names at the top of an archive whose entries have `paths`, as its tree shows them.
-fn top_names<'a>(paths: impl IntoIterator<Item = &'a str>) -> HashSet<String> {
-    paths
-        .into_iter()
-        .filter_map(|path| clean_path(path).into_iter().next())
-        .map(|name| name.to_lowercase())
-        .collect()
-}
-
-/// Whether an entry at `path` is the archive's top `.glint-marks`.
-fn is_top_marks(path: &str) -> bool {
-    matches!(clean_path(path).as_slice(), [name] if name.eq_ignore_ascii_case(BESIDE_NAME))
-}
-
-/// The archive's top `.glint-marks` entries, read as one.
+/// The `.glint-marks` entries of the folder that files are added to, read as one.
 #[derive(Debug)]
-struct Top {
+struct OldMarks {
     /// Their lines, and the lines that can't be read, which a merge keeps as they are.
     beside: Beside,
     /// Whether an entry isn't UTF-8. Its lines are read with replacement characters, enough to tell the names they
@@ -280,56 +265,53 @@ struct Top {
     not_text: bool,
 }
 
-/// The archive's top `.glint-marks` entries, from their `texts`, each read to one byte past the cap
-/// ([`MARKS_READ`]). None when it has none.
-fn read_top_marks(texts: Vec<Vec<u8>>) -> Option<Top> {
-    let mut read = texts.into_iter().map(|text| match String::from_utf8(text) {
-        Ok(text) => Top {
-            beside: read_beside(&text),
-            not_text: false,
-        },
-        Err(error) => Top {
-            beside: read_beside(&String::from_utf8_lossy(error.as_bytes())),
-            not_text: true,
-        },
-    });
-    let mut top = read.next()?;
-    for more in read {
-        top.beside.lines.extend(more.beside.lines);
-        top.beside.unread.extend(more.beside.unread);
-        top.beside.refused += more.beside.refused;
-        top.beside.past_caps |= more.beside.past_caps;
-        top.not_text |= more.not_text;
+impl OldMarks {
+    /// The entries with `texts`, each read to one byte past the cap ([`MARKS_READ`]). None when the folder has none.
+    fn read(texts: Vec<Vec<u8>>) -> Option<OldMarks> {
+        let mut read = texts.into_iter().map(|text| match String::from_utf8(text) {
+            Ok(text) => OldMarks {
+                beside: read_beside(&text),
+                not_text: false,
+            },
+            Err(error) => OldMarks {
+                beside: read_beside(&String::from_utf8_lossy(error.as_bytes())),
+                not_text: true,
+            },
+        });
+        let mut old = read.next()?;
+        for more in read {
+            old.beside.lines.extend(more.beside.lines);
+            old.beside.unread.extend(more.beside.unread);
+            old.beside.refused += more.beside.refused;
+            old.beside.past_caps |= more.beside.past_caps;
+            old.not_text |= more.not_text;
+        }
+        Some(old)
     }
-    Some(top)
 }
 
-/// How much of a top `.glint-marks` entry is read: one byte past the cap, so one that goes past it is told
+/// How much of a `.glint-marks` entry is read: one byte past the cap, so one that goes past it is told
 /// ([`Beside::past_caps`]).
 const MARKS_READ: u64 = BESIDE_MAX_BYTES as u64 + 1;
 
 /// `.glint-marks` entries to write, each as its path in the archive and its text.
 type MarksEntries = Vec<(String, Vec<u8>)>;
 
-/// The `.glint-marks` entries the new `items` bring, from their `lines` ([`marks_lines`]), the top one merged with the
-/// original's `top`, and whether the original's top entries give way to it. A line of the original for a name a new
-/// item takes goes, as it would mark that item.
+/// The `.glint-marks` entries that the new `items` bring, the one of the folder `place` they go in merged with its `old`
+/// ones, and whether those give way to it. An old line for a name that a new item takes goes, as it would mark that item.
 ///
 /// # Errors
 ///
-/// [`Error::MarksTooBig`] when `top` goes past the caps of what is read, and [`Error::MarksNotText`] when it isn't
-/// UTF-8 and the merged entry would take its place.
-fn merged_marks(
-    mut lines: BTreeMap<&str, Vec<Line>>,
-    top: Option<Top>,
-    items: &[Item],
-) -> Result<(MarksEntries, bool), Error> {
-    let (mut beside, not_text) = top.map_or_else(|| (Beside::default(), false), |top| (top.beside, top.not_text));
+/// [`Error::MarksTooBig`] when the `old` ones go past the caps of what is read, and [`Error::MarksNotText`] when they
+/// aren't UTF-8 and the merged entry would take their place.
+fn merged_marks(items: &[Item], place: &Place, old: Option<OldMarks>) -> Result<(MarksEntries, bool), Error> {
+    let (mut beside, not_text) = old.map_or_else(|| (Beside::default(), false), |old| (old.beside, old.not_text));
     if beside.past_caps {
         return Err(Error::MarksTooBig);
     }
-    let added = lines.remove("").unwrap_or_default();
-    let taken = top_names(items.iter().map(|i| i.name.as_str()));
+    let mut lines = marks_lines(items);
+    let added = lines.remove(place.stored()).unwrap_or_default();
+    let taken = place.names(items.iter().map(|i| i.name.as_str()));
     let before = beside.lines.len();
     beside.lines.retain(|line| !taken.contains(&line.name.to_lowercase()));
     let replaced = !added.is_empty() || beside.lines.len() != before;
@@ -339,7 +321,7 @@ fn merged_marks(
     beside.lines.extend(added);
     let mut entries = marks_entries(lines);
     if replaced && !beside.lines.is_empty() {
-        entries.insert(0, marks_entry("", &beside));
+        entries.insert(0, marks_entry(place.stored(), &beside));
     }
     Ok((entries, replaced))
 }
@@ -360,19 +342,22 @@ impl Stamp {
     }
 }
 
-/// Writes the new archive into a temp file next to `archive` with `write`, then swaps it into `archive`'s place if
-/// `archive` still has the `stamp` it had before it was read. A panic in an archive writer fails like an error, so the
-/// temp file is removed all the same.
+/// Writes the new archive into a temp file next to `archive` with `write`, then `check`s it there and swaps it into
+/// `archive`'s place if `archive` still has the `stamp` it had before it was read. A panic in an archive writer fails
+/// like an error, so the temp file is removed all the same.
 ///
 /// # Errors
 ///
-/// What `write` fails with, [`CompressError::CompressorPanicked`] when it panics, [`Error::Changed`] when another
-/// program wrote `archive` meanwhile, or [`Error::Swap`] when the new archive can't take its place.
+/// What `write` or `check` fails with, [`CompressError::CompressorPanicked`] when `write` panics, [`Error::Changed`] when
+/// another program wrote `archive` meanwhile, or [`Error::Swap`] when the new archive can't take its place.
 fn rewrite(
     archive: &Path,
     stamp: &Stamp,
     write: impl FnOnce(&mut File) -> Result<(), WriteError>,
+    check: impl FnOnce(&Path) -> Result<(), WriteError>,
 ) -> Result<(), super::Error> {
+    // A swap that is tried again finds the same archive, so it is checked once.
+    let check = Cell::new(Some(check));
     fsx::through_temp(
         archive,
         |file: &mut File| {
@@ -380,6 +365,7 @@ fn rewrite(
                 .unwrap_or_else(|_| Err(CompressError::CompressorPanicked.into()))
         },
         |temp| {
+            check.take().map_or(Ok(()), |check| check(temp))?;
             // An archive that is gone is left to the swap, which fails for it.
             if Stamp::of(archive).is_ok_and(|now| now != *stamp) {
                 return Err(WriteError::Add(Error::Changed));
@@ -390,86 +376,153 @@ fn rewrite(
     Ok(())
 }
 
-/// Writes the zip `archive` again with its entries copied as they are stored, then `tops` and the marks of both
-/// merged. A top `.glint-marks` that the merged one replaces isn't copied. Returns the files left out because they
-/// couldn't be read.
-///
-/// # Errors
-///
-/// As [`add_to`].
-fn add_to_zip(
-    archive: &Path,
-    stamp: &Stamp,
-    tops: Vec<Vec<Item>>,
-    mut skipped: Vec<Skipped>,
-    cancel: &AtomicBool,
-    progress: &dyn Fn(u64, u64),
-) -> Result<Vec<Skipped>, super::Error> {
-    let file = File::open(archive).map_err(Failure::from)?;
-    let added: u64 = tops.iter().flatten().map(|i| i.size).sum();
-    let tally = Tally::new(file.metadata().map_err(Failure::from)?.len() + added, cancel, progress);
-    let failed = |e: ZipError| -> super::Error {
-        if tally.stopped() {
-            CompressError::Cancelled.into()
-        } else {
-            zip_failure(e).into()
-        }
-    };
-    let reader = Counted {
-        inner: BufReader::new(file),
-        tally: &tally,
-    };
-    let mut original = ZipArchive::new(reader).map_err(failed)?;
-    if original.len() > MAX_ENTRIES {
-        return Err(Failure::TooManyEntries(original.len()).into());
+/// Files and folders on their way into an archive.
+struct Adding<'a> {
+    request: &'a AddRequest,
+    /// What the archive's file was before it was read.
+    stamp: Stamp,
+    gathered: Gathered,
+    cancel: &'a AtomicBool,
+    progress: &'a dyn Fn(u64, u64),
+}
+
+impl<'a> Adding<'a> {
+    /// The progress of writing the archive again, of which `original` bytes are read, with what is added to it and with
+    /// reading that back when it is checked.
+    fn tally(&self, original: u64) -> Tally<'a> {
+        let added = self.gathered.bytes();
+        let read_back = if self.request.check { added } else { 0 };
+        Tally::new(original + added + read_back, self.cancel, self.progress)
     }
-    let mut names = Vec::with_capacity(original.len());
-    for i in 0..original.len() {
-        let entry = original.by_index_data(i).map_err(failed)?;
-        if entry.encrypted() {
-            return Err(Error::Encrypted.into());
-        }
-        names.push(zip_name(entry.name_raw(), entry.flags().as_u16() & 0x800 != 0));
+
+    /// Gives what is added free names in its folder, found among the archive's `entries`, each given as its path and
+    /// whether it is a folder. Returns the folder, and which of the entries are its `.glint-marks`.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::NotFound`] when the archive has no such folder.
+    fn place<'e>(
+        &mut self,
+        entries: impl Iterator<Item = (&'e str, bool)> + Clone,
+    ) -> Result<(Place, Vec<usize>), Failure> {
+        let place = Place::find(&self.request.folder, entries.clone())?;
+        let taken = place.names(entries.clone().map(|(path, _)| path));
+        self.gathered.name_in(place.stored(), taken);
+        let marks_at = entries
+            .enumerate()
+            .filter(|&(_, (path, dir))| !dir && place.is_marks(path))
+            .map(|(at, _)| at)
+            .collect();
+        Ok((place, marks_at))
     }
-    if original.has_duplicate_names() {
-        return Err(Error::SameNames.into());
+
+    /// Writes the new archive with `write`, which gets its file, what is added, and the list for what can't be read, and
+    /// puts it in the old one's place. With [`AddRequest::check`] it is read back before, so that an archive that doesn't
+    /// hold what was added never takes that place.
+    ///
+    /// # Errors
+    ///
+    /// As [`rewrite`], [`Error::Mismatch`] when the new archive doesn't read back, or [`CompressError::Cancelled`].
+    fn finish(
+        self,
+        format: Format,
+        tally: &Tally,
+        write: impl FnOnce(&mut File, &[Item], &mut Vec<Skipped>) -> Result<(), WriteError>,
+    ) -> Result<Packed, super::Error> {
+        let Adding {
+            request,
+            stamp,
+            mut gathered,
+            ..
+        } = self;
+        let mut skipped = std::mem::take(&mut gathered.skipped);
+        let mut whole = Vec::new();
+        rewrite(
+            &request.archive,
+            &stamp,
+            |file| write(file, &gathered.items, &mut skipped),
+            |temp| {
+                if request.check {
+                    whole = held_whole(temp, format, None, &gathered, tally).map_err(|failure| match failure {
+                        Failure::Cancelled => WriteError::Pack(CompressError::Cancelled),
+                        _ => WriteError::Add(Error::Mismatch),
+                    })?;
+                }
+                Ok(())
+            },
+        )?;
+        gathered.skipped = skipped;
+        tally.finish();
+        // The window takes paths as text.
+        Ok(gathered.packed(into_text(&request.archive), whole))
     }
-    if original.has_overlapping_files().map_err(failed)? {
-        // A copy of each would store the bytes they share twice, and one that runs into the list of files is cut short.
-        return Err(Failure::Damaged(Damage::Overlapping).into());
-    }
-    let items = named(tops, top_names(names.iter().map(String::as_str)))?;
-    let marks_at: Vec<usize> = names
-        .iter()
-        .enumerate()
-        .filter(|&(i, name)| is_top_marks(name) && original.by_index_data(i).is_ok_and(|e| !e.is_dir()))
-        .map(|(i, _)| i)
-        .collect();
-    let mut texts = Vec::with_capacity(marks_at.len());
-    for &i in &marks_at {
-        let mut text = Vec::new();
-        let read = original
-            .by_index(i)
-            .map_err(failed)?
-            .take(MARKS_READ)
-            .read_to_end(&mut text);
-        read.map_err(|e| -> super::Error {
-            // Read errors here come from decompressing, so they are judged as extraction judges them.
+
+    /// Writes the zip again with its entries copied as they are stored, then what is added and the marks of both merged.
+    /// A `.glint-marks` that the merged one replaces isn't copied.
+    ///
+    /// # Errors
+    ///
+    /// As [`add_to`].
+    fn into_zip(mut self) -> Result<Packed, super::Error> {
+        let file = File::open(&self.request.archive).map_err(Failure::from)?;
+        let tally = self.tally(file.metadata().map_err(Failure::from)?.len());
+        let failed = |e: ZipError| -> super::Error {
             if tally.stopped() {
                 CompressError::Cancelled.into()
             } else {
-                read_failure(e).into()
+                zip_failure(e).into()
             }
-        })?;
-        texts.push(text);
+        };
+        let reader = Counted {
+            inner: BufReader::new(file),
+            tally: &tally,
+        };
+        let mut original = ZipArchive::new(reader).map_err(failed)?;
+        if original.len() > MAX_ENTRIES {
+            return Err(Failure::TooManyEntries(original.len()).into());
+        }
+        let mut entries = Vec::with_capacity(original.len());
+        for i in 0..original.len() {
+            let entry = original.by_index_data(i).map_err(failed)?;
+            if entry.encrypted() {
+                return Err(Error::Encrypted.into());
+            }
+            let name = zip_name(entry.name_raw(), entry.flags().as_u16() & 0x800 != 0);
+            entries.push((name, entry.is_dir()));
+        }
+        if original.has_duplicate_names() {
+            return Err(Error::SameNames.into());
+        }
+        if original.has_overlapping_files().map_err(failed)? {
+            // A copy of each would store the bytes they share twice, and one that runs into the list of files is cut
+            // short.
+            return Err(Failure::Damaged(Damage::Overlapping).into());
+        }
+        let (place, marks_at) = self.place(entries.iter().map(|(name, dir)| (name.as_str(), *dir)))?;
+        let mut texts = Vec::with_capacity(marks_at.len());
+        for &i in &marks_at {
+            let mut text = Vec::new();
+            let read = original
+                .by_index(i)
+                .map_err(failed)?
+                .take(MARKS_READ)
+                .read_to_end(&mut text);
+            read.map_err(|e| -> super::Error {
+                // Read errors here come from decompressing, so they are judged as extraction judges them.
+                if tally.stopped() {
+                    CompressError::Cancelled.into()
+                } else {
+                    read_failure(e).into()
+                }
+            })?;
+            texts.push(text);
+        }
+        let (marks, replaced) = merged_marks(&self.gathered.items, &place, OldMarks::read(texts))?;
+        let dropped = if replaced { marks_at } else { Vec::new() };
+        self.finish(Format::Zip, &tally, |file, items, skipped| {
+            write_zip(file, original, &dropped, items, marks, &tally, skipped)
+        })
     }
-    let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items)?;
-    let dropped = if replaced { marks_at } else { Vec::new() };
-    rewrite(archive, stamp, |file| {
-        write_zip(file, original, &dropped, &items, marks, &tally, &mut skipped)
-    })?;
-    tally.finish();
-    Ok(skipped)
 }
 
 /// What a copied zip entry must still be in the new zip.
@@ -552,7 +605,7 @@ fn write_zip<R: Read + Seek>(
 
 #[cfg(test)]
 mod testing {
-    use super::add_to;
+    use super::{AddRequest, Packed, add_to};
     use crate::archive::{Error as ArchiveError, Skipped};
     use glint_model::marks::Marks;
     use glint_model::marks::lines::{BESIDE_MAX_BYTES, BESIDE_MAX_LINES};
@@ -560,14 +613,39 @@ mod testing {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::AtomicBool;
 
-    /// Adds `paths` to `archive`, with no Cancel and no progress.
+    /// The request to add `paths` at the top of `archive`, with nothing to go.
+    pub(super) fn request(paths: &[&Path], archive: &Path) -> AddRequest {
+        AddRequest {
+            paths: paths.iter().map(|p| p.to_path_buf()).collect(),
+            archive: archive.to_path_buf(),
+            folder: String::new(),
+            check: false,
+        }
+    }
+
+    /// Adds `paths` at the top of `archive`, with no Cancel and no progress. Returns the bytes of the files and those
+    /// that were left out.
     ///
     /// # Errors
     ///
     /// As [`add_to`].
     pub(super) fn add(paths: &[&Path], archive: &Path) -> Result<(u64, Vec<Skipped>), ArchiveError> {
-        let paths: Vec<PathBuf> = paths.iter().map(|p| p.to_path_buf()).collect();
-        add_to(&paths, archive, &AtomicBool::new(false), &|_, _| {})
+        let packed = add_to(&request(paths, archive), &AtomicBool::new(false), &|_, _| {})?;
+        Ok((packed.bytes, packed.skipped))
+    }
+
+    /// Adds `paths` in the `folder` of `archive` and reads it back.
+    ///
+    /// # Errors
+    ///
+    /// As [`add_to`].
+    pub(super) fn add_checked(paths: &[&Path], archive: &Path, folder: &str) -> Result<Packed, ArchiveError> {
+        let request = AddRequest {
+            folder: folder.into(),
+            check: true,
+            ..request(paths, archive)
+        };
+        add_to(&request, &AtomicBool::new(false), &|_, _| {})
     }
 
     /// A copy in `dir` of the test archive `name`.
@@ -624,19 +702,17 @@ mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{add, fixture, marks, noise, past_the_caps};
+    use super::testing::{add, add_checked, fixture, marks, noise, past_the_caps, request};
     use super::*;
-    use crate::archive::compress::compress_as;
-    use crate::archive::compress::testing::{lines_of, mark, zip_text};
+    use crate::archive::compress::testing::{compress_as, lines_of, mark, zip_text};
     use crate::archive::extract::testing::Scratch;
     use crate::archive::pack::zip_time;
-    use crate::archive::{Error as ArchiveError, Staged, archive_add};
+    use crate::archive::{Error as ArchiveError, archive_add};
     use crate::host::ipc::Channel;
     use crate::xray::DownloadMark;
     use glint_model::archives::CompressFormat;
     use glint_model::marks::Marks;
-    use glint_model::marks::lines::write_beside;
-    use std::cell::Cell;
+    use glint_model::marks::lines::{Line, write_beside};
     use std::io::Write;
     use std::sync::atomic::Ordering;
     use zip::write::SimpleFileOptions;
@@ -726,26 +802,26 @@ mod tests {
     }
 
     #[test]
-    fn pack_archive_adds_in_the_tabs_lane_and_gives_the_archive_as_its_first_path() {
+    fn files_are_added_in_the_tabs_lane_and_told_where_they_went() {
         let dir = Scratch::new("add-zip-staged");
         let zip = dir.join("bundle.zip");
         write_zip(&zip, &[("a.txt", b"a")]);
         let new = dir.join("new.txt");
         fs::write(&new, "new").unwrap();
-        let staged = crate::host::async_runtime::block_on(archive_add(
-            vec![new],
-            zip.clone(),
+        let packed = crate::host::async_runtime::block_on(archive_add(
+            request(&[&new], &zip),
             "add".into(),
             Channel::new(|_| Ok(())),
         ))
         .unwrap();
-        let expected = Staged {
-            folder: into_text(&*dir),
-            paths: vec![into_text(&zip)],
+        let expected = Packed {
+            archive: into_text(&zip),
+            items: vec![into_text(zip.join("new.txt"))],
             skipped: Vec::new(),
             bytes: 3,
+            whole: Vec::new(),
         };
-        assert_eq!(staged, expected);
+        assert_eq!(packed, expected);
         assert_eq!(names(&stored(&zip)), ["a.txt", "new.txt"]);
     }
 
@@ -798,6 +874,139 @@ mod tests {
         add(&[&new.join("report.pdf")], &zip).unwrap();
         assert_eq!(names(&stored(&zip)).last(), Some(&"report (3).pdf"));
         assert_eq!(stored(&zip)[..3], before[..]);
+    }
+
+    /// A folder is given as the window shows it and written as the zip has it, so that it stays one for every program.
+    #[test]
+    fn files_go_into_a_folder_of_the_zip_beside_what_it_holds() {
+        let dir = Scratch::new("add-zip-folder");
+        let zip = dir.join("bundle.zip");
+        let line = |name: &str, label| Line {
+            name: name.into(),
+            marks: marks(Some(label), &[]),
+            ..Default::default()
+        };
+        let [top, old] = [line("x.jpg", "Green"), line("x.jpg", "Red")].map(|line| {
+            write_beside(&Beside {
+                version: 1,
+                lines: vec![line],
+                ..Default::default()
+            })
+        });
+        write_zip(
+            &zip,
+            &[
+                ("x.jpg", b"top"),
+                (".glint-marks", top.as_bytes()),
+                ("Photos/2024/x.jpg", b"x"),
+                ("Photos/2024/.glint-marks", old.as_bytes()),
+            ],
+        );
+        let (photo, trip) = (dir.join("new").join("x.jpg"), dir.join("new").join("Trip"));
+        fs::create_dir_all(&trip).unwrap();
+        fs::write(&photo, "new x").unwrap();
+        fs::write(trip.join("t.jpg"), "t").unwrap();
+        mark(&photo, Some("Blue"), &[], None);
+        let packed = add_checked(&[&photo, &trip], &zip, "photos\\2024").unwrap();
+        assert_eq!(
+            names(&stored(&zip)),
+            [
+                "x.jpg",
+                ".glint-marks",
+                "Photos/2024/x.jpg",
+                "Photos/2024/x (2).jpg",
+                "Photos/2024/Trip/",
+                "Photos/2024/Trip/t.jpg",
+                "Photos/2024/.glint-marks"
+            ]
+        );
+        let folder = zip.join("Photos").join("2024");
+        assert_eq!(
+            packed.items,
+            ["x (2).jpg", "Trip"].map(|name| into_text(folder.join(name)))
+        );
+        assert_eq!(packed.whole, [photo, trip]);
+        assert_eq!(zip_text(&zip, ".glint-marks"), Some(top), "the top's marks stay");
+        assert_eq!(
+            lines_of(&zip_text(&zip, "Photos/2024/.glint-marks").unwrap()),
+            [
+                ("x (2).jpg".to_string(), marks(Some("Blue"), &[])),
+                ("x.jpg".to_string(), marks(Some("Red"), &[]))
+            ]
+        );
+    }
+
+    #[test]
+    fn a_folder_that_the_archive_does_not_have_is_refused() {
+        let dir = Scratch::new("add-zip-no-folder");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a"), ("docs/b.txt", b"b")]);
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let before = fs::read(&zip).unwrap();
+        for folder in ["gone", "a.txt", "docs\\b.txt"] {
+            let result = add_checked(&[&new], &zip, folder);
+            assert!(
+                matches!(result, Err(ArchiveError::Failure(Failure::NotFound))),
+                "{folder}: {result:?}"
+            );
+        }
+        assert_eq!(fs::read(&zip).unwrap(), before);
+    }
+
+    #[test]
+    fn jobs_that_add_to_one_archive_at_the_same_time_take_turns() {
+        let dir = Scratch::new("add-turns");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        let new = ["1.txt", "2.txt", "3.txt", "4.txt"].map(|name| dir.join(name));
+        for file in &new {
+            fs::write(file, noise(1 << 14)).unwrap();
+        }
+        std::thread::scope(|scope| {
+            for file in &new {
+                scope.spawn(|| add(&[file], &zip).unwrap());
+            }
+        });
+        let after = stored(&zip);
+        let mut names = names(&after);
+        names.sort_unstable();
+        assert_eq!(names, ["1.txt", "2.txt", "3.txt", "4.txt", "a.txt"]);
+    }
+
+    #[test]
+    fn a_job_that_waits_for_its_turn_can_be_stopped() {
+        let dir = Scratch::new("add-turn-stopped");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let never = AtomicBool::new(false);
+        let turn = Turn::at(fs::canonicalize(&zip).unwrap(), &never).unwrap();
+        let result = add_to(&request(&[&new], &zip), &AtomicBool::new(true), &|_, _| {});
+        assert!(
+            matches!(result, Err(ArchiveError::Failure(Failure::Cancelled))),
+            "{result:?}"
+        );
+        drop(turn);
+        add(&[&new], &zip).unwrap();
+        assert_eq!(names(&stored(&zip)), ["a.txt", "new.txt"]);
+    }
+
+    #[test]
+    fn a_new_archive_that_fails_its_check_never_takes_the_old_ones_place() {
+        let dir = Scratch::new("add-unchecked");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        let before = fs::read(&zip).unwrap();
+        let write = |file: &mut File| Ok(file.write_all(b"the new archive")?);
+        let result = rewrite(&zip, &Stamp::of(&zip).unwrap(), write, |temp| {
+            assert_eq!(fs::read(temp)?, b"the new archive");
+            Err(WriteError::Add(Error::Mismatch))
+        });
+        assert!(matches!(result, Err(ArchiveError::Add(Error::Mismatch))), "{result:?}");
+        assert_eq!(fs::read(&zip).unwrap(), before);
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1, "no temp file is left");
     }
 
     #[test]
@@ -918,16 +1127,14 @@ mod tests {
 
     #[test]
     fn a_folder_that_went_is_left_out_of_a_zip_and_a_7z_alike() {
-        use crate::archive::compress::{seven_z_items, zip_items};
-        use crate::archive::pack::{Tally, items_of};
+        use crate::archive::compress::seven_z_items;
         use sevenz_rust2::ArchiveWriter;
         use std::io::Cursor;
-        use std::sync::atomic::AtomicBool;
 
         let dir = Scratch::new("compress-gone-folder");
         let folder = dir.join("gone");
         fs::create_dir(&folder).unwrap();
-        let (items, skipped) = items_of(std::slice::from_ref(&folder));
+        let Gathered { items, skipped, .. } = gather(std::slice::from_ref(&folder));
         assert!(skipped.is_empty() && items.len() == 1 && items[0].dir);
         // Gone between being gathered and being written, as a folder may be.
         fs::remove_dir(&folder).unwrap();
@@ -953,7 +1160,7 @@ mod tests {
         fs::write(&big, noise(32 << 20)).unwrap();
         let cancel = AtomicBool::new(false);
         let reported = Cell::new(0);
-        let result = add_to(std::slice::from_ref(&big), &zip, &cancel, &|done, total| {
+        let result = add_to(&request(&[&big], &zip), &cancel, &|done, total| {
             if done < total {
                 reported.set(done);
                 cancel.store(true, Ordering::Relaxed);
@@ -974,10 +1181,11 @@ mod tests {
         let zip = dir.join("bundle.zip");
         write_zip(&zip, &[("a.txt", b"a")]);
         let before = fs::read(&zip).unwrap();
-        let result = rewrite(&zip, &Stamp::of(&zip).unwrap(), |file| {
+        let write = |file: &mut File| {
             file.write_all(b"half a zip")?;
             panic!("the writer failed part way");
-        });
+        };
+        let result = rewrite(&zip, &Stamp::of(&zip).unwrap(), write, |_| Ok(()));
         assert!(
             matches!(result, Err(ArchiveError::Compress(CompressError::CompressorPanicked))),
             "{result:?}"
@@ -992,12 +1200,13 @@ mod tests {
         let zip = dir.join("bundle.zip");
         write_zip(&zip, &[("a.txt", b"a")]);
         let stamp = Stamp::of(&zip).unwrap();
-        let result = rewrite(&zip, &stamp, |file| {
+        let write = |file: &mut File| {
             // Another program appends to the archive while the new one is written.
             fs::OpenOptions::new().append(true).open(&zip)?.write_all(b"more")?;
             file.write_all(b"the new archive")?;
             Ok(())
-        });
+        };
+        let result = rewrite(&zip, &stamp, write, |_| Ok(()));
         assert!(matches!(result, Err(ArchiveError::Add(Error::Changed))), "{result:?}");
         assert!(fs::read(&zip).unwrap().ends_with(b"more"), "the other write is kept");
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1, "no temp file is left");

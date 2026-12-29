@@ -1,6 +1,6 @@
-//! Archives, disk images and previous versions: Compress to, Pack archive, Extract here, copying out of an archive
-//! (the other pane, the clipboard, a drag), opening a file from an archive, mounting a disc image and opening a
-//! previous version. Each operation is a task that asks the [`Source`]. The heavy part is glint-core's, in a lane per
+//! Archives, disk images and previous versions: Compress to, Extract here, copying out of an archive (the other pane, the
+//! clipboard, a drag), opening a file from an archive, mounting a disc image and opening a previous version. What goes into
+//! an archive that is there already is in `into_archive.rs`. Each operation is a task that asks the [`Source`]. The heavy part is glint-core's, in a lane per
 //! job (the tab's for what goes out of an archive, one of its own otherwise), and the UI thread only awaits. Only
 //! Compress refuses items in an archive or a closed folder before it starts, with the matching
 //! [`Notice`](super::types::Notice), and the others leave that refusal to glint-core. Slow
@@ -11,21 +11,24 @@
 //! says what to do with its result.
 
 use super::archive_types::{
-    ArchiveFailure, ArchiveNotice, CompressFormat, Doing, OpenHow, ProgressSink, Promise, Skipped, SkippedVerb,
-    StageProgress, StagePurpose, Staged, Subject,
+    ArchiveFailure, ArchiveNotice, CompressFormat, CompressRequest, Doing, OpenHow, Packed, ProgressSink, Promise,
+    Skipped, SkippedVerb, StageProgress, StagePurpose, Staged, Subject,
 };
 use super::errors::ArchiveError;
-use super::model::Explorer;
+use super::into_archive::{DraggedOut, recycle_packed};
+use super::model::{Explorer, Seen};
+use super::nav::same_item;
 use super::open::{could_not_open, open_with};
 use super::ops_types::{ArchiveJob, DropAction};
-use super::source::{CompressRequest, Fut, Source};
+use super::source::{Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
+use crate::state::settings;
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_on_device};
 use glint_model::location::Location;
 use glint_model::paths::{Keeper, base_name, into_text, is_device_path, parent_path, same_path};
 use glint_win::security::secret::Secret;
-use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
+use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -47,20 +50,22 @@ struct Run {
 
 /// Which lane a job runs in: core cancels a lane whole, so a Stop must reach only its own job.
 #[derive(Clone, Copy)]
-enum Lane {
+pub(super) enum Lane {
     /// The tab's lane, for what goes out of an archive: the newest job in it takes over.
     Tab,
     /// A lane of its own, numbered beside the tab's.
     Own,
 }
 
-/// What the archive actions keep in the [`Explorer`]: the jobs running and the drag that is ready.
+/// What the archive actions keep in the [`Explorer`]: the jobs running, the drag that is ready and the last one.
 #[derive(Default)]
 pub(super) struct ArchiveState {
     runs: HashMap<u64, Run>,
     /// Copies extracted for a drag that didn't start (the button came up while they were being made), by the
     /// items' key: the next drag of the same items starts at once.
     ready_drag: Option<(String, Vec<String>)>,
+    /// What was dragged last out of a folder in an archive, which doesn't take it back.
+    pub dragged: Option<DraggedOut>,
 }
 
 impl ArchiveState {
@@ -190,6 +195,23 @@ impl Explorer {
     }
 }
 
+/// What a job of core's made, which tells the files it had to leave out.
+pub(super) trait Made {
+    fn skipped(&self) -> &[Skipped];
+}
+
+impl Made for Staged {
+    fn skipped(&self) -> &[Skipped] {
+        &self.skipped
+    }
+}
+
+impl Made for Packed {
+    fn skipped(&self) -> &[Skipped] {
+        &self.skipped
+    }
+}
+
 /// Runs `work` as a job with a notice, progress and Stop, then says which files had to be left out and, on
 /// failure, why. Resolves the result: `Err(ArchiveError::Cancelled)` when stopped (said by nothing), the
 /// reason when it failed (said as `failure`).
@@ -197,15 +219,15 @@ impl Explorer {
 /// # Errors
 ///
 /// [`ArchiveError::Cancelled`] when the job was stopped or the explorer is gone; otherwise what `work` failed with.
-async fn staging(
+pub(super) async fn staging<T: Made>(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     doing: Doing,
     lane: Lane,
     verb: SkippedVerb,
     failure: ArchiveFailure,
-    work: impl FnOnce(&dyn Source, &str, ProgressSink) -> Fut<Result<Staged, ArchiveError>>,
-) -> Result<Staged, ArchiveError> {
+    work: impl FnOnce(&dyn Source, &str, ProgressSink) -> Fut<Result<T, ArchiveError>>,
+) -> Result<T, ArchiveError> {
     let begun = this.update(cx, |this, cx| {
         let (id, lane, sink) = this.begin_archive_work(doing, lane, cx);
         (this.source.clone(), id, lane, sink)
@@ -217,8 +239,8 @@ async fn staging(
     this.update(cx, |this, cx| {
         this.end_archive_work(id, cx);
         match &result {
-            Ok(staged) if !staged.skipped.is_empty() => {
-                cx.emit(ExplorerEvent::Archive(skipped_notice(&staged.skipped, verb)));
+            Ok(made) if !made.skipped().is_empty() => {
+                cx.emit(ExplorerEvent::Archive(skipped_notice(made.skipped(), verb)));
             }
             Ok(_) | Err(ArchiveError::Cancelled) => {}
             Err(error) => cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
@@ -354,9 +376,31 @@ impl Explorer {
         found
     }
 
+    /// The other pane's tab and the folder it shows, when a new archive of `paths` can be made there: only in a folder on a
+    /// disk, and in none that is packed itself.
+    #[must_use]
+    pub fn other_pane_for_archive(&self, paths: &[impl AsRef<Path>]) -> Option<(TabId, String)> {
+        let (tab, folder) = self.other_pane_folder()?;
+        let is_packed = |path: &Path| folder.ancestors().any(|above| same_item(above, path));
+        let takes = matches!(Location::from_path(&folder), Location::Disk(_))
+            && !paths.iter().any(|path| is_packed(path.as_ref()));
+        // Core takes the folder as text.
+        Some((tab, folder.to_str().filter(|_| takes)?.to_owned()))
+    }
+
+    /// The tab that shows the folder where a new archive of `paths` is made, and that folder: the one of `beside`, which
+    /// they are in, or the other pane's where Settings say so and it can be made there.
+    fn new_archive_folder(&self, beside: (TabId, String), paths: &[String], cx: &App) -> (TabId, String) {
+        let chosen = settings(cx).archives.in_other_pane;
+        let other = chosen.then(|| self.other_pane_for_archive(paths)).flatten();
+        other.unwrap_or(beside)
+    }
+
     /// Compress to: `paths` (on disk) into an archive next to them (a zip unless `format` says a 7z or a tar.zst),
     /// named after the first one as Explorer does, then selected and renamed in place like a new folder. A zip or a
-    /// 7z can have a `password`, which the caller asks for. Ctrl+Z takes it back.
+    /// 7z can have a `password`, which the caller asks for. Where Settings say so, it is made in the other pane's folder and
+    /// selected there, and the originals that it holds whole go to the Recycle Bin. Ctrl+Z brings them back, then takes the
+    /// archive away.
     ///
     /// Items in an archive say the archive is read-only; items in a folder Windows keeps closed say
     /// so. Where the archive is made outside the folder on screen, or the person has turned to another item there
@@ -402,115 +446,28 @@ impl Explorer {
                 .map_or_else(|| first_name.clone(), |(stem, _)| stem.to_string())
         };
         let name = format!("{stem}.{}", format.ext());
-        let subject = if paths.len() == 1 {
+        let what = if paths.len() == 1 {
             Subject::One(first_name)
         } else {
             Subject::Many(paths.len())
         };
-        let seen = self.seen_in(tab, Path::new(&folder));
-        let request = CompressRequest {
-            paths,
-            folder: folder.clone(),
-            name,
-            format,
-            password,
+        let (made_in, folder) = self.new_archive_folder((tab, folder), &paths, cx);
+        let packing = Packing {
+            what,
+            seen: self.seen_in(made_in, Path::new(&folder)),
+            // One made in the other pane isn't named in place, as the keyboard stays in this one.
+            is_named: made_in == tab && settings(cx).naming.new_archives,
+            made_in,
+            request: CompressRequest {
+                paths,
+                folder,
+                name,
+                format,
+                password,
+                check: settings(cx).archives.deletes_originals,
+            },
         };
-        cx.spawn(async move |this, cx| {
-            let staged = staging(
-                &this,
-                cx,
-                Doing::Compressing(subject.clone()),
-                Lane::Own,
-                SkippedVerb::Added,
-                ArchiveFailure::Compress(subject.clone()),
-                move |source, lane, sink| source.compress(request, lane, sink),
-            )
-            .await;
-            // Core names the archive it made as text.
-            let Some(zip) = staged.ok().and_then(|s| s.paths.first().map(PathBuf::from)) else {
-                return;
-            };
-            let showing = this.update(cx, |this, cx| {
-                this.remember_undo(
-                    UndoWhat::Compress(into_text(zip.file_name().unwrap_or_default())),
-                    UndoAction::Recycle(vec![zip.clone()]),
-                    cx,
-                );
-                // The folder is the first item's, named as text like the items.
-                this.show_made(tab, seen, Location::parse(&folder), Some(vec![zip.clone()]), cx)
-            });
-            let Ok(showing) = showing else {
-                return;
-            };
-            showing.await;
-            // Named in place, like a new folder, once it is shown: not if the person has moved on meanwhile, and not if
-            // Settings leave it at being selected.
-            this.update(cx, |this, cx| {
-                let is_there = if crate::state::settings(cx).naming.new_archives {
-                    this.rename_made(tab, &zip, cx)
-                } else {
-                    this.is_on(tab, &zip)
-                };
-                if !is_there {
-                    cx.emit(ExplorerEvent::Archive(ArchiveNotice::Compressed { what: subject, zip }));
-                }
-            })
-            .ok();
-        })
-    }
-
-    /// Pack archive (items dropped on a zip or a 7z): `paths` on disk added at the top of `archive`, a name already
-    /// there numbered, then the archive selected where its folder is shown. Where it isn't shown, or the person has turned
-    /// to another item there meanwhile, [`ArchiveNotice::Added`] says what was added. An add that fails or is stopped leaves the archive as it was.
-    /// There is no undo step, since the archive is rewritten in place.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn add_to_archive(&mut self, paths: Vec<PathBuf>, archive: PathBuf, cx: &mut Context<Self>) -> Task<()> {
-        if paths.is_empty() || Self::device_notice(&paths, cx) {
-            return Task::ready(());
-        }
-        let (tab, began) = (self.active_tab_id(), Instant::now());
-        // Names are only shown.
-        let name_of = |path: &Path| into_text(path.file_name().unwrap_or_default());
-        let what = match paths.as_slice() {
-            [one] => Subject::One(name_of(one)),
-            _ => Subject::Many(paths.len()),
-        };
-        let archive_name = name_of(&archive);
-        cx.spawn(async move |this, cx| {
-            let target = archive.clone();
-            let added = staging(
-                &this,
-                cx,
-                Doing::AddingTo {
-                    what: what.clone(),
-                    archive: archive_name.clone(),
-                },
-                Lane::Own,
-                SkippedVerb::Added,
-                ArchiveFailure::AddTo {
-                    what: what.clone(),
-                    archive: archive_name,
-                },
-                move |source, lane, sink| source.add_to_archive(paths, &target, lane, sink),
-            )
-            .await;
-            if added.is_err() {
-                return;
-            }
-            let reading = this.update(cx, |this, cx| {
-                let folder = archive.parent().unwrap_or(&archive);
-                this.show_again(tab, folder, vec![archive.clone()], began, cx)
-            });
-            if let Ok(Some(reading)) = reading {
-                reading.await;
-            }
-            this.update(cx, |this, cx| {
-                if !this.is_on(tab, &archive) {
-                    cx.emit(ExplorerEvent::Archive(ArchiveNotice::Added { what, archive }));
-                }
-            })
-            .ok();
-        })
+        cx.spawn(async move |this, cx| pack(&this, cx, packing).await)
     }
 
     /// Extract here: the archive file at `path` (on disk, not in another archive) into a new folder next to it, named
@@ -575,6 +532,68 @@ impl Explorer {
             self.navigate_task(location, NavOptions::default(), cx)
         }
     }
+}
+
+/// What Compress to makes, and where it shows.
+struct Packing {
+    request: CompressRequest,
+    what: Subject,
+    /// The tab that shows the folder where the archive is made, and what it showed then. None when it shows another one.
+    made_in: TabId,
+    seen: Option<Seen>,
+    /// Whether the archive is named in place, like a new folder.
+    is_named: bool,
+}
+
+/// Makes the archive of [`Explorer::compress`], and deletes the originals that it was checked to hold whole.
+async fn pack(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, packing: Packing) {
+    let Packing {
+        request,
+        what,
+        made_in,
+        seen,
+        is_named,
+    } = packing;
+    let (folder, asked, deletes) = (request.folder.clone(), request.paths.clone(), request.check);
+    let asked: Vec<PathBuf> = asked.into_iter().map(PathBuf::from).collect();
+    let (doing, failure) = (Doing::Compressing(what.clone()), ArchiveFailure::Compress(what.clone()));
+    let work = move |source: &dyn Source, lane: &str, sink| source.compress(request, lane, sink);
+    let packed = staging(this, cx, doing, Lane::Own, SkippedVerb::Added, failure, work).await;
+    let Ok(Packed { archive, whole, .. }) = packed else {
+        return;
+    };
+    // Core names the archive it made as text.
+    let zip = PathBuf::from(archive);
+    this.update(cx, |this, cx| {
+        let name = into_text(zip.file_name().unwrap_or_default());
+        this.remember_undo(UndoWhat::Compress(name), UndoAction::Recycle(vec![zip.clone()]), cx);
+    })
+    .ok();
+    let went = if deletes {
+        recycle_packed(this, cx, &asked, whole, &zip).await
+    } else {
+        Vec::new()
+    };
+    let showing = this.update(cx, |this, cx| {
+        // The folder is named as text like the items.
+        this.show_made(made_in, seen, Location::parse(&folder), Some(vec![zip.clone()]), cx)
+    });
+    let Ok(showing) = showing else {
+        return;
+    };
+    showing.await;
+    // Once it is shown: not if the person has moved on meanwhile.
+    this.update(cx, |this, cx| {
+        let is_there = if is_named {
+            this.rename_made(made_in, &zip, cx)
+        } else {
+            this.is_on(made_in, &zip)
+        };
+        if !is_there && went.is_empty() {
+            cx.emit(ExplorerEvent::Archive(ArchiveNotice::Compressed { what, zip }));
+        }
+    })
+    .ok();
 }
 
 impl Explorer {
@@ -651,15 +670,27 @@ impl Explorer {
             .take()
             .and_then(|(ready, copies)| (ready == key).then_some(copies));
         let source = self.source.clone();
+        let from = paths.first().map(|path| parent_path(path));
+        let from = from.filter(|from| paths.iter().all(|path| parent_path(path) == *from));
         cx.spawn(async move |this, cx| {
-            if let Some(copies) = ready
-                && source.all_exist(copies.iter().map(PathBuf::from).collect()).await
+            let mut copies = ready;
+            if let Some(ready) = &copies
+                && !source.all_exist(ready.iter().map(PathBuf::from).collect()).await
             {
-                return Ok(copies);
+                copies = None;
             }
-            extracting(&this, cx, paths, StagePurpose::Out)
-                .await
-                .map(|staged| staged.paths)
+            let copies = match copies {
+                Some(copies) => copies,
+                None => extracting(&this, cx, paths, StagePurpose::Out).await?.paths,
+            };
+            this.update(cx, |this, _| {
+                this.archives.dragged = from.map(|from| DraggedOut {
+                    from: from.into(),
+                    copies: copies.iter().map(PathBuf::from).collect(),
+                });
+            })
+            .ok();
+            Ok(copies)
         })
     }
 

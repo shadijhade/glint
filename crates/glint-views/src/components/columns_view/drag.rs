@@ -3,17 +3,10 @@
 use super::{
     Answer, App, Bounds, ColumnsView, Context, DRAG_AFTER, Div, DragMoveEvent, DropOver, Explorer, ExternalPaths,
     InteractiveElement as _, Location, MouseButton, MouseMoveEvent, Path, PathBuf, Pixels, Point, Press, Stateful,
-    Under, Which, Window, autoscroll, drop_path, droppable, drops, explorer, held_files, in_archive_path,
-    is_archive_file, is_archived, is_bin, is_recycled, same_item, saturating_usize, space, start_drag,
+    Under, Which, Window, autoscroll, drop_path, drops, explorer, held_files, is_archive_file, is_archived,
+    is_recycled, same_item, saturating_usize, space, start_drag,
 };
 use crate::platform::dragdrop::{self, Offer};
-
-/// Whether `dest` can take `dragged`: not in an archive, nor where they all are already, nor into one of them.
-fn takes(dest: &Path, dragged: &[PathBuf]) -> bool {
-    // Paths inside an archive are text.
-    let archived = dest.to_str().is_some_and(in_archive_path);
-    !archived && (is_bin(dest) || dragged.iter().any(|path| droppable(path, dest)))
-}
 
 impl ColumnsView {
     /// The middle button went down on a side column, on row `index` or its empty part: the column scrolls with it,
@@ -90,7 +83,7 @@ impl ColumnsView {
 
     /// Where a drop of `dragged` at `at` would go in the column whose list is at `list` (window pixels): a folder
     /// row under the pointer takes it, else the folder the column lists. With the folder it goes into. None where
-    /// nothing can be dropped (what the list refuses: a read-only place, where the files already are).
+    /// nothing can be dropped (what the list refuses: an archive that takes no files, where the files already are).
     pub(super) fn drop_target(
         &self,
         which: Which,
@@ -98,6 +91,7 @@ impl ColumnsView {
         list: Bounds<Pixels>,
         dragged: &[PathBuf],
         window: &Window,
+        cx: &App,
     ) -> Option<(DropOver, PathBuf)> {
         let side = self.side(which);
         let height = f32::from(space(7.).to_pixels(window.rem_size()));
@@ -105,9 +99,8 @@ impl ColumnsView {
         let line = (f32::from(at.y - list.origin.y) + scrolled) / height;
         let row = (line >= 0.).then_some(saturating_usize(line));
         let over_folder = row.and_then(|row| {
-            side.entry(row)
-                .and_then(drop_path)
-                .map(|path| (row, path.to_path_buf()))
+            let folder = drop_path(side.entry(row)?, explorer(cx).read(cx))?;
+            Some((row, folder.to_path_buf()))
         });
         let (place, dest) = if let Some((row, path)) = over_folder {
             (DropOver::Row(which, row), path)
@@ -115,7 +108,7 @@ impl ColumnsView {
             let folder = side.location.as_ref().filter(|folder| folder.is_folder_path())?;
             (DropOver::Column(which), folder.to_path_buf())
         };
-        takes(&dest, dragged).then_some((place, dest))
+        drops::are_taken(dragged, &dest, cx).then_some((place, dest))
     }
 
     /// The folder that files held at `at` over a column go into, and the place in the column that lights for it.
@@ -127,12 +120,12 @@ impl ColumnsView {
         window: &Window,
         cx: &App,
     ) -> Option<(Option<DropOver>, PathBuf)> {
-        let found = self.drop_target(which, at, self.side(which).list_at, dragged, window);
+        let found = self.drop_target(which, at, self.side(which).list_at, dragged, window, cx);
         if drops::opened_here(self.pane, cx) {
             // The folder that opened under them takes them, and not what came up there in the column.
             let open = self.tab_location.as_ref()?.to_path_buf();
             if found.as_ref().is_none_or(|(_, dest)| !same_item(dest, &open)) {
-                return takes(&open, dragged).then_some((None, open));
+                return drops::are_taken(dragged, &open, cx).then_some((None, open));
             }
         }
         found.map(|(place, dest)| (Some(place), dest))
@@ -152,7 +145,7 @@ impl ColumnsView {
 
     /// What a folder is called on the dragged picture, with the words for copying and moving into it.
     pub(super) fn drop_words(dest: &Path, cx: &App) -> Under {
-        drops::into_folder(explorer(cx).read(cx).tab_name(&Location::from_path(dest)), dest)
+        drops::into_folder(explorer(cx).read(cx).tab_name(&Location::from_path(dest)), dest, cx)
     }
 
     /// Files are dragged over the window (every listener hears every move): when the pointer is over this column's

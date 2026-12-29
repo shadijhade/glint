@@ -4,7 +4,6 @@
 use super::copies::check_ratio;
 use super::extract::Extraction;
 use super::open::spot;
-use super::passwords::Text;
 use super::read::ItemIndex;
 use super::tree::{ROOT, Tree};
 use super::{
@@ -47,19 +46,65 @@ pub enum StagePurpose {
     Program,
 }
 
-/// What a staging, a compression, an addition to an archive or an extraction made.
+/// What a staging or an extraction made.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Staged {
     /// The folder they're in, to delete once they're copied. After Extract here, the folder made (or the one file,
-    /// for a single compressed file). After Pack archive, the archive's folder.
+    /// for a single compressed file).
     pub folder: String,
-    /// The copy of each item asked for (in that order) that could be made, folders with what they hold. After
-    /// Compress or Pack archive, the archive is `paths[0]`.
+    /// The copy of each item asked for (in that order) that could be made, folders with what they hold.
     pub paths: Vec<String>,
     /// Files that couldn't be extracted, and why.
     pub skipped: Vec<Skipped>,
     /// The bytes the extracted files take once unpacked.
     pub bytes: u64,
+}
+
+/// A new archive to make: what Compress is asked.
+#[derive(Clone, Debug)]
+pub struct CompressRequest {
+    /// The files and folders on disk to pack.
+    pub paths: Vec<String>,
+    /// The folder the archive goes in.
+    pub folder: String,
+    /// The archive's name with its extension, which gets a number when it's taken.
+    pub name: String,
+    /// What kind of archive it is.
+    pub format: CompressFormat,
+    /// A zip's or a 7z's password (AES-256; a 7z's file names too).
+    pub password: Option<Secret>,
+    /// Whether the archive is read back, for [`Packed::whole`].
+    pub check: bool,
+}
+
+/// Files and folders on disk to add to a zip or a 7z.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddRequest {
+    /// What to add.
+    pub paths: Vec<PathBuf>,
+    /// The zip or the 7z.
+    pub archive: PathBuf,
+    /// The folder in the archive that they go in, as the window shows it (`2024\summer`), or nothing for its top.
+    pub folder: String,
+    /// Whether the archive is read back, for [`Packed::whole`].
+    pub check: bool,
+}
+
+/// An archive that files and folders were packed into.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Packed {
+    /// Its path.
+    pub archive: String,
+    /// Where each item asked for went in it, as the window writes it (`C:\a.zip\2024\photo.jpg`), also
+    /// that of one that was left out.
+    pub items: Vec<String>,
+    /// Files that couldn't be read, and why.
+    pub skipped: Vec<Skipped>,
+    /// The bytes of the files that were to be packed.
+    pub bytes: u64,
+    /// Those of the paths asked for that the archive holds whole, as they are on the disk now, so that they can go. None
+    /// when that wasn't to be checked.
+    pub whole: Vec<PathBuf>,
 }
 
 /// One file to extract: where it is and where it goes.
@@ -118,83 +163,56 @@ pub(super) async fn in_lane<T: Send + 'static>(
     result?
 }
 
-/// Compresses `paths` (files and folders on disk) into a new archive of `format` in `folder` named `name`, numbered
-/// like Explorer's if it's taken ("photos (2).zip"), with progress. Cancel (the tab `lane`) or a failure leaves nothing
-/// behind, and files that can't be read are left out and reported. The archive is `paths[0]` of what comes back.
+/// Compresses files and folders on disk into the new archive that `request` asks for, numbered like Explorer's if its
+/// name is taken ("photos (2).zip"), with progress. Cancel (the tab `lane`) or a failure leaves nothing behind, and files
+/// that can't be read are left out and reported.
 ///
 /// # Errors
 ///
-/// When `folder` or a path is inside an archive, a tar is given a password, the new archive can't be made, nothing
-/// could be read, or the tab cancels.
+/// When the folder or a path is inside an archive, a tar is given a password, the new archive can't be made or doesn't
+/// read back, nothing could be read, or the tab cancels.
 pub async fn archive_compress(
-    paths: Vec<String>,
-    folder: String,
-    name: String,
+    request: CompressRequest,
     lane: String,
-    format: CompressFormat,
-    password: Option<Secret>,
     on_progress: Channel<StageProgress>,
-) -> Result<Staged, Error> {
-    if is_read_only(&folder) || paths.iter().any(|p| is_inside(p)) {
+) -> Result<Packed, Error> {
+    if is_read_only(&request.folder) || request.paths.iter().any(|p| is_inside(p)) {
         return Err(fsx::Error::ReadOnlyArchive.into());
     }
-    if password.is_some() && !format.can_have_password() {
+    if request.password.is_some() && !request.format.can_have_password() {
         return Err(Error::TarPassword);
     }
     in_lane(lane, move |cancel| {
-        let password = password.as_ref().map(Text::of).transpose()?;
-        let zip = fsx::create_numbered(&folder, &name, fsx::NewItem::File)?;
-        let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-        match compress::compress_as(
-            &paths,
-            Path::new(&zip),
-            format,
-            password.as_deref(),
-            cancel,
-            &|done, total| {
-                let _ = on_progress.send(StageProgress { done, total });
-            },
-        ) {
-            Ok((bytes, skipped)) => Ok(Staged {
-                folder,
-                paths: vec![zip],
-                skipped,
-                bytes,
-            }),
-            Err(e) => {
-                fsx::tidy(std::fs::remove_file(&zip));
-                Err(e.into())
-            }
+        let archive = fsx::create_numbered(&request.folder, &request.name, fsx::NewItem::File)?;
+        let packed = compress::compress(&request, &archive, cancel, &|done, total| {
+            let _ = on_progress.send(StageProgress { done, total });
+        });
+        if packed.is_err() {
+            fsx::tidy(std::fs::remove_file(&archive));
         }
+        packed
     })
     .await
 }
 
-/// Adds `paths` (files and folders on disk) at the top of the zip or 7z `archive` for Pack archive, numbering a name
-/// already there ("report (2).pdf") and reporting progress. The new archive is written next to it and takes its place
-/// only once it reads back as written, so Cancel (the tab `lane`) or a failure leaves the archive as it was. Files
-/// that can't be read are left out and reported. The archive is `paths[0]` of what comes back.
+/// Adds files and folders on disk to the zip or 7z that `request` names, numbering a name that is already in the folder
+/// they go in ("report (2).pdf") and reporting progress. The new archive is written next to it and takes its place only
+/// once it reads back as written, so Cancel (the tab `lane`) or a failure leaves the archive as it was. Files that can't
+/// be read are left out and reported.
 ///
 /// # Errors
 ///
-/// When the archive can't be added to (see [`AddError`](super::AddError)) or read, a path is inside another archive,
-/// nothing could be read, the new archive can't be written or take the old one's place, or the tab cancels.
+/// When the archive can't be added to (see [`AddError`](super::AddError)) or read or has no such folder, a path is inside
+/// another archive, nothing could be read, the new archive can't be written or take the old one's place, or the tab
+/// cancels.
 pub async fn archive_add(
-    paths: Vec<PathBuf>,
-    archive: PathBuf,
+    request: AddRequest,
     lane: String,
     on_progress: Channel<StageProgress>,
-) -> Result<Staged, Error> {
+) -> Result<Packed, Error> {
     in_lane(lane, move |cancel| {
-        let (bytes, skipped) = add::add_to(&paths, &archive, cancel, &|done, total| {
+        add::add_to(&request, cancel, &|done, total| {
             let _ = on_progress.send(StageProgress { done, total });
-        })?;
-        // The window takes paths as text.
-        Ok(Staged {
-            folder: into_text(archive.parent().unwrap_or(&archive)),
-            paths: vec![into_text(&archive)],
-            skipped,
-            bytes,
         })
     })
     .await

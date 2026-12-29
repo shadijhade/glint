@@ -267,7 +267,7 @@ pub enum BusyEvent {
 /// Why a copy into the other pane can't happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OtherPane {
-    /// `Archives are read-only: open a folder in the other pane to copy into`
+    /// `Files can't go into the archive in the other pane: open a folder there first`
     ReadOnly,
     /// `Windows keeps the other pane's folder closed: open another one there to copy into`
     Closed,

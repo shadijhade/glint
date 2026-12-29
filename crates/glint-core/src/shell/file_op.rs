@@ -23,7 +23,8 @@ use std::path::{Path, PathBuf};
 pub enum Deleting {
     /// To the Recycle Bin (Delete). Windows takes a web page along with the folder of its files, and the other way round.
     ToRecycleBin,
-    /// To the Recycle Bin without that page: for a folder that was emptied, as nothing of the page is in it any more.
+    /// To the Recycle Bin, a web page without that folder and the folder without its page: for a folder that was
+    /// emptied, as nothing of the page is in it any more, and for what is in an archive now, as the other one may not be.
     ToRecycleBinAlone,
     /// Gone for good (Shift+Delete).
     ForGood,
@@ -272,11 +273,11 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
         match op {
             FileOp::Delete {
                 paths,
-                how: Deleting::ToRecycleBin,
+                how: how @ (Deleting::ToRecycleBin | Deleting::ToRecycleBinAlone),
                 confirm: Confirmation::Skip,
             } => {
                 let Recycled { done, too_big, left } = by_rename(paths);
-                let performed = recycle_rest(owner, done, left)?;
+                let performed = recycle_rest(owner, how, done, left)?;
                 if too_big.is_empty() || !performed.completed {
                     return Ok(performed);
                 }
@@ -463,18 +464,19 @@ pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Perform
 /// Any error from the operation.
 pub(crate) fn recycle(owner: isize, paths: Vec<PathBuf>) -> Result<Performed, Error> {
     let Recycled { done, too_big, left } = by_rename(paths);
-    recycle_rest(owner, done, [left, too_big].concat())
+    recycle_rest(owner, Deleting::ToRecycleBin, done, [left, too_big].concat())
 }
 
-/// Has Windows' copy engine move `rest` to the Recycle Bin, where the items of `done` are already.
+/// Has Windows' copy engine move `rest` to the Recycle Bin, where the items of `done` are already. `how` says whether a
+/// web page takes the folder of its files along.
 ///
 /// # Errors
 ///
 /// Any error from the engine, with what is done.
-fn recycle_rest(owner: isize, done: Vec<Done>, rest: Vec<PathBuf>) -> Result<Performed, Error> {
+fn recycle_rest(owner: isize, how: Deleting, done: Vec<Done>, rest: Vec<PathBuf>) -> Result<Performed, Error> {
     let op = (!rest.is_empty()).then_some(FileOp::Delete {
         paths: rest,
-        how: Deleting::ToRecycleBin,
+        how,
         confirm: Confirmation::Skip,
     });
     do_rest(owner, done, op)
