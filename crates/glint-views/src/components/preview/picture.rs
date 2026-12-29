@@ -49,6 +49,7 @@ use glint_model::page_text::PageText;
 use gpui_kit::{AsyncWindowContext, EntityId, IsZero as _, RenderImage, ScrollEvent, Size, Task, WeakEntity, canvas};
 use moves::Drag;
 use playback::Playback;
+pub(super) use reduce::halved;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;

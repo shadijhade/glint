@@ -8809,6 +8809,7 @@ msgstr "לחץ לחיצה ימנית לבחירת העמודות להצגה וש
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/states.rs
 msgid "Loading {name}"
 msgstr "טוען את {name}"
@@ -10980,6 +10981,23 @@ msgid "Previewer"
 msgstr "מציג תצוגה מקדימה"
 
 #: crates/glint-views/src/components/preview/choose.rs
+msgid "Video"
+msgstr "סרטון"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The video itself"
+msgstr "הסרטון עצמו"
+
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Cover"
+msgstr "עטיפה"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The cover in the file, or a picture from the video, as in File Explorer"
+msgstr "העטיפה שבקובץ, או תמונה מתוך הסרטון, כמו בסייר הקבצים"
+
+#: crates/glint-views/src/components/preview/choose.rs
 msgid "The file as it is"
 msgstr "הקובץ כפי שהוא"
 
@@ -11945,10 +11963,6 @@ msgstr "סרטון: {name}"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Picture of {name}"
 msgstr "תמונה של {name}"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Cover"
-msgstr "עטיפה"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Waveform: click to play from there"
@@ -13382,6 +13396,19 @@ msgid ""
 msgstr ""
 "עבור קבצים ש-Glint אינו מציג בעצמו, כמו מסמכי Office ישנים וגופנים, כמו "
 "חלונית התצוגה המקדימה בסייר הקבצים"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show covers for videos"
+msgstr "הצג עטיפות של סרטונים"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The cover in the file, or a picture from the video, as in File Explorer. "
+"Press it to play the video"
+msgstr ""
+"העטיפה שבקובץ, או תמונה מתוך הסרטון, כמו בסייר הקבצים. לחץ עליה כדי להפעיל "
+"את הסרטון"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

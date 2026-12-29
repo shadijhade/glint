@@ -9121,6 +9121,7 @@ msgstr "انقر بزر الماوس الأيمن لاختيار الأعمدة 
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/states.rs
 msgid "Loading {name}"
 msgstr "جارٍ تحميل {name}"
@@ -11587,6 +11588,23 @@ msgid "Previewer"
 msgstr "أداة المعاينة"
 
 #: crates/glint-views/src/components/preview/choose.rs
+msgid "Video"
+msgstr "فيديو"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The video itself"
+msgstr "الفيديو نفسه"
+
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Cover"
+msgstr "الغلاف"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The cover in the file, or a picture from the video, as in File Explorer"
+msgstr "الغلاف المحفوظ في الملف، أو صورة من الفيديو، كما في مستكشف الملفات"
+
+#: crates/glint-views/src/components/preview/choose.rs
 msgid "The file as it is"
 msgstr "الملف كما هو"
 
@@ -12582,10 +12600,6 @@ msgstr "فيديو: {name}"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Picture of {name}"
 msgstr "صورة {name}"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Cover"
-msgstr "الغلاف"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Waveform: click to play from there"
@@ -14148,6 +14162,19 @@ msgid ""
 msgstr ""
 "للملفات التي لا يعرضها Glint بنفسه، مثل مستندات Office الأقدم والخطوط، كما "
 "يفعل جزء المعاينة في مستكشف الملفات"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show covers for videos"
+msgstr "إظهار أغلفة مقاطع الفيديو"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The cover in the file, or a picture from the video, as in File Explorer. "
+"Press it to play the video"
+msgstr ""
+"الغلاف المحفوظ في الملف، أو صورة من الفيديو، كما في مستكشف الملفات. اضغط "
+"عليه لتشغيل الفيديو"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

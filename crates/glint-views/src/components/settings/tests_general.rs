@@ -318,6 +318,17 @@ fn when_a_name_opens_and_where_a_new_tab_goes_can_be_chosen(cx: &mut TestAppCont
     assert_eq!(chosen(&mut visual), (false, false, true));
 }
 
+/// Issue #155.
+#[gpui_kit::test]
+fn videos_can_begin_with_their_covers(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    assert!(!settings(&mut visual).videos.covers);
+    go_to(&mut visual, "preview");
+    click(&mut visual, "settings-switch-video-covers");
+    assert!(settings(&mut visual).videos.covers);
+}
+
 /// Issue #154.
 #[gpui_kit::test]
 fn what_a_new_tab_opens_can_be_chosen_and_its_folder_picked(cx: &mut TestAppContext) {

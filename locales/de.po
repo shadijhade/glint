@@ -8986,6 +8986,7 @@ msgstr "Rechtsklick für die anzuzeigenden Spalten und die Sortierung"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/states.rs
 msgid "Loading {name}"
 msgstr "{name} wird geladen"
@@ -11084,6 +11085,24 @@ msgid "Previewer"
 msgstr "Vorschauprogramm"
 
 #: crates/glint-views/src/components/preview/choose.rs
+msgid "Video"
+msgstr "Video"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The video itself"
+msgstr "Das Video selbst"
+
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Cover"
+msgstr "Cover"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The cover in the file, or a picture from the video, as in File Explorer"
+msgstr ""
+"Das Cover in der Datei oder ein Bild aus dem Video, wie im Datei-Explorer"
+
+#: crates/glint-views/src/components/preview/choose.rs
 msgid "The file as it is"
 msgstr "Die Datei, wie sie ist"
 
@@ -12045,10 +12064,6 @@ msgstr "Video: {name}"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Picture of {name}"
 msgstr "Bild von {name}"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Cover"
-msgstr "Cover"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Waveform: click to play from there"
@@ -13479,6 +13494,19 @@ msgid ""
 msgstr ""
 "Für die Dateien, die Glint nicht selbst anzeigt, etwa ältere "
 "Office-Dokumente und Schriftarten, wie im Vorschaufenster des Datei-Explorers"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show covers for videos"
+msgstr "Cover von Videos anzeigen"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The cover in the file, or a picture from the video, as in File Explorer. "
+"Press it to play the video"
+msgstr ""
+"Das Cover in der Datei oder ein Bild aus dem Video, wie im Datei-Explorer. "
+"Klicken Sie darauf, um das Video abzuspielen"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

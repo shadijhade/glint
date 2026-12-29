@@ -1,6 +1,7 @@
 //! A file as a plugin shows it, over plugins whose code is the test's own.
 
 use super::*;
+use crate::components::preview::player::fake::plays_all;
 use crate::persistence;
 use crate::plugins::fake::{Code, Fake as Plugins, fake as plugins, lock};
 use crate::plugins::making::fake::fake as maker;
@@ -43,20 +44,6 @@ fn env_with(cx: &mut TestAppContext, is_agreed: bool) -> (Env, Arc<Plugins>) {
     });
     env.settle();
     (env, there)
-}
-
-/// The views on offer, with a star at the one shown.
-fn views(env: &mut Env) -> String {
-    let view = |env: &mut Env, n: usize| {
-        let id = SharedString::from(format!("preview-views-{n}"));
-        testing::has_id(&mut env.visual, id.clone()).then(|| {
-            let view = testing::by_id(&mut env.visual, id);
-            let star = if view.checked() == Some(true) { "*" } else { "" };
-            format!("{}{star}", view.label().unwrap_or_default())
-        })
-    };
-    let views: Vec<String> = (0..).map_while(|n| view(env, n)).collect();
-    views.join(", ")
 }
 
 /// Selects the file called `name`, and has the code that shows it begin.
@@ -351,6 +338,34 @@ fn a_plugin_preview_toggles_over_video_and_picture_previews(cx: &mut TestAppCont
     env.settle();
     assert_eq!(env.body(), Some(Body::Player(Kind::Video)));
     assert!(!env.has_id("preview-overlay-card"));
+}
+
+/// Issue #155: the video plays in the place of its cover, under what the plugin says of it.
+#[gpui_kit::test]
+fn a_plugin_preview_stays_over_a_video_whose_cover_is_pressed(cx: &mut TestAppContext) {
+    use super::super::player::Kind;
+
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    let _stop = env.visual.update(|_, cx| plays_all(cx));
+    env.show_as(View::Cover);
+    env.select("movie.mp4");
+    env.click("preview-overlay");
+    env.until("the overlay's code runs", |_| !lock(&plugins.codes).is_empty());
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert_eq!(env.body(), Some(Body::Cover), "the view chosen for videos stays");
+    assert!(env.has("Three rows"));
+
+    env.click("player-play");
+    env.settle();
+    assert_eq!(env.body(), Some(Body::Player(Kind::Video)));
+    assert!(env.has("Three rows"));
+    assert_eq!(lock(&plugins.codes).len(), 1, "its code went on");
+    env.click("preview-overlay");
+    env.settle();
+    assert!(!env.has_id("preview-overlay-card"));
+    assert_eq!(env.body(), Some(Body::Player(Kind::Video)), "and so did the video");
 }
 
 /// Pressing I in Quick Look toggles the plugin preview overlay over the active picture or video.

@@ -204,7 +204,6 @@ impl Waiting {
     }
 
     /// Whether the spinner is up.
-    #[cfg(test)]
     #[must_use]
     pub fn is_late(&self) -> bool {
         self.late

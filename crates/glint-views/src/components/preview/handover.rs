@@ -103,11 +103,11 @@ impl Handover {
         self.incoming.as_ref().map(|next| &next.preview.view)
     }
 
-    /// The preview on its way that is drawn unseen, as a picture's is.
+    /// The preview on its way that is drawn unseen, as that of a picture or a video's cover is.
     #[must_use]
     pub(super) fn unseen(&self, cx: &App) -> Option<&Entity<EntryView>> {
         let view = self.incoming.as_ref().map(|next| &next.preview.view);
-        view.filter(|view| view.read(cx).body() == Body::Picture)
+        view.filter(|view| matches!(view.read(cx).body(), Body::Picture | Body::Cover))
     }
 
     /// Has that one be drawn as large as it will be in Quick Look's box, which takes its shape.

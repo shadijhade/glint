@@ -358,6 +358,8 @@ pub struct Settings {
     pub naming: NamingSettings,
     /// What Quick Look does when it opens.
     pub quick_look: QuickLookSettings,
+    /// What previews show of videos.
+    pub videos: VideoSettings,
     /// How the two panes look side by side.
     pub panes: PanesSettings,
     /// What new tabs show, and when they are in front.
@@ -516,6 +518,14 @@ impl Default for NamingSettings {
 pub struct QuickLookSettings {
     /// Whether a song or a video starts playing at once, on by default.
     pub plays: bool,
+}
+
+/// What previews show of videos.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct VideoSettings {
+    /// Whether one shows its cover until it is played, off by default. Quick Look shows the video itself while it plays
+    /// what it opens ([`QuickLookSettings::plays`]).
+    pub covers: bool,
 }
 
 /// How the two panes look side by side.
@@ -893,6 +903,7 @@ impl Default for Settings {
             list: ListSettings::default(),
             naming: NamingSettings::default(),
             quick_look: QuickLookSettings { plays: true },
+            videos: VideoSettings::default(),
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),
             this_pc: ThisPcSettings { folders: true },
@@ -1023,6 +1034,7 @@ impl Settings {
             self.grid.wide_folders,
             self.list.stripes,
             !self.quick_look.plays,
+            self.videos.covers,
             self.panes.paths,
             self.tabs.new_in_front,
             is_chosen(&self.tabs.opens_at),
@@ -1105,6 +1117,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "wideFolders", &self.grid.wide_folders)?;
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
+        write_chosen(&mut out, "videoCovers", &self.videos.covers)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
         write_chosen(&mut out, "newTabsInFront", &self.tabs.new_in_front)?;
         write_chosen(&mut out, "newTabsOpen", &self.tabs.opens_at)?;
@@ -1244,6 +1257,7 @@ lenient_deserialize!(Settings {
     "wideFolders" => grid.wide_folders,
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
+    "videoCovers" => videos.covers,
     "panePaths" => panes.paths,
     "newTabsInFront" => tabs.new_in_front,
     "newTabsOpen" => tabs.opens_at,

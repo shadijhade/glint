@@ -2,7 +2,7 @@
 //!
 //! The chosen view is shared by the pane and Quick Look and kept from file to file ([`chosen`]). A password that opens
 //! something makes the body be built again. A search's line pressed in the list ([`Spot`]) shows this one file as text,
-//! until a view is chosen.
+//! until a view is chosen, and a video's cover that is pressed shows this one video.
 //!
 //! The header's room changes with the place: the pane at the side is narrow, and so is Quick Look for a high picture or
 //! in a narrow window. A double-click on it shows the item larger: the pane's in Quick Look, Quick Look's over the whole
@@ -145,6 +145,22 @@ impl EventEmitter<EntryEvent> for EntryView {}
 pub struct Chosen {
     pub view: Option<View>,
     pub overlay: Option<OfPlugin>,
+    /// How many times a view was asked for, be it the one that was chosen already.
+    asked: usize,
+}
+
+impl Chosen {
+    /// Shows files in `view`, or each as it does by itself.
+    fn show(&mut self, view: Option<View>) {
+        self.view = view;
+        self.asked += 1;
+    }
+
+    /// Lays what the plugin `of` makes of a file over its preview. Videos stay in the view chosen for them.
+    fn lay_over(&mut self, of: OfPlugin) {
+        self.view = self.view.filter(|view| matches!(view, View::Video | View::Cover));
+        self.overlay = Some(of);
+    }
 }
 
 struct SharedChosen(Entity<Chosen>);
@@ -168,22 +184,41 @@ struct Deciding {
     known: Entity<Known>,
     /// What shows the thing that a search found in the item, if that is why it is shown.
     for_found: Option<Body>,
+    /// Whether videos begin with their cover ([`covers_first`]).
+    covers_first: bool,
+    /// The item's cover was pressed when views had been asked for so many times ([`Chosen`]): it is the video until
+    /// another one is.
+    pressed: Option<usize>,
+}
+
+/// Whether videos begin with their cover in `place`. Quick Look goes on to the video where it plays that at once.
+fn covers_first(place: Place, cx: &App) -> bool {
+    let settings = state::settings(cx);
+    settings.videos.covers && !(place == Place::QuickLook && settings.quick_look.plays)
 }
 
 impl Deciding {
     /// The views that `entry` has.
     fn views(&self, entry: &FileEntry, cx: &App) -> Vec<ViewChoice> {
-        views(entry, self.known.read(cx))
+        views(entry, self.known.read(cx), self.covers_first)
     }
 
-    /// What `entry` calls for now, in the view chosen if it has it, or in the one that shows what was found.
-    fn key(&self, entry: &FileEntry, cx: &App) -> Key {
-        let views = self.views(entry, cx);
+    /// The one of its `views` that `entry` is to be shown in: the one chosen if it has it, or the one that shows what was
+    /// found.
+    fn view(&self, entry: &FileEntry, views: &[ViewChoice], cx: &App) -> View {
         let shows_found = |view: &View| self.for_found == Some(choose(entry, *view));
         let mut there = views.iter().map(|choice| choice.view);
-        let view = there
+        there
             .find(shows_found)
-            .unwrap_or_else(|| effective_view(&views, self.chosen.read(cx).view));
+            .unwrap_or_else(|| effective_view(views, self.chosen.read(cx).view))
+    }
+
+    /// What `entry` calls for now.
+    fn key(&self, entry: &FileEntry, cx: &App) -> Key {
+        let view = match self.view(entry, &self.views(entry, cx), cx) {
+            View::Cover if self.pressed == Some(self.chosen.read(cx).asked) => View::Video,
+            view => view,
+        };
         Key {
             body: choose(entry, view),
             view,
@@ -224,7 +259,7 @@ impl Built {
     /// The previewer `key` calls for.
     fn new(key: Key, entry: &FileEntry, place: Place, window: &mut Window, cx: &mut Context<EntryView>) -> Self {
         let previewer = AnyPreviewer::new(key.body, entry, place, window, cx);
-        let watch = previewer.notifies(cx);
+        let watch = previewer.on_change(EntryView::previewer_changed, cx);
         Built {
             key,
             previewer,
@@ -291,6 +326,8 @@ impl EntryView {
             unlocks: unlocks(cx),
             known: plugins::known(cx),
             for_found: body_for_found(&entry, place, cx),
+            covers_first: covers_first(place, cx),
+            pressed: None,
         };
         let sources = sources(cx);
         let explorer = explorer::explorer(cx);
@@ -319,6 +356,14 @@ impl EntryView {
                 this.rebuild(window, cx);
                 // The item can have other views, whichever of them is shown.
                 cx.notify();
+            }),
+            cx.observe_global_in::<state::UiState>(window, |this, window, cx| {
+                let first = covers_first(this.place, cx);
+                if std::mem::replace(&mut this.deciding.covers_first, first) != first {
+                    this.rebuild(window, cx);
+                    // The switch begins with another view, whichever is shown.
+                    cx.notify();
+                }
             }),
             cx.subscribe_in(&explorer, window, |this, _, event, window, cx| match event {
                 // The pair Compare opens follows the selection (and the other pane's).
@@ -481,8 +526,7 @@ impl EntryView {
             if active {
                 chosen.overlay = None;
             } else {
-                chosen.view = None;
-                chosen.overlay = Some(target);
+                chosen.lay_over(target);
             }
             cx.notify();
         });
@@ -511,7 +555,7 @@ impl EntryView {
         };
         let whole = self.whole.get().size;
         Some(Shape {
-            own: framed.own.or_else(told)?,
+            own: framed.own.or_else(told).or(framed.stand_in)?,
             around: (!whole.is_zero() && !framed.space.is_zero()).then(|| whole - framed.space),
         })
     }
@@ -594,6 +638,20 @@ impl EntryView {
         self.sync_overlay(window, cx);
     }
 
+    /// Something changed in the previewer: its reading is in, say. A video whose cover was pressed plays in the previewer
+    /// that showed the cover, and the switch says so.
+    fn previewer_changed(&mut self, cx: &mut Context<Self>) {
+        if self.built.key.body == Body::Cover && self.built.previewer.is_past_cover(cx) {
+            self.deciding.pressed = Some(self.deciding.chosen.read(cx).asked);
+            self.built.key = Key {
+                body: Body::Player(PlayerKind::Video),
+                view: View::Video,
+                ..self.built.key
+            };
+        }
+        cx.notify();
+    }
+
     /// The plugin previews that can float over this item's native preview.
     fn overlay_options(&self, cx: &App) -> Vec<(OfPlugin, SharedString)> {
         if !takes_overlay(&self.entry) {
@@ -629,7 +687,7 @@ impl EntryView {
 
     /// The plugin preview currently layered over the active native preview, if any.
     fn active_overlay(&self, cx: &App) -> Option<(OfPlugin, SharedString)> {
-        if !matches!(self.built.key.body, Body::Player(_) | Body::Picture) {
+        if !matches!(self.built.key.body, Body::Player(_) | Body::Cover | Body::Picture) {
             return None;
         }
         let wanted = self.deciding.chosen.read(cx).overlay?;
@@ -685,7 +743,8 @@ impl EntryView {
         let first = choices.first()?.view;
         let active_overlay = self.overlay.is_some();
         // With little room the switch isn't there, unless another view or an overlay is active: the way back.
-        if choices.len() < 2 || self.place.has_little_room(cx) && self.built.key.view == first && !active_overlay {
+        let is_first = self.deciding.view(&self.entry, &choices, cx) == first;
+        if choices.len() < 2 || self.place.has_little_room(cx) && is_first && !active_overlay {
             return None;
         }
         let options = choices
@@ -699,7 +758,7 @@ impl EntryView {
             options.collect(),
             move |view, _, cx| {
                 chosen.update(cx, |chosen, cx| {
-                    chosen.view = Some(view).filter(|view| *view != first);
+                    chosen.show(Some(view).filter(|view| *view != first));
                     if matches!(view, View::Plugin(_)) {
                         chosen.overlay = None;
                     }
@@ -728,8 +787,7 @@ impl EntryView {
                         if active_overlay {
                             chosen.overlay = None;
                         } else {
-                            chosen.view = None;
-                            chosen.overlay = Some(target);
+                            chosen.lay_over(target);
                         }
                         cx.notify();
                     });
@@ -765,7 +823,7 @@ impl EntryView {
             .tooltip(expand_label)
             .on_click(move |_, _, cx| {
                 chosen_expand.update(cx, |chosen, cx| {
-                    chosen.view = Some(View::Plugin(of));
+                    chosen.show(Some(View::Plugin(of)));
                     chosen.overlay = None;
                     cx.notify();
                 });
@@ -839,7 +897,7 @@ impl EntryView {
         let inset = space(if narrow { 2. } else { 3. }).to_pixels(rem);
         let little = self.place.has_little_room(cx);
         let bottom_gap = match self.built.key.body {
-            Body::Player(PlayerKind::Video) if !little => space(19.).to_pixels(rem),
+            Body::Player(PlayerKind::Video) | Body::Cover if !little => space(19.).to_pixels(rem),
             Body::Picture if !little && body_h >= rem * 18. => space(14.).to_pixels(rem),
             _ => inset,
         };

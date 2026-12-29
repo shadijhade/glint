@@ -1,6 +1,8 @@
 //! The player, headless: a fake engine behind the view, so what is drawn, and what clicks and keys send, are seen
 //! without Windows' media engine. The Arabic UI and Arabic content are used where direction or text matters.
 
+mod cover;
+
 use super::fake::{self, Answers, Opening};
 use super::scrub::{Scrub, ShowingChanged, frames_of};
 use super::sources::init_with;
@@ -29,6 +31,15 @@ fn entry(name: &str, size: u64) -> FileEntry {
 
 /// A player for `entry`; `answers` is filled in by `setup` before it starts.
 fn open_entry(cx: &mut TestAppContext, entry: FileEntry, kind: Kind, setup: impl FnOnce(&Answers)) -> Env {
+    open_made(cx, setup, move |window, cx| PlayerView::new(entry, kind, window, cx))
+}
+
+/// The player that `make` makes, over the answers that `setup` fills in.
+fn open_made(
+    cx: &mut TestAppContext,
+    setup: impl FnOnce(&Answers),
+    make: impl FnOnce(&mut Window, &mut Context<PlayerView>) -> PlayerView + 'static,
+) -> Env {
     let opening = Rc::new(Opening::default());
     let answers = Rc::new(Answers::default());
     setup(&answers);
@@ -36,9 +47,7 @@ fn open_entry(cx: &mut TestAppContext, entry: FileEntry, kind: Kind, setup: impl
         testing::init(cx);
         init_with(cx, fake::sources(&opening, &answers));
     });
-    let (visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| PlayerView::new(entry, kind, window, cx))
-    });
+    let (visual, view) = testing::open_window(cx, move |window, cx| cx.new(|cx| make(window, cx)));
     let mut env = Env {
         view,
         visual,

@@ -5,6 +5,7 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 mod cards;
+mod cover;
 mod find;
 mod frame;
 mod host;
@@ -660,6 +661,20 @@ impl Env {
     pub(super) fn dialog_open(&mut self) -> bool {
         self.visual.update(WindowExt::has_active_dialog)
     }
+}
+
+/// The views on offer, with a star at the one shown.
+fn views(env: &mut Env) -> String {
+    let view = |env: &mut Env, n: usize| {
+        let id = SharedString::from(format!("preview-views-{n}"));
+        testing::has_id(&mut env.visual, id.clone()).then(|| {
+            let view = testing::by_id(&mut env.visual, id);
+            let star = if view.checked() == Some(true) { "*" } else { "" };
+            format!("{}{star}", view.label().unwrap_or_default())
+        })
+    };
+    let views: Vec<String> = (0..).map_while(|n| view(env, n)).collect();
+    views.join(", ")
 }
 
 fn entries(dir: &str) -> Vec<FileEntry> {

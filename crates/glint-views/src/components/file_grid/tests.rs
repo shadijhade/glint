@@ -2182,6 +2182,7 @@ mod scrubbing {
             open: Rc::new(|_, _| unreachable!("a grid tile never plays")),
             peaks: Rc::new(|_| Box::pin(async { None })),
             cover: Rc::new(|_| Box::pin(async { None })),
+            still: Rc::new(|_| Box::pin(async { None })),
             extract: Rc::new(|_| {
                 Box::pin(async {
                     Err(crate::components::preview::sources::ArchiveError::Archive(

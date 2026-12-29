@@ -19,7 +19,7 @@ use gpui_kit::SharedString;
 /// JSON bigger than this isn't a tree (`DATA_MAX`).
 const DATA_MAX: u64 = 64 * 1024 * 1024;
 
-/// A file's other views (`View`): as it is, as written, its bytes, or as a plugin shows it.
+/// A file's other views (`View`): as it is, as written, a video's cover, its bytes, or as a plugin shows it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View {
     /// The file as it reads (Rendered, Tree, Table) or as it is.
@@ -30,6 +30,10 @@ pub enum View {
     /// The file as written (Markdown's source, a tree's text), or as Windows' previewer shows it (a workbook, a
     /// document).
     Source,
+    /// A video, to be played. It isn't `File`, so that what is chosen for videos stays theirs.
+    Video,
+    /// The picture that Windows has of a video, until it is played.
+    Cover,
     /// Its bytes, in hexadecimal.
     Hex,
     /// What a plugin's code makes of it.
@@ -77,6 +81,8 @@ pub enum Body {
     Hex,
     /// Video or sound played with Media Foundation (`preview::player`; a copy first for one in an archive).
     Player(PlayerKind),
+    /// That player over a video it hasn't opened: it shows the cover, and plays the video once that is pressed.
+    Cover,
     /// PDF pages drawn with Windows.Data.Pdf (`preview::pdf`; a copy first for one in an archive).
     Pdf,
     /// Windows' own previewer for the type, over the kind's icon.
@@ -126,10 +132,10 @@ fn is_document(entry: &FileEntry) -> bool {
 /// The views the header offers (more than one shows the "Show" group): Glint's own, and those that plugins have for the
 /// file. The first is the one shown unless another was chosen. That is a plugin's where Glint has nothing of its own to
 /// show, and the person agreed to what the plugin does: what they see of a file by selecting it runs no plugin that they
-/// weren't asked about.
+/// weren't asked about. Of a video it is the cover where `covers_first`.
 #[must_use]
-pub(crate) fn views(entry: &FileEntry, known: &Known) -> Vec<ViewChoice> {
-    let mut views = own_views(entry);
+pub(crate) fn views(entry: &FileEntry, known: &Known, covers_first: bool) -> Vec<ViewChoice> {
+    let mut views = own_views(entry, covers_first);
     if !readable(entry) || !on_disk(entry) {
         return views;
     }
@@ -166,7 +172,7 @@ fn has_a_previewer(entry: &FileEntry) -> bool {
 }
 
 /// Glint's own views: the file as it reads, as written, its bytes (`views`).
-fn own_views(entry: &FileEntry) -> Vec<ViewChoice> {
+fn own_views(entry: &FileEntry, covers_first: bool) -> Vec<ViewChoice> {
     let mut views = Vec::new();
     let choice = |view, label: SharedString, title: SharedString| ViewChoice { view, label, title };
     if rendered_markdown(entry) {
@@ -199,6 +205,14 @@ fn own_views(entry: &FileEntry) -> Vec<ViewChoice> {
         if !is_off_disk(entry) {
             views.push(choice(View::Source, t!("Previewer"), of_windows));
         }
+    } else if choose(entry, View::File) == Body::Player(PlayerKind::Video) {
+        let video = choice(View::Video, t!("Video"), t!("The video itself"));
+        let cover = choice(
+            View::Cover,
+            t!("Cover"),
+            t!("The cover in the file, or a picture from the video, as in File Explorer"),
+        );
+        views.extend(if covers_first { [cover, video] } else { [video, cover] });
     } else {
         views.push(choice(View::File, t!("File"), t!("The file as it is")));
     }
@@ -228,7 +242,7 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     match body_of(entry, view) {
         // These would call an empty file damaged. The text says that it is empty, or shows what was written to it by
         // then. The tables and the tree say so themselves, and keep their filter for what is written to it next.
-        Body::Picture | Body::Player(_) | Body::Pdf | Body::Shell if is_empty(entry) => Body::Text,
+        Body::Picture | Body::Player(_) | Body::Cover | Body::Pdf | Body::Shell if is_empty(entry) => Body::Text,
         body => body,
     }
 }
@@ -263,6 +277,7 @@ fn body_of(entry: &FileEntry, view: View) -> Body {
     // is read straight out of it.
     match kind_of(entry).preview {
         Some(PreviewKind::Image) => return Body::Picture,
+        Some(PreviewKind::Video) if view == View::Cover => return Body::Cover,
         // The player, with the waveform (VideoPreview, AudioPreview).
         Some(PreviewKind::Video) => return Body::Player(PlayerKind::Video),
         Some(PreviewKind::Audio) => return Body::Player(PlayerKind::Audio),
@@ -312,7 +327,7 @@ mod tests {
 
     /// The views of `entry` where there are no plugins.
     fn views(entry: &FileEntry) -> Vec<ViewChoice> {
-        super::views(entry, &Known::default())
+        super::views(entry, &Known::default(), false)
     }
 
     fn body(name: &str) -> Body {
@@ -370,6 +385,7 @@ mod tests {
             assert_eq!(empty(name, View::File), Body::Text, "{name}");
         }
         assert_eq!(empty("a.xlsx", View::Source), Body::Text, "Windows' previewer");
+        assert_eq!(empty("a.mp4", View::Cover), Body::Text);
         // They say so too, and are still there once something is written to it.
         assert_eq!(empty("a.csv", View::File), Body::Table);
         assert_eq!(empty("a.xlsx", View::File), Body::Sheet);
@@ -559,7 +575,7 @@ mod tests {
             "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw",
         ),
         (
-            "File: Player(Video), Hex: Hex",
+            "Video: Player(Video), Cover: Cover, Hex: Hex",
             "mp4 webm m4v mov ogv mkv avi wmv flv mpg mpeg 3gp 3g2 m2ts",
         ),
         (
@@ -647,7 +663,7 @@ mod tests {
         }
         for (name, expected) in [
             ("a.png", "File: Picture, Hex: Hex"),
-            ("a.mp4", "File: Player(Video), Hex: Hex"),
+            ("a.mp4", "Video: Player(Video), Cover: Cover, Hex: Hex"),
             ("a.pdf", "File: Pdf, Hex: Hex"),
             ("a.txt", "File: Text, Hex: Hex"),
             ("a.md", "Rendered: Markdown, Source: Text, Hex: Hex"),
@@ -663,6 +679,27 @@ mod tests {
         assert_eq!(route(&folder("C:\\x", "a.png")), "File: Folder");
     }
 
+    /// Issue #155.
+    #[test]
+    fn a_video_begins_with_its_cover_where_that_is_wanted() {
+        let of = |entry: &FileEntry| {
+            let views = super::views(entry, &Known::default(), true);
+            Vec::from_iter(views.into_iter().map(|choice| choice.view))
+        };
+        assert_eq!(of(&marked("a.mp4", 0)), [View::Cover, View::Video, View::Hex]);
+        // The others have none of that, and are as they were once a video's view is chosen.
+        for name in ["a.mp3", "a.png", "a.txt"] {
+            let other = marked(name, 0);
+            assert_eq!(of(&other), [View::File, View::Hex], "{name}");
+            for chosen in [View::Cover, View::Video] {
+                assert_eq!(effective_view(&views(&other), Some(chosen)), View::File, "{name}");
+            }
+        }
+        // Nor has a video with nothing in it, or out of reach.
+        assert_eq!(of(&file("C:\\x", "a.mp4", 0, 1)), [View::File, View::Hex]);
+        assert_eq!(of(&marked("a.mp4", attr::OFFLINE)), [View::File]);
+    }
+
     /// The plugin "data" has the view "Rows" for some types. It reads the file, which the person agreed to if
     /// `is_agreed`.
     fn known(is_agreed: bool) -> Known {
@@ -676,7 +713,7 @@ mod tests {
 
     /// The labels of the views of `entry`, and in front of them that of the one shown.
     fn shown(entry: &FileEntry, known: &Known) -> String {
-        let views = super::views(entry, known);
+        let views = super::views(entry, known, false);
         let shown = effective_view(&views, None);
         let label = views.iter().find(|choice| choice.view == shown);
         let labels: Vec<&str> = views.iter().map(|choice| &*choice.label).collect();
@@ -696,7 +733,7 @@ mod tests {
         assert_eq!(shown("a.log"), "File of File, Hex, Rows");
         assert_eq!(shown("a.txt"), "File of File, Hex");
         let rows = View::Plugin(OfPlugin::new("data", "Rows").expect("neither is empty"));
-        let views = super::views(&file("C:\\x", "a.csv", 10, 1), &known);
+        let views = super::views(&file("C:\\x", "a.csv", 10, 1), &known, false);
         assert_eq!(effective_view(&views, Some(rows)), rows);
         assert_eq!(effective_view(&views[..3], Some(rows)), View::File, "no such view");
     }
@@ -717,7 +754,7 @@ mod tests {
             attr::IN_ARCHIVE,
             attr::IN_ARCHIVE | attr::ENCRYPTED,
         ] {
-            let views = super::views(&marked("a.parquet", attrs), &known(true));
+            let views = super::views(&marked("a.parquet", attrs), &known(true), false);
             assert!(views.iter().all(|choice| choice.label != "Rows"), "{attrs}");
         }
         assert_eq!(shown(&folder("C:\\x", "a.parquet"), &known(true)), "File of File");

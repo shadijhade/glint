@@ -607,6 +607,16 @@ impl SettingsView {
                 |s, v| s.preview.windows_previewers = v,
                 t,
             ),
+            Self::flag(
+                "video-covers",
+                t!("Show covers for videos"),
+                Some(t!(
+                    "The cover in the file, or a picture from the video, as in File Explorer. Press it to play the video"
+                )),
+                s.videos.covers,
+                |s, v| s.videos.covers = v,
+                t,
+            ),
         ];
         widgets::section("preview", t!("Preview"), None, rows, t)
     }

@@ -8524,6 +8524,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/states.rs
 msgid "Loading {name}"
 msgstr ""
@@ -10515,6 +10516,23 @@ msgid "Previewer"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/choose.rs
+msgid "Video"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The video itself"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Cover"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The cover in the file, or a picture from the video, as in File Explorer"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/choose.rs
 msgid "The file as it is"
 msgstr ""
 
@@ -11455,10 +11473,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Picture of {name}"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Cover"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/player/draw.rs
@@ -12779,6 +12793,17 @@ msgstr ""
 msgid ""
 "For the files Glint doesn't show itself, such as older Office documents and "
 "fonts, as File Explorer's preview pane does"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show covers for videos"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The cover in the file, or a picture from the video, as in File Explorer. "
+"Press it to play the video"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs

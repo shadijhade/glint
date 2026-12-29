@@ -150,6 +150,32 @@ fn the_box_is_dragged_by_its_header_and_by_a_picture_in_it(cx: &mut TestAppConte
     assert_eq!(env.box_of("a.png"), start);
 }
 
+/// Issue #155. The video isn't opened yet while its cover is shown: its details tell its size, or else the cover does.
+#[gpui_kit::test]
+fn the_box_of_a_cover_has_the_shape_of_the_video(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.visual.simulate_resize(size(px(1200.), px(800.)));
+    env.visual.update(|_, cx| {
+        crate::state::update(cx, |s| (s.videos.covers, s.quick_look.plays) = (true, false));
+    });
+    *env.fake.thumbnail.borrow_mut() = Some(thumbnail_answer(1000, 600, [1, 2, 3]));
+    for (pixels, drawn) in [
+        (Some((1600, 800)), size(px(800.), px(400.))),
+        (None, size(px(500.), px(300.))),
+    ] {
+        *env.fake.media.borrow_mut() = Some(Media {
+            pixels,
+            ..Media::default()
+        });
+        env.look_in(&["a.mp4"], "a.mp4");
+        testing::frames(&mut env.visual);
+        let video = env.in_look("player-video").expect("its place");
+        assert_eq!(video.size, drawn, "{pixels:?}");
+        env.press("escape");
+    }
+}
+
 #[gpui_kit::test]
 fn a_video_plays_on_while_the_box_is_dragged_by_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

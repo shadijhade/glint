@@ -1,6 +1,7 @@
 //! A fake engine and fake sources for the player's tests: what was asked of the engine is recorded, and the test
 //! says what the engine answers.
 
+use super::cover::Cover;
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
 use super::scrub::Frames;
 use super::sources::PlayerSources;
@@ -140,7 +141,7 @@ pub(super) struct Answers {
     /// The files whose waveform and whose cover were asked for.
     pub drawn: RefCell<Vec<PathBuf>>,
     pub covered: RefCell<Vec<PathBuf>>,
-    /// A song's cover.
+    /// A song's cover, or the picture of a video.
     pub cover: RefCell<Option<Arc<RenderImage>>>,
     /// The temp copy an archived file is extracted to, or why it wasn't.
     pub extracted: RefCell<Option<Result<PathBuf, Failure>>>,
@@ -163,6 +164,7 @@ pub(in crate::components::preview) fn plays_all(cx: &mut App) -> impl Fn() + use
 pub(super) fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSources {
     let open_in = opening.clone();
     let (peaks, cover, extract, frames) = (answers.clone(), answers.clone(), answers.clone(), answers.clone());
+    let still = answers.clone();
     PlayerSources {
         open: Rc::new(move |path, kind| {
             open_in.opened.borrow_mut().push((path.to_path_buf(), kind));
@@ -186,7 +188,12 @@ pub(super) fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSou
         cover: Rc::new(move |path| {
             cover.covered.borrow_mut().push(path.to_path_buf());
             let cover = cover.cover.borrow().clone();
-            Box::pin(async move { cover })
+            Box::pin(async move { cover.map(Cover::new) })
+        }),
+        still: Rc::new(move |video| {
+            still.covered.borrow_mut().push(video.path.clone());
+            let still = still.cover.borrow().clone();
+            Box::pin(async move { still.map(Cover::new) })
         }),
         extract: Rc::new(move |_| -> Fut<Result<PathBuf, ArchiveError>> {
             let made = match extract.extracted.borrow().clone() {

@@ -375,6 +375,7 @@ fn what_the_list_the_tiles_quick_look_the_panes_and_this_pc_show_is_kept_once_it
         "tileNames",
         "listStripes",
         "quickLookPlays",
+        "videoCovers",
         "panePaths",
         "thisPcFolders",
     ] {
@@ -382,10 +383,13 @@ fn what_the_list_the_tiles_quick_look_the_panes_and_this_pc_show_is_kept_once_it
     }
     let settings = &mut state.settings;
     (settings.grid.names, settings.list.stripes) = (false, true);
-    (settings.quick_look.plays, settings.panes.paths) = (false, true);
-    settings.this_pc.folders = false;
+    (settings.quick_look.plays, settings.videos.covers) = (false, true);
+    (settings.panes.paths, settings.this_pc.folders) = (true, false);
     let json = persisted_json(&state).unwrap();
-    let kept = r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"panePaths":true,"thisPcFolders":false,"#;
+    let kept = concat!(
+        r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"videoCovers":true,"#,
+        r#""panePaths":true,"thisPcFolders":false,"#
+    );
     assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);
 }

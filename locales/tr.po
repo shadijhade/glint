@@ -8853,6 +8853,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/states.rs
 msgid "Loading {name}"
 msgstr "{name} yükleniyor"
@@ -10935,6 +10936,23 @@ msgid "Previewer"
 msgstr "Önizleyici"
 
 #: crates/glint-views/src/components/preview/choose.rs
+msgid "Video"
+msgstr "Video"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The video itself"
+msgstr "Videonun kendisi"
+
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Cover"
+msgstr "Kapak"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The cover in the file, or a picture from the video, as in File Explorer"
+msgstr "Dosyadaki kapak ya da videodan bir kare, Dosya Gezgini’ndeki gibi"
+
+#: crates/glint-views/src/components/preview/choose.rs
 msgid "The file as it is"
 msgstr "Dosyanın özgün hâli"
 
@@ -11894,10 +11912,6 @@ msgstr "Video: {name}"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Picture of {name}"
 msgstr "{name} resmi"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Cover"
-msgstr "Kapak"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Waveform: click to play from there"
@@ -13320,6 +13334,19 @@ msgid ""
 msgstr ""
 "Eski Office belgeleri ve yazı tipleri gibi Glint’in gösteremediği dosyaları "
 "Dosya Gezgini’ndeki gibi önizler"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show covers for videos"
+msgstr "Videoların kapağını göster"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The cover in the file, or a picture from the video, as in File Explorer. "
+"Press it to play the video"
+msgstr ""
+"Dosyadaki kapak ya da videodan bir kare, Dosya Gezgini’ndeki gibi. Videoyu "
+"oynatmak için üzerine tıklayın"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

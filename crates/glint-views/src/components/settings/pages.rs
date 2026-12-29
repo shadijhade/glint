@@ -975,6 +975,11 @@ pub const SEARCH: &[Entry] = &[
         "preview handlers office word excel powerpoint fonts explorer",
     ),
     entry(
+        Page::Preview,
+        glint_model::english!("Show covers for videos"),
+        "thumbnail poster art picture embedded film movie clip play autoplay file explorer",
+    ),
+    entry(
         Page::Files,
         glint_model::english!("Expand the sidebar on hover"),
         "collapse collapsed auto hide autohide strip icons narrow slim compact navigation pane rail",

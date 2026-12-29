@@ -8537,6 +8537,7 @@ msgstr "右键设置要显示的列和排序依据"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/states.rs
 msgid "Loading {name}"
 msgstr "正在加载 {name}"
@@ -10533,6 +10534,23 @@ msgid "Previewer"
 msgstr "预览器"
 
 #: crates/glint-views/src/components/preview/choose.rs
+msgid "Video"
+msgstr "视频"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The video itself"
+msgstr "视频本身"
+
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Cover"
+msgstr "封面"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The cover in the file, or a picture from the video, as in File Explorer"
+msgstr "文件中的封面或视频中的一帧画面，与文件资源管理器相同"
+
+#: crates/glint-views/src/components/preview/choose.rs
 msgid "The file as it is"
 msgstr "文件原貌"
 
@@ -11475,10 +11493,6 @@ msgstr "视频：{name}"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Picture of {name}"
 msgstr "{name} 的图片"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Cover"
-msgstr "封面"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Waveform: click to play from there"
@@ -12805,6 +12819,17 @@ msgid ""
 "For the files Glint doesn't show itself, such as older Office documents and "
 "fonts, as File Explorer's preview pane does"
 msgstr "用于 Glint 自身不显示的文件，例如旧版 Office 文档和字体，如同文件资源管理器的预览窗格"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show covers for videos"
+msgstr "显示视频封面"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The cover in the file, or a picture from the video, as in File Explorer. "
+"Press it to play the video"
+msgstr "文件中的封面或视频中的一帧画面，与文件资源管理器相同。点击即可播放视频"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

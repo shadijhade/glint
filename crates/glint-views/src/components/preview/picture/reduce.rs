@@ -3,7 +3,8 @@
 //! The GPU draws a large picture small by looking at a few of its pixels and passing over the rest, which breaks fine
 //! lines, and it has to hold all of them to do so.
 
-use image::{DynamicImage, RgbaImage};
+use gpui_kit::RenderImage;
+use image::{DynamicImage, Frame, RgbaImage};
 
 /// A picture's pixels as GPUI takes them.
 pub(super) struct Reduced {
@@ -32,6 +33,15 @@ impl Reduced {
             see_through,
         })
     }
+}
+
+/// `picture` with half as many pixels each way, each of them the average of four. `None` when it has none.
+pub(in crate::components::preview) fn halved(picture: &RenderImage) -> Option<RenderImage> {
+    let size = picture.size(0);
+    let (width, height) = (u32::try_from(size.width.0).ok()?, u32::try_from(size.height.0).ok()?);
+    let (bgra, _) = blocks(picture.as_bytes(0)?, usize::try_from(width).ok()?, 2, |bgra| bgra);
+    let halved = RgbaImage::from_raw(width.div_ceil(2), height.div_ceil(2), bgra)?;
+    Some(RenderImage::new([Frame::new(halved)]))
 }
 
 /// The blocks of `by` x `by` of `pixels`, each averaged into one, and whether any pixel is see-through. `pixels` are
@@ -129,6 +139,16 @@ mod tests {
         // (0 + 10 + 1 + 11) / 4 = 5.5, rounded up.
         assert_eq!(gray, [6, 26, 41, 7, 27, 42]);
         assert!(bgra.pixels().all(|pixel| pixel.0[3] == 255));
+    }
+
+    #[test]
+    fn a_picture_that_gpui_has_is_halved_in_its_own_order() {
+        let column = |x| if x < 2 { [10, 20, 30, 255] } else { [90, 80, 70, 255] };
+        let picture = RgbaImage::from_fn(3, 3, |x, _| Rgba(column(x)));
+        let halved = halved(&RenderImage::new([Frame::new(picture)])).expect("it has pixels");
+        assert_eq!(halved.size(0).map(i32::from), gpui_kit::size(2, 2));
+        let row = [column(0), column(2)].concat();
+        assert_eq!(halved.as_bytes(0), Some(row.repeat(2).as_slice()));
     }
 
     #[test]

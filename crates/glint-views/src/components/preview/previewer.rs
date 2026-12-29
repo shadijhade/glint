@@ -67,6 +67,8 @@ pub(super) fn copy_color(hex: &SharedString, window: &mut Window, cx: &mut App) 
 pub struct Framed {
     /// How large it is by itself. None until its file was read.
     pub own: Option<Size<Pixels>>,
+    /// The same of what is there in its place until then: the cover of a video that wasn't opened yet.
+    pub stand_in: Option<Size<Pixels>>,
     /// How large its space was when it was drawn last: nothing until it was.
     pub space: Size<Pixels>,
 }
@@ -163,6 +165,11 @@ pub trait Previewer: Render {
 
     /// Pauses what plays: Quick Look opened over it, or the window goes to the tray.
     fn suspend(&mut self, _cx: &mut Context<Self>) {}
+
+    /// Whether the cover it began with ([`Body::Cover`]) was pressed, and the video is there in its place.
+    fn is_past_cover(&self) -> bool {
+        false
+    }
 }
 
 /// What [`AnyPreviewer`] holds: an entity, its type forgotten.
@@ -187,6 +194,7 @@ trait Erased {
     fn go_to_line(&self, window: &mut Window, cx: &mut App) -> bool;
     fn renew(&self, entry: &FileEntry, window: &mut Window, cx: &mut App) -> bool;
     fn suspend(&self, cx: &mut App);
+    fn is_past_cover(&self, cx: &App) -> bool;
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription;
 }
 
@@ -271,6 +279,10 @@ impl<V: Previewer> Erased for Entity<V> {
         self.update(cx, Previewer::suspend);
     }
 
+    fn is_past_cover(&self, cx: &App) -> bool {
+        self.read(cx).is_past_cover()
+    }
+
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription {
         cx.observe(self, move |_, cx| changed(cx))
     }
@@ -318,6 +330,7 @@ impl AnyPreviewer {
             Body::Player(kind) => cx
                 .new(|cx| PlayerView::new(entry.clone(), kind, window, cx).at(place, cx))
                 .into(),
+            Body::Cover => cx.new(|cx| PlayerView::covered(entry.clone(), cx).at(place, cx)).into(),
             Body::Pdf => cx
                 .new(|cx| PdfView::new(entry.clone(), window, cx).at(place, cx))
                 .into(),
@@ -436,12 +449,27 @@ impl AnyPreviewer {
         self.0.suspend(cx);
     }
 
+    /// [`Previewer::is_past_cover`].
+    #[must_use]
+    pub fn is_past_cover(&self, cx: &App) -> bool {
+        self.0.is_past_cover(cx)
+    }
+
     /// Notifies `cx`'s entity whenever the previewer changes, for as long as the subscription is held: its reading is
     /// in, say.
     pub fn notifies<V: 'static>(&self, cx: &mut Context<V>) -> Subscription {
+        self.on_change(|_, cx| cx.notify(), cx)
+    }
+
+    /// Has `cx`'s entity run `changed` whenever the previewer changes, as [`AnyPreviewer::notifies`] notifies it.
+    pub fn on_change<V: 'static>(
+        &self,
+        changed: impl Fn(&mut V, &mut Context<V>) + 'static,
+        cx: &mut Context<V>,
+    ) -> Subscription {
         let holder = cx.weak_entity();
         let changed = move |cx: &mut App| {
-            holder.update(cx, |_, cx| cx.notify()).ok();
+            holder.update(cx, &changed).ok();
         };
         self.0.observe(Box::new(changed), cx)
     }
@@ -483,6 +511,7 @@ mod tests {
             (Body::Hex, "blob.zzqq", is::<HexPreview>()),
             (Body::Sheet, "sheet.xlsx", is::<SheetPreview>()),
             (Body::Player(Kind::Video), "movie.mp4", is::<PlayerView>()),
+            (Body::Cover, "movie.mp4", is::<PlayerView>()),
             (Body::Pdf, "paper.pdf", is::<PdfView>()),
             (Body::Shell, "report.doc", is::<ShellHost>()),
         ] {

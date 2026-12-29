@@ -9034,6 +9034,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/states.rs
 msgid "Loading {name}"
 msgstr "Wczytywanie {name}"
@@ -11239,6 +11240,23 @@ msgid "Previewer"
 msgstr "Moduł podglądu"
 
 #: crates/glint-views/src/components/preview/choose.rs
+msgid "Video"
+msgstr "Wideo"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The video itself"
+msgstr "Samo wideo"
+
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Cover"
+msgstr "Okładka"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "The cover in the file, or a picture from the video, as in File Explorer"
+msgstr "Okładka zapisana w pliku lub kadr z wideo, jak w Eksploratorze plików"
+
+#: crates/glint-views/src/components/preview/choose.rs
 msgid "The file as it is"
 msgstr "Plik w oryginalnej postaci"
 
@@ -12208,10 +12226,6 @@ msgstr "Wideo: {name}"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Picture of {name}"
 msgstr "Obraz pliku {name}"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Cover"
-msgstr "Okładka"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Waveform: click to play from there"
@@ -13676,6 +13690,19 @@ msgid ""
 msgstr ""
 "Dla plików, których Glint sam nie wyświetla, takich jak starsze dokumenty "
 "Office i czcionki — tak jak w okienku podglądu Eksploratora plików"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show covers for videos"
+msgstr "Pokazuj okładki wideo"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The cover in the file, or a picture from the video, as in File Explorer. "
+"Press it to play the video"
+msgstr ""
+"Okładka zapisana w pliku lub kadr z wideo, jak w Eksploratorze plików. "
+"Kliknij okładkę, aby odtworzyć wideo"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

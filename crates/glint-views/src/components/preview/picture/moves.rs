@@ -33,7 +33,11 @@ impl Previewer for PictureView {
             Load::Failed(_) => return None,
         };
         let space = self.space.get().size;
-        Some(Framed { own, space })
+        Some(Framed {
+            own,
+            stand_in: None,
+            space,
+        })
     }
 
     /// All of it shows, so a press moves nothing in it, and there is no color to copy and no word to select there.
