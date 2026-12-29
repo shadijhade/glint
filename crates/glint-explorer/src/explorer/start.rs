@@ -246,11 +246,13 @@ impl Explorer {
     }
 
     /// Someone is back at the window: what is on screen is looked at again. Windows can have stopped telling of a
-    /// folder without a word, and never tells of a USB stick, which isn't watched, or the Recycle Bin.
+    /// folder without a word, and never tells of a USB stick, which isn't watched, or the Recycle Bin. Nor does anything
+    /// tell of Recent, which has what was opened in another window or another program meanwhile.
     pub fn look_again(&mut self, cx: &mut Context<Self>) {
         self.watch_shown(true);
         self.folder_icons.look_again();
         self.reload_recycle_bins(cx);
+        self.reload_recents(cx);
     }
 
     fn watch_shown(&mut self, again: bool) {

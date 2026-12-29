@@ -369,7 +369,7 @@ fn a_folder_picked_for_the_gallery_is_told_from_one_whose_name_is_not_valid_unic
 }
 
 #[gpui_kit::test]
-fn recent_says_so_when_windows_keeps_nothing(cx: &mut TestAppContext) {
+fn an_empty_recent_is_off_only_when_neither_glint_nor_windows_keeps_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();
     disk.folder(RECENT, vec![]);
@@ -384,16 +384,25 @@ fn recent_says_so_when_windows_keeps_nothing(cx: &mut TestAppContext) {
     });
     let mut ui = open(cx, &disk, RECENT);
     ui.settle();
-    assert_eq!(
-        ui.role_of("Windows doesn't keep recently opened items"),
-        Some(Role::Status)
-    );
-    assert_eq!(ui.role_of("Nothing opened lately"), None);
+    // Windows is set not to keep recently opened items. Glint keeps its own, so Recent isn't off.
+    assert_eq!(ui.role_of("Nothing opened lately"), Some(Role::Status));
+    assert_eq!(ui.role_of("Recent is turned off"), None);
     assert_eq!(
         asked.load(std::sync::atomic::Ordering::SeqCst),
         1,
         "asked once, not every frame"
     );
+    // Settings has Glint keep none either.
+    ui.visual
+        .update(|_, cx| state::update(cx, |settings| settings.recent.keeps = false));
+    ui.settle();
+    assert_eq!(ui.role_of("Recent is turned off"), Some(Role::Status));
+    assert_eq!(ui.role_of("Nothing opened lately"), None);
+    // The button there is the switch in Settings.
+    ui.click_id("file-list-recent-remember");
+    ui.settle();
+    assert!(ui.visual.update(|_, cx| state::settings(cx).recent.keeps));
+    assert_eq!(ui.role_of("Nothing opened lately"), Some(Role::Status));
 }
 
 #[gpui_kit::test]
@@ -406,7 +415,7 @@ fn recent_is_just_empty_when_windows_keeps_items(cx: &mut TestAppContext) {
     let mut ui = open(cx, &disk, RECENT);
     ui.settle();
     assert_eq!(ui.role_of("Nothing opened lately"), Some(Role::Status));
-    assert_eq!(ui.role_of("Windows doesn't keep recently opened items"), None);
+    assert_eq!(ui.role_of("Recent is turned off"), None);
 }
 
 #[gpui_kit::test]

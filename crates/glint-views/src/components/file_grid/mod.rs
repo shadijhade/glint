@@ -838,8 +838,8 @@ impl FileGrid {
         let Some(mut pane) = self.pane_view(cx) else {
             return div().size_full().into_any_element();
         };
-        if let Some(empty::Empty::Recent { off }) = &mut pane.empty {
-            *off = crate::components::file_list::asks::recent_is_off(cx);
+        if let Some(empty::Empty::Recent { from }) = &mut pane.empty {
+            *from = crate::components::file_list::asks::recent_from(cx);
         }
         let mut measured = self.measure(&pane, wide, window, cx);
         self.settle_tiles(&pane, &measured, window, cx);

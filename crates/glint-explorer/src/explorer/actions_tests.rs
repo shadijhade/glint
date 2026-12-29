@@ -257,6 +257,109 @@ fn remove_from_recent_says_so_and_reads_the_folder_again_even_when_it_fails(cx: 
 }
 
 #[gpui_kit::test]
+fn the_source_is_told_whether_recent_files_are_kept_at_the_start_and_when_settings_change_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.folder("shell:Recent", vec![]);
+    assert!(h.go(cx, "shell:Recent"));
+    let before = h.listed("shell:Recent");
+    assert_eq!(h.disk.recent_kept(), [true], "kept unless Settings says otherwise");
+    cx.update(|cx| crate::state::update(cx, |s| s.max_history_items = 500));
+    cx.run_until_parked();
+    assert_eq!(h.disk.recent_kept(), [true], "another setting says nothing about it");
+    assert_eq!(h.listed("shell:Recent"), before);
+    // Recent on screen is read again each time: it lists something else now.
+    cx.update(|cx| crate::state::update(cx, |s| s.recent.keeps = false));
+    cx.run_until_parked();
+    assert_eq!(h.listed("shell:Recent"), before + 1);
+    cx.update(|cx| crate::state::update(cx, |s| s.recent.keeps = true));
+    cx.run_until_parked();
+    assert_eq!(h.disk.recent_kept(), [true, false, true]);
+    assert_eq!(h.listed("shell:Recent"), before + 2);
+}
+
+/// Nothing watches Recent: beside the folder that a file is opened from, it is read again each time, whether the file
+/// was opened with its app, an editor or a picked app.
+#[gpui_kit::test]
+fn recent_in_the_other_pane_is_read_again_when_a_file_was_opened(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.folder("shell:Recent", vec![file("C:\\a", "one.txt", 10, 10)]);
+    assert!(h.go(cx, "shell:Recent"));
+    h.run(cx, Explorer::toggle_dual);
+    assert!(h.go(cx, "C:\\a"));
+    let shown: Vec<String> = h.read(cx, |e| {
+        let tabs = e.visible_tabs().into_iter().filter_map(|id| e.tab(id));
+        tabs.map(|tab| tab.location.text().into_owned()).collect()
+    });
+    assert_eq!(shown, ["shell:Recent", "C:\\a"]);
+    let before = h.listed("shell:Recent");
+    h.disk.on_open(REPORT, None);
+    h.task(cx, |e, cx| e.open_on_disk(Path::new(REPORT), &OpenHow::Default, cx));
+    assert_eq!(h.listed("shell:Recent"), before + 1);
+    h.task(cx, |e, cx| {
+        e.open_on_disk(Path::new(REPORT), &OpenHow::Editor("C:\\Code\\code.exe".into()), cx)
+    });
+    h.task(cx, |e, cx| e.open_on_disk(Path::new(REPORT), &OpenHow::Picker, cx));
+    assert_eq!(h.listed("shell:Recent"), before + 3);
+    // What didn't open isn't in it.
+    h.disk.fail_open_next("The editor isn't there");
+    h.task(cx, |e, cx| {
+        e.open_on_disk(Path::new(REPORT), &OpenHow::Editor("C:\\gone.exe".into()), cx)
+    });
+    assert_eq!(h.listed("shell:Recent"), before + 3);
+}
+
+/// A file that is opened from Recent is its first from then on. Its row stays where it was clicked until somebody is
+/// back at the window, as its app is in front of it by then.
+#[gpui_kit::test]
+fn recent_keeps_its_order_while_files_are_opened_from_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.folder("shell:Recent", vec![file("C:\\a", "one.txt", 10, 10)]);
+    assert!(h.go(cx, "shell:Recent"));
+    let before = h.listed("shell:Recent");
+    h.disk.on_open(REPORT, None);
+    h.task(cx, |e, cx| e.open_on_disk(Path::new(REPORT), &OpenHow::Default, cx));
+    h.task(cx, |e, cx| e.open_on_disk(Path::new(REPORT), &OpenHow::Picker, cx));
+    assert_eq!(h.listed("shell:Recent"), before);
+    h.run(cx, Explorer::look_again);
+    assert_eq!(h.listed("shell:Recent"), before + 1);
+}
+
+#[gpui_kit::test]
+fn clearing_the_recent_files_gives_what_the_list_held_which_undo_puts_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.folder("shell:Recent", vec![]);
+    assert!(h.go(cx, "shell:Recent"));
+    h.disk.hold_recent(b"one\ntwo\n");
+    let before = h.listed("shell:Recent");
+    let counting = h.read(cx, Explorer::count_recent);
+    assert_eq!(cx.foreground_executor().block_test(counting), 2);
+    let held = h.task(cx, Explorer::clear_recent).unwrap();
+    assert_eq!(held, b"one\ntwo\n");
+    assert_eq!(h.disk.recent_held(), b"");
+    assert_eq!(h.listed("shell:Recent"), before + 1, "Recent is read again");
+    // A file was opened since: it stays beside what is put back.
+    h.disk.hold_recent(b"three\n");
+    h.task(cx, |e, cx| e.restore_recent(held, cx)).unwrap();
+    assert_eq!(h.disk.recent_held(), b"three\none\ntwo\n");
+    assert_eq!(h.listed("shell:Recent"), before + 2);
+
+    h.disk.fail_action("clear_recent", "The list is in use");
+    let failed = h.task(cx, Explorer::clear_recent).unwrap_err();
+    assert_eq!(failed.to_string(), "The list is in use");
+    assert_eq!(h.disk.recent_held(), b"three\none\ntwo\n", "nothing was cleared");
+    h.disk.fail_action("restore_recent", "The disk is full");
+    let failed = h
+        .task(cx, |e, cx| e.restore_recent(b"four\n".to_vec(), cx))
+        .unwrap_err();
+    assert_eq!(failed.to_string(), "The disk is full");
+    assert_eq!(h.disk.recent_held(), b"three\none\ntwo\n");
+}
+
+#[gpui_kit::test]
 fn rename_items_in_this_folder_opens_the_batch_rename_with_every_row(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

@@ -522,7 +522,9 @@ impl Process {
         let (path, item) = self.files.to_show(path)?;
         let folder = if item.is_folder { Some(&*path) } else { path.parent() };
         self.in_window(page, |_| {})?;
-        open_with(&program, args, &path, folder.unwrap_or_else(|| Path::new(r"C:\")))
+        open_with(&program, args, &path, folder.unwrap_or_else(|| Path::new(r"C:\")))?;
+        crate::recent::used(std::slice::from_ref(&path));
+        Ok(())
     }
 
     /// Opens the web page at `wanted` in the browser. When the plugin can't reach that by itself, the person sees the

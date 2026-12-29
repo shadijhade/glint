@@ -230,6 +230,12 @@ pub struct SizeCall {
 struct ActionFake {
     revealed: Vec<Vec<PathBuf>>,
     forgotten: Vec<Vec<String>>,
+    /// Each time it was told whether what is opened is noted for Recent.
+    recent_kept: Vec<bool>,
+    /// What Glint's own list of recent files was to follow.
+    recent_followed: Vec<glint_model::location::Moves>,
+    /// What that list holds, as far as clearing it and putting it back go.
+    recent_held: Vec<u8>,
     wallpapers: Vec<PathBuf>,
     rotated: Vec<(PathBuf, QuarterTurn)>,
     pins: Vec<(Vec<PathBuf>, PinState)>,

@@ -4,7 +4,7 @@
 //! The list words the same states in `file_list/states.rs`; its views are private to it, so these are the grid's own
 //! copies, worded and ordered the same.
 
-use crate::components::file_list::asks::add_gallery_folder;
+use crate::components::file_list::asks::{RecentFrom, add_gallery_folder, recent_empty_words, remember_recent};
 use crate::components::file_list::calm::{self, Bare, LeftOut};
 use crate::components::file_list::{hidden_everywhere, no_differences_words, nothing_found_hint};
 use crate::dialogs::history::where_it_went::WhereItWent;
@@ -70,8 +70,8 @@ pub(super) enum Empty {
     LeftOut(LeftOut),
     /// The Gallery has no photos or videos.
     Gallery,
-    /// Recent has nothing; `off` when Windows is set not to keep recently opened items.
-    Recent { off: bool },
+    /// Recent has nothing; `from` is who would keep what it lists.
+    Recent { from: RecentFrom },
     /// The search box's text matches nothing here.
     NoMatch { filter: String, among: Narrowed },
     /// The Recycle Bin has nothing in it.
@@ -127,7 +127,10 @@ impl Empty {
         } else if place == Place::Gallery && listed == 0 {
             Empty::Gallery
         } else if place == Place::Recent && listed == 0 {
-            Empty::Recent { off: false }
+            // Who keeps it is asked when it is drawn.
+            Empty::Recent {
+                from: RecentFrom::EveryApp,
+            }
         } else if alike.any() {
             Empty::NoDifferences(alike)
         } else if listed > 0 {
@@ -191,7 +194,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
         ),
         Empty::LeftOut(left_out) => left_out.message(centered, t),
         Empty::Gallery => gallery_empty(centered, t, tab),
-        Empty::Recent { off } => recent_empty(centered, t, *off),
+        Empty::Recent { from } => recent_empty(centered, t, *from),
         Empty::NoMatch { filter, among } => no_match(centered, t, tab, filter, among),
         Empty::BinHasNothing => centered
             .aria_label(t!("The Recycle Bin is empty"))
@@ -384,24 +387,12 @@ fn gallery_empty(centered: Centered, t: &theme::Tokens, tab: TabId) -> AnyElemen
         ).into_any_element()
 }
 
-/// Recent has nothing; `off` when Windows is set not to keep recently opened items.
-fn recent_empty(centered: Centered, t: &theme::Tokens, off: bool) -> AnyElement {
-    let heading = if off {
-        t!("Windows doesn't keep recently opened items")
-    } else {
-        t!("Nothing opened lately")
-    };
-    let note = if off {
-        t!(
-            "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
-        )
-    } else {
-        t!(
-            "The files and folders you open, here or in any app, come here, newest first. What is on a network drive isn't listed."
-        )
-    };
+/// Recent has nothing; `from` is who would keep what it lists.
+fn recent_empty(centered: Centered, t: &theme::Tokens, from: RecentFrom) -> AnyElement {
+    let (heading, note) = recent_empty_words(from);
     centered
         .aria_label(heading.clone())
+        .aria_description(note.clone())
         .test_support()
         .child(
             icon(IconName::Clock)
@@ -410,6 +401,9 @@ fn recent_empty(centered: Centered, t: &theme::Tokens, off: bool) -> AnyElement 
         )
         .child(strong(t, heading))
         .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(note))
+        .when(from == RecentFrom::Nobody, |empty| {
+            empty.child(remember_recent("file-grid-recent-remember"))
+        })
         .into_any_element()
 }
 
@@ -531,7 +525,9 @@ mod tests {
         );
         assert_eq!(
             Empty::of("", false, 0, Bare::ReadOnly, none, Place::Recent),
-            Empty::Recent { off: false }
+            Empty::Recent {
+                from: RecentFrom::EveryApp
+            }
         );
         assert_eq!(
             Empty::of("", false, 2, Bare::ReadOnly, none, Place::Gallery),

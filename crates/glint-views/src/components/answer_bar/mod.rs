@@ -162,6 +162,14 @@ impl AnswerBar {
         })
     }
 
+    /// The files that the program has from its answer: the ones it opens, or what the one it saves can be named
+    /// ([`Answer::files`]). None before it has an answer, and for a folder or a web address.
+    #[must_use]
+    pub fn given_files(&self) -> Vec<PathBuf> {
+        let kind = self.kinds.of_names(self.asked.wants);
+        self.given.as_ref().map_or_else(Vec::new, |given| given.files(kind))
+    }
+
     /// Whether `pressed` is the key of the main button, its underlined letter with Alt, which then is pressed.
     pub fn takes_key(&mut self, pressed: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let alt_alone = pressed.modifiers.alt && pressed.modifiers.number_of_modifiers() == 1;

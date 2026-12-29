@@ -18,6 +18,7 @@ Download `Glint-portable.zip` from the [latest release](https://github.com/shadi
 | :--- | :--- |
 | `state.json` | the settings, pinned folders, tabs, saved searches, the commands you added to the right-click menus, the plugins you allowed, and connections without their passwords |
 | `marks.jsonl` | labels, tags and comments that can be written neither in their files nor beside them ([marks.md](marks.md)) |
+| `recent.jsonl` | the files you used lately, by the paths they have on that PC, for Recent, while Settings → History → *Remember recent files* is on |
 | `tools\` | the tools Glint downloaded ([tools.md](tools.md)) |
 | `plugins\` | the plugins you installed, made or put there ([plugins.md](plugins.md)) |
 | `plugin-data\` | what plugins keep, such as the folders you picked for them |

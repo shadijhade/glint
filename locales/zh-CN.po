@@ -8222,33 +8222,6 @@ msgid "Add a folder"
 msgstr "添加文件夹"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Windows doesn't keep recently opened items"
-msgstr "Windows 不保留最近打开的项目"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing opened lately"
-msgstr "最近没有打开任何内容"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"It's set not to, in Settings → Personalization → Start: Show recently opened "
-"items in Start, Jump Lists and File Explorer. Turned on, the files you open "
-"in any app come here."
-msgstr ""
-"它被设置为不保留，位置在 设置 → 个性化 → "
-"开始：在“开始”菜单、跳转列表和文件资源管理器中显示最近打开的项目。开启后，你在任何应用中打开的文件都会出现在这里。"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"The files and folders you open, here or in any app, come here, newest first. "
-"What is on a network drive isn't listed."
-msgstr "你在此处或任何应用中打开的文件和文件夹会出现在这里，最新的在前。网络驱动器上的内容不会列出。"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
 msgid "Nothing in {place} matches “{filter}”."
 msgstr "{place} 中没有匹配“{filter}”的内容。"
 
@@ -8287,6 +8260,11 @@ msgstr "删除日期"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Date"
 msgstr "日期"
+
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/file_list/header.rs
+msgid "Last used"
+msgstr "上次使用"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
@@ -8381,6 +8359,41 @@ msgstr "以 Glint 无法读取的方式压缩"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "A folder for the gallery"
 msgstr "用于图库的文件夹"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid "Nothing opened lately"
+msgstr "最近没有打开任何内容"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"The files and folders you open, here or in any app, come here, newest first. "
+"What is on a network drive isn't listed."
+msgstr "你在此处或任何应用中打开的文件和文件夹会出现在这里，最新的在前。网络驱动器上的内容不会列出。"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"The files you open in Glint come here, newest first, and so do the ones that "
+"other programs open or save while Settings → Windows → Use Glint in Open and "
+"Save dialogs is on. What is on a network drive isn't listed."
+msgstr ""
+"你在 Glint 中打开的文件会出现在这里，最新的在前。开启 设置 → Windows → 在打开和保存对话框中使用 Glint "
+"后，其他程序打开或保存的文件也会出现在这里。网络驱动器上的内容不会列出。"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid "Recent is turned off"
+msgstr "“最近”已关闭"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"Glint is set not to remember recent files, and Windows is set not to keep "
+"recently opened items."
+msgstr "Glint 被设置为不记住最近的文件，Windows 也被设置为不保留最近打开的项目。"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Remember recent files"
+msgstr "记住最近的文件"
 
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "No files of this kind"
@@ -13027,6 +13040,18 @@ msgid "Cleared the folders remembered"
 msgstr "已清除记住的文件夹"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "Couldn't clear the list of recent files"
+msgstr "无法清除最近的文件列表"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Cleared the list of recent files"
+msgstr "已清除最近的文件列表"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Couldn't put back the list of recent files"
+msgstr "无法恢复最近的文件列表"
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Instant search"
 msgstr "即时搜索"
@@ -13244,6 +13269,32 @@ msgstr "命令面板（{0}）优先提供你最常用的文件夹"
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Clear folders"
 msgstr "清除文件夹"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Recent lists the files you open in Glint, and the ones that other programs "
+"open or save through Glint's dialog. Off, it lists only what Windows keeps"
+msgstr "“最近”列出你在 Glint 中打开的文件，以及其他程序通过 Glint 对话框打开或保存的文件。关闭后，只列出 Windows 保留的项目"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Clear recent files"
+msgstr "清除文件列表"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/settings/general.rs
+msgid "{n} remembered file"
+msgstr "{n} 个记住的文件"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/settings/general.rs
+msgid "{n} remembered files"
+msgstr "{n} 个记住的文件"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"The files themselves stay. Windows' own list is cleared in File Explorer's "
+"options"
+msgstr "文件本身不会被删除。Windows 自己的列表可在文件资源管理器的选项中清除"
 
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/notices.rs
@@ -22167,6 +22218,17 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Windows doesn't keep recently opened items"
+#~ msgstr "Windows 不保留最近打开的项目"
+
+#~ msgid ""
+#~ "It's set not to, in Settings → Personalization → Start: Show recently "
+#~ "opened items in Start, Jump Lists and File Explorer. Turned on, the files "
+#~ "you open in any app come here."
+#~ msgstr ""
+#~ "它被设置为不保留，位置在 设置 → 个性化 → "
+#~ "开始：在“开始”菜单、跳转列表和文件资源管理器中显示最近打开的项目。开启后，你在任何应用中打开的文件都会出现在这里。"
 
 #~ msgid ""
 #~ "Archives open read-only in Glint. Copy items out of the archive to change "

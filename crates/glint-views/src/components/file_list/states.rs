@@ -13,7 +13,7 @@ use glint_model::location::{Location, Place};
 use glint_model::paths::{base_name, server_alone};
 use std::time::{Duration, Instant};
 
-use super::asks::{add_gallery_folder, recent_is_off};
+use super::asks::{RecentFrom, add_gallery_folder, recent_empty_words, recent_from, remember_recent};
 use super::calm::{LeftOut, after_a_beat, centered, faded, title};
 
 impl FileList {
@@ -345,29 +345,20 @@ impl FileList {
             .into_any_element()
     }
 
-    /// Recent has nothing; Windows may be set not to keep recently opened items.
+    /// Recent has nothing, and says who would keep what it lists.
     fn recent_empty_view(t: &Tokens, cx: &mut App) -> AnyElement {
-        let off = recent_is_off(cx);
-        let heading = if off {
-            t!("Windows doesn't keep recently opened items")
-        } else {
-            t!("Nothing opened lately")
-        };
-        let note = if off {
-            t!(
-                "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
-            )
-        } else {
-            t!(
-                "The files and folders you open, here or in any app, come here, newest first. What is on a network drive isn't listed."
-            )
-        };
+        let from = recent_from(cx);
+        let (heading, note) = recent_empty_words(from);
         centered(t, "file-list-recent-empty")
             .role(Role::Status)
             .aria_label(heading.clone())
+            .aria_description(note.clone())
             .child(faded(t, IconName::Clock))
             .child(title(t, heading))
             .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(note))
+            .when(from == RecentFrom::Nobody, |empty| {
+                empty.child(remember_recent("file-list-recent-remember"))
+            })
             .test_support()
             .into_any_element()
     }

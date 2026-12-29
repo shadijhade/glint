@@ -5,6 +5,7 @@
 use super::SettingsView;
 use super::appearance::hidden_by;
 use super::labels;
+use super::pages::Page;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
 use crate::components::keyed::keyed;
@@ -174,6 +175,65 @@ fn clear_with_undo(what: Clear, window: &mut Window, cx: &mut App) {
     );
 }
 
+/// Clears Glint's own list of recent files, with Undo, for the page `view`. Recent is read again where it is on screen.
+fn clear_recent_with_undo(view: WeakEntity<SettingsView>, window: &mut Window, cx: &mut App) {
+    let Some(explorer) = try_explorer(cx) else { return };
+    let clearing = explorer.update(cx, Explorer::clear_recent);
+    window
+        .spawn(cx, async move |cx| {
+            let cleared = clearing.await;
+            cx.update(|window, cx| {
+                view.update(cx, SettingsView::count_recent).ok();
+                let said = match cleared {
+                    // The second click of a double-click: there was nothing left, and the first one said so.
+                    Ok(held) if held.is_empty() => return,
+                    Ok(held) => recent_cleared(held, view),
+                    Err(error) => {
+                        let title = t!("Couldn't clear the list of recent files");
+                        Notification::error(error.to_string()).title(title)
+                    }
+                };
+                window.push_notification(said, cx);
+            })
+            .ok();
+        })
+        .detach();
+}
+
+/// Says that the list of recent files was cleared, with an Undo that puts back what it `held`.
+fn recent_cleared(held: Vec<u8>, view: WeakEntity<SettingsView>) -> Notification {
+    Notification::success(t!("Cleared the list of recent files"))
+        .action(move |_, _, cx| {
+            let (held, view) = (held.clone(), view.clone());
+            Button::new("settings-undo-clear-recent")
+                .label(t!("Undo"))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    put_back_recent(held.clone(), view.clone(), window, cx);
+                    this.dismiss(window, cx);
+                }))
+        })
+        .hide_after(OFFER_FOR)
+}
+
+/// Puts back what the list of recent files `held` before it was cleared, and says so only when it can't.
+fn put_back_recent(held: Vec<u8>, view: WeakEntity<SettingsView>, window: &mut Window, cx: &mut App) {
+    let Some(explorer) = try_explorer(cx) else { return };
+    let restoring = explorer.update(cx, |explorer, cx| explorer.restore_recent(held, cx));
+    window
+        .spawn(cx, async move |cx| {
+            let restored = restoring.await;
+            cx.update(|window, cx| {
+                view.update(cx, SettingsView::count_recent).ok();
+                if let Err(error) = restored {
+                    let title = t!("Couldn't put back the list of recent files");
+                    window.push_notification(Notification::error(error.to_string()).title(title), cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+}
+
 /// Puts back what [`clear_with_undo`] cleared.
 pub(super) fn restore(
     what: Clear,
@@ -188,6 +248,24 @@ pub(super) fn restore(
 }
 
 impl SettingsView {
+    /// Reads how many files Glint's own list of recent files has, while the page that says so is the one shown.
+    pub(super) fn count_recent(&mut self, cx: &mut Context<Self>) {
+        if self.page != Page::History {
+            return;
+        }
+        let Some(explorer) = try_explorer(cx) else { return };
+        let counting = explorer.read(cx).count_recent();
+        cx.spawn(async move |this, cx| {
+            let files = counting.await;
+            this.update(cx, |this, cx| {
+                this.recent_files = Some(files);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// A switch row writing a flag of the settings.
     pub(super) fn flag(
         slot: &str,
@@ -302,7 +380,7 @@ impl SettingsView {
             "search-text-ripgrep" => self.search_text(&s, t, cx),
             "text-search-skips" => self.text_skips(&s, t, cx),
             "tools" => self.tools.clone().into_any_element(),
-            "history" => Self::history(&s, t, cx),
+            "history" => self.history(&s, t, cx),
             "cleanup" => self.cleanup(&s, t, cx),
             "about" => self.about.clone()?.into_any_element(),
             _ => return None,
@@ -650,9 +728,9 @@ impl SettingsView {
         widgets::section("text-search-skips", t!("Text search skips"), remove_all, rows, t)
     }
 
-    fn history(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn history(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (searches, visited) = persistence::app(cx).map_or((0, 0), |app| (app.history.len(), app.visits.len()));
-        let rows = vec![
+        let mut rows = vec![
             Self::flag(
                 "save-search-history",
                 t!("Save search history"),
@@ -707,7 +785,32 @@ impl SettingsView {
                 t,
             )
             .into_any_element(),
+            Self::flag(
+                "keep-recent-files",
+                t!("Remember recent files"),
+                Some(t!(
+                    "Recent lists the files you open in Glint, and the ones that other programs open or save through Glint's dialog. Off, it lists only what Windows keeps"
+                )),
+                s.recent.keeps,
+                |s, v| s.recent.keeps = v,
+                t,
+            ),
         ];
+        // It comes once the list was read, below everything else on the page.
+        if let Some(files) = self.recent_files {
+            let clear = widgets::button("recent-clear", t!("Clear recent files"), None)
+                .disabled(files == 0)
+                .on_click(cx.listener(|_, _, window, cx| clear_recent_with_undo(cx.weak_entity(), window, cx)));
+            let row = setting_row(
+                glint_model::format::plural(files, "remembered file").into(),
+                Some(t!(
+                    "The files themselves stay. Windows' own list is cleared in File Explorer's options"
+                )),
+                vec![clear.into_any_element()],
+                t,
+            );
+            rows.push(row.into_any_element());
+        }
         widgets::section("history", t!("History"), None, rows, t)
     }
 }

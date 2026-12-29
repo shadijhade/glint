@@ -219,6 +219,11 @@ impl Rig {
     fn said(&self) -> Vec<AnswerBarEvent> {
         self.events.take()
     }
+
+    /// The files that the program has from its answer, which Recent notes.
+    fn given(&self) -> Vec<PathBuf> {
+        self.bar.read_with(&self.visual, |bar, _| bar.given_files())
+    }
 }
 
 /// The note with `words` that only says something, as [`Rig::note`] gives it.
@@ -256,7 +261,9 @@ fn what_is_selected_is_named_and_opened(cx: &mut TestAppContext) {
     assert_eq!(rig.name(), "\"notes.txt\" \"report.txt\"");
     assert_eq!(rig.note(), Some(quiet("2 files · 3.0 KB")));
     assert_eq!((rig.calls(), rig.said()), (vec![], vec![]));
+    assert_eq!(rig.given(), [] as [PathBuf; 0]);
     rig.click("answer");
+    assert_eq!(rig.given(), [at("notes.txt"), at("report.txt")]);
     assert_eq!(
         (rig.calls(), rig.said()),
         (files(&["notes.txt", "report.txt"]), answered())
@@ -413,6 +420,8 @@ fn a_file_is_saved_under_the_name_in_the_box(cx: &mut TestAppContext) {
         taken: None,
     };
     assert_eq!(rig.calls(), [Call::Give(Answer::Save(save))]);
+    // Recent has it under the name it gets: the dialog can give it the extension of the kind chosen.
+    assert_eq!(rig.given(), [folder.join("mine"), folder.join("mine.txt")]);
     let folder = Some(folder);
     assert_eq!(rig.said(), [AnswerBarEvent::Done(Done::Answered { folder })]);
 }
@@ -610,6 +619,8 @@ fn a_folder_is_chosen_by_selecting_it_or_being_in_it(cx: &mut TestAppContext) {
     assert_eq!((rig.name().as_str(), hint.as_ref()), ("", "a"));
     rig.click("answer");
     assert_eq!(rig.calls(), [Call::Give(Answer::Folder(AT.into()))]);
+    // Recent lists files.
+    assert_eq!(rig.given(), [] as [PathBuf; 0]);
     assert_eq!(rig.said(), answered());
 }
 

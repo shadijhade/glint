@@ -15,6 +15,7 @@ use crate::{core_bridge, explorer, persistence, state, theme};
 use glint_core::file_dialog::{Asked, Dialog, Heard, Said, follow};
 use glint_model::location::Location;
 use glint_win::window::{Hwnd, Show};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -190,8 +191,12 @@ fn finish(done: Done, cx: &mut App) {
     };
     let size = main_hwnd().and_then(file_dialog::size);
     let preview = state::settings(cx).preview.show_preview_pane;
+    let files = match done {
+        Done::Answered { .. } => strip(cx).map_or_else(Vec::new, |strip| strip.read(cx).given_files()),
+        Done::Cancelled | Done::Left { .. } => Vec::new(),
+    };
     cx.spawn(async move |cx| {
-        cx.background_spawn(async move { tell(&*dialog, &done, size, preview) })
+        cx.background_spawn(async move { tell(&*dialog, &done, &files, size, preview) })
             .await;
         cx.update(told);
     })
@@ -215,8 +220,9 @@ fn finish(done: Done, cx: &mut App) {
 }
 
 /// Tells `dialog` how it ends, and the main Glint what to remember of it: `size` is the window's at 100 %, and
-/// `preview` whether it showed the preview.
-fn tell(dialog: &dyn Dialog, done: &Done, size: Option<(u32, u32)>, preview: bool) {
+/// `preview` whether it showed the preview. The `files` that its program opens or saves are noted for Recent, here and
+/// not by the main Glint: every Glint writes that list.
+fn tell(dialog: &dyn Dialog, done: &Done, files: &[PathBuf], size: Option<(u32, u32)>, preview: bool) {
     match done {
         Done::Answered { folder } => {
             if let Some(folder) = folder {
@@ -224,6 +230,7 @@ fn tell(dialog: &dyn Dialog, done: &Done, size: Option<(u32, u32)>, preview: boo
                     folder: Location::from_path(folder.clone()),
                 });
             }
+            glint_core::recent::used(files);
         }
         Done::Cancelled => dialog.cancel(),
         Done::Left { always } => {

@@ -337,6 +337,24 @@ fn undo_takes_back_what_went_along_with_a_folder_that_became_one_with_another(cx
     }
 }
 
+/// Glint's list of recent files has a renamed file by the name it has now, and Recent on screen is read again.
+#[gpui_kit::test]
+fn the_recent_files_are_told_what_was_renamed_or_moved(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.folder("shell:Recent", vec![file(A, "pic.jpg", 30, 30)]);
+    assert!(h.go(cx, "shell:Recent"));
+    let before = h.listed("shell:Recent");
+    let moves = Moves::from_iter([("C:\\a\\pic.jpg", "C:\\a\\new.jpg")]);
+    h.run(cx, |e, cx| e.take_along(&moves, cx));
+    assert_eq!(h.disk.recent_followed(), std::slice::from_ref(&moves));
+    assert_eq!(h.listed("shell:Recent"), before + 1);
+    // Nothing moved, nothing to tell.
+    h.run(cx, |e, cx| e.take_along(&Moves::default(), cx));
+    assert_eq!(h.disk.recent_followed(), [moves]);
+    assert_eq!(h.listed("shell:Recent"), before + 1);
+}
+
 /// Back selects what was selected, by the name it has now: in its folder, and where items of many folders are.
 #[gpui_kit::test]
 fn what_was_selected_before_is_followed_in_every_place(cx: &mut TestAppContext) {

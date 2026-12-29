@@ -58,6 +58,14 @@ impl Explorer {
         if moves.is_empty() {
             return;
         }
+        // Glint's own list of recent files is a file of its own, which every Glint writes. Recent is read again once
+        // it has them where they are now.
+        let following = self.source.recent_follows(moves.clone());
+        cx.spawn(async move |this, cx| {
+            following.await;
+            this.update(cx, Self::reload_recents).ok();
+        })
+        .detach();
         // The saved state and the explorer each have a copy, and the explorer's is saved over the other one.
         persistence::follow(cx, moves);
         if self.memory.follow(moves) {

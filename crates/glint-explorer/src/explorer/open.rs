@@ -113,7 +113,10 @@ impl Explorer {
                     Err(_) => false,
                 }
             }
-            Ok(None) => true,
+            Ok(None) => {
+                this.update(cx, |this, cx| this.reload_other_recents(id, cx)).ok();
+                true
+            }
             Err(error) => {
                 could_not_open(&this, cx, &path, error);
                 false

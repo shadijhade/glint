@@ -203,6 +203,8 @@ pub struct SettingsView {
     knobs: HashMap<&'static str, Entity<Knobs>>,
     /// What "Remove all" took out of the lists, by the names of their buttons.
     emptied: HashMap<&'static str, Vec<String>>,
+    /// How many files Glint's own list of recent files has. `None` until it was read, for the page that says so.
+    recent_files: Option<usize>,
     pub(crate) themes: Entity<themes::ThemesPanel>,
     pub(crate) wallpaper: Entity<wallpaper::WallpaperPanel>,
     pub(crate) instant: Entity<instant::InstantSearch>,
@@ -376,6 +378,7 @@ impl SettingsView {
             text,
             knobs: HashMap::new(),
             emptied: HashMap::new(),
+            recent_files: None,
             themes,
             wallpaper: cx.new(wallpaper::WallpaperPanel::new),
             instant,
@@ -386,6 +389,7 @@ impl SettingsView {
             _subscriptions: subscriptions,
         };
         this.load_editors(window, cx);
+        this.count_recent(cx);
         this
     }
 
@@ -536,6 +540,7 @@ impl SettingsView {
             self.order.clear();
             widgets::mark(None);
             self.marked_until = None;
+            self.count_recent(cx);
         }
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();

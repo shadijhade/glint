@@ -29,7 +29,8 @@ impl FileGrid {
         let date = match scope.place {
             SortPlace::RecycleBin => t!("Date deleted"),
             SortPlace::Gallery => t!("Date"),
-            SortPlace::Folder | SortPlace::Recent => t!("Date modified"),
+            SortPlace::Recent => t!("Last used"),
+            SortPlace::Folder => t!("Date modified"),
         };
         let mut columns: Vec<(SortKey, SharedString)> = vec![(SortKey::Name, t!("Name")), (SortKey::Modified, date)];
         if !scope.gallery() {

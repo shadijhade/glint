@@ -6,7 +6,7 @@
 //! does for a name typed into it by hand.
 
 use crate::paths::{join_path, parent_path, trim_separators, volume_of};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 mod kept;
@@ -207,6 +207,17 @@ impl Answer {
             Self::Address(_) => None,
         }
     }
+
+    /// The files that the program has once it used this answer: the ones it opens, or what the one it saves can be
+    /// named when `kind` is the kind chosen ([`SaveAs::may_be`]). None for a folder or a web address.
+    #[must_use]
+    pub fn files(&self, kind: &FileKind) -> Vec<PathBuf> {
+        match self {
+            Self::Files(files) => files.clone(),
+            Self::Save(save) => save.may_be(kind),
+            Self::Folder(_) | Self::Address(_) => Vec::new(),
+        }
+    }
 }
 
 /// Where a file is saved.
@@ -218,6 +229,34 @@ pub struct SaveAs {
     pub exactly: bool,
     /// The file of this name that is there, which the dialog asks about.
     pub taken: Option<PathBuf>,
+}
+
+impl SaveAs {
+    /// The most extensions of a kind that [`SaveAs::may_be`] tries.
+    const MOST_EXTENSIONS: usize = 4;
+
+    /// The names the saved file can have, of which the program writes one: the file that is replaced; or the path as it
+    /// is and, unless it was typed in quotes, with each extension of `kind` that it doesn't end in, as the dialog or its
+    /// program can add one. But for the file replaced, none of them was there when this was read.
+    #[must_use]
+    pub fn may_be(&self, kind: &FileKind) -> Vec<PathBuf> {
+        if let Some(taken) = &self.taken {
+            return vec![taken.clone()];
+        }
+        let mut files = vec![self.path.clone()];
+        if self.exactly {
+            return files;
+        }
+        let has = self.path.extension().and_then(OsStr::to_str).map(str::to_lowercase);
+        let extensions = kind.extensions().filter(|extension| has.as_deref() != Some(*extension));
+        for extension in extensions.take(Self::MOST_EXTENSIONS) {
+            let mut with = self.path.clone().into_os_string();
+            with.push(".");
+            with.push(extension);
+            files.push(with.into());
+        }
+        files
+    }
 }
 
 /// Why a typed name isn't an answer.

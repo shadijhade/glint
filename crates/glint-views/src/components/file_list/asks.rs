@@ -1,5 +1,5 @@
 //! What the empty places ask of the PC, in the list (`states.rs`) and the grid (`file_grid/empty.rs`): a folder for the
-//! Gallery, and whether Windows keeps recently opened items.
+//! Gallery, and who keeps what Recent lists.
 
 use crate::explorer::{TabId, same_item};
 use crate::kit::prelude::*;
@@ -112,10 +112,63 @@ pub(crate) fn add_gallery_folder(tab: TabId, window: &mut Window, cx: &mut App) 
         .detach();
 }
 
+/// Who keeps what Recent lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RecentFrom {
+    /// Windows keeps recently opened items, of every app. Glint may keep its own list as well.
+    EveryApp,
+    /// Glint alone, in its own list: what it opens, and what programs open or save through its dialog.
+    Glint,
+    /// Nobody: Settings has Glint keep no list, and Windows is set not to keep recently opened items.
+    Nobody,
+}
+
+/// Who keeps what Recent lists now ([`RecentFrom`]): Glint as Settings has it, and Windows as it last said.
+pub(crate) fn recent_from(cx: &mut App) -> RecentFrom {
+    let glint_keeps = state::settings(cx).recent.keeps;
+    match (windows_keeps_none(cx), glint_keeps) {
+        (false, _) => RecentFrom::EveryApp,
+        (true, true) => RecentFrom::Glint,
+        (true, false) => RecentFrom::Nobody,
+    }
+}
+
+/// The heading of a Recent that lists nothing, and the note under it.
+pub(crate) fn recent_empty_words(from: RecentFrom) -> (SharedString, SharedString) {
+    match from {
+        RecentFrom::EveryApp => (
+            t!("Nothing opened lately"),
+            t!(
+                "The files and folders you open, here or in any app, come here, newest first. What is on a network drive isn't listed."
+            ),
+        ),
+        RecentFrom::Glint => (
+            t!("Nothing opened lately"),
+            t!(
+                "The files you open in Glint come here, newest first, and so do the ones that other programs open or save while Settings → Windows → Use Glint in Open and Save dialogs is on. What is on a network drive isn't listed."
+            ),
+        ),
+        RecentFrom::Nobody => (
+            t!("Recent is turned off"),
+            t!("Glint is set not to remember recent files, and Windows is set not to keep recently opened items."),
+        ),
+    }
+}
+
+/// "Remember recent files" where Recent is turned off: Glint keeps its own list from now on, as the switch in Settings →
+/// History has it.
+pub(crate) fn remember_recent(id: &'static str) -> Button {
+    Button::new(id)
+        .outline()
+        .small()
+        .label(t!("Remember recent files"))
+        .on_click(|_, _, cx| state::update(cx, |settings| settings.recent.keeps = true))
+}
+
 /// Whether Windows is set not to keep recently opened items. Asked off the UI thread; until it answers (and
 /// while the answer is older than a few seconds) the last answer stands, "kept" at first. A changed answer
 /// redraws every window: the list and the grid may both be showing it.
-pub(crate) fn recent_is_off(cx: &mut App) -> bool {
+fn windows_keeps_none(cx: &mut App) -> bool {
     if !cx.has_global::<RecentKnown>() {
         cx.set_global(RecentKnown::default());
     }

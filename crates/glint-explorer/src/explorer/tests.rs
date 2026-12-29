@@ -2598,6 +2598,30 @@ fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &m
     assert_eq!(h.disk.watched(), [Path::new("C:\\b")]);
 }
 
+/// Other programs open files while Glint is behind them, and nothing tells of Recent.
+#[gpui_kit::test]
+fn recent_is_read_again_when_someone_is_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    h.disk.folder("shell:Recent", vec![]);
+    assert!(h.go(cx, "shell:Recent"));
+    h.run(cx, |e, cx| e.open_in_new_tab(Location::parse("C:\\b"), cx));
+    let read = h.disk.listed().len();
+    h.run(cx, Explorer::look_again);
+    assert_eq!(
+        h.disk.listed()[read..],
+        ["shell:Recent"],
+        "once, and only where it is on screen"
+    );
+    // In a tab out of sight it waits until it is shown.
+    h.run(cx, |e, cx| e.select_tab(2, cx));
+    assert_eq!(h.path(cx), "C:\\b");
+    let read = h.disk.listed().len();
+    h.run(cx, Explorer::look_again);
+    assert_eq!(h.disk.listed()[read..], [] as [&str; 0]);
+}
+
 /// Bug: a folder Windows had stopped telling of, and the Recycle Bin, stayed as they were until F5.
 #[gpui_kit::test]
 fn what_is_on_screen_is_looked_at_again_when_someone_is_back(cx: &mut TestAppContext) {

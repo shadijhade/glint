@@ -95,6 +95,11 @@ impl Ui {
         testing::has(&mut self.visual, label)
     }
 
+    /// What a screen reader says after the name of what is labelled `label`.
+    fn described(&mut self, label: &str) -> Option<String> {
+        testing::element(&mut self.visual, label).and_then(|element| element.description().map(str::to_owned))
+    }
+
     fn scope(&mut self) -> Option<String> {
         self.explorer.read_with(&self.visual, |e, _| {
             e.active_tab()
@@ -411,7 +416,7 @@ fn cancelling_the_picker_adds_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn recent_says_so_when_windows_keeps_nothing(cx: &mut TestAppContext) {
+fn an_empty_recent_says_what_comes_there_when_only_glint_keeps_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();
     disk.folder(RECENT, vec![]);
@@ -425,12 +430,31 @@ fn recent_says_so_when_windows_keeps_nothing(cx: &mut TestAppContext) {
         });
     });
     let mut ui = open(cx, &disk, RECENT);
+    // Windows is set not to keep recently opened items. Glint keeps its own, so Recent isn't off.
+    assert_eq!(ui.role_of("Nothing opened lately"), Some(Role::Status));
     assert_eq!(
-        ui.role_of("Windows doesn't keep recently opened items"),
-        Some(Role::Status)
+        ui.described("Nothing opened lately").as_deref(),
+        Some(
+            "The files you open in Glint come here, newest first, and so do the ones that other programs open or save while Settings → Windows → Use Glint in Open and Save dialogs is on. What is on a network drive isn't listed."
+        )
+    );
+    assert!(!ui.says("Recent is turned off") && !ui.has("file-grid-recent-remember"));
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "asked once, not every frame");
+    // Settings has Glint keep none either.
+    ui.visual
+        .update(|_, cx| state::update(cx, |settings| settings.recent.keeps = false));
+    ui.settle();
+    assert_eq!(ui.role_of("Recent is turned off"), Some(Role::Status));
+    assert_eq!(
+        ui.described("Recent is turned off").as_deref(),
+        Some("Glint is set not to remember recent files, and Windows is set not to keep recently opened items.")
     );
     assert!(!ui.says("Nothing opened lately"));
-    assert_eq!(asked.load(Ordering::SeqCst), 1, "asked once, not every frame");
+    // The button there is the switch in Settings.
+    ui.click_id("file-grid-recent-remember");
+    ui.settle();
+    assert!(ui.visual.update(|_, cx| state::settings(cx).recent.keeps));
+    assert!(ui.says("Nothing opened lately") && !ui.has("file-grid-recent-remember"));
 }
 
 #[gpui_kit::test]
@@ -442,5 +466,16 @@ fn recent_is_just_empty_when_windows_keeps_items(cx: &mut TestAppContext) {
     cx.update(|cx| set_services(cx, picking(None), || true));
     let mut ui = open(cx, &disk, RECENT);
     assert_eq!(ui.role_of("Nothing opened lately"), Some(Role::Status));
-    assert!(!ui.says("Windows doesn't keep recently opened items"));
+    assert_eq!(
+        ui.described("Nothing opened lately").as_deref(),
+        Some(
+            "The files and folders you open, here or in any app, come here, newest first. What is on a network drive isn't listed."
+        )
+    );
+    // Whether Glint keeps a list of its own or not: Windows has what Glint opens.
+    ui.visual
+        .update(|_, cx| state::update(cx, |settings| settings.recent.keeps = false));
+    ui.settle();
+    assert_eq!(ui.role_of("Nothing opened lately"), Some(Role::Status));
+    assert!(!ui.says("Recent is turned off"));
 }

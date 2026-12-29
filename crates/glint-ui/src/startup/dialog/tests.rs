@@ -13,7 +13,7 @@ const SIZE: Option<(u32, u32)> = Some((900, 600));
 
 fn told(done: &Done, size: Option<(u32, u32)>) -> Vec<Call> {
     let dialog = FakeDialog::default();
-    tell(&dialog, done, size, true);
+    tell(&dialog, done, &[], size, true);
     dialog.calls()
 }
 

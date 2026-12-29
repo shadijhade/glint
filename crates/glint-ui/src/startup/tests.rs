@@ -586,6 +586,11 @@ fn a_notices_key_is_the_same_in_any_case_and_differs_between_folders() {
 /// A Settings opened on a saved state of its own, and the explorer on a fake disk with C:\Work and C:\Music, given
 /// that saved state and saving into it as the app's start-up wires it.
 fn settings_and_explorer(cx: &mut TestAppContext) -> VisualTestContext {
+    settings_on_disk(cx).0
+}
+
+/// [`settings_and_explorer`], and the disk that the explorer is on.
+fn settings_on_disk(cx: &mut TestAppContext) -> (VisualTestContext, FakeDisk) {
     let fake = Arc::new(Fake::new());
     let (mut visual, _) = open_settings(cx, &fake, None);
     let disk = FakeDisk::new();
@@ -601,7 +606,7 @@ fn settings_and_explorer(cx: &mut TestAppContext) -> VisualTestContext {
     });
     let opened = visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.init_explorer(Vec::new(), cx)));
     visual.foreground_executor().block_test(opened);
-    visual
+    (visual, disk)
 }
 
 fn open_folder(visual: &mut VisualTestContext, path: &str) {
@@ -680,6 +685,54 @@ fn the_tabs_closed_go_with_the_folders_cleared_in_settings_and_come_back_with_un
     press_notice(&mut visual, "settings-undo-clear");
     visual.run_until_parked();
     assert_eq!(closed(&mut visual), (1, true));
+}
+
+#[gpui_kit::test]
+fn the_recent_files_cleared_in_settings_come_back_with_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, disk) = settings_on_disk(cx);
+    let offers_undo = |visual: &mut VisualTestContext| testing::has_id(visual, "settings-undo-clear-recent");
+    go_to(&mut visual, "history");
+    assert!(testing::has(&mut visual, "0 remembered files"));
+    click(&mut visual, "settings-button-recent-clear");
+    assert!(!offers_undo(&mut visual), "there is nothing to clear");
+    // They are counted when the page is opened.
+    disk.hold_recent(b"one\ntwo\n");
+    go_to(&mut visual, "about");
+    go_to(&mut visual, "history");
+    assert!(testing::has(&mut visual, "2 remembered files"));
+    click(&mut visual, "settings-button-recent-clear");
+    assert_eq!(disk.recent_held(), b"", "Glint's own list is emptied");
+    assert!(testing::has(&mut visual, "0 remembered files"));
+    // A file is opened before Undo: it stays beside what comes back.
+    disk.hold_recent(b"three\n");
+    press_notice(&mut visual, "settings-undo-clear-recent");
+    visual.run_until_parked();
+    assert_eq!(disk.recent_held(), b"three\none\ntwo\n");
+    assert!(testing::has(&mut visual, "3 remembered files"));
+    testing::settle_notifications(&mut visual);
+    assert_eq!(testing::notices(&mut visual), 0);
+
+    // What couldn't be cleared is said, and nothing is offered to undo.
+    disk.fail_action("clear_recent", "The list is in use");
+    click(&mut visual, "settings-button-recent-clear");
+    assert_eq!(disk.recent_held(), b"three\none\ntwo\n");
+    assert!(testing::has(&mut visual, "3 remembered files"));
+    assert_eq!(testing::notices(&mut visual), 1);
+    assert!(!offers_undo(&mut visual));
+}
+
+#[gpui_kit::test]
+fn the_switch_in_settings_stops_glint_keeping_the_files_that_are_opened(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, disk) = settings_on_disk(cx);
+    assert_eq!(disk.recent_kept(), [true]);
+    go_to(&mut visual, "history");
+    click(&mut visual, "settings-switch-keep-recent-files");
+    assert_eq!(disk.recent_kept(), [true, false]);
+    assert!(!visual.update(|_, cx| state::settings(cx).recent.keeps));
+    click(&mut visual, "settings-switch-keep-recent-files");
+    assert_eq!(disk.recent_kept(), [true, false, true]);
 }
 
 #[gpui_kit::test]

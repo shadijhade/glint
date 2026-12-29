@@ -230,6 +230,53 @@ fn a_save_is_a_name_a_file_can_have_in_a_folder_that_is_there() {
     );
 }
 
+/// Recent notes what a program was given. Which name a saved file gets is the dialog's and its program's to say.
+#[test]
+fn the_files_of_an_answer_are_the_ones_opened_and_what_the_saved_one_can_be_named() {
+    let kind = FileKind::read("Pictures (*.jpg;*.jpeg)");
+    let paths = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
+    let opened = paths(&["C:\\Work\\a.txt", "C:\\Work\\b"]);
+    assert_eq!(Answer::Files(opened.clone()).files(&kind), opened);
+    assert_eq!(Answer::Folder("C:\\Work".into()).files(&kind), paths(&[]));
+    assert_eq!(
+        Answer::Address("https://example.com/a.txt".into()).files(&kind),
+        paths(&[])
+    );
+
+    let saved = |path: &str, exactly: bool, taken: Option<&str>, kind: &FileKind| {
+        let save = SaveAs {
+            path: path.into(),
+            exactly,
+            taken: taken.map(PathBuf::from),
+        };
+        Answer::Save(save).files(kind)
+    };
+    // A name without an extension can get one of the kind's.
+    assert_eq!(
+        saved("C:\\Work\\new", false, None, &kind),
+        paths(&["C:\\Work\\new", "C:\\Work\\new.jpg", "C:\\Work\\new.jpeg"])
+    );
+    // One that has an extension of the kind isn't given it twice, in any case.
+    assert_eq!(
+        saved("C:\\Work\\new.JPG", false, None, &kind),
+        paths(&["C:\\Work\\new.JPG", "C:\\Work\\new.JPG.jpeg"])
+    );
+    // In quotes it is the whole name, and a file that is replaced is the one written.
+    assert_eq!(saved("C:\\Work\\new", true, None, &kind), paths(&["C:\\Work\\new"]));
+    let there = Some("C:\\Work\\new.jpeg");
+    assert_eq!(
+        saved("C:\\Work\\new", false, there, &kind),
+        paths(&["C:\\Work\\new.jpeg"])
+    );
+    // A kind that takes every file adds nothing, and one of many extensions only its first few.
+    assert_eq!(
+        saved("C:\\Work\\new", false, None, &FileKind::read("All files (*.*)")),
+        paths(&["C:\\Work\\new"])
+    );
+    let many = FileKind::read("Videos (*.a;*.b;*.c;*.d;*.e;*.f)");
+    assert_eq!(saved("C:\\Work\\new", false, None, &many).len(), 5);
+}
+
 #[test]
 fn a_pattern_shows_only_what_it_matches() {
     let only = |text: &str| match read(ONE, text) {

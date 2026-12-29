@@ -6,8 +6,8 @@ use crate::explorer::errors::SizesError;
 use std::path::PathBuf;
 
 impl FakeDisk {
-    /// The next call of this kind fails with `message`: "reveal", "`forget_recent`",
-    /// "wallpaper", "pin", "sizes", "export", "mount", "unmount".
+    /// The next call of this kind fails with `message`: "reveal", "`forget_recent`", "`clear_recent`",
+    /// "`restore_recent`", "wallpaper", "pin", "sizes", "export", "mount", "unmount".
     pub fn fail_action(&self, kind: &'static str, message: &str) {
         self.state.borrow_mut().act.fail.insert(kind, message.to_string());
     }
@@ -49,6 +49,29 @@ impl FakeDisk {
     #[must_use]
     pub fn forgotten(&self) -> Vec<Vec<String>> {
         self.state.borrow().act.forgotten.clone()
+    }
+
+    /// Each time it was told whether what is opened is noted for Recent.
+    #[must_use]
+    pub fn recent_kept(&self) -> Vec<bool> {
+        self.state.borrow().act.recent_kept.clone()
+    }
+
+    /// What Glint's own list of recent files was to follow, each time.
+    #[must_use]
+    pub fn recent_followed(&self) -> Vec<glint_model::location::Moves> {
+        self.state.borrow().act.recent_followed.clone()
+    }
+
+    /// Has Glint's own list of recent files hold `lines`, for it to be cleared.
+    pub fn hold_recent(&self, lines: &[u8]) {
+        self.state.borrow_mut().act.recent_held = lines.to_vec();
+    }
+
+    /// What Glint's own list of recent files holds: what it was given and what was put back, less what was cleared.
+    #[must_use]
+    pub fn recent_held(&self) -> Vec<u8> {
+        self.state.borrow().act.recent_held.clone()
     }
 
     /// The pictures set as the desktop background.

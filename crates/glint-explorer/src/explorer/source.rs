@@ -29,7 +29,7 @@ use glint_core::shell::Mover;
 use glint_core::thumbs::FolderIcon;
 use glint_model::better_names::Told;
 use glint_model::covers::Covers;
-use glint_model::location::Location;
+use glint_model::location::{Location, Moves};
 use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -248,6 +248,17 @@ pub trait Source {
     fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), RevealError>>;
     /// Takes items out of Recent; the files stay where they are.
     fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), ShellError>>;
+    /// Says whether Glint keeps its own list of recent files, as Settings has it: what is opened is noted in it, and
+    /// Recent lists it.
+    fn keep_recent(&self, on: bool);
+    /// How many files Glint's own list of recent files has.
+    fn count_recent(&self) -> Fut<usize>;
+    /// Takes Glint's own list of recent files along with what was renamed or moved.
+    fn recent_follows(&self, moves: Moves) -> Fut<()>;
+    /// Empties Glint's own list of recent files, and gives what it held, for [`Source::restore_recent`].
+    fn clear_recent(&self) -> Fut<io::Result<Vec<u8>>>;
+    /// Puts back what [`Source::clear_recent`] gave, beside what was noted since.
+    fn restore_recent(&self, held: Vec<u8>) -> Fut<io::Result<()>>;
     /// Sets the desktop background.
     fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), ShellError>>;
     /// Turns a picture a quarter, as `turn` says, in place.

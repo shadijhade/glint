@@ -12,6 +12,7 @@ use super::actions_types::{ActionFailure, ActionNotice, PinState, QuarterTurn, R
 use super::archive_types::OpenHow;
 use super::model::Explorer;
 use super::open::open_with;
+use super::source::Fut;
 use super::tab::Tab;
 use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::location::Location;
@@ -19,6 +20,7 @@ use glint_model::paths::into_text;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::fmt::Display;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// What the menu actions keep in the [`Explorer`]: the folder sizes measured (`sizes.rs`).
@@ -59,10 +61,14 @@ impl Explorer {
             OpenHow::Picker => ActionFailure::AppPicker,
         };
         let (path, how) = (path.to_path_buf(), how.clone());
+        let from = self.active_tab_id();
         cx.spawn(async move |this, cx| {
-            if let Err(error) = open_with(&this, cx, &path, &how).await {
-                this.update(cx, |_, cx| Self::failed(failure, error, cx)).ok();
-            }
+            let opened = open_with(&this, cx, &path, &how).await;
+            this.update(cx, |this, cx| match opened {
+                Ok(()) => this.reload_other_recents(from, cx),
+                Err(error) => Self::failed(failure, error, cx),
+            })
+            .ok();
         })
     }
 
@@ -113,8 +119,60 @@ impl Explorer {
         })
     }
 
-    /// "Remove from Recent": their shortcuts in Windows' Recent Items go; the files stay where they are. Says
-    /// [`ActionNotice::TookOutOfRecent`] or why it couldn't, and reads the active tab again either way.
+    /// Reads Recent again in the tabs on screen that show it. Nothing watches it, so that is done after its list was
+    /// cleared, put back, turned on or off, after what it lists was renamed or moved, and when somebody is back at the
+    /// window ([`Explorer::look_again`]).
+    pub fn reload_recents(&mut self, cx: &mut Context<Self>) {
+        self.reload_recents_but(None, cx);
+    }
+
+    /// A file was opened from tab `from`, and Recent has it now: it is read again in the other tabs on screen that show
+    /// it. In that one the row that was clicked would jump to the top from under the pointer, so it waits until somebody
+    /// is back at the window.
+    pub(super) fn reload_other_recents(&mut self, from: TabId, cx: &mut Context<Self>) {
+        self.reload_recents_but(Some(from), cx);
+    }
+
+    fn reload_recents_but(&mut self, left: Option<TabId>, cx: &mut Context<Self>) {
+        for id in self.visible_tabs() {
+            let shows = |tab: &Tab| tab.location.is_recent() && tab.find.is_none();
+            if left != Some(id) && self.tabs.get(&id).is_some_and(shows) {
+                self.reload(Some(id), cx).detach();
+            }
+        }
+    }
+
+    /// How many files Glint's own list of recent files has, for Settings to say.
+    pub fn count_recent(&self) -> Fut<usize> {
+        self.source.count_recent()
+    }
+
+    /// "Clear recent files": Glint's own list of them is emptied, and Recent lists what Windows keeps, if it keeps any.
+    /// The task gives what the list held, for [`Explorer::restore_recent`] to put back, or why it couldn't be emptied.
+    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
+    pub fn clear_recent(&mut self, cx: &mut Context<Self>) -> Task<io::Result<Vec<u8>>> {
+        let clearing = self.source.clear_recent();
+        cx.spawn(async move |this, cx| {
+            let held = clearing.await;
+            this.update(cx, Self::reload_recents).ok();
+            held
+        })
+    }
+
+    /// Puts back what [`Explorer::clear_recent`] gave, beside what was opened since.
+    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
+    pub fn restore_recent(&mut self, held: Vec<u8>, cx: &mut Context<Self>) -> Task<io::Result<()>> {
+        let restoring = self.source.restore_recent(held);
+        cx.spawn(async move |this, cx| {
+            let restored = restoring.await;
+            this.update(cx, Self::reload_recents).ok();
+            restored
+        })
+    }
+
+    /// "Remove from Recent": they go out of Glint's own list, and their shortcuts out of Windows' Recent Items; the
+    /// files stay where they are. Says [`ActionNotice::TookOutOfRecent`] or why it couldn't, and reads the active tab
+    /// again either way.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn forget_recent(&mut self, paths: Vec<String>, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();

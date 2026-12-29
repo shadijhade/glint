@@ -8531,37 +8531,6 @@ msgid "Add a folder"
 msgstr "Klasör ekle"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Windows doesn't keep recently opened items"
-msgstr "Windows yakın zamanda açılan öğeleri tutmuyor"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing opened lately"
-msgstr "Son zamanlarda hiçbir şey açılmadı"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"It's set not to, in Settings → Personalization → Start: Show recently opened "
-"items in Start, Jump Lists and File Explorer. Turned on, the files you open "
-"in any app come here."
-msgstr ""
-"Ayarlar → Kişiselleştirme → Başlat bölümünde kapalı: Başlat, Atlama "
-"Listeleri ve Dosya Gezgini'nde son açılan öğeleri göster. Açıldığında, "
-"herhangi bir uygulamada açtığınız dosyalar buraya gelir."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"The files and folders you open, here or in any app, come here, newest first. "
-"What is on a network drive isn't listed."
-msgstr ""
-"Burada veya herhangi bir uygulamada açtığınız dosyalar ve klasörler, en "
-"yenisi önce gelecek şekilde buraya gelir. Ağ sürücüsündeki öğeler "
-"listelenmez."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
 msgid "Nothing in {place} matches “{filter}”."
 msgstr "{place}'teki hiçbir şey “{filter}” ile eşleşmez."
 
@@ -8600,6 +8569,11 @@ msgstr "Silinme tarihi"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Date"
 msgstr "Tarih"
+
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/file_list/header.rs
+msgid "Last used"
+msgstr "Son kullanım"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
@@ -8694,6 +8668,48 @@ msgstr "Glint'in okuyamayacağı şekilde sıkıştırılmış"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "A folder for the gallery"
 msgstr "Galeri için bir klasör"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid "Nothing opened lately"
+msgstr "Son zamanlarda hiçbir şey açılmadı"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"The files and folders you open, here or in any app, come here, newest first. "
+"What is on a network drive isn't listed."
+msgstr ""
+"Burada veya herhangi bir uygulamada açtığınız dosyalar ve klasörler, en "
+"yenisi önce gelecek şekilde buraya gelir. Ağ sürücüsündeki öğeler "
+"listelenmez."
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"The files you open in Glint come here, newest first, and so do the ones that "
+"other programs open or save while Settings → Windows → Use Glint in Open and "
+"Save dialogs is on. What is on a network drive isn't listed."
+msgstr ""
+"Glint'te açtığınız dosyalar, en yenisi önce gelecek şekilde buraya gelir. "
+"Ayarlar → Windows → Açma ve Kaydetme iletişim kutularında Glint'i kullan "
+"açıkken diğer programların açtığı veya kaydettiği dosyalar da buraya gelir. "
+"Ağ sürücüsündeki öğeler listelenmez."
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid "Recent is turned off"
+msgstr "Son öğeler kapalı"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"Glint is set not to remember recent files, and Windows is set not to keep "
+"recently opened items."
+msgstr ""
+"Glint son dosyaları hatırlamayacak, Windows da son açılan öğeleri tutmayacak "
+"şekilde ayarlı."
+
+#: crates/glint-views/src/components/file_list/asks.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Remember recent files"
+msgstr "Son dosyaları hatırla"
 
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "No files of this kind"
@@ -13565,6 +13581,18 @@ msgid "Cleared the folders remembered"
 msgstr "Hatırlanan klasörler temizlendi"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "Couldn't clear the list of recent files"
+msgstr "Son dosyalar listesi temizlenemedi"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Cleared the list of recent files"
+msgstr "Son dosyalar listesi temizlendi"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Couldn't put back the list of recent files"
+msgstr "Son dosyalar listesi geri getirilemedi"
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Instant search"
 msgstr "Anında arama"
@@ -13802,6 +13830,37 @@ msgstr "Komut paleti ({0}) önce en çok kullandığınız klasörleri sunar"
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Clear folders"
 msgstr "Klasörleri temizle"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Recent lists the files you open in Glint, and the ones that other programs "
+"open or save through Glint's dialog. Off, it lists only what Windows keeps"
+msgstr ""
+"Son öğeler, Glint'te açtığınız dosyaları ve diğer programların Glint "
+"iletişim kutusuyla açtığı veya kaydettiği dosyaları listeler. Kapalıyken "
+"yalnızca Windows'un tuttuklarını listeler"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Clear recent files"
+msgstr "Dosya listesini temizle"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/settings/general.rs
+msgid "{n} remembered file"
+msgstr "{n} hatırlanan dosya"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/settings/general.rs
+msgid "{n} remembered files"
+msgstr "{n} hatırlanan dosya"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"The files themselves stay. Windows' own list is cleared in File Explorer's "
+"options"
+msgstr ""
+"Dosyaların kendisi kalır. Windows'un listesi Dosya Gezgini seçeneklerinden "
+"temizlenir"
 
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/notices.rs
@@ -23030,6 +23089,18 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Windows doesn't keep recently opened items"
+#~ msgstr "Windows yakın zamanda açılan öğeleri tutmuyor"
+
+#~ msgid ""
+#~ "It's set not to, in Settings → Personalization → Start: Show recently "
+#~ "opened items in Start, Jump Lists and File Explorer. Turned on, the files "
+#~ "you open in any app come here."
+#~ msgstr ""
+#~ "Ayarlar → Kişiselleştirme → Başlat bölümünde kapalı: Başlat, Atlama "
+#~ "Listeleri ve Dosya Gezgini'nde son açılan öğeleri göster. Açıldığında, "
+#~ "herhangi bir uygulamada açtığınız dosyalar buraya gelir."
 
 #~ msgid ""
 #~ "Archives open read-only in Glint. Copy items out of the archive to change "

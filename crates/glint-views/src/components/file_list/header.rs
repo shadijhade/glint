@@ -73,11 +73,14 @@ impl FileList {
                     }
                     let def = id.def();
                     let added = frame.added.iter().find(|added| ColumnId::Plugin(added.of) == id);
-                    // The Recycle Bin's date is when each was deleted; the Gallery's, when each was taken.
+                    // The Recycle Bin's date is when each was deleted; the Gallery's, when each was taken; Recent's,
+                    // when each was last used.
                     let label = if id == ColumnId::Modified && view.source.recycled() {
                         t!("Date deleted")
                     } else if id == ColumnId::Modified && view.source == Source::Gallery {
                         t!("Date")
+                    } else if id == ColumnId::Modified && view.source == Source::Recent {
+                        t!("Last used")
                     } else {
                         added.map_or_else(|| i18n::translate(def.label), |added| added.name.clone())
                     };

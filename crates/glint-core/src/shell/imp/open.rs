@@ -54,8 +54,14 @@ pub(crate) fn open_with(owner: isize, path: PathBuf) -> Result<(), Error> {
 /// When Windows can't show the picker.
 fn pick_app(owner: isize, path: &Path) -> Result<(), Error> {
     match open::with_picked_app(Some(Hwnd::from_raw(owner)), path) {
-        Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(e.into()),
-        _ => Ok(()),
+        Ok(()) => {
+            // The app that was picked has the file.
+            crate::recent::opened(path);
+            Ok(())
+        }
+        // Closed without an app.
+        Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => Ok(()),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -76,11 +82,7 @@ pub(crate) fn open_item(owner: isize, path: PathBuf) -> Result<Option<PathBuf>, 
         }
         match open::by_default(Some(Hwnd::from_raw(owner)), &path) {
             Ok(()) => {
-                // In Windows' recent items, as File Explorer puts what it opens (Windows leaves it out
-                // when it's set not to keep them); not a copy Glint extracted or downloaded to open.
-                if !crate::archive::extract::is_ours(&path) {
-                    open::add_to_recent(&path);
-                }
+                crate::recent::opened(&path);
                 Ok(None)
             }
             // Declined, such as an administrator approval.

@@ -42,18 +42,21 @@ const ROAMING: [&str; 5] = [
 
 /// The rest of the data, by the names at its top. What is named neither here nor above is copied all the same, but it
 /// stays where data is deleted: somebody can have put a file of their own there.
-const LOCAL: [&str; 28] = [
+const LOCAL: [&str; 31] = [
     "gallery-dates.json",
     "gallery-geo.json",
     "gallery-meta.bin",
     "imports",
     "marks-settled.json",
     "marks.jsonl",
+    "marks.jsonl.lock",
     "panics.log",
     "panics.old.log",
     "plugin-agents",
     "plugin-market",
     "plugin-thumbnails",
+    "recent.jsonl",
+    "recent.jsonl.lock",
     "shares.json",
     "startup.json",
     "themes-whole",

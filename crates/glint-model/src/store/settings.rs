@@ -368,6 +368,8 @@ pub struct Settings {
     pub tabs: TabSettings,
     /// What This PC shows.
     pub this_pc: ThisPcSettings,
+    /// What Recent lists.
+    pub recent: RecentSettings,
     /// How Glint starts and stays.
     pub startup: StartupSettings,
     /// Glint's icon in the tray.
@@ -567,6 +569,14 @@ pub struct ThisPcSettings {
     pub folders: bool,
 }
 
+/// What Recent lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecentSettings {
+    /// Whether Glint notes the files it opens, and the ones that other programs open or save through its dialog, in a
+    /// list of its own, on by default. Off, Recent lists only what Windows keeps.
+    pub keeps: bool,
+}
+
 /// How Glint starts and stays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StartupSettings {
@@ -577,6 +587,16 @@ pub struct StartupSettings {
     /// Whether Glint starts when the user signs in to Windows, off by default. It takes effect only with
     /// `keep_in_tray`.
     pub start_with_windows: bool,
+}
+
+impl Default for StartupSettings {
+    fn default() -> Self {
+        Self {
+            restore_tabs: true,
+            keep_in_tray: false,
+            start_with_windows: false,
+        }
+    }
 }
 
 /// Glint's icon in the tray.
@@ -921,11 +941,8 @@ impl Default for Settings {
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),
             this_pc: ThisPcSettings { folders: true },
-            startup: StartupSettings {
-                restore_tabs: true,
-                keep_in_tray: false,
-                start_with_windows: false,
-            },
+            recent: RecentSettings { keeps: true },
+            startup: StartupSettings::default(),
             tray: TraySettings::default(),
             file_dialogs: FileDialogSettings::default(),
             sidebar: SidebarSettings::default(),
@@ -1054,6 +1071,7 @@ impl Settings {
             is_chosen(&self.tabs.opens_at),
             is_chosen(&self.tabs.folder),
             !self.this_pc.folders,
+            !self.recent.keeps,
             !self.for_good.confirm,
             self.list.double_click_up,
             !self.naming.new_archives,
@@ -1156,6 +1174,7 @@ impl Serialize for Settings {
             out.serialize_field("newTabFolder", &PathOut(&self.tabs.folder))?;
         }
         write_switched_off(&mut out, "thisPcFolders", self.this_pc.folders)?;
+        write_switched_off(&mut out, "keepRecent", self.recent.keeps)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
         write_switched_off(&mut out, "confirmDeleteForGood", self.for_good.confirm)?;
         write_chosen(&mut out, "cleanup", &self.cleanup)?;
@@ -1293,6 +1312,7 @@ lenient_deserialize!(Settings {
     "newTabsOpen" => tabs.opens_at,
     "newTabFolder" => tabs.folder with path_json::deserialize,
     "thisPcFolders" => this_pc.folders,
+    "keepRecent" => recent.keeps,
     "confirmDelete" => file_ops.confirm_delete,
     "confirmDeleteForGood" => for_good.confirm,
     "cleanup" => cleanup,

@@ -38,7 +38,7 @@ use glint_core::thumbs::FolderIcon;
 use glint_model::better_names::Told;
 use glint_model::covers::{Covers, covers};
 use glint_model::entries::FileEntry;
-use glint_model::location::Location;
+use glint_model::location::{Location, Moves};
 use glint_model::paths::{RECYCLE_BIN, into_text, parent_path};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -869,6 +869,43 @@ impl Source for FakeDisk {
                 return Err(ShellError::Shell(core_error(message)));
             }
             state.borrow_mut().act.forgotten.push(paths);
+            Ok(())
+        })
+    }
+
+    fn keep_recent(&self, on: bool) {
+        self.state.borrow_mut().act.recent_kept.push(on);
+    }
+
+    fn count_recent(&self) -> Fut<usize> {
+        let state = self.state.borrow();
+        let lines = state.act.recent_held.split(|byte| *byte == b'\n');
+        let files = lines.filter(|line| !line.is_empty()).count();
+        Box::pin(async move { files })
+    }
+
+    fn recent_follows(&self, moves: Moves) -> Fut<()> {
+        self.state.borrow_mut().act.recent_followed.push(moves);
+        Box::pin(async {})
+    }
+
+    fn clear_recent(&self) -> Fut<io::Result<Vec<u8>>> {
+        let state = self.state.clone();
+        Box::pin(async move {
+            if let Some(message) = failure(&state, "clear_recent") {
+                return Err(io::Error::other(message));
+            }
+            Ok(std::mem::take(&mut state.borrow_mut().act.recent_held))
+        })
+    }
+
+    fn restore_recent(&self, held: Vec<u8>) -> Fut<io::Result<()>> {
+        let state = self.state.clone();
+        Box::pin(async move {
+            if let Some(message) = failure(&state, "restore_recent") {
+                return Err(io::Error::other(message));
+            }
+            state.borrow_mut().act.recent_held.extend(held);
             Ok(())
         })
     }

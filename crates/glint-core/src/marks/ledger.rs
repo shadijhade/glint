@@ -5,6 +5,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::Transfer;
+use crate::fsx::Locked;
 use crate::said;
 use glint_model::cut::Cut;
 use glint_model::english;
@@ -35,69 +36,9 @@ fn stamp(m: &std::fs::Metadata) -> Option<Stamp> {
 /// without the other process's lines.
 const SWAP_GAP: Duration = Duration::from_millis(200);
 
-/// The longest a save waits for another Glint to finish its own save: it holds the lock for one read and one
-/// write of the ledger, well under this on any disk.
+/// The longest a save waits for another Glint to finish its own save: it holds the lock (`marks.jsonl.lock` beside the
+/// ledger) for one read and one write of the ledger, well under this on any disk.
 const LOCK_WAIT: Duration = Duration::from_secs(5);
-
-/// Held while a ledger is read and written: an exclusive open of `marks.jsonl.lock` beside it, so no other Glint
-/// can be mid-swap, or write between this one's read and its write. Windows lets go of it when the process ends,
-/// so a holder that died leaves no stale lock.
-struct Locked {
-    /// Kept open while it is held: closing it lets go of the lock.
-    _file: std::fs::File,
-}
-
-impl Locked {
-    /// The lock beside `path`, waited for up to [`LOCK_WAIT`].
-    ///
-    /// # Errors
-    ///
-    /// When the lock file can't be made or opened, or stays taken.
-    fn take(path: &Path) -> Result<Locked, std::io::Error> {
-        let start = Instant::now();
-        loop {
-            if let Some(locked) = Locked::take_now(path)? {
-                return Ok(locked);
-            }
-            if start.elapsed() >= LOCK_WAIT {
-                return Err(std::io::Error::from(std::io::ErrorKind::WouldBlock));
-            }
-            std::thread::sleep(Duration::from_millis(1));
-        }
-    }
-
-    /// The lock, or None while another Glint holds it.
-    ///
-    /// # Errors
-    ///
-    /// When the lock file can't be made or opened.
-    fn take_now(path: &Path) -> Result<Option<Locked>, std::io::Error> {
-        use std::os::windows::fs::OpenOptionsExt as _;
-        let lock = lock_path(path);
-        if let Some(folder) = lock.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        // No share: another open of it, in this process or another, is refused while it is held.
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .share_mode(0)
-            .open(&lock)
-        {
-            Ok(file) => Ok(Some(Locked { _file: file })),
-            Err(error) if crate::fsx::held_open(&error) => Ok(None),
-            Err(error) => Err(error),
-        }
-    }
-}
-
-/// `path`'s lock file: its name with `.lock` after it.
-fn lock_path(path: &Path) -> PathBuf {
-    let mut lock = path.as_os_str().to_owned();
-    lock.push(".lock");
-    PathBuf::from(lock)
-}
 
 /// Why the ledger couldn't be saved.
 #[derive(Debug, thiserror::Error)]
@@ -647,7 +588,7 @@ impl Ledger {
         // Another Glint reads and writes the file under the lock too: neither can be mid-swap, or write between the
         // other's read and write.
         let _locked = match self.path.clone() {
-            Some(path) => match Locked::take(&path) {
+            Some(path) => match Locked::take(&path, LOCK_WAIT) {
                 Ok(locked) => Some(locked),
                 Err(error) => {
                     self.forget_changes();

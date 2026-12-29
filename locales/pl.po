@@ -8700,37 +8700,6 @@ msgid "Add a folder"
 msgstr "Dodaj folder"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Windows doesn't keep recently opened items"
-msgstr "Windows nie zapisuje ostatnio otwieranych elementów"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing opened lately"
-msgstr "Nic ostatnio nie otwierano"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"It's set not to, in Settings → Personalization → Start: Show recently opened "
-"items in Start, Jump Lists and File Explorer. Turned on, the files you open "
-"in any app come here."
-msgstr ""
-"Wyłączono to w opcji Ustawienia → Personalizacja → Start: Pokaż ostatnio "
-"otwierane elementy w menu Start, na listach szybkiego dostępu i w "
-"Eksploratorze plików. Po jej włączeniu będą tu trafiać pliki otwierane w "
-"dowolnej aplikacji."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"The files and folders you open, here or in any app, come here, newest first. "
-"What is on a network drive isn't listed."
-msgstr ""
-"Otwierane tutaj lub w dowolnej aplikacji pliki i foldery pojawiają się w tym "
-"miejscu, od najnowszych. Elementy z dysku sieciowego nie są wyświetlane."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
 msgid "Nothing in {place} matches “{filter}”."
 msgstr "Nic w {place} nie pasuje do „{filter}”."
 
@@ -8769,6 +8738,11 @@ msgstr "Data usunięcia"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Date"
 msgstr "Data"
+
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/file_list/header.rs
+msgid "Last used"
+msgstr "Ostatnie użycie"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
@@ -8863,6 +8837,47 @@ msgstr "Skompresowane w sposób, którego Glint nie potrafi odczytać"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "A folder for the gallery"
 msgstr "Folder do galerii"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid "Nothing opened lately"
+msgstr "Nic ostatnio nie otwierano"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"The files and folders you open, here or in any app, come here, newest first. "
+"What is on a network drive isn't listed."
+msgstr ""
+"Otwierane tutaj lub w dowolnej aplikacji pliki i foldery pojawiają się w tym "
+"miejscu, od najnowszych. Elementy z dysku sieciowego nie są wyświetlane."
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"The files you open in Glint come here, newest first, and so do the ones that "
+"other programs open or save while Settings → Windows → Use Glint in Open and "
+"Save dialogs is on. What is on a network drive isn't listed."
+msgstr ""
+"Pliki otwierane w Glint pojawiają się w tym miejscu, od najnowszych, tak "
+"samo jak pliki otwierane lub zapisywane w innych programach, gdy włączono "
+"Ustawienia → Windows → „Używaj Glint w oknach dialogowych otwierania i "
+"zapisywania”. Elementy z dysku sieciowego nie są wyświetlane."
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid "Recent is turned off"
+msgstr "Widok „Ostatnie” jest wyłączony"
+
+#: crates/glint-views/src/components/file_list/asks.rs
+msgid ""
+"Glint is set not to remember recent files, and Windows is set not to keep "
+"recently opened items."
+msgstr ""
+"Glint ma nie zapamiętywać ostatnich plików, a Windows ma nie zapisywać "
+"ostatnio otwieranych elementów."
+
+#: crates/glint-views/src/components/file_list/asks.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Remember recent files"
+msgstr "Zapamiętuj ostatnie pliki"
 
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "No files of this kind"
@@ -13925,6 +13940,18 @@ msgid "Cleared the folders remembered"
 msgstr "Wyczyszczono zapamiętane foldery"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "Couldn't clear the list of recent files"
+msgstr "Nie udało się wyczyścić listy ostatnich plików"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Cleared the list of recent files"
+msgstr "Wyczyszczono listę ostatnich plików"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Couldn't put back the list of recent files"
+msgstr "Nie udało się przywrócić listy ostatnich plików"
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Instant search"
 msgstr "Natychmiastowe wyszukiwanie"
@@ -14168,6 +14195,43 @@ msgstr "Paleta poleceń ({0}) podpowiada najpierw najczęściej używane foldery
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Clear folders"
 msgstr "Wyczyść foldery"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Recent lists the files you open in Glint, and the ones that other programs "
+"open or save through Glint's dialog. Off, it lists only what Windows keeps"
+msgstr ""
+"Widok „Ostatnie” pokazuje pliki otwierane w Glint oraz te, które inne "
+"programy otwierają lub zapisują w oknie dialogowym Glint. Po wyłączeniu "
+"pokazuje tylko to, co zapisuje Windows"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Clear recent files"
+msgstr "Wyczyść listę plików"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/settings/general.rs
+msgid "{n} remembered file"
+msgstr "{n} zapamiętany plik"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/settings/general.rs
+msgid "{n} remembered files"
+msgstr "{n} zapamiętanych plików"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} remembered files"
+msgstr "{n} zapamiętane pliki"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"The files themselves stay. Windows' own list is cleared in File Explorer's "
+"options"
+msgstr ""
+"Same pliki pozostają. Listę systemu Windows czyści się w opcjach "
+"Eksploratora plików"
 
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/notices.rs
@@ -24094,6 +24158,19 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Windows doesn't keep recently opened items"
+#~ msgstr "Windows nie zapisuje ostatnio otwieranych elementów"
+
+#~ msgid ""
+#~ "It's set not to, in Settings → Personalization → Start: Show recently "
+#~ "opened items in Start, Jump Lists and File Explorer. Turned on, the files "
+#~ "you open in any app come here."
+#~ msgstr ""
+#~ "Wyłączono to w opcji Ustawienia → Personalizacja → Start: Pokaż ostatnio "
+#~ "otwierane elementy w menu Start, na listach szybkiego dostępu i w "
+#~ "Eksploratorze plików. Po jej włączeniu będą tu trafiać pliki otwierane w "
+#~ "dowolnej aplikacji."
 
 #~ msgid ""
 #~ "Archives open read-only in Glint. Copy items out of the archive to change "

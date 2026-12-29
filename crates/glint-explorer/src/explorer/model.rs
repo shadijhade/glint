@@ -285,6 +285,8 @@ pub struct Explorer {
     pub(super) known_reading: Option<super::source::Fut<Vec<KnownFolder>>>,
     /// The Gallery's folders last handed to glint-core ([`Explorer::push_gallery_folders`]).
     pub(super) gallery_sent: Option<Vec<String>>,
+    /// Whether the source was last told to note what is opened for Recent ([`Explorer::follow_recent_setting`]).
+    pub(super) recent_kept: Option<bool>,
     /// Settings' tile size, as the tabs follow it ([`Explorer::follow_tile_setting`]).
     pub(super) tile_setting: TileSize,
     /// The room each pane's grid has, as it last said.
@@ -357,7 +359,7 @@ impl Explorer {
         let this_pc = Tab::blank(first, Location::Place(Place::ThisPc), None);
         let mut tabs = HashMap::new();
         tabs.insert(first, this_pc.shown_as(view_setting.usual(), None));
-        Explorer {
+        let mut explorer = Explorer {
             source,
             tabs,
             panes: vec![Pane {
@@ -378,6 +380,7 @@ impl Explorer {
             plugins: Arc::from(Vec::new()),
             known_reading: None,
             gallery_sent: None,
+            recent_kept: None,
             tile_setting: Prefs::one(cx, |settings| settings.tile_size),
             grid_rooms: HashMap::new(),
             view_setting,
@@ -410,7 +413,9 @@ impl Explorer {
             choosing: None,
             folder_icons: Rc::default(),
             _subscriptions: subscriptions,
-        }
+        };
+        explorer.follow_recent_setting(cx);
+        explorer
     }
 
     /// A tab's state; `None` once it's closed.
@@ -793,12 +798,27 @@ impl Explorer {
     /// The settings (or the folders' own views) changed: sort, group, columns and rows follow.
     pub(super) fn on_settings_changed(&mut self, cx: &mut Context<Self>) {
         self.push_gallery_folders(cx);
+        self.follow_recent_setting(cx);
         self.follow_tile_setting(cx);
         self.follow_view_setting(cx);
         self.refresh_views(cx);
         // Show hidden items changes what is compared.
         self.refresh_comparison(cx);
         cx.notify();
+    }
+
+    /// Tells the source whether Glint keeps its own list of recent files, at start and when Settings changes it, which
+    /// changes what Recent lists.
+    pub(super) fn follow_recent_setting(&mut self, cx: &mut Context<Self>) {
+        let keeps = Prefs::one(cx, |settings| settings.recent.keeps);
+        let before = self.recent_kept.replace(keeps);
+        if before == Some(keeps) {
+            return;
+        }
+        self.source.keep_recent(keeps);
+        if before.is_some() {
+            self.reload_recents(cx);
+        }
     }
 
     /// Hands glint-core the Gallery's folders when they change: Pictures and Videos, and the ones added in Settings.

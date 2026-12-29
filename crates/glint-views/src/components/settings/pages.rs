@@ -1166,6 +1166,11 @@ pub const SEARCH: &[Entry] = &[
         glint_model::english!("Keep up to"),
         "history length limit",
     ),
+    entry(
+        Page::History,
+        glint_model::english!("Remember recent files"),
+        "opened lately used list keep privacy clear forget",
+    ),
     // Clean up
     entry(
         Page::Cleanup,

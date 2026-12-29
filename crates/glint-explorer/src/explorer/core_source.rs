@@ -34,7 +34,7 @@ use glint_core::thumbs::FolderIcon;
 use glint_core::{links, plugins};
 use glint_model::better_names::Told;
 use glint_model::covers::{self, Covers};
-use glint_model::location::{Location, Place};
+use glint_model::location::{Location, Moves, Place};
 use glint_model::paths::{THIS_PC, into_text};
 use glint_win::text::exact_path;
 use std::ffi::OsString;
@@ -536,8 +536,12 @@ impl Source for CoreSource {
                     }
                     _ => vec![path.as_os_str().to_owned()],
                 };
+                let file = path.to_path_buf();
                 let running = async_runtime::spawn_blocking(move || {
-                    std::process::Command::new(&editor).args(&args).spawn().map(drop)
+                    std::process::Command::new(&editor).args(&args).spawn()?;
+                    // The program has the file, which Recent lists from now on.
+                    glint_core::recent::used(&[file]);
+                    Ok(())
                 });
                 Box::pin(async move { running.await?.map_err(OpenWithError::Editor) })
             }
@@ -737,6 +741,30 @@ impl Source for CoreSource {
     fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), ShellError>> {
         let running = async_runtime::spawn(glint_core::recent::recent_forget(paths));
         Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn keep_recent(&self, on: bool) {
+        glint_core::recent::keep(on);
+    }
+
+    fn count_recent(&self) -> Fut<usize> {
+        let running = async_runtime::spawn_blocking(glint_core::recent::count);
+        Box::pin(async move { running.await.unwrap_or_default() })
+    }
+
+    fn recent_follows(&self, moves: Moves) -> Fut<()> {
+        let running = async_runtime::spawn_blocking(move || glint_core::recent::follow(&moves));
+        Box::pin(async move { running.await.unwrap_or_default() })
+    }
+
+    fn clear_recent(&self) -> Fut<io::Result<Vec<u8>>> {
+        let running = async_runtime::spawn_blocking(glint_core::recent::clear);
+        Box::pin(async move { running.await.map_err(io::Error::other)? })
+    }
+
+    fn restore_recent(&self, held: Vec<u8>) -> Fut<io::Result<()>> {
+        let running = async_runtime::spawn_blocking(move || glint_core::recent::put_back(&held));
+        Box::pin(async move { running.await.map_err(io::Error::other)? })
     }
 
     fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), ShellError>> {
