@@ -180,7 +180,7 @@ const CODE_EXTS: &str = "js mjs cjs ts mts cts tsx jsx rs go py rb java kt kts c
 // For translators: the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 static KINDS: &[(&str, Kind)] = &[
     (
-        "png jpg jpeg jpe jfif gif webp bmp dib ico svg svgz tif tiff pnm ppm pgm pbm",
+        "png jpg jpeg jpe jfif gif webp bmp dib ico cur ani svg svgz tif tiff pnm ppm pgm pbm",
         kind(
             Icon::FileImage,
             crate::english!("% image"),
@@ -836,6 +836,7 @@ mod tests {
     fn preview_kind_by_type() {
         for picture in [
             "a.png", "a.tif", "a.jfif", "a.dib", "a.ppm", "a.svgz", "a.heic", "a.nef", "a.psd", "a.PSB", "a.eps",
+            "a.cur", "a.ANI",
         ] {
             assert_eq!(preview_kind(&entry(picture)), Some(PreviewKind::Image), "{picture}");
         }

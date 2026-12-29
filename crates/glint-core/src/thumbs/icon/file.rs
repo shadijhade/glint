@@ -1,14 +1,15 @@
 //! Where a file has its icons, and which picture of one is shown at a size. Programs and libraries are read as the files
 //! they are: nothing of them is loaded, and none of their code runs.
 //!
-//! An icon is several pictures of one thing, each drawn for a size. An icon file (`.ico`) lists them at its start. A
-//! program has them among its resources, which are in a tree: by type, by name, then by language. An app from the Store has
-//! each in a file of its own, a PNG.
+//! An icon is several pictures of one thing, each drawn for a size. An icon file (`.ico`) lists them at its start, and so
+//! does a pointer (`.cur`). An animated pointer (`.ani`) has a file of either kind in it for each of its pictures. A program
+//! has them among its resources, which are in a tree: by type, by name, then by language. An app from the Store has each in
+//! a file of its own, a PNG.
 
-use super::picture::decoded;
+use super::picture::{decoded, decoded_pointer};
 use crate::thumbs::{Pixels, smaller};
 use std::cmp::Reverse;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
 /// The types of resource an icon is made of: its pictures, each on its own, and the list of them.
 const PICTURE: u32 = 3;
@@ -23,6 +24,9 @@ const MOST_IN_PICTURE: u32 = 8 << 20;
 
 /// How many of an icon's pictures are tried, the best one first, when there are some that can't be read.
 const TRIES: usize = 3;
+
+/// How many parts of an animated pointer are passed over to its first picture: it has five kinds of them.
+const MOST_PARTS: usize = 32;
 
 /// Why a file's icon can't be read.
 #[derive(Debug, thiserror::Error)]
@@ -60,8 +64,8 @@ impl From<i32> for Which {
     }
 }
 
-/// Icon `which` of the program, library, icon file or PNG `file`, at most `size` pixels on its long side. It is never made
-/// larger than it is. `None` when the file has no such icon.
+/// Icon `which` of the program, library, icon file, pointer or PNG `file`, at most `size` pixels on its long side. It is
+/// never made larger than it is. `None` when the file has no such icon.
 ///
 /// # Errors
 ///
@@ -75,19 +79,17 @@ pub(super) fn read(mut file: impl Read + Seek, which: Which, size: u32) -> Resul
             let Some(list) = program.resource(ICON, which, MOST_LISTED)? else {
                 return Ok(None);
             };
-            shown(&list, size, |picture: [u8; 14]| {
+            shown(&list, size, decoded, |picture: [u8; 14]| {
                 let id = number(&picture[12..]);
                 program.resource(PICTURE, Which::Id(id), MOST_IN_PICTURE)
             })
         }
-        // An icon file has the one icon.
-        [0, 0, 1, 0, count @ ..] => {
-            let list = bytes(&mut file, 0, 6 + number(&count) * 16)?;
-            shown(&list, size, |picture: [u8; 16]| {
-                let len = number(&picture[8..12]).min(MOST_IN_PICTURE);
-                bytes(&mut file, number(&picture[12..]).into(), len).map(Some)
-            })
-        }
+        // These have the one icon.
+        [0, 0, 1 | 2, 0, ..] => of_icon_file(file, size),
+        [b'R', b'I', b'F', b'F', ..] => match first_of_animated(&mut file)? {
+            Some(first) if matches!(first[..], [0, 0, 1 | 2, 0, ..]) => of_icon_file(Cursor::new(first), size),
+            _ => Ok(None),
+        },
         [0x89, b'P', b'N', b'G', ..] => {
             let mut picture = Vec::new();
             file.seek(SeekFrom::Start(0))?;
@@ -98,8 +100,57 @@ pub(super) fn read(mut file: impl Read + Seek, which: Which, size: u32) -> Resul
     }
 }
 
+/// What is shown at `size` of the one icon in `file`, an icon file or a pointer.
+///
+/// # Errors
+///
+/// When the file can't be read, or is broken.
+fn of_icon_file(mut file: impl Read + Seek, size: u32) -> Result<Option<Pixels>, Error> {
+    let [_, _, kind, _, count @ ..] = array::<6>(&mut file, 0)?;
+    let mut list = bytes(&mut file, 0, 6 + number(&count) * 16)?;
+    let decoded = if kind == 2 {
+        // It says where it points where an icon says how many colors a picture has. Without that, the one with the most
+        // bytes is taken for the one with the most colors.
+        for picture in list[6..].as_chunks_mut::<16>().0 {
+            picture[4..8].fill(0);
+        }
+        decoded_pointer
+    } else {
+        decoded
+    };
+    shown(&list, size, decoded, |picture: [u8; 16]| {
+        let len = number(&picture[8..12]).min(MOST_IN_PICTURE);
+        bytes(&mut file, number(&picture[12..]).into(), len).map(Some)
+    })
+}
+
+/// The first picture of the animated pointer `file`, which is a file of its own. `None` when it is something else that is
+/// laid out in the same parts (RIFF), such as a sound or a film.
+///
+/// # Errors
+///
+/// When the file can't be read, or has no picture.
+fn first_of_animated(file: &mut (impl Read + Seek)) -> Result<Option<Vec<u8>>, Error> {
+    if array::<4>(file, 8)? != *b"ACON" {
+        return Ok(None);
+    }
+    let mut at = 12;
+    for _ in 0..MOST_PARTS {
+        let [name @ .., a, b, c, d] = array::<8>(file, at)?;
+        let len = number(&[a, b, c, d]);
+        match &name {
+            // The first picture follows the head of the list of them.
+            b"LIST" if array::<4>(file, at + 8)? == *b"fram" => at += 12,
+            b"icon" => return bytes(file, at + 8, len.min(MOST_IN_PICTURE)).map(Some),
+            // Each part takes an even number of bytes.
+            _ => at += 8 + u64::from(len).next_multiple_of(2),
+        }
+    }
+    Err(Error::Broken)
+}
+
 /// The picture to show at `size` of the icon that `list` is of, `N` bytes for each of its pictures, which `read` gives
-/// the bytes of.
+/// the bytes of and `decoded` the pixels.
 ///
 /// # Errors
 ///
@@ -107,6 +158,7 @@ pub(super) fn read(mut file: impl Read + Seek, which: Which, size: u32) -> Resul
 fn shown<const N: usize>(
     list: &[u8],
     size: u32,
+    decoded: fn(&[u8]) -> Option<Pixels>,
     mut read: impl FnMut([u8; N]) -> Result<Option<Vec<u8>>, Error>,
 ) -> Result<Option<Pixels>, Error> {
     let (head, pictures) = list.split_at_checked(6).ok_or(Error::Broken)?;
@@ -328,6 +380,39 @@ pub(super) mod testing {
         file
     }
 
+    /// A pointer of `pictures`, each with where it points.
+    pub(crate) fn pointer(pictures: &[(Picture, (u8, u8))]) -> Vec<u8> {
+        let of: Vec<Picture> = pictures.iter().map(|(picture, _)| picture.clone()).collect();
+        let mut file = icon_file(&of);
+        file[2] = 2;
+        for ((_, (x, y)), listed) in pictures.iter().zip(file[6..].as_chunks_mut::<16>().0) {
+            listed[4..8].copy_from_slice(&[*x, 0, *y, 0]);
+        }
+        file
+    }
+
+    /// An animated pointer of `pictures`, each a file.
+    pub(crate) fn animated(pictures: &[&[u8]]) -> Vec<u8> {
+        let part = |name: &[u8; 4], bytes: &[u8]| {
+            let mut part = name.to_vec();
+            part.extend(u32::try_from(bytes.len()).expect("it is small").to_le_bytes());
+            part.extend(bytes);
+            part.resize(part.len().next_multiple_of(2), 0);
+            part
+        };
+        let mut frames = b"fram".to_vec();
+        frames.extend(pictures.iter().flat_map(|picture| part(b"icon", picture)));
+        // It is called by an odd number of letters.
+        let about = [b"INFO".to_vec(), part(b"INAM", b"Fox")].concat();
+        let parts = [
+            b"ACON".to_vec(),
+            part(b"LIST", &about),
+            part(b"anih", &[0; 36]),
+            part(b"LIST", &frames),
+        ];
+        part(b"RIFF", &parts.concat())
+    }
+
     /// A program with `icons`, each its resource's ID and its pictures. Its addresses take 8 bytes if it is `wide`.
     pub(crate) fn program(wide: bool, icons: &[(u32, &[Picture])]) -> Vec<u8> {
         let (mut pictures, mut lists) = (Vec::new(), Vec::new());
@@ -423,7 +508,7 @@ pub(super) mod testing {
 #[cfg(test)]
 mod tests {
     use super::super::picture::testing::{bitmap, png};
-    use super::testing::{Picture, icon_file, program, with_resources};
+    use super::testing::{Picture, animated, icon_file, pointer, program, with_resources};
     use super::*;
     use proptest::prelude::*;
     use std::io::Cursor;
@@ -496,10 +581,31 @@ mod tests {
         old[0x40..0x44].copy_from_slice(b"NE\0\0");
         assert_eq!(look(&old, 0.into(), 32), None);
         assert_eq!(look(b"no program at all", 0.into(), 32), None);
-        // A pointer (`.cur`) is laid out as an icon file is, but for its type.
-        let mut pointer = icon_file(&[picture(32, 32, RED)]);
-        pointer[2] = 2;
-        assert_eq!(look(&pointer, 0.into(), 32), None);
+        // A film, and an animated pointer whose pictures are no files of their own.
+        assert_eq!(look(b"RIFF\x04\0\0\0AVI ", 0.into(), 32), None);
+        assert_eq!(look(&animated(&[b"a bitmap"]), 0.into(), 32), None);
+    }
+
+    /// Issue #147.
+    #[test]
+    fn a_pointer_is_shown_by_its_picture_for_the_size_wherever_it_points() {
+        // The smallest picture points the furthest down, which an icon would say of the one with the most colors.
+        let one = pointer(&[(picture(32, 0, RED), (5, 7)), (picture(128, 0, GREEN), (0, 1))]);
+        assert_eq!(look(&one, 0.into(), 128), Some((128, GREEN)));
+        assert_eq!(look(&one, 0.into(), 32), Some((32, RED)));
+        // Of two of one size, the one with more colors has more bytes.
+        let few = bitmap((32, 32), 8, &[[0, 0, 255, 0]], &[0; 32 * 32], &[0; 4 * 32]);
+        let both = pointer(&[((32, 0, few), (0, 0)), (picture(32, 0, GREEN), (0, 0))]);
+        assert_eq!(look(&both, 0.into(), 32), Some((32, GREEN)));
+
+        // The first of an animated one's stands for it, after the parts that say what it is called and how it plays.
+        let green = pointer(&[(picture(32, 0, GREEN), (0, 0))]);
+        let moves = animated(&[&one, &green]);
+        assert_eq!(look(&moves, 0.into(), 32), Some((32, RED)));
+        for len in [10, 40, moves.len() - green.len() - one.len()] {
+            let cut = read(Cursor::new(&moves[..len]), 0.into(), 32);
+            assert!(matches!(cut, Err(Error::Broken)), "{len}");
+        }
     }
 
     #[test]

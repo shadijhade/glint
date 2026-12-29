@@ -4,11 +4,11 @@ use super::backend::{Side, entry_of};
 use super::text::TextPane;
 use crate::components::preview::picture;
 use crate::components::segments::{Segment, segmented_small};
-use crate::core_bridge::pixels_of;
+use crate::core_bridge::{self, pixels_of};
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
-use glint_core::shell;
+use glint_core::{shell, thumbs};
 use glint_model::file_types::is_codec_picture;
 use glint_model::format::{format_count, format_decimal, format_dimensions};
 use glint_model::num::usize_from_u64;
@@ -462,6 +462,9 @@ pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImag
         return by_codecs(Path::new(path));
     }
     let bytes = read_bounded(path)?;
+    if let Some(pointer) = thumbs::pointer(&bytes) {
+        return core_bridge::picture(&pointer).ok_or(PictureError::Unsupported);
+    }
     let format = picture::sniff(&bytes, entry.ext()).ok_or(PictureError::Unsupported)?;
     // GPUI takes a drawing as its text. A packed one is unpacked here, up to what the preview reads of one.
     let unpacked = match format {

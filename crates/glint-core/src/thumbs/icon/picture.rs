@@ -4,7 +4,7 @@ use crate::thumbs::Pixels;
 use std::io::Cursor;
 
 /// The longest side of a picture that is read, in pixels. An icon's largest has 256, as a rule.
-const LONGEST: u32 = 1024;
+pub(super) const LONGEST: u32 = 1024;
 
 /// What a PNG begins with.
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -14,8 +14,27 @@ pub(super) fn decoded(bytes: &[u8]) -> Option<Pixels> {
     if bytes.starts_with(PNG) {
         from_png(bytes)
     } else {
-        from_bitmap(bytes)
+        from_bitmap(bytes, Hidden::Clear)
     }
+}
+
+/// [`decoded`], for a picture of a pointer. A few that Windows brings, such as its large crosses, are only pixels that turn
+/// round what is under them.
+pub(super) fn decoded_pointer(bytes: &[u8]) -> Option<Pixels> {
+    if bytes.starts_with(PNG) {
+        from_png(bytes)
+    } else {
+        from_bitmap(bytes, Hidden::TurnsRound)
+    }
+}
+
+/// What a pixel is that a bitmap's mask hides and that has a color all the same.
+#[derive(Clone, Copy, PartialEq)]
+enum Hidden {
+    /// Clear, as one without a color is.
+    Clear,
+    /// It turns round what is under it. It is made black here, as it is over a white page.
+    TurnsRound,
 }
 
 fn from_png(bytes: &[u8]) -> Option<Pixels> {
@@ -47,7 +66,7 @@ fn from_png(bytes: &[u8]) -> Option<Pixels> {
 }
 
 /// The picture in a `BITMAPINFOHEADER`, its palette, its colors and its mask, the lowest row first.
-fn from_bitmap(bytes: &[u8]) -> Option<Pixels> {
+fn from_bitmap(bytes: &[u8], hidden: Hidden) -> Option<Pixels> {
     let field = |at: usize| Some(u32::from_le_bytes(*bytes.get(at..)?.first_chunk()?));
     let header = usize::try_from(field(0)?).ok()?;
     // Not a compressed one, which an icon never has.
@@ -87,8 +106,12 @@ fn from_bitmap(bytes: &[u8]) -> Option<Pixels> {
         for (y, row) in pixels.chunks_mut(wide).rev().enumerate() {
             let mask = mask.get(y * row_of(1)..).unwrap_or_default();
             for (x, pixel) in row.iter_mut().enumerate() {
-                let is_clear = mask.get(x / 8).is_some_and(|byte| (byte >> (7 - x % 8)) & 1 == 1);
-                pixel[3] = if is_clear { 0 } else { 255 };
+                let is_hidden = mask.get(x / 8).is_some_and(|byte| (byte >> (7 - x % 8)) & 1 == 1);
+                if is_hidden && hidden == Hidden::TurnsRound && pixel[..3] != [0; 3] {
+                    *pixel = [0, 0, 0, 255];
+                } else {
+                    pixel[3] = if is_hidden { 0 } else { 255 };
+                }
             }
         }
     }
@@ -208,6 +231,26 @@ mod tests {
         let (_, _, pixels) = shown(&stripes);
         let white: Vec<bool> = pixels.iter().map(|pixel| *pixel == [255; 4]).collect();
         assert_eq!(white, [true, false, true, false, true, false, true, false, true]);
+    }
+
+    /// Issue #147.
+    #[test]
+    fn what_turns_round_the_page_under_a_pointer_is_black() {
+        const CLEAR: [u8; 4] = [0; 4];
+        const WHITE: [u8; 4] = [255; 4];
+        const BLACK: [u8; 4] = [0, 0, 0, 255];
+        // White, black, what is hidden, and what turns round.
+        let bytes = bitmap(
+            (4, 1),
+            1,
+            &[[0, 0, 0, 0], [255, 255, 255, 0]],
+            &[0b1001_0000, 0, 0, 0],
+            &[0b0011_0000, 0, 0, 0],
+        );
+        let pointer = decoded_pointer(&bytes).expect("it is a picture");
+        assert_eq!(pointer.bgra.as_chunks::<4>().0, [WHITE, BLACK, CLEAR, BLACK]);
+        // An icon has nothing there.
+        assert_eq!(shown(&bytes).2, [WHITE, BLACK, CLEAR, [255, 255, 255, 0]]);
     }
 
     #[test]

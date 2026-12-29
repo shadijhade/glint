@@ -10,7 +10,7 @@ use crate::core_bridge;
 use crate::kit::Picture;
 use async_channel::{Receiver, Sender};
 use glint_core::archive::gunzip;
-use glint_core::{postscript, psd, shell};
+use glint_core::{postscript, psd, shell, thumbs};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{is_codec_picture, is_photoshop, is_postscript};
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u32, usize_from_u64};
@@ -302,20 +302,8 @@ async fn by_codecs(path: &Path, permits: &Permits, codecs: &Codecs, background: 
     let (path, read) = (path.to_path_buf(), codecs.read.clone());
     let reading = background.spawn(async move {
         let _until_it_is_read = alone;
-        let shell::Decoded { own, mut pixels } = read(&path).ok()?;
-        for [blue, _, red, _] in pixels.bgra.as_chunks_mut::<4>().0 {
-            std::mem::swap(blue, red);
-        }
-        let picture = RgbaImage::from_raw(pixels.width, pixels.height, pixels.bgra)?;
-        Some(Whole {
-            made_of: MadeOf::Pixels {
-                picture: picture.into(),
-                gif: None,
-                own,
-                turn: Orientation::NoTransforms,
-            },
-            permit: Some(permit),
-        })
+        let shell::Decoded { own, pixels } = read(&path).ok()?;
+        Whole::of_pixels(pixels, Some(own), permit)
     });
     reading.await
 }
@@ -339,6 +327,9 @@ impl Whole {
     /// The picture whose file is `bytes`, with the extension `ext`. Its pixels are decoded here, which is work for a
     /// background thread. None when it isn't of a kind read here, is broken, or would take more than [`MAX_DECODED`].
     pub(crate) fn of(bytes: Vec<u8>, ext: &str, renderer: SvgRenderer, permit: Permit) -> Option<Self> {
+        if let Some(pointer) = thumbs::pointer(&bytes) {
+            return Self::of_pixels(pointer, None, permit);
+        }
         let format = sniff(&bytes, ext)?;
         let made_of = if format == ImageFormat::Svg {
             MadeOf::Shapes {
@@ -365,6 +356,24 @@ impl Whole {
         };
         Some(Self {
             made_of,
+            permit: Some(permit),
+        })
+    }
+
+    /// The picture that `pixels` are, which has `own` by itself when they are fewer.
+    fn of_pixels(mut pixels: thumbs::Pixels, own: Option<(u32, u32)>, permit: Permit) -> Option<Self> {
+        for [blue, _, red, _] in pixels.bgra.as_chunks_mut::<4>().0 {
+            std::mem::swap(blue, red);
+        }
+        let own = own.unwrap_or((pixels.width, pixels.height));
+        let picture = RgbaImage::from_raw(pixels.width, pixels.height, pixels.bgra)?;
+        Some(Self {
+            made_of: MadeOf::Pixels {
+                picture: picture.into(),
+                gif: None,
+                own,
+                turn: Orientation::NoTransforms,
+            },
             permit: Some(permit),
         })
     }

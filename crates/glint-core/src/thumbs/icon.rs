@@ -18,6 +18,7 @@ use glint_win::files::attributes;
 use glint_win::shell::Shortcut;
 use glint_win::volumes::{DriveType, NoDiskDialogs, drive_type};
 use of_folder::FolderIcon;
+use picture::LONGEST;
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read};
@@ -44,6 +45,8 @@ pub(super) enum Carrier {
     Shortcut,
     /// An internet shortcut (`.url`), which can name an icon.
     WebLink,
+    /// A pointer (`.cur`), or an animated one (`.ani`), which is its own icon.
+    Pointer,
 }
 
 impl Carrier {
@@ -55,10 +58,25 @@ impl Carrier {
             ("scr", Carrier::Program),
             ("lnk", Carrier::Shortcut),
             ("url", Carrier::WebLink),
+            ("cur", Carrier::Pointer),
+            ("ani", Carrier::Pointer),
         ]
         .into_iter()
         .find_map(|(of, carrier)| extension.eq_ignore_ascii_case(of).then_some(carrier))
     }
+}
+
+/// The largest picture of the pointer that `bytes` are the file of, or of the first of an animated one's. `None` when they
+/// are of something else.
+#[must_use]
+pub fn pointer(bytes: &[u8]) -> Option<Pixels> {
+    let is_animated = bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"ACON");
+    if !is_animated && !bytes.starts_with(&[0, 0, 2, 0]) {
+        return None;
+    }
+    file::read(io::Cursor::new(bytes), Which::Place(0), LONGEST)
+        .ok()
+        .flatten()
 }
 
 /// What there is to show for a program or a shortcut.
@@ -84,7 +102,7 @@ pub(super) fn outcome(carrier: Carrier, path: &Path, size: u32) -> Option<Outcom
     let _quiet = NoDiskDialogs::on_this_thread();
     let size = icon_size(size);
     let found = match carrier {
-        Carrier::Program => of_file(path, Which::Place(0), size).map(Found::from),
+        Carrier::Program | Carrier::Pointer => of_file(path, Which::Place(0), size).map(Found::from),
         Carrier::Shortcut => of_shortcut(path, size),
         Carrier::WebLink => of_web_link(path, size).map(Found::from),
     };
@@ -336,6 +354,8 @@ mod tests {
             ("stars.scr", Some(Carrier::Program)),
             ("Notes.lnk", Some(Carrier::Shortcut)),
             ("Game.url", Some(Carrier::WebLink)),
+            ("arrow.CUR", Some(Carrier::Pointer)),
+            ("wait.ani", Some(Carrier::Pointer)),
             ("code.dll", None),
             ("exe", None),
         ] {
