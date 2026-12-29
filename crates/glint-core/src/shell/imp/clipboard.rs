@@ -171,6 +171,10 @@ pub(crate) fn kind_of(has: impl Fn(Format) -> bool, text: Option<&str>) -> aware
     } else if let Some(text) = text.filter(|text| !text.trim().is_empty()) {
         match copied_path(text) {
             Some(path) => aware::Clip::Path(path.to_string()),
+            None if crate::fsx::shown_on_this_pc(text) => {
+                let path = text.trim_matches(|c: char| c == '"' || c.is_whitespace());
+                aware::Clip::Path(path.to_string())
+            }
             None => aware::Clip::Text(copied_hash(text)),
         }
     } else if has(Format::DIBV5) || has(Format::DIB) {
