@@ -9,6 +9,7 @@
 //! downloads them into crates/glint/binaries. glint-core runs the copy beside the app first (`proc::locate`), so a
 //! dev build does not fall back to whatever is on the PATH.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -66,10 +67,12 @@ fn write_version_header(out_dir: &Path, version: &str) -> std::io::Result<()> {
 }
 
 /// Copies the bundled search tools (the official, unsigned rg and fd in crates/glint/binaries) next to the exe
-/// being built (`OUT_DIR` is <target>/<profile>/build/<pkg>/out).
+/// being built. `OUT_DIR` is in <target>/<profile>/build, one folder deeper with newer versions of Cargo.
 fn bundle_tools(manifest_dir: &Path, out_dir: &Path) {
     let binaries = manifest_dir.join("binaries");
-    let Some(profile_dir) = out_dir.ancestors().nth(3) else {
+    let mut above = out_dir.ancestors();
+    let build = above.find(|folder| folder.file_name() == Some(OsStr::new("build")));
+    let Some(profile_dir) = build.and_then(Path::parent) else {
         return;
     };
     for tool in ["rg", "fd"] {
