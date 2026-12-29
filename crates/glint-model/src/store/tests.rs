@@ -303,6 +303,30 @@ fn a_new_tab_opens_behind_and_the_bar_says_the_times_until_that_was_chosen() {
 }
 
 #[test]
+fn what_a_new_tab_opens_is_saved_once_it_was_chosen() {
+    let mut state = AppState::default();
+    assert_eq!(state.settings.tabs.opens_at, NewTabAt::Here);
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        !json.contains("newTabsOpen") && !json.contains("newTabFolder"),
+        "{json}"
+    );
+    state.settings.tabs.opens_at = NewTabAt::ThisPc;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""newTabsOpen":"thispc""#), "{json}");
+    assert!(!json.contains("newTabFolder"), "{json}");
+    assert_eq!(load_persisted(&json), state);
+    // The folder stays while another answer is chosen, whatever is in its name.
+    state.settings.tabs.folder = PathBuf::from("D:\\العمل\\Projects");
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""newTabFolder":"D:\\العمل\\Projects""#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+    // An answer of a later version is none.
+    let later = json.replace("thispc", "gallery");
+    assert_eq!(load_persisted(&later).settings.tabs.opens_at, NewTabAt::Here);
+}
+
+#[test]
 fn deleting_for_good_asks_and_is_saved_once_it_doesnt() {
     let mut state = AppState::default();
     assert!(state.settings.for_good.confirm);

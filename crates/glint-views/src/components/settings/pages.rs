@@ -915,6 +915,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("New tabs open"),
+        "new tab page folder location default recent this pc my computer custom path plus ctrl t",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Switch to new tabs"),
         "open in new tab front foreground background behind middle click go to follow immediately at once browser",
     ),

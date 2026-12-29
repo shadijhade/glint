@@ -5511,6 +5511,7 @@ msgstr "Copiar y volver a iniciar"
 
 #: crates/glint-ui/src/data_folder/dialog.rs
 #: crates/glint-views/src/components/menus/send_to.rs
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Choose a folder…"
 msgstr "Elegir una carpeta…"
 
@@ -13276,6 +13277,26 @@ msgstr "Las ancla también en la barra lateral, después de las tuyas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "New tabs open"
+msgstr "Las pestañas nuevas abren"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/files.rs
+msgid "With {0}, or the + beside the tabs"
+msgstr "Con {0} o el + junto a las pestañas"
+
+#. a new tab opens the folder that is open already.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Same folder"
+msgstr "La misma carpeta"
+
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr "Otra carpeta"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Switch to new tabs"
 msgstr "Ir a las pestañas nuevas"
 
@@ -13293,6 +13314,18 @@ msgstr ""
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "Pestañas"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr "Ninguna todavía, así que abren la misma carpeta"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
+msgstr "Una carpeta para las pestañas nuevas"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder for new tabs"
+msgstr "Carpeta para las pestañas nuevas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

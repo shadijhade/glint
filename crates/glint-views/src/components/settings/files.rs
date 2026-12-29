@@ -12,7 +12,8 @@ use crate::{actions, core_bridge, i18n, state, t, theme};
 use glint_model::entries::FoldersAt;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::location::Location;
-use glint_model::store::{PreviewPlace, Settings, StartFolder, ViewMode};
+use glint_model::store::{NewTabAt, PreviewPlace, Settings, StartFolder, ViewMode};
+use std::path::{Path, PathBuf};
 
 impl SettingsView {
     /// What Glint opens on.
@@ -390,9 +391,32 @@ impl SettingsView {
         )
     }
 
-    /// What becomes of a folder's new tab.
-    pub(super) fn tabs(s: &Settings, t: &theme::Tokens) -> AnyElement {
-        let rows = vec![Self::flag(
+    /// What a new tab opens, and what becomes of a folder's.
+    pub(super) fn tabs(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let mut rows = vec![Self::choice(
+            named(
+                "new-tabs-open",
+                t!("New tabs open"),
+                Some(keyed("With {0}, or the + beside the tabs", &[&actions::NewTab])),
+            ),
+            &s.tabs.opens_at,
+            vec![
+                // For translators: a new tab opens the folder that is open already.
+                (NewTabAt::Here, t!("Same folder")),
+                (NewTabAt::Home, t!("Home")),
+                (NewTabAt::Recent, t!("Recent")),
+                (NewTabAt::ThisPc, t!("This PC")),
+                // For translators: a new tab opens a folder that you pick.
+                (NewTabAt::Picked, t!("Another folder")),
+            ],
+            |s, v| s.tabs.opens_at = v,
+            t,
+            cx,
+        )];
+        if s.tabs.opens_at == NewTabAt::Picked {
+            rows.push(Self::new_tab_folder(&s.tabs.folder, t, cx));
+        }
+        rows.push(Self::flag(
             "new-tabs-in-front",
             t!("Switch to new tabs"),
             Some(t!(
@@ -401,8 +425,30 @@ impl SettingsView {
             s.tabs.new_in_front,
             |s, v| s.tabs.new_in_front = v,
             t,
-        )];
+        ));
         widgets::section("tabs", t!("Tabs"), None, rows, t)
+    }
+
+    /// The folder that new tabs open, and the way to pick it.
+    fn new_tab_folder(folder: &Path, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        #[expect(clippy::disallowed_methods, reason = "the row names the folder on screen")]
+        let shown = folder.to_string_lossy().into_owned();
+        let start = shown.clone();
+        let hint = if shown.is_empty() {
+            t!("None yet, so they open the same folder")
+        } else {
+            shown.into()
+        };
+        let pick = widgets::button("new-tab-folder", t!("Choose a folder…"), Some(IconName::FolderOpen)).on_click(
+            cx.listener(move |this, _, window, cx| {
+                let title = t!("A folder for new tabs");
+                this.browse(&title, start.clone(), window, cx, |s, picked| {
+                    // The picker names the folder as text.
+                    s.tabs.folder = PathBuf::from(picked);
+                });
+            }),
+        );
+        setting_row(t!("Folder for new tabs"), Some(hint), vec![pick.into_any_element()], t)
     }
 
     /// Folders side by side.
@@ -455,7 +501,7 @@ impl SettingsView {
                         cx,
                         |s, picked| {
                             // The picker names the folder as text.
-                            let picked = std::path::PathBuf::from(picked);
+                            let picked = PathBuf::from(picked);
                             if !s.gallery_folders.iter().any(|f| same_item(f, &picked)) {
                                 s.gallery_folders.push(picked);
                             }

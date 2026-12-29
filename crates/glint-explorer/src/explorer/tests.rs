@@ -9,8 +9,8 @@ use glint_model::aware::Clip;
 use glint_model::entries::{FoldersAt, Sort, SortKey, attr};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
-use glint_model::location::Location;
-use glint_model::store::{Session, SessionPane, StartFolder};
+use glint_model::location::{Location, Place};
+use glint_model::store::{NewTabAt, Session, SessionPane, StartFolder};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -900,6 +900,34 @@ fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAp
     h.run(cx, |e, cx| e.show_in_new_tab(Location::from_path("C:\\b"), cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c", "C:\\b", "C:\\a"]);
     assert_eq!(h.path(cx), "C:\\b");
+}
+
+/// Issue #154.
+#[gpui_kit::test]
+fn a_new_tab_opens_what_settings_say(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    h.disk.folder("shell:Recent", vec![]);
+    assert!(h.go(cx, "C:\\a"));
+    let new_tab = |cx: &mut TestAppContext, at: NewTabAt| {
+        cx.update(|cx| crate::state::update(cx, |s| s.tabs.opens_at = at));
+        h.run(cx, |e, cx| e.new_tab(None, cx));
+        h.read(cx, |e| e.current_location().clone())
+    };
+    assert_eq!(new_tab(cx, NewTabAt::Here), Location::from_path("C:\\a"));
+    // No folder was picked yet.
+    assert_eq!(new_tab(cx, NewTabAt::Picked), Location::from_path("C:\\a"));
+    cx.update(|cx| crate::state::update(cx, |s| s.tabs.folder = PathBuf::from("C:\\b")));
+    assert_eq!(new_tab(cx, NewTabAt::Picked), Location::from_path("C:\\b"));
+    assert_eq!(new_tab(cx, NewTabAt::ThisPc), Location::Place(Place::ThisPc));
+    assert_eq!(new_tab(cx, NewTabAt::Recent), Location::Place(Place::Recent));
+    let home = h.read(cx, Explorer::home_folder);
+    assert_eq!(new_tab(cx, NewTabAt::Home), home);
+    // What is opened for a folder has that one, whatever Settings say.
+    h.run(cx, |e, cx| e.new_tab(Some(Location::from_path("C:\\c")), cx));
+    assert_eq!(h.path(cx), "C:\\c");
+    assert_eq!(h.read(cx, |e| e.panes()[0].tabs.len()), 8);
 }
 
 /// Issue #145.

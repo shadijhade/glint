@@ -10,6 +10,7 @@ use crate::testing;
 use async_channel::RecvError;
 use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
+use glint_model::store::NewTabAt;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Arc;
@@ -315,6 +316,47 @@ fn when_a_name_opens_and_where_a_new_tab_goes_can_be_chosen(cx: &mut TestAppCont
     go_to(&mut visual, "tabs");
     click(&mut visual, "settings-switch-new-tabs-in-front");
     assert_eq!(chosen(&mut visual), (false, false, true));
+}
+
+/// Issue #154.
+#[gpui_kit::test]
+fn what_a_new_tab_opens_can_be_chosen_and_its_folder_picked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    let chosen = |visual: &mut VisualTestContext| {
+        let tabs = settings(visual).tabs;
+        (tabs.opens_at, tabs.folder)
+    };
+    let (pick, folder) = ("settings-button-new-tab-folder", Path::new("D:\\العمل"));
+    go_to(&mut visual, "tabs");
+    assert_eq!(chosen(&mut visual).0, NewTabAt::Here);
+    click(&mut visual, "settings-choice-new-tabs-open-3");
+    assert_eq!(chosen(&mut visual).0, NewTabAt::ThisPc);
+    assert_eq!(
+        label_of(&mut visual, pick),
+        None,
+        "the folder is asked for only where one is opened"
+    );
+    click(&mut visual, "settings-choice-new-tabs-open-4");
+    assert_eq!(chosen(&mut visual), (NewTabAt::Picked, PathBuf::new()));
+    // Cancel picks none.
+    for answer in [None, Some(r"D:\العمل".to_string())] {
+        lock(&fake.picks).push_back(answer);
+        click(&mut visual, pick);
+        settle(&mut visual, |_| lock(&fake.picks).is_empty());
+        visual.run_until_parked();
+    }
+    assert_eq!(chosen(&mut visual), (NewTabAt::Picked, folder.to_path_buf()));
+    // The next pick starts there.
+    lock(&fake.picks).push_back(None);
+    click(&mut visual, pick);
+    settle(&mut visual, |_| lock(&fake.picks).is_empty());
+    assert_eq!(
+        fake.calls().last().map(String::as_str),
+        Some(r"pick_folder A folder for new tabs from D:\العمل")
+    );
+    assert_eq!(chosen(&mut visual), (NewTabAt::Picked, folder.to_path_buf()));
 }
 
 /// Issue #117.

@@ -146,6 +146,23 @@ pub enum StartFolder {
     Last,
 }
 
+/// What a new tab shows that is opened for no folder: with `Ctrl+T`, or with the + beside the tabs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NewTabAt {
+    /// The folder of the tab in front, the default.
+    #[default]
+    Here,
+    /// The home folder.
+    Home,
+    /// The This PC page.
+    ThisPc,
+    /// The Recent files page.
+    Recent,
+    /// The folder picked for it ([`TabSettings::folder`]), or that of the tab in front while there is none.
+    Picked,
+}
+
 /// The list's columns whose width can be dragged (the name takes what's left).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -340,7 +357,7 @@ pub struct Settings {
     pub quick_look: QuickLookSettings,
     /// How the two panes look side by side.
     pub panes: PanesSettings,
-    /// What becomes of a tab that is opened from a folder.
+    /// What new tabs show, and when they are in front.
     pub tabs: TabSettings,
     /// What This PC shows.
     pub this_pc: ThisPcSettings,
@@ -496,11 +513,16 @@ pub struct PanesSettings {
     pub paths: bool,
 }
 
-/// A tab that is opened from a folder: with the middle button, by a key or from a menu.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// New tabs.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TabSettings {
-    /// Whether it is shown at once rather than beside the one in front, off by default.
+    /// Whether one that is opened for a folder (with the middle button, by a key or from a menu) is shown at once rather
+    /// than beside the one in front, off by default.
     pub new_in_front: bool,
+    /// What one shows that is opened for no folder.
+    pub opens_at: NewTabAt,
+    /// The folder of [`NewTabAt::Picked`], empty until one is picked.
+    pub folder: PathBuf,
 }
 
 /// What This PC shows.
@@ -992,6 +1014,8 @@ impl Settings {
             !self.quick_look.plays,
             self.panes.paths,
             self.tabs.new_in_front,
+            is_chosen(&self.tabs.opens_at),
+            is_chosen(&self.tabs.folder),
             !self.this_pc.folders,
             !self.for_good.confirm,
             self.list.double_click_up,
@@ -1071,6 +1095,10 @@ impl Serialize for Settings {
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
         write_chosen(&mut out, "newTabsInFront", &self.tabs.new_in_front)?;
+        write_chosen(&mut out, "newTabsOpen", &self.tabs.opens_at)?;
+        if is_chosen(&self.tabs.folder) {
+            out.serialize_field("newTabFolder", &PathOut(&self.tabs.folder))?;
+        }
         write_switched_off(&mut out, "thisPcFolders", self.this_pc.folders)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
         write_switched_off(&mut out, "confirmDeleteForGood", self.for_good.confirm)?;
@@ -1187,6 +1215,8 @@ lenient_deserialize!(Settings {
     "quickLookPlays" => quick_look.plays,
     "panePaths" => panes.paths,
     "newTabsInFront" => tabs.new_in_front,
+    "newTabsOpen" => tabs.opens_at,
+    "newTabFolder" => tabs.folder with path_json::deserialize,
     "thisPcFolders" => this_pc.folders,
     "confirmDelete" => file_ops.confirm_delete,
     "confirmDeleteForGood" => for_good.confirm,

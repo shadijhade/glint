@@ -298,10 +298,11 @@ impl Backend for Fake {
     fn pick_folder(
         &self,
         title: String,
-        _start: Option<String>,
+        start: Option<String>,
         _owner: Option<Hwnd>,
     ) -> Fut<Option<String>, PickerError> {
-        self.pick(&format!("pick_folder {title}"))
+        let start = start.map(|start| format!(" from {start}")).unwrap_or_default();
+        self.pick(&format!("pick_folder {title}{start}"))
     }
 
     fn community_themes(&self) -> Fut<Vec<Listed>, glint_core::themes::Error> {

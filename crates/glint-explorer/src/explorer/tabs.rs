@@ -8,8 +8,9 @@ use super::model::{ClosedFolder, ClosedTab, DualView, Explorer, Was};
 use super::sets::TabSet;
 use super::tab::{Selection, Tab};
 use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId};
-use glint_model::location::Location;
-use gpui_kit::{Context, Task};
+use glint_model::location::{Location, Place};
+use glint_model::store::NewTabAt;
+use gpui_kit::{App, Context, Task};
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -163,7 +164,19 @@ impl Explorer {
         last.filter(|id| self.left_tabs.contains(id))
     }
 
-    /// Ctrl+T: a new tab on the open folder (or `location`), shown at once.
+    /// What a new tab opens on that nobody said a folder for: the one that is open, or what Settings say.
+    fn new_tab_opens(&self, cx: &App) -> Location {
+        let tabs = &crate::state::settings(cx).tabs;
+        match tabs.opens_at {
+            NewTabAt::Home => self.home_folder(),
+            NewTabAt::ThisPc => Location::Place(Place::ThisPc),
+            NewTabAt::Recent => Location::Place(Place::Recent),
+            NewTabAt::Picked if !tabs.folder.as_os_str().is_empty() => Location::from_path(&tabs.folder),
+            NewTabAt::Here | NewTabAt::Picked => self.current_location().clone(),
+        }
+    }
+
+    /// Ctrl+T: a new tab on `location`, or on what Settings say a new one opens, shown at once.
     pub fn new_tab(&mut self, location: Option<Location>, cx: &mut Context<Self>) {
         let is_beside = location
             .as_ref()
@@ -171,7 +184,7 @@ impl Explorer {
         if is_beside || self.keeps_to_one_tab(location.clone(), cx) {
             return;
         }
-        let location = location.unwrap_or_else(|| self.current_location().clone());
+        let location = location.unwrap_or_else(|| self.new_tab_opens(cx));
         let shown = self.active_tab_id();
         let id = self.add_tab(location, self.active_pane, None, None);
         self.open_like(id, shown, cx);
