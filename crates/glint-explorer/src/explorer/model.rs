@@ -22,6 +22,7 @@ use super::tab::Tab;
 use super::types::{Drive, ExplorerEvent, KnownFolder, KnownId, Pane, TabId, ViewMode, tab_name};
 use super::view_mode::{Usual, ViewSetting};
 use crate::core_bridge::{self, CoreEvent};
+use crate::i18n::{self, Spoken};
 use crate::state::UiState;
 use glint_core::shell::Mover;
 use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
@@ -347,6 +348,7 @@ impl Explorer {
         let first = TabId(1);
         let mut subscriptions = Vec::new();
         subscriptions.push(cx.observe_global::<UiState>(Explorer::on_settings_changed));
+        subscriptions.push(cx.observe_global::<Spoken>(|_, cx| cx.emit(ExplorerEvent::KnownFoldersChanged)));
         subscriptions.extend(core_bridge::subscribe(cx, |this: &mut Self, event, cx| {
             this.on_core_event(event, cx);
         }));
@@ -962,6 +964,7 @@ impl Explorer {
             choosing: self.narrowed_to(),
             filter,
             group,
+            language: i18n::language(),
             // A listing arrives sorted; a search's results are sorted here.
             presorted: tab.find.is_none(),
             sizes: if held { None } else { self.row_sizes(tab) },

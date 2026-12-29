@@ -1448,7 +1448,7 @@ fn the_search_box_says_what_it_searches_in_the_room_it_has(cx: &mut TestAppConte
     assert!(says(&mut rig).ends_with('…'));
     let whole = rig.explorer.update(&mut rig.visual, Explorer::toggle_flat_view);
     rig.visual.foreground_executor().block_test(whole);
-    let in_german = glint_model::i18n::speaking(glint_model::i18n::Language::De, || {
+    let in_german = glint_model::i18n::speaking(Language::De, || {
         rig.resize(1000.);
         says(&mut rig)
     });

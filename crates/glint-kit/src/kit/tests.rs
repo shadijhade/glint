@@ -41,6 +41,38 @@ fn text_that_is_cut_short_is_cut_at_its_sides() {
     assert_eq!(mask(div()), None);
 }
 
+#[gpui_kit::test]
+fn an_empty_box_says_what_it_is_for_in_the_language_chosen_since(cx: &mut gpui_kit::TestAppContext) {
+    use glint_model::i18n::Language;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+
+    struct Boxed(gpui_kit::Entity<InputState>);
+
+    impl Render for Boxed {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            Input::new(&self.0)
+        }
+    }
+
+    let _guard = crate::testing::lock();
+    cx.update(crate::testing::init);
+    let (mut visual, _) = crate::testing::open_window(cx, |window, cx| {
+        let state = cx.new(|cx| text_box(|| crate::t!("Search settings"), window, cx));
+        cx.new(|_| Boxed(state))
+    });
+    let mut says = |language| {
+        visual.update(|_, cx| i18n::choose(language, cx));
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let parts = window.elements();
+            parts.iter().find_map(|part| part.placeholder().map(str::to_owned))
+        })
+    };
+    assert_eq!(says(Some(Language::De)).as_deref(), Some("Einstellungen durchsuchen"));
+    assert_eq!(says(None).as_deref(), Some("Search settings"));
+}
+
 /// A line of a picture was seen under a dialog it had been scrolled out of.
 #[gpui_kit::test]
 fn nothing_is_drawn_of_what_is_cut_away_whole(cx: &mut gpui_kit::TestAppContext) {

@@ -118,6 +118,8 @@ fn expected() -> AppState {
             ocr: true,
         },
         settings: Settings {
+            // Newer than the file.
+            language: None,
             theme: Theme::Dark,
             backdrop: Backdrop::Solid,
             accent: Accent::Windows,

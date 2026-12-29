@@ -1246,7 +1246,9 @@ fn apply_to(cx: &mut App, gently: bool) {
     if let Some(cover) = looks.picture {
         dressed.sheet = dressed.sheet.over_picture(cover);
     }
-    cx.text_system().set_heavier(looks.text_weight.raise());
+    let text_system = cx.text_system();
+    text_system.set_heavier(looks.text_weight.raise());
+    text_system.set_locale(crate::i18n::language().text_locale());
     size::Sizes::of(&looks.style).put();
     motion::set(looks.style.motion);
     let style = &looks.style;

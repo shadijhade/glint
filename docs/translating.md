@@ -15,8 +15,9 @@ Glint's interface is written in English, and each language's translation is a ge
 | `pt-BR.po` | Portuguese (Brazil), translated by PortgasDev ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `he.po` | Hebrew, written right to left as Arabic is, translated by Amlaach ([#65](https://github.com/shadijhade/glint/issues/65)) |
 
-Glint shows a language when Windows' display language is that language. Any text a catalog hasn't translated yet
-shows in English, so a catalog can be finished a piece at a time. The German, Arabic and Russian catalogs are
+Glint shows a language when Windows' display language is that language, or when it's chosen in **Settings →
+Appearance → Interface language**. Any text a catalog hasn't translated yet shows in English, so a catalog can be
+finished a piece at a time. The German, Arabic and Russian catalogs are
 complete first drafts: corrections from people who speak them are welcome. The installer, the Microsoft Store page
 and the website are in English only.
 
@@ -37,8 +38,9 @@ and the website are in English only.
    ```
 
    That's the setup program's Glint. Glint reads the file at start in place of the catalog built into it, so you
-   see your latest work. Start it again to see later changes. A `.po` file left beside `Glint.exe` isn't read, and
-   the file's name has to be a language this version of Glint has: a new one
+   see your latest work. Start it again to see later changes. Leave **Interface language** in Settings at
+   **System** meanwhile: a language chosen there goes before the file. A `.po` file left beside `Glint.exe` isn't
+   read, and the file's name has to be a language this version of Glint has: a new one
    [goes into the code first](#adding-a-language).
 4. **Check it**: `node scripts/i18n.mjs status zh-CN` shows how much is translated and lists any translation
    Glint can't use (see the rules below). Glint shows the English for those until they're fixed.
@@ -154,7 +156,8 @@ and the website are in English only.
 - `GLINT_LANGUAGE=qps-ploc` shows every text accented, a third longer and in brackets: `[Ďéĺéťé ··]`. A text that
   stays plain skips the catalog. A text that lost its `]` is cut off where a longer language would be.
 - `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`, `ru`, `es`, `tr`, `pl`, `pt-BR`, `he`) picks a language whatever
-  Windows speaks. The e2e run pins `en`, because its checks find controls by their English names.
+  Windows speaks, as long as none is chosen in Settings. The e2e run pins `en`, because its checks find controls by
+  their English names.
 - Arabic and Hebrew mirror the window: views lay out with the kit's start/end helpers and ask `i18n::is_rtl()` where
   they must. The view tests check them mirrored (`testing::set_rtl`).
 - `glint_model::i18n::speaking(Language::ZhHans, || …)` runs code in another language on that thread only. Ctrl+K
@@ -166,19 +169,27 @@ and the website are in English only.
 `crates/glint-model/build.rs` compiles each `locales/<code>.po` into a table sorted by its English, so Glint reads
 nothing at start, and a lookup is a binary search over static text. It leaves out an entry no one has
 translated, a fuzzy one, and one it can't use. It warns about the ones it can't use, and
-`every_translation_in_locales_is_used` fails on them. `crates/glint-model/src/i18n.rs` picks the language: it
-takes the first of Windows' display languages that has a catalog, and English counts as one. Chinese
-(Traditional), `zh-TW` and `zh-HK`, has no catalog yet, so it shows English, not Simplified. A count's other
-forms are keyed `few\u{4}{n} files` in the same table, and `count_form` says which form a number takes.
+`every_translation_in_locales_is_used` fails on them. `crates/glint-model/src/i18n.rs` picks the language: the
+one chosen in Settings, else `GLINT_LANGUAGE`, else the first of Windows' display languages that has a catalog,
+and English counts as one. Chinese (Traditional), `zh-TW` and `zh-HK`, has no catalog yet, so it shows English,
+not Simplified. A count's other forms are keyed `few\u{4}{n} files` in the same table, and `count_form` says which
+form a number takes.
+
+A language chosen in Settings is spoken at once. `t!` looks a text up each time a view draws, so most of Glint
+follows by itself. What keeps a text from one draw to the next has to make it anew: a box's placeholder
+(`kit::text_box` does that), a line kept with a key (the language is part of the key), a menu that Windows holds.
+`cx.observe_global::<i18n::Spoken>` says when. `crates/glint-ui/src/language_tests.rs` changes the language of an
+open window and compares it, words and places, with a window made in that language.
 
 ### Adding a language
 
 `node scripts/i18n.mjs update fr` starts `locales/fr.po`. Then:
 
 1. Give it a `Language` in i18n.rs: its code in `code` and `from_code`, its table in `catalog`, its byte in
-   `from_byte`.
+   `from_byte`, its own name for itself in `own_name`, and its place in `OFFERED`, the list in Settings.
 2. Add it to build.rs's `KNOWN`.
-3. If it's written right to left, add it to `is_rtl`, and to build.rs's `RIGHT_TO_LEFT`.
+3. If it's written right to left, add it to `is_rtl`, and to build.rs's `RIGHT_TO_LEFT`. If it's written in characters
+   that another language draws in its own way (Traditional Chinese, Japanese), add it to `text_locale`.
 4. If its counts have more forms than one and other (Polish, Czech…), add them:
    - its rules in `count_form`;
    - its forms in `COUNT_FORMS` in scripts/lib/i18n.mjs, each with its note for the translators.

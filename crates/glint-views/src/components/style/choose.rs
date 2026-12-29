@@ -140,7 +140,7 @@ impl EventEmitter<Chosen> for Chooser {}
 
 impl Chooser {
     pub(crate) fn new(is_for_folders: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let looked_for = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Cat, moon, rocket…")));
+        let looked_for = cx.new(|cx| text_box(|| t!("Cat, moon, rocket…"), window, cx));
         let typed = cx.new(|cx| InputState::new(window, cx));
         let heard = [
             cx.subscribe(&looked_for, |_, _, event: &InputEvent, cx| {

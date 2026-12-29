@@ -1176,7 +1176,8 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     // Settings: known and fitting options are taken; a wrong type and unknown ones are not.
     assert_eq!(state.settings.theme, Theme::Light);
     assert!(state.settings.show_hidden);
-    assert_eq!(did[0], took(Part::Settings, 2, 0));
+    assert_eq!(state.settings.language, None);
+    assert_eq!(did[0], took(Part::Settings, 2, 1), "a number is no language");
     assert_eq!(
         state.saved_searches.len(),
         2,
@@ -1211,7 +1212,7 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
         state.pinned,
         vec![Location::from_path("c:\\work"), Location::from_path("D:\\new")]
     );
-    assert_eq!(did, [took(Part::Settings, 2, 0), took(Part::Pinned, 2, 1)]);
+    assert_eq!(did, [took(Part::Settings, 2, 1), took(Part::Pinned, 2, 1)]);
 }
 
 #[test]

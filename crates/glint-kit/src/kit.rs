@@ -73,7 +73,7 @@ pub mod prelude {
         bring_into_view, capacity_bar, clears_on_escape, col, drive_icon, edge_line, escape_clears, focus_ring,
         forward_icon, free_of, icon, is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep,
         menu_max_height, password_box, release_images, release_images_everywhere, release_returned, row, row_start,
-        rows_in_sight, space, tooltip,
+        rows_in_sight, space, text_box, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -961,6 +961,21 @@ pub fn escape_clears<V: 'static>(input: &gpui_kit::Entity<InputState>, cx: &mut 
             });
         }
     })
+}
+
+/// The state of a text box that shows what `words` gives while it is empty, worded again when another language is chosen.
+/// For a box that can still be there once somebody has been in Settings.
+pub fn text_box(
+    words: impl Fn() -> SharedString + 'static,
+    window: &mut Window,
+    cx: &mut Context<InputState>,
+) -> InputState {
+    let state = InputState::new(window, cx).placeholder(words());
+    cx.observe_global_in::<i18n::Spoken>(window, move |state, window, cx| {
+        state.set_placeholder(words(), window, cx);
+    })
+    .detach();
+    state
 }
 
 /// How long the heap goes on wiping once a [`password_box`] is gone: what the password was given to has let go of it by then,

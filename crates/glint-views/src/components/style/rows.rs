@@ -47,7 +47,7 @@ impl Knobs {
             let Kind::Level { get, set } = knob.kind else {
                 return None;
             };
-            Some((knob.slot, cx.new(|cx| Level::new(knob.slot, knob.name(), get, set, cx))))
+            Some((knob.slot, cx.new(|cx| Level::new(knob.slot, knob.name, get, set, cx))))
         });
         Self {
             narrow,

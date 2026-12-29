@@ -5,14 +5,17 @@
 //! a table's names go through [`translate`] where they're drawn and are marked `english!("…")` where they're
 //! written, so `node scripts/i18n.mjs` finds them.
 //!
-//! The language is the first of Windows' display languages Glint has a catalog for, else English. `GLINT_LANGUAGE`
-//! overrides it ([`init`]): a language tag, `qps-ploc`, or the path of a catalog file. Views ask [`is_rtl`] where the
-//! start and end helpers are not enough; the tests turn the mirror on (`set_mirror`) to keep layouts direction-neutral.
+//! The language is the one chosen in Settings ([`choose`]), and every text is in it from the next frame on. Until one is
+//! chosen it is what `GLINT_LANGUAGE` names (a language tag, `qps-ploc`, or the path of a catalog file), else the first
+//! of Windows' display languages Glint has a catalog for, else English ([`init`]). A view that keeps a text words it
+//! again when another language is chosen, which [`Spoken`] tells it. Views ask [`is_rtl`] where the start and end helpers
+//! are not enough; the tests turn the mirror on (`set_mirror`) to keep layouts direction-neutral.
 
 use glint_model::i18n::{self as model, Language};
-use gpui_kit::SharedString;
+use gpui_kit::{App, Global, SharedString};
 use std::borrow::Cow;
 use std::ops::Range;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 // glint-core sets its own lines apart and lists too, so the joins are glint-model's.
@@ -21,17 +24,46 @@ pub use glint_model::i18n::{Separator, join, list, list_with_more};
 /// The layout mirrored as for a right-to-left language whatever the language: only ever set by tests.
 static MIRROR: AtomicBool = AtomicBool::new(false);
 
-/// Start-up, before the theme: picks the language (`GLINT_LANGUAGE`, else Windows' display languages), and has
-/// numbers written as Windows' region settings say. The tests do neither, so they read English on every PC.
+/// The language of a Glint in which none was chosen, as [`init`] found it.
+static UNCHOSEN: OnceLock<Language> = OnceLock::new();
+
+/// Start-up, before the theme and the saved settings: finds the language there is until one is chosen (`GLINT_LANGUAGE`,
+/// else Windows' display languages), and has numbers written as Windows' region settings say. The tests do neither, so
+/// they read English on every PC.
 pub fn init() {
     let asked = std::env::var("GLINT_LANGUAGE").ok();
-    model::set_current(chosen(asked.as_deref(), os_languages));
+    let found = UNCHOSEN.get_or_init(|| asked_or_windows(asked.as_deref(), os_languages));
+    model::set_current(*found);
     glint_model::format::use_windows_numbers();
+}
+
+/// The language there is while none is chosen: English until [`init`] has asked Windows, as in the tests.
+#[must_use]
+pub fn unchosen() -> Language {
+    UNCHOSEN.get().copied().unwrap_or(Language::En)
+}
+
+/// Set anew each time another language is chosen ([`choose`]): what keeps a text that was worded once observes it.
+pub struct Spoken;
+
+impl Global for Spoken {}
+
+/// Speaks `language` from the next frame on, or for `None` the one there is without a choice. The kit's own parts have
+/// their direction from the theme: `theme::apply` comes after this.
+pub fn choose(language: Option<Language>, cx: &mut App) {
+    let language = language.unwrap_or_else(unchosen);
+    // The tests of a process read its language side by side: one that chooses another does so for its own thread.
+    if cfg!(any(test, feature = "test-support")) {
+        model::speak(Some(language));
+    } else {
+        model::set_current(language);
+    }
+    cx.set_global(Spoken);
 }
 
 /// The language `GLINT_LANGUAGE` asks for (`asked`), else the first of Windows' display languages Glint has a
 /// catalog for. What it can't use it says on stderr and passes over.
-fn chosen(asked: Option<&str>, os: impl FnOnce() -> Vec<String>) -> Language {
+fn asked_or_windows(asked: Option<&str>, os: impl FnOnce() -> Vec<String>) -> Language {
     let asked = asked.map(str::trim).filter(|value| !value.is_empty());
     if let Some(value) = asked {
         if value.to_ascii_lowercase().ends_with(".po") {
@@ -311,36 +343,42 @@ mod tests {
     }
 
     #[test]
-    fn the_language_is_glint_language_else_windows() {
+    fn without_a_choice_the_language_is_glint_language_else_windows() {
         let windows = |names: &[&str]| {
             let names: Vec<String> = names.iter().map(ToString::to_string).collect();
             move || names
         };
-        assert_eq!(chosen(None, windows(&["zh-CN", "en-US"])), Language::ZhHans);
-        assert_eq!(chosen(None, windows(&["en-US", "zh-CN"])), Language::En);
-        assert_eq!(chosen(None, windows(&["de-DE", "en-US"])), Language::De);
-        assert_eq!(chosen(None, windows(&["ar-SA"])), Language::Ar);
-        assert_eq!(chosen(Some("ar"), windows(&["en-US"])), Language::Ar);
-        assert_eq!(chosen(None, windows(&["ru-RU", "en-US"])), Language::Ru);
-        assert_eq!(chosen(None, windows(&["es-CL", "en-US"])), Language::Es);
-        assert_eq!(chosen(None, windows(&["pl-PL", "en-US"])), Language::Pl);
-        assert_eq!(chosen(None, windows(&["pt-BR", "en-US"])), Language::PtBr);
-        assert_eq!(chosen(None, windows(&["he-IL", "en-US"])), Language::He);
-        assert_eq!(chosen(None, windows(&[])), Language::En);
-        assert_eq!(chosen(Some("en"), windows(&["zh-CN"])), Language::En);
-        assert_eq!(chosen(Some(" zh-CN "), windows(&["en-US"])), Language::ZhHans);
-        assert_eq!(chosen(Some("qps-ploc"), windows(&["en-US"])), Language::Pseudo);
+        assert_eq!(asked_or_windows(None, windows(&["zh-CN", "en-US"])), Language::ZhHans);
+        assert_eq!(asked_or_windows(None, windows(&["en-US", "zh-CN"])), Language::En);
+        assert_eq!(asked_or_windows(None, windows(&["de-DE", "en-US"])), Language::De);
+        assert_eq!(asked_or_windows(None, windows(&["ar-SA"])), Language::Ar);
+        assert_eq!(asked_or_windows(Some("ar"), windows(&["en-US"])), Language::Ar);
+        assert_eq!(asked_or_windows(None, windows(&["ru-RU", "en-US"])), Language::Ru);
+        assert_eq!(asked_or_windows(None, windows(&["es-CL", "en-US"])), Language::Es);
+        assert_eq!(asked_or_windows(None, windows(&["pl-PL", "en-US"])), Language::Pl);
+        assert_eq!(asked_or_windows(None, windows(&["pt-BR", "en-US"])), Language::PtBr);
+        assert_eq!(asked_or_windows(None, windows(&["he-IL", "en-US"])), Language::He);
+        assert_eq!(asked_or_windows(None, windows(&[])), Language::En);
+        assert_eq!(asked_or_windows(Some("en"), windows(&["zh-CN"])), Language::En);
+        assert_eq!(asked_or_windows(Some(" zh-CN "), windows(&["en-US"])), Language::ZhHans);
         assert_eq!(
-            chosen(Some(""), windows(&["zh-CN"])),
+            asked_or_windows(Some("qps-ploc"), windows(&["en-US"])),
+            Language::Pseudo
+        );
+        assert_eq!(
+            asked_or_windows(Some(""), windows(&["zh-CN"])),
             Language::ZhHans,
             "empty is not set"
         );
         assert_eq!(
-            chosen(Some("klingon"), windows(&["zh-CN"])),
+            asked_or_windows(Some("klingon"), windows(&["zh-CN"])),
             Language::ZhHans,
             "unknown: Windows'"
         );
         // A file that isn't there: said on stderr, and Windows' language instead.
-        assert_eq!(chosen(Some(r"Z:\nowhere\zh-CN.po"), windows(&["en-US"])), Language::En);
+        assert_eq!(
+            asked_or_windows(Some(r"Z:\nowhere\zh-CN.po"), windows(&["en-US"])),
+            Language::En
+        );
     }
 }

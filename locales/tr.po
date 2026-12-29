@@ -14216,6 +14216,16 @@ msgstr ""
 msgid "Take back the last import"
 msgstr "Son içe aktarmayı geri al"
 
+#: crates/glint-views/src/components/settings/language.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Interface language"
+msgstr "Arayüz dili"
+
+#. the language of Glint's own words is Windows'. {language} is what that is ("English").
+#: crates/glint-views/src/components/settings/language.rs
+msgid "System ({language})"
+msgstr "Sistem dili ({language})"
+
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
 msgstr "{name}: doygunluk ve parlaklık"
@@ -14239,18 +14249,6 @@ msgstr "{name}, #rrggbb olarak"
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Remove all"
 msgstr "Tümünü kaldır"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
-msgstr "Bir klasör veya desen ekleyin, ör. node_modules veya *.tmp"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add a pattern: folder, *.log, or file name"
-msgstr "Bir desen ekleyin: klasör, *.log veya dosya adı"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add types, e.g. docx, xlsx, zip"
-msgstr "Tür ekleyin, ör. docx, xlsx, zip"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "A program's name or path"
@@ -14961,6 +14959,18 @@ msgstr "Hızlı klasör ekle"
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add types of files"
 msgstr "Dosya türleri ekle"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
+msgstr "Bir klasör veya desen ekleyin, ör. node_modules veya *.tmp"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add a pattern: folder, *.log, or file name"
+msgstr "Bir desen ekleyin: klasör, *.log veya dosya adı"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add types, e.g. docx, xlsx, zip"
+msgstr "Tür ekleyin, ör. docx, xlsx, zip"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by name searches"

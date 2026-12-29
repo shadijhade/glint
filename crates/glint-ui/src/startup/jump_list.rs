@@ -1,6 +1,8 @@
 //! The taskbar button: Back, Forward and Up under its preview, and its Jump List.
 
 use super::{App, Global, Task, core_bridge, explorer, main_hwnd, persistence, window_state};
+use crate::i18n;
+use glint_model::i18n::Language;
 use glint_model::location::Location;
 use glint_model::store::AppState;
 
@@ -12,14 +14,16 @@ pub(super) fn keep_thumb_buttons(cx: &mut App) {
         let Some(tab) = explorer.read(cx).active_tab() else {
             return;
         };
-        let now = (!tab.back.is_empty(), !tab.forward.is_empty(), !tab.is_this_pc());
-        if shown == Some(now) {
+        let (back, forward, up) = (!tab.back.is_empty(), !tab.forward.is_empty(), !tab.is_this_pc());
+        // Their names are in the language spoken.
+        let now = Some((back, forward, up, i18n::language()));
+        if shown == now {
             return;
         }
-        shown = Some(now);
+        shown = now;
         core_bridge::post_to_ui(move || {
             if let Some(hwnd) = main_hwnd() {
-                window_state::set_thumb_buttons_hwnd(hwnd, now.0, now.1, now.2);
+                window_state::set_thumb_buttons_hwnd(hwnd, back, forward, up);
             }
         });
     })
@@ -42,6 +46,8 @@ pub(super) fn keep_thumb_buttons(cx: &mut App) {
 
 /// The Jump List shown last: pinned folders, then the most-used ones.
 struct JumpListShown {
+    /// What its headings and its tasks are in.
+    language: Language,
     key: String,
     pinned: Vec<Location>,
     visits_len: usize,
@@ -58,11 +64,12 @@ struct JumpListPending {
 
 impl Global for JumpListPending {}
 
-/// The taskbar button's Jump List follows the pinned folders and the most-used ones.
+/// The taskbar button's Jump List follows the pinned folders and the most-used ones, and the language spoken.
 pub(super) fn keep_jump_list(cx: &mut App) {
     update_jump_list_now(cx);
     cx.observe_global::<persistence::Persistence>(schedule_jump_list)
         .detach();
+    cx.observe_global::<i18n::Spoken>(schedule_jump_list).detach();
 }
 
 fn schedule_jump_list(cx: &mut App) {
@@ -72,7 +79,10 @@ fn schedule_jump_list(cx: &mut App) {
     let visits_len = saved.visits.len();
     let visits_last = saved.visits.iter().map(|(_, v)| v.last).max().unwrap_or(0);
     if cx.try_global::<JumpListShown>().is_some_and(|shown| {
-        shown.visits_len == visits_len && shown.visits_last == visits_last && shown.pinned == saved.pinned
+        shown.language == i18n::language()
+            && shown.visits_len == visits_len
+            && shown.visits_last == visits_last
+            && shown.pinned == saved.pinned
     }) {
         return;
     }
@@ -110,7 +120,7 @@ fn jump_list_entries(saved: &AppState, now: i64) -> (Vec<String>, Vec<String>) {
     (pinned_text, frequent)
 }
 
-/// The key of what the Jump List shows: an equal key means a sync would change nothing.
+/// The key of what the Jump List shows: an equal key means a sync would change nothing while the language is the same.
 fn key_of(pinned: &[String], frequent: &[String]) -> String {
     format!("{}\n{}", pinned.join("|"), frequent.join("|"))
 }
@@ -128,8 +138,12 @@ fn update_jump_list_now(cx: &mut App) -> bool {
     let pinned = saved.pinned.clone();
     let (pinned_text, frequent) = jump_list_entries(saved, now);
     let key = key_of(&pinned_text, &frequent);
-    let unchanged = cx.try_global::<JumpListShown>().is_some_and(|shown| shown.key == key);
+    let language = i18n::language();
+    let unchanged = cx
+        .try_global::<JumpListShown>()
+        .is_some_and(|shown| shown.language == language && shown.key == key);
     cx.set_global(JumpListShown {
+        language,
         key,
         pinned,
         visits_len,
@@ -146,7 +160,7 @@ fn update_jump_list_now(cx: &mut App) -> bool {
 mod tests {
     use super::*;
     use crate::platform::secondary;
-    use crate::testing;
+    use crate::{state, testing};
     use glint_model::rank::Visit;
     use gpui_kit::TestAppContext;
     use std::time::Duration;
@@ -270,6 +284,22 @@ mod tests {
         // A folder that joins them changes the list.
         add_visit(cx, "C:\\B", visit(9, 0));
         assert!(cx.update(update_jump_list_now), "a new folder is shown");
+    }
+
+    #[gpui_kit::test]
+    fn another_language_makes_the_jump_list_anew(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        app_with_state(cx);
+        // The real Jump List belongs to the person at the PC: a secondary window's sync leaves it alone.
+        let _secondary = secondary::as_secondary(secondary::window_on("C:\\"));
+        cx.update(keep_jump_list);
+        let shown = |cx: &mut TestAppContext| cx.update(|cx| cx.global::<JumpListShown>().language);
+        assert_eq!(shown(cx), Language::En);
+        cx.update(|cx| state::update(cx, |settings| settings.language = Some(Language::Tr)));
+        cx.executor().advance_clock(Duration::from_secs(5));
+        assert_eq!(shown(cx), Language::Tr);
+        assert!(!cx.update(update_jump_list_now), "made once");
+        cx.update(|cx| state::update(cx, |settings| settings.language = None));
     }
 
     #[gpui_kit::test]

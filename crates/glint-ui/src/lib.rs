@@ -30,6 +30,8 @@ pub(crate) use glint_views::{clipboard, components, dialogs, drops, frame, marki
 #[cfg(test)]
 mod a11y_tests;
 #[cfg(test)]
+mod language_tests;
+#[cfg(test)]
 mod rtl_wrap_tests;
 #[cfg(test)]
 mod settings_tests;
@@ -55,7 +57,8 @@ pub fn run() -> i32 {
     if !platform::secondary::is_secondary() {
         glint_core::startup::begin();
     }
-    // The language before anything says a word: Windows' display language, or GLINT_LANGUAGE.
+    // The language before anything says a word: Windows' display language, or GLINT_LANGUAGE. One chosen in Settings
+    // takes its place with the saved state.
     i18n::init();
     // The assets are the icons: without them every icon, the title bar's buttons included, is invisible.
     // The kit's, not gpui-component's: that set embeds only its own 101 icons, and any other Lucide icon

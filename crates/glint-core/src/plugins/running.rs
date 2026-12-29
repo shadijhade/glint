@@ -25,7 +25,7 @@ use crate::{named_thread, ordinary, said};
 use glint_model::custom::Target;
 use glint_model::english;
 use glint_model::format::{format_count, format_number};
-use glint_model::i18n;
+use glint_model::i18n::{self, Language};
 use glint_model::plugins::ask::Item;
 use glint_model::plugins::page::{Block, Page, Progress, What};
 use glint_model::plugins::picture::{Picture, Written};
@@ -287,6 +287,8 @@ struct Process {
     /// The plugin's id.
     id: String,
     talk: Arc<Talk>,
+    /// What it was told that Glint speaks.
+    language: Language,
     /// The files the plugin was made of when it started.
     parts: Vec<Part>,
     files: Files,
@@ -774,9 +776,8 @@ impl Drop for Call {
     }
 }
 
-/// What the code has to know of Glint and of this PC.
-fn start() -> Start {
-    let language = i18n::current();
+/// What the code has to know of a Glint that speaks `language`, and of this PC.
+fn start(language: Language) -> Start {
     let set = |setting| Locale::default().setting(setting).unwrap_or_default();
     let name = set(Setting::Name);
     // Windows can say with it how text is sorted, as in `de-DE_phoneb`.
@@ -825,6 +826,7 @@ impl Process {
         let process = Arc::new(Self {
             agents: Agents::new(&code.id, &code.may, code.agents, talk.clone()),
             talk,
+            language: i18n::current(),
             files: Files::new(&code.may, &code.own, given.picked()),
             stored: Stored::new(code.kept),
             thumbnails: code.thumbnails,
@@ -870,7 +872,7 @@ impl Process {
 
     /// Tells the code what it has to know, before anything else. What it is asked for meanwhile waits in the pipe.
     fn begin(self: &Arc<Self>) {
-        let begun = self.talk.call(self.talk.number(), "start", json!(start()));
+        let begun = self.talk.call(self.talk.number(), "start", json!(start(self.language)));
         let this = self.clone();
         drop(spawn(async move {
             let why = match timeout(this.patience.start, begun).await {
@@ -884,11 +886,11 @@ impl Process {
         }));
     }
 
-    /// Whether this process is the one for the next call of a plugin that is made of these `parts`. If so, it stays for
-    /// that, which has to [begin](Self::begins) here.
+    /// Whether this process is the one for the next call of a plugin that is made of these `parts`, in the language spoken
+    /// now. If so, it stays for that, which has to [begin](Self::begins) here.
     fn takes(&self, parts: &[Part]) -> bool {
         let mut now = self.now();
-        let is_it = now.stage == Stage::Serving && self.parts == parts;
+        let is_it = now.stage == Stage::Serving && self.parts == parts && self.language == i18n::current();
         now.coming += usize::from(is_it);
         is_it
     }

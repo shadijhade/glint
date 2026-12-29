@@ -4,10 +4,11 @@
 //! is shown in English. The catalogs are gettext files in `locales/` that build.rs compiles into tables sorted
 //! by the English, so a lookup is a binary search that borrows static text (docs/translating.md).
 //!
-//! The language is the first of Windows' display languages that has a catalog, otherwise English. `GLINT_LANGUAGE`
-//! or a catalog file ([`use_catalog_file`]) overrides it. The window sets it once at start ([`set_current`]), and
-//! a thread can temporarily use another ([`speaking`]). Arabic and Hebrew are written right to left ([`is_rtl`]), and so
-//! is a line of theirs that begins with a Latin word ([`from_its_side`]).
+//! The language is the one chosen in Settings ([`Language::OFFERED`]). Until one is, it is what `GLINT_LANGUAGE` names,
+//! by its code or by a catalog file ([`use_catalog_file`]), else the first of Windows' display languages that has a
+//! catalog, else English. The window sets it at start and when another is chosen ([`set_current`]), and a thread can
+//! temporarily use another ([`speaking`]). Arabic and Hebrew are written right to left ([`is_rtl`]), and so is a line of
+//! theirs that begins with a Latin word ([`from_its_side`]).
 
 use crate::cut::Cut;
 use crate::english;
@@ -58,6 +59,39 @@ pub enum Language {
 }
 
 impl Language {
+    /// The languages Settings offers: all but the pseudo-language, in the order of their own names ([`Self::own_name`]),
+    /// the Latin ones first.
+    pub const OFFERED: [Language; 10] = [
+        Language::De,
+        Language::En,
+        Language::Es,
+        Language::Pl,
+        Language::PtBr,
+        Language::Tr,
+        Language::Ru,
+        Language::He,
+        Language::Ar,
+        Language::ZhHans,
+    ];
+
+    /// What the language calls itself, so that who reads no other finds it in a list.
+    #[must_use]
+    pub const fn own_name(self) -> &'static str {
+        match self {
+            Language::En => "English",
+            Language::ZhHans => "简体中文",
+            Language::Pseudo => "Pseudo",
+            Language::De => "Deutsch",
+            Language::Ar => "العربية",
+            Language::Ru => "Русский",
+            Language::Es => "Español",
+            Language::Tr => "Türkçe",
+            Language::Pl => "Polski",
+            Language::PtBr => "Português (Brasil)",
+            Language::He => "עברית",
+        }
+    }
+
     /// The language's code, as `GLINT_LANGUAGE` and its catalog's file name have it: "en", "zh-CN", "de", "ar",
     /// "ru", "es", "tr", "pl", "pt-BR", "he", "qps-ploc".
     #[must_use]
@@ -75,6 +109,15 @@ impl Language {
             Language::PtBr => "pt-BR",
             Language::He => "he",
         }
+    }
+
+    /// The locale to lay text out in when Glint speaks the language, where that isn't left to the user's region. Chinese and
+    /// Japanese share characters that each draws in its own way, and Windows takes the font for them by the locale: for a
+    /// region that is neither, Chinese is written in a Japanese font mixed with one for Traditional Chinese. Every other
+    /// language has its own letters, and the names of files are drawn as the region wants them.
+    #[must_use]
+    pub fn text_locale(self) -> Option<&'static str> {
+        (self == Language::ZhHans).then(|| self.code())
     }
 
     /// The language a code names: `GLINT_LANGUAGE`, or one of Windows' language names. English for "en" and "en-…",
@@ -156,6 +199,12 @@ pub fn speaking<R>(language: Language, f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// [`speaking`] without an end: this thread uses `language` from now on, or the window's again for `None`. For a test
+/// that chooses a language as a person does, while the tests beside it read another.
+pub fn speak(language: Option<Language>) {
+    SPEAKING.with(|speaking| speaking.set(language));
+}
+
 /// The language stored in `CURRENT` as `language as u8`.
 fn from_byte(byte: u8) -> Language {
     match byte {
@@ -173,7 +222,8 @@ fn from_byte(byte: u8) -> Language {
     }
 }
 
-/// Sets the interface language. The window calls it once at start, before its first frame.
+/// Sets the interface language. The window calls it at start, before its first frame, and when the person chooses
+/// another one in Settings.
 pub fn set_current(language: Language) {
     CURRENT.store(language as u8, Ordering::Relaxed);
 }
@@ -330,7 +380,7 @@ pub enum CatalogError {
 
 /// Reads a catalog file (`GLINT_LANGUAGE=D:\work\zh-CN.po`) for the language named by the file name
 /// ("zh-CN.po"), in place of the built-in catalog. This lets a translator try the latest work in an installed
-/// Glint. Entries are filtered as build.rs does ([`crate::po::usable`]). Call once per run, at start, before
+/// Glint. Entries are filtered as build.rs does ([`crate::po::usable`]). Call once per run, at start, before the first
 /// [`set_current`].
 ///
 /// # Errors
@@ -752,6 +802,7 @@ macro_rules! english {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
 
     #[test]
     fn t_fills_placeholders() {
@@ -1110,6 +1161,31 @@ mod tests {
     }
 
     #[test]
+    fn every_language_is_offered_by_its_own_name() {
+        let known: HashSet<Language> = (0..=u8::MAX).map(from_byte).collect();
+        let offered = HashSet::from(Language::OFFERED);
+        assert_eq!(offered.len(), Language::OFFERED.len(), "each is there once");
+        let left_out: Vec<&Language> = known.difference(&offered).collect();
+        assert_eq!(left_out, [&Language::Pseudo]);
+        let names = Language::OFFERED.map(Language::own_name);
+        assert_eq!(
+            names[..6],
+            [
+                "Deutsch",
+                "English",
+                "Español",
+                "Polski",
+                "Português (Brasil)",
+                "Türkçe"
+            ]
+        );
+        assert_eq!(names[6..], ["Русский", "עברית", "العربية", "简体中文"]);
+        for language in Language::OFFERED {
+            assert_eq!(language.own_name().contains(is_rtl_letter), is_rtl(language));
+        }
+    }
+
+    #[test]
     fn codes_name_languages() {
         for language in [
             Language::En,
@@ -1303,6 +1379,13 @@ mod tests {
         assert_eq!(inside, Language::ZhHans);
         assert_eq!(nested, Language::De, "the inner language, then the outer one again");
         assert_eq!(other, Language::En, "other threads keep the window's language");
+        assert_eq!(current(), Language::En);
+        // Without an end, until it is told to use the window's again.
+        speak(Some(Language::Pl));
+        assert_eq!(current(), Language::Pl);
+        assert_eq!(speaking(Language::De, current), Language::De);
+        assert_eq!(current(), Language::Pl);
+        speak(None);
         assert_eq!(current(), Language::En);
         // What's asked for inside is in that language.
         let chinese = speaking(Language::ZhHans, || t(current(), "Open", &[]).into_owned());

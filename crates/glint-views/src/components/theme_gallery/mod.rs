@@ -234,7 +234,7 @@ impl Gallery {
         ensure_bound(cx);
         let focus = cx.focus_handle().tab_stop(true);
         focus.focus(window, cx);
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search the themes")));
+        let search = cx.new(|cx| text_box(|| t!("Search the themes"), window, cx));
         let heard = vec![
             cx.subscribe_in(
                 &search,

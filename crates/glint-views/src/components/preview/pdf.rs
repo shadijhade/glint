@@ -279,7 +279,7 @@ impl PdfView {
         cx: &mut Context<Self>,
     ) -> Self {
         let waiting = cx.new(|cx| Waiting::new(&entry, copied_first(&entry), cx));
-        let go_to = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Page")));
+        let go_to = cx.new(|cx| text_box(|| t!("Page"), window, cx));
         let subscriptions = vec![
             cx.subscribe_in(&go_to, window, |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {

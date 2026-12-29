@@ -231,7 +231,8 @@ impl Procedure for TrayProcedure {
 }
 
 /// What the icon says under the pointer: which Glint it is, as a portable one can run beside the PC's own.
-fn tip() -> SharedString {
+#[must_use]
+pub fn tip() -> SharedString {
     if glint_core::portable::is_portable() {
         t!("Glint (portable)")
     } else {

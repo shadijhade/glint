@@ -14385,6 +14385,16 @@ msgstr ""
 msgid "Take back the last import"
 msgstr "Letzten Import zurücknehmen"
 
+#: crates/glint-views/src/components/settings/language.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Interface language"
+msgstr "Sprache der Oberfläche"
+
+#. the language of Glint's own words is Windows'. {language} is what that is ("English").
+#: crates/glint-views/src/components/settings/language.rs
+msgid "System ({language})"
+msgstr "System ({language})"
+
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
 msgstr "{name}: Sättigung und Helligkeit"
@@ -14408,18 +14418,6 @@ msgstr "{name} als #rrggbb"
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Remove all"
 msgstr "Alle entfernen"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
-msgstr "Ordner oder Muster hinzufügen, z. B. node_modules oder *.tmp"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add a pattern: folder, *.log, or file name"
-msgstr "Muster hinzufügen: Ordner, *.log oder Dateiname"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add types, e.g. docx, xlsx, zip"
-msgstr "Typen hinzufügen, z. B. docx, xlsx, zip"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "A program's name or path"
@@ -15136,6 +15134,18 @@ msgstr "Schnellordner hinzufügen"
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add types of files"
 msgstr "Dateitypen hinzufügen"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
+msgstr "Ordner oder Muster hinzufügen, z. B. node_modules oder *.tmp"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add a pattern: folder, *.log, or file name"
+msgstr "Muster hinzufügen: Ordner, *.log oder Dateiname"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add types, e.g. docx, xlsx, zip"
+msgstr "Typen hinzufügen, z. B. docx, xlsx, zip"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by name searches"

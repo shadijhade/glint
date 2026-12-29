@@ -19,6 +19,7 @@ use glint_model::entries::{
     typed_without,
 };
 use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
+use glint_model::i18n::Language;
 use glint_model::natural::NameKeys;
 use glint_model::plugins::OfPlugin;
 use glint_model::plugins::value::Value;
@@ -177,6 +178,8 @@ pub struct RowSpec {
     pub filter: String,
     /// Group by headers. Only the list shows them: the grid and columns views pass [`GroupBy::None`].
     pub group: GroupBy,
+    /// What the headers are written in: they are made with the rows.
+    pub language: Language,
     /// Whether the entries arrived presorted from the engine (a listing does; a search's results don't).
     pub presorted: bool,
     /// The measured folder sizes, set only while the sort or the grouping is by size.
@@ -211,6 +214,7 @@ impl Default for RowSpec {
             choosing: None,
             filter: String::new(),
             group: GroupBy::None,
+            language: Language::En,
             presorted: true,
             sizes: None,
             diffs: None,

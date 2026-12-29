@@ -215,7 +215,7 @@ impl HexPreview {
 
     /// [`HexPreview::new`] reading through `source` (tests pass fakes).
     pub fn with_source(entry: &FileEntry, source: HexSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let typed = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Go to 0x1F00 or 8192")));
+        let typed = cx.new(|cx| text_box(|| t!("Go to 0x1F00 or 8192"), window, cx));
         let events = cx.subscribe_in(&typed, window, |this, _, event: &InputEvent, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 this.go(window, cx);

@@ -33,7 +33,7 @@ pub(super) struct FindBar {
 
 impl FindBar {
     fn new(words: SharedString, window: &mut Window, cx: &mut Context<EntryView>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find")).default_value(words));
+        let input = cx.new(|cx| text_box(|| t!("Find"), window, cx).default_value(words));
         let events = cx.subscribe_in(&input, window, |this, input, event: &InputEvent, window, cx| {
             let command = match event {
                 InputEvent::Change => {

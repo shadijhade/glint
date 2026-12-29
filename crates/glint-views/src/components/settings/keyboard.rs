@@ -114,7 +114,7 @@ pub(crate) struct ShortcutRows {
 
 impl ShortcutRows {
     pub(super) fn new(scroll: ScrollHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let typed = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find a shortcut")));
+        let typed = cx.new(|cx| text_box(|| t!("Find a shortcut"), window, cx));
         let focus = cx.focus_handle();
         let subscriptions = [
             escape_clears(&typed, cx),

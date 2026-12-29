@@ -39,7 +39,7 @@ pub(super) struct Table {
 impl Table {
     /// The table in the file called `file`, which is still to be read.
     pub(super) fn new(file: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter rows…")));
+        let filter = cx.new(|cx| text_box(|| t!("Filter rows…"), window, cx));
         let typed = cx.subscribe(&filter, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 this.apply_filter(cx);

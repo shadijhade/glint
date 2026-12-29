@@ -91,56 +91,57 @@ fn add(picked: Vec<String>, window: &mut Window, cx: &mut App) {
 
 impl WallpaperPanel {
     pub(super) fn new(cx: &mut Context<Self>) -> Self {
-        let mut level = |slot, name, get: fn(&Settings) -> Percent, set: fn(&mut Settings, Percent)| {
-            cx.new(|cx| Level::new(slot, name, get, set, cx))
-        };
+        let mut level =
+            |slot, name: fn() -> SharedString, get: fn(&Settings) -> Percent, set: fn(&mut Settings, Percent)| {
+                cx.new(|cx| Level::new(slot, name, get, set, cx))
+            };
         Self {
             levels: Levels {
                 opacity: level(
                     "opacity",
-                    t!("Opacity"),
+                    || t!("Opacity"),
                     |s| s.wallpaper.look.opacity,
                     |s, v| s.wallpaper.look.opacity = v,
                 ),
                 dim: level(
                     "dim",
-                    t!("Dim"),
+                    || t!("Dim"),
                     |s| s.wallpaper.look.dim,
                     |s, v| s.wallpaper.look.dim = v,
                 ),
                 blur: level(
                     "blur",
-                    t!("Blur"),
+                    || t!("Blur"),
                     |s| s.wallpaper.look.blur,
                     |s, v| s.wallpaper.look.blur = v,
                 ),
                 tint: level(
                     "tint",
-                    t!("Accent tint"),
+                    || t!("Accent tint"),
                     |s| s.wallpaper.look.tint,
                     |s, v| s.wallpaper.look.tint = v,
                 ),
                 edges: level(
                     "edges",
-                    t!("Faded edges"),
+                    || t!("Faded edges"),
                     |s| s.wallpaper.look.vignette,
                     |s, v| s.wallpaper.look.vignette = v,
                 ),
                 grain: level(
                     "grain",
-                    t!("Film grain"),
+                    || t!("Film grain"),
                     |s| s.wallpaper.look.grain,
                     |s, v| s.wallpaper.look.grain = v,
                 ),
                 texture: level(
                     "texture",
-                    t!("Texture strength"),
+                    || t!("Texture strength"),
                     |s| s.wallpaper.look.texture_strength,
                     |s, v| s.wallpaper.look.texture_strength = v,
                 ),
                 cover: level(
                     "cover",
-                    t!("Pane opacity"),
+                    || t!("Pane opacity"),
                     |s| s.wallpaper.look.cover,
                     |s, v| s.wallpaper.look.cover = v,
                 ),

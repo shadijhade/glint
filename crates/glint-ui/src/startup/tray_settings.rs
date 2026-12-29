@@ -20,6 +20,8 @@ struct TrayApplied {
     keep: bool,
     /// The icon is in the tray.
     icon: bool,
+    /// What it says under the pointer, in the language spoken.
+    tip: SharedString,
 }
 
 impl Global for TrayApplied {}
@@ -98,6 +100,7 @@ pub(super) fn configure_tray(cx: &mut App, in_tray: bool) {
         shortcut: shortcut.clone(),
         keep,
         icon: keep && !hidden,
+        tip: tray::tip(),
     };
     let applied = cx.try_global::<TrayApplied>();
     if applied == Some(&wanted) {

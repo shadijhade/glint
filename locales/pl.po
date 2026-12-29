@@ -14578,6 +14578,16 @@ msgstr ""
 msgid "Take back the last import"
 msgstr "Cofnij ostatni import"
 
+#: crates/glint-views/src/components/settings/language.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Interface language"
+msgstr "Język interfejsu"
+
+#. the language of Glint's own words is Windows'. {language} is what that is ("English").
+#: crates/glint-views/src/components/settings/language.rs
+msgid "System ({language})"
+msgstr "Systemowy ({language})"
+
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
 msgstr "{name}: nasycenie i jasność"
@@ -14601,18 +14611,6 @@ msgstr "{name} jako #rrggbb"
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Remove all"
 msgstr "Usuń wszystko"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
-msgstr "Dodaj folder lub wzorzec, np. node_modules lub *.tmp"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add a pattern: folder, *.log, or file name"
-msgstr "Dodaj wzorzec: folder, *.log lub nazwę pliku"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add types, e.g. docx, xlsx, zip"
-msgstr "Dodaj typy, np. docx, xlsx, zip"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "A program's name or path"
@@ -15329,6 +15327,18 @@ msgstr "Dodaj szybki folder"
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add types of files"
 msgstr "Dodaj typy plików"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
+msgstr "Dodaj folder lub wzorzec, np. node_modules lub *.tmp"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add a pattern: folder, *.log, or file name"
+msgstr "Dodaj wzorzec: folder, *.log lub nazwę pliku"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add types, e.g. docx, xlsx, zip"
+msgstr "Dodaj typy, np. docx, xlsx, zip"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by name searches"

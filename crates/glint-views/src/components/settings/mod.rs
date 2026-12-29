@@ -21,6 +21,7 @@ pub mod instant;
 pub mod integration;
 mod keyboard;
 mod labels;
+mod language;
 pub(crate) mod level;
 pub(crate) mod mixer;
 mod overview;
@@ -52,6 +53,8 @@ mod tests_keyboard;
 #[cfg(test)]
 mod tests_labels;
 #[cfg(test)]
+mod tests_language;
+#[cfg(test)]
 mod tests_look;
 #[cfg(test)]
 mod tests_plugins;
@@ -69,6 +72,8 @@ use crate::theme::{Region, region};
 use crate::{core_bridge, dialogs, persistence, state, t, theme};
 use glint_core::openers::Opener;
 use glint_model::store::{AppState, Settings};
+use language::LanguageList;
+use pattern::{PatternEditor, Which};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -185,11 +190,12 @@ pub struct SettingsView {
     pub(crate) shortcut_box: Entity<InputState>,
     pub(crate) shortcut_error: Option<SharedString>,
     // The parts that talk to the PC.
-    pub(crate) find_exclusions: Entity<pattern::PatternEditor>,
-    pub(crate) exclusions: Entity<pattern::PatternEditor>,
-    pub(crate) quick_renames: Entity<pattern::PatternEditor>,
-    pub(crate) quick_folders: Entity<pattern::PatternEditor>,
-    pub(crate) icon_types: Entity<pattern::PatternEditor>,
+    language: LanguageList,
+    pub(crate) find_exclusions: Entity<PatternEditor>,
+    pub(crate) exclusions: Entity<PatternEditor>,
+    pub(crate) quick_renames: Entity<PatternEditor>,
+    pub(crate) quick_folders: Entity<PatternEditor>,
+    pub(crate) icon_types: Entity<PatternEditor>,
     pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
     pub(crate) keyboard: Entity<keyboard::ShortcutRows>,
     pub(crate) text: Entity<text::TextPanel>,
@@ -242,48 +248,9 @@ impl SettingsView {
         Some(button.into_any_element())
     }
 
-    /// The editors of the folders and patterns that searches and text skip.
-    fn pattern_editors(
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> (Entity<pattern::PatternEditor>, Entity<pattern::PatternEditor>) {
-        let find_exclusions = cx.new(|cx| {
-            pattern::PatternEditor::new(
-                pattern::Which::FindExclusions,
-                t!("Add a folder or pattern, e.g. node_modules or *.tmp"),
-                window,
-                cx,
-            )
-        });
-        let exclusions = cx.new(|cx| {
-            pattern::PatternEditor::new(
-                pattern::Which::TextExclusions,
-                t!("Add a pattern: folder, *.log, or file name"),
-                window,
-                cx,
-            )
-        });
-        (find_exclusions, exclusions)
-    }
-
-    /// The editors of the quick renames' patterns and the quick folders' names.
-    fn quick_editors(
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> (Entity<pattern::PatternEditor>, Entity<pattern::PatternEditor>) {
-        // Not `t!`: it would read the braces as blanks to fill.
-        let renames = cx.new(|cx| {
-            pattern::PatternEditor::new(pattern::Which::QuickRenames, "{now:yyyyMMdd}_{name}".into(), window, cx)
-        });
-        let folders = cx
-            .new(|cx| pattern::PatternEditor::new(pattern::Which::QuickFolders, "{now:yyyy-MM-dd}".into(), window, cx));
-        (renames, folders)
-    }
-
-    /// The editor of the types of files that have Windows' icons.
-    fn icon_types_editor(window: &mut Window, cx: &mut Context<Self>) -> Entity<pattern::PatternEditor> {
-        let example = t!("Add types, e.g. docx, xlsx, zip");
-        cx.new(|cx| pattern::PatternEditor::new(pattern::Which::IconTypes, example, window, cx))
+    /// The editor of the list that `which` names.
+    fn editor(which: Which, window: &mut Window, cx: &mut Context<Self>) -> Entity<PatternEditor> {
+        cx.new(|cx| PatternEditor::new(which, window, cx))
     }
 
     /// The settings' parts that are views of their own: instant search, the tools, File Explorer's rows and About.
@@ -327,25 +294,12 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> Self {
         let settings = state::settings(cx).clone();
-        let input = |window: &mut Window, cx: &mut Context<Self>, text: &str, placeholder: SharedString| {
-            cx.new(|cx| {
-                InputState::new(window, cx)
-                    .default_value(text.to_string())
-                    .placeholder(placeholder)
-            })
-        };
         #[expect(clippy::disallowed_methods, reason = "the box shows the editor's path as text")]
-        let editor_path = input(
-            window,
-            cx,
-            &settings.editor_path.to_string_lossy(),
-            t!("A program's name or path"),
-        );
-        let shortcut_box = input(window, cx, "", t!("Another shortcut, e.g. Ctrl+Alt+K"));
-        let search = input(window, cx, "", t!("Search settings"));
+        let editor = settings.editor_path.to_string_lossy().into_owned();
+        let editor_path = cx.new(|cx| text_box(|| t!("A program's name or path"), window, cx).default_value(editor));
+        let shortcut_box = cx.new(|cx| text_box(|| t!("Another shortcut, e.g. Ctrl+Alt+K"), window, cx));
+        let search = cx.new(|cx| text_box(|| t!("Search settings"), window, cx));
 
-        let (find_exclusions, exclusions) = Self::pattern_editors(window, cx);
-        let (quick_renames, quick_folders) = Self::quick_editors(window, cx);
         let (instant, tools, integration, about) = Self::panels(&backend, store, window, cx);
         let text = cx.new(|cx| text::TextPanel::new(&backend, window, cx));
         let scroll = ScrollHandle::new();
@@ -411,11 +365,12 @@ impl SettingsView {
             editor_path,
             shortcut_box,
             shortcut_error: None,
-            find_exclusions,
-            exclusions,
-            quick_renames,
-            quick_folders,
-            icon_types: Self::icon_types_editor(window, cx),
+            language: LanguageList::new(window, cx),
+            find_exclusions: Self::editor(Which::FindExclusions, window, cx),
+            exclusions: Self::editor(Which::TextExclusions, window, cx),
+            quick_renames: Self::editor(Which::QuickRenames, window, cx),
+            quick_folders: Self::editor(Which::QuickFolders, window, cx),
+            icon_types: Self::editor(Which::IconTypes, window, cx),
             custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll.clone(), window, cx)),
             keyboard: cx.new(|cx| keyboard::ShortcutRows::new(scroll, window, cx)),
             text,

@@ -616,7 +616,8 @@ pub enum ExplorerEvent {
     PrefetchReady,
     /// The drives were read again.
     DrivesChanged,
-    /// The known folders (Home, Desktop…) were found.
+    /// The known folders (Home, Desktop…) were found, or Glint speaks another language, in which they and the drives
+    /// have other names.
     KnownFoldersChanged,
     /// The set of briefly highlighted paths changed.
     FlashChanged,

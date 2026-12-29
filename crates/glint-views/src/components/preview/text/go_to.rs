@@ -41,7 +41,7 @@ impl TextPreview {
             open.input.clone()
         } else {
             let before = window.focused(cx).map(|focused| focused.downgrade());
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Go to line")));
+            let input = cx.new(|cx| text_box(|| t!("Go to line"), window, cx));
             self.line_box = Some(LineBox {
                 _events: cx.subscribe_in(&input, window, Self::on_line_box),
                 input: input.clone(),

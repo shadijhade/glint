@@ -18,7 +18,7 @@
 //! changed in the window itself stays the window's until the main window changes it too.
 
 use crate::theme::{self, Looks};
-use crate::{interface_size, shortcuts};
+use crate::{i18n, interface_size, shortcuts};
 use glint_model::store::Settings;
 use gpui_kit::{App, Global};
 use std::path::PathBuf;
@@ -71,11 +71,19 @@ pub fn try_settings(cx: &App) -> Option<&Settings> {
 }
 
 /// Changes the settings, then re-applies what depends on them and redraws every window. The theme is applied
-/// again only when a setting it reads changed: most changes (a sort, a zoom notch, a column's width) don't.
+/// again only when a setting it reads changed, or the language, by which it turns the kit's own parts and picks the fonts
+/// for Chinese: most changes (a sort, a zoom notch, a column's width) don't.
 pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
-    change(&mut cx.global_mut::<UiState>().settings);
+    let settings_now = &mut cx.global_mut::<UiState>().settings;
+    let before = settings_now.language;
+    change(settings_now);
+    let language = settings_now.language;
+    let speaks_another = language != before;
+    if speaks_another {
+        i18n::choose(language, cx);
+    }
     let looks = Looks::from(settings(cx));
-    if theme::set_looks(cx, looks) {
+    if theme::set_looks(cx, looks) || speaks_another {
         theme::apply(cx);
     }
     let size = settings(cx).interface_size;
@@ -91,6 +99,7 @@ pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
 mod tests {
     use super::*;
     use glint_kit::actions::Back;
+    use glint_model::i18n::Language;
     use glint_model::shortcuts::Shortcuts;
     use glint_model::store::{Accent, Backdrop, FontSize, Theme};
     use gpui_kit::{TestAppContext, px};
@@ -121,6 +130,41 @@ mod tests {
             assert_eq!(key().as_deref(), Some("Alt+A"));
             update(cx, |s| s.shortcuts = Shortcuts::default());
             assert_eq!(key().as_deref(), Some("Alt+Left"));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn the_language_chosen_is_spoken_at_once_and_turns_the_kits_own_parts(cx: &mut TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(|cx| {
+            crate::testing::init(cx);
+            let speak = |language, cx: &mut App| update(cx, |s| s.language = language);
+            let turned = |cx: &App| gpui_kit::component::Theme::global(cx).notification.right_to_left;
+            speak(Some(Language::De), cx);
+            assert_eq!(crate::t!("Search settings"), "Einstellungen durchsuchen");
+            assert!(!turned(cx));
+            speak(Some(Language::Ar), cx);
+            assert!(i18n::is_rtl() && turned(cx));
+            // What else changes leaves the language alone.
+            update(cx, |s| s.show_hidden = !s.show_hidden);
+            assert_eq!(i18n::language(), Language::Ar);
+            speak(None, cx);
+            assert_eq!(crate::t!("Search settings"), "Search settings");
+            assert!(!i18n::is_rtl() && !turned(cx));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn text_is_laid_out_as_chinese_while_glint_speaks_it(cx: &mut TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(|cx| {
+            crate::testing::init(cx);
+            assert_eq!(cx.text_system().locale(), None, "the region's");
+            update(cx, |s| s.language = Some(Language::ZhHans));
+            assert_eq!(cx.text_system().locale(), Some("zh-CN"));
+            update(cx, |s| s.language = Some(Language::Ru));
+            assert_eq!(cx.text_system().locale(), None, "Russian has its own letters");
+            update(cx, |s| s.language = None);
         });
     }
 

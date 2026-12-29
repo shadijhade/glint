@@ -116,23 +116,23 @@ fn bmp(width: u32, height: u32) -> Vec<u8> {
 }
 
 /// A temp folder with a text file and a picture in it, so the preview has something real to read.
-struct Files {
+pub(crate) struct Files {
     dir: Scratch,
 }
 
 impl Files {
-    fn new(tag: &str) -> Self {
+    pub(crate) fn new(tag: &str) -> Self {
         let dir = Scratch::new(&format!("a11y-{tag}"));
         let _ = std::fs::write(dir.join("notes.txt"), "Some notes\nA second line\n");
         let _ = std::fs::write(dir.join("pic.bmp"), bmp(8, 8));
         Files { dir }
     }
 
-    fn path(&self) -> String {
+    pub(crate) fn path(&self) -> String {
         self.dir.to_string_lossy().into_owned()
     }
 
-    fn join(&self, name: &str) -> String {
+    pub(crate) fn join(&self, name: &str) -> String {
         self.dir.join(name).to_string_lossy().into_owned()
     }
 }
@@ -145,7 +145,7 @@ fn open_workspace(cx: &mut TestAppContext, files: &Files, rtl: bool) -> (VisualT
 }
 
 /// [`open_workspace`], with the fake disk too (to say what a search inside files finds).
-fn open_workspace_on(
+pub(crate) fn open_workspace_on(
     cx: &mut TestAppContext,
     files: &Files,
     rtl: bool,
@@ -210,7 +210,7 @@ fn open_workspace_on(
 /// Lets the window come to rest with `done` holding: rounds of the test clock moving on (the preview waits a
 /// moment before it reads the selection) and of what is ready running, until what core's threads read for the
 /// window is in: the preview's file and the rows' facts.
-fn settle(
+pub(crate) fn settle(
     cx: &mut VisualTestContext,
     workspace: &Entity<Workspace>,
     what: &str,
@@ -238,7 +238,7 @@ fn at_rest(cx: &mut VisualTestContext, workspace: &Entity<Workspace>) -> bool {
 }
 
 /// The first pane shows `view`.
-fn shows(view: Shown) -> impl FnMut(&mut VisualTestContext) -> bool {
+pub(crate) fn shows(view: Shown) -> impl FnMut(&mut VisualTestContext) -> bool {
     move |cx| cx.update(|_, cx| shown_in(0, cx) == Some(view))
 }
 
@@ -263,7 +263,7 @@ fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Option<Bounds<Pixe
 
 /// Selects `names` in the folder and waits for the preview to show them, with what it reads: one item's own
 /// preview, or the deck of several.
-fn select(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, files: &Files, names: &[&str]) {
+pub(crate) fn select(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, files: &Files, names: &[&str]) {
     let paths: Vec<String> = names.iter().map(|name| files.join(name)).collect();
     let one = match paths.as_slice() {
         [path] => Some(PathBuf::from(path)),
@@ -283,7 +283,7 @@ fn select(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, files: &Fil
     });
 }
 
-fn go(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, path: &str) {
+pub(crate) fn go(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, path: &str) {
     let location = Location::parse(path);
     let wanted = location.clone();
     cx.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(location, NavOptions::default(), cx)));

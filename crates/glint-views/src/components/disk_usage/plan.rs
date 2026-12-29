@@ -11,9 +11,10 @@
 use super::colors::{AGE_BANDS, ColorMode, GROWTH_ORDER, MapColors, age_band, growth_band};
 use super::model::Shown;
 use crate::kit::rtl_line;
-use crate::theme;
+use crate::{i18n, theme};
 use glint_model::file_types::{TypeGroup, type_group};
 use glint_model::format::format_size;
+use glint_model::i18n::Language;
 use glint_model::num::saturating_u64;
 use glint_model::usage::{FRAME, Hit, UsageLayout, hit_test, is_folder, layout_usage};
 use gpui_kit::{
@@ -328,7 +329,7 @@ struct Placed {
 /// when one of these changes, not per frame.
 #[derive(Default)]
 pub struct LabelCache {
-    key: Option<(u64, theme::TextLook, bool)>,
+    key: Option<(u64, theme::TextLook, Language, bool)>,
     placed: Vec<Placed>,
 }
 
@@ -558,8 +559,8 @@ pub fn paint(
         }
     });
 
-    // Labels are shaped on the first paint of a plan, and again if text is drawn another way.
-    let key = Some((plan.seq, theme::text_look(cx), plan.rtl));
+    // Labels are shaped on the first paint of a plan, and again if text is drawn another way or in another language.
+    let key = Some((plan.seq, theme::text_look(cx), i18n::language(), plan.rtl));
     if cache.key != key {
         cache.placed = place_labels(plan, shown, window);
         cache.key = key;

@@ -30,6 +30,7 @@ use crate::kit::prelude::*;
 use crate::{actions, aware, clipboard, i18n, plugins, t, theme};
 use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
+use glint_model::i18n::Language;
 use glint_model::location::Location;
 use glint_model::mosaic::Mosaic;
 use glint_model::plugins::Plugin;
@@ -256,6 +257,8 @@ struct Seen {
     below: Vec<CrumbView>,
     /// What the search box says it searches ("Search {folder}").
     folder_name: String,
+    /// The language that the names are in.
+    language: Language,
     rtl: bool,
 }
 
@@ -288,6 +291,7 @@ impl Seen {
             && Arc::ptr_eq(&self.drives, explorer.drives())
             && Arc::ptr_eq(&self.known, explorer.known_folders())
             && Arc::ptr_eq(&self.plugins, explorer.plugins())
+            && self.language == i18n::language()
             && self.rtl == i18n::is_rtl()
     }
 
@@ -324,6 +328,7 @@ impl Seen {
             crumbs: crumbs_of(explorer, tab),
             came_from: tab.and_then(|t| t.came_from().cloned()),
             below: below_of(explorer, tab),
+            language: i18n::language(),
             rtl: i18n::is_rtl(),
         }
     }

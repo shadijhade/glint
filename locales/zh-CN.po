@@ -13621,6 +13621,16 @@ msgstr "当其 tag.dat 更改时，其中的新内容会在 Glint 启动或回�
 msgid "Take back the last import"
 msgstr "撤回上次导入"
 
+#: crates/glint-views/src/components/settings/language.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Interface language"
+msgstr "界面语言"
+
+#. the language of Glint's own words is Windows'. {language} is what that is ("English").
+#: crates/glint-views/src/components/settings/language.rs
+msgid "System ({language})"
+msgstr "跟随系统（{language}）"
+
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
 msgstr "{name}：饱和度和亮度"
@@ -13644,18 +13654,6 @@ msgstr "{name}，#rrggbb 形式"
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Remove all"
 msgstr "全部移除"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
-msgstr "添加文件夹或模式，例如 node_modules 或 *.tmp"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add a pattern: folder, *.log, or file name"
-msgstr "添加模式：文件夹、*.log 或文件名"
-
-#: crates/glint-views/src/components/settings/mod.rs
-msgid "Add types, e.g. docx, xlsx, zip"
-msgstr "添加类型，例如 docx、xlsx、zip"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "A program's name or path"
@@ -14357,6 +14355,18 @@ msgstr "添加快速文件夹"
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add types of files"
 msgstr "添加文件类型"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
+msgstr "添加文件夹或模式，例如 node_modules 或 *.tmp"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add a pattern: folder, *.log, or file name"
+msgstr "添加模式：文件夹、*.log 或文件名"
+
+#: crates/glint-views/src/components/settings/pattern.rs
+msgid "Add types, e.g. docx, xlsx, zip"
+msgstr "添加类型，例如 docx、xlsx、zip"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Skipped by name searches"

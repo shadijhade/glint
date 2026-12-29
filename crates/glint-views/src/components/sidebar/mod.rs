@@ -45,11 +45,12 @@ use crate::kit::prelude::*;
 use crate::persistence::Persistence;
 use crate::platform::file_dialog;
 use crate::state::UiState;
-use crate::{persistence, state, t, theme};
+use crate::{i18n, persistence, state, t, theme};
 pub use foot::foot_buttons;
 use glint_core::fsx::CloudDrive;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
+use glint_model::i18n::Language;
 use glint_model::location::Location;
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::into_text;
@@ -197,6 +198,8 @@ struct Switches {
 /// or list of drives is a new `Arc`; holding the ones seen keeps their addresses from being reused), the rest by
 /// value.
 struct Seen {
+    /// What the places and the drives are called in.
+    language: Language,
     location: Location,
     known: Arc<[crate::explorer::KnownFolder]>,
     drives: Arc<[crate::explorer::Drive]>,
@@ -561,6 +564,7 @@ impl Sidebar {
             })
             .unwrap_or_default();
         let seen = Seen {
+            language: i18n::language(),
             known,
             drives,
             plugins,
@@ -744,6 +748,7 @@ impl Sidebar {
             _ => false,
         };
         kept && same_listing
+            && seen.language == i18n::language()
             && seen.labels == s.labels
             && seen.front_group.as_deref() == groups::front(e)
             && seen.location == *e.current_location()

@@ -351,6 +351,12 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Appearance,
+        glint_model::english!("Interface language"),
+        "translation locale speak words english german deutsch spanish español polish polski portuguese português brasil \
+         turkish türkçe russian русский hebrew עברית arabic العربية chinese 简体中文 中文",
+    ),
+    entry(
+        Page::Appearance,
         glint_model::english!("Touchpad haptics"),
         "haptics feedback touchpad vibration tactile",
     ),

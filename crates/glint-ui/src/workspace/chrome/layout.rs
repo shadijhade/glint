@@ -33,12 +33,16 @@ const PANE_COMES_FROM: f32 = 10.;
 /// What a pane, by its number, and the preview pane leave as (`leaves`): what has their room is `uncovered` by them.
 const PANE_OUT: &str = "pane-out";
 const PREVIEW_OUT: &str = "preview-out";
-/// The files and the preview pane beside them, each in a panel of its own.
-const FILES_AND_PREVIEW: &str = "files-preview";
 use crate::theme::{self, Region, region};
 use crate::{explorer, stage, state, t};
 use gpui_kit::base::ResizeHandleState;
 use std::rc::Rc;
+
+/// The files and the preview pane beside them, each in a panel of its own. The kit keeps their widths by their places from
+/// the left, and a window that another language mirrors has them the other way round.
+const fn files_and_preview(rtl: bool) -> &'static str {
+    if rtl { "preview-files" } else { "files-preview" }
+}
 
 impl Workspace {
     /// Pane `pane` of `laid_out`: the view its tab asks for, under its head.
@@ -586,7 +590,7 @@ impl Workspace {
                 let place: [ElementId; 4] = [
                     ("resizable-panel", usize::from(rtl)).into(),
                     std::any::type_name::<ResizablePanel>().into(),
-                    FILES_AND_PREVIEW.into(),
+                    files_and_preview(rtl).into(),
                     std::any::type_name::<ResizablePanelGroup>().into(),
                 ];
                 let files = on_card(files, true, None, cx);
@@ -624,7 +628,7 @@ impl Workspace {
                     .child(pane);
                 // The preview is the last panel from the start, or the first when the window is mirrored.
                 let side_index = usize::from(!rtl);
-                let group = h_resizable(FILES_AND_PREVIEW).on_resize(move |sizes, _, cx| {
+                let group = h_resizable(files_and_preview(rtl)).on_resize(move |sizes, _, cx| {
                     // Where there is room for one width alone nothing was dragged, and the width kept is for more room.
                     if least < most
                         && let Some(width) = sizes.read(cx).sizes().get(side_index)

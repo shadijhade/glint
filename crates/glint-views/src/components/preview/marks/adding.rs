@@ -70,7 +70,7 @@ impl EventEmitter<Add> for AddTag {}
 
 impl AddTag {
     pub(super) fn new(prefix: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Add a tag")));
+        let input = cx.new(|cx| text_box(|| t!("Add a tag"), window, cx));
         let heard = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| match event {
             InputEvent::Focus => this.look_for_tags(window, cx),
             InputEvent::Change => this.typed(window, cx),

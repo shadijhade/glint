@@ -140,7 +140,7 @@ impl Stick {
         let size = cx.new(|cx| {
             Level::new(
                 "sticker-size",
-                t!("Size"),
+                || t!("Size"),
                 move |s| of(s).map_or(Percent::NONE, |sticker| size_of(sticker.size)),
                 move |s, to| change(s, nth, |sticker| sticker.size = size_at(to)),
                 cx,
@@ -150,7 +150,7 @@ impl Stick {
         let turn = cx.new(|cx| {
             Level::new(
                 "sticker-turn",
-                t!("Turn"),
+                || t!("Turn"),
                 move |s| of(s).map_or(HALF, |sticker| turn_of(sticker.turn)),
                 move |s, to| change(s, nth, |sticker| sticker.turn = turn_at(to)),
                 cx,
@@ -160,7 +160,7 @@ impl Stick {
         let strength = cx.new(|cx| {
             Level::new(
                 "sticker-strength",
-                t!("Strength"),
+                || t!("Strength"),
                 move |s| of(s).map_or(Percent::NONE, |sticker| sticker.strength),
                 move |s, to| change(s, nth, |sticker| sticker.strength = to),
                 cx,

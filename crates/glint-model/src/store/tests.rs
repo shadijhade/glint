@@ -3,6 +3,7 @@ use crate::custom::CustomCommand;
 use crate::entries::{FoldersAt, SortKey};
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
+use crate::i18n::Language;
 use crate::paths::KnownId;
 use crate::style::{BarAt, HeadSize};
 use std::ffi::OsString;
@@ -205,6 +206,35 @@ fn the_order_of_the_sidebar_is_kept_once_a_section_was_moved() {
         "{json}"
     );
     assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
+fn the_language_is_windows_own_and_kept_once_one_was_chosen() {
+    let mut state = AppState::default();
+    assert_eq!(state.settings.language, None);
+    assert!(!persisted_json(&state).unwrap().contains(r#""language""#));
+    for language in Language::OFFERED {
+        state.settings.language = Some(language);
+        let json = persisted_json(&state).unwrap();
+        assert!(json.contains(&format!(r#""language":"{}""#, language.code())), "{json}");
+        assert_eq!(load_persisted(&json), state);
+    }
+}
+
+#[test]
+fn a_language_that_isnt_offered_reads_as_windows_own() {
+    let read = |language: &str| {
+        let json = format!(r#"{{"state":{{"settings":{{"language":{language},"theme":"dark"}}}},"version":0}}"#);
+        let settings = load_persisted(&json).settings;
+        assert_eq!(settings.theme, Theme::Dark, "the rest is read: {language}");
+        settings.language
+    };
+    assert_eq!(read(r#""de""#), Some(Language::De));
+    assert_eq!(read(r#""zh-cn""#), Some(Language::ZhHans));
+    // What Glint wrote up to 0.12, what a later version may, and the language for testing.
+    for none in ["null", r#""system""#, r#""fr""#, r#""qps-ploc""#, "7"] {
+        assert_eq!(read(none), None, "{none}");
+    }
 }
 
 #[test]

@@ -1555,6 +1555,9 @@ pub trait PlatformTextSystem: Send + Sync {
     fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()>;
     /// Installs a nonblocking sink for unresolved grapheme clusters.
     fn set_missing_glyph_sink(&self, _sink: Option<Arc<dyn MissingGlyphSink>>) {}
+    /// Glint: lays text out as text of `locale` from now on, or of the user's own region where it is `None`
+    /// ([`crate::TextSystem::set_locale`]).
+    fn set_locale(&self, _locale: Option<&'static str>) {}
     /// Get all available font names.
     fn all_font_names(&self) -> Vec<String>;
     /// Get the font ID for a font descriptor.

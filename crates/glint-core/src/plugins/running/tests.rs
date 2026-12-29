@@ -6,6 +6,7 @@ mod thumbnails;
 use super::*;
 use crate::host::async_runtime::block_on;
 use crate::testing::Scratch;
+use glint_model::i18n::speaking;
 use glint_model::paths::into_text;
 use glint_model::plugins::form::Held;
 use glint_model::plugins::wire::{GREETING, Message, Said};
@@ -30,6 +31,7 @@ fn code_process() {
         to: io::stdout(),
         asked: 0,
         left: None,
+        language: Json::Null,
     };
     // Not `eprintln!`, which the test runner keeps for itself.
     writeln!(io::stderr(), "The code is {kind}").expect("Glint reads");
@@ -43,7 +45,11 @@ fn code_process() {
             let answer = match &*method {
                 "start" if kind == "broken" => Err(Failure::Broken("x is not defined".into())),
                 "start" if kind == "slow" => continue,
-                "start" | "ping" => Ok(json!({})),
+                "start" => {
+                    code.language = params["language"].clone();
+                    Ok(json!({}))
+                }
+                "ping" => Ok(json!({})),
                 "closed" => code.closed(),
                 "command" => code.command(id, &params),
                 "press" => code.press(&params),
@@ -106,6 +112,8 @@ struct Code {
     asked: u64,
     /// The file that it still writes once its page is closed.
     left: Option<Json>,
+    /// What it was told that Glint speaks.
+    language: Json,
 }
 
 impl Code {
@@ -210,6 +218,7 @@ impl Code {
                 Ok(json!(count.to_string()))
             }
             "process" => Ok(json!(std::process::id().to_string())),
+            "speaks" => Ok(self.language.clone()),
             "offers" => self.offers(page),
             "asks at once" => {
                 self.offers(page)?;
@@ -457,7 +466,7 @@ fn until(mut is_so: impl FnMut() -> bool) {
 /// With these, what the code writes looks as Glint's own does.
 #[test]
 fn the_code_is_told_how_numbers_are_written_here() {
-    let start = start();
+    let start = start(Language::En);
     assert_eq!((&*start.decimal, &*start.group), (".", ","));
     let is_region = !start.region.is_empty() && !start.region.contains('_');
     assert!(is_region, "{}", start.region);
@@ -704,6 +713,19 @@ fn one_process_has_a_plugins_commands_until_its_files_change() {
     drop(still);
     until(|| old.now().stage == Stage::Ended);
     assert_eq!(played.page_of("process"), second);
+}
+
+#[test]
+fn another_language_starts_a_process_that_is_told_it() {
+    let played = Played::new("run-speaks", "fine");
+    let german = |function: &str| speaking(Language::De, || played.page_of(function));
+    let first = played.page_of("process");
+    assert_eq!(played.page_of("speaks"), "en");
+    assert_eq!(german("speaks"), "de");
+    let second = german("process");
+    assert_ne!(second, first);
+    assert_eq!(german("process"), second);
+    assert_eq!(played.page_of("speaks"), "en");
 }
 
 #[test]

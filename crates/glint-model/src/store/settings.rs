@@ -9,6 +9,7 @@ use crate::file_dialog::FileDialogSettings;
 use crate::file_types::brings_an_icon;
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
+use crate::i18n::Language;
 use crate::marks::{Label, default_labels};
 use crate::path_json;
 use crate::plugins::{OfPlugin, extension};
@@ -240,6 +241,8 @@ pub struct ColumnWidths {
 /// written only once it differs from the default.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
+    /// The interface's language. `None`, the default, which isn't written, for the one Windows is in.
+    pub language: Option<Language>,
     /// The interface theme, `System` by default.
     pub theme: Theme,
     /// The window backdrop, Mica by default.
@@ -406,6 +409,15 @@ pub struct TextSearchSettings {
     pub show_line_numbers: bool,
     /// Whether text searches are recorded in the search history, on by default.
     pub save_search_history: bool,
+}
+
+impl Default for TextSearchSettings {
+    fn default() -> Self {
+        Self {
+            show_line_numbers: true,
+            save_search_history: true,
+        }
+    }
 }
 
 /// Previews of files.
@@ -819,6 +831,7 @@ impl Default for Settings {
     fn default() -> Self {
         let strings = |items: &[&str]| items.iter().map(|s| (*s).to_string()).collect::<Vec<String>>();
         Settings {
+            language: None,
             theme: Theme::System,
             backdrop: Backdrop::Mica,
             accent: Accent::Glint,
@@ -864,10 +877,7 @@ impl Default for Settings {
             quick_renames: strings(&QUICK_RENAMES),
             quick_folders: strings(&["{now:yyyy-MM-dd}", "{now:yyyyMMdd_HHmm}"]),
             custom_commands: Vec::new(),
-            text_search: TextSearchSettings {
-                show_line_numbers: true,
-                save_search_history: true,
-            },
+            text_search: TextSearchSettings::default(),
             preview: PreviewSettings {
                 show_preview_pane: true,
                 list_thumbnails: true,
@@ -976,6 +986,7 @@ impl Settings {
     /// How many of the settings that a file says nothing of while they are at their default aren't.
     fn chosen(&self) -> usize {
         let chosen = [
+            is_chosen(&self.language),
             is_chosen(&self.text_weight),
             is_chosen(&self.font),
             is_chosen(&self.head_font),
@@ -1052,6 +1063,7 @@ impl Serialize for Settings {
         use serde::ser::SerializeStruct as _;
         let fields = 52 + self.chosen();
         let mut out = serializer.serialize_struct("Settings", fields)?;
+        write_chosen(&mut out, "language", &self.language.map(Language::code))?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
@@ -1171,7 +1183,26 @@ lenient_deserialize!(CleanupSettings {
     "bigAtLeast" => big_at_least,
     "prefetch" => prefetch,
 });
+
+/// Reads the interface's language: the code of one that Settings offers. None is chosen for `null`, and for the
+/// "system" that Glint wrote up to 0.12.
+///
+/// # Errors
+///
+/// When `value` is no text, or names no language that Settings offers.
+fn read_language(value: serde_json::Value) -> Result<Option<Language>, serde_json::Error> {
+    let code: Option<String> = serde_json::from_value(value)?;
+    let Some(code) = code.filter(|code| code != "system") else {
+        return Ok(None);
+    };
+    Language::from_code(&code)
+        .filter(|language| Language::OFFERED.contains(language))
+        .map(Some)
+        .ok_or_else(|| serde::de::Error::custom(format_args!("{code}: no language of Glint's")))
+}
+
 lenient_deserialize!(Settings {
+    "language" => language with read_language,
     "theme" => theme,
     "backdrop" => backdrop,
     "accent" => accent,

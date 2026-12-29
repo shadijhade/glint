@@ -2,13 +2,12 @@
 //!
 //! A line for each thing worth setting up, with how it stands and the one thing to do about it: Instant search (on, with
 //! how many files it knows, or Index all drives), Quick search (its key), Tools (how many are ready, Update all) and
-//! Windows (which program folders open in). A line opens its page. The theme is chosen right there.
+//! Windows (which program folders open in). A line opens its page. The language and the theme are chosen right there.
 
-use super::SettingsView;
 use super::appearance::themes;
 use super::backend::IndexState;
 use super::pages::Page;
-use super::widgets;
+use super::{SettingsView, language, widgets};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_count;
@@ -34,10 +33,12 @@ impl SettingsView {
     pub(super) fn overview(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mut lines = vec![self.instant_line(cx), self.quick_line(cx), self.tools_line(cx)];
         lines.extend(self.windows_line(cx));
-        let count = lines.len();
+        // With the language after them.
+        let count = lines.len() + 1;
         let lines = lines.into_iter().enumerate();
         let lines = lines.map(|(at, line)| Self::line(line, widgets::pressed_row(at, count), t, cx));
-        let lines = lines.collect();
+        let mut lines: Vec<AnyElement> = lines.collect();
+        lines.push(self.language_line(t));
         let theme = themes("overview-theme", state::settings(cx).theme, cx);
         col()
             .id("settings-overview")
@@ -174,6 +175,33 @@ impl SettingsView {
         })
     }
 
+    /// The line of the language, with the list to choose it from.
+    fn language_line(&self, t: &theme::Tokens) -> AnyElement {
+        let name = language::label();
+        row_start()
+            .id("settings-tile-language")
+            .role(Role::Group)
+            .aria_label(name.clone())
+            .test_support()
+            .gap(space(3.5))
+            .px(space(4.))
+            .py(space(3.))
+            // As wide as the edge that the other lines have for the keyboard.
+            .border_1()
+            .border_color(transparent_black())
+            .child(sign(IconName::Languages, t))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(name),
+            )
+            .child(self.language.draw("overview-language"))
+            .into_any_element()
+    }
+
     /// One line, in its row of the card: its page's sign and name, how that stands, and its button. A press anywhere
     /// else on it opens the page.
     fn line(line: Line, row_of_card: Div, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -184,13 +212,6 @@ impl SettingsView {
             Tone::Plain => None,
         };
         let (over, ring) = (t.accent, t.ring);
-        let sign = row()
-            .size(space(9.))
-            .flex_none()
-            .justify_center()
-            .rounded(theme::size::RADIUS_LG)
-            .bg(t.muted)
-            .child(icon(page.icon()).size(space(4.5)).text_color(t.foreground));
         let words = col()
             .flex_1()
             .min_w_0()
@@ -231,10 +252,21 @@ impl SettingsView {
                 // The card goes, so the keyboard goes on into the page.
                 window.focus(&this.focus, cx);
             }))
-            .child(sign)
+            .child(sign(page.icon(), t))
             .child(words)
             .children(action)
             .child(widgets::leads_on(t))
             .into_any_element()
     }
+}
+
+/// The sign a line begins with, in its box.
+fn sign(name: IconName, t: &theme::Tokens) -> Div {
+    row()
+        .size(space(9.))
+        .flex_none()
+        .justify_center()
+        .rounded(theme::size::RADIUS_LG)
+        .bg(t.muted)
+        .child(icon(name).size(space(4.5)).text_color(t.foreground))
 }

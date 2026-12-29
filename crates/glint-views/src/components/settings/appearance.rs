@@ -2,7 +2,7 @@
 //! what of Settings → Layout is no part of a theme.
 
 use super::widgets::{self, named, setting_row, stacked_row};
-use super::{SettingsView, picture};
+use super::{SettingsView, language, picture};
 use crate::components::keyed::keyed;
 use crate::components::segments::{self, Segment};
 use crate::components::style::{keep, knobs::Section};
@@ -12,8 +12,8 @@ use crate::{actions, state, t};
 use glint_model::store::{Accent, Backdrop, HiddenSettings, InterfaceSize, Settings, Theme};
 
 impl SettingsView {
-    /// The theme and its colors.
-    pub(super) fn appearance(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    /// The theme and its colors, how large all of it is, and the language it speaks.
+    pub(super) fn appearance(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mica_missing = s.backdrop == Backdrop::Mica && !theme::backdrop_on(cx);
         let rows = vec![
             stacked_row(t!("Theme"), None, themes("theme", s.theme, cx), t),
@@ -75,6 +75,12 @@ impl SettingsView {
                 |s, v| s.interface_size = v,
                 t,
                 cx,
+            ),
+            setting_row(
+                language::label(),
+                None,
+                vec![self.language.draw("settings-language")],
+                t,
             ),
         ];
         widgets::section("appearance", t!("Appearance"), None, rows, t)

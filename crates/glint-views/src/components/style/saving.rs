@@ -30,11 +30,11 @@ pub(crate) struct Saving {
 
 impl Saving {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut input = |placeholder: SharedString| cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-        let name = input(t!("Name of the theme"));
-        let author = input(t!("Your name (optional)"));
-        let about = input(t!("A line about it (optional)"));
-        let tags = input(t!("Tags: dark, calm, blue"));
+        let mut input = |words: fn() -> SharedString| cx.new(|cx| text_box(words, window, cx));
+        let name = input(|| t!("Name of the theme"));
+        let author = input(|| t!("Your name (optional)"));
+        let about = input(|| t!("A line about it (optional)"));
+        let tags = input(|| t!("Tags: dark, calm, blue"));
         let mut heard: Vec<Subscription> = [&name, &author, &about, &tags]
             .into_iter()
             .map(|input| {

@@ -75,6 +75,8 @@ struct DirectWriteState {
     /// Glint: cached `IDWriteTextFormat1` by `(font_id, font_size_bits)` so `layout_line` avoids
     /// `CreateTextFormat` + `SetFontFallback` COM allocations on every shaped line miss.
     text_format_cache: HashMap<(FontId, u32), IDWriteTextFormat1>,
+    /// Glint: the locale that text is of, where it isn't the user's own region.
+    text_locale: Option<HSTRING>,
 }
 
 impl DirectWriteTextSystem {
@@ -127,6 +129,7 @@ impl DirectWriteTextSystem {
                 font_info_cache: HashMap::default(),
                 layout_line_scratch: Vec::new(),
                 text_format_cache: HashMap::default(),
+                text_locale: None,
             }),
         })
     }
@@ -135,6 +138,12 @@ impl DirectWriteTextSystem {
 impl PlatformTextSystem for DirectWriteTextSystem {
     fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
         self.state.write().add_fonts(&self.components, fonts)
+    }
+
+    fn set_locale(&self, locale: Option<&'static str>) {
+        let mut state = self.state.write();
+        state.text_locale = locale.map(HSTRING::from);
+        state.text_format_cache.clear();
     }
 
     fn all_font_names(&self) -> Vec<String> {
@@ -525,7 +534,7 @@ impl DirectWriteState {
                                 font_info.font_face.GetStyle(),
                                 DWRITE_FONT_STRETCH_NORMAL,
                                 font_size.as_f32(),
-                                &components.locale,
+                                self.text_locale.as_ref().unwrap_or(&components.locale),
                             )?
                             .cast()?;
                         if let Some(ref fallbacks) = font_info.fallbacks {

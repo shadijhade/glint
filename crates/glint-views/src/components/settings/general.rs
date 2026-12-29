@@ -259,7 +259,7 @@ impl SettingsView {
         }
         let s = state::settings(cx).clone();
         Some(match slot {
-            "appearance" => Self::appearance(&s, t, cx),
+            "appearance" => self.appearance(&s, t, cx),
             "hidden-parts" => Self::hidden_parts(&s, t),
             "touchpad" => Self::touchpad(&s, t),
             "text" => self.text.clone().into_any_element(),

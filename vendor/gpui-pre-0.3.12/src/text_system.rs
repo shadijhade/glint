@@ -238,6 +238,8 @@ pub struct TextSystem {
     font_generation: Arc<AtomicUsize>,
     /// Glint: how much heavier every font is than it is asked for ([`Self::set_heavier`]).
     heavier: AtomicU16,
+    /// Glint: the locale that text is of, where it isn't the user's own region ([`Self::set_locale`]).
+    locale: Mutex<Option<&'static str>>,
     missing_glyph_reporter: Arc<MissingGlyphReporter>,
     missing_glyph_receiver: Mutex<Option<MissingGlyphReceiver>>,
 }
@@ -275,6 +277,7 @@ impl TextSystem {
             ],
             font_generation: Arc::default(),
             heavier: AtomicU16::default(),
+            locale: Mutex::default(),
             missing_glyph_reporter: Arc::new(MissingGlyphReporter {
                 generation: missing_glyph_generation.clone(),
                 sender,
@@ -322,6 +325,25 @@ impl TextSystem {
     /// Glint: how much heavier every font is than it is asked for.
     pub fn heavier(&self) -> u16 {
         self.heavier.load(Ordering::Acquire)
+    }
+
+    /// Glint: lays text out as text of `locale` ("zh-CN") from now on, or of the user's own region where it is `None`. By
+    /// it the platform takes a font for the characters that the text's own font doesn't have: those that Chinese and
+    /// Japanese share are drawn differently for each. What was shaped before is shaped anew, once its window is drawn
+    /// again.
+    pub fn set_locale(&self, locale: Option<&'static str>) {
+        let mut current = self.locale.lock();
+        if *current != locale {
+            *current = locale;
+            self.platform_text_system.set_locale(locale);
+            self.wrapper_pool.lock().clear();
+            self.font_generation.fetch_add(1, Ordering::Release);
+        }
+    }
+
+    /// Glint: the locale that text is of, where it isn't the user's own region.
+    pub fn locale(&self) -> Option<&'static str> {
+        *self.locale.lock()
     }
 
     /// Glint: the platform's font for `font`, as much heavier as [`Self::set_heavier`] asks for.

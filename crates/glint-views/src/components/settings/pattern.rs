@@ -74,6 +74,18 @@ impl Which {
         }
     }
 
+    /// What the text box shows while it is empty.
+    fn example(self) -> SharedString {
+        match self {
+            Which::FindExclusions => t!("Add a folder or pattern, e.g. node_modules or *.tmp"),
+            Which::TextExclusions => t!("Add a pattern: folder, *.log, or file name"),
+            // Not `t!`: it would read the braces as blanks to fill.
+            Which::QuickRenames => "{now:yyyyMMdd}_{name}".into(),
+            Which::QuickFolders => "{now:yyyy-MM-dd}".into(),
+            Which::IconTypes => t!("Add types, e.g. docx, xlsx, zip"),
+        }
+    }
+
     /// What the list of chips is called.
     fn list_label(self) -> SharedString {
         match self {
@@ -127,9 +139,8 @@ pub struct PatternEditor {
 }
 
 impl PatternEditor {
-    /// An editor of `which`, its box showing `placeholder`.
-    pub fn new(which: Which, placeholder: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+    pub fn new(which: Which, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let input = cx.new(|cx| text_box(move || which.example(), window, cx));
         let on_input = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| match event {
             InputEvent::PressEnter { .. } => this.add(window, cx),
             InputEvent::Change => cx.notify(),

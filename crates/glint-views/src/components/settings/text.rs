@@ -151,8 +151,10 @@ type Faces = SelectState<SearchableVec<Face>>;
 
 /// The section.
 pub(crate) struct TextPanel {
+    backend: Arc<dyn Backend>,
     /// The fonts installed, once they are read.
     families: Option<Vec<Family>>,
+    reading: Task<()>,
     lists: [(Written, Entity<Faces>); 3],
     _subscriptions: Vec<Subscription>,
 }
@@ -177,8 +179,23 @@ impl TextPanel {
         subscriptions.push(cx.observe_global_in::<state::UiState>(window, |this, window, cx| {
             this.fill(window, cx);
         }));
-        let reading = backend.fonts(i18n::language().code().to_owned());
-        cx.spawn_in(window, async move |this, cx| {
+        subscriptions.push(cx.observe_global_in::<i18n::Spoken>(window, Self::read));
+        let mut this = Self {
+            backend: backend.clone(),
+            families: None,
+            reading: Task::ready(()),
+            lists,
+            _subscriptions: subscriptions,
+        };
+        this.read(window, cx);
+        this.fill(window, cx);
+        this
+    }
+
+    /// Reads the fonts installed, with their titles in the language spoken now.
+    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let reading = self.backend.fonts(i18n::language().code().to_owned());
+        self.reading = cx.spawn_in(window, async move |this, cx| {
             // Without them there is still Glint's own font to go back to.
             let families = reading.await.unwrap_or_default();
             this.update_in(cx, |this, window, cx| {
@@ -186,15 +203,7 @@ impl TextPanel {
                 this.fill(window, cx);
             })
             .ok();
-        })
-        .detach();
-        let mut this = Self {
-            families: None,
-            lists,
-            _subscriptions: subscriptions,
-        };
-        this.fill(window, cx);
-        this
+        });
     }
 
     /// Puts the fonts in the lists, each on the one chosen.

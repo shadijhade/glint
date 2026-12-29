@@ -27,7 +27,7 @@ pub(crate) struct Level {
     /// Its element's name, after `settings-level-`.
     slot: &'static str,
     /// What it is called for a screen reader: its row's label.
-    name: SharedString,
+    name: fn() -> SharedString,
     get: Rc<dyn Fn(&Settings) -> Percent>,
     set: Put,
     /// What is said of a percent of it.
@@ -42,7 +42,7 @@ pub(crate) struct Level {
 impl Level {
     pub(crate) fn new(
         slot: &'static str,
-        name: SharedString,
+        name: fn() -> SharedString,
         get: impl Fn(&Settings) -> Percent + 'static,
         set: impl Fn(&mut Settings, Percent) + 'static,
         cx: &mut Context<Self>,
@@ -67,7 +67,7 @@ impl Level {
 
     /// What it is called: its row's label too.
     pub(crate) fn name(&self) -> SharedString {
-        self.name.clone()
+        (self.name)()
     }
 
     fn at(&self, cx: &App) -> Percent {
@@ -230,7 +230,7 @@ impl Render for Level {
                 div()
                     .id(widgets::id(&["settings-level", self.slot]))
                     .role(Role::Slider)
-                    .aria_label(self.name.clone())
+                    .aria_label(self.name())
                     .aria_value(said.clone())
                     .aria_numeric_value(f64::from(at.get()))
                     .aria_min_numeric_value(0.)

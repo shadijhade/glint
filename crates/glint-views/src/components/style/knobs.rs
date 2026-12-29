@@ -22,7 +22,7 @@ use glint_model::wallpaper::Percent;
 pub(crate) struct Knob {
     /// Its elements' name.
     pub(crate) slot: &'static str,
-    name: fn() -> SharedString,
+    pub(super) name: fn() -> SharedString,
     hint: fn() -> Option<SharedString>,
     pub(crate) kind: Kind,
 }
