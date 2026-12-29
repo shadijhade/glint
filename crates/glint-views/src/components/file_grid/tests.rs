@@ -1857,6 +1857,41 @@ fn a_drop_that_would_do_nothing_or_that_nothing_can_take_is_refused(cx: &mut Tes
     assert_eq!(drop_over(&env), None);
 }
 
+/// Bug: the dragged picture named the folder, and the files that were let go stayed where they were.
+#[gpui_kit::test]
+fn a_notice_over_the_grid_lets_files_through_and_a_dialog_does_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    let mut env = env(cx, &disk, plain());
+    let outside = r"C:\other\ملف.txt";
+    let files = Dragging::new(&[outside]);
+    env.visual
+        .update(|window, cx| window.push_notification(Notification::info("Moved 1 item"), cx));
+    testing::settle_notifications(&mut env.visual);
+    let notice = testing::bounds_of(&mut env.visual, "notification").center();
+    files.over(&mut env, notice, true);
+    assert_eq!(files.over(&mut env, notice, false), under("x"));
+    files.drop_at(&mut env, notice, DropEffect::Move);
+    assert_eq!(
+        disk.ops(),
+        [FileOp::Move {
+            sources: vec![outside.into()],
+            dest: r"C:\x".into()
+        }]
+    );
+    // Held there, they don't keep it up.
+    files.over(&mut env, notice, true);
+    env.visual.executor().advance_clock(Duration::from_secs(6));
+    testing::settle_notifications(&mut env.visual);
+    assert!(!testing::has_id(&mut env.visual, "notification"));
+
+    env.visual
+        .update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    let (docs, _) = spots(&mut env, 0);
+    assert_eq!(files.over(&mut env, docs, true), Answer::Refuse);
+    assert_eq!(drop_over(&env), None);
+}
+
 #[gpui_kit::test]
 fn the_recycle_bin_is_told_from_a_folder_whose_own_name_is_on_the_drag(cx: &mut TestAppContext) {
     let _guard = testing::lock();

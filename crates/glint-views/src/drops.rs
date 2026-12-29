@@ -4,7 +4,6 @@
 //! says what the drop does, by File Explorer's rule). Glint's drop target (`platform::dragdrop`) shows Windows' cursor and
 //! drag picture; this module turns its events into GPUI's, and carries the view's answer back.
 
-use crate::components::slim;
 use crate::explorer::{DropAction, Opening, explorer};
 use crate::platform::dragdrop::{
     Answer, DropAnswers, DropEffect, DropEvent, DropPlace, Under, are_promised, drive_of_all, effect_for,
@@ -13,8 +12,8 @@ use crate::t;
 use glint_model::location::Location;
 use glint_win::window::drop::Drag;
 use gpui_kit::{
-    App, AppContext as _, Bounds, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, Pixels,
-    PlatformInput, Point, StyleRefinement, Styled, Window, point, px,
+    App, AppContext as _, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, Pixels, PlatformInput,
+    Point, StyleRefinement, Styled, Window, point, px,
 };
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -54,8 +53,6 @@ struct FolderDrag {
     /// Which drag it is, to know the one a look at the disk was for.
     serial: usize,
     folders: Vec<PathBuf>,
-    /// Where something over the lists takes the folders, which the lists then leave alone.
-    covered: Option<Bounds<Pixels>>,
 }
 
 impl Global for FolderDrag {}
@@ -68,20 +65,12 @@ pub fn folders(cx: &App) -> &[PathBuf] {
         .unwrap_or_default()
 }
 
-/// Has `bounds` of the window take the folders that are dragged, over whatever list is under it (None: nothing does).
-pub fn cover(bounds: Option<Bounds<Pixels>>, cx: &mut App) {
-    if cx.has_global::<FolderDrag>() {
-        cx.global_mut::<FolderDrag>().covered = bounds;
-    }
-}
-
-/// Whether the files that are dragged are over the element beside the sidebar that hears `event`, with nothing over it there
-/// that takes them ([`cover`], or a sidebar that opens on hover): only then does it light and answer.
+/// Whether the files that are dragged are over the element that hears `event`, with nothing over it there that takes the
+/// mouse, as a menu or a dialog does. Only then does it light and [`answer`]: files that are let go anywhere else in its
+/// bounds aren't dropped on it.
 #[must_use]
-pub fn are_over(event: &DragMoveEvent<ExternalPaths>, cx: &App) -> bool {
-    let at = event.event.position;
-    let covered = cx.try_global::<FolderDrag>().and_then(|drag| drag.covered);
-    slim::is_at(None, event.bounds, at, cx) && !covered.is_some_and(|bounds| bounds.contains(&at))
+pub fn are_over(event: &DragMoveEvent<ExternalPaths>) -> bool {
+    event.is_hovered
 }
 
 /// A drag of `files` has come over a window: whether they are folders is found out off the UI thread, as a share that is
@@ -116,7 +105,6 @@ fn look_for_folders(files: &[PathBuf], cx: &mut App) {
 fn forget_folders(cx: &mut App) {
     let over = cx.default_global::<FolderDrag>();
     over.serial = over.serial.wrapping_add(1);
-    over.covered = None;
     if !std::mem::take(&mut over.folders).is_empty() {
         cx.refresh_windows();
     }
@@ -138,10 +126,10 @@ pub fn action(files: &[PathBuf], dest: &Path, cx: &App) -> Option<DropAction> {
     }
 }
 
-/// What a drop at the pointer would do, from the view under it. Call it from `on_drag_move` when the pointer is inside
-/// your element (`event.bounds.contains(&event.event.position)`: GPUI calls every listener on each move). Windows is told
-/// of it at once: the cursor and the drag picture's words follow, and a drop goes nowhere if it was refused. Nothing
-/// answering means no drop there: each move starts refused.
+/// What a drop at the pointer would do, from the view under it. Call it from `on_drag_move` when the files are over your
+/// element ([`are_over`]: GPUI calls every listener on each move). Windows is told of it at once: the cursor and the drag
+/// picture's words follow, and a drop goes nowhere if it was refused. Nothing answering means no drop there: each move
+/// starts refused.
 pub fn answer(cx: &App, answer: Answer) {
     if let Some(drops) = cx.try_global::<Drops>() {
         drops.answers.set(answer);
@@ -386,7 +374,7 @@ mod tests {
                     .flex_1()
                     .on_drag_move::<ExternalPaths>(cx.listener(
                         move |_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                            if event.bounds.contains(&event.event.position) {
+                            if are_over(event) {
                                 answer(cx, Answer::Accept(into_folder(folder, Path::new(folder))));
                             }
                         },

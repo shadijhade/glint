@@ -89,8 +89,9 @@ impl FileList {
         let mut title = div()
             .id("file-group-on-top")
             .size_full()
-            // The pointer doesn't reach the row under it; the wheel does.
-            .block_mouse_except_scroll()
+            // The pointer doesn't reach the row under it; the wheel does, and so do files that are dragged, which the list
+            // takes.
+            .when(!cx.has_active_drag(), InteractiveElement::block_mouse_except_scroll)
             .on_mouse_down(left.0, left.1)
             .on_mouse_down(right.0, right.1)
             .on_mouse_down(middle.0, middle.1)

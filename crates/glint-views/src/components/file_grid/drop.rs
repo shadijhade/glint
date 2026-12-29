@@ -77,7 +77,7 @@ impl FileGrid {
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would
     /// do, and light the place it would go.
     pub(super) fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, window: &Window, cx: &mut Context<Self>) {
-        if !drops::are_over(event, cx) {
+        if !drops::are_over(event) {
             self.lego_hover = None;
             held_files::gone(self, cx);
             if self.drop_over.take().is_some() {

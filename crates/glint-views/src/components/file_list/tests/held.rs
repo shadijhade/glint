@@ -355,11 +355,49 @@ fn a_folder_stays_shut_under_itself_and_under_files_that_go_by_or_scroll(cx: &mu
     assert_eq!(ui.path(), r"C:\g");
 }
 
-/// Held over the title that stays on top, files scroll the list up, and light no row that goes by under it.
+/// Bug: the dragged picture named the folder, and the files that were let go stayed where they were.
+#[gpui_kit::test]
+fn files_let_go_on_a_notice_go_into_the_folder_under_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = deep_disk();
+    let mut ui = open(cx, &disk, r"C:\g");
+    let answers = DropAnswers::default();
+    ui.visual
+        .update(|window, cx| window.push_notification(Notification::info("Moved 1 item"), cx));
+    testing::settle_notifications(&mut ui.visual);
+    let notice = testing::bounds_of(&mut ui.visual, "notification").center();
+    let under_it = ui.drawn_at(notice).expect("a folder's row");
+    assert_eq!(ui.over(&answers, &HELD, notice), under(&under_it));
+    ui.dropped(&answers, notice);
+    assert_eq!(copied_to(&disk), Path::new(r"C:\g").join(under_it));
+}
+
+/// Bug: the dragged picture named the folder under a dialog, where nothing can be dropped.
+#[gpui_kit::test]
+fn files_over_a_dialog_are_not_over_the_list_under_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &deep_disk(), r"C:\g");
+    let answers = DropAnswers::default();
+    let at = ui.area().center();
+    let under_it = ui.drawn_at(at).expect("a folder's row");
+    assert_eq!(ui.over(&answers, &HELD, at), under(&under_it));
+    ui.visual
+        .update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    ui.frame();
+    ui.moved(&answers, at);
+    assert_eq!(answers.get(), Answer::Refuse);
+    assert_eq!(ui.lit(), None);
+    held(&mut ui);
+    assert_eq!(ui.path(), r"C:\g", "nor does its folder open");
+}
+
+/// Held over the title that stays on top, files scroll the list up, and light no row that goes by under it. The folder
+/// shown takes them.
 #[gpui_kit::test]
 fn files_held_over_the_title_on_top_scroll_up_and_light_nothing_under_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open(cx, &deep_disk(), r"C:\g");
+    let disk = deep_disk();
+    let mut ui = open(cx, &disk, r"C:\g");
     ui.visual
         .update(|_, cx| state::update(cx, |s| s.group_by = GroupBy::Kind));
     ui.frame();
@@ -367,11 +405,14 @@ fn files_held_over_the_title_on_top_scroll_up_and_light_nothing_under_it(cx: &mu
     let area = ui.area();
     ui.over(&answers, &HELD, point(area.center().x, area.bottom() - px(2.)));
     let before = ui.after_frames(20);
-    ui.moved(&answers, point(area.center().x, area.top() + px(16.)));
+    let title = point(area.center().x, area.top() + px(16.));
+    ui.moved(&answers, title);
     for _ in 0..5 {
         ui.after_frames(1);
         assert_eq!(ui.lit(), None);
         assert_eq!(answers.get(), under("g"));
     }
     assert!(ui.after_frames(0) < before - 5.);
+    ui.dropped(&answers, title);
+    assert_eq!(copied_to(&disk), Path::new(r"C:\g"));
 }

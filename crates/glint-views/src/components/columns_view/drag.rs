@@ -168,7 +168,7 @@ impl ColumnsView {
         // Only this column's own light is put out: the other column answers for itself.
         let mine = matches!(&self.drop_over, Some(DropOver::Column(w) | DropOver::Row(w, _)) if *w == which);
         let mut place = None;
-        if drops::are_over(event, cx) {
+        if drops::are_over(event) {
             let (at, dragged) = (event.event.position, drops::dragged(event));
             let handle = self.side(which).scroll.0.borrow().base_handle.clone();
             let scrolls =

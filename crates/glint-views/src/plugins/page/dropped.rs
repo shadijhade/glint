@@ -32,9 +32,7 @@ impl PluginPage {
             None => style,
         })
         .on_drag_move(cx.listener(move |_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-            if event.bounds.contains(&event.event.position) {
-                // What lies under the page doesn't take them.
-                drops::cover(Some(event.bounds), cx);
+            if drops::are_over(event) {
                 let taken = taken(&over, drops::dragged(event));
                 drops::answer(cx, taken.map_or(Answer::Refuse, |(drops, _)| says(&drops.label)));
             }

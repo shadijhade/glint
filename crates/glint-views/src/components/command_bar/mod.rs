@@ -1019,7 +1019,7 @@ impl CommandBar {
     fn takes_files<E: InteractiveElement>(island: E, cx: &mut Context<Self>) -> E {
         island
             .on_drag_move(cx.listener(|_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                if crate::drops::are_over(event, cx) {
+                if crate::drops::are_over(event) {
                     crate::drops::answer(
                         cx,
                         Answer::Accept(Under {

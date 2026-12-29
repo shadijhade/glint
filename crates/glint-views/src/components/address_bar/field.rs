@@ -650,7 +650,7 @@ impl AddressBar {
             // (One listener for the row, finding the crumb under the pointer from where they were painted.)
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
                 let at = event.event.position;
-                let under = if event.bounds.contains(&at) {
+                let under = if crate::drops::are_over(event) {
                     let m = this.measure.borrow();
                     let shown = m.cells.iter().position(|cell| cell.contains(&at));
                     shown.map(|shown| m.first + shown)

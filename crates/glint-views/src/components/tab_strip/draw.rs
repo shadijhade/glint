@@ -397,13 +397,9 @@ impl TabStrip {
         })
         // Files dragged over it: the tab under the pointer lights and, if it isn't showing, opens after a
         // moment; a drop there goes into its folder (the drag's words say so), and folders dropped on a group are opened
-        // among its own. Every tab hears every move, also one scrolled out of sight, whose bounds then lie over the header
-        // or the places.
+        // among its own.
         .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-            let at = event.event.position;
-            let inside =
-                slim::is_at(this.slim.get(), event.bounds, at, cx) && this.scrolls[list].bounds().contains(&at);
-            if inside {
+            if drops::are_over(event) {
                 this.spring_to(Some(id), cx);
                 if let Some(folder) = &drop_into {
                     drops::answer(cx, Answer::Accept(drops::into_folder(&over_name, folder)));

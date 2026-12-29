@@ -566,7 +566,9 @@ impl RenderOnce for ToastStack {
                         }
                         let hovered_state = hovered_state.clone();
                         window.on_mouse_event(move |event: &MouseMoveEvent, _, _, cx| {
-                            let hovered = bounds.contains(&event.position);
+                            // Glint: what is dragged goes to what is under the stack, which stays as it is meanwhile.
+                            let hovered =
+                                bounds.contains(&event.position) && !cx.has_active_drag();
                             if hovered_state.replace(hovered) != hovered {
                                 cx.refresh_windows();
                             }

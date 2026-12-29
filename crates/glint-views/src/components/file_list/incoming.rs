@@ -106,7 +106,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !drops::are_over(event, cx) {
+        if !drops::are_over(event) {
             self.lego_hover = None;
             held_files::gone(self, cx);
             if self.drop_at.take().is_some() {

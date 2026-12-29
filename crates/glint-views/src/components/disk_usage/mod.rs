@@ -603,7 +603,7 @@ impl DiskUsage {
     /// Files dragged over the window moved (every listener hears every move): when the pointer is over the map,
     /// answer what a drop would do and outline the map.
     fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
-        let target = if drops::are_over(event, cx) && self.live(cx).is_some() {
+        let target = if drops::are_over(event) && self.live(cx).is_some() {
             self.drop_target(drops::dragged(event), cx)
         } else {
             None

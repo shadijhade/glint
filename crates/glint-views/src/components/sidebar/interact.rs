@@ -9,7 +9,7 @@ use crate::components::file_list::lego;
 use crate::components::held_files::SPRING_DELAY;
 use crate::components::menus::{Entry, Node, SidebarSeat};
 use crate::components::preview;
-use crate::components::slim::{self, Slim};
+use crate::components::slim::Slim;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer::{DropAction, Explorer, NavOptions};
 use crate::kit::prelude::*;
@@ -588,7 +588,7 @@ impl Sidebar {
         let Some(key) = self.rows.get(ix).map(Row::key) else {
             return;
         };
-        let is_under = slim::is_at(self.slim.get(), event.bounds, at, cx);
+        let is_under = drops::are_over(event);
         let is_here = self.over.is_on(&key, at, is_under);
         if is_here {
             self.over.stand_on(&key, at);

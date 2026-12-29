@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file};
-use crate::explorer::{Explorer, Memory, Wider};
+use crate::explorer::{Explorer, FileOp, Memory, Wider};
+use crate::platform::dragdrop::{DropAnswers, DropEffect, DropEvent};
 use crate::state;
 use crate::testing::{self, role_of};
 use glint_model::location::{Location, Place};
@@ -332,6 +333,45 @@ fn the_ranking_is_redone_when_the_visits_change(cx: &mut TestAppContext) {
         WORK,
         "Work was opened a hundred times"
     );
+}
+
+#[gpui_kit::test]
+fn files_go_into_the_folder_they_are_dropped_on_and_not_through_a_dialog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, _explorer, disk) = setup(cx, recent_visits(), false);
+    frame(&mut visual);
+    let work = view.read_with(&visual, |v, _| v.places.borrow()[2].center());
+    let (x, y) = (f32::from(work.x), f32::from(work.y));
+    let files = vec![PathBuf::from(r"C:\other\ملف.txt")];
+    let answers = DropAnswers::default();
+    let over = |visual: &mut VisualTestContext| {
+        frame(visual);
+        let paths = files.clone();
+        visual.update(|window, cx| {
+            drops::dispatch(DropEvent::Enter { paths, x, y }, &answers, window, cx);
+            drops::dispatch(DropEvent::Over { x, y }, &answers, window, cx);
+        });
+        answers.get()
+    };
+    assert!(matches!(over(&mut visual), Answer::Accept(under) if under.name == "Work"));
+    let dropped = DropEvent::Drop {
+        paths: files.clone(),
+        x,
+        y,
+        drag: testing::drag_for(DropEffect::Copy),
+    };
+    visual.update(|window, cx| drops::dispatch(dropped, &answers, window, cx));
+    settle(&mut visual);
+    assert_eq!(
+        disk.ops(),
+        [FileOp::Copy {
+            sources: files.clone(),
+            dest: WORK.into()
+        }]
+    );
+    // Bug: the dragged picture named the folder under a dialog, where nothing can be dropped.
+    visual.update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    assert_eq!(over(&mut visual), Answer::Refuse);
 }
 
 #[gpui_kit::test]

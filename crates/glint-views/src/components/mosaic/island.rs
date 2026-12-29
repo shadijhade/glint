@@ -148,7 +148,6 @@ impl Seen {
     /// Folders are dragged over the window: the island unfolds as they come to it, and says what a drop on it does.
     fn dragged_over(&self, hand: &MosaicHand, event: &DragMoveEvent<ExternalPaths>, window: &mut Window, cx: &mut App) {
         let pointer = event.event.position;
-        drops::cover(Some(event.bounds), cx);
         let is_near = slim::is_at(None, event.bounds.dilate(px(NEAR)), pointer, cx);
         self.near.update(cx, |near, cx| {
             if *near != is_near {
@@ -156,7 +155,7 @@ impl Seen {
                 cx.notify();
             }
         });
-        let inside = slim::is_at(None, event.bounds, pointer, cx);
+        let inside = drops::are_over(event);
         if inside {
             let words = t!("Open side by side").to_string();
             let under = Under {

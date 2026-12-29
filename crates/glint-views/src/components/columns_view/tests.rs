@@ -6,7 +6,7 @@ use super::*;
 use crate::components::shortened::drawn_instead;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::explorer::{ClipboardMode, Explorer, FileOp};
-use crate::platform::dragdrop::{DropAnswers, DropEffect, DropEvent, Offer};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Offer};
 use crate::testing;
 use glint_model::paths::{THIS_PC, into_text};
 use glint_model::store::StartFolder;
@@ -1203,6 +1203,19 @@ fn files_that_leave_the_window_light_nothing_any_more(cx: &mut TestAppContext) {
         DropEvent::Over { x, y }
     ]));
     assert!(!lit_after(vec![DropEvent::Leave]));
+}
+
+/// Bug: the dragged picture named the folder under a dialog, where nothing can be dropped.
+#[gpui_kit::test]
+fn files_over_a_dialog_are_not_over_the_column_under_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let answers = DropAnswers::default();
+    rig.visual
+        .update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    rig.hold_over(&answers, Which::Parent, "الصور");
+    assert_eq!(answers.get(), Answer::Refuse);
+    assert_eq!(rig.path(), PROJECTS, "nor does the folder open");
 }
 
 /// Files held over a folder lit it, but it never opened, as it does in the list.

@@ -633,6 +633,20 @@ fn files_dropped_on_a_folder_tile_are_copied_into_it_and_the_drag_says_so(cx: &m
     assert!(copied, "the file was copied into Downloads: {:?}", disk.ops());
 }
 
+/// Bug: the dragged picture named the folder under a dialog, where nothing can be dropped.
+#[gpui_kit::test]
+fn files_over_a_dialog_are_not_over_the_tile_under_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, _explorer, _disk) = setup(cx, standard_drives(), false);
+    let downloads = tile_middle(&mut visual, &view, 1);
+    visual.update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    let source = r"C:\Users\me\Desktop\ملف.txt";
+    assert_eq!(
+        drop_at(&mut visual, &[source], downloads, DropEffect::Copy),
+        Answer::Refuse
+    );
+}
+
 #[gpui_kit::test]
 fn shift_on_a_drop_moves_the_files_and_the_words_are_arabic_in_arabic(cx: &mut TestAppContext) {
     let _guard = testing::lock();
