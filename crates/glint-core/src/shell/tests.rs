@@ -308,10 +308,21 @@ fn the_clipboards_kind_is_what_a_paste_would_make_a_file_of() {
     assert!(copied_hash(md5).is_some());
     assert_eq!(kind(&[], Some(md5)), Clip::Text(copied_hash(md5)));
     assert_eq!(kind(&[], Some("\"C:\\a b\"\r\n")), Clip::Path("C:\\a b".into()));
-    assert_eq!(
-        kind(&[], Some(r"This PC\Pixel 8\DCIM")),
-        Clip::Path(r"This PC\Pixel 8\DCIM".into())
-    );
+}
+
+/// Of a phone: from File Explorer's address box, by its Copy as path, and from Glint.
+#[test]
+fn a_copied_path_of_something_on_a_phone_is_a_path() {
+    use glint_model::aware::Clip;
+    let kind = |text: &str| imp::clipboard::kind_of(|_| false, Some(text));
+    for path in [
+        r"This PC\Pixel 8\DCIM",
+        r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\?\usb#1a2b#{6ac27878-a6fa-4155-ba85-f98f491d4f33}\SID-{10001}",
+        r"shell:Devices\Pixel 8\DCIM",
+    ] {
+        assert_eq!(kind(&format!("\"{path}\"\r\n")), Clip::Path(path.into()));
+    }
+    assert_eq!(kind("this and/or that"), Clip::Text(None));
 }
 
 /// A cloud file whose attributes can't be read fails with Windows' error as the cause, under its exact path, a name

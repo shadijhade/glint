@@ -11,6 +11,7 @@
 
 use super::id_list::IdList;
 use super::{ShellItem, display_name, items_in};
+use crate::com::Sta;
 use crate::error::{CallError, Named};
 use crate::time::file_time_ms;
 use crate::volumes::Space;
@@ -19,7 +20,7 @@ use glint_num::size_u32;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_Get_Device_Interface_List_SizeW, CM_Get_Device_Interface_ListW, CR_SUCCESS,
 };
@@ -29,7 +30,7 @@ use windows::Win32::System::SystemServices::{SFGAO_FOLDER, SFGAO_STREAM};
 use windows::Win32::UI::Shell::{
     FOLDERID_ComputerFolder, IShellItem, IShellItem2, IShellItemArray, KF_FLAG_DEFAULT,
     SHCreateShellItemArrayFromDataObject, SHGetKnownFolderItem, SIGDN_DESKTOPABSOLUTEEDITING,
-    SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEFORADDRESSBAR,
+    SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_PARENTRELATIVEFORADDRESSBAR, SIGDN_PARENTRELATIVEPARSING,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     DBT_DEVTYP_DEVICEINTERFACE, DEV_BROADCAST_DEVICEINTERFACE_W, DEVICE_NOTIFY_WINDOW_HANDLE, HDEVNOTIFY,
@@ -40,21 +41,14 @@ use windows::core::{GUID, Interface as _, PCWSTR};
 /// What the path of a device begins with, and that of everything on it.
 pub const DEVICES: &str = "shell:Devices";
 
-/// The name Windows gives This PC, such as "Dieser PC". None when Windows can't say.
-///
-/// COM should be initialized on the calling thread, as for the rest of this module.
-#[must_use]
-pub fn this_pc_name() -> Option<OsString> {
-    // SAFETY: the ID is a static, and without a token the call reads this account's folders.
-    let this_pc: IShellItem = unsafe { SHGetKnownFolderItem(&FOLDERID_ComputerFolder, KF_FLAG_DEFAULT, None) }.ok()?;
-    display_name(&this_pc, SIGDN_NORMALDISPLAY)
-}
-
 /// The class of the interfaces that Windows has for portable devices (`GUID_DEVINTERFACE_WPD`).
 const PORTABLE: GUID = GUID::from_u128(0x6ac27878_a6fa_4155_ba85_f98f491d4f33);
 
 /// [`PORTABLE`] as it stands in the name that the shell parses for such a device, in lowercase.
 const PORTABLE_IN_NAMES: &str = "{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
+
+/// This PC as it stands before that, in lowercase.
+const THIS_PC_IN_NAMES: &str = r"::{20d04fe0-3aea-1069-a2d8-08002b30309d}\";
 
 /// Whether `path` is that of a device, or of something on one.
 #[must_use]
@@ -80,6 +74,87 @@ fn path_to(names: &[&OsStr]) -> PathBuf {
     std::iter::once(OsStr::new(DEVICES))
         .chain(names.iter().copied())
         .collect()
+}
+
+/// Whether `text` is how File Explorer writes a device or something on one: `This PC\Pixel 8\DCIM` in its address box,
+/// with This PC in Windows' language or in English, and the name that the shell parses for it (`::{20D04FE0-…}\\\?\usb#…`)
+/// with Copy as path. No device is asked, so it may not be there.
+#[must_use]
+pub fn is_from_explorer(text: &str) -> bool {
+    is_parsed_name(text) || below_this_pc(text, is_this_pc).is_some()
+}
+
+/// The path of what File Explorer writes as `text` ([`is_from_explorer`]).
+///
+/// # Errors
+///
+/// When nothing there is called that.
+pub fn from_explorer(text: &str) -> Result<PathBuf, CallError> {
+    let found = found_devices()?;
+    let Some(below) = below_this_pc(text, is_this_pc) else {
+        let item = item_named(text, &found);
+        return item.and_then(|item| path_of(item.get())).ok_or_else(missing);
+    };
+    let mut names = below.split(['\\', '/']).filter(|name| !name.is_empty()).map(OsStr::new);
+    let shown = names.next().ok_or_else(missing)?;
+    let inside: Vec<&OsStr> = names.collect();
+    let called = found.iter().filter(|device| device.shown.eq_ignore_ascii_case(shown));
+    let mut paths: Vec<PathBuf> = called
+        .map(|device| path_to(&[&[device.name.as_os_str()], inside.as_slice()].concat()))
+        .collect();
+    // Two that are called the same are told apart by what is on them.
+    if paths.len() > 1
+        && let Some(at) = paths.iter().position(|path| item(path).is_ok())
+    {
+        return Ok(paths.swap_remove(at));
+    }
+    paths.into_iter().next().ok_or_else(missing)
+}
+
+/// The item whose name for the shell is `text`, which is one of `devices` or on one. The shell writes such a name, but
+/// finds nothing inside a device by it, so each part is looked for in the one before.
+fn item_named(text: &str, devices: &[Device]) -> Option<ShellItem> {
+    let on = |device: &Device| Some((device.item.clone(), text.strip_prefix(device.id.to_str()?)?));
+    let (device, below) = devices.iter().find_map(on)?;
+    let mut names = below.split('\\').filter(|name| !name.is_empty()).map(OsStr::new);
+    let mut item = ShellItem::from_id_list(&device).ok()?;
+    // A storage isn't found by its name even in its device.
+    if let Some(storage) = names.next() {
+        let is_it = |item: &IShellItem| display_name(item, SIGDN_PARENTRELATIVEPARSING).as_deref() == Some(storage);
+        let found = items_in(item.get()).ok()?.into_iter().find(is_it)?;
+        item = ShellItem::from_id_list(&IdList::of(&found).ok()?).ok()?;
+    }
+    names.try_fold(item, |folder, name| folder.child(name).ok())
+}
+
+/// Whether `text` is the name that the shell parses for a device or something on one.
+fn is_parsed_name(text: &str) -> bool {
+    let start = text.get(..THIS_PC_IN_NAMES.len());
+    start.is_some_and(|start| start.eq_ignore_ascii_case(THIS_PC_IN_NAMES))
+        && text.to_ascii_lowercase().contains(PORTABLE_IN_NAMES)
+        && !text.contains(char::is_control)
+}
+
+/// What follows This PC in `text`, when that is a path that begins there: `Pixel 8\DCIM` for `This PC\Pixel 8\DCIM`.
+fn below_this_pc(text: &str, is_this_pc: impl FnOnce(&str) -> bool) -> Option<&str> {
+    let (first, below) = text.split_once(['\\', '/'])?;
+    let in_no_name = |c: char| c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*');
+    let is_path = !first.is_empty() && !below.is_empty() && !below.starts_with(['\\', '/']);
+    (is_path && !text.contains(in_no_name) && is_this_pc(first)).then_some(below)
+}
+
+/// Whether `name` is what File Explorer calls This PC, in Windows' language or in English.
+fn is_this_pc(name: &str) -> bool {
+    /// Asked for once, as it takes Windows a millisecond or two.
+    static SHOWN: OnceLock<Option<String>> = OnceLock::new();
+    let shown = || {
+        // A thread that is in the multithreaded apartment stays there, and can ask as well.
+        let _apartment = Sta::enter().ok();
+        let name = display_name(&this_pc().ok()?, SIGDN_DESKTOPABSOLUTEEDITING)?;
+        name.to_str().map(str::to_lowercase)
+    };
+    let name = name.to_lowercase();
+    name == "this pc" || SHOWN.get_or_init(shown).as_ref() == Some(&name)
 }
 
 /// An item on a device.
@@ -115,6 +190,8 @@ struct Known {
 struct Device {
     /// The name that the shell parses for it, by which it is told from another of the same make.
     id: OsString,
+    /// What File Explorer calls it, which it may call another too.
+    shown: OsString,
     /// What it is called in the paths of what is on it.
     name: OsString,
     item: Arc<IdList>,
@@ -188,10 +265,7 @@ pub fn devices() -> Result<Vec<PathBuf>, CallError> {
 fn found_devices() -> Result<Vec<Device>, CallError> {
     let mut found = Vec::new();
     if any_portable() {
-        // SAFETY: the ID is a static, and without a token the call reads this account's folders.
-        let this_pc: IShellItem = unsafe { SHGetKnownFolderItem(&FOLDERID_ComputerFolder, KF_FLAG_DEFAULT, None) }
-            .named("SHGetKnownFolderItem")?;
-        for item in items_in(&this_pc)? {
+        for item in items_in(&this_pc()?)? {
             let Some(id) = display_name(&item, SIGDN_DESKTOPABSOLUTEPARSING).filter(|id| is_portable(id)) else {
                 continue;
             };
@@ -207,6 +281,16 @@ fn found_devices() -> Result<Vec<Device>, CallError> {
     Ok(known.devices.clone())
 }
 
+/// This PC, in which the shell lists them.
+///
+/// # Errors
+///
+/// When Windows doesn't give it.
+fn this_pc() -> Result<IShellItem, CallError> {
+    // SAFETY: the ID is a static, and without a token the call reads this account's folders.
+    unsafe { SHGetKnownFolderItem(&FOLDERID_ComputerFolder, KF_FLAG_DEFAULT, None) }.named("SHGetKnownFolderItem")
+}
+
 /// Each of `found`, its ID, the name it is shown by and its ID list, with a name of its own for its paths. One that was
 /// there `before` keeps its name when another that is called the same comes or goes, as folders on it may be open.
 fn named(found: Vec<(OsString, OsString, IdList)>, before: &[Device]) -> Vec<Device> {
@@ -218,9 +302,10 @@ fn named(found: Vec<(OsString, OsString, IdList)>, before: &[Device]) -> Vec<Dev
     };
     let kept: Vec<Option<OsString>> = found.iter().map(|(id, ..)| had(id)).collect();
     let mut taken: HashSet<OsString> = kept.iter().flatten().map(|name| name.to_ascii_lowercase()).collect();
-    let device = |((id, shown, item), kept): (_, Option<OsString>)| Device {
+    let device = |((id, shown, item), kept): ((OsString, OsString, IdList), Option<OsString>)| Device {
         id,
-        name: kept.unwrap_or_else(|| free_name(&mut taken, shown, true)),
+        name: kept.unwrap_or_else(|| free_name(&mut taken, shown.clone(), true)),
+        shown,
         item: Arc::new(item),
     };
     found.into_iter().zip(kept).map(device).collect()
@@ -701,7 +786,12 @@ mod tests {
     impl Phone {
         /// One called `name`, whose storage has `files`.
         fn new(name: &str, files: &[&str]) -> Self {
-            let folder = std::env::temp_dir().join(format!("glint-win {name} {}", std::process::id()));
+            Self::kept_in(name, name, files)
+        }
+
+        /// The same, with a folder of its own, for one that is called like another.
+        fn kept_in(folder: &str, name: &str, files: &[&str]) -> Self {
+            let folder = std::env::temp_dir().join(format!("glint-win {folder} {}", std::process::id()));
             for file in files {
                 let file = folder.join("Internal shared storage").join(file);
                 std::fs::create_dir_all(file.parent().expect("it is in a folder")).expect("the folder is made");
@@ -744,6 +834,64 @@ mod tests {
         ] {
             assert!(!is_on_device(Path::new(path)), "{path}");
         }
+    }
+
+    #[test]
+    fn what_file_explorer_writes_is_told_by_its_shape() {
+        let german = |name: &str| name == "Dieser PC";
+        assert_eq!(below_this_pc(r"Dieser PC\Pixel 8\DCIM", german), Some(r"Pixel 8\DCIM"));
+        assert_eq!(below_this_pc("Dieser PC/Pixel 8", german), Some("Pixel 8"));
+        for other in [
+            "Dieser PC",
+            r"Dieser PC\",
+            r"Dieser PC\\Pixel 8",
+            r"Dieser PC\Pixel 8\*.jpg",
+            "Dieser PC\\Pixel 8\r\nDieser PC\\Pixel 9",
+            r"Users\me",
+        ] {
+            assert_eq!(below_this_pc(other, german), None, "{other:?}");
+        }
+        // Windows isn't asked for its name for these.
+        let asked = |name: &str| -> bool { panic!("{name:?} is compared") };
+        for other in [
+            r"C:\Users\me",
+            r"\\nas\films",
+            r"\Windows",
+            "https://example.com/a",
+            "notes.txt",
+        ] {
+            assert_eq!(below_this_pc(other, asked), None, "{other:?}");
+        }
+        assert!(is_this_pc("This PC") && is_this_pc("this pc") && !is_this_pc("That PC"));
+
+        let photo = r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\?\usb#vid_18d1&pid_4ee1#1a2b#{6ac27878-a6fa-4155-ba85-f98f491d4f33}\SID-{10001,,128000000000}\{00010001-0000-0000-0500-000000000000}";
+        assert!(is_from_explorer(photo) && is_from_explorer(&photo.to_lowercase()));
+        assert!(!is_from_explorer(&format!("{photo}\r\n{photo}")));
+        // A drive, and This PC itself.
+        assert!(!is_from_explorer(r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\C:\"));
+        assert!(!is_from_explorer("::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"));
+    }
+
+    #[test]
+    fn what_file_explorer_writes_leads_to_the_device_that_has_it() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let first = Phone::new("Twin", &[r"DCIM\one.jpg"]);
+        let _second = Phone::kept_in("Another twin", "Twin", &[r"DCIM\two.jpg"]);
+        let leads_to = |text: &str| from_explorer(text).ok();
+        let on = |device: &str, inside: &str| Some(PathBuf::from(format!(r"shell:Devices\{device}\{inside}")));
+        let storage = "Internal shared storage";
+        assert_eq!(leads_to(r"This PC\Twin"), Some(PathBuf::from(r"shell:Devices\Twin")));
+        let one = format!(r"{storage}\DCIM\one.jpg");
+        assert_eq!(leads_to(&format!(r"This PC\Twin\{one}")), on("Twin", &one));
+        let two = format!(r"{storage}\DCIM\two.jpg");
+        assert_eq!(
+            leads_to(&format!("this pc/twin/{storage}/DCIM/two.jpg")),
+            on("Twin (2)", &two)
+        );
+        // The one that is left keeps its path here, and File Explorer writes it as before.
+        drop(first);
+        assert_eq!(leads_to(&format!(r"This PC\Twin\{storage}")), on("Twin (2)", storage));
+        assert_eq!(leads_to(r"This PC\Nobody's\DCIM"), None);
     }
 
     #[test]

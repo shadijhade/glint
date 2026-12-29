@@ -13,7 +13,9 @@ use crate::archive::extract::{self, Extraction};
 use crate::fsx::{self, Entry, ListError, Listing, NewItem, Resolved, lowercase, ms_since, numbered, sort_entries};
 use crate::shell::in_sta;
 pub(crate) use copies::{copy_of, head_of, stage};
+use glint_model::aware::path::bare;
 use glint_model::entries::attr;
+use glint_model::paths::into_text;
 use glint_win::CallError;
 use glint_win::shell::device::{self, DeviceItem};
 use std::collections::HashSet;
@@ -74,6 +76,23 @@ pub(crate) fn resolve(path: String) -> Result<Resolved, fsx::Error> {
         }),
         Err(_) => Err(fsx::Error::NotFound(path)),
     }
+}
+
+/// The path of what File Explorer writes as `text` ([`device::is_from_explorer`]), such as `This PC\Pixel 8\DCIM`. None
+/// for any other text.
+///
+/// # Errors
+///
+/// When no device has it.
+pub(crate) fn from_explorer(text: &str) -> Option<Result<String, fsx::Error>> {
+    let text = bare(text);
+    if !device::is_from_explorer(text) {
+        return None;
+    }
+    let written = text.to_owned();
+    let found = in_sta(move || device::from_explorer(&written).ok());
+    let path = found.ok().flatten().map(into_text);
+    Some(path.ok_or_else(|| fsx::Error::NotFound(text.to_owned())))
 }
 
 /// Makes a folder, or a file with `contents` in it, in the folder `parent`, on a device, as [`fsx::create_numbered`] makes

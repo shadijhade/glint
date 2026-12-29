@@ -10,12 +10,11 @@
 use crate::platform::shell_window;
 use crate::unheard::{Unheard, unheard};
 use glint_core::{archive, fsx};
-use glint_model::aware::path::{below_this_pc, copied_path};
 use glint_model::cut::after_prefix;
-use glint_model::paths::{into_text, is_device_path, parent_path, percent_decode};
+use glint_model::paths::{THIS_PC, into_text, is_device_path, parent_path, percent_decode};
 use glint_win::com::Sta;
 use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
-use glint_win::shell::{self, KnownFolder};
+use glint_win::shell::{self, KnownFolder, device};
 use glint_win::sync::NamedMutex;
 use glint_win::window::{Hwnd, Show, allow_to_front};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
@@ -176,29 +175,7 @@ pub(crate) fn says_where(text: &str) -> bool {
         || text.starts_with('%')
         || text.strip_prefix('~').is_some_and(from_home)
         || is_shell_location(text)
-        || is_this_pc_path(text)
-}
-
-/// Whether `text` is a phone path File Explorer shows under This PC, such as `This PC\Pixel 8\DCIM`.
-fn is_this_pc_path(text: &str) -> bool {
-    let text = text.trim().trim_matches('"');
-    if copied_path(text).is_some_and(|path| below_this_pc(path, None).is_some()) {
-        return true;
-    }
-    let Some(shown) = this_pc_shown() else {
-        return false;
-    };
-    below_this_pc(text, Some(&shown)).is_some()
-}
-
-/// The name Windows gives This PC, asked once.
-fn this_pc_shown() -> Option<String> {
-    static NAME: OnceLock<Option<String>> = OnceLock::new();
-    NAME.get_or_init(|| {
-        let _apartment = Sta::enter().ok()?;
-        shell::device::this_pc_name().map(into_text)
-    })
-    .clone()
+        || device::is_from_explorer(text)
 }
 
 /// The path that `text`, typed as a place, stands for when it is a `file:` address or one of Windows' own places
@@ -207,9 +184,6 @@ pub(crate) fn typed_path(text: &str) -> Option<String> {
     let text = text.trim().trim_matches('"');
     if is_device_path(text) {
         return Some(text.to_owned());
-    }
-    if is_this_pc_path(text) {
-        return fsx::normalize(text).ok();
     }
     if let Some(place) = resolve_virtual_location(text) {
         return Some(place.path);
@@ -236,7 +210,8 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     }
     let resolved_file_url = file_url_to_path(arg);
     let arg = resolved_file_url.as_deref().unwrap_or(arg);
-    if is_shell_location(arg) {
+    let on_device = is_device_path(arg) || device::is_from_explorer(arg);
+    if is_shell_location(arg) && !on_device {
         return Goes::ToExplorer(arg.to_string());
     }
     #[expect(
@@ -252,7 +227,7 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
         return Goes::ToExplorer(arg.to_string());
     };
     if is_device_path(&path) {
-        return device_target(&path, force_select);
+        return device_target(path, force_select).map_or_else(|| Goes::ToExplorer(arg.to_string()), Goes::Here);
     }
     let Some(info) = fsx::stat(Path::new(&path)) else {
         return Goes::ToExplorer(path);
@@ -285,30 +260,23 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     }
 }
 
-/// Where a path on a phone goes: the folder, or the folder it is in with the file selected.
-fn device_target(path: &str, force_select: bool) -> Goes {
-    let _apartment = Sta::enter().ok();
-    let Ok(item) = shell::device::item(Path::new(path)) else {
-        return Goes::ToExplorer(path.to_owned());
+/// What opens for `path`, which is on a phone: a folder there, or for a file, and with `force_select` for all, the folder
+/// it is in with it selected. A phone itself opens in either case, as nothing is selected on This PC. None when it isn't
+/// there.
+fn device_target(path: String, force_select: bool) -> Option<Target> {
+    let is_folder = {
+        let _apartment = Sta::enter().ok();
+        device::item(Path::new(&path)).ok()?.is_folder
     };
-    if item.is_folder && !force_select {
-        return Goes::Here(Target {
-            path: path.to_owned(),
-            select: None,
-        });
-    }
-    let folder = parent_path(path);
-    if folder.is_empty() {
-        Goes::Here(Target {
-            path: path.to_owned(),
-            select: None,
-        })
+    let folder = parent_path(&path);
+    Some(if folder == THIS_PC || (is_folder && !force_select) {
+        Target { path, select: None }
     } else {
-        Goes::Here(Target {
+        Target {
             path: folder,
-            select: Some(path.to_owned()),
-        })
-    }
+            select: Some(path),
+        }
+    })
 }
 
 /// A `file:` URL's path (`file:///C:/My%20Files` is `C:\My Files`, `file://server/share/x` is `\\server\share\x`). Read
@@ -1021,6 +989,7 @@ mod tests {
     use super::*;
     use crate::explorer::fake::path_with_unit;
     use glint_model::location::Location;
+    use glint_win::shell::device::stage::StagedDevice;
     use std::fs;
     use std::io::{self, BufRead, BufReader, Read, Write};
     use std::process::{Child, Command, Stdio};
@@ -1114,6 +1083,43 @@ mod tests {
                 select: Some(folder.join("文档.txt").to_string_lossy().into_owned())
             }]
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_is_on_a_phone_opens_as_file_explorer_writes_it_and_as_glint_does() {
+        let dir = scratch("phone");
+        let camera = dir.join(r"Internal\DCIM");
+        fs::create_dir_all(&camera).unwrap();
+        fs::write(camera.join("a.jpg"), "").unwrap();
+        let phone = StagedDevice::plug_in("Launched", &dir);
+        let parse = |arg: &str| Request::parse([arg.to_string()], Path::new("C:\\"));
+        let on = |inside: &str| phone.path().join(inside).into_os_string().into_string().unwrap();
+        let folder = Target {
+            path: on(r"Internal\DCIM"),
+            select: None,
+        };
+        let photo = Target {
+            path: on(r"Internal\DCIM"),
+            select: Some(on(r"Internal\DCIM\a.jpg")),
+        };
+        let itself = Target {
+            path: phone.path().into_os_string().into_string().unwrap(),
+            select: None,
+        };
+        for (arg, target) in [
+            (r"This PC\Launched\Internal\DCIM", &folder),
+            (r"shell:Devices\Launched\Internal\DCIM\", &folder),
+            (r"This PC\Launched\Internal\DCIM\a.jpg", &photo),
+            (r#"/select,"This PC\Launched\Internal\DCIM\a.jpg""#, &photo),
+            (r#"/select,"This PC\Launched""#, &itself),
+        ] {
+            assert_eq!(parse(arg).open, std::slice::from_ref(target), "{arg}");
+        }
+        for gone in [r"This PC\Nobody's\DCIM", r"This PC\Launched\Internal\Music"] {
+            assert_eq!(parse(gone).explorer, [gone], "{gone}");
+        }
+        drop(phone);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1266,7 +1272,6 @@ mod tests {
             "file:///C:/x",
             "shell:x",
             r"This PC\Pixel 8",
-            r"Dieser PC\Pixel 8\DCIM",
         ] {
             assert!(says_where(whole), "{whole}");
         }

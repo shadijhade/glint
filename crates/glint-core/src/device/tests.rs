@@ -4,6 +4,7 @@ use super::*;
 use crate::archive::extract::testing::Scratch;
 use crate::archive::{ExtractPurpose, Failure};
 use crate::fsx::ListKind;
+use crate::host::async_runtime::block_on;
 use crate::shell::{Back, Confirmation, Deleting, Error, FileOp, Performed};
 use glint_model::paths::into_text;
 use glint_win::shell::device::stage::StagedDevice;
@@ -90,6 +91,30 @@ fn a_folder_is_listed_and_one_that_is_gone_is_told_apart() {
         let error = listing(&gone, Instant::now()).expect_err("nothing is there");
         assert_eq!(error.kind, ListKind::Gone, "{gone}: {}", error.message);
     }
+}
+
+/// The name that File Explorer copies as a path needs a real device, so only its address box is tried.
+#[test]
+fn what_file_explorer_writes_opens_by_the_path_that_glint_has() {
+    let phone = Phone::with("Written", &["DCIM\\a.jpg"]);
+    let resolve = |text: &str| block_on(fsx::resolve_path(text.to_owned()));
+    let folder = resolve(r"This PC\Written\Internal\DCIM\").unwrap();
+    assert_eq!((folder.path, folder.dir), (into_text(phone.at("DCIM")), true));
+    let photo = resolve("\"This PC\\Written\\Internal\\DCIM\\a.jpg\"").unwrap();
+    assert_eq!((photo.path, photo.dir), (into_text(phone.at("DCIM\\a.jpg")), false));
+    let none = r"This PC\Nobody's\DCIM";
+    let error = resolve(none).expect_err("no phone is called that");
+    assert!(
+        matches!(&error, fsx::Error::NotFound(path) if path == none),
+        "{error:?}"
+    );
+
+    let peek = |text: &str| block_on(fsx::peek_path(text.to_owned()));
+    assert_eq!(
+        peek(r"This PC\Written\Internal"),
+        Some(into_text(phone.at("").components().collect::<PathBuf>()))
+    );
+    assert_eq!(peek(none), None);
 }
 
 #[test]
@@ -254,16 +279,4 @@ fn an_item_is_made_renamed_and_deleted_there() {
     });
     assert_eq!(gone.items.len(), 2);
     assert_eq!(phone.list(""), ["New (2)", "b.txt", "New (3)"]);
-}
-
-#[test]
-fn a_path_file_explorer_shows_under_this_pc_opens_as_the_phone() {
-    let phone = Phone::with("Copied", &["DCIM\\a.jpg"]);
-    let shown = r"This PC\Copied\Internal\DCIM";
-    let opened = crate::host::async_runtime::block_on(fsx::resolve_path(shown.into())).unwrap();
-    assert_eq!(opened.path, into_text(phone.at("DCIM")));
-    assert!(opened.dir);
-    let peek = |path: &str| crate::host::async_runtime::block_on(fsx::peek_path(path.to_owned()));
-    assert_eq!(peek(shown).as_deref(), Some(into_text(phone.at("DCIM")).as_str()));
-    assert_eq!(peek(r"This PC\Nobody\Internal"), None);
 }
