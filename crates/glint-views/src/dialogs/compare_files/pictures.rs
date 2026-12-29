@@ -733,15 +733,16 @@ impl PicturesPane {
             (PictureMode::Side, a, b) => row()
                 .size_full()
                 .children([(0, a), (1, b)].map(|(n, image)| {
+                    // Without a picture too: what the two sides say has one id, and a screen reader would miss one.
+                    let frame = Self::frame(t).id(("compare-picture", n));
                     match image {
-                        Some(image) => Self::frame(t)
-                            .id(("compare-picture", n))
+                        Some(image) => frame
                             .role(Role::Image)
                             .aria_label(base_name(&self.sides[n].path).to_string())
                             .test_support()
                             .child(self.picture(&image))
                             .into_any_element(),
-                        None => Self::frame(t).child(self.missing(n, t)).into_any_element(),
+                        None => frame.child(self.missing(n, t)).into_any_element(),
                     }
                 }))
                 // Over the two, as a border would make the second one's frame smaller, and its picture with it.

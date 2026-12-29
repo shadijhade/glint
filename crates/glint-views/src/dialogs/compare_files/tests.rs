@@ -1314,6 +1314,27 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
     );
 }
 
+/// A screen reader is told of each side that has no picture, though both say the same.
+#[gpui_kit::test]
+fn both_sides_say_why_they_show_no_picture(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let dir = Scratch::new("compare-no-pictures");
+    let mut visual = window(cx);
+    let [left, right] = ["a.bmp", "b.bmp"].map(|name| {
+        let path = dir.join(name);
+        std::fs::write(&path, "no picture").expect("the file is written");
+        Side::new(path.to_string_lossy())
+    });
+    open_fake(&mut visual, &Fake::with(&[]), left, right);
+    testing::heard(&mut visual);
+    settle(&mut visual, "both reasons", |cx| {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.find_all_by_role(Role::Alert).len() == 2
+        })
+    });
+}
+
 /// The pictures view on two pictures of 8 x 4 pixels, `first` and `second` their colors.
 fn two_pictures(cx: &mut VisualTestContext, dir: &Path, first: [u8; 4], second: [u8; 4]) -> Entity<PicturesPane> {
     let sides = [("first.bmp", first), ("second.bmp", second)].map(|(name, bgra)| write_bmp(dir, name, 8, 4, bgra));
