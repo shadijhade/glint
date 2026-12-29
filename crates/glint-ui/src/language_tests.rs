@@ -17,24 +17,35 @@ use std::sync::Arc;
 /// Another direction as well as other words.
 const OTHER: Language = Language::Ar;
 
+/// The parts that say how long something took.
+const TIMED: [&str; 2] = ["status-bar-details", "disk-usage-status"];
+
+/// `words` without the numbers in them, and with one unit for every time, so that "3.2 ms", "41 ms" and "1.23 s" leave the
+/// same.
+fn without_numbers(words: &str) -> String {
+    let between_digits = words.split(|c: char| c.is_ascii_digit());
+    // One character alone between two digits is part of their number, such as its decimal point.
+    let kept: String = between_digits.filter(|piece| piece.chars().count() != 1).collect();
+    kept.replace(" ms", " s")
+}
+
 /// Every part on screen: where it is, and the words that a screen reader has of it. Words drawn with no name of their own
-/// are seen by how wide they are. How long a folder took to show is never the same twice: numbers are left out of the
-/// words, and the place of the status bar's button that has it.
+/// are seen by how wide they are. How long something took is never the same twice: numbers are left out of the words, and
+/// the place of the parts that say such a time ([`TIMED`]).
 fn said(cx: &mut VisualTestContext) -> Vec<String> {
     let mut said: Vec<String> = cx.update(|window, cx| {
         window.render_frame(cx);
         let parts = window.elements().into_iter().map(|part| {
             let id = part.path().iter().rfind(|id| !matches!(id, ElementId::View(_)));
-            let mut words = format!(
+            let words = without_numbers(&format!(
                 "{id:?} {:?} | {} | {} | {} | {}",
                 part.role(),
                 part.label().unwrap_or_default(),
                 part.description().unwrap_or_default(),
                 part.placeholder().unwrap_or_default(),
                 part.value().unwrap_or_default()
-            );
-            words.retain(|c| !c.is_ascii_digit());
-            let timed = id == Some(&"status-bar-details".into());
+            ));
+            let timed = TIMED.iter().any(|name| id == Some(&(*name).into()));
             let place = (!timed).then(|| part.bounds());
             format!("{words} | {place:?}")
         });
