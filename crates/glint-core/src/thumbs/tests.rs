@@ -765,6 +765,31 @@ fn what_windows_handler_fails_to_show_glint_shows_itself() {
     }
 }
 
+/// Not every PC has Windows' codec for them, and some have another picture's name.
+#[test]
+fn an_avif_is_shown_where_windows_has_no_codec_for_it() {
+    use crate::avif::testing::{BY_WINDOWS, QUARTERS, quarters};
+    use windows::Win32::Foundation::E_FAIL;
+    win::init_thread(false);
+    let folder = crate::testing::Scratch::new("thumbs-avif");
+    for name in ["photo.avif", "PHOTO.AVIF", "photo.jpg", "photo.webp"] {
+        let path = folder.path().join(name);
+        std::fs::write(&path, QUARTERS).unwrap();
+        // As it is shown here, with the codec or without it, and without it.
+        for made in [win::outcome(&path, 24, false), win::without_handler(&path, 24, E_FAIL)] {
+            let Outcome::Found { pixels, .. } = made else {
+                panic!("{name}: {made:?}");
+            };
+            assert_eq!((pixels.width, pixels.height), (24, 16), "{name}");
+            assert_eq!(quarters(&pixels, BY_WINDOWS), "rgby", "{name}");
+        }
+    }
+    let text = folder.path().join("notes.txt");
+    std::fs::write(&text, QUARTERS).unwrap();
+    let made = win::without_handler(&text, 24, E_FAIL);
+    assert!(matches!(made, Outcome::Nothing { lasting: true }), "{made:?}");
+}
+
 #[test]
 fn draws_a_pdfs_first_page() {
     let pdf = crate::testing::pdf_page((200, 100), "0 0 1 rg 20 20 160 60 re f");

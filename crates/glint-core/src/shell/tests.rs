@@ -273,6 +273,24 @@ fn a_photo_is_copied_the_way_up_it_is_shown() {
     assert_eq!(shown.bgra, [0, 0, 255, 255, 255, 0, 0, 255], "red is above blue");
 }
 
+/// Windows' codec for it comes with extensions that not every PC has. The answer is the same with them.
+#[test]
+fn an_avif_is_read_with_windows_codec_and_without_it() {
+    use crate::avif::testing::{BY_WINDOWS, QUARTERS, quarters};
+    let folder = crate::testing::Scratch::new("decoded-avif");
+    for name in ["photo.avif", "photo.jpg"] {
+        let path = folder.path().join(name);
+        std::fs::write(&path, QUARTERS).unwrap();
+        assert_eq!(decoded_size(&path).unwrap(), (48, 32), "{name}");
+        let Decoded { own, pixels } = decoded(&path).unwrap();
+        assert_eq!((own, pixels.width, pixels.height), ((48, 32), 48, 32), "{name}");
+        assert_eq!(quarters(&pixels, BY_WINDOWS), "rgby", "{name}");
+    }
+    let cut = folder.path().join("cut.avif");
+    std::fs::write(&cut, &QUARTERS[..200]).unwrap();
+    assert!(decoded(&cut).is_err());
+}
+
 /// The sweep of extracted copies deletes by the answer, so a clipboard it can't read may not pass for an empty one.
 #[test]
 fn a_busy_clipboard_is_not_taken_for_an_empty_one() {

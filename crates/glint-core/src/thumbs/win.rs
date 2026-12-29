@@ -3,8 +3,7 @@
 
 use super::{Outcome, Pixels, from_smaller_size, icon, own, straighten_alpha};
 use crate::archive::extract;
-use crate::device;
-use crate::postscript;
+use crate::{avif, device, ocr, postscript};
 use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::paths::into_text;
 use glint_win::CallError;
@@ -207,7 +206,7 @@ pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
             Outcome::Smaller { pixels, ms: ms() }
         }
         Ok(pixels) => Outcome::Found { pixels, ms: ms() },
-        Err(e) if lookup && (NOT_CACHED.contains(&e.code()) || own_kind(path).is_some()) => Outcome::NotCached,
+        Err(e) if lookup && (NOT_CACHED.contains(&e.code()) || after_handler(path).is_some()) => Outcome::NotCached,
         Err(e) if lookup => Outcome::Nothing {
             lasting: !TRANSIENT.contains(&e.code()),
         },
@@ -218,7 +217,7 @@ pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
 /// What there is of `path` when the thumbnail handler of its type made nothing of it and said `code`: what Glint makes
 /// of it, if it can. The handler may have been left behind by a program that is gone, or not read this one file.
 pub(crate) fn without_handler(path: &Path, size: u32, code: HRESULT) -> Outcome {
-    match own_kind(path).map(|own| own_outcome(own, path, size)) {
+    match after_handler(path).map(|own| own_outcome(own, path, size)) {
         None | Some(Outcome::Nothing { .. }) => Outcome::Nothing {
             lasting: !TRANSIENT.contains(&code),
         },
@@ -233,6 +232,7 @@ fn own_outcome(own: Own, path: &Path, size: u32) -> Outcome {
         Own::PdfPage => pdf_page(path, size).ok(),
         Own::Photoshop => own::photoshop(path, size).ok(),
         Own::PostScript => own::postscript(path, size).ok(),
+        Own::Avif => avif::fitted(path, size),
     };
     match made {
         Some(pixels) => Outcome::Found {
@@ -388,15 +388,18 @@ pub(crate) enum Own {
     Photoshop,
     /// The small picture saved in an EPS drawing.
     PostScript,
+    /// An AVIF, for which not every PC has a codec.
+    Avif,
 }
 
 /// What Glint makes thumbnails of itself, where Windows has no handler for them or the one it has fails.
-const OWN: [(&str, Own); 5] = [
+const OWN: [(&str, Own); 6] = [
     (".pdf", Own::PdfPage),
     (".ai", Own::PdfPage),
     (".psd", Own::Photoshop),
     (".psb", Own::Photoshop),
     (".eps", Own::PostScript),
+    (".avif", Own::Avif),
 ];
 
 /// Where files like `path` are in `OWN`, if they are.
@@ -406,9 +409,15 @@ fn own_index(path: &Path) -> Option<usize> {
         .position(|(e, _)| e.trim_start_matches('.').eq_ignore_ascii_case(ext))
 }
 
-/// How Glint can make the thumbnail of files like `path`, if it can, whatever handlers Windows has.
-fn own_kind(path: &Path) -> Option<Own> {
-    own_index(path).map(|at| OWN[at].1)
+/// How Glint can make the thumbnail of `path` when Windows has made nothing of it, if it can: by its type, or as an AVIF
+/// that has another picture's name, as some do that were saved from the web.
+fn after_handler(path: &Path) -> Option<Own> {
+    if let Some(at) = own_index(path) {
+        return Some(OWN[at].1);
+    }
+    let ext = path.extension()?.to_str()?;
+    let is_picture = ocr::PICTURES.iter().any(|picture| picture.eq_ignore_ascii_case(ext));
+    (is_picture && avif::is_one(path)).then_some(Own::Avif)
 }
 
 /// How Glint makes the thumbnail of files like `path`, if it does: a type in `OWN` with no thumbnail

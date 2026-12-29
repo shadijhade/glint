@@ -4,8 +4,8 @@
 //! calls are waited for, as thumbs.rs reads PDFs.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::said;
 use crate::shell::WindowsError;
+use crate::{avif, said};
 use glint_model::english;
 use glint_model::num::saturating_u32;
 use glint_model::page_text::{Glyph, PageText, Vector};
@@ -39,7 +39,8 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// The pictures OCR reads: what Windows decodes (WebP, HEIC and AVIF with Microsoft's extensions for them).
+/// The pictures OCR reads: what Windows decodes (WebP and HEIC with Microsoft's extensions for them), and AVIF, which is
+/// read here where Windows doesn't.
 pub const PICTURES: &[&str] = &[
     "png", "jpg", "jpeg", "jpe", "jfif", "bmp", "gif", "tif", "tiff", "webp", "heic", "heif", "avif", "jxr",
 ];
@@ -54,28 +55,56 @@ pub const LONGEST_SIDE: u32 = 2600;
 ///
 /// When the picture can't be opened or decoded, or Windows' OCR can't read it.
 pub fn page(path: &Path) -> Result<PageText, Error> {
-    let path = HSTRING::from(path);
     recognize(|longest_side| {
-        let file = StorageFile::GetFileFromPathAsync(&path)?.join()?;
-        let stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
-        let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
-        let (width, height) = (decoder.PixelWidth()?, decoder.PixelHeight()?);
-        let transform = BitmapTransform::new()?;
-        if width.max(height) > longest_side {
-            let scale = f64::from(longest_side) / f64::from(width.max(height));
-            transform.SetScaledWidth(saturating_u32(f64::from(width) * scale).max(1))?;
-            transform.SetScaledHeight(saturating_u32(f64::from(height) * scale).max(1))?;
-        }
-        decoder
-            .GetSoftwareBitmapTransformedAsync(
-                BitmapPixelFormat::Bgra8,
-                BitmapAlphaMode::Premultiplied,
-                &transform,
-                ExifOrientationMode::RespectExifOrientation,
-                ColorManagementMode::DoNotColorManage,
-            )?
-            .join()
+        by_codecs(path, longest_side).or_else(|error| by_glint(path, longest_side).unwrap_or(Err(error)))
     })
+}
+
+/// The picture at `path` as Windows' codecs read it, its long side at most `longest_side`.
+///
+/// # Errors
+///
+/// When they can't.
+fn by_codecs(path: &Path, longest_side: u32) -> windows::core::Result<SoftwareBitmap> {
+    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.join()?;
+    let stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
+    let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
+    let (width, height) = (decoder.PixelWidth()?, decoder.PixelHeight()?);
+    let transform = BitmapTransform::new()?;
+    if width.max(height) > longest_side {
+        let scale = f64::from(longest_side) / f64::from(width.max(height));
+        transform.SetScaledWidth(saturating_u32(f64::from(width) * scale).max(1))?;
+        transform.SetScaledHeight(saturating_u32(f64::from(height) * scale).max(1))?;
+    }
+    decoder
+        .GetSoftwareBitmapTransformedAsync(
+            BitmapPixelFormat::Bgra8,
+            BitmapAlphaMode::Premultiplied,
+            &transform,
+            ExifOrientationMode::RespectExifOrientation,
+            ColorManagementMode::DoNotColorManage,
+        )?
+        .join()
+}
+
+/// The picture at `path`, its long side at most `longest_side`, where it is an AVIF. None where it is not, or can't be
+/// read.
+fn by_glint(path: &Path, longest_side: u32) -> Option<windows::core::Result<SoftwareBitmap>> {
+    let picture = avif::fitted(path, longest_side)?;
+    Some(bitmap(&picture.bgra, picture.width, picture.height))
+}
+
+/// `bgra` as Windows takes a picture: the four bytes of each of its `width` by `height` pixels.
+///
+/// # Errors
+///
+/// When Windows has no memory for it, or it isn't as many bytes as that.
+fn bitmap(bgra: &[u8], width: u32, height: u32) -> windows::core::Result<SoftwareBitmap> {
+    let writer = DataWriter::new()?;
+    writer.WriteBytes(bgra)?;
+    let pixels = writer.DetachBuffer()?;
+    let [width, height] = [width, height].map(|side| i32::try_from(side).unwrap_or(i32::MAX));
+    SoftwareBitmap::CreateCopyFromBuffer(&pixels, BitmapPixelFormat::Bgra8, width, height)
 }
 
 /// The lines of [`page`].
@@ -94,13 +123,7 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
 ///
 /// When Windows' OCR can't read it.
 pub fn text_in(bgra: &[u8], width: u32, height: u32) -> Result<PageText, Error> {
-    recognize(|_| {
-        let writer = DataWriter::new()?;
-        writer.WriteBytes(bgra)?;
-        let pixels = writer.DetachBuffer()?;
-        let [width, height] = [width, height].map(|side| i32::try_from(side).unwrap_or(i32::MAX));
-        SoftwareBitmap::CreateCopyFromBuffer(&pixels, BitmapPixelFormat::Bgra8, width, height)
-    })
+    recognize(|_| bitmap(bgra, width, height))
 }
 
 /// Has Windows read `picture`, which is told how long its sides may be, on a thread of the multithreaded apartment.
@@ -240,6 +263,20 @@ mod tests {
         let (bgra, width, height) = drawn.pixels();
         let text = text_in(&bgra, width, height).unwrap();
         assert_eq!(text.as_str().lines().collect::<Vec<_>>(), lines);
+    }
+
+    /// An AVIF has the same words where Windows has no codec for it.
+    #[test]
+    fn reads_the_text_in_an_avif_without_windows_codec() {
+        let folder = crate::testing::Scratch::new("ocr-avif");
+        let path = folder.path().join("words.avif");
+        std::fs::write(&path, avif::testing::WORDS).unwrap();
+        let by_glint = recognize(|longest_side| by_glint(&path, longest_side).expect("Glint reads it"));
+        let Some(text) = read(by_glint) else {
+            return;
+        };
+        assert_eq!(text.as_str(), "Glint reads AVIF");
+        assert_eq!(lines(&path).unwrap(), ["Glint reads AVIF"]);
     }
 
     /// Where the words are said to be is where their letters are, also in a picture that was scanned at an angle.

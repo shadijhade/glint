@@ -10162,7 +10162,6 @@ msgstr "tar.zst-Datei"
 msgid "With a password…"
 msgstr "Mit Kennwort…"
 
-#. turned on and off in the menu "Compress to". The originals are the files that are compressed. They go to the Recycle Bin once the archive is made.
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Delete the originals afterwards"
 msgstr "Originale danach löschen"
@@ -10171,6 +10170,11 @@ msgstr "Originale danach löschen"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Save it in the other pane"
 msgstr "Im anderen Bereich speichern"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/notices.rs
+msgid "Open a folder in the other pane first"
+msgstr "Öffnen Sie zuerst einen Ordner im anderen Bereich"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -22489,10 +22493,6 @@ msgid ""
 msgstr ""
 "Windows hält den Ordner des anderen Bereichs geschlossen: Öffnen Sie dort "
 "einen anderen, um dorthin zu kopieren"
-
-#: crates/glint-views/src/notices.rs
-msgid "Open a folder in the other pane first"
-msgstr "Öffnen Sie zuerst einen Ordner im anderen Bereich"
 
 #. after "Copy to “{folder}” in the other pane", for an item that is in that folder already.
 #: crates/glint-views/src/notices.rs

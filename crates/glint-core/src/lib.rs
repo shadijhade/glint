@@ -11,6 +11,7 @@
 pub mod access;
 pub mod actions;
 pub mod archive;
+mod avif;
 pub mod aware;
 pub mod batch_rename;
 pub mod bench;

@@ -2,6 +2,7 @@
 
 use super::super::clipboard::{bitmap_of, png_of};
 use super::super::{Error, QuarterTurn};
+use crate::avif;
 use crate::thumbs::Pixels;
 use glint_model::num::saturating_u32;
 use glint_win::clipboard::{Clipboard, Format};
@@ -95,7 +96,7 @@ impl Copied {
     ///
     /// # Errors
     ///
-    /// When Windows can't read it.
+    /// When it can't be read ([`decoded`]).
     pub(crate) fn read(path: &Path) -> Result<Self, Error> {
         let Pixels {
             width,
@@ -127,7 +128,7 @@ impl Copied {
     }
 }
 
-/// A picture as Windows' codecs read it.
+/// A picture as it is read by Windows' codecs, or by Glint for an AVIF that they don't read.
 pub struct Decoded {
     /// How many pixels the picture has each way, which can be more than are here.
     pub own: (u32, u32),
@@ -136,12 +137,28 @@ pub struct Decoded {
 }
 
 /// The picture at `path` as Windows' codecs read it: up to 64 million pixels of it, in the colors of a screen (sRGB) and
-/// turned as its file says it stands. This is work for a background thread, seconds of it for a camera's RAW file.
+/// turned as its file says it stands. An AVIF that they don't read is read here. This is work for a background thread,
+/// seconds of it for a camera's RAW file.
+///
+/// # Errors
+///
+/// When Windows can't read it, and it isn't an AVIF that is read here.
+pub fn decoded(path: &Path) -> Result<Decoded, Error> {
+    by_codecs(path).or_else(|error| {
+        let pixels = avif::whole(path).ok_or(error)?;
+        Ok(Decoded {
+            own: (pixels.width, pixels.height),
+            pixels,
+        })
+    })
+}
+
+/// [`decoded`], by Windows' codecs alone.
 ///
 /// # Errors
 ///
 /// When Windows can't read it.
-pub fn decoded(path: &Path) -> Result<Decoded, Error> {
+fn by_codecs(path: &Path) -> Result<Decoded, Error> {
     use windows::Graphics::Imaging::{
         BitmapAlphaMode, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform, ColorManagementMode,
         ExifOrientationMode,
@@ -180,9 +197,9 @@ pub fn decoded(path: &Path) -> Result<Decoded, Error> {
 ///
 /// # Errors
 ///
-/// When Windows can't read it.
+/// As [`decoded`] has.
 pub fn decoded_size(path: &Path) -> Result<(u32, u32), Error> {
-    with_decoder(path, oriented_size)
+    with_decoder(path, oriented_size).or_else(|error| avif::size(path).ok_or(error))
 }
 
 /// # Errors

@@ -9641,7 +9641,6 @@ msgstr "tar.zst 文件"
 msgid "With a password…"
 msgstr "带密码…"
 
-#. turned on and off in the menu "Compress to". The originals are the files that are compressed. They go to the Recycle Bin once the archive is made.
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Delete the originals afterwards"
 msgstr "之后删除原件"
@@ -9650,6 +9649,11 @@ msgstr "之后删除原件"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Save it in the other pane"
 msgstr "保存到另一窗格"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/notices.rs
+msgid "Open a folder in the other pane first"
+msgstr "先在另一窗格打开一个文件夹"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -21399,10 +21403,6 @@ msgid ""
 "Windows keeps the other pane's folder closed: open another one there to copy "
 "into"
 msgstr "Windows 关闭了另一窗格的文件夹：在那里打开另一个以复制进去"
-
-#: crates/glint-views/src/notices.rs
-msgid "Open a folder in the other pane first"
-msgstr "先在另一窗格打开一个文件夹"
 
 #. after "Copy to “{folder}” in the other pane", for an item that is in that folder already.
 #: crates/glint-views/src/notices.rs

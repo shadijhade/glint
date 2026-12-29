@@ -13,7 +13,7 @@ use super::dialog::{CompareDialog, View, open_with};
 use super::pictures::{PictureMode, PicturesPane, bmp_of, decode, is_sequence, pixel_diff, same_pixels};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
-use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
+use crate::testing::pictures::{AVIF, gif, gzip, of_every_kind, webp};
 use crate::testing::{self, Scratch, has, role_of, settle, window};
 use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
@@ -1596,6 +1596,16 @@ fn a_photo_for_windows_codecs_is_decoded_by_them() {
     let misnamed = decoded("photo.heic", &kinds["png"]).expect("a PNG by its first bytes");
     assert_eq!(misnamed.size(0).map(|side| side.0), size(6, 4));
     assert!(decoded("broken.heic", b"no photo").is_none());
+}
+
+/// An AVIF needs no codec, and some that were saved from the web have another picture's name.
+#[test]
+fn an_avif_is_decoded_whatever_its_name_says() {
+    for name in ["photo.avif", "photo.jpg", "photo.webp"] {
+        let image = decoded(name, AVIF).unwrap_or_else(|| panic!("{name} decodes"));
+        assert_eq!(image.size(0).map(|side| side.0), size(48, 32), "{name}");
+    }
+    assert!(decoded("cut.jpg", &AVIF[..200]).is_none());
 }
 
 #[test]

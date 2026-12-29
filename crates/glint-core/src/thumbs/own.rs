@@ -105,7 +105,7 @@ fn fitted(picture: &psd::Pixels, size: u32) -> Pixels {
 }
 
 /// `picture` with its long side at most `size`. One that fits already stays as it is.
-pub(super) fn smaller(picture: Pixels, size: u32) -> Pixels {
+pub(crate) fn smaller(picture: Pixels, size: u32) -> Pixels {
     let from = (picture.width, picture.height);
     let (width, height) = scaled(picture.width, picture.height, size);
     if (width, height) == from {

@@ -578,11 +578,12 @@ pub fn preview_kind(entry: &FileEntry) -> Option<PreviewKind> {
     kind_of(entry).preview
 }
 
-/// The extensions of the pictures that only Windows' codecs read: some come with Windows, the others from its Store.
+/// The extensions of the pictures that are left to Windows' codecs: some come with Windows, the others from its Store. An
+/// AVIF is read without them as well.
 const CODEC_PICTURES: &str =
     "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw eps";
 
-/// A picture that only Windows' codecs read (HEIC, AVIF, JPEG XL, a camera's RAW), or an EPS drawing
+/// A picture that is left to Windows' codecs (HEIC, AVIF, JPEG XL, a camera's RAW), or an EPS drawing
 /// ([`is_postscript`]). The preview asks them for it; what reads a picture's pixels itself can't read this one.
 #[must_use]
 pub fn is_codec_picture(entry: &FileEntry) -> bool {

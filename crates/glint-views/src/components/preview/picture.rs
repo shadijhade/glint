@@ -3,12 +3,13 @@
 //!
 //! The file is read and decoded on a background thread, one in an archive from a temp copy of it. A picture that can't
 //! be read here (HEIC, AVIF, RAW…) is shown from Windows' own thumbnail of it, large, until more of its pixels are wanted
-//! than that has: Windows' codecs give those. An AVIF is read here where Windows can't. An EPS drawing is shown as stet
-//! draws it, where that tool is installed. Only as many of a picture's pixels are held as it is drawn on: zoomed in
-//! past those it is read again for more, which are let go of when it is zoomed out (`PictureView::keep_sharp`). What
-//! isn't shown any more is let go of the GPU's atlas by the next frame ([`release_retired`]). A picture read before is
-//! kept so going back to it is not read again: up to a budget, and for a minute or two after a view last drew it
-//! (`rest_later`). The next one is read ahead for Quick Look (`ahead`).
+//! than that has: Windows' codecs give those. Of an AVIF the core makes both where Windows has no codec for it. An EPS
+//! drawing is shown as stet draws it, where that tool is installed.
+//! Only as many of a picture's pixels are held as it is drawn on: zoomed in past those it is read again for more, which
+//! are let go of when it is zoomed out (`PictureView::keep_sharp`). What isn't shown any more is let go of the GPU's atlas
+//! by the next frame ([`release_retired`]). A picture read before is kept so going back to it is not read again: up to a
+//! budget, and for a minute or two after a view last drew it (`rest_later`). The next one is read ahead for Quick Look
+//! (`ahead`).
 
 pub(super) mod ahead;
 mod decode;

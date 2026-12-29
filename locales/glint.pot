@@ -9623,7 +9623,6 @@ msgstr ""
 msgid "With a password…"
 msgstr ""
 
-#. turned on and off in the menu "Compress to". The originals are the files that are compressed. They go to the Recycle Bin once the archive is made.
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Delete the originals afterwards"
 msgstr ""
@@ -9631,6 +9630,11 @@ msgstr ""
 #. turned on and off in the menu "Compress to". "It" is the new archive.
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Save it in the other pane"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/notices.rs
+msgid "Open a folder in the other pane first"
 msgstr ""
 
 #. a count of one: {n} is 1
@@ -21341,10 +21345,6 @@ msgstr ""
 msgid ""
 "Windows keeps the other pane's folder closed: open another one there to copy "
 "into"
-msgstr ""
-
-#: crates/glint-views/src/notices.rs
-msgid "Open a folder in the other pane first"
 msgstr ""
 
 #. after "Copy to “{folder}” in the other pane", for an item that is in that folder already.

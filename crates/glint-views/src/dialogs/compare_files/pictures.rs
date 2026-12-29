@@ -465,7 +465,10 @@ pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImag
     if let Some(pointer) = thumbs::pointer(&bytes) {
         return core_bridge::picture(&pointer).ok_or(PictureError::Unsupported);
     }
-    let format = picture::sniff(&bytes, entry.ext()).ok_or(PictureError::Unsupported)?;
+    let Some(format) = picture::sniff(&bytes, entry.ext()) else {
+        // A photo for the codecs can have another picture's name.
+        return by_codecs(Path::new(path));
+    };
     // GPUI takes a drawing as its text. A packed one is unpacked here, up to what the preview reads of one.
     let unpacked = match format {
         ImageFormat::Svg => picture::svg_text(&bytes, picture::MAX_BYTES).ok_or(PictureError::Unsupported)?,
@@ -480,7 +483,7 @@ pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImag
         .map_err(|_| PictureError::Unsupported)
 }
 
-/// The picture at `path` by Windows' codecs: HEIC, AVIF, a camera's RAW.
+/// The picture at `path` by Windows' codecs: HEIC, a camera's RAW, and AVIF, which is read without them as well.
 ///
 /// # Errors
 /// When they can't read it, or it has more pixels than are read of one.

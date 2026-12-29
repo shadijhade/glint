@@ -12,7 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::path::{Path, PathBuf};
 
 /// The extensions of the files a folder's pictures are told by. The first ones are read here, animations as such;
-/// the last six come from Windows' own picture of them, which needs its codec.
+/// the last six come from Windows' own picture of them, which needs its codec for each but the AVIF.
 pub const KINDS: &[&str] = &[
     "png", "apng", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "bmp", "dib", "tif", "tiff", "ico", "ppm", "pgm",
     "pbm", "pnm", "svg", "svgz", "avif", "heic", "heif", "jxl", "jxr", "psd",

@@ -10030,7 +10030,6 @@ msgstr "קובץ tar.zst"
 msgid "With a password…"
 msgstr "עם סיסמה…"
 
-#. turned on and off in the menu "Compress to". The originals are the files that are compressed. They go to the Recycle Bin once the archive is made.
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Delete the originals afterwards"
 msgstr "מחק לאחר מכן את פריטי המקור"
@@ -10039,6 +10038,11 @@ msgstr "מחק לאחר מכן את פריטי המקור"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Save it in the other pane"
 msgstr "שמור אותו בחלונית השנייה"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/notices.rs
+msgid "Open a folder in the other pane first"
+msgstr "פתח תחילה תיקייה בחלונית השנייה"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -22802,10 +22806,6 @@ msgid ""
 msgstr ""
 "Windows שומר את התיקייה שבחלונית השנייה סגורה: פתח שם תיקייה אחרת כדי להעתיק "
 "אליה"
-
-#: crates/glint-views/src/notices.rs
-msgid "Open a folder in the other pane first"
-msgstr "פתח תחילה תיקייה בחלונית השנייה"
 
 #. after "Copy to “{folder}” in the other pane", for an item that is in that folder already.
 #: crates/glint-views/src/notices.rs

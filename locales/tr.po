@@ -10017,7 +10017,6 @@ msgstr "tar.zst dosyası"
 msgid "With a password…"
 msgstr "Parolayla…"
 
-#. turned on and off in the menu "Compress to". The originals are the files that are compressed. They go to the Recycle Bin once the archive is made.
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Delete the originals afterwards"
 msgstr "Ardından orijinalleri sil"
@@ -10026,6 +10025,11 @@ msgstr "Ardından orijinalleri sil"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Save it in the other pane"
 msgstr "Diğer bölmeye kaydet"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/notices.rs
+msgid "Open a folder in the other pane first"
+msgstr "Önce diğer bölmede bir klasör açın"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -22244,10 +22248,6 @@ msgid ""
 msgstr ""
 "Windows diğer bölmedeki klasörü kapalı tutuyor: içine kopyalamak için orada "
 "başka bir klasör açın"
-
-#: crates/glint-views/src/notices.rs
-msgid "Open a folder in the other pane first"
-msgstr "Önce diğer bölmede bir klasör açın"
 
 #. after "Copy to “{folder}” in the other pane", for an item that is in that folder already.
 #: crates/glint-views/src/notices.rs

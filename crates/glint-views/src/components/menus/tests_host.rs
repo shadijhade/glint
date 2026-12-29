@@ -833,7 +833,7 @@ fn a_picture_on_disk_can_have_its_text_copied_and_other_things_cannot() {
             path: "C:\\x\\shot.png".into()
         }))
     );
-    for name in ["a.jpg", "a.JPEG", "a.webp", "a.tif", "a.bmp", "a.gif"] {
+    for name in ["a.jpg", "a.JPEG", "a.webp", "a.tif", "a.bmp", "a.gif", "a.avif"] {
         assert!(
             find(&item_menu(&[text(name)], &ctx()), "Copy the text in it").is_some(),
             "{name}"
