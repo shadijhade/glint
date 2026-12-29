@@ -130,6 +130,8 @@ where
     searchable: bool,
     icon: Option<Icon>,
     title_prefix: Option<SharedString>,
+    /// Glint: the open list has the name of its box.
+    accessibility_label: Option<SharedString>,
     focus_ring_enabled: bool,
 }
 
@@ -295,6 +297,7 @@ where
             searchable: false,
             icon: None,
             title_prefix: None,
+            accessibility_label: None,
             focus_ring_enabled: true,
         }
     }
@@ -655,6 +658,10 @@ where
                                                 this.search_placeholder(placeholder)
                                             },
                                         )
+                                        .when_some(
+                                            self.accessibility_label.clone(),
+                                            |this, label| this.accessibility_label(label),
+                                        )
                                         .with_size(self.state.size)
                                         .max_h(self.state.menu_max_h)
                                         .when_some(self.state.scroll_bounce, |list, on| {
@@ -868,6 +875,7 @@ where
             this.focus_ring_enabled = opts.focus_ring_enabled;
             this.icon = opts.icon;
             this.title_prefix = opts.title_prefix;
+            this.accessibility_label = opts.accessibility_label;
 
             if let Some(empty) = empty {
                 this.state.empty = Some(empty);

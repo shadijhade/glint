@@ -96,6 +96,28 @@ fn the_list_has_every_language_and_follows_a_change_from_elsewhere(cx: &mut Test
     assert_eq!(i18n::language(), Language::En);
 }
 
+/// It said "List" at every press of an arrow, whatever language that went to.
+#[gpui_kit::test]
+fn a_screen_reader_says_the_line_that_the_arrows_are_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    click(&mut visual, "overview-language");
+    let open = visual.update(|window, _| window.find_all_by_label("Interface language"));
+    assert!(open.iter().any(|one| one.role() == Some(Role::List)), "as its box is");
+    let last = Language::OFFERED.len();
+    let names: Vec<&str> = std::iter::once("System (English)")
+        .chain(Language::OFFERED.map(Language::own_name))
+        .collect();
+    let line = |at: usize| format!("{}, ListItem, selected, {} of {}", names[at], at + 1, last + 1);
+    assert_eq!(testing::heard(&mut visual), line(0));
+    for (key, at) in [("down", 1), ("down", 2), ("up", 1), ("up", 0), ("up", last)] {
+        visual.simulate_keystrokes(key);
+        assert_eq!(testing::heard(&mut visual), line(at), "{key}");
+    }
+    visual.simulate_keystrokes("escape");
+    assert_eq!(testing::heard(&mut visual), "Interface language, ComboBox");
+}
+
 #[test]
 fn search_finds_the_language_by_what_each_calls_itself() {
     for words in Language::OFFERED

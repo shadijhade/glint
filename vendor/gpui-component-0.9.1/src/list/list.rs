@@ -19,8 +19,10 @@ use gpui::{
 };
 use gpui::{
     AppContext, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding,
-    Length, MouseButton, ParentElement, Render, Styled, Task, Window, div, prelude::FluentBuilder,
+    Length, MouseButton, ParentElement, Render, Styled, Task, Window, accesskit::Live, div,
+    prelude::FluentBuilder,
 };
+use gpui_base::TestSupportExt as _;
 use rust_i18n::t;
 
 pub(crate) fn init(cx: &mut App) {
@@ -57,6 +59,7 @@ struct ListOptions {
     size: Size,
     scrollbar_visible: bool,
     search_placeholder: Option<SharedString>,
+    accessibility_label: Option<SharedString>,
     max_height: Option<Length>,
     paddings: EdgesRefinement<DefiniteLength>,
 }
@@ -69,6 +72,7 @@ impl Default for ListOptions {
             scrollbar_visible: true,
             max_height: None,
             search_placeholder: None,
+            accessibility_label: None,
             paddings: EdgesRefinement::default(),
         }
     }
@@ -498,13 +502,25 @@ where
         let id = SharedString::from(format!("list-item-{}", ix));
 
         let total_items = self.rows_cache.items_count();
+        let position_in_set = self
+            .rows_cache
+            .item_position_of(&ix)
+            .map_or(ix.row, |position| position - 1);
+        let accessibility_label = self.delegate.item_accessibility_label(ix, cx);
+        // Glint: a screen reader reads the row that the arrows are on: as the active one while the
+        // list has the keyboard, and by itself while the search box has it, which no row is in.
+        let in_search = self.query_input.focus_handle(cx).is_focused(window);
 
         div()
             .id(id)
+            .test_support()
             .role(Role::ListItem)
-            .aria_position_in_set(ix.row + 1)
+            .when_some(accessibility_label, |this, label| this.aria_label(label))
+            .aria_position_in_set(position_in_set)
             .aria_size_of_set(total_items)
             .aria_selected(selected)
+            .when(selected && !in_search, |this| this.aria_active_descendant())
+            .when(selected && in_search, |this| this.aria_live(Live::Polite))
             .w_full()
             .relative()
             .overflow_hidden()
@@ -684,8 +700,14 @@ where
         v_flex()
             .key_context("List")
             .id("list-state")
+            .test_support()
             .track_focus(&self.focus_handle)
             .role(Role::List)
+            // Glint: Windows asks the list, and not a row, how many there are.
+            .aria_size_of_set(items_count)
+            .when_some(self.options.accessibility_label.clone(), |this, label| {
+                this.aria_label(label)
+            })
             .size_full()
             .relative()
             .overflow_hidden()
@@ -772,6 +794,12 @@ where
     /// Sets the placeholder text for the search input.
     pub fn search_placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.options.search_placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// Glint: sets the name that a screen reader says of the list.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.options.accessibility_label = Some(label.into());
         self
     }
 }

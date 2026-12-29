@@ -16,7 +16,9 @@ use glint_model::location::Location;
 use glint_model::paths::THIS_PC;
 use glint_model::store::ViewMode;
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
-use gpui_kit::{AppContext as _, Bounds, ElementId, Entity, Pixels, Role, TestAppContext, VisualTestContext};
+use gpui_kit::{
+    AccessibleAction, AppContext as _, Bounds, ElementId, Entity, Pixels, Role, TestAppContext, VisualTestContext,
+};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -88,6 +90,39 @@ fn assert_all_named(cx: &mut VisualTestContext, view: &str) {
         missing.len(),
         missing.join("\n")
     );
+}
+
+/// Opens each list to choose from that is on screen, as a screen reader does, and closes it again: it is named as its box
+/// is, and each of its lines has a name. Gives how many there were.
+#[track_caller]
+fn assert_lists_named(cx: &mut VisualTestContext, view: &str) -> usize {
+    let elements = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.elements()
+        })
+    };
+    let mut boxes = elements(cx);
+    boxes.retain(|one| one.role() == Some(Role::ComboBox) && one.visible() && one.disabled() != Some(true));
+    for one in &boxes {
+        cx.simulate_a11y_action(one.path(), AccessibleAction::Click);
+        let open = elements(cx);
+        let list = open
+            .iter()
+            .find(|list| list.role() == Some(Role::List) && list.label() == one.label());
+        let list = list.unwrap_or_else(|| panic!("{view}: no list is named as {one:?}"));
+        let names: Vec<_> = open
+            .iter()
+            .filter(|line| line.role() == Some(Role::ListItem) && line.path().starts_with(list.path()))
+            .map(|line| line.label().unwrap_or_default().trim())
+            .collect();
+        assert!(
+            !names.is_empty() && !names.contains(&""),
+            "{view}: {names:?} in {list:?}"
+        );
+        cx.simulate_a11y_action(one.path(), AccessibleAction::Click);
+    }
+    boxes.len()
 }
 
 /// A 24-bit BMP of one color, the simplest picture to make by hand.
@@ -303,6 +338,7 @@ pub(crate) fn sweep(cx: &mut VisualTestContext, view: &str, at_least: usize) {
     let seen = interactive_count(cx);
     assert!(seen >= at_least, "{view}: the sweep sees the controls, saw only {seen}");
     assert_all_named(cx, view);
+    assert_lists_named(cx, view);
 }
 
 #[gpui_kit::test]
@@ -551,18 +587,18 @@ fn every_section_of_settings_has_every_control_named(cx: &mut TestAppContext) {
         testing::set_rtl(rtl);
         let sections: Vec<&'static str> = crate::components::settings::SettingsView::all_sections();
         assert!(sections.len() >= 8, "Settings has its sections, saw {sections:?}");
-        let mut seen = 0;
+        let (mut seen, mut lists) = (0, 0);
         for section in sections {
             view.update(&mut visual, |v, cx| v.scroll_to(section, cx));
             settle_settings(&mut visual, |_| true);
             visual.run_until_parked();
             seen += interactive_count(&mut visual);
-            assert_all_named(
-                &mut visual,
-                &format!("Settings, {section}{}", if rtl { " (Arabic)" } else { "" }),
-            );
+            let name = format!("Settings, {section}{}", if rtl { " (Arabic)" } else { "" });
+            assert_all_named(&mut visual, &name);
+            lists += assert_lists_named(&mut visual, &name);
         }
         assert!(seen > 30, "the sweep sees Settings' controls, saw {seen}");
+        assert!(lists >= 5, "of the fonts and of the languages, saw {lists}");
         testing::set_rtl(false);
     }
 }
