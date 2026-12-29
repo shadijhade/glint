@@ -2593,6 +2593,10 @@ msgstr "重命名（选中多个时：全部一起）"
 msgid "Rename several, with find and replace"
 msgstr "重命名多个，带查找和替换"
 
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Rename the rest the same way"
+msgstr "以相同方式重命名其余项目"
+
 #: crates/glint-kit/src/actions.rs
 msgid "To the Recycle Bin"
 msgstr "移到回收站"
@@ -8309,6 +8313,12 @@ msgstr "从 {place} 删除"
 msgid "Deleted {date}"
 msgstr "删除于 {date}"
 
+#. said of a file whose new name is offered and shown after its name. {name} is that name.
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "New name: {name}"
+msgstr "新名称：{name}"
+
 #: crates/glint-views/src/components/file_grid/tile.rs
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 msgid "label {name}"
@@ -8390,6 +8400,11 @@ msgstr "如果这是手机，请将其解锁，并在手机上选择“文件传
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Drop files here, or paste them with {0}."
 msgstr "将文件拖到这里，或用 {0} 粘贴。"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "Rename the rest the same way ({0})"
+msgstr "以相同方式重命名其余项目（{0}）"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs
@@ -17418,6 +17433,7 @@ msgstr "替换为…"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
+#: crates/glint-views/src/dialogs/batch_rename/rest.rs
 msgid "Couldn't rename the items"
 msgstr "无法重命名项目"
 
@@ -21561,6 +21577,21 @@ msgstr "跳过这些项目"
 #: crates/glint-views/src/notices.rs
 msgid "Replace them"
 msgstr "替换这些项目"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more item the same way?"
+msgstr "以相同方式再重命名 {n} 个项目？"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more items the same way?"
+msgstr "以相同方式再重命名 {n} 个项目？"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/notices.rs
+msgid "Rename ({0})"
+msgstr "重命名（{0}）"
 
 #: crates/glint-views/src/notices.rs
 msgid "What you type already narrows what's shown in it."

@@ -20,7 +20,7 @@ use crate::components::status_bar::index::IndexError;
 use crate::explorer::{
     self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, ClipboardMode, Doing, Explorer,
     Failing, FindNotice, JobKind, MoveItem, NewItem, OpNotice, OtherPane, PinState, Promise, RecycleAsk, SkippedVerb,
-    Subject, Taken, UndoId, UndoWhat, Working,
+    Subject, TabId, Taken, UndoId, UndoWhat, Working,
 };
 use crate::kit::NotificationType;
 use crate::kit::prelude::*;
@@ -46,6 +46,12 @@ struct BusyToast;
 
 /// How long a notice with a button stays, such as the Undo offer: 8 s, and longer while the pointer is on it.
 pub const OFFER_FOR: Duration = Duration::from_secs(8);
+
+/// What Do the rest offers (id "rest").
+struct RestToast;
+
+/// How long that offer is said: there are the names in the list to look at first. They stay after it.
+const REST_OFFER_FOR: Duration = Duration::from_secs(15);
 
 /// How long a notice stays that says why work failed or what it left out: there is more to read in it.
 const FAILED_FOR: Duration = Duration::from_secs(10);
@@ -485,6 +491,39 @@ fn ask_taken(items: &[MoveItem], window: &mut Window, cx: &mut App) {
         restore("taken-replace", replace, Taken::Replace),
         dialogs::Question::Plain,
     );
+}
+
+/// Says what Do the rest offers in `tab`, with a button that takes the offer; once nothing is offered there, the notice
+/// goes. Call with the main window, each time the explorer says the offer changed.
+pub fn rest(tab: TabId, window: &mut Window, cx: &mut App) {
+    let offered = explorer::explorer(cx)
+        .read(cx)
+        .rest_of(tab)
+        .map(|offer| offer.names.len());
+    let Some(count) = offered else {
+        window.remove_notification::<RestToast>(cx);
+        return;
+    };
+    // For translators: asked once two files were renamed by hand in the same way. {n} is how many other files the same
+    // change fits. The list shows the name each of them would get.
+    let message = plural_sentence(
+        count,
+        "Rename {n} more item the same way?",
+        "Rename {n} more items the same way?",
+        &[],
+    );
+    let offer = Notification::info(message)
+        .id::<RestToast>()
+        .action(move |_, _, _| {
+            Button::new("do-the-rest")
+                .label(keyed("Rename ({0})", &[&actions::DoTheRest]))
+                .on_click(move |_, window, cx| {
+                    window.remove_notification::<RestToast>(cx);
+                    dialogs::batch_rename::do_the_rest(tab, window, cx);
+                })
+        })
+        .hide_after(REST_OFFER_FOR);
+    window.push_notification(offer, cx);
 }
 
 /// The instant-search offer, kept up for 15 s.

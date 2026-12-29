@@ -105,6 +105,7 @@ impl FileGrid {
             names: state::settings(cx).grid.names && tab.view != ViewMode::Photos,
             flashed: explorer.flashed().clone(),
             cut: explorer.cut_paths().clone(),
+            rest: explorer.rest_of(tab.id).cloned(),
             saved: explorer.saved_scroll(tab.id, &format!("{view_key}:grid")),
             sizes: run.map(|run| run.sizes.clone()),
             measuring: run.is_some_and(|run| run.running),
@@ -443,6 +444,7 @@ impl FileGrid {
             inactive: pane.inactive,
             flashed: pane.flashed,
             cut: pane.cut,
+            rest: pane.rest,
             dragging: self.dragging.clone(),
             drop_tile: match drop_over {
                 Some(DropOver::Tile(path) | DropOver::Lego { path, .. }) => Some(path.clone()),

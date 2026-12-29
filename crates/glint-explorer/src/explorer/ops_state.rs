@@ -2,6 +2,7 @@
 //! Redo's steps, the slow work that is running, the copy queue's jobs as last seen and the New menu's kinds.
 
 use super::ops_types::{NewKind, Working};
+use super::rest::Hand;
 use super::undo_types::{UndoAction, UndoId, UndoWhat};
 use glint_core::fsx::Fingerprint;
 use glint_model::location::Moves;
@@ -70,6 +71,8 @@ pub(super) struct OpsState {
     /// When they were last asked for: they are read again after 30 s (an app installed since shows up).
     pub kinds_asked: Option<Instant>,
     pub kinds_loading: bool,
+    /// The names changed by hand one after the other, and what Do the rest offers for them (explorer/rest.rs).
+    pub hand: Hand,
 }
 
 impl OpsState {
@@ -89,6 +92,7 @@ impl OpsState {
             basket: Vec::new(),
             kinds_asked: None,
             kinds_loading: false,
+            hand: Hand::default(),
         }
     }
 }

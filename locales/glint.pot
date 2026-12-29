@@ -2588,6 +2588,10 @@ msgstr ""
 msgid "Rename several, with find and replace"
 msgstr ""
 
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Rename the rest the same way"
+msgstr ""
+
 #: crates/glint-kit/src/actions.rs
 msgid "To the Recycle Bin"
 msgstr ""
@@ -8296,6 +8300,12 @@ msgstr ""
 msgid "Deleted {date}"
 msgstr ""
 
+#. said of a file whose new name is offered and shown after its name. {name} is that name.
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "New name: {name}"
+msgstr ""
+
 #: crates/glint-views/src/components/file_grid/tile.rs
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 msgid "label {name}"
@@ -8376,6 +8386,11 @@ msgstr ""
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Drop files here, or paste them with {0}."
+msgstr ""
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "Rename the rest the same way ({0})"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
@@ -17368,6 +17383,7 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
+#: crates/glint-views/src/dialogs/batch_rename/rest.rs
 msgid "Couldn't rename the items"
 msgstr ""
 
@@ -21501,6 +21517,21 @@ msgstr ""
 
 #: crates/glint-views/src/notices.rs
 msgid "Replace them"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more item the same way?"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more items the same way?"
+msgstr ""
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/notices.rs
+msgid "Rename ({0})"
 msgstr ""
 
 #: crates/glint-views/src/notices.rs

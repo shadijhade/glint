@@ -8,9 +8,11 @@ mod dialog;
 mod engine;
 mod model;
 pub mod quick;
+mod rest;
 #[cfg(test)]
 mod tests;
 
 pub use dialog::{BatchRenameDialog, open, open_with};
 pub use engine::Item;
 pub use model::{BatchRename, Source, SourceError, core_source, gather};
+pub use rest::do_the_rest;

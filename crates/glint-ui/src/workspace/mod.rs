@@ -514,6 +514,8 @@ impl Workspace {
             ExplorerEvent::QueueOpened => self.queue.update(cx, CopyQueue::show),
             ExplorerEvent::BatchRename(paths) => dialogs::batch_rename::open(window, cx, paths),
             ExplorerEvent::Find(notice) => notices::find(notice, window, cx),
+            // Two names were changed by hand in the same way: the same is offered for the items like them.
+            ExplorerEvent::RestChanged(tab) => notices::rest(*tab, window, cx),
             // Out of an archive to the other pane or the clipboard: extracted first, then copied.
             ExplorerEvent::FromArchive(job) => {
                 let job = job.clone();

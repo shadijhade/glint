@@ -111,7 +111,8 @@ fn search_text(rest: &str, cx: &mut App) {
 
 /// `fly:<folder>|<step>,<step>…`: the folder, then each step a moment after the last, left open for a look at how
 /// the pane goes from one place to the next (`crate::stage`). Steps: `in:<n>` opens the n-th folder shown,
-/// `select:<n>` selects the n-th item, `up`, `back`, `forward`, `thispc`, `grid`, `photos`, `list`, `bigger`,
+/// `select:<n>` selects the n-th item, `byhand:<n>;<name>` renames it as F2 and Enter do, `up`, `back`, `forward`,
+/// `thispc`, `grid`, `photos`, `list`, `bigger`,
 /// `smaller`, `bump` (the zoom with nowhere to go), `palette` (Ctrl+K), `look` (Quick Look, and again to close it),
 /// `wait`, `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
 /// (Alt+T, Alt+N), `hold:<path>;<x>;<y>` and `letgo:<path>;<x>;<y>` (a drag of files from another app), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
@@ -514,6 +515,18 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
                 .and_then(|tab| tab.rows.get(nth).map(|entry| entry.path.clone()));
             if let Some(path) = path {
                 e.toggle_selected(&path, cx);
+            }
+        }
+        // A rename by hand, as F2 and Enter make it: "byhand:0;Paris 0412.jpg" names the first row.
+        Some(("byhand", how)) => {
+            let (nth, name) = how.split_once(';').unwrap_or((how, ""));
+            let nth: usize = nth.parse().unwrap_or(0);
+            let path = e
+                .active_tab()
+                .and_then(|tab| tab.rows.get(nth).map(|entry| entry.path.clone()));
+            if let Some(path) = path {
+                e.begin_rename(Some(&path), cx);
+                e.commit_rename_in(e.active_tab_id(), name, cx).detach();
             }
         }
         Some(("in", nth)) => {

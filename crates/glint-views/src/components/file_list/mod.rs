@@ -348,6 +348,8 @@ pub(crate) struct Frame {
     pub now: i64,
     /// Items cut to the clipboard: dimmed until pasted (`cut`).
     pub cut: Arc<HashSet<PathBuf>>,
+    /// The names Do the rest offers the tab's items: each is drawn after the name the item has.
+    pub rest: Option<Arc<explorer::Rest>>,
     /// Items being dragged out of the window: dimmer still (`dragging`).
     pub dragging: Arc<HashSet<PathBuf>>,
     /// The folder row files are dragged over: lit.
@@ -1275,6 +1277,7 @@ impl Frame {
             fresh_turn: 0,
             now: 0,
             cut: Arc::new(HashSet::new()),
+            rest: None,
             dragging: Arc::new(HashSet::new()),
             drop_row: None,
             opening: None,
@@ -1365,6 +1368,7 @@ impl FileList {
         let (fresh, fresh_turn) = self.eased.read(view.id, &view.selection, cx);
         let explorer = self.explorer.read(cx);
         let (cut, flashed) = (explorer.cut_paths().clone(), explorer.flashed().clone());
+        let rest = explorer.rest_of(view.id).cloned();
         let lines = layout_rows::line_count(&view.rows);
         let settings = state::settings(cx);
         let thumbnails = settings.preview.list_thumbnails;
@@ -1426,6 +1430,7 @@ impl FileList {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
             cut,
+            rest,
             dragging: self.dragging.clone(),
             drop_row: match drop_at {
                 Some(DropAt::Row(path) | DropAt::Lego { path, .. }) => Some(path.clone()),

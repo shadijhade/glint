@@ -86,6 +86,7 @@
 //! | `queue.rs` | the copy queue: queueing files, a finished job |
 //! | `recycle.rs` | the Recycle Bin: restore, delete for good, empty |
 //! | `rename.rs` | rename (F2) |
+//! | `rest.rs` | Do the rest: what two renames by hand offer for the items like them |
 //! | `create.rs` | New folder, New file and the New menu's kinds |
 //! | `into_folder.rs` | Put in a new folder (F7), and Take everything out of a folder |
 //! | `view.rs` | focus, marquee selection, columns, the address bar's editing flag, eject |
@@ -135,6 +136,7 @@ mod queue;
 mod recycle;
 mod rename;
 mod requested;
+mod rest;
 mod rows;
 mod saved_sets;
 mod select;
@@ -231,6 +233,7 @@ pub use ops::{droppable, is_bin};
 pub use ops_types::*;
 pub use passwords::KEPT_FOR;
 pub use plan::{Plan, PlanDone};
+pub use rest::Rest;
 pub use rows::{HitLine, Line, RowCells, RowFileMarks, RowFileMedia, Rows};
 pub use rows::{RowSpec, build_rows};
 pub use select::matching;

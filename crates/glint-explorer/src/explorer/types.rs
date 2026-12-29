@@ -667,6 +667,9 @@ pub enum ExplorerEvent {
     CutChanged,
     /// What Ctrl+Z would take back changed: [`Explorer::next_undo`](super::Explorer::next_undo).
     UndoChanged,
+    /// What Do the rest offers in a tab changed, or it offers nothing there any more:
+    /// [`Explorer::rest_of`](super::Explorer::rest_of).
+    RestChanged(TabId),
     /// A copy or move went to the copy queue: show its panel.
     QueueOpened,
     /// The New menu's kinds were read: [`Explorer::new_kinds`](super::Explorer::new_kinds).

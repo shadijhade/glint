@@ -2802,6 +2802,10 @@ msgstr "Renombrar (con varios seleccionados: todos a la vez)"
 msgid "Rename several, with find and replace"
 msgstr "Renombrar varios con buscar y reemplazar"
 
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Rename the rest the same way"
+msgstr "Cambiar nombre al resto de la misma forma"
+
 #: crates/glint-kit/src/actions.rs
 msgid "To the Recycle Bin"
 msgstr "A la Papelera de reciclaje"
@@ -8693,6 +8697,12 @@ msgstr "eliminado de {place}"
 msgid "Deleted {date}"
 msgstr "Eliminado {date}"
 
+#. said of a file whose new name is offered and shown after its name. {name} is that name.
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "New name: {name}"
+msgstr "Nombre nuevo: {name}"
+
 #: crates/glint-views/src/components/file_grid/tile.rs
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 msgid "label {name}"
@@ -8776,6 +8786,11 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Drop files here, or paste them with {0}."
 msgstr "Suelta archivos aquí o pégalos con {0}."
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "Rename the rest the same way ({0})"
+msgstr "Cambiar nombre al resto de la misma forma ({0})"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs
@@ -18220,6 +18235,7 @@ msgstr "Reemplazar por…"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
+#: crates/glint-views/src/dialogs/batch_rename/rest.rs
 msgid "Couldn't rename the items"
 msgstr "No se pudieron renombrar los elementos"
 
@@ -22510,6 +22526,21 @@ msgstr "Omitirlos"
 #: crates/glint-views/src/notices.rs
 msgid "Replace them"
 msgstr "Reemplazarlos"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more item the same way?"
+msgstr "¿Cambiar nombre a {n} elemento más de la misma forma?"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more items the same way?"
+msgstr "¿Cambiar nombre a {n} elementos más de la misma forma?"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/notices.rs
+msgid "Rename ({0})"
+msgstr "Cambiar nombre ({0})"
 
 #: crates/glint-views/src/notices.rs
 msgid "What you type already narrows what's shown in it."

@@ -2741,6 +2741,10 @@ msgstr "Yeniden adlandır (birden çok öğe seçiliyse tümünü birden)"
 msgid "Rename several, with find and replace"
 msgstr "Bul ve değiştir ile toplu yeniden adlandır"
 
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Rename the rest the same way"
+msgstr "Kalanları aynı şekilde yeniden adlandır"
+
 #: crates/glint-kit/src/actions.rs
 msgid "To the Recycle Bin"
 msgstr "Geri Dönüşüm Kutusu’na taşı"
@@ -8620,6 +8624,12 @@ msgstr "{place}'dan silindi"
 msgid "Deleted {date}"
 msgstr "Silinme: {date}"
 
+#. said of a file whose new name is offered and shown after its name. {name} is that name.
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "New name: {name}"
+msgstr "Yeni ad: {name}"
+
 #: crates/glint-views/src/components/file_grid/tile.rs
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 msgid "label {name}"
@@ -8703,6 +8713,11 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Drop files here, or paste them with {0}."
 msgstr "Dosyaları buraya bırakın veya {0} ile yapıştırın."
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "Rename the rest the same way ({0})"
+msgstr "Kalanları aynı şekilde yeniden adlandır ({0})"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs
@@ -18119,6 +18134,7 @@ msgstr "Yeni metin…"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
+#: crates/glint-views/src/dialogs/batch_rename/rest.rs
 msgid "Couldn't rename the items"
 msgstr "Öğeler yeniden adlandırılamadı"
 
@@ -22404,6 +22420,21 @@ msgstr "Bunları atla"
 #: crates/glint-views/src/notices.rs
 msgid "Replace them"
 msgstr "Bunları değiştir"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more item the same way?"
+msgstr "{n} öğe daha aynı şekilde yeniden adlandırılsın mı?"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more items the same way?"
+msgstr "{n} öğe daha aynı şekilde yeniden adlandırılsın mı?"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/notices.rs
+msgid "Rename ({0})"
+msgstr "Yeniden adlandır ({0})"
 
 #: crates/glint-views/src/notices.rs
 msgid "What you type already narrows what's shown in it."

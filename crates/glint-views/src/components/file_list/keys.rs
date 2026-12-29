@@ -32,8 +32,9 @@ impl FileList {
             .max(1)
     }
 
-    /// Escape: the filter goes, and a search's results with it; failing that, the selection; failing that, nothing. In a
-    /// window that answers a program's dialog the selection stays: it is the answer, and Escape cancels the dialog.
+    /// Escape: the names Do the rest offers go; failing that, the filter, and a search's results with it; failing that,
+    /// the selection; failing that, nothing. In a window that answers a program's dialog the selection stays: it is the
+    /// answer, and Escape cancels the dialog.
     fn on_escape(&mut self, cx: &mut Context<Self>) {
         let (tab, searching, filtering, selected) = {
             let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
@@ -46,6 +47,11 @@ impl FileList {
                 !tab.selection.is_empty() && self.explorer.read(cx).choosing().is_none(),
             )
         };
+        // What Do the rest offers goes before anything else: it came last.
+        if self.explorer.update(cx, |explorer, cx| explorer.drop_rest(tab, cx)) {
+            cx.stop_propagation();
+            return;
+        }
         if searching || filtering {
             // The filter goes, and a search's results with it.
             self.explorer.update(cx, |explorer, cx| explorer.clear_find_in(tab, cx));

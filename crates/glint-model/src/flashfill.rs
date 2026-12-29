@@ -6,6 +6,7 @@
 //! extension casing. The search is bounded (`MAX_BEAM_PER_POS`, `MAX_COMPLETE`).
 
 mod parse;
+pub mod rest;
 
 use crate::cut::Cut;
 use crate::paths::{extension_start, split_extension};

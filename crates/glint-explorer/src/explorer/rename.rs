@@ -410,7 +410,9 @@ impl Explorer {
             }
         };
         let seen = self.seen(tab);
-        Self::rename_entry(tab, entry, (trimmed, inside), then, seen, cx)
+        // Where it stands now, for Do the rest. A name with folders to make in it is no example of a rename.
+        let before = self.place_by_hand(tab, &entry.path).filter(|_| inside.is_empty());
+        Self::rename_entry(tab, entry, (trimmed, inside), then, (seen, before), cx)
     }
 
     /// Whether the folder at `path` was just made by New folder, with nothing done since that Undo would take back first. In
@@ -430,13 +432,14 @@ impl Explorer {
     }
 
     /// Renames `entry` to `trimmed` on disk and makes the folders `inside` it ([`make_folders_in`]), then shows the new
-    /// name and does what `then` says. Answers whether it was renamed.
+    /// name and does what `then` says. Answers whether it was renamed. `before` is where the item stands in the tab,
+    /// when its rename is one that Do the rest goes by ([`Explorer::place_by_hand`]).
     fn rename_entry(
         tab: TabId,
         entry: FileEntry,
         (trimmed, inside): (String, Vec<String>),
         then: AfterRename,
-        seen: Option<Seen>,
+        (seen, before): (Option<Seen>, Option<usize>),
         cx: &mut Context<Self>,
     ) -> Task<bool> {
         cx.spawn(async move |this, cx| {
@@ -473,7 +476,12 @@ impl Explorer {
                     let renamed = entry.path.with_file_name(&trimmed);
                     make_folders_in(&this, cx, &renamed, inside).await;
                     let updated = this
-                        .update(cx, |this, cx| this.show_renamed(tab, &entry, &renamed, seen, cx))
+                        .update(cx, |this, cx| {
+                            if let Some(before) = before.filter(|_| trimmed != entry.name) {
+                                this.renamed_by_hand(tab, (&entry.path, &renamed), entry.dir, before, cx);
+                            }
+                            this.show_renamed(tab, &entry, &renamed, seen, cx)
+                        })
                         .ok()
                         .flatten();
                     if let Some(navigation) = updated {

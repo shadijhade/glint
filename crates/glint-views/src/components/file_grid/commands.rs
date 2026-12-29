@@ -59,15 +59,20 @@ impl FileGrid {
                         .update(cx, |explorer, cx| explorer.toggle_selected(&focus, cx));
                 }
             }
-            // Escape clears the filter, else the selection, which is the answer in a program's dialog and stays there.
+            // Escape turns down what Do the rest offers, else clears the filter, else the selection, which is the answer
+            // in a program's dialog and stays there.
             ("escape", false, false) => {
+                let shown = self.explorer.read(cx).pane_tab(self.pane).map(|tab| tab.id);
                 let searching = self
                     .explorer
                     .read(cx)
                     .pane_tab(self.pane)
                     .filter(|tab| tab.find.is_some() || !tab.filter.is_empty())
                     .map(|tab| tab.id);
-                if let Some(tab) = searching {
+                let explorer = self.explorer.clone();
+                if shown.is_some_and(|tab| explorer.update(cx, |explorer, cx| explorer.drop_rest(tab, cx))) {
+                    cx.stop_propagation();
+                } else if let Some(tab) = searching {
                     cx.stop_propagation();
                     // The filter goes, and a search's results end with it.
                     self.explorer.update(cx, |explorer, cx| explorer.clear_find_in(tab, cx));

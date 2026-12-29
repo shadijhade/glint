@@ -37,7 +37,7 @@ mod values;
 
 #[cfg(test)]
 use marks::describe_row;
-use marks::{RowMarks, comment_cell, label_cell, note_mark, tags_cell};
+use marks::{RowMarks, comment_cell, ghost_name, label_cell, note_mark, tags_cell};
 #[cfg(test)]
 pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
@@ -648,7 +648,13 @@ impl FileList {
             let name = name
                 .when_some(theme::name_tone(kind_of(entry), cx), Styled::text_color)
                 .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name));
-            name_cell.tooltip(tip).child(Self::held_by(mark, name, cx))
+            let ghost = frame.rest.as_ref().and_then(|rest| rest.name_of(&entry.path));
+            let held = Self::held_by(mark, name, cx);
+            // The name Do the rest offers it, after the one it has.
+            name_cell
+                .tooltip(tip)
+                .child(held)
+                .children(ghost.map(|name| ghost_name(i, name, t)))
         };
         // A comment: a small note mark after the name, which gives way before the name does.
         if let Some(comment) = read.marked.as_ref().and_then(|marked| marked.comment.clone()) {

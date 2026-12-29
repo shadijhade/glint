@@ -2723,6 +2723,10 @@ msgstr "שינוי שם (כמה פריטים נבחרים: כולם יחד)"
 msgid "Rename several, with find and replace"
 msgstr "שינוי שם למספר פריטים עם חיפוש והחלפה"
 
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Rename the rest the same way"
+msgstr "שנה שם לשאר באותו אופן"
+
 #: crates/glint-kit/src/actions.rs
 msgid "To the Recycle Bin"
 msgstr "לסל המיחזור"
@@ -8565,6 +8569,12 @@ msgstr "נמחק מ-{place}"
 msgid "Deleted {date}"
 msgstr "נמחק ב-{date}"
 
+#. said of a file whose new name is offered and shown after its name. {name} is that name.
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "New name: {name}"
+msgstr "שם חדש: {name}"
+
 #: crates/glint-views/src/components/file_grid/tile.rs
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 msgid "label {name}"
@@ -8648,6 +8658,11 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Drop files here, or paste them with {0}."
 msgstr "שחרר קבצים כאן, או הדבק אותם באמצעות {0}."
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/file_list/cells/marks.rs
+msgid "Rename the rest the same way ({0})"
+msgstr "שנה שם לשאר באותו אופן ({0})"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs
@@ -18277,6 +18292,7 @@ msgstr "החלף ב-…"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
+#: crates/glint-views/src/dialogs/batch_rename/rest.rs
 msgid "Couldn't rename the items"
 msgstr "לא ניתן היה לשנות את שמות הפריטים"
 
@@ -22982,6 +22998,27 @@ msgstr "דלג עליהם"
 #: crates/glint-views/src/notices.rs
 msgid "Replace them"
 msgstr "החלף אותם"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more item the same way?"
+msgstr "לשנות שם לפריט אחד נוסף באותו אופן?"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/notices.rs
+msgid "Rename {n} more items the same way?"
+msgstr "לשנות שם ל-{n} פריטים נוספים באותו אופן?"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Rename {n} more items the same way?"
+msgstr "לשנות שם ל-{n} פריטים נוספים באותו אופן?"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/notices.rs
+msgid "Rename ({0})"
+msgstr "שנה שם ({0})"
 
 #: crates/glint-views/src/notices.rs
 msgid "What you type already narrows what's shown in it."

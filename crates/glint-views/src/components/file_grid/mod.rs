@@ -753,6 +753,8 @@ struct PaneView {
     names: bool,
     flashed: Arc<HashSet<PathBuf>>,
     cut: Arc<HashSet<PathBuf>>,
+    /// The names Do the rest offers the tab's items.
+    rest: Option<Arc<explorer::Rest>>,
     /// Where the tab was scrolled to when it was last left.
     saved: f32,
     sizes: Option<Arc<HashMap<String, u64>>>,

@@ -79,6 +79,7 @@ mod commands {
             QuickLook,
             Rename,
             BatchRename,
+            DoTheRest,
             Delete,
             DeletePermanently,
             Undo,
@@ -279,6 +280,8 @@ pub static BINDINGS: &[Binding] = &[
         BatchRename,
         "Rename several, with find and replace"
     ),
+    // After two names were changed by hand: the key that fills down in a spreadsheet.
+    bind!("ctrl-d", "FileList", DoTheRest, "Rename the rest the same way"),
     bind!("delete", "FileList", Delete, "To the Recycle Bin"),
     bind!("shift-delete", "FileList", DeletePermanently, "Delete for good"),
     bind!("ctrl-z", "FileList", Undo, "Undo"),

@@ -1832,3 +1832,4 @@ fn by_example_diffs_arabic_and_hebrew_names_through_text_runs(cx: &mut TestAppCo
 
 mod as_text;
 mod quick;
+mod rest;

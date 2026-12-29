@@ -3106,6 +3106,7 @@ mod name_click;
 mod name_line;
 mod open_in;
 mod rename_ideas;
+mod rest;
 mod sweep;
 mod titles;
 mod whereabouts;

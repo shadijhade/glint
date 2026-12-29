@@ -6,6 +6,10 @@ use super::{
     StyledText, TestSupportExt as _, Tokens, comment_brief, div, icon, isolate, label_color, nearest_f32,
     push_type_label, rems, row_start, shown, space, t, tag_color, text_cell, theme, tooltip_if_cut, tooltip_under,
 };
+use crate::actions;
+use crate::components::keyed::keyed;
+use crate::kit::forward_icon;
+use std::sync::Arc;
 
 /// "Document, 12 KB, Today 9:31 PM": what a row says besides its name, for a screen reader: its kind, size and date,
 /// then what its file says of itself, in the columns of that (a screen reader hears them as the cells are drawn).
@@ -141,6 +145,28 @@ pub(super) fn note_mark(i: usize, comment: SharedString, t: &Tokens) -> impl Int
                 .text_color(t.muted_foreground),
         )
         .tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
+        .test_support()
+}
+
+/// The name Do the rest offers an item, after the name it has: an arrow the way the text runs, then the name in the
+/// accent color. The name it has gives way first, as this one is the one to look at.
+pub(super) fn ghost_name(i: usize, name: &Arc<str>, t: &Tokens) -> impl IntoElement {
+    let name = SharedString::from(name.clone());
+    row_start()
+        .id(("file-list-rest", i))
+        .role(Role::Note)
+        // For translators: said of a file whose new name is offered and shown after its name. {name} is that name.
+        .aria_label(t!("New name: {name}", name = name.clone()))
+        .min_w_0()
+        .flex_shrink(0.25)
+        .gap(space(1.5))
+        .text_color(t.primary)
+        .child(icon(forward_icon()).size(rems(0.75)).text_color(t.muted_foreground))
+        .child(div().min_w_0().truncate().child(isolate(name)))
+        .tooltip(|window, cx| {
+            let how = keyed("Rename the rest the same way ({0})", &[&actions::DoTheRest]);
+            tooltip_under(how, window, cx)
+        })
         .test_support()
 }
 

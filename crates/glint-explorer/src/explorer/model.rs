@@ -352,6 +352,7 @@ impl Explorer {
         subscriptions.extend(core_bridge::subscribe(cx, |this: &mut Self, event, cx| {
             this.on_core_event(event, cx);
         }));
+        subscriptions.push(cx.subscribe_self(Explorer::rest_follows));
         let view_setting = ViewSetting::read(cx);
         let this_pc = Tab::blank(first, Location::Place(Place::ThisPc), None);
         let mut tabs = HashMap::new();

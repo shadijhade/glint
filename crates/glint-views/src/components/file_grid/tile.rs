@@ -15,6 +15,7 @@ use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::Comparison;
+use crate::kit::isolate_name;
 use crate::kit::prelude::*;
 use crate::plugins::Signs;
 use crate::plugins::draw::{sign, sign_words};
@@ -57,6 +58,8 @@ pub(super) struct Frame {
     pub flashed: Arc<HashSet<PathBuf>>,
     /// Cut to the clipboard: dim until pasted.
     pub cut: Arc<HashSet<PathBuf>>,
+    /// The names Do the rest offers the items: each stands on the line under the name its item has.
+    pub rest: Option<Arc<crate::explorer::Rest>>,
     /// Being dragged out of the window: dim until the drag is over.
     pub dragging: Option<Arc<HashSet<PathBuf>>>,
     /// The folder tile that files dragged over the grid would be dropped into.
@@ -616,7 +619,11 @@ fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> Any
                 )
                 .child(words(label))
                 .when(frame.metrics.room.names, |tile| {
-                    tile.child(words(peek_line(i, shown_focus, peek, line, t)))
+                    let ghost = frame.rest.as_ref().and_then(|rest| rest.name_of(&entry.path));
+                    tile.child(words(match ghost {
+                        Some(name) => ghost_line(i, name, t),
+                        None => peek_line(i, shown_focus, peek, line, t),
+                    }))
                 }),
         );
     let picture = (picture_top(frame.metrics.room.rem), thumb);
@@ -1153,6 +1160,30 @@ fn pointer_handlers<T: StatefulInteractiveElement + FluentBuilder>(
             tooltip_under(text, window, cx)
         })
     })
+}
+
+/// The line under the name while Do the rest offers the item another: an arrow the way the text runs, then that name
+/// in the accent color.
+fn ghost_line(i: usize, name: &Arc<str>, t: &theme::Tokens) -> AnyElement {
+    let arrow = if i18n::is_rtl() { '\u{2190}' } else { '\u{2192}' };
+    div()
+        .id(("file-grid-rest", i))
+        .role(Role::Note)
+        .aria_label(t!("New name: {name}", name = name.as_ref()))
+        .test_support()
+        .h(space(4.))
+        .w_full()
+        .flex_none()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .text_size(theme::size::XXS)
+        .text_color(t.primary)
+        .child(SharedString::from(format!(
+            "{arrow} {}",
+            isolate_name(name.as_ref().to_owned())
+        )))
+        .into_any_element()
 }
 
 /// The line under the name: what a folder read ahead holds, or the size or place.

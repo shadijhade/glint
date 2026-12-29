@@ -178,6 +178,11 @@ pub static COMMANDS: &[Command] = &[
         || Box::new(actions::BatchRename),
         english!("Rename several, with find and replace"),
     ),
+    command(
+        Group::Files,
+        || Box::new(actions::DoTheRest),
+        english!("Rename the rest the same way"),
+    ),
     command(Group::Files, || Box::new(actions::Delete), english!("Delete")),
     command(
         Group::Files,
