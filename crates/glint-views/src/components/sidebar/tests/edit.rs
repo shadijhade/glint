@@ -294,8 +294,8 @@ fn workspaces_add_connection_and_foot_buttons_can_be_hidden_reordered_and_reset(
     let foot_order = w.cx.update(|_, cx| state::settings(cx).sidebar_foot_order.clone());
     assert_eq!(foot_order, ["foot:plugins", "foot:settings", "foot:themes"]);
 
-    // Rows with names in place of the icons are a change too, and Reset takes all of them back.
-    w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = false));
+    // Icons in place of the rows with names are a change too, and Reset takes all of them back.
+    w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = true));
     w.frame();
     w.press("end");
     assert_eq!(w.cursor_row().as_deref(), Some("reset"));
@@ -311,13 +311,13 @@ fn workspaces_add_connection_and_foot_buttons_can_be_hidden_reordered_and_reset(
     });
     assert_eq!(
         (hidden, order, foot_order, compact),
-        (Vec::new(), Vec::new(), Vec::new(), true)
+        (Vec::new(), Vec::new(), Vec::new(), false)
     );
     // Each of the two is reason enough for it, and a sidebar as Glint comes has none.
     let offers_reset = |w: &mut World| w.sidebar.read_with(&w.cx, |s, _| s.rows.contains(&Row::Reset));
     w.frame();
     assert!(!offers_reset(&mut w));
-    w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = false));
+    w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = true));
     w.frame();
     assert!(offers_reset(&mut w));
 }
@@ -328,6 +328,8 @@ fn a_button_at_the_foot_is_moved_along_its_row_or_up_and_down_among_names(cx: &m
     for rtl in [false, true] {
         let mut w = full(cx);
         testing::set_rtl(rtl);
+        w.cx.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = true));
+        w.frame();
         let menu = |w: &mut World, foot: SidebarFoot| {
             w.sidebar.update_in(&mut w.cx, |sidebar, window, cx| {
                 sidebar.open_foot_menu(foot, point(px(5.), px(5.)), window, cx);

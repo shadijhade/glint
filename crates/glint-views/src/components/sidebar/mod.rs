@@ -704,7 +704,7 @@ impl Sidebar {
             hidden: &now.hidden,
             order: &now.order,
             foot_order: &now.foot_order,
-            stacked_footer: !now.compact_footer,
+            compact_footer: now.compact_footer,
             tree: &self.tree,
             counts: &self.counts,
             offer: self.offer.as_ref(),

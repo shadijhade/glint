@@ -458,13 +458,13 @@ fn a_sidebar_that_opens_on_hover_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
-fn the_sidebars_foot_is_a_row_of_icons_and_the_file_says_so_once_it_is_not() {
+fn the_sidebars_foot_has_names_and_the_file_says_so_once_it_is_a_row_of_icons() {
     let mut state = AppState::default();
-    assert!(state.settings.rail.compact_footer);
+    assert!(!state.settings.rail.compact_footer);
     assert!(!persisted_json(&state).unwrap().contains("compactFooter"));
-    state.settings.rail.compact_footer = false;
+    state.settings.rail.compact_footer = true;
     let json = persisted_json(&state).unwrap();
-    assert!(json.contains(r#""compactFooter":false"#), "{json}");
+    assert!(json.contains(r#""compactFooter":true"#), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 

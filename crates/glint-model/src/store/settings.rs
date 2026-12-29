@@ -644,21 +644,12 @@ pub struct CloudSettings {
 }
 
 /// The room the sidebar takes from the files.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RailSettings {
     /// Whether it is a strip of icons that opens over the files while the pointer is on it, off by default.
     pub opens_on_hover: bool,
-    /// Whether the buttons at its foot are icons side by side, on by default. Off, each is a row with its name.
+    /// Whether the buttons at its foot are icons side by side, off by default: each is a row with its name.
     pub compact_footer: bool,
-}
-
-impl Default for RailSettings {
-    fn default() -> Self {
-        Self {
-            opens_on_hover: false,
-            compact_footer: true,
-        }
-    }
 }
 
 /// What of the window is hidden. A theme that is put on changes nothing of it.
@@ -1045,7 +1036,7 @@ impl Settings {
             is_chosen(&self.sidebar_hidden),
             is_chosen(&self.sidebar_order),
             is_chosen(&self.sidebar_foot_order),
-            !self.rail.compact_footer,
+            self.rail.compact_footer,
             self.tree.click_opens,
             self.clouds.in_sidebar,
             self.rail.opens_on_hover,
@@ -1098,7 +1089,7 @@ impl Settings {
         write_chosen(out, "sidebarHidden", &self.sidebar_hidden)?;
         write_chosen(out, "sidebarOrder", &self.sidebar_order)?;
         write_chosen(out, "sidebarFootOrder", &self.sidebar_foot_order)?;
-        write_switched_off(out, "compactFooter", self.rail.compact_footer)?;
+        write_chosen(out, "compactFooter", &self.rail.compact_footer)?;
         write_chosen(out, "sidebarClouds", &self.clouds.in_sidebar)?;
         write_chosen(out, "sidebarOpensOnHover", &self.rail.opens_on_hover)
     }

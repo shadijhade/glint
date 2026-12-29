@@ -989,6 +989,7 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
     assert_eq!(rows, 8.);
     assert!(left < 0., "{left}");
     // Who hides all the places has the whole sidebar for the tabs.
+    visual.simulate_resize(size(px(1000.), px(600.)));
     visual.update(|_, cx| {
         state::update(cx, |settings| {
             let sections = SidebarSection::ALL.map(SidebarPart::Section);
@@ -1124,6 +1125,8 @@ fn settings_are_at_the_sidebars_foot_and_a_press_opens_them(cx: &mut TestAppCont
     let _guard = testing::lock();
     for rtl in [false, true] {
         let (mut visual, _workspace) = open_workspace(cx, rtl);
+        visual.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = true));
+        settle(&mut visual);
         let (rail, plugins, themes, button) = (
             bounds_of(&mut visual, "sidebar"),
             bounds_of(&mut visual, "sidebar-plugins"),
@@ -1155,7 +1158,7 @@ fn settings_are_at_the_sidebars_foot_and_a_press_opens_them(cx: &mut TestAppCont
         visual.run_until_parked();
         assert_eq!(bounds_of(&mut visual, "sidebar-settings"), button);
         assert!(bounds_of(&mut visual, "preview-pane").bottom() <= plugins.top());
-        // With their names they are one over another.
+        // With their names, as they come, they are one over another.
         visual.update(|_, cx| state::update(cx, |s| s.rail.compact_footer = false));
         settle(&mut visual);
         let (plugins, themes, button) = (
