@@ -14,8 +14,8 @@ workspace = true
 name = "glint_core"
 
 [features]
-# For the tests of the crates above: a portable copy that they pretend to be (`portable::testing`). The app is built
-# without it.
+# For the tests of the crates above: a portable copy that they pretend to be (`portable::testing`), and the rg and fd
+# that the installer packs (`proc::locate`). The app is built without it.
 test-support = []
 
 [dependencies]

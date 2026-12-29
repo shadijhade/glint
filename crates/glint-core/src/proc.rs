@@ -276,9 +276,10 @@ fn find(name: &str, package: &str, downloaded: Option<&std::path::Path>) -> Opti
     if bundled.is_file() {
         return Some((bundled, Origin::Bundled));
     }
-    // This crate's tests run from target/<profile>/deps, where nothing is bundled: they use the official rg and
-    // fd the installer packs, so a PC (or GitHub's runner) with neither on its PATH runs them too.
-    #[cfg(test)]
+    // The tests of this crate and of those above it run from the build's own folders, where nothing is bundled: they
+    // use the official rg and fd the installer packs, so a PC (or GitHub's runner) with neither on its PATH runs them
+    // too.
+    #[cfg(any(test, feature = "test-support"))]
     {
         let packed = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../glint/binaries")
