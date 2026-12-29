@@ -2191,6 +2191,7 @@ fn enter_and_a_double_click_show_an_item_in_its_folder(cx: &mut TestAppContext) 
     let row = rig
         .cx
         .update(|window, _| window.find(("basket-item", 0_usize)).bounds().center());
+    assert!(testing::drags_out(&mut rig.cx, row));
     testing::press_at(&mut rig.cx, row, 1);
     assert!(rig.drawer_open(), "one click only goes to the row");
     testing::press_at(&mut rig.cx, row, 2);

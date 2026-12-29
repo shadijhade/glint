@@ -1126,6 +1126,7 @@ fn pointer_handlers<T: StatefulInteractiveElement + FluentBuilder>(
         cx.stop_propagation();
         on_down(&(i, event.clone()), window, cx);
     })
+    .window_control_area(WindowControlArea::DragOut)
     .on_mouse_down(MouseButton::Right, move |event, window, cx| {
         cx.stop_propagation();
         on_down_right(&(i, event.clone()), window, cx);

@@ -10,7 +10,7 @@ use windows::{
         UI::{
             Controls::*,
             HiDpi::*,
-            Input::{Ime::*, KeyboardAndMouse::*},
+            Input::{Ime::*, KeyboardAndMouse::*, Pointer::*},
             WindowsAndMessaging::*,
         },
     },
@@ -98,7 +98,23 @@ impl WindowsWindowInner {
                 // child of the window in front comes here too.
                 let in_front = unsafe { GetActiveWindow() } == handle;
                 self.state.activated_by_press.set(!in_front);
-                Some(MA_ACTIVATE as isize)
+                // Glint: files can be dragged to a window that lies over this one, as from File Explorer.
+                let waits = !in_front
+                    && u32::from(lparam.hiword()) == WM_LBUTTONDOWN
+                    && self.is_over_drag_out();
+                self.state.front_on_release.set(waits);
+                Some(if waits { MA_NOACTIVATE } else { MA_ACTIVATE } as isize)
+            }
+            // Glint: a pen has touched. Its press arrives once it is moved or lifted, as one of the mouse, and
+            // WM_MOUSEACTIVATE asks about that one too. A finger brings the window to the front at once.
+            WM_POINTERACTIVATE if is_a_pen(wparam) && self.is_over_drag_out() => {
+                Some(PA_NOACTIVATE as isize)
+            }
+            // Glint: a drag of files has the mouse now, and the window stays where it is. A second button
+            // that goes down has this window take the mouse again.
+            WM_CAPTURECHANGED if lparam.0 != handle.0 as isize => {
+                self.state.front_on_release.set(false);
+                None
             }
             WM_ACTIVATE => self.handle_activate_msg(wparam),
             WM_CREATE => self.handle_create_msg(handle),
@@ -514,11 +530,17 @@ impl WindowsWindowInner {
 
     fn handle_mouse_up_msg(
         &self,
-        _handle: HWND,
+        handle: HWND,
         button: MouseButton,
         lparam: LPARAM,
     ) -> Option<isize> {
+        // Glint: nothing was dragged, so the press was a click, which brings the window to the front. It is
+        // there before the app hears of the release: what a click opens is to come up over it.
+        let was_click = button == MouseButton::Left && self.state.front_on_release.take();
         unsafe { ReleaseCapture().log_err() };
+        if was_click {
+            let _ = unsafe { SetForegroundWindow(handle) };
+        }
 
         let Some(mut func) = self.state.callbacks.input.take() else {
             return Some(1);
@@ -981,32 +1003,40 @@ impl WindowsWindowInner {
         }
     }
 
+    /// The control area of the window that the mouse is over, as the app says.
+    fn window_control_area(&self) -> Option<WindowControlArea> {
+        let mut callback = self.state.callbacks.hit_test_window_control.take()?;
+        let area = callback();
+        self.state
+            .callbacks
+            .hit_test_window_control
+            .set(Some(callback));
+        area
+    }
+
+    /// Glint: Whether files are dragged from where the mouse is. Over a child window they aren't: the mouse
+    /// has left this one then, which still hears of the presses there.
+    fn is_over_drag_out(&self) -> bool {
+        self.state.hovered.get() && self.window_control_area() == Some(WindowControlArea::DragOut)
+    }
+
     fn handle_hit_test_msg(&self, handle: HWND, lparam: LPARAM) -> Option<isize> {
         if self.state.is_fullscreen() {
             return None;
         }
 
-        let callback = self.state.callbacks.hit_test_window_control.take();
-        let drag_area = if let Some(mut callback) = callback {
-            let area = callback();
-            self.state
-                .callbacks
-                .hit_test_window_control
-                .set(Some(callback));
-            area.and_then(|area| match area {
-                WindowControlArea::Drag if self.is_movable => Some(HTCAPTION as _),
-                WindowControlArea::Drag => None,
-                WindowControlArea::Close => Some(HTCLOSE as _),
-                WindowControlArea::Max if self.is_resizable => Some(HTMAXBUTTON as _),
-                WindowControlArea::Max if self.is_movable => Some(HTCAPTION as _),
-                WindowControlArea::Max => Some(HTNOWHERE as _),
-                WindowControlArea::Min if self.is_minimizable => Some(HTMINBUTTON as _),
-                WindowControlArea::Min if self.is_movable => Some(HTCAPTION as _),
-                WindowControlArea::Min => Some(HTNOWHERE as _),
-            })
-        } else {
-            None
-        };
+        let drag_area = self.window_control_area().and_then(|area| match area {
+            WindowControlArea::Drag if self.is_movable => Some(HTCAPTION as _),
+            WindowControlArea::Drag => None,
+            WindowControlArea::Close => Some(HTCLOSE as _),
+            WindowControlArea::Max if self.is_resizable => Some(HTMAXBUTTON as _),
+            WindowControlArea::Max if self.is_movable => Some(HTCAPTION as _),
+            WindowControlArea::Max => Some(HTNOWHERE as _),
+            WindowControlArea::Min if self.is_minimizable => Some(HTMINBUTTON as _),
+            WindowControlArea::Min if self.is_movable => Some(HTCAPTION as _),
+            WindowControlArea::Min => Some(HTNOWHERE as _),
+            WindowControlArea::DragOut => None,
+        });
 
         if !self.hide_title_bar {
             // If the OS draws the title bar, we don't need to handle hit test messages.
@@ -1803,6 +1833,12 @@ fn should_use_ime_cursor_position(ctx: HIMC, cursor_pos: usize) -> bool {
 #[inline]
 fn is_virtual_key_pressed(vkey: VIRTUAL_KEY) -> bool {
     unsafe { GetKeyState(vkey.0 as i32) < 0 }
+}
+
+/// Glint: Whether the pointer of a `WM_POINTER…` message is a pen.
+fn is_a_pen(wparam: WPARAM) -> bool {
+    let mut kind = POINTER_INPUT_TYPE::default();
+    unsafe { GetPointerType(wparam.loword().into(), &mut kind) }.is_ok() && kind == PT_PEN
 }
 
 #[inline]

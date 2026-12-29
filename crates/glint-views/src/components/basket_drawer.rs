@@ -518,6 +518,7 @@ impl BasketDrawer {
                     .cursor_pointer()
                     .hover(|s| s.bg(t.accent))
                     .when(lit, |row| row.bg(t.selected))
+                    .window_control_area(WindowControlArea::DragOut)
                     .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                         this.cursor = i;
                         if event.click_count() == 2 {

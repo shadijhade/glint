@@ -604,6 +604,7 @@ fn three_quick_clicks_open_a_file_once_and_so_do_three_on_a_line_found_in_it(cx:
     ui.visual
         .update(|_, cx| state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
     let line = testing::by_id(&mut ui.visual, ("file-hit", 4usize)).bounds().center();
+    assert!(testing::drags_out(&mut ui.visual, line), "it is dragged as its file");
     quick_presses(&mut ui, line, 3, Modifiers::none());
     assert_eq!(disk.opened().len(), 1);
 

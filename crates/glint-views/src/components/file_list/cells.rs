@@ -274,6 +274,7 @@ impl FileList {
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| this.row_down(row, event, window, cx)),
             )
+            .window_control_area(WindowControlArea::DragOut)
             .test_support()
             .into_any_element()
     }
@@ -700,6 +701,7 @@ impl FileList {
             .me(-1.)
             .child(mark)
             .child(name)
+            .window_control_area(WindowControlArea::DragOut)
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, _| this.on_name = true))
     }
 
@@ -733,6 +735,10 @@ impl FileList {
         let RowCtx { entry, i, .. } = *row;
         let folder = entry.dir.then(|| entry.path.clone());
         let line = line
+            // One that isn't selected is dragged by its name ([`Self::held_by`]).
+            .when(row.selected, |line| {
+                line.window_control_area(WindowControlArea::DragOut)
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| this.row_pressed(i, event, window, cx)),

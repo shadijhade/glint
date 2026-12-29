@@ -244,6 +244,23 @@ Add-Check 'drag-move' 'the same drag with no key held moves the file, as both fo
     Assert-Eventually { Test-RowGone 'moveme.txt' } 'the list no longer shows it'
 }
 
+# Opens the folder in a File Explorer window in front of Glint, over the lower right of it: the names in Glint's list
+# stay visible on the left. Returns $null when the run cannot have one on this PC (the check is then marked skipped).
+function Open-ExplorerOverGlint {
+    param([string]$Folder)
+    $win = Open-ExplorerWindow $Folder
+    if (-not $win) {
+        Set-Skip 'Windows opened the folder in a tab of an Explorer window that was already open; the run does not touch windows it did not open'
+        return $null
+    }
+    $glint = Get-MainWindow
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    [GlintE2E.Win]::Place($win.Handle, $glint.Left + 520, $glint.Top + 180, [Math]::Min(640, $screen.Right - $glint.Left - 520), 440)
+    Start-Sleep -Milliseconds 1000
+    [void][GlintE2E.Win]::Focus($win.Handle)
+    return $win
+}
+
 # Drags the file out of a real File Explorer window onto Glint's 'target' folder row. `$Prep` is what happens in Glint
 # just before the Explorer window opens: 'mouse' moves the pointer over Glint's list, as a person reaching for the
 # window does; 'key' presses a key in Glint instead. Returns $true when the file arrived in the folder, $false when
@@ -260,17 +277,9 @@ function Invoke-ExplorerDrop {
         [GlintE2E.Win]::MoveTo($p.X, $p.Y); Start-Sleep -Milliseconds 200
         [GlintE2E.Win]::MoveTo($p.X + 30, $p.Y); Start-Sleep -Milliseconds 300
     }
-    $win = Open-ExplorerWindow $source
-    if (-not $win) {
-        Set-Skip 'Windows opened the folder in a tab of an Explorer window that was already open; the run does not touch windows it did not open'
-        return $null
-    }
+    $win = Open-ExplorerOverGlint $source
+    if (-not $win) { return $null }
     $glint = Get-MainWindow
-    # Explorer to the lower right; Glint's list (its folder rows) stays visible on the left.
-    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    [GlintE2E.Win]::Place($win.Handle, $glint.Left + 520, $glint.Top + 180, [Math]::Min(640, $screen.Right - $glint.Left - 520), 440)
-    Start-Sleep -Milliseconds 1000
-    [void][GlintE2E.Win]::Focus($win.Handle)
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($win.Handle)
     Assert-Eventually { @(Find-Els -Type ListItem -Name 'fromexplorer*' -Like -Root $root).Count -gt 0 } 'File Explorer lists the file' 10
     $item = @(Find-Els -Type ListItem -Name 'fromexplorer*' -Like -Root $root)[0]
@@ -298,6 +307,35 @@ Add-Check 'drop-after-key' 'a file dragged in from File Explorer is also accepte
     $arrived = Invoke-ExplorerDrop -Prep key
     if ($null -eq $arrived) { return }
     Assert-True $arrived 'the file dropped from File Explorer arrived in the target folder'
+}
+
+Add-Check 'drag-from-behind' 'a file dragged out of Glint into a File Explorer window that lies over it arrives, and Glint stays behind; a click brings it to the front' {
+    $inbox = Join-Path $script:E2E.Scratch 'to-explorer'
+    New-Item -ItemType Directory -Force -Path $inbox | Out-Null
+    Set-Content -LiteralPath (Join-Path $inbox 'first.txt') -Value 'shows where the list is'
+    $win = Open-ExplorerOverGlint $inbox
+    if (-not $win) { return }
+    $glint = Get-MainWindow
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($win.Handle)
+    Assert-Eventually { @(Find-Els -Type ListItem -Name 'first*' -Like -Root $root).Count -gt 0 } 'File Explorer lists the file' 10
+    $a = Get-Point (Get-Row 'dragme.txt') -FromStart 70
+    $first = Get-Point @(Find-Els -Type ListItem -Name 'first*' -Like -Root $root)[0] -FromStart 55
+    $b = @{ X = $first.X; Y = $first.Y + 120 }   # the empty list under it
+    $covered = { [GlintE2E.Win]::TopWindowAt($b.X, $b.Y) -eq $win.Handle }
+    $under = [GlintE2E.Win]::Rect($glint.Handle)
+    Assert-True ($b.X -lt $under[2] -and $b.Y -lt $under[3]) 'Glint lies under the drop point'
+    Assert-True ([GlintE2E.Win]::TopWindowAt($a.X, $a.Y) -eq $glint.Handle) "Glint's row is not covered by the Explorer window"
+    [GlintE2E.Win]::MoveTo($a.X, $a.Y); Start-Sleep -Milliseconds 150
+    [GlintE2E.Win]::ButtonDown($false); Start-Sleep -Milliseconds 400
+    $held = & $covered
+    [GlintE2E.Win]::ButtonUp($false)
+    Assert-True $held 'Glint is still behind while the button is held on the file'
+    Assert-Eventually { [GlintE2E.Win]::Foreground() -eq $glint.Handle } 'it comes to the front when the button is let go'
+    [void][GlintE2E.Win]::Focus($win.Handle); Start-Sleep -Milliseconds 800   # and the next press is no double click
+    Invoke-DragPoints -X1 $a.X -Y1 $a.Y -X2 $b.X -Y2 $b.Y -HoldMs 300
+    Assert-Eventually { Test-Path -LiteralPath (Join-Path $inbox 'dragme.txt') } 'the file arrived in the folder of the Explorer window' 8
+    Assert-True (& $covered) 'and Glint is still behind that window'
+    Close-OurExplorer
 }
 
 # ------------------------------------------------------------------------------------------------ Quick Look

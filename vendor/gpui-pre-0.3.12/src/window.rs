@@ -764,6 +764,10 @@ pub enum WindowControlArea {
     Max,
     /// An area that allows minimizing of the platform window.
     Min,
+    /// Glint: An area that files are dragged out of the platform window from. Pressed while another
+    /// window is in front, it leaves its own where it is until the button is let go, so the files can
+    /// be dropped on what lies over it.
+    DragOut,
 }
 
 /// An identifier for a [Hitbox] which also includes [HitboxBehavior].

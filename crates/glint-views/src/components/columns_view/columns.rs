@@ -4,8 +4,9 @@ use super::{
     AnyElement, App, ClickEvent, ColumnsView, Context, Div, DropOver, FileEntry, FluentBuilder as _, FontWeight,
     IconName, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, NEXT_WIDTH,
     PARENT_WIDTH, ParentElement as _, Path, Range, Role, ScrollableElement as _, SharedString, Spinner, Stateful,
-    StatefulInteractiveElement, Styled, TestSupportExt as _, Which, Window, calm, col, div, explorer, faded,
-    format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, state, t, theme, uniform_list,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Which, Window, WindowControlArea, calm, col, div,
+    explorer, faded, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, state, t, theme,
+    uniform_list,
 };
 use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::file_list::name_line::name_line;
@@ -162,6 +163,7 @@ impl ColumnsView {
                 this.row_pressed(which, index, event.position);
             }),
         )
+        .window_control_area(WindowControlArea::DragOut)
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(move |this, event: &MouseDownEvent, window, cx| {

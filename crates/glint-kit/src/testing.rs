@@ -15,7 +15,8 @@ use gpui_kit::private::serde_json::{self, Value};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
     AccessibleAction, App, Bounds, Entity, FocusHandle, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
-    Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, point, px, size,
+    Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowControlArea, WindowOptions, point,
+    px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -252,6 +253,13 @@ pub fn press_with_at(cx: &mut VisualTestContext, position: Point<Pixels>, click_
         click_count,
         modifiers,
     });
+}
+
+/// Whether files can be dragged out of the window from `at`: a press there leaves a window that is behind another one
+/// where it is until the button is let go.
+pub fn drags_out(cx: &mut VisualTestContext, at: Point<Pixels>) -> bool {
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    cx.update(|window, _| window.window_control_at_mouse() == Some(WindowControlArea::DragOut))
 }
 
 /// The second click of a double click at `position`, whose first went to something that is no longer there: the button

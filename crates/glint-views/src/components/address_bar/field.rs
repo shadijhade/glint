@@ -792,6 +792,7 @@ impl AddressBar {
     fn drag_crumb_out<E: InteractiveElement>(button: E, folder: &Path, cx: &mut Context<Self>) -> E {
         let (press_path, move_path) = (folder.to_path_buf(), folder.to_path_buf());
         button
+            .window_control_area(WindowControlArea::DragOut)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, _, _| {

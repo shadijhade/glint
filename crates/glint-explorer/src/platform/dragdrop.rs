@@ -530,6 +530,8 @@ impl DropHandler for Handler {
         if effect == DropEffect::None {
             self.leave();
         } else {
+            // As a window of File Explorer does. A drag that began in this one may have left it behind another.
+            self.window.bring_to_front();
             if let Some(promised) = promised {
                 glint_core::archive::receive(&promised);
             }

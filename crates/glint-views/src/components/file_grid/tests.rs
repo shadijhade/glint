@@ -1315,6 +1315,12 @@ fn right_click_and_the_menu_key_ask_for_the_menu_and_a_drag_starts_after_six_pix
     // A press on a tile that moves 6 px with the button down is a drag of the selection.
     env.click(1);
     events.borrow_mut().clear();
+    let tile = testing::by_id(&mut env.visual, ("file-grid-tile", 1usize)).bounds();
+    assert!(testing::drags_out(&mut env.visual, tile.center()));
+    assert!(!testing::drags_out(
+        &mut env.visual,
+        tile.center() + point(px(0.), px(400.))
+    ));
     env.visual.update(|window, cx| {
         window.render_frame(cx);
         let from = window.find(("file-grid-tile", 1usize)).bounds().center();

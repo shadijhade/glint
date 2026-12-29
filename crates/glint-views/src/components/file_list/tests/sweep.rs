@@ -38,6 +38,7 @@ fn a_drag_from_beside_a_name_selects_the_rows_it_crosses(cx: &mut TestAppContext
     let to = ui.row_at(2).center();
     for from in ui.beside(1) {
         ui.click(3);
+        assert!(!testing::drags_out(&mut ui.visual, from));
         ui.down(from);
         // The press selects the item, as every press does, and nothing is drawn yet.
         assert_eq!(ui.selected(), ["alpha.txt"]);
@@ -65,12 +66,15 @@ fn a_drag_from_the_icon_or_the_name_or_from_a_selected_item_moves_it(cx: &mut Te
     // The icon, the gap after it, and the name with the few pixels above it.
     for (x, y) in [(20., 0.), (34., 0.), (50., 0.), (50., -9.)] {
         ui.click(0);
-        ui.drag(point(row.left() + px(x), row.center().y + px(y)), to);
+        let from = point(row.left() + px(x), row.center().y + px(y));
+        assert!(testing::drags_out(&mut ui.visual, from), "{x}, {y}");
+        ui.drag(from, to);
         assert_eq!(dragged(), [["alpha.txt"]], "{x}, {y}");
     }
     // It is selected now, and so is the next one.
     ui.click_with(2, shift());
     for from in ui.beside(1) {
+        assert!(testing::drags_out(&mut ui.visual, from));
         ui.drag(from, to);
         assert_eq!(dragged(), [["alpha.txt", "berry.png"]]);
         assert_eq!(ui.selected(), ["alpha.txt", "berry.png"]);

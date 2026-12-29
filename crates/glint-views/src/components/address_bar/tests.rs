@@ -1876,6 +1876,7 @@ fn a_crumb_pulled_away_leaves_the_press_to_its_drag_and_a_release_forgets_it(cx:
     let started = || crate::components::file_list::pointer::STARTED.with(RefCell::take);
     started();
     let at = rig.element("Users").expect("the crumb").bounds().center();
+    assert!(testing::drags_out(&mut rig.visual, at));
     rig.visual.update(|window, cx| {
         window.render_frame(cx);
         window.pointer_down(at, MouseButton::Left, cx);

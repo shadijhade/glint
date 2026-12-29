@@ -1085,6 +1085,8 @@ fn a_press_that_moves_six_pixels_drags_the_item_out_and_one_that_does_not_does_n
     let mut rig = setup(cx, false);
     let index = rig.index_of(Which::Parent, "ملاحظات.txt");
     crate::components::file_list::pointer::STARTED.with(|s| s.borrow_mut().clear());
+    let row = testing::by_id(&mut rig.visual, row_id(Which::Parent, index)).bounds();
+    assert!(testing::drags_out(&mut rig.visual, row.center()));
     rig.visual.update(|window, cx| {
         window.render_frame(cx);
         let from = window.find(row_id(Which::Parent, index)).bounds().center();
