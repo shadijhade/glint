@@ -947,6 +947,21 @@ impl Sidebar {
         (by > px(0.)).then_some(by)
     }
 
+    /// How much room the rail has under its last line, as it was laid out last: all of it with every place hidden. Below 0
+    /// where some are out of sight, by as much as there is no room for. None before it is known which places there are.
+    #[must_use]
+    pub fn room_left(&self) -> Option<Pixels> {
+        let cut = self.list.max_offset_for_scrollbar().y;
+        if cut > px(0.) {
+            return Some(-cut);
+        }
+        let view = self.list.viewport_bounds();
+        let Some(last) = self.lines.len().checked_sub(1) else {
+            return self.seen.is_some().then_some(view.size.height);
+        };
+        Some(view.bottom() - self.list.bounds_for_item(last)?.bottom())
+    }
+
     /// The line row `ix` is drawn in.
     fn line_of(&self, ix: usize) -> usize {
         self.lines.iter().position(|line| line.holds(ix)).unwrap_or(0)

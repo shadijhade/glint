@@ -752,7 +752,12 @@ impl Workspace {
                     None => tabs,
                 })
             })
-            .child(div().flex_1().min_h_0().child(places))
+            .child({
+                let room = div().relative().flex_1().min_h_0().child(places);
+                room.when(tabbed, |room| {
+                    room.child(TabStrip::grows_over(&self.tabs, &self.sidebar))
+                })
+            })
             // Glint's own window keeps Plugins, Themes and Settings.
             .when(self.dialog.is_none(), |rail| {
                 rail.children(foot_buttons(&self.sidebar, preview.is_none(), cx))
@@ -788,10 +793,14 @@ impl Workspace {
         });
         // Hidden, or moved beside the files, it goes where it was, back toward the foot it came from.
         let card = leaves("sidebar-preview-out", card).toward((0.5, 1.));
-        fitted(move |bounds, _, cx| {
-            let available = f32::from(bounds.size.height).max(0.);
+        let tabs = self.tabs.clone();
+        fitted(move |bounds, window, cx| {
+            // What the tabs take past their first few is the places' room, not the card's.
+            let taken = f32::from(tabs.read(cx).taken(window));
+            let left = f32::from(bounds.size.height).max(0.);
+            let available = left + taken;
             let places_min = (0.3 * available).min(100.);
-            let most = (available - places_min).min(0.7 * available).max(0.);
+            let most = (available - places_min).min(0.7 * available).clamp(0., left);
             let least = preview::MIN_HEIGHT.min(most);
             let height = preview::pane_height(
                 state::settings(cx).preview_height,
@@ -799,8 +808,10 @@ impl Workspace {
                 f32::from(theme::rem_size(cx)),
             )
             .clamp(least, most);
+            // As tall as it is while a tab comes or goes over the places: the room is theirs.
             let foot = resizable_panel()
                 .size(px(height))
+                .fixed()
                 .size_range(px(least)..px(most))
                 .child(div().size_full().px(space(2.)).pt(space(1.5)).child(card));
             let both = v_resizable("sidebar-preview-split")
@@ -813,7 +824,11 @@ impl Workspace {
                         state::update(cx, |settings| settings.preview_height = Some(saved));
                     }
                 })
-                .child(resizable_panel().size_range(px(places_min)..Pixels::MAX).child(places))
+                .child(
+                    resizable_panel()
+                        .size_range(px((places_min - taken).max(0.))..Pixels::MAX)
+                        .child(places),
+                )
                 .child(foot);
             div().size_full().overflow_hidden().child(both).into_any_element()
         })

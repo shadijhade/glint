@@ -28,6 +28,7 @@ use glint_model::aware::Clip;
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{GALLERY, into_text};
+use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::{AppState, FolderViewPatch, SavedSearch, Session, SessionPane, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
@@ -948,6 +949,121 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
     });
     zoom(&mut visual, ("file-row", 0), 3.);
     assert_eq!(view(&mut visual), Some(ViewMode::Grid));
+}
+
+/// Issue #119: the list goes on down while the places under it leave room, and none of them is cut off for it.
+#[gpui_kit::test]
+fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    // How many tabs are in sight, and the room under the last of the places.
+    let seen = |visual: &mut VisualTestContext| {
+        for _ in 0..3 {
+            testing::frame_after(visual, std::time::Duration::from_secs(1));
+        }
+        let (tabs, one) = (bounds_of(visual, "tablist-0"), bounds_of(visual, "tab-1"));
+        let rows = (tabs.size.height / one.size.height).round();
+        let left = visual.update(|_, cx| workspace.read(cx).sidebar.read(cx).room_left());
+        (rows, left.expect("there are places") / one.size.height)
+    };
+    for _ in 0..19 {
+        visual
+            .update(|_, cx| Workspace::explorer(cx, |e, cx| e.new_tab(Some(Location::from_path("C:\\Work\\src")), cx)));
+        visual.run_until_parked();
+    }
+    visual.simulate_resize(size(px(1000.), px(2000.)));
+    let (rows, left) = seen(&mut visual);
+    assert_eq!(rows, 20., "all of them");
+    assert!(left > 1., "{left}");
+    // Down to the places in a lower window, with a row's room to press on under them.
+    visual.simulate_resize(size(px(1000.), px(900.)));
+    let (rows, left) = seen(&mut visual);
+    assert!(rows > 8. && rows < 20., "{rows}");
+    assert!(left > 0.9 && left < 2.1, "{left} with {rows}");
+    // The tab shown, the last one, is in sight still.
+    let (tabs, last) = (bounds_of(&mut visual, "tablist-0"), bounds_of(&mut visual, "tab-20"));
+    assert_eq!(last.bottom(), tabs.bottom());
+    // The places are cut off anyway in a low window: eight tabs, as they had there before.
+    visual.simulate_resize(size(px(1000.), px(500.)));
+    let (rows, left) = seen(&mut visual);
+    assert_eq!(rows, 8.);
+    assert!(left < 0., "{left}");
+    // Who hides all the places has the whole sidebar for the tabs.
+    visual.update(|_, cx| {
+        state::update(cx, |settings| {
+            let sections = SidebarSection::ALL.map(SidebarPart::Section);
+            for part in sections
+                .into_iter()
+                .chain([SidebarPart::AddConnection, SidebarPart::Workspaces])
+            {
+                part.set_hidden(&mut settings.sidebar_hidden, true);
+            }
+        });
+    });
+    let (rows, left) = seen(&mut visual);
+    assert!(rows > 8. && rows < 20., "{rows}");
+    assert!(left > 0.9 && left < 2.1, "{left} with {rows}");
+    visual.update(|_, cx| state::update(cx, |settings| settings.sidebar_hidden.clear()));
+    visual.simulate_resize(size(px(1000.), px(2000.)));
+    assert_eq!(seen(&mut visual).0, 20.);
+    // The preview under the places is as tall with many tabs as with a few, also where it is as tall as it may be.
+    visual.simulate_resize(size(px(1000.), px(2400.)));
+    visual.update(|window, cx| {
+        state::update(cx, |settings| settings.preview_height = Some(5000.));
+        window.dispatch_action(Box::new(actions::MovePreview), cx);
+    });
+    let (rows, _) = seen(&mut visual);
+    assert!(rows > 8. && rows < 20., "{rows}");
+    let many = bounds_of(&mut visual, "preview-pane").size.height;
+    visual.update(|_, cx| {
+        Workspace::explorer(cx, |e, cx| {
+            for tab in e.panes()[0].tabs.clone().into_iter().skip(8) {
+                e.close_tab(Some(tab), cx);
+            }
+        });
+    });
+    assert_eq!(seen(&mut visual).0, 8.);
+    assert_eq!(bounds_of(&mut visual, "preview-pane").size.height, many);
+}
+
+/// A folded section's title stays under the pointer: the tabs come down over the room it left once the pointer has gone.
+#[gpui_kit::test]
+fn the_sidebars_places_stay_where_they_are_under_the_pointer_that_folds_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx, false);
+    for _ in 0..19 {
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| e.new_tab(Some(Location::from_path("C:\\Work\\src")), cx));
+        });
+        visual.run_until_parked();
+    }
+    visual.simulate_resize(size(px(1000.), px(900.)));
+    let tall = |visual: &mut VisualTestContext| {
+        for _ in 0..3 {
+            testing::frame_after(visual, std::time::Duration::from_secs(1));
+        }
+        bounds_of(visual, "tablist-0").size.height
+    };
+    let arrow = |visual: &mut VisualTestContext, label: &str| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find_by_label(label).map(|arrow| arrow.bounds().center())
+        })
+    };
+    let before = tall(&mut visual);
+    let at = arrow(&mut visual, "Fold Quick access").expect("the section has its arrow");
+    visual.simulate_mouse_move(at, None, Modifiers::default());
+    visual.simulate_click(at, Modifiers::default());
+    assert_eq!(tall(&mut visual), before);
+    assert_eq!(
+        arrow(&mut visual, "Show Quick access"),
+        Some(at),
+        "it can be opened again at once"
+    );
+    let files = bounds_of(&mut visual, "content").center();
+    visual.simulate_mouse_move(files, None, Modifiers::default());
+    let after = tall(&mut visual);
+    assert!(after > before, "{after} after {before}");
 }
 
 /// The preview pane at the foot of the sidebar, under its places, where it stays from folder to folder.

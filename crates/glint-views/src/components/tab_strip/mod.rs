@@ -2,8 +2,8 @@
 //!
 //! [`TabStrip`] is one entity drawing the list of tabs, and dual-pane view's second one under it. It keeps no copy of
 //! what the explorer holds: it acts through the explorer's methods and redraws when the explorer changes. A list grows
-//! with its tabs up to `MOST_SHOWN` rows, then scrolls. Dragging uses GPUI's `on_drag` with [`DraggedTab`], which the
-//! panes take too ([`TileZone`](crate::components::mosaic::TileZone)).
+//! with its tabs while there is room for them ([`TabStrip::grows_over`]), then scrolls. Dragging uses GPUI's `on_drag`
+//! with [`DraggedTab`], which the panes take too ([`TileZone`](crate::components::mosaic::TileZone)).
 //!
 //! Several folders tiled in one tab (a group, [`TabSet`]) are one row, with a picture of how
 //! they are laid out. Folders dropped on it open among them, and a pane that is carried here by its head has a tab of its
@@ -36,6 +36,7 @@ use crate::{i18n, persistence, state, t, theme};
 use glint_model::file_types::kind_of_name;
 use glint_model::location::{Location, Place};
 use glint_model::mosaic::{Mosaic, Side};
+use room::Room;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -43,8 +44,6 @@ use std::rc::Rc;
 
 /// A tab's height: 30 px at the usual size, as a place's row under it.
 const TAB_HEIGHT: theme::size::Row = theme::size::Row::of(1.875);
-/// How many tabs a pane's list shows before it scrolls.
-const MOST_SHOWN: f32 = 8.;
 /// The height of the line over a list, that says whose it is (28 px).
 const HEADER_HEIGHT: Rems = rems(1.75);
 /// How wide a tab in a row is while there is room, and the least it is made before the row scrolls.
@@ -607,6 +606,7 @@ pub struct TabStrip {
     panes: MosaicHand,
     /// The labels of the folders its tabs are on.
     folders: SmallFolders,
+    room: Room,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -651,6 +651,7 @@ impl TabStrip {
             slim: SlimCell::default(),
             panes: MosaicHand::default(),
             folders: SmallFolders::default(),
+            room: Room::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -1210,6 +1211,11 @@ impl Render for TabStrip {
         // unfolds, and its room is given up as it goes. `more` is how many lists more than there are the strip
         // is drawn with, on the way.
         let across = self.across;
+        let counts = lists.iter().filter(|_| !across).map(|list| list.tabs.len());
+        if self.room.is_for(counts.collect(), window) {
+            // The tab shown may be under the edge now.
+            self.scrolled_to.fill(None);
+        }
         let more = settling("tab-strips", lists.len(), !across, window, cx);
         let mut strips = Vec::with_capacity(lists.len());
         if across {
@@ -1239,7 +1245,7 @@ impl Render for TabStrip {
                 strips.push(strip.into_any_element());
                 continue;
             }
-            let rows = data.tabs.len().min(glint_model::num::saturating_usize(MOST_SHOWN));
+            let rows = data.tabs.len().min(self.room.shown());
             let tall = BETWEEN + HEADER_HEIGHT + TAB_HEIGHT * glint_model::num::nearest_f32(rows);
             self.beside = tall;
             strips.push(
@@ -1260,8 +1266,10 @@ impl Render for TabStrip {
         col()
             .id("tab-strip")
             .test_support()
+            .relative()
             .w_full()
             .flex_none()
+            .child(self.room.measured())
             // Where a tab's drag began, and where it ended if that was outside the lists.
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedTab>, _, cx| {
                 if this.drag_from.is_none() {
@@ -1392,6 +1400,7 @@ fn pane_menu(e: &Explorer, pane: usize) -> Vec<Node> {
 mod beside;
 mod draw;
 pub mod menu;
+mod room;
 
 #[cfg(test)]
 mod tests;

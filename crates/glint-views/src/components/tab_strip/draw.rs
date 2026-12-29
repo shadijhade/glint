@@ -1,8 +1,8 @@
 //! Drawing the strip: a tab with its icon and close button, the list of tabs, and the buttons at its end.
 
 use super::{
-    DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, MOST_SHOWN, Seat, Slot, TAB_HEIGHT, TAB_WIDTH,
-    TAB_WIDTH_LEAST, TabData, TabDrag, TabStrip, gap_at, is_joined, menu, pane_at,
+    DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, Seat, Slot, TAB_HEIGHT, TAB_WIDTH, TAB_WIDTH_LEAST, TabData,
+    TabDrag, TabStrip, gap_at, is_joined, menu, pane_at,
 };
 use crate::components::cursor::menu_under;
 use crate::components::held_files::spring_bar;
@@ -449,7 +449,8 @@ impl TabStrip {
         let index = data.index;
         let count = data.tabs.len();
         let scroll = self.scrolls[index].clone();
-        let scrolls = glint_model::num::nearest_f32(count) > MOST_SHOWN;
+        let most = self.room.shown();
+        let scrolls = count > most;
         // The strip of a sidebar that opens on hover has room for the icons alone.
         let has_bar = scrolls && self.slim.get().is_none_or(|slim| slim.open >= 1.);
         // A list that scrolls moves its tabs itself (it scrolls back to give up a closed tab's room), and one
@@ -457,9 +458,11 @@ impl TabStrip {
         let glides = !scrolls && scroll.offset().y > px(-1.);
         // The list is a row taller or shorter at once, and what is under it would jump: it goes there as its
         // tabs do. `more` is how many rows more than it has it is drawn with, on the way.
-        let rows = count.min(glint_model::num::saturating_usize(MOST_SHOWN));
+        let rows = count.min(most);
         let more = settling(("tab-rows", index), rows, glides, window, cx);
-        let tall = TAB_HEIGHT * (glint_model::num::nearest_f32(rows) + more);
+        let drawn = glint_model::num::nearest_f32(rows) + more;
+        self.room.draws(drawn);
+        let tall = TAB_HEIGHT * drawn;
         let list = Self::drag_gap(
             div()
                 .id(SharedString::from(format!("tablist-{index}")))
@@ -470,8 +473,8 @@ impl TabStrip {
                 .flex()
                 .flex_col()
                 .w_full()
-                // As tall as its tabs, up to a few; then it scrolls.
-                .max_h(TAB_HEIGHT * MOST_SHOWN)
+                // As tall as its tabs while there is room; then it scrolls.
+                .max_h(TAB_HEIGHT * glint_model::num::nearest_f32(most))
                 // Beside the scrollbar, not under it: it hid a tab's × and took its presses (#47).
                 .when(has_bar, |list| {
                     if i18n::is_rtl() {

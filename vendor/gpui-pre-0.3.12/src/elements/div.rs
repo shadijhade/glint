@@ -2099,6 +2099,8 @@ impl Element for Div {
         };
 
         if let Some(scroll_handle) = self.interactivity.tracked_scroll_handle.as_ref() {
+            // Glint: in the box as it is laid out now, not as it was in the frame before.
+            scroll_handle.0.borrow_mut().bounds = bounds;
             scroll_handle.scroll_to_active_item();
         }
 
