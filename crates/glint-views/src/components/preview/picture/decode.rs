@@ -1,5 +1,6 @@
 //! Reading a picture: its format from its first bytes, then its pixels or its shapes, an EPS drawing as stet draws it,
-//! and by Windows' codecs what can't be read here: its thumbnail first, and all of it when more is wanted.
+//! and by Windows' codecs what can't be read here: its thumbnail first, and all of it when more is wanted. An AVIF that
+//! Windows can't read is read by heifer.
 //!
 //! A picture is read [`Whole`] and then made as large as it is drawn, which is all the GPU has to hold of it.
 
@@ -30,6 +31,9 @@ use std::time::Duration;
 pub(crate) const MAX_BYTES: u64 = 64 << 20;
 /// The most memory a picture takes as it is decoded: a file of a few bytes can say it is one of 16 GB.
 const MAX_DECODED: u64 = 512 << 20;
+/// The most pixels of an AVIF read here, as many as Windows' codecs give of a picture. heifer needs more memory than
+/// [`MAX_DECODED`] as it works, which this keeps in bounds.
+const MAX_AVIF_PIXELS: u64 = 64 << 20;
 /// The most memory a picture on screen is held in. A larger one, or one with a longer side than can be drawn, is held
 /// smaller.
 const MAX_HELD: u64 = 256 << 20;
@@ -199,7 +203,8 @@ pub(crate) struct Decoded {
 
 /// Reads the picture `entry` whole from `path` (a temp copy for one in an archive), off the UI thread and until the
 /// future is dropped. What can't be read here (HEIC, AVIF, RAW…), or is bigger than [`MAX_BYTES`], comes from Windows: its
-/// large thumbnail, which is there soon, or all of the picture when `all` says so and its codecs read it. A Photoshop
+/// large thumbnail, which is there soon, or all of the picture when `all` says so and its codecs read it. An AVIF is read
+/// here after all when Windows gives nothing of it, as on a PC without Microsoft's extensions for those. A Photoshop
 /// document is read whatever its size: most of it is its layers, which are passed over. An EPS drawing is not read here:
 /// stet does that, and without it there is the small picture saved in it.
 ///
@@ -285,7 +290,9 @@ pub(crate) async fn open(
     {
         return Ok(whole);
     }
-    let image = thumbnail.ok_or(why)?;
+    let Some(image) = thumbnail else {
+        return by_heifer(path, entry, permits, background).await.ok_or(why);
+    };
     Ok(Whole {
         made_of: MadeOf::Thumbnail {
             image,
@@ -304,6 +311,39 @@ async fn by_codecs(path: &Path, permits: &Permits, codecs: &Codecs, background: 
         let _until_it_is_read = alone;
         let shell::Decoded { own, pixels } = read(&path).ok()?;
         Whole::of_pixels(pixels, Some(own), permit)
+    });
+    reading.await
+}
+
+/// All of the AVIF at `path`, by heifer. None when it is something else, is broken or is too large.
+async fn by_heifer(
+    path: &Path,
+    entry: &FileEntry,
+    permits: &Permits,
+    background: &BackgroundExecutor,
+) -> Option<Whole> {
+    if entry.ext() != "avif" || entry.size > MAX_BYTES {
+        return None;
+    }
+    let permit = permits.take().await;
+    let path = path.to_path_buf();
+    let reading = while_waited_for(background, move |waited_for| {
+        let bytes = read_file(&path, waited_for).ok()?;
+        let limits = heifer::Options::new()
+            .with_max_memory_bytes(MAX_DECODED)
+            .with_max_pixels(MAX_AVIF_PIXELS);
+        let heifer::Image {
+            width, height, data, ..
+        } = heifer::decode_srgb_rgba8(&bytes, &limits).ok()?;
+        Some(Whole {
+            made_of: MadeOf::Pixels {
+                picture: RgbaImage::from_raw(width, height, data)?.into(),
+                gif: None,
+                own: (width, height),
+                turn: Orientation::NoTransforms,
+            },
+            permit: Some(permit),
+        })
     });
     reading.await
 }
