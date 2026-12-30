@@ -706,6 +706,7 @@ msgstr "{items} eski haline döndürülemedi: {names}."
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
@@ -743,6 +744,7 @@ msgstr "{n} öğe"
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
@@ -3899,6 +3901,7 @@ msgstr "Bilinmiyor"
 #: crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
 msgid "Empty"
 msgstr "Boş"
 
@@ -16081,6 +16084,14 @@ msgstr ""
 msgid "Your photos and videos, newest first by when each was taken"
 msgstr ""
 "Fotoğraflarınız ve videolarınız, çekildikleri zamana göre en yeniler önce"
+
+#: crates/glint-views/src/components/sidebar/rows.rs
+msgid ""
+"What you deleted, to restore or delete for good. Files dropped here are "
+"deleted."
+msgstr ""
+"Silinen öğeleri geri yükle veya kalıcı olarak sil. Buraya bırakılan dosyalar "
+"silinir."
 
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 msgid "Give the tag another name"

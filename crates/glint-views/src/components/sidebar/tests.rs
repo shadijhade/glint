@@ -5,6 +5,7 @@ use super::tree::{Subfolder, key_of};
 use super::*;
 use crate::components::file_grid::labeled_in;
 use crate::components::menus::Node;
+use crate::components::shortened::drawn_instead;
 use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags::set_tags;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
@@ -16,7 +17,7 @@ use glint_model::entries::FoldersAt;
 use glint_model::file_dialog::Wants;
 use glint_model::location::{Location, Place};
 use glint_model::marks::{Marks, default_labels};
-use glint_model::paths::THIS_PC;
+use glint_model::paths::{RECYCLE_BIN, THIS_PC};
 use glint_model::store::{AppState, RemoteConnection, Session, SessionPane};
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -2247,7 +2248,7 @@ fn views_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestAppContext)
         assert_eq!(w.lit(), None, "{key}");
     }
     // The Recycle Bin always moves.
-    let bin = w.row_of(&format!("p:{}", glint_model::paths::RECYCLE_BIN));
+    let bin = w.row_of(&format!("p:{RECYCLE_BIN}"));
     w.drag_over(&answers, &files, ("place", bin));
     assert!(matches!(answers.get(), Answer::Accept(u) if u.place == DropPlace::RecycleBin && u.name == "Recycle Bin"));
     // A drop on the Recycle Bin recycles them.
@@ -3200,6 +3201,49 @@ fn the_cloud_drives_are_looked_for_and_shown_only_while_they_are_wanted(cx: &mut
 }
 
 #[gpui_kit::test]
+fn the_recycle_bins_line_says_how_much_is_in_it_now(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let now_holds = |w: &mut World, sizes: &[u64]| {
+        let items = sizes.iter().map(|&size| file("C:\\$Recycle.Bin", "gone.txt", size, 1));
+        w.disk.folder(RECYCLE_BIN, items.collect());
+        w.explorer.update(&mut w.cx, |_, cx| cx.emit(ExplorerEvent::BinChanged));
+        w.cx.run_until_parked();
+    };
+    let says = |w: &mut World| {
+        w.cx.update(|window, cx| {
+            window.render_frame(cx);
+            let about = window.find_by_label("Recycle Bin").description().map(str::to_string);
+            about.and_then(|about| about.lines().next().map(str::to_string))
+        })
+    };
+    now_holds(&mut w, &[2000, 48]);
+    w.settle(|w| says(w).as_deref() == Some("2 items · 2.0 KB"));
+
+    // The size is at the line's end where all of it has room there, and gone where it doesn't.
+    let line = ("place", w.row_of(&format!("p:{RECYCLE_BIN}")));
+    assert_eq!(drawn_instead(&mut w.cx, line), None);
+    w.cx.simulate_resize(size(px(130.), px(900.)));
+    assert_eq!(drawn_instead(&mut w.cx, line).as_deref(), Some(""));
+
+    // Nobody asks for a line that isn't there. Once it is back, it says what the bin holds by then.
+    let show = |w: &mut World, shown: bool| {
+        w.cx.update(|_, cx| {
+            state::update(cx, |s| {
+                SidebarPart::RecycleBin.set_hidden(&mut s.sidebar_hidden, !shown);
+            });
+        });
+        w.cx.run_until_parked();
+    };
+    show(&mut w, false);
+    let before = w.disk.bin_asked();
+    now_holds(&mut w, &[]);
+    assert_eq!(w.disk.bin_asked(), before);
+    show(&mut w, true);
+    w.settle(|w| says(w).as_deref() == Some("Empty"));
+}
+
+#[gpui_kit::test]
 fn the_tree_follows_the_folder_below_its_cloud_drive_also_when_that_is_a_tile(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
@@ -3220,7 +3264,7 @@ fn the_tree_follows_the_folder_below_its_cloud_drive_also_when_that_is_a_tile(cx
     });
     w.tiles(true);
     let cloud = |w: &mut World| {
-        let is_cloud = |row: &Row| matches!(row, Row::Place(place) if place.glyph == rows::Glyph::Cloud);
+        let is_cloud = |row: &Row| matches!(row, Row::Place(place) if place.glyph == Glyph::Cloud);
         w.rows().iter().find(|row| is_cloud(row)).map(Row::is_open)
     };
     w.settle(|w| cloud(w) == Some(false));

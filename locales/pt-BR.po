@@ -702,6 +702,7 @@ msgstr "Não foi possível restaurar os nomes de {items}: {names}."
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
@@ -739,6 +740,7 @@ msgstr "{n} item"
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
@@ -3914,6 +3916,7 @@ msgstr "Desconhecido"
 #: crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
 msgid "Empty"
 msgstr "Vazio"
 
@@ -12072,7 +12075,8 @@ msgstr "O Windows não tem nenhum dispositivo para reproduzir áudio no momento.
 
 #: crates/glint-views/src/components/preview/player/silent.rs
 msgid "Windows can't play this video's sound. FFmpeg can."
-msgstr "O Windows não consegue reproduzir o áudio deste vídeo. O FFmpeg consegue."
+msgstr ""
+"O Windows não consegue reproduzir o áudio deste vídeo. O FFmpeg consegue."
 
 #: crates/glint-views/src/components/preview/player/silent.rs
 msgid "This video's sound can't be played here."
@@ -16097,6 +16101,14 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/rows.rs
 msgid "Your photos and videos, newest first by when each was taken"
 msgstr "Fotos e vídeos por data de captura, dos mais recentes aos mais antigos"
+
+#: crates/glint-views/src/components/sidebar/rows.rs
+msgid ""
+"What you deleted, to restore or delete for good. Files dropped here are "
+"deleted."
+msgstr ""
+"Itens excluídos que você pode restaurar ou excluir permanentemente. Os "
+"arquivos soltos aqui são excluídos."
 
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 msgid "Give the tag another name"

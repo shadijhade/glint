@@ -600,6 +600,9 @@ pub enum ExplorerEvent {
     /// Glint forgot the passwords of these archives. What a view made of one of them, or of something in it, was made with
     /// its password, and is to be made again.
     Locked(Vec<String>),
+    /// What the Recycle Bin holds may have changed: something was recycled, restored or deleted for good, the window is back
+    /// in front, or F5 was pressed in the bin.
+    BinChanged,
     /// A tab's rows (sorted, filtered, grouped) were rebuilt: a new listing, a new sort, a setting.
     RowsChanged(TabId),
     /// A tab's selection, focus or anchor changed.

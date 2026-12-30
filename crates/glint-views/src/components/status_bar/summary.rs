@@ -9,7 +9,7 @@ use crate::explorer::{Engine, FindEngine, Rows, Selection, SizeRun, Tab, TabId};
 use crate::i18n::{self, Separator};
 use crate::t;
 use glint_model::english;
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::file_types::{TYPE_GROUPS, TypeGroup, group_filter, type_group};
 use glint_model::format::{format_count, plural};
 
@@ -63,7 +63,8 @@ pub(crate) fn spectrum(entries: &[FileEntry]) -> Vec<Category> {
     spectrum_sized(entries, None)
 }
 
-/// `spectrum`, with the folder sizes measured for the folder: a folder weighs what was measured for it, or nothing.
+/// `spectrum`, with the folder sizes measured for the folder: a folder weighs what was measured for it, or nothing. One in
+/// the Recycle Bin comes with its size.
 pub(crate) fn spectrum_sized(entries: &[FileEntry], sizes: Option<&SizeRun>) -> Vec<Category> {
     spectrum_sized_filtered(entries, sizes, false)
 }
@@ -81,7 +82,7 @@ pub(crate) fn spectrum_sized_filtered(
         .take(SAMPLE)
     {
         let group = if entry.dir { FOLDERS } else { *type_group(entry) };
-        let bytes = if entry.dir {
+        let bytes = if entry.dir && !is_recycled(entry) {
             sizes.and_then(|run| run.size_of(&entry.name)).unwrap_or(0)
         } else {
             entry.size
@@ -188,7 +189,7 @@ pub struct Summary {
     /// Rows selected. Their paths are read when a button needs them ([`Tab::selected_paths`]): with everything in a big
     /// folder selected, copying them for every change was felt.
     pub selected: usize,
-    /// Selected rows that are files, and their bytes.
+    /// Selected rows that are files, and their bytes. In the Recycle Bin the folders are among them.
     pub selected_files: usize,
     pub selected_bytes: u64,
     /// What the folder lets the bar do.
@@ -310,12 +311,13 @@ impl Summary {
     }
 }
 
-/// How many rows are selected, how many of them are files, and their bytes. A path that isn't a row isn't counted.
+/// How many rows are selected, how many of them are files, and their bytes. A path that isn't a row isn't counted. A
+/// folder in the Recycle Bin counts as a file does, as it comes with its size.
 fn selected_of(tab: &Tab) -> (usize, usize, u64) {
     let chosen = tab.rows.chosen(&tab.selection);
     let (files, bytes) = chosen
         .iter()
-        .filter(|e| !e.dir)
+        .filter(|e| !e.dir || is_recycled(e))
         .fold((0, 0u64), |(files, bytes), e| (files + 1, bytes.saturating_add(e.size)));
     (chosen.len(), files, bytes)
 }
@@ -783,6 +785,7 @@ mod tests {
     use crate::explorer::fake::{file, folder, hidden};
     use crate::explorer::{Listed, RowSpec, Selection, build_rows};
     use crate::testing;
+    use glint_model::entries::attr;
     use glint_model::location::{Location, Place};
     use std::path::Path;
     use std::sync::Arc;
@@ -879,6 +882,19 @@ mod tests {
         assert_eq!(s.selected_files, 1, "folders don't add bytes");
         assert_eq!(s.selected_bytes, 100);
         assert_eq!(counts(&s), "3 items · 1 hidden item · 2 selected items · 100 B");
+    }
+
+    #[test]
+    fn a_selected_folder_in_the_recycle_bin_adds_its_size() {
+        let _guard = testing::lock();
+        let mut gone = folder("C:\\a", "sub");
+        (gone.size, gone.attrs) = (2000, gone.attrs | attr::RECYCLED);
+        let mut tab = tab_with(vec![gone, file("C:\\a", "a.txt", 100, 1)]);
+        select(&mut tab, &["C:\\a\\sub", "C:\\a\\a.txt"]);
+        let s = Summary::of(Some(&tab), 0);
+        assert_eq!((s.selected, s.selected_files, s.selected_bytes), (2, 2, 2100));
+        let kinds = spectrum(tab.entries());
+        assert_eq!(kinds.iter().map(|kind| kind.bytes).sum::<u64>(), 2100);
     }
 
     #[test]

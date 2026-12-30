@@ -40,7 +40,7 @@ use crate::components::slim::{self, SlimCell};
 use crate::components::tab_strip::menu as tab_menu;
 use crate::core_bridge;
 use crate::explorer::tags;
-use crate::explorer::{Explorer, explorer};
+use crate::explorer::{Explorer, ExplorerEvent, explorer};
 use crate::kit::prelude::*;
 use crate::persistence::Persistence;
 use crate::platform::file_dialog;
@@ -48,6 +48,7 @@ use crate::state::UiState;
 use crate::{i18n, persistence, state, t, theme};
 pub use foot::foot_buttons;
 use glint_core::fsx::CloudDrive;
+use glint_core::recycle::Held;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::i18n::Language;
@@ -60,7 +61,7 @@ use glint_model::store::{CloudSettings, PinKind, PinnedSet, RemoteConnection, Sa
 use order::Landing;
 pub use order::{DraggedPlace, place_is_dragged};
 use rows::{
-    Inputs, Label, LabelRow, Line, Offer, Row, Tiled, build_edit_rows, build_rows, is_label, lines as lay_out,
+    Glyph, Inputs, Label, LabelRow, Line, Offer, Row, Tiled, build_edit_rows, build_rows, is_label, lines as lay_out,
     shown_labels, shown_tags,
 };
 use std::cell::{Cell, RefCell};
@@ -258,6 +259,17 @@ struct Clouds {
     reading: bool,
 }
 
+/// The Recycle Bin (`read_bin`).
+#[derive(Default)]
+struct Bin {
+    /// What it held when it was last asked. `None` where that isn't known.
+    held: Option<Held>,
+    /// Whether it is being asked.
+    reading: bool,
+    /// Whether something went in or out since then.
+    has_changed: bool,
+}
+
 /// The files a drag has, and those among them that can be pinned.
 type DraggedPins = (Vec<PathBuf>, Vec<(Location, PinKind)>);
 
@@ -280,6 +292,7 @@ pub struct Sidebar {
     /// Saved searches' counts, by [`rows::count_key`].
     counts: HashMap<String, String>,
     clouds: Clouds,
+    bin: Bin,
     /// Every tag instant search lists, with its count (empty where it lists none), and how many times it was asked
     /// (an older answer arriving late is dropped).
     indexed_tags: Vec<(String, u64)>,
@@ -362,6 +375,7 @@ impl Sidebar {
         let facts = row_facts::shared(cx);
         let subscriptions = vec![
             cx.observe(&explorer, |this, _, cx| this.refresh_if_changed(cx)),
+            cx.subscribe(&explorer, Self::on_explorer_event),
             cx.observe_global::<Persistence>(Sidebar::refresh_if_changed),
             cx.observe_global::<UiState>(Sidebar::refresh_if_changed),
             // A tag was set on something: the recent tags changed, and instant search lists what it has now.
@@ -407,6 +421,7 @@ impl Sidebar {
             tree: Tree::default(),
             counts: HashMap::new(),
             clouds: Clouds::default(),
+            bin: Bin::default(),
             indexed_tags: Vec::new(),
             indexed_labels: Vec::new(),
             tags_asked: 0,
@@ -474,6 +489,20 @@ impl Sidebar {
         let max = self.list.max_offset_for_scrollbar().y;
         let at = -self.list.scroll_px_offset_for_scrollbar().y;
         max - at > px(1.)
+    }
+
+    /// What the bin holds is asked when that may have changed. The window coming to the front is such a time, so the first
+    /// answer doesn't hold up the start.
+    fn on_explorer_event(&mut self, _: Entity<Explorer>, event: &ExplorerEvent, cx: &mut Context<Self>) {
+        if matches!(event, ExplorerEvent::BinChanged) {
+            self.read_bin(cx);
+        }
+    }
+
+    /// Whether the Recycle Bin has a line.
+    fn has_bin(&self) -> bool {
+        let is_bin = |row: &Row| matches!(row.plain(), Row::Place(place) if place.glyph == Glyph::RecycleBin);
+        self.rows.iter().any(is_bin)
     }
 
     /// The rows now, top to bottom (for the window's tests).
@@ -688,6 +717,7 @@ impl Sidebar {
             known: &now.known,
             drives: &now.drives,
             clouds: self.shown_clouds(&now),
+            bin: self.bin.held,
             pinned: &now.pinned,
             files: &now.pinned_files,
             pin_names: &now.pin_names,
@@ -709,12 +739,17 @@ impl Sidebar {
             counts: &self.counts,
             offer: self.offer.as_ref(),
         });
+        let had_bin = self.has_bin();
         self.set_rows(built, cx);
         #[cfg(test)]
         {
             self.built += 1;
         }
-        self.seen = Some(now);
+        // It wasn't asked about while it had no line. The first rows come before there is a window to see.
+        let is_first = self.seen.replace(now).is_none();
+        if !had_bin && !is_first {
+            self.read_bin(cx);
+        }
     }
 
     /// [`Sidebar::refresh`], unless everything the rows are built from is as the last refresh saw it.

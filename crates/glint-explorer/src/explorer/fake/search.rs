@@ -68,6 +68,12 @@ impl FakeDisk {
     pub fn index_asked(&self) -> usize {
         self.state.borrow().index_asked
     }
+
+    /// How many times it was asked what the Recycle Bin holds.
+    #[must_use]
+    pub fn bin_asked(&self) -> usize {
+        self.state.borrow().bin_asked
+    }
 }
 
 /// What fd said when `run` failed, or None when it didn't. The fake's searches fail as fd's do.

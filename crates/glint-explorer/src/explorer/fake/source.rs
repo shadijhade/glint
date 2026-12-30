@@ -33,6 +33,7 @@ use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
 use glint_core::index::Elsewhere;
 use glint_core::plugins::{Carried, Step};
+use glint_core::recycle::Held;
 use glint_core::shell::{Done, Mover, WindowsError};
 use glint_core::thumbs::FolderIcon;
 use glint_model::better_names::Told;
@@ -326,6 +327,16 @@ impl Source for FakeDisk {
             state.folders.insert(key(BIN_STORE), empty_folder());
             Ok(true)
         })
+    }
+
+    fn recycle_held(&self) -> Fut<Option<Held>> {
+        let mut state = self.state.borrow_mut();
+        state.bin_asked += 1;
+        let held = state.folders.get(&key(RECYCLE_BIN)).map(|bin| Held {
+            items: u64::try_from(bin.entries.len()).unwrap_or(u64::MAX),
+            bytes: bin.entries.iter().map(|entry| entry.size).sum(),
+        });
+        Box::pin(async move { held })
     }
 
     fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>> {

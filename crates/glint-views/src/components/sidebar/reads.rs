@@ -1,5 +1,5 @@
-//! The reads the sidebar starts on core's runtime: a folder's subfolders, the cloud drives, the saved searches' counts
-//! and the tags.
+//! The reads the sidebar starts on core's runtime: a folder's subfolders, the cloud drives, what the Recycle Bin holds,
+//! the saved searches' counts and the tags.
 
 use super::Sidebar;
 use super::rows::{count_key, reads_files};
@@ -42,6 +42,35 @@ impl Sidebar {
                 {
                     this.clouds.found = found;
                     this.refresh(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Asks what the Recycle Bin holds, while it has a line here. One question at a time, as with the cloud drives: what
+    /// changes meanwhile is asked about after it.
+    pub(super) fn read_bin(&mut self, cx: &mut Context<Self>) {
+        if self.bin.reading {
+            self.bin.has_changed = true;
+            return;
+        }
+        if !self.has_bin() {
+            return;
+        }
+        self.bin.reading = true;
+        let reading = self.explorer.read(cx).bin_holds();
+        cx.spawn(async move |this, cx| {
+            let held = reading.await;
+            this.update(cx, |this, cx| {
+                this.bin.reading = false;
+                if this.bin.held != held {
+                    this.bin.held = held;
+                    this.refresh(cx);
+                }
+                if std::mem::take(&mut this.bin.has_changed) {
+                    this.read_bin(cx);
                 }
             })
             .ok();

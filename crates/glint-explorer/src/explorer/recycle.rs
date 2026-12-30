@@ -8,20 +8,28 @@
 use super::model::Explorer;
 use super::ops::{ask_taken, notify_failed, run_op_busy};
 use super::ops_types::{Ask, Failing, FileOp, MoveItem, OpNotice, PurgeAsk, Taken, Working};
+use super::source::Fut;
 use super::types::ExplorerEvent;
+use glint_core::recycle::Held;
 use glint_model::entries::{FileEntry, is_recycled};
 use gpui_kit::{Context, Task};
 use std::path::Path;
 
 impl Explorer {
-    /// Re-reads the Recycle Bin in the tabs on screen that show it: nothing watches it, so after what's done here
-    /// and when the window is back in front.
+    /// Re-reads the Recycle Bin in the tabs on screen that show it, and tells who else shows something of it: nothing
+    /// watches it, so after what's done here and when the window is back in front.
     pub fn reload_recycle_bins(&mut self, cx: &mut Context<Self>) {
+        cx.emit(ExplorerEvent::BinChanged);
         for id in self.visible_tabs() {
             if self.recycle_bin_of(Some(id)) {
                 self.reload(Some(id), cx).detach();
             }
         }
+    }
+
+    /// What the Recycle Bin holds, on all the drives together. `None` where that isn't known.
+    pub fn bin_holds(&self) -> Fut<Option<Held>> {
+        self.source.recycle_held()
     }
 
     /// Restore in the Recycle Bin: each item back into the folder it was deleted from (made again if it's gone),

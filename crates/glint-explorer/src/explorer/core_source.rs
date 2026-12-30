@@ -29,6 +29,7 @@ use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
 use glint_core::index::Elsewhere;
 use glint_core::plugins::{Carried, Step};
+use glint_core::recycle::Held;
 use glint_core::shell::Mover;
 use glint_core::thumbs::FolderIcon;
 use glint_core::{links, plugins};
@@ -333,6 +334,11 @@ impl Source for CoreSource {
         };
         let running = async_runtime::spawn(glint_core::recycle::recycle_empty(window));
         Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn recycle_held(&self) -> Fut<Option<Held>> {
+        let running = async_runtime::spawn(glint_core::recycle::held());
+        Box::pin(async move { running.await.ok()?.ok()? })
     }
 
     fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>> {

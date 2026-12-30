@@ -8,12 +8,18 @@ use super::tree::{Kids, Tree};
 use crate::components::plugin_pages::Way;
 use crate::components::this_pc::{is_ejectable, portable_device};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use crate::i18n::{self, Separator};
+use crate::kit::ltr_unit;
+use crate::t;
 use glint_core::fsx::CloudDrive;
+use glint_core::recycle::Held;
 use glint_model::file_dialog::Offered;
 use glint_model::file_lego::is_packable_archive;
+use glint_model::format::{format_size, plural};
 use glint_model::location::{self, Location};
 use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::mosaic::Mosaic;
+use glint_model::num::usize_from_u64;
 use glint_model::paths::share_root;
 use glint_model::sidebar::{SidebarFoot, SidebarPart, SidebarSection};
 use glint_model::store::{RemoteConnection, SavedSearch};
@@ -476,6 +482,8 @@ pub(super) struct Inputs<'a> {
     pub drives: &'a [Drive],
     /// The cloud drives, none unless they are wanted (`settings.clouds.in_sidebar`).
     pub clouds: &'a [CloudDrive],
+    /// What the Recycle Bin holds, where that is known.
+    pub bin: Option<Held>,
     pub pinned: &'a [Location],
     /// The pinned files (`AppState::pinned_files`).
     pub files: &'a [Location],
@@ -776,7 +784,7 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
             label: Label::Fixed(name),
             location: Location::Place(place),
             active,
-            detail: detail.into(),
+            detail: t!(detail),
             tree: None,
             capacity: None,
             eject: None,
@@ -938,7 +946,7 @@ fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs) {
             label: Label::Fixed(glint_model::english!("Recycle Bin")),
             location: Location::Place(location::Place::RecycleBin),
             active: i.location.is_recycle_bin(),
-            detail: "What you deleted, to restore or delete for good. Files dropped here are deleted.".into(),
+            detail: about_bin(i.bin),
             tree: None,
             capacity: None,
             eject: None,
@@ -947,6 +955,20 @@ fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs) {
             tile: false,
         }));
     }
+}
+
+/// What the Recycle Bin holds, once that is known, over what the place is for.
+fn about_bin(bin: Option<Held>) -> SharedString {
+    let place = t!("What you deleted, to restore or delete for good. Files dropped here are deleted.");
+    let holds = match bin {
+        None => return place,
+        Some(held) if held.items == 0 => t!("Empty").to_string(),
+        Some(held) => {
+            let items = plural(usize_from_u64(held.items), "item");
+            i18n::join(&[items, ltr_unit(format_size(held.bytes)).to_string()], Separator::Dot)
+        }
+    };
+    format!("{holds}\n{place}").into()
 }
 
 /// The section a drive is in: its own where it is another computer's or a Linux system's.
@@ -1323,6 +1345,7 @@ mod tests {
         known: Vec<KnownFolder>,
         drives: Vec<Drive>,
         clouds: Vec<CloudDrive>,
+        bin: Option<Held>,
         pinned: Vec<String>,
         files: Vec<Location>,
         pin_names: BTreeMap<String, String>,
@@ -1358,6 +1381,7 @@ mod tests {
                     drive("\\\\wsl.localhost\\Ubuntu", "Ubuntu", DriveKind::Wsl, 0, 0),
                 ],
                 clouds: Vec::new(),
+                bin: None,
                 pinned: vec!["D:\\Work\\تقارير".to_string()],
                 files: Vec::new(),
                 pin_names: BTreeMap::new(),
@@ -1399,6 +1423,7 @@ mod tests {
                 known: &self.known,
                 drives: &self.drives,
                 clouds: &self.clouds,
+                bin: self.bin,
                 pinned: &pinned,
                 files: &self.files,
                 pin_names: &self.pin_names,
@@ -2296,6 +2321,24 @@ mod tests {
             rows.iter()
                 .any(|r| matches!(r, Row::Place(p) if p.glyph == Glyph::RecycleBin && p.active))
         );
+    }
+
+    #[test]
+    fn the_recycle_bins_tooltip_begins_with_what_it_holds() {
+        let mut world = World::new();
+        let mut first_line = |bin: Option<Held>| {
+            world.bin = bin;
+            let rows = world.rows("", true);
+            let about = rows.iter().find_map(|row| match row {
+                Row::Place(place) if place.glyph == Glyph::RecycleBin => place.detail.lines().next(),
+                _ => None,
+            });
+            about.expect("the bin has a line").to_string()
+        };
+        assert!(first_line(None).starts_with("What you deleted"), "nobody knows yet");
+        assert_eq!(first_line(Some(Held::default())), "Empty");
+        let held = Held { items: 51, bytes: 2048 };
+        assert_eq!(first_line(Some(held)), "51 items · 2.0 KB");
     }
 
     #[test]

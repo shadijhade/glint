@@ -8,6 +8,8 @@ Windows keeps each deleted item as a file or folder named `$R…` in the hidden 
 
 Nothing watches the Recycle Bin. Glint reads it again after it deletes, restores or empties anything, when its window comes back to the front, and with `F5`.
 
+How much all of it takes is beside its name in the sidebar. Glint looks at the same moments whether something came or went, and asks Windows for the size of the bins where it did. A hard disk that stands still isn't started for that: its bin counts as it was when it was last asked, and nothing is shown until each drive has answered once.
+
 ## Restoring
 
 **Restore** moves each item from its `$R` path back into the folder it was deleted from, under its name, as Undo after a delete does. What Glint itself has put in the Recycle Bin since it started goes back by a rename where one is enough, the rest through Windows' own file engine. When an item's name is taken in the folder it goes back to, Glint asks whether to skip it, keep both, or replace the one there, which then goes to the Recycle Bin. Two folders of the same name become one, as in File Explorer, and Windows asks about a file that both have: what it replaces there is gone for good. If the folder an item was deleted from is gone, it's made again first, as File Explorer does. The item's `$I` record goes once it's back. **Undo** (`Ctrl+Z`) recycles what was restored: what was already in a folder it went into stays there, and what Glint replaced comes back. **Redo** (`Ctrl+Y`) restores it again, unless the Recycle Bin was emptied since.

@@ -8,6 +8,7 @@ use crate::explorer::{Explorer, Tab, TabId};
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
+use glint_model::entries::is_hidden;
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::location::Location;
 use glint_model::marks::{Label, Marks, shown};
@@ -105,7 +106,18 @@ pub(super) fn facts(tab: &Tab, kinds: &[Category]) -> FactLine {
     if entries == 0 && tab.listing.is_none() {
         return FactLine::default();
     }
-    FactLine::of(facts_of(entries, kinds))
+    FactLine::of(if tab.is_recycle_bin() {
+        facts_with_size(entries, kinds, size_of_bin(tab))
+    } else {
+        facts_of(entries, kinds)
+    })
+}
+
+/// How much is in the list of the Recycle Bin. Windows keeps the size of a deleted folder as well, so it is that of all.
+fn size_of_bin(tab: &Tab) -> u64 {
+    let leaves_out = tab.rows.hidden > 0;
+    let shown = tab.entries().iter().filter(|entry| !leaves_out || !is_hidden(entry));
+    shown.fold(0, |sum, entry| sum.saturating_add(entry.size))
 }
 
 /// What a folder of `entries` items holds, in words: "6 folders · 15 files · 12.6 MB", "Empty", or how many items
@@ -118,29 +130,32 @@ pub fn holds(entries: usize, kinds: &[Category]) -> SharedString {
 /// What [`holds`] says, one fact after another.
 #[must_use]
 pub fn facts_of(entries: usize, kinds: &[Category]) -> Vec<String> {
+    let files = kinds.iter().filter(|kind| kind.group.name != FOLDERS.name);
+    let bytes = files.map(|kind| kind.bytes).sum();
+    facts_with_size(entries, kinds, if entries > SAMPLE { 0 } else { bytes })
+}
+
+/// [`facts_of`], with `bytes` for how much it all weighs. 0 isn't said.
+fn facts_with_size(entries: usize, kinds: &[Category], bytes: u64) -> Vec<String> {
     if entries == 0 {
         return vec![t!("Empty").to_string()];
     }
-    if entries > SAMPLE {
-        return vec![items(entries).to_string()];
-    }
-    let folders = kinds
-        .iter()
-        .find(|kind| kind.group.name == FOLDERS.name)
-        .map_or(0, |kind| kind.count);
-    let files = kinds.iter().map(|kind| kind.count).sum::<usize>() - folders;
-    let bytes: u64 = kinds
-        .iter()
-        .filter(|kind| kind.group.name != FOLDERS.name)
-        .map(|kind| kind.bytes)
-        .sum();
-    // Counts through `plural`, so a language with more forms for a count says each as it should ("13 ملفًا").
     let mut parts: Vec<String> = Vec::new();
-    if folders > 0 {
-        parts.push(plural(folders, "folder"));
-    }
-    if files > 0 {
-        parts.push(plural(files, "file"));
+    if entries > SAMPLE {
+        parts.push(items(entries).to_string());
+    } else {
+        let folders = kinds
+            .iter()
+            .find(|kind| kind.group.name == FOLDERS.name)
+            .map_or(0, |kind| kind.count);
+        let files = kinds.iter().map(|kind| kind.count).sum::<usize>() - folders;
+        // Counts through `plural`, so a language with more forms for a count says each as it should ("13 ملفًا").
+        if folders > 0 {
+            parts.push(plural(folders, "folder"));
+        }
+        if files > 0 {
+            parts.push(plural(files, "file"));
+        }
     }
     if bytes > 0 {
         parts.push(crate::kit::ltr_unit(format_size(bytes)).to_string());

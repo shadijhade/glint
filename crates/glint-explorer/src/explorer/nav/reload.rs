@@ -339,6 +339,9 @@ impl Explorer {
             cx.emit(ExplorerEvent::PageRefreshed(id));
         }
         cx.emit(ExplorerEvent::ListAgain);
+        if self.recycle_bin_of(Some(id)) {
+            cx.emit(ExplorerEvent::BinChanged);
+        }
         self.folder_icons.look_again();
         Refresh::Folder(self.reload(Some(id), cx))
     }

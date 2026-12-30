@@ -11,6 +11,8 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::plugins::fake::fake_with_marks;
 use crate::testing;
 use glint_kit::testing::passes_on;
+use glint_model::entries::attr;
+use glint_model::paths::RECYCLE_BIN;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::time::Duration;
@@ -118,6 +120,28 @@ fn hidden_items_the_list_leaves_out_are_not_counted(cx: &mut TestAppContext) {
         1,
         "{:?}",
         said.kinds
+    );
+}
+
+#[gpui_kit::test]
+fn in_the_recycle_bin_the_size_is_that_of_the_folders_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut old, mut hidden) = (folder(RECYCLE_BIN, "Old"), explorer::fake::hidden(RECYCLE_BIN, ".git"));
+    (old.size, hidden.size) = (2048, 5000);
+    old.attrs |= attr::RECYCLED;
+    let disk = disk();
+    disk.folder(RECYCLE_BIN, vec![old, hidden, file(RECYCLE_BIN, "a.txt", 1024, 0)]);
+    cx.update(|cx| {
+        init(cx);
+        explorer::init_with(cx, disk.source());
+    });
+    let (head, visual) = cx.add_window_view(|window, cx| PaneHead::new(0, window, cx));
+    let mut visual = visual.clone();
+    go(&mut visual, RECYCLE_BIN);
+    let said = visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()));
+    assert_eq!(
+        said.expect("the bin has a head").facts.words.as_ref(),
+        "1 folder · 1 file · 3.0 KB"
     );
 }
 

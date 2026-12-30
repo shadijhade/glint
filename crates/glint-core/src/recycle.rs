@@ -8,15 +8,21 @@ use crate::fsx::{self, Entry};
 use crate::host::async_runtime::spawn_blocking;
 use crate::shell;
 use glint_model::paths::{into_text, is_device_path};
-use glint_win::volumes::{DriveType, drive_type};
+use glint_win::security::user_sid;
+use glint_win::thread::BackgroundMode;
+use glint_win::volumes::{DriveLetters, DriveType, drive_type};
+use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
 mod by_rename;
 
 pub(crate) use by_rename::{Recycled, by_rename, is_connected, rename_back, root_of};
+pub use glint_win::shell::recycle_bin::Held;
 
 /// The Recycle Bin's path in Glint, as File Explorer's address bar takes it.
 pub const PLACE: &str = "shell:RecycleBinFolder";
@@ -138,6 +144,67 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     })
 }
 
+/// What the bins of some drives held when Windows was last asked, by the drives' roots, each with its [`names_in`] then.
+type Known = BTreeMap<String, (Option<u64>, Held)>;
+
+/// What the Recycle Bin holds, on all the drives together. A hard disk that stands still isn't started for this: its bin
+/// counts as it was when it was last asked. While that was never the answer is `None`, as the others say too little.
+///
+/// # Errors
+///
+/// When the task that asks Windows fails.
+pub async fn held() -> Result<Option<Held>, shell::Error> {
+    static KNOWN: Mutex<Known> = Mutex::new(BTreeMap::new());
+    spawn_blocking(|| {
+        shell::in_sta(|| {
+            // Windows reads a file for each item, and what the person does on the disk meanwhile goes first.
+            let _quiet = BackgroundMode::begin().ok();
+            let user = user_sid().ok();
+            let names = |root: &str| names_in(&Path::new(root).join("$Recycle.Bin").join(user.as_ref()?));
+            let roots = DriveLetters::now().iter().map(|letter| format!("{letter}:\\"));
+            let fixed = roots.filter(|root| drive_type(Path::new(root)) == DriveType::Fixed);
+            let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+            held_by(fixed, &mut known, fsx::is_awake, names, |root| {
+                imp::held(Path::new(root))
+            })
+        })
+    })
+    .await?
+}
+
+/// The sum of what the bins of the drives at `roots` hold. The bin of a drive that `is_awake` is asked if its `names` have
+/// changed, and `known` keeps the answer. Another counts as `known` has it, and where that has nothing there is no sum.
+fn held_by(
+    roots: impl Iterator<Item = String>,
+    known: &mut Known,
+    is_awake: impl Fn(&str) -> bool,
+    names: impl Fn(&str) -> Option<u64>,
+    ask: impl Fn(&str) -> Held,
+) -> Option<Held> {
+    let mut sum = Held::default();
+    for root in roots {
+        if is_awake(&root) {
+            // Read first: what comes into the bin while it is asked is a change the next time.
+            let now = names(&root);
+            if now.is_none() || known.get(&root).is_none_or(|(then, _)| *then != now) {
+                known.insert(root.clone(), (now, ask(&root)));
+            }
+        }
+        let (_, held) = known.get(&root)?;
+        sum.items = sum.items.saturating_add(held.items);
+        sum.bytes = sum.bytes.saturating_add(held.bytes);
+    }
+    Some(sum)
+}
+
+/// A number for the names in `folder`, which is another one once something came or went. `None` where the folder can't be
+/// listed. Every item in a bin has a name of its own there, and the names are read many times faster than the sizes.
+fn names_in(folder: &Path) -> Option<u64> {
+    let names = std::fs::read_dir(folder).ok()?.flatten().map(|found| found.file_name());
+    let hasher = BuildHasherDefault::<DefaultHasher>::default();
+    Some(names.fold(0, |all, name| all ^ hasher.hash_one(name)))
+}
+
 /// Empties the Recycle Bin, every drive's, which the person was asked about already: Windows shows its
 /// progress. Whether it's empty now (false when they cancelled it).
 ///
@@ -150,10 +217,11 @@ pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, shell::E
 }
 
 mod imp {
+    use super::Held;
     use crate::shell::{Error, in_sta};
     use glint_win::shell::recycle_bin;
     use glint_win::window::Hwnd;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED};
     // "Cancelled" from the copy engine, which empties the bin.
     use windows::Win32::UI::Shell::COPYENGINE_E_USER_CANCELLED;
@@ -169,6 +237,11 @@ mod imp {
         in_sta(|| Ok(recycle_bin::items()?))?
     }
 
+    /// What the bin of the drive at `root` holds: nothing where there is none.
+    pub(super) fn held(root: &Path) -> Held {
+        recycle_bin::held(Some(root)).unwrap_or_default()
+    }
+
     /// Empties the Recycle Bin, which the person was asked about already: false when they cancelled it while it ran.
     ///
     /// # Errors
@@ -178,9 +251,9 @@ mod imp {
         in_sta(move || {
             let emptied = recycle_bin::empty(Some(Hwnd::from_raw(owner)));
             // An empty bin answers with an error of its own: what's left says how it went.
-            let left = recycle_bin::item_count();
+            let left = recycle_bin::held(None);
             match emptied {
-                _ if left == Some(0) => Ok(true),
+                _ if left.is_some_and(|left| left.items == 0) => Ok(true),
                 Ok(()) => Ok(false),
                 Err(e) if [ERROR_CANCELLED.to_hresult(), E_ABORT, COPYENGINE_E_USER_CANCELLED].contains(&e.code()) => {
                     Ok(false)
@@ -194,6 +267,8 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Scratch;
+    use std::cell::RefCell;
     use std::ffi::OsStr;
 
     /// A `$I` record as Windows writes it: version 1 with 260 characters for the path, version 2 with
@@ -216,6 +291,44 @@ mod tests {
         }
         bytes.extend(wide.iter().flat_map(|u| u.to_le_bytes()));
         bytes
+    }
+
+    #[test]
+    fn a_bin_is_asked_once_it_changed_and_on_a_disk_that_stands_still_counts_as_it_was() {
+        let held = |items, bytes| Held { items, bytes };
+        let mut known = BTreeMap::new();
+        // The drives that are awake, their names now, what Windows would answer, and which drives it was asked of.
+        let mut sum = |awake: &str, names: u64, answer: Held| {
+            let asked = RefCell::new(String::new());
+            let sum = held_by(
+                ["C", "D"].map(String::from).into_iter(),
+                &mut known,
+                |root| awake.contains(root),
+                |_| Some(names),
+                |root| {
+                    asked.borrow_mut().push_str(root);
+                    answer
+                },
+            );
+            (sum, asked.into_inner())
+        };
+        assert_eq!(sum("C", 1, held(2, 10)), (None, "C".into()), "nobody knows of D");
+        assert_eq!(sum("CD", 1, held(1, 5)), (Some(held(3, 15)), "D".into()));
+        assert_eq!(sum("CD", 1, held(9, 9)), (Some(held(3, 15)), String::new()));
+        assert_eq!(sum("C", 2, held(0, 0)), (Some(held(1, 5)), "C".into()));
+    }
+
+    #[test]
+    fn the_names_in_a_folder_tell_whether_something_came_or_went() {
+        let folder = Scratch::new("bin-names");
+        assert_eq!(names_in(&folder.path().join("nowhere")), None);
+        let file = folder.path().join("$IABCDE.txt");
+        let empty = names_in(folder.path());
+        std::fs::write(&file, "record").unwrap();
+        let one = names_in(folder.path());
+        assert!(one != empty && names_in(folder.path()) == one);
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(names_in(folder.path()), empty);
     }
 
     #[test]

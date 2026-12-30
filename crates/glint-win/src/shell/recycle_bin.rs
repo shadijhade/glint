@@ -3,9 +3,10 @@
 use crate::com::Sta;
 use crate::error::{CallError, Named};
 use crate::shell::paths_in;
+use crate::text::wide_path;
 use crate::window::Hwnd;
 use glint_num::size_u32;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::Shell::{
     FOLDERID_RecycleBinFolder, IShellItem, KF_FLAG_DEFAULT, SHERB_NOCONFIRMATION, SHEmptyRecycleBinW,
@@ -26,16 +27,32 @@ pub fn items() -> Result<Vec<PathBuf>, CallError> {
     paths_in(&bin)
 }
 
-/// How many items the Recycle Bin holds. `None` when Windows can't say.
+/// How much there is in a Recycle Bin.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    /// The items that were deleted: a folder is one, with everything in it.
+    pub items: u64,
+    /// The size of them all.
+    pub bytes: u64,
+}
+
+/// What the Recycle Bin of the drive at `root` holds, such as `C:\`, or without one that of every drive. `None` when
+/// Windows can't say, as for a drive that has no bin.
 #[must_use]
-pub fn item_count() -> Option<i64> {
+pub fn held(root: Option<&Path>) -> Option<Held> {
     let mut info = SHQUERYRBINFO {
         cbSize: size_u32::<SHQUERYRBINFO>(),
         ..Default::default()
     };
-    // SAFETY: a null root means every drive, and `info` is a local with its size set, as the call asks.
-    unsafe { SHQueryRecycleBinW(PCWSTR::null(), &raw mut info) }.ok()?;
-    Some(info.i64NumItems)
+    let root = root.map(wide_path);
+    let at = root.as_ref().map_or(PCWSTR::null(), |root| PCWSTR(root.as_ptr()));
+    // SAFETY: `at` is null, which means every drive, or ends in a zero and outlives the call. `info` is a local with its
+    // size set, as the call asks.
+    unsafe { SHQueryRecycleBinW(at, &raw mut info) }.ok()?;
+    Some(Held {
+        items: u64::try_from(info.i64NumItems).ok()?,
+        bytes: u64::try_from(info.i64Size).ok()?,
+    })
 }
 
 /// Empties the Recycle Bin without asking: the caller has asked already, in Glint's own dialog (#84). Windows shows its
@@ -73,11 +90,15 @@ pub fn update_icon() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::volumes::DriveLetters;
 
     #[test]
-    fn the_bin_says_how_many_items_it_holds() {
+    fn the_bin_says_what_it_holds_and_a_drive_that_is_not_there_has_none() {
         // Without one of its own the thread would share another's, and crash when that one ends during the call.
         let _apartment = Sta::enter().expect("the test thread enters an apartment");
-        assert!(item_count().is_some_and(|count| count >= 0));
+        assert!(held(None).is_some());
+        let gone = ('A'..='Z').find(|&letter| !DriveLetters::now().contains(letter));
+        let gone = gone.map(|letter| PathBuf::from(format!("{letter}:\\")));
+        assert_eq!(gone.and_then(|root| held(Some(&root))), None);
     }
 }

@@ -169,6 +169,8 @@ struct State {
     told: HashMap<PathBuf, Told>,
     window: bool,
     bin_seq: u64,
+    /// How many times it was asked what the Recycle Bin holds.
+    bin_asked: usize,
     clipboard: Option<ClipboardFiles>,
     /// The names of the files on the clipboard that have no path.
     promised: Vec<String>,

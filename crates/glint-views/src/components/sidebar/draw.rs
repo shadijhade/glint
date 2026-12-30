@@ -4,11 +4,12 @@ use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row, Why};
 use super::{Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring, row_pad, shown_here};
 use crate::components::file_grid::{given_icon, labeled_folder};
 use crate::components::held_files::spring_bar;
+use crate::components::shortened::Shortened;
 use crate::components::slim::{self, Along, Slim};
 use crate::components::this_pc;
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
-use crate::kit::{isolate_name, spoken};
+use crate::kit::{isolate_name, ltr_unit, spoken};
 use crate::{t, theme};
 use glint_model::format::{format_size, plural};
 use glint_model::location::Location;
@@ -578,7 +579,7 @@ impl Sidebar {
         emblem(mark, across, tone, active || nearly, cx)
     }
 
-    /// A place's name, how much room a drive has left, and the bar of it.
+    /// A place's name, how much room a drive has left, and the bar of it. For the Recycle Bin, how much is in it.
     fn place_text(&self, p: &Place, label: &SharedString, t: &Tokens, cx: &App) -> Div {
         // A drive whose size isn't known this moment (a refresh in between) keeps the bar's place as an empty
         // track, so the row doesn't shrink and grow back.
@@ -591,24 +592,26 @@ impl Sidebar {
             .capacity
             .and_then(|(total, free)| capacity_bar(total, free, space(1.), CapacityTone::Quiet, cx))
             .or_else(|| holds_place.then(|| div().h(space(1.)).w_full().rounded_full().bg(t.pressed)));
-        // A drive says how much room it has left at the end of its line, where the rail is wide enough for its
-        // name too (one that can be ejected keeps that end for its button).
-        let free = p
-            .capacity
-            .filter(|_| self.frame.roomy && p.eject.is_none() && matches!(p.glyph, Glyph::Drive(_)))
-            .map(|(_, free)| {
-                div()
-                    .flex_none()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(t!("{size} free", size = format_size(free)))
-            });
         let name = Self::place_name(label, p.tile);
-        col()
-            .flex_1()
-            .min_w_0()
-            .child(row_start().items_center().gap(space(2.)).child(name).children(free))
-            .children(bar.map(|b| div().mt(space(0.75)).child(b)))
+        let quiet = div().text_size(theme::size::XS).text_color(t.muted_foreground);
+        let line = row_start().items_center().gap(space(2.));
+        let line = match (&p.glyph, p.capacity, self.bin.held) {
+            // A drive says how much room it has left at the end of its line, where the rail is wide enough for its
+            // name too (one that can be ejected keeps that end for its button).
+            (Glyph::Drive(_), Some((_, free)), _) if self.frame.roomy && p.eject.is_none() => line
+                .child(name)
+                .child(quiet.flex_none().child(t!("{size} free", size = format_size(free)))),
+            // Where the whole name leaves too little room for all of the size, that isn't there.
+            (Glyph::RecycleBin, _, Some(held)) if held.bytes > 0 => {
+                let size = ltr_unit(format_size(held.bytes));
+                let size = Shortened::new(size, |_, _, _| Some(SharedString::default()));
+                line.child(name.flex_auto().flex_shrink_0().max_w_full())
+                    .child(quiet.min_w_0().truncate().child(size))
+            }
+            _ => line.child(name),
+        };
+        let bar = bar.map(|bar| div().mt(space(0.75)).child(bar));
+        col().flex_1().min_w_0().child(line).children(bar)
     }
 
     /// A place's name, as wide as there is room. A tile's of two words or more ("Zuletzt verwendet", "مقاطع الفيديو")

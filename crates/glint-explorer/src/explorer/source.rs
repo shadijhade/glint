@@ -25,6 +25,7 @@ use glint_core::host::ipc::Channel;
 use glint_core::index::Elsewhere;
 use glint_core::links;
 use glint_core::plugins::{Carried, Step};
+use glint_core::recycle::Held;
 use glint_core::shell::Mover;
 use glint_core::thumbs::FolderIcon;
 use glint_model::better_names::Told;
@@ -128,6 +129,8 @@ pub trait Source {
     fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<links::Report, JoinError>>;
     /// Empties the Recycle Bin, every drive's, without asking: whether it's empty now (false when it was cancelled).
     fn recycle_empty(&self) -> Fut<Result<bool, FileOpError>>;
+    /// What the Recycle Bin holds, on all the drives together. `None` where that isn't known (`glint_core::recycle::held`).
+    fn recycle_held(&self) -> Fut<Option<Held>>;
     /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path.
     fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>>;
     /// The kinds of file File Explorer's New menu has on this PC (`new_kinds`).
