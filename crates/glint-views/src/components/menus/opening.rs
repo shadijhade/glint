@@ -40,7 +40,7 @@ impl MenuHost {
     /// `target` is the item pressed (selected already) or the one the keyboard is on; `at` is the pointer, or None
     /// for the keyboard. What is selected gets its menu (the item pressed alone when it isn't part of the
     /// selection); with nothing selected the folder's own menu shows. `shift` is Shift+right-click: Windows' own
-    /// menu at once, as in File Explorer, when it has these items or this folder ([`Self::wants_windows_menu`]).
+    /// menu at once, as in File Explorer, when it has these items or this folder (`wants_windows_menu`).
     pub fn open_list_menu(
         &mut self,
         pane: usize,
@@ -240,7 +240,7 @@ impl MenuHost {
 
     /// The folder's own menu: right-click on the empty part of the list, the grid, or a folder with nothing
     /// selected for the keyboard. With `shift` it is Windows' own for the folder's empty space
-    /// ([`Self::wants_windows_menu`]).
+    /// (`wants_windows_menu`).
     ///
     /// For a real folder on a drive, its date is read off the UI thread first
     /// ([`crate::explorer::Explorer::folder_date`]): with it, the folder's own menu and its row in the parent's list
