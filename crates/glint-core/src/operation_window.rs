@@ -29,6 +29,7 @@ use glint_win::shell::associations::program_title;
 use glint_win::sync::NamedMutex;
 use glint_win::window::{ChangeHook, Hwnd, Show, allow_to_front, each_top_level, foreground};
 use glint_win::{delete_question, message};
+use std::ffi::OsString;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -87,6 +88,12 @@ const GONE_WITHIN: Duration = Duration::from_millis(50);
 /// How long after it was given back a window is looked after that isn't seen yet. Its program shows it about a second after
 /// an operation began.
 const SEEN_WITHIN: Duration = Duration::from_millis(2500);
+/// How long after a window is shown its program can still bring it to the front. File Explorer does so before, and often once
+/// more up to 35 ms after.
+const FRONT_WITHIN: Duration = Duration::from_millis(50);
+/// How often a hidden window is made to give the keyboard away after its program has shown it. One that takes it again each
+/// time is left with it.
+const GIVES: u8 = 3;
 
 /// What someone asks of another program's operation in Glint's window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -364,6 +371,11 @@ struct Follower {
     read_at: Option<Instant>,
     /// The window that was in front when this one last wasn't.
     before: Option<Hwnd>,
+    /// How often it is still made to give the keyboard away.
+    gives: u8,
+    /// What it was called when nothing went on in it, until its program shows it again. File Explorer keeps its window for
+    /// the next operation, and with it the title of what the last one asked.
+    old_title: Option<OsString>,
 }
 
 /// The program whose window it is, and what reads the window.
@@ -412,6 +424,8 @@ impl Follower {
             unread: None,
             read_at: None,
             before: None,
+            gives: GIVES,
+            old_title: None,
         }
     }
 
@@ -428,8 +442,10 @@ impl Follower {
             if std::mem::take(&mut self.goes) {
                 self.window.set_tool(true);
             }
+            self.give_the_keyboard_away();
             return self.is_hidden(&bars);
         }
+        (self.gives, self.old_title) = (GIVES, None);
         if self.goes {
             // Its program can have shown it once more just after it was hidden.
             self.window.show_soon(Show::Hidden);
@@ -476,6 +492,7 @@ impl Follower {
         if bars.is_empty() {
             // Its program keeps it for the next operation, or is about to destroy it.
             (self.undrawn, self.asks, self.in_doubt, self.unread) = (None, None, None, None);
+            self.old_title = Some(self.window.title());
             self.let_go();
             self.tell(bars);
             return Some(IDLE);
@@ -494,7 +511,7 @@ impl Follower {
             // A program with more rights than Glint has keeps its window as it is.
             return None;
         }
-        let asks = titled(self.window) != Titled::Progress;
+        let asks = self.titled() != Titled::Progress;
         if !self.shown.is_empty() || asks || oldest.is_some_and(|age| age >= HERE_AFTER) {
             return self.keep(bars);
         }
@@ -578,6 +595,8 @@ impl Follower {
     /// Windows gives the keyboard to another window when the one that has it is hidden, which can be Glint's that shows the
     /// operations. It goes back to the one that had it before then.
     fn keep_the_keyboard(&self) {
+        // That takes a moment.
+        is_soon(GONE_WITHIN, || foreground().is_some_and(|front| front != self.window));
         let is_ours = |window: Hwnd| window.process_id() == std::process::id();
         if let (Some(before), Some(now)) = (self.before, foreground())
             && now != before
@@ -587,11 +606,32 @@ impl Follower {
         }
     }
 
+    /// Has the hidden window give the keyboard away if its program brought it to the front once more after it was hidden, as
+    /// File Explorer does. What someone types would be lost there, and Enter would answer a question that nobody sees.
+    fn give_the_keyboard_away(&mut self) {
+        // Until its program has shown it, it can have the keyboard without Glint, too.
+        let is_replaced = self.held && (!self.shown.is_empty() || self.window.mark(SEEN).is_some());
+        if self.gives > 0 && is_replaced && foreground() == Some(self.window) {
+            self.gives -= 1;
+            hide_again(self.window);
+            self.keep_the_keyboard();
+        }
+    }
+
+    /// What the title says of what goes on in the window now.
+    fn titled(&self) -> Titled {
+        if self.old_title.as_ref().is_some_and(|old| *old == self.window.title()) {
+            Titled::Progress
+        } else {
+            titled(self.window)
+        }
+    }
+
     /// The window is on the screen and doesn't say how far each operation in it is. It asks something, unless it is about to
     /// draw an operation, or to go with the last.
     fn is_undrawn(&mut self, bars: &[Bar]) -> Option<Duration> {
         let since = self.undrawn.get_or_insert_with(Instant::now).elapsed();
-        let title = titled(self.window);
+        let title = self.titled();
         if self.asks.is_none() || self.is_silent && title == Titled::Question {
             // An operation that has just begun has a bar and no tile yet.
             let has_just_begun = matches!(bars, [bar] if bar.drawn || self.shown(bar).is_none());
@@ -688,7 +728,7 @@ impl Follower {
             return;
         }
         self.read_at = Some(Instant::now());
-        let title = titled(self.window);
+        let title = self.titled();
         // The tiles are in the order of the bars. An operation that has just begun is the last, and has none yet.
         let mut tiles = self.tiles().into_iter();
         let mut in_doubt = false;
@@ -853,6 +893,17 @@ fn make_plain(window: Hwnd) {
     window.set_tool(false);
     // It fails for a window that isn't transparent, and for one that has gone.
     let _ = window.set_faded(false);
+}
+
+/// Shows `window`, which is hidden and transparent, and hides it once more. Windows gives the keyboard to another window
+/// when one that has it is hidden, but not when that was hidden before it got it.
+fn hide_again(window: Hwnd) {
+    window.show_soon(Show::Behind);
+    is_soon(DONE_WITHIN, || window.is_visible());
+    // Its program can bring it to the front for that, too.
+    std::thread::sleep(FRONT_WITHIN);
+    window.show_soon(Show::Hidden);
+    is_soon(DONE_WITHIN, || !window.is_visible());
 }
 
 /// Takes Glint's marks off `window`.

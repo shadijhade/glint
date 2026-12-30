@@ -8,7 +8,9 @@ use glint_win::delete_question::{About, Answer as OfDelete};
 use glint_win::desktop::unseen;
 use glint_win::file_dialog::testing::wait;
 use glint_win::message::{AppMessage, Procedure, Window, send_close};
-use glint_win::operation_window::testing::{Work, done, done_as_before, from_and_to, let_go, window_where};
+use glint_win::operation_window::testing::{
+    Work, done, done_as_before, from_and_to, keep_a_window, let_go, window_where,
+};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -340,6 +342,7 @@ fn other_programs_operations_on_a_desktop_that_nobody_sees() {
             "taken_names_are_asked_about_by_glint_and_windows_window_never_seen",
             "a_file_in_use_is_asked_about_each_time_it_is_tried_again",
             "a_question_at_the_very_start_is_asked_by_glint",
+            "a_window_with_the_title_of_the_operation_before_is_left_alone",
             "a_copy_that_asks_is_cancelled",
             "the_files_are_compared_in_windows_window",
             "a_window_with_another_question_is_seen_until_it_has_its_answer",
@@ -375,6 +378,7 @@ fn the_other_program() {
         "delete" => (Work::Delete, 1, slow),
         "names, as before" => (Work::CopyWithOneTaken, 3, None),
         "in use, as before" => (Work::DeleteWithOneInUse, 3, None),
+        "keeps its window" => keep_a_window(folder.as_ref()),
         other => panic!("{other} is nothing it can do"),
     };
     let _ = match each {
@@ -441,6 +445,14 @@ fn a_copy_is_shown_held_and_cancelled_and_its_window_never_seen() {
     progress::pause(one.id, true);
     let paused = one_at(Stage::Paused);
     assert!(paused.progress.points.0 >= further);
+    // Nobody sees how it gives the keyboard away. Which window has that can't be told on this desktop.
+    let (is_seen, ()) = was_seen(window, || {
+        hide_again(window);
+        // Glint has looked at it by then.
+        std::thread::sleep(Duration::from_millis(300));
+    });
+    assert!(!is_seen && !window.is_visible());
+    assert_eq!(one_at(Stage::Paused).id, one.id);
     progress::pause(one.id, false);
     assert_eq!(one_at(Stage::Going).id, one.id);
     progress::cancel(one.id);
@@ -531,6 +543,24 @@ fn a_question_at_the_very_start_is_asked_by_glint() {
         is_over();
         let _ = program.0.wait();
     }
+}
+
+/// File Explorer keeps its window, and with it the title of what it asked last.
+#[test]
+#[ignore = "a test above runs it in a process on a desktop that nobody sees"]
+fn a_window_with_the_title_of_the_operation_before_is_left_alone() {
+    let _app = be_glint();
+    let folder = Folder::new("kept");
+    let program = Other::runs("the_other_program", "keeps its window", &folder);
+    let window = program.window();
+    assert_eq!(titled(window), Titled::Question);
+    noticed(window);
+    // Glint has looked at it by then.
+    std::thread::sleep(Duration::from_millis(1000));
+    std::fs::create_dir(from_and_to(&folder.0).0).expect("a folder of the test's");
+    wait("the next operation", || (!bars(window).is_empty()).then_some(()));
+    let (is_seen, ()) = was_seen(window, || std::thread::sleep(Duration::from_millis(1000)));
+    assert!(!is_seen, "Windows' window was on the screen");
 }
 
 #[test]

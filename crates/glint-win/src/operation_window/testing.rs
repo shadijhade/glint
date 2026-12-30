@@ -5,10 +5,13 @@
     reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
 )]
 
+use super::{BAR, CLASS};
 use crate::com::sta;
 use crate::file_dialog::testing::wait;
-use crate::shell::ShellItem;
+use crate::message::{self, AppMessage, Procedure, Window};
+use crate::shell::{ShellItem, indirect_string};
 use crate::window::{Hwnd, each_top_level};
+use glint_num::size_u32;
 use std::fs::File;
 use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStrExt as _;
@@ -17,11 +20,13 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use windows::Win32::System::Com::CLSCTX_ALL;
 use windows::Win32::System::Com::CoCreateInstance;
+use windows::Win32::UI::Controls::{ICC_PROGRESS_CLASS, INITCOMMONCONTROLSEX, InitCommonControlsEx};
 use windows::Win32::UI::Shell::{
     FILEOPERATION_FLAGS, FO_COPY, FO_DELETE, FOF_NOCONFIRMATION, FileOperation, IFileOperation,
     IFileOperationProgressSink, IFileOperationProgressSink_Impl, IShellItem, SHFILEOPSTRUCTW, SHFileOperationW,
 };
-use windows::core::{HRESULT, PCWSTR, Ref, implement};
+use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WINDOW_EX_STYLE, WS_CHILD};
+use windows::core::{HRESULT, HSTRING, PCWSTR, Ref, implement};
 
 /// What a program has Windows do with the files of a test.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -296,6 +301,68 @@ pub fn done_as_before(work: Work, folder: &Path, files: usize) -> bool {
     // The structure is packed.
     let aborted = asked.fAnyOperationsAborted;
     failed == 0 && !aborted.as_bool()
+}
+
+struct Kept;
+
+impl Procedure for Kept {
+    fn handle(_: Hwnd, _: AppMessage, _: usize, _: isize) -> Option<isize> {
+        None
+    }
+}
+
+/// Does what File Explorer does, which keeps its window for the next operation, and with it the title that it had last:
+/// here that of a question about a file in use. The next one begins once there is the folder that the files of a test are
+/// in ([`from_and_to`]), and draws nothing. This goes on until the program is stopped.
+///
+/// # Panics
+///
+/// When Windows doesn't make what is needed.
+pub fn keep_a_window(folder: &Path) -> ! {
+    let title = indirect_string("@shell32.dll,-16706").expect("Windows has the text");
+    let window = Window::hidden::<Kept>(CLASS, &title).expect("a window");
+    let (from, _) = from_and_to(folder);
+    let mut has_begun = false;
+    loop {
+        message::wait(Duration::from_millis(5)).expect("it waits");
+        if !has_begun && from.exists() {
+            has_begun = true;
+            make_bar(window.handle());
+        }
+    }
+}
+
+/// Makes the bar of an operation in `window`, which is one of this thread's. It goes with the window.
+///
+/// # Panics
+///
+/// When Windows makes none.
+fn make_bar(window: Hwnd) {
+    let bars = INITCOMMONCONTROLSEX {
+        dwSize: size_u32::<INITCOMMONCONTROLSEX>(),
+        dwICC: ICC_PROGRESS_CLASS,
+    };
+    // SAFETY: `bars` is a local with its size set, which the call only reads.
+    let are_there = unsafe { InitCommonControlsEx(&raw const bars) };
+    assert!(are_there.as_bool(), "Windows has bars");
+    // SAFETY: a class that Windows has registered, whose name lives until the call returns, and no text or creation data.
+    let bar = unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            &HSTRING::from(BAR),
+            None,
+            WS_CHILD,
+            0,
+            0,
+            10,
+            10,
+            Some(window.get()),
+            None,
+            None,
+            None,
+        )
+    };
+    bar.expect("a bar");
 }
 
 /// The top-level window, seen or not, of which `is` says so.
