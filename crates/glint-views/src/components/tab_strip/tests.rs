@@ -472,6 +472,24 @@ fn the_wheel_over_a_tab_scrolls_a_list_with_more_tabs_than_it_shows(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn the_tab_in_use_is_in_sight_when_the_window_opens(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(|cx| {
+        init(cx, &[]);
+        explorer::init_with(cx, disk().source());
+        explorer::explorer(cx).update(cx, |e, cx| {
+            for _ in 0..12 {
+                e.new_tab(Some(Location::parse("C:\\b")), cx);
+            }
+        });
+    });
+    let (mut cx, _strip) = testing::open_window(cx, |window, cx| cx.new(|cx| TabStrip::new(window, cx)));
+    let list = bounds(&mut cx, "tablist-0");
+    assert!(bounds(&mut cx, "tab-1").bottom() < list.top());
+    assert_eq!(bounds(&mut cx, "tab-13").bottom(), list.bottom());
+}
+
+#[gpui_kit::test]
 fn a_list_that_scrolls_keeps_its_tabs_beside_the_scrollbar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut cx = open_scrolled(cx);

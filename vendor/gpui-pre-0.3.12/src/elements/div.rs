@@ -2104,8 +2104,13 @@ impl Element for Div {
         };
 
         if let Some(scroll_handle) = self.interactivity.tracked_scroll_handle.as_ref() {
-            // Glint: in the box as it is laid out now, not as it was in the frame before.
-            scroll_handle.0.borrow_mut().bounds = bounds;
+            {
+                // Glint: in the box as it is laid out now, not as it was in the frame before. There may have been none.
+                let overflow = &self.interactivity.base_style.overflow;
+                let mut state = scroll_handle.0.borrow_mut();
+                state.bounds = bounds;
+                state.overflow = point(overflow.x.unwrap_or_default(), overflow.y.unwrap_or_default());
+            }
             scroll_handle.scroll_to_active_item();
         }
 
