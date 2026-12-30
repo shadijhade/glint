@@ -12,7 +12,8 @@
 //! While a handler is called, the window handles what other threads and programs send it, so the calls are made from
 //! jobs posted to the UI thread, never inside a GPUI callback. A watchdog cancels a call that hangs for 15 seconds, and
 //! that handler isn't used again this session. The program a handler is in can take seconds to start, so that is waited
-//! for on another thread (`programs`).
+//! for on another thread (`programs`). One that is busy, as Word is while it asks the user something, refuses every
+//! call, so its handler is asked again for a while.
 
 mod claims;
 mod held;
@@ -36,7 +37,7 @@ use glint_model::errors::WithSources;
 use glint_win::CallError;
 use glint_win::com::CallCanceller;
 use glint_win::popup::Popup;
-use glint_win::preview::{Colors, PreviewHandler, Previewer};
+use glint_win::preview::{Colors, PreviewHandler, Previewer, is_busy};
 use glint_win::subclass::{self, Message, Next, Subclass};
 use glint_win::window::{Hwnd, Point, Rect, Show};
 use gpui_kit::{Bounds, Pixels, SharedString, Window};
@@ -48,7 +49,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Arc, Once};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use watch::Watch;
 use windows::Win32::Foundation::{E_ACCESSDENIED, S_FALSE};
 use windows::Win32::UI::Shell::{
@@ -65,6 +66,14 @@ const HUNG: Duration = if cfg!(test) {
     Duration::from_secs(1)
 } else {
     Duration::from_secs(15)
+};
+/// How long a handler whose program is busy is asked again. Its view waits a little longer.
+const BUSY: Duration = Duration::from_secs(20);
+/// How long that program is left alone in between.
+const PAUSE: Duration = if cfg!(test) {
+    Duration::from_millis(10)
+} else {
+    Duration::from_millis(500)
 };
 /// How long a handler has to let go of its file as Glint ends, and then the programs that run for handlers to end.
 const LEAVING: Duration = Duration::from_secs(1);
@@ -338,6 +347,8 @@ struct Request {
     /// When the file was last written, as far as that could be read.
     written: Option<SystemTime>,
     dark: bool,
+    /// Until when a handler whose program is busy is asked again.
+    until: Instant,
     /// Known to core from the start, not only once the handler has the file: a rename asked for while the open job
     /// waits must wait for it too.
     hold: Hold,
@@ -353,6 +364,7 @@ impl Request {
             path: path.to_owned(),
             written: None,
             dark,
+            until: Instant::now() + BUSY,
             hold: Hold::new(token, path, view),
         }
     }
@@ -414,7 +426,8 @@ impl Drawing {
     ///
     /// # Errors
     ///
-    /// [`Refusal::Unavailable`] when the handler fails, and [`Refusal::Unwanted`] as soon as no view waits for it.
+    /// [`Refusal::Unavailable`] when the handler fails, [`Refusal::Busy`] when its program is, and
+    /// [`Refusal::Unwanted`] as soon as no view waits for it.
     fn draw(&self, request: &Request, area: Rect) -> Result<(), Refusal> {
         request.still_wanted()?;
         watched(self.previewer, HUNG, || self.handler.load(&request.path))?;
@@ -795,7 +808,7 @@ fn not_hung(previewer: Previewer) -> Result<Previewer, Refusal> {
 }
 
 /// Puts the preview that `request` asks for on screen now that its handler's `program` runs, or tells its view why there
-/// is none.
+/// is none. When the program is only busy, it is asked again first.
 fn program_job(request: Request, previewer: Previewer, program: Result<Use, CallError>) {
     match open(&request, previewer, program) {
         Ok((drawing, area)) => {
@@ -803,6 +816,12 @@ fn program_job(request: Request, previewer: Previewer, program: Result<Use, Call
             // the pop-up, until `put_up` gives the pop-up its owner.
             request.owner.focus();
             put_up(Shown { request, drawing, area });
+        }
+        Err(Refusal::Busy(_)) if Instant::now() < request.until => {
+            async_runtime::spawn_blocking(move || {
+                std::thread::sleep(PAUSE);
+                core_bridge::post_to_ui(move || serialized(move || open_job(request, Ok(previewer))));
+            });
         }
         Err(refusal) => refusal.tell(&request.hold),
     }
@@ -822,8 +841,8 @@ fn put_up(shown: Shown) {
 ///
 /// # Errors
 ///
-/// [`Refusal::Unavailable`] when its `program` didn't start or the handler fails, and [`Refusal::Unwanted`] as soon as
-/// no view waits for it.
+/// [`Refusal::Unavailable`] when its `program` didn't start or the handler fails, [`Refusal::Busy`] when the program has
+/// no time for either, and [`Refusal::Unwanted`] as soon as no view waits for it.
 fn open(request: &Request, previewer: Previewer, program: Result<Use, CallError>) -> Result<(Drawing, Rect), Refusal> {
     // The program may have taken long to start.
     request.still_wanted()?;
@@ -885,6 +904,8 @@ fn tell_shown(event: Event) {
 enum Refusal {
     /// There is none, and why.
     Unavailable(Reason),
+    /// There is none yet, as its handler's program is busy, and what the view hears if that lasts.
+    Busy(Reason),
     /// Windows marked the file as downloaded from the internet.
     Downloaded,
     /// No view waits for it any more.
@@ -895,7 +916,7 @@ impl Refusal {
     /// Tells the view that keeps the file by `hold`, if it waits.
     fn tell(self, hold: &Hold) {
         match self {
-            Self::Unavailable(reason) => hold.tell(Event::Unavailable(reason)),
+            Self::Unavailable(reason) | Self::Busy(reason) => hold.tell(Event::Unavailable(reason)),
             Self::Downloaded => hold.tell(Event::Downloaded),
             Self::Unwanted => {}
         }
@@ -904,7 +925,8 @@ impl Refusal {
 
 impl From<CallError> for Refusal {
     fn from(error: CallError) -> Self {
-        Self::Unavailable(failure(&error))
+        let refusal = if is_busy(&error) { Self::Busy } else { Self::Unavailable };
+        refusal(failure(&error))
     }
 }
 
@@ -913,8 +935,13 @@ fn failure(error: &CallError) -> Reason {
     if let Some(lost) = Lost::from_error(error) {
         return Reason::Stopped(lost);
     }
+    let why = if is_busy(error) {
+        t!("This kind of file's previewer is busy. Its app may be waiting for your answer in another window.")
+    } else {
+        in_words(error.code())
+    };
     Reason::Failed {
-        why: in_words(error.code()),
+        why,
         error: WithSources(error).to_string().into(),
     }
 }

@@ -2398,6 +2398,7 @@ msgstr "Indisponível nos resultados da pesquisa"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
 #: crates/glint-views/src/components/file_list/calm.rs
+#: crates/glint-views/src/components/preview/archive.rs
 msgid "This folder is empty"
 msgstr "Esta pasta está vazia"
 
@@ -2558,6 +2559,14 @@ msgid ""
 msgstr ""
 "A visualização do Windows está desativada no Explorador de Arquivos e, por "
 "isso, também no Glint."
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid ""
+"This kind of file's previewer is busy. Its app may be waiting for your "
+"answer in another window."
+msgstr ""
+"O visualizador deste tipo de arquivo está ocupado. O aplicativo associado "
+"pode estar esperando sua resposta em outra janela."
 
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "Its rights management keeps Windows' previewer from showing it."
@@ -7115,6 +7124,7 @@ msgstr "{name}, na pasta em foco"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/archive.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 msgid "Can't open this folder"
 msgstr "Não é possível abrir esta pasta"
@@ -10892,6 +10902,23 @@ msgstr "“{name}” abrirá aqui quando você permitir."
 msgid "Can't show this page"
 msgstr "Não é possível exibir esta página"
 
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "Abrir como pasta"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} as a {format} file"
+msgstr "{size} no formato {format}"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Opening it reads it from start to end once, to list what's in it."
+msgstr ""
+"Ao abrir o pacote, o Glint o lê por inteiro uma vez para listar o conteúdo."
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} when extracted"
+msgstr "{size} após a extração"
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr ""
@@ -10929,23 +10956,6 @@ msgstr "{size} em arquivos diretamente nesta pasta"
 #: crates/glint-views/src/components/preview/pane.rs
 msgid "{size} in total"
 msgstr "{size} no total"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Open like a folder"
-msgstr "Abrir como pasta"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} as a {format} file"
-msgstr "{size} no formato {format}"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Opening it reads it from start to end once, to list what's in it."
-msgstr ""
-"Ao abrir o pacote, o Glint o lê por inteiro uma vez para listar o conteúdo."
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} when extracted"
-msgstr "{size} após a extração"
 
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "Glint can't read this file from the archive."
@@ -11415,6 +11425,16 @@ msgstr "Nome copiado"
 msgid "Couldn't copy the name"
 msgstr "Não foi possível copiar o nome"
 
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item"
+msgstr "Item anterior"
+
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item"
+msgstr "Próximo item"
+
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "Hide “{name}” overlay"
 msgstr "Ocultar sobreposição de “{name}”"
@@ -11498,18 +11518,10 @@ msgstr "Ir para a posição"
 msgid "Bytes"
 msgstr "Bytes"
 
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Previous item"
-msgstr "Item anterior"
-
 #. the arrow key that points as the button does: Right in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
 msgid "Previous item (Left)"
 msgstr "Item anterior (←)"
-
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Next item"
-msgstr "Próximo item"
 
 #. the arrow key that points as the button does: Left in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
@@ -11563,6 +11575,7 @@ msgstr "Abrir no navegador"
 
 #. {name} is the document with the link that was followed.
 #: crates/glint-views/src/components/preview/markdown/trail.rs
+#: crates/glint-views/src/components/preview/walk.rs
 msgid "Back to {name}"
 msgstr "Voltar para {name}"
 
@@ -18412,6 +18425,7 @@ msgid "Checking the files {name} lists…"
 msgstr "Verificando os arquivos listados em {name}…"
 
 #: crates/glint-views/src/dialogs/check_sums.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check the files"
 msgstr "Não foi possível verificar os arquivos"
 
@@ -18708,6 +18722,11 @@ msgstr "Verificação concluída em {time}. Foram ignorados {n} arquivos em uso.
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Search by path…"
 msgstr "Pesquisar por caminho…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't delete"
+msgstr "Não foi possível excluir"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't recycle the folders"
@@ -22432,10 +22451,6 @@ msgstr "Não foi possível copiar {what}"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't move {what}"
 msgstr "Não foi possível mover {what}"
-
-#: crates/glint-views/src/notices.rs
-msgid "Couldn't delete"
-msgstr "Não foi possível excluir"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't delete {what}"

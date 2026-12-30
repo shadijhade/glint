@@ -69,6 +69,16 @@ impl Scene {
         hears(&events);
         (token, events)
     }
+
+    /// Waits until the handler was asked for `call` that many times. False when that takes too long.
+    fn is_asked(&self, call: Call, times: usize) -> bool {
+        let so_far = Cell::new(0);
+        pump_until(|| {
+            let more = self.stage.asked().into_iter().filter(|asked| *asked == call).count();
+            so_far.set(so_far.get() + more);
+            so_far.get() >= times
+        })
+    }
 }
 
 impl Drop for Scene {
@@ -428,6 +438,51 @@ fn a_handler_that_refuses_a_file_says_why_and_shows_the_next_one() {
     let _ = scene.stage.asked();
     let _ = scene.show(&file("refused-too.docx"));
     assert_eq!(scene.stage.asked().first(), Some(&Call::Create));
+}
+
+/// Word takes no calls while it asks the user something, and its preview gave up at once (#160).
+#[test]
+fn a_handler_whose_program_is_busy_is_asked_until_it_has_time() {
+    for call in [Call::Create, Call::Initialize, Call::DoPreview] {
+        let scene = Scene::new();
+        scene.stage.on(call, Answer::Busy);
+        let (request, events) = scene.request(&file("busy.docx"));
+        scene.open(request);
+        assert!(scene.is_asked(call, 3), "{call:?}");
+        assert_eq!(events.try_recv(), Err(TryRecvError::Empty), "{call:?}");
+        scene.stage.does(call);
+        hears(&events);
+        assert_eq!(events.try_recv(), Ok(Event::Ready), "{call:?}");
+        assert_eq!(scene.stage.alive(), SPARE + 1, "{call:?}");
+    }
+}
+
+#[test]
+fn a_program_that_stays_busy_is_given_up_on_and_left_alone_once_nobody_waits() {
+    let scene = Scene::new();
+    scene.stage.on(Call::Create, Answer::Busy);
+    let (mut request, events) = scene.request(&file("stays-busy.docx"));
+    request.until = Instant::now() + PAUSE * 40;
+    scene.open(request);
+    hears(&events);
+    let Ok(Event::Unavailable(Reason::Failed { why, error })) = events.try_recv() else {
+        panic!("the view hears why");
+    };
+    assert_ne!(why, couldnt_show());
+    assert!(error.contains("0x8001010A"), "{error}");
+    assert!(scene.stage.asked().len() > 1);
+
+    let (request, events) = scene.request(&file("busy-and-gone.docx"));
+    let token = request.token;
+    scene.open(request);
+    assert!(scene.is_asked(Call::Create, 1));
+    unload(token);
+    hears(&events);
+    assert_eq!(events.try_recv(), Err(TryRecvError::Closed));
+    let _ = scene.stage.asked();
+    std::thread::sleep(PAUSE * 4);
+    pump();
+    assert_eq!(scene.stage.asked(), []);
 }
 
 #[test]

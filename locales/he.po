@@ -2361,6 +2361,7 @@ msgstr "לא זמין בזמן הצגת תוצאות חיפוש"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
 #: crates/glint-views/src/components/file_list/calm.rs
+#: crates/glint-views/src/components/preview/archive.rs
 msgid "This folder is empty"
 msgstr "תיקייה זו ריקה"
 
@@ -2528,6 +2529,14 @@ msgid ""
 "them either."
 msgstr ""
 "המציגים המקדימים של Windows כבויים בסייר הקבצים, לכן גם Glint אינו משתמש בהם."
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid ""
+"This kind of file's previewer is busy. Its app may be waiting for your "
+"answer in another window."
+msgstr ""
+"מציג התצוגה המקדימה של סוג קובץ זה עסוק. ייתכן שהאפליקציה שלו ממתינה לתשובתך "
+"בחלון אחר."
 
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "Its rights management keeps Windows' previewer from showing it."
@@ -7042,6 +7051,7 @@ msgstr "{name}, בתיקייה הממוקדת"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/archive.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 msgid "Can't open this folder"
 msgstr "לא ניתן לפתוח תיקייה זו"
@@ -10918,6 +10928,22 @@ msgstr "\"{name}\" ייפתח כאן לאחר שתאפשר אותו."
 msgid "Can't show this page"
 msgstr "לא ניתן להציג דף זה"
 
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "פתח כמו תיקייה"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} as a {format} file"
+msgstr "{size} כקובץ {format}"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Opening it reads it from start to end once, to list what's in it."
+msgstr "פתיחתו קוראת אותו מתחילתו ועד סופו פעם אחת, כדי לרשום מה יש בו."
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} when extracted"
+msgstr "{size} לאחר חילוץ"
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr "קובץ זה מקוון בלבד. פתיחתו תוריד אותו."
@@ -10953,22 +10979,6 @@ msgstr "{size} בקבצים ישירות בפנים"
 #: crates/glint-views/src/components/preview/pane.rs
 msgid "{size} in total"
 msgstr "{size} בסך הכול"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Open like a folder"
-msgstr "פתח כמו תיקייה"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} as a {format} file"
-msgstr "{size} כקובץ {format}"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Opening it reads it from start to end once, to list what's in it."
-msgstr "פתיחתו קוראת אותו מתחילתו ועד סופו פעם אחת, כדי לרשום מה יש בו."
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} when extracted"
-msgstr "{size} לאחר חילוץ"
 
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "Glint can't read this file from the archive."
@@ -11445,6 +11455,16 @@ msgstr "השם הועתק"
 msgid "Couldn't copy the name"
 msgstr "לא ניתן היה להעתיק את השם"
 
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item"
+msgstr "הפריט הקודם"
+
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item"
+msgstr "הפריט הבא"
+
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "Hide “{name}” overlay"
 msgstr "הסתר שכבת “{name}”"
@@ -11528,18 +11548,10 @@ msgstr "עבור להיסט"
 msgid "Bytes"
 msgstr "בתים"
 
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Previous item"
-msgstr "הפריט הקודם"
-
 #. the arrow key that points as the button does: Right in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
 msgid "Previous item (Left)"
 msgstr "הפריט הקודם (ימינה)"
-
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Next item"
-msgstr "הפריט הבא"
 
 #. the arrow key that points as the button does: Left in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
@@ -11593,6 +11605,7 @@ msgstr "פתח בדפדפן"
 
 #. {name} is the document with the link that was followed.
 #: crates/glint-views/src/components/preview/markdown/trail.rs
+#: crates/glint-views/src/components/preview/walk.rs
 msgid "Back to {name}"
 msgstr "חזרה אל {name}"
 
@@ -18552,6 +18565,7 @@ msgid "Checking the files {name} lists…"
 msgstr "בודק את הקבצים הרשומים ב-{name}…"
 
 #: crates/glint-views/src/dialogs/check_sums.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check the files"
 msgstr "לא ניתן היה לבדוק את הקבצים"
 
@@ -18883,6 +18897,11 @@ msgstr "הסריקה הושלמה תוך {time}; {n} קבצים שפתוחים �
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Search by path…"
 msgstr "חפש לפי נתיב…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't delete"
+msgstr "לא ניתן למחוק"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't recycle the folders"
@@ -23009,10 +23028,6 @@ msgstr "לא ניתן להעתיק: {what}"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't move {what}"
 msgstr "לא ניתן להעביר: {what}"
-
-#: crates/glint-views/src/notices.rs
-msgid "Couldn't delete"
-msgstr "לא ניתן למחוק"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't delete {what}"

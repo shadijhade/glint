@@ -2240,6 +2240,7 @@ msgstr ""
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
 #: crates/glint-views/src/components/file_list/calm.rs
+#: crates/glint-views/src/components/preview/archive.rs
 msgid "This folder is empty"
 msgstr ""
 
@@ -2393,6 +2394,12 @@ msgstr ""
 msgid ""
 "Windows' previewers are turned off for File Explorer, so Glint doesn't use "
 "them either."
+msgstr ""
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid ""
+"This kind of file's previewer is busy. Its app may be waiting for your "
+"answer in another window."
 msgstr ""
 
 #: crates/glint-explorer/src/platform/preview_host.rs
@@ -6832,6 +6839,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/archive.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 msgid "Can't open this folder"
 msgstr ""
@@ -10456,6 +10464,22 @@ msgstr ""
 msgid "Can't show this page"
 msgstr ""
 
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} as a {format} file"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Opening it reads it from start to end once, to list what's in it."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} when extracted"
+msgstr ""
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr ""
@@ -10484,22 +10508,6 @@ msgstr ""
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane.rs
 msgid "{size} in total"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Open like a folder"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} as a {format} file"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Opening it reads it from start to end once, to list what's in it."
-msgstr ""
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} when extracted"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/cards.rs
@@ -10967,6 +10975,16 @@ msgstr ""
 msgid "Couldn't copy the name"
 msgstr ""
 
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item"
+msgstr ""
+
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "Hide “{name}” overlay"
 msgstr ""
@@ -11050,17 +11068,9 @@ msgstr ""
 msgid "Bytes"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Previous item"
-msgstr ""
-
 #. the arrow key that points as the button does: Right in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
 msgid "Previous item (Left)"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Next item"
 msgstr ""
 
 #. the arrow key that points as the button does: Left in a right-to-left language.
@@ -11115,6 +11125,7 @@ msgstr ""
 
 #. {name} is the document with the link that was followed.
 #: crates/glint-views/src/components/preview/markdown/trail.rs
+#: crates/glint-views/src/components/preview/walk.rs
 msgid "Back to {name}"
 msgstr ""
 
@@ -17627,6 +17638,7 @@ msgid "Checking the files {name} lists…"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/check_sums.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check the files"
 msgstr ""
 
@@ -17919,6 +17931,11 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Search by path…"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't delete"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
@@ -21513,10 +21530,6 @@ msgstr ""
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't move {what}"
-msgstr ""
-
-#: crates/glint-views/src/notices.rs
-msgid "Couldn't delete"
 msgstr ""
 
 #: crates/glint-views/src/notices.rs

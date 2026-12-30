@@ -2245,6 +2245,7 @@ msgstr "显示搜索结果时不可用"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
 #: crates/glint-views/src/components/file_list/calm.rs
+#: crates/glint-views/src/components/preview/archive.rs
 msgid "This folder is empty"
 msgstr "此文件夹为空"
 
@@ -2399,6 +2400,12 @@ msgid ""
 "Windows' previewers are turned off for File Explorer, so Glint doesn't use "
 "them either."
 msgstr "文件资源管理器已关闭 Windows 的预览器，因此 Glint 也不使用它们。"
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid ""
+"This kind of file's previewer is busy. Its app may be waiting for your "
+"answer in another window."
+msgstr "此类型文件的预览器正忙。其应用可能正在另一个窗口中等待你的回答。"
 
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "Its rights management keeps Windows' previewer from showing it."
@@ -6842,6 +6849,7 @@ msgstr "{name}，位于焦点文件夹"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/archive.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 msgid "Can't open this folder"
 msgstr "无法打开此文件夹"
@@ -10474,6 +10482,22 @@ msgstr "你允许后，“{name}”会在此打开。"
 msgid "Can't show this page"
 msgstr "无法显示此页面"
 
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "像文件夹一样打开"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} as a {format} file"
+msgstr "作为 {format} 文件为 {size}"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Opening it reads it from start to end once, to list what's in it."
+msgstr "打开它会从头到尾读取一次，以列出其中内容。"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} when extracted"
+msgstr "解压后为 {size}"
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr "此文件仅联机。打开它会下载它。"
@@ -10503,22 +10527,6 @@ msgstr "直接内部文件占 {size}"
 #: crates/glint-views/src/components/preview/pane.rs
 msgid "{size} in total"
 msgstr "总共 {size}"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Open like a folder"
-msgstr "像文件夹一样打开"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} as a {format} file"
-msgstr "作为 {format} 文件为 {size}"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Opening it reads it from start to end once, to list what's in it."
-msgstr "打开它会从头到尾读取一次，以列出其中内容。"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} when extracted"
-msgstr "解压后为 {size}"
 
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "Glint can't read this file from the archive."
@@ -10985,6 +10993,16 @@ msgstr "已复制名称"
 msgid "Couldn't copy the name"
 msgstr "无法复制名称"
 
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item"
+msgstr "上一个项目"
+
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item"
+msgstr "下一个项目"
+
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "Hide “{name}” overlay"
 msgstr "隐藏“{name}”浮层"
@@ -11068,18 +11086,10 @@ msgstr "转到偏移量"
 msgid "Bytes"
 msgstr "字节"
 
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Previous item"
-msgstr "上一个项目"
-
 #. the arrow key that points as the button does: Right in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
 msgid "Previous item (Left)"
 msgstr "上一个项目（←）"
-
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Next item"
-msgstr "下一个项目"
 
 #. the arrow key that points as the button does: Left in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
@@ -11133,6 +11143,7 @@ msgstr "在浏览器中打开"
 
 #. {name} is the document with the link that was followed.
 #: crates/glint-views/src/components/preview/markdown/trail.rs
+#: crates/glint-views/src/components/preview/walk.rs
 msgid "Back to {name}"
 msgstr "返回 {name}"
 
@@ -17675,6 +17686,7 @@ msgid "Checking the files {name} lists…"
 msgstr "正在检查 {name} 列出的文件…"
 
 #: crates/glint-views/src/dialogs/check_sums.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check the files"
 msgstr "无法检查文件"
 
@@ -17968,6 +17980,11 @@ msgstr "用时 {time} 查找完毕；应用打开着的 {n} 个文件被排除�
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Search by path…"
 msgstr "按路径搜索…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't delete"
+msgstr "无法删除"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't recycle the folders"
@@ -21571,10 +21588,6 @@ msgstr "无法复制 {what}"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't move {what}"
 msgstr "无法移动 {what}"
-
-#: crates/glint-views/src/notices.rs
-msgid "Couldn't delete"
-msgstr "无法删除"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't delete {what}"

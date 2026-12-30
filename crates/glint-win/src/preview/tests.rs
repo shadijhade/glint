@@ -78,6 +78,33 @@ fn a_previewer_that_hangs_one_that_is_gone_and_one_that_refuses_are_told_apart()
     }
 }
 
+#[test]
+fn a_busy_previewer_is_told_from_one_that_fails_and_takes_the_file_later() {
+    let failed = |code: HRESULT| {
+        let failed = windows::core::Result::<()>::Err(code.into()).named("CoCreateInstance");
+        failed.expect_err("a failed call")
+    };
+    for code in [
+        RPC_E_CALL_REJECTED,
+        RPC_E_SERVERCALL_RETRYLATER,
+        RPC_E_SERVERCALL_REJECTED,
+    ] {
+        let error = failed(code);
+        assert!(is_busy(&error) && Lost::from_error(&error).is_none(), "{code:?}");
+    }
+    for code in [E_FAIL, E_ACCESSDENIED, RPC_E_CALL_CANCELED, RPC_E_SERVER_DIED] {
+        assert!(!is_busy(&failed(code)), "{code:?}");
+    }
+
+    let (host, stage) = (host(), Stage::new());
+    stage.on(Call::Create, Answer::Busy);
+    let busy = PreviewHandler::start(stage.previewer()).expect_err("it is busy");
+    assert!(is_busy(&busy));
+    stage.does(Call::Create);
+    let (_, shown) = start(&stage, &host);
+    shown.expect("the previewer draws the file");
+}
+
 /// One that is told its area only after it drew would lay the file out a second time.
 #[test]
 fn a_previewer_knows_its_file_and_its_area_before_it_draws() {

@@ -8,8 +8,9 @@ use std::mem::ManuallyDrop;
 use std::path::Path;
 use std::rc::Rc;
 use windows::Win32::Foundation::{
-    CO_E_OBJNOTCONNECTED, COLORREF, RECT, RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, RPC_E_SERVER_DIED,
-    RPC_E_SERVER_DIED_DNE, RPC_E_SERVERFAULT, WIN32_ERROR,
+    CO_E_OBJNOTCONNECTED, COLORREF, RECT, RPC_E_CALL_CANCELED, RPC_E_CALL_REJECTED, RPC_E_DISCONNECTED,
+    RPC_E_SERVER_DIED, RPC_E_SERVER_DIED_DNE, RPC_E_SERVERCALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER,
+    RPC_E_SERVERFAULT, WIN32_ERROR,
 };
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 use windows::Win32::System::Com::{
@@ -100,6 +101,16 @@ impl Lost {
 /// The errors COM passes on from the remote call itself when the other process is gone: `RPC_S_SERVER_UNAVAILABLE`,
 /// `RPC_S_CALL_FAILED` and `RPC_S_CALL_FAILED_DNE`.
 const SERVER_GONE: [WIN32_ERROR; 3] = [WIN32_ERROR(1722), WIN32_ERROR(1726), WIN32_ERROR(1727)];
+
+/// Whether a call to a previewer failed with `error` only because its program was busy, as Word is for as long as it asks
+/// the user something. The same call may do later on.
+#[must_use]
+pub fn is_busy(error: &CallError) -> bool {
+    matches!(
+        error.code(),
+        RPC_E_SERVERCALL_RETRYLATER | RPC_E_SERVERCALL_REJECTED | RPC_E_CALL_REJECTED
+    )
+}
 
 /// A previewer running in a process of its own, which draws one file in a window of ours: [`start`](Self::start) it,
 /// [`load`](Self::load) the file and [`show`](Self::show) it, and [`unload`](Self::unload) it at the end.

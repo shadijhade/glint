@@ -2387,6 +2387,7 @@ msgstr "Bir aramanın sonuçları gösterilirken değil"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
 #: crates/glint-views/src/components/file_list/calm.rs
+#: crates/glint-views/src/components/preview/archive.rs
 msgid "This folder is empty"
 msgstr "Bu klasör boş"
 
@@ -2543,6 +2544,14 @@ msgid ""
 msgstr ""
 "Windows'un önizleyicileri Dosya Gezgini için kapalı olduğundan Glint de "
 "bunları kullanmıyor."
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid ""
+"This kind of file's previewer is busy. Its app may be waiting for your "
+"answer in another window."
+msgstr ""
+"Bu dosya türünün önizleyicisi meşgul. Uygulaması başka bir pencerede "
+"yanıtınızı bekliyor olabilir."
 
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "Its rights management keeps Windows' previewer from showing it."
@@ -7096,6 +7105,7 @@ msgstr "{name}, odaklanılan klasörde"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/archive.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 msgid "Can't open this folder"
 msgstr "Bu klasör açılamıyor"
@@ -10871,6 +10881,22 @@ msgstr "İzin verdiğinizde “{name}” burada açılır."
 msgid "Can't show this page"
 msgstr "Bu sayfa gösterilemiyor"
 
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "Klasör gibi aç"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} as a {format} file"
+msgstr "{size}, {format} dosyası olarak"
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Opening it reads it from start to end once, to list what's in it."
+msgstr "Açıldığında, içindekileri listelemek için baştan sona bir kez okunur."
+
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "{size} when extracted"
+msgstr "Çıkarıldığında {size}"
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr "Bu dosya yalnızca çevrimiçidir. Açıldığında indirilir."
@@ -10906,22 +10932,6 @@ msgstr "Doğrudan içindeki dosyalarda {size}"
 #: crates/glint-views/src/components/preview/pane.rs
 msgid "{size} in total"
 msgstr "Toplam {size}"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Open like a folder"
-msgstr "Klasör gibi aç"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} as a {format} file"
-msgstr "{size}, {format} dosyası olarak"
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Opening it reads it from start to end once, to list what's in it."
-msgstr "Açıldığında, içindekileri listelemek için baştan sona bir kez okunur."
-
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "{size} when extracted"
-msgstr "Çıkarıldığında {size}"
 
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "Glint can't read this file from the archive."
@@ -11395,6 +11405,16 @@ msgstr "Ad kopyalandı"
 msgid "Couldn't copy the name"
 msgstr "Ad kopyalanamadı"
 
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item"
+msgstr "Önceki öğe"
+
+#: crates/glint-views/src/components/preview/frame/walked.rs
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item"
+msgstr "Sonraki öğe"
+
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "Hide “{name}” overlay"
 msgstr "“{name}” katmanını gizle"
@@ -11478,18 +11498,10 @@ msgstr "Uzaklığa git"
 msgid "Bytes"
 msgstr "Bayt"
 
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Previous item"
-msgstr "Önceki öğe"
-
 #. the arrow key that points as the button does: Right in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
 msgid "Previous item (Left)"
 msgstr "Önceki öğe (Sol)"
-
-#: crates/glint-views/src/components/preview/look.rs
-msgid "Next item"
-msgstr "Sonraki öğe"
 
 #. the arrow key that points as the button does: Left in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
@@ -11543,6 +11555,7 @@ msgstr "Tarayıcıda aç"
 
 #. {name} is the document with the link that was followed.
 #: crates/glint-views/src/components/preview/markdown/trail.rs
+#: crates/glint-views/src/components/preview/walk.rs
 msgid "Back to {name}"
 msgstr "{name} öğesine geri dön"
 
@@ -18395,6 +18408,7 @@ msgid "Checking the files {name} lists…"
 msgstr "{name} içinde listelenen dosyalar kontrol ediliyor…"
 
 #: crates/glint-views/src/dialogs/check_sums.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check the files"
 msgstr "Dosyalar kontrol edilemedi"
 
@@ -18696,6 +18710,11 @@ msgstr ""
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Search by path…"
 msgstr "Yola göre ara…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't delete"
+msgstr "Silinemedi"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't recycle the folders"
@@ -22425,10 +22444,6 @@ msgstr "{what} kopyalanamadı"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't move {what}"
 msgstr "{what} taşınamadı"
-
-#: crates/glint-views/src/notices.rs
-msgid "Couldn't delete"
-msgstr "Silinemedi"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't delete {what}"

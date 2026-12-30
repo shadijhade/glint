@@ -17,7 +17,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use windows::Win32::Foundation::{E_FAIL, E_NOTIMPL, HWND, RECT, RPC_E_SERVER_DIED};
+use windows::Win32::Foundation::{E_FAIL, E_NOTIMPL, HWND, RECT, RPC_E_SERVER_DIED, RPC_E_SERVERCALL_RETRYLATER};
 use windows::Win32::System::Com::{
     CLSCTX_LOCAL_SERVER, CoDisconnectObject, CoRegisterClassObject, CoRevokeClassObject, IClassFactory,
     IClassFactory_Impl, REGCLS_MULTIPLEUSE,
@@ -27,7 +27,7 @@ use windows::Win32::UI::Shell::{IPreviewHandler, IPreviewHandler_Impl};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, MSG, WINDOW_EX_STYLE, WS_CHILD, WS_VISIBLE,
 };
-use windows::core::{BOOL, GUID, IUnknown, IUnknownImpl, Interface, PCWSTR, Ref, Result, implement, w};
+use windows::core::{BOOL, Error, GUID, IUnknown, IUnknownImpl, Interface, PCWSTR, Ref, Result, implement, w};
 
 /// How long the played previewer's thread sleeps between two looks at its messages.
 const NAP: Duration = Duration::from_millis(1);
@@ -54,10 +54,24 @@ pub enum Call {
 pub enum Answer {
     /// It can't.
     Refuses,
+    /// It can't now, as something else keeps it busy.
+    Busy,
     /// It doesn't, until the [`Stage`] goes.
     Hangs,
     /// Its process ends.
     Ends,
+}
+
+impl Answer {
+    /// What the call fails with.
+    fn error(self) -> Error {
+        match self {
+            Self::Refuses | Self::Hangs => E_FAIL,
+            Self::Busy => RPC_E_SERVERCALL_RETRYLATER,
+            Self::Ends => RPC_E_SERVER_DIED,
+        }
+        .into()
+    }
 }
 
 /// A previewer played on a thread of its own, until this is dropped.
@@ -104,6 +118,11 @@ impl Stage {
     /// Has the previewer give `answer` each time it is asked for `call`.
     pub fn on(&self, call: Call, answer: Answer) {
         lock(&self.script.answers).push((call, answer));
+    }
+
+    /// Has the previewer simply do `call` again, whatever [`Self::on`] had it answer.
+    pub fn does(&self, call: Call) {
+        lock(&self.script.answers).retain(|(on, _)| *on != call);
     }
 
     /// Has the previewer's program do nothing more until this is dropped, between calls too.
@@ -234,8 +253,8 @@ struct Factory(Arc<Script>);
 
 impl IClassFactory_Impl for Factory_Impl {
     fn CreateInstance(&self, _outer: Ref<'_, IUnknown>, iid: *const GUID, object: *mut *mut c_void) -> Result<()> {
-        if self.0.asks(Call::Create).is_some() {
-            return Err(E_FAIL.into());
+        if let Some(answer) = self.0.asks(Call::Create) {
+            return Err(answer.error());
         }
         self.0.alive.fetch_add(1, Ordering::SeqCst);
         let played: IPreviewHandler = Played {
@@ -284,19 +303,17 @@ impl Played_Impl {
     ///
     /// # Errors
     ///
-    /// When the script has it refuse the call, hang or end.
+    /// When the script has it refuse the call, be busy, hang or end.
     fn answer(&self, call: Call) -> Result<()> {
-        match self.script.asks(call) {
-            None => Ok(()),
-            Some(Answer::Refuses | Answer::Hangs) => Err(E_FAIL.into()),
-            Some(Answer::Ends) => {
-                self.clear();
-                // SAFETY: an object of this thread's apartment. Every later call to it fails as if its process had
-                // ended.
-                unsafe { CoDisconnectObject(&self.to_interface::<IUnknown>(), None) }?;
-                Err(RPC_E_SERVER_DIED.into())
-            }
+        let Some(answer) = self.script.asks(call) else {
+            return Ok(());
+        };
+        if answer == Answer::Ends {
+            self.clear();
+            // SAFETY: an object of this thread's apartment. Every later call to it fails as if its process had ended.
+            unsafe { CoDisconnectObject(&self.to_interface::<IUnknown>(), None) }?;
         }
+        Err(answer.error())
     }
 }
 
