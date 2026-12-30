@@ -1,4 +1,4 @@
-//! The list's tags and media facts: the dots after a name, the Taken, Dimensions, Duration, Artist and Album
+//! The list's tags and media facts: the dots after a name, the Taken, Dimensions, Duration, Frame rate, Artist and Album
 //! columns, how little of a big folder is read, and Escape ending a search.
 
 use super::*;
@@ -158,6 +158,7 @@ fn media_disk() -> (FakeDisk, Arc<fake::Media>) {
                 width: Some(1920),
                 height: Some(1080),
                 duration: Some(3723.),
+                frame_rate: Some(59_940),
                 ..MediaFacts::default()
             },
         ),
@@ -183,11 +184,12 @@ fn media_disk() -> (FakeDisk, Arc<fake::Media>) {
     (disk, media)
 }
 
-const MEDIA_COLUMNS: [ColumnId; 7] = [
+const MEDIA_COLUMNS: [ColumnId; 8] = [
     ColumnId::Modified,
     ColumnId::Taken,
     ColumnId::Dimensions,
     ColumnId::Duration,
+    ColumnId::FrameRate,
     ColumnId::Artist,
     ColumnId::Album,
     ColumnId::Size,
@@ -213,9 +215,9 @@ fn the_media_columns_read_the_files_only_while_they_are_shown_and_say_what_the_f
     assert!(!media.calls()[0].contains(&"C:\\m\\notes.txt".to_string()));
     let language = i18n::language();
     let said = |ui: &mut Ui, i: usize| ui.said(i).unwrap_or_default();
-    // The video: its size on screen and its length as a clock.
+    // The video: its size on screen, its length as a clock and its frame rate.
     let clip = said(&mut ui, 0);
-    assert!(clip.contains("1920 × 1080") && clip.contains("1:02:03"), "{clip}");
+    assert!(clip.contains("1920 × 1080, 1:02:03, 59.94 fps"), "{clip}");
     // The text file says nothing of this kind.
     assert_eq!(
         said(&mut ui, 1),
@@ -240,7 +242,7 @@ fn the_media_columns_read_the_files_only_while_they_are_shown_and_say_what_the_f
     // The song: its length, artist and album.
     let song = said(&mut ui, 7);
     assert!(
-        song.contains("3:05") && song.contains("Nour") && song.contains("Dawn"),
+        song.contains("3:05") && song.contains("Nour") && song.contains("Dawn") && !song.contains("fps"),
         "{song}"
     );
 
@@ -269,7 +271,7 @@ fn numbers_stand_apart_from_the_words_after_them(cx: &mut TestAppContext) {
         ui.list.update(&mut ui.visual, |_, cx| cx.notify());
         ui.frame();
         let (heads, line, cell) = ui.visual.update(|window, _| {
-            let heads = ["Dimensions", "Duration", "Artist", "Album", "Size"]
+            let heads = ["Dimensions", "Duration", "FrameRate", "Artist", "Album", "Size"]
                 .map(|key| window.find(format!("file-list-sort-{key}")).bounds());
             let line = window.find("file-list-edge-artist").bounds();
             (heads, line, window.find(("file-list-artist", 7usize)).bounds())
@@ -281,15 +283,15 @@ fn numbers_stand_apart_from_the_words_after_them(cx: &mut TestAppContext) {
                 after.left() - before.right()
             })
         };
-        let rooms = [0, 1, 2, 3].map(|at| room(heads[at], heads[at + 1]));
-        assert_eq!(rooms, [12., 24., 12., 12.], "mirrored: {rtl}");
+        let rooms = [0, 1, 2, 3, 4].map(|at| room(heads[at], heads[at + 1]));
+        assert_eq!(rooms, [12., 12., 24., 12., 12.], "mirrored: {rtl}");
         // The line to drag is in the middle of it, and what the column holds is under its head.
         assert_eq!(
-            [room(heads[1], line), room(line, heads[2])],
+            [room(heads[2], line), room(line, heads[3])],
             [8., 8.],
             "mirrored: {rtl}"
         );
-        assert_eq!((cell.left(), cell.right()), (heads[2].left(), heads[2].right()));
+        assert_eq!((cell.left(), cell.right()), (heads[3].left(), heads[3].right()));
     }
     testing::set_rtl(false);
 }
@@ -300,7 +302,7 @@ fn the_media_cells_have_their_own_tooltips_and_leave_a_narrow_list(cx: &mut Test
     let (disk, media) = media_disk();
     let tags = fake::Tags::with(&[]);
     let mut ui = open_faked(cx, &disk, "C:\\m", &tags, &media);
-    // Wide enough for the seven columns and the room the name keeps (`layout::NAME_ROOM`).
+    // Wide enough for the eight columns and the room the name keeps (`layout::NAME_ROOM`).
     ui.visual.simulate_resize(size(px(1400.), px(700.)));
     set_columns(&mut ui, MEDIA_COLUMNS.to_vec());
     until(&mut ui, "the media read", |_| media.paths_read() == 4);

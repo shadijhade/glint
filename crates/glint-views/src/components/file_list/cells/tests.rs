@@ -132,13 +132,14 @@ fn what_a_file_says_of_itself_is_added_to_its_rows_description() {
         taken: "Mar 3".into(),
         dimensions: "10 × 20".into(),
         duration: "3:05".into(),
+        frame_rate: "25 fps".into(),
         artist: "Nour".into(),
         ..MediaCells::default()
     };
     let mp3 = file("C:\\x", "a.mp3", 3_000_000, 0);
     assert_eq!(
         describe_row(&mp3, "3 MB", "", &said),
-        "MP3 audio, 3 MB, Mar 3, 10 × 20, 3:05, Nour"
+        "MP3 audio, 3 MB, Mar 3, 10 × 20, 3:05, 25 fps, Nour"
     );
 }
 

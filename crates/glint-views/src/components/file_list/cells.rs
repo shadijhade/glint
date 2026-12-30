@@ -945,6 +945,7 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                 ColumnId::Taken => taken_cell(i, width, media, t),
                 ColumnId::Dimensions => text_cell(width, media.dimensions.clone(), false, t),
                 ColumnId::Duration => text_cell(width, media.duration.clone(), true, t),
+                ColumnId::FrameRate => text_cell(width, media.frame_rate.clone(), true, t),
                 ColumnId::Artist => said_cell(("file-list-artist", i), width, media.artist.clone(), t),
                 ColumnId::Album => said_cell(("file-list-album", i), width, media.album.clone(), t),
                 ColumnId::Size => size_cell(width, text.size_text.clone(), text.percent, t),

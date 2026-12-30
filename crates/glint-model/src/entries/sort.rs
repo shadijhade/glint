@@ -34,6 +34,8 @@ pub enum SortKey {
     Height,
     /// By the length of audio and video.
     Duration,
+    /// By how many pictures a second videos show.
+    FrameRate,
     /// By the artist from audio tags.
     Artist,
     /// By the album from audio tags.
@@ -361,7 +363,7 @@ impl<'a, 'f> MarkOrder<'a, 'f> {
     }
 }
 
-/// What a sort reads from the files' own facts: dimensions, duration, artist and album.
+/// What a sort reads from the files' own facts: dimensions, duration, frame rate, artist and album.
 struct FactOrder<'a, 'f> {
     facts_of: Option<&'a FactsOf<'f>>,
     key: SortKey,
@@ -406,6 +408,10 @@ impl<'a, 'f> FactOrder<'a, 'f> {
 
     fn duration(&self, e: &FileEntry) -> f64 {
         self.facts(e).and_then(|f| f.duration).unwrap_or(-1.0)
+    }
+
+    fn frame_rate(&self, e: &FileEntry) -> u32 {
+        self.facts(e).and_then(|f| f.frame_rate).unwrap_or(0)
     }
 }
 
@@ -490,6 +496,7 @@ where
                         .duration(a)
                         .partial_cmp(&facts.duration(b))
                         .unwrap_or(Ordering::Equal),
+                    SortKey::FrameRate => facts.frame_rate(a).cmp(&facts.frame_rate(b)),
                     // As `collate::compare_base_numeric` compares them: case and accents ignored, digits as numbers.
                     SortKey::Artist | SortKey::Album => facts.text_key(a).cmp(&facts.text_key(b)),
                     // Without `reads.marks` these keep the name's order.

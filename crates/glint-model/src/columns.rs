@@ -25,6 +25,8 @@ pub enum ColumnId {
     Dimensions,
     /// The length of audio and video.
     Duration,
+    /// How many pictures a second a video shows.
+    FrameRate,
     /// The artist from an audio file's tags.
     Artist,
     /// The album from an audio file's tags.
@@ -51,6 +53,7 @@ impl ColumnId {
             ColumnId::Size => "size",
             ColumnId::Dimensions => "dimensions",
             ColumnId::Duration => "duration",
+            ColumnId::FrameRate => "framerate",
             ColumnId::Artist => "artist",
             ColumnId::Album => "album",
             ColumnId::Label => "label",
@@ -89,6 +92,10 @@ impl ColumnId {
             ColumnId::Duration => {
                 let label = crate::english!("Duration");
                 (label, Column::Duration, SortKey::Duration, Some(Md), true, true)
+            }
+            ColumnId::FrameRate => {
+                let label = crate::english!("Frame rate");
+                (label, Column::FrameRate, SortKey::FrameRate, Some(Md), true, true)
             }
             ColumnId::Artist => {
                 let label = crate::english!("Artist");
@@ -158,13 +165,14 @@ pub struct ColumnDef {
 pub const MARK_SORTS: [SortKey; 3] = [SortKey::Label, SortKey::Tags, SortKey::Comment];
 
 /// Sorts by what a file says of itself (when a photo or video was taken, how many pixels, how long a video or song
-/// lasts, a song's artist and album): every row's media facts are read before they sort.
-pub const MEDIA_SORTS: [SortKey; 7] = [
+/// lasts, a video's frame rate, a song's artist and album): every row's media facts are read before they sort.
+pub const MEDIA_SORTS: [SortKey; 8] = [
     SortKey::Taken,
     SortKey::Dimensions,
     SortKey::Width,
     SortKey::Height,
     SortKey::Duration,
+    SortKey::FrameRate,
     SortKey::Artist,
     SortKey::Album,
 ];
@@ -180,18 +188,26 @@ pub const fn media_sort_label(key: SortKey) -> Option<&'static str> {
         // For translators: pictures and videos are sorted by how high they are.
         SortKey::Height => crate::english!("Height"),
         SortKey::Duration => crate::english!("Duration"),
+        // For translators: how many pictures a second a video shows, as the name of a column and of a sort.
+        SortKey::FrameRate => crate::english!("Frame rate"),
         SortKey::Artist => crate::english!("Artist"),
         SortKey::Album => crate::english!("Album"),
         _ => return None,
     })
 }
 
-/// The sorts by how large pictures and videos are, and how long videos last, that `entries` are offered: none where they have
-/// neither, and the last only where there are videos. What is in an archive or on a phone has none, as [`folder_kind_of`]
-/// says.
+/// The sorts by how large pictures and videos are, and by how long videos last and their frame rate, that `entries` are
+/// offered: none where they have neither, and the last two only where there are videos. What is in an archive or on a phone
+/// has none, as [`folder_kind_of`] says.
 pub fn media_sorts_of<'a>(entries: impl IntoIterator<Item = &'a FileEntry>) -> &'static [SortKey] {
     const PICTURES: &[SortKey] = &[SortKey::Dimensions, SortKey::Width, SortKey::Height];
-    const VIDEOS: &[SortKey] = &[SortKey::Dimensions, SortKey::Width, SortKey::Height, SortKey::Duration];
+    const VIDEOS: &[SortKey] = &[
+        SortKey::Dimensions,
+        SortKey::Width,
+        SortKey::Height,
+        SortKey::Duration,
+        SortKey::FrameRate,
+    ];
     let mut sorts: &[SortKey] = &[];
     for entry in entries.into_iter().filter(|e| !e.dir && !is_off_disk(e)) {
         let group = type_group(entry);
@@ -206,7 +222,7 @@ pub fn media_sorts_of<'a>(entries: impl IntoIterator<Item = &'a FileEntry>) -> &
 }
 
 /// Sorts whose first click puts the biggest, longest or newest first.
-pub const DESCENDING: [SortKey; 7] = [
+pub const DESCENDING: [SortKey; 8] = [
     SortKey::Modified,
     SortKey::Taken,
     SortKey::Size,
@@ -214,16 +230,18 @@ pub const DESCENDING: [SortKey; 7] = [
     SortKey::Width,
     SortKey::Height,
     SortKey::Duration,
+    SortKey::FrameRate,
 ];
 
 /// The order Glint's own columns show in, whichever are chosen. The marks' three stand before the size, and so do those
 /// of plugins ([`in_order`]).
-pub const COLUMN_ORDER: [ColumnId; 11] = [
+pub const COLUMN_ORDER: [ColumnId; 12] = [
     ColumnId::Modified,
     ColumnId::Taken,
     ColumnId::Type,
     ColumnId::Dimensions,
     ColumnId::Duration,
+    ColumnId::FrameRate,
     ColumnId::Artist,
     ColumnId::Album,
     ColumnId::Label,
@@ -575,13 +593,13 @@ mod tests {
     /// Issue #152.
     #[test]
     fn the_sorts_by_how_large_pictures_are_are_offered_where_there_are_some() {
-        use SortKey::{Dimensions, Duration, Height, Width};
+        use SortKey::{Dimensions, Duration, FrameRate, Height, Width};
         let offered = |names: &[&str]| media_sorts_of(&named(names));
         assert_eq!(offered(&["a.txt", "b.mp3", "c.pdf"]), []);
         assert_eq!(offered(&["a.txt", "b.JPG"]), [Dimensions, Width, Height]);
         assert_eq!(
             offered(&["b.jpg", "a.mkv", "c.txt"]),
-            [Dimensions, Width, Height, Duration]
+            [Dimensions, Width, Height, Duration, FrameRate]
         );
         // A folder isn't one by its name, and nobody reads the size of a photo that is on a phone.
         let mut photo = named(&["a.jpg"]);

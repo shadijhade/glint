@@ -212,6 +212,7 @@ fn photo() -> MediaFacts {
         width: Some(4032),
         height: Some(3024),
         duration: None,
+        frame_rate: None,
         camera: Some("canon eos r5".into()),
         artist: None,
         album: None,

@@ -180,6 +180,8 @@ pub enum Column {
     Dimensions,
     /// The length of audio and video.
     Duration,
+    /// How many pictures a second a video shows.
+    FrameRate,
     /// The artist from an audio file's tags.
     Artist,
     /// The album from an audio file's tags.
@@ -216,6 +218,9 @@ pub struct ColumnWidths {
     /// The duration column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration: Option<f64>,
+    /// The frame rate column's width.
+    #[serde(rename = "framerate", skip_serializing_if = "Option::is_none")]
+    pub frame_rate: Option<f64>,
     /// The artist column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artist: Option<f64>,
@@ -1222,6 +1227,7 @@ lenient_deserialize!(ColumnWidths {
     "taken" => taken,
     "dimensions" => dimensions,
     "duration" => duration,
+    "framerate" => frame_rate,
     "artist" => artist,
     "album" => album,
     "label" => label,

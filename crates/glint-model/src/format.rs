@@ -48,7 +48,7 @@ fn measured(text: String) -> String {
 /// `text`, a number and its unit, with the unit in the letters of `language`: "1.5 KB" is "1.5 КБ" in Russian, as Windows
 /// writes it there and as the translated sentences around it do.
 fn with_its_unit(text: String, language: Language) -> String {
-    const RUSSIAN: [(&str, &str); 8] = [
+    const RUSSIAN: [(&str, &str); 9] = [
         (" B", " Б"),
         (" KB", " КБ"),
         (" MB", " МБ"),
@@ -57,6 +57,7 @@ fn with_its_unit(text: String, language: Language) -> String {
         (" PB", " ПБ"),
         (" ms", " мс"),
         (" s", " с"),
+        (" fps", " кадр/с"),
     ];
     if language != Language::Ru {
         return text;
@@ -229,6 +230,13 @@ fn format_duration_in(ms: f64, locale: Option<&str>) -> String {
     } else {
         format!("{} s", format_decimal_in(ms / 1000.0, 2, locale))
     }
+}
+
+/// How many pictures a second a video shows, from how many it shows in 1,000 seconds: 29970 becomes "29.97 fps", and 60000
+/// "60 fps".
+#[must_use]
+pub fn format_frame_rate(rate: u32) -> String {
+    measured(format!("{} fps", format_number(f64::from(rate) / 1000.0)))
 }
 
 /// `x`, which is 0 or more, with `digits` decimals: 3.16 with one becomes "3.2", or "3,2" where Windows' region has a

@@ -326,7 +326,9 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
         ] {
             assert_eq!(window.find_by_label(name).role(), Some(Role::Button), "{name}");
         }
-        assert!(window.try_find_by_label("Duration").is_none(), "there is no video");
+        for of_videos in ["Duration", "Frame rate"] {
+            assert!(window.try_find_by_label(of_videos).is_none(), "there is no video");
+        }
         assert_eq!(window.find_by_label("Sort by").role(), Some(Role::Toolbar));
     });
     // Size sorts largest first; a second click flips it.
@@ -357,15 +359,15 @@ fn the_header_offers_how_large_pictures_are_where_there_are_some(cx: &mut TestAp
     disk.folder("C:\\text", vec![file("C:\\text", "a.txt", 1, 1)]);
     disk.folder("C:\\films", vec![file("C:\\films", "a.mkv", 1, 1)]);
     let mut env = env(cx, &disk, plain());
-    let sorts = ["Dimensions", "Width", "Height", "Duration"];
+    let sorts = ["Dimensions", "Width", "Height", "Duration", "Frame rate"];
     let offered = |env: &mut Env, folder: &str| {
         env.go(folder);
         env.frame();
         env.visual
             .update(|window, _| sorts.map(|name| window.try_find_by_label(name).is_some()))
     };
-    assert_eq!(offered(&mut env, "C:\\films"), [true; 4]);
-    assert_eq!(offered(&mut env, "C:\\text"), [false; 4]);
+    assert_eq!(offered(&mut env, "C:\\films"), [true; 5]);
+    assert_eq!(offered(&mut env, "C:\\text"), [false; 5]);
     env.go("C:\\films");
     env.frame();
     // The largest first, as with every sort by a size.
@@ -392,7 +394,7 @@ fn the_header_offers_how_large_pictures_are_where_there_are_some(cx: &mut TestAp
     let shown = env
         .visual
         .update(|window, _| sorts.map(|name| window.try_find_by_label(name).is_some()));
-    assert_eq!(shown, [false, false, true, false]);
+    assert_eq!(shown, [false, false, true, false, false]);
 }
 
 /// Issue #114: the row over the tiles gives its room to them.

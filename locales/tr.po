@@ -1221,6 +1221,11 @@ msgstr "Uzunluk"
 msgid "Dimensions"
 msgstr "Boyutlar"
 
+#. how many pictures a second a video shows, as the name of a column and of a sort.
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Frame rate"
+msgstr "Kare hızı"
+
 #: crates/glint-core/src/media.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/view.rs

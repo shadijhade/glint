@@ -56,7 +56,7 @@ pub struct FolderView {
 pub struct Look {
     pub view: ViewMode,
     pub sort: Sort,
-    /// The sorts by how large and how long pictures and videos are, where there are some.
+    /// The sorts by what pictures and videos say of themselves, where there are some.
     pub media_sorts: &'static [SortKey],
     /// Where the folders are among the files. None where there are never any.
     pub folders_at: Option<FoldersAt>,
@@ -877,8 +877,8 @@ fn view_menu(look: &Look) -> Node {
     Node::menu(t!("View"), IconName::LayoutGrid, items)
 }
 
-/// Sort by: the columns the list's header sorts by, and how large pictures and videos are where there are some, which way,
-/// then where the folders are.
+/// Sort by: the columns the list's header sorts by, and what pictures and videos say of themselves where there are some,
+/// which way, then where the folders are.
 fn sort_menu(look: &Look) -> Node {
     let sort = look.sort;
     let choice = |label: SharedString, task: Task, on: bool| {

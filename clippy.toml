@@ -32,6 +32,7 @@ doc-valid-idents = [
     "RustCrypto",
     "UniGetUI",
     "WebDAV",
+    "WebM",
     "WezTerm",
     "WinDirStat",
     "WinRAR",

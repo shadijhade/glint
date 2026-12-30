@@ -47,6 +47,7 @@ pub(in crate::components::file_list) fn describe_marked(
         media.taken.as_str(),
         media.dimensions.as_str(),
         media.duration.as_str(),
+        media.frame_rate.as_str(),
         media.artist.as_str(),
         media.album.as_str(),
         label.as_deref().unwrap_or_default(),

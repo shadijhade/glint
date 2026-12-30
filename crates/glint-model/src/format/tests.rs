@@ -698,6 +698,8 @@ fn a_size_and_a_time_keep_their_unit_after_the_number_beside_arabic_words() {
     for as_it_is in ["21:31", "9:31 م", ""] {
         assert_eq!(in_order(as_it_is.into(), Language::Ar), as_it_is);
     }
+    let rate = |language| speaking(language, || format_frame_rate(23_976));
+    assert_eq!(rate(Language::Ar), "\u{202A}23.976 fps\u{202C}");
     // So does a height after its width, though no letters are in them.
     let across = |language| speaking(language, || format_dimensions(1920, 1080));
     assert_eq!(across(Language::Ar), "\u{202A}1920 × 1080\u{202C}");
@@ -713,5 +715,21 @@ fn units_are_in_russian_letters_in_russian() {
         let sizes = [512, 1536, 12 << 20, 3 << 30, 5 << 40, 7 << 50].map(format_size);
         assert_eq!(sizes, ["512 Б", "1.5 КБ", "12 МБ", "3.0 ГБ", "5.0 ТБ", "7.0 ПБ"]);
         assert_eq!([72., 1234.].map(format_duration), ["72 мс", "1.23 с"]);
+        assert_eq!(format_frame_rate(60_000), "60 кадр/с");
     });
+}
+
+#[test]
+fn a_frame_rate_has_the_decimals_it_needs() {
+    let rates = [23_976, 24_000, 29_970, 59_940, 119_880, 500, 1_000_000].map(format_frame_rate);
+    let said = [
+        "23.976 fps",
+        "24 fps",
+        "29.97 fps",
+        "59.94 fps",
+        "119.88 fps",
+        "0.5 fps",
+        "1000 fps",
+    ];
+    assert_eq!(rates, said);
 }

@@ -278,7 +278,7 @@ pub struct View {
     pub can_flat: bool,
     /// The view the tab shows it in.
     pub mode: ViewMode,
-    /// The sorts by how large and how long its pictures and videos are, where it has some.
+    /// The sorts by what its pictures and videos say of themselves, where it has some.
     pub media_sorts: &'static [SortKey],
     /// Where its folders are among its files. None where there are never any.
     pub folders_at: Option<FoldersAt>,

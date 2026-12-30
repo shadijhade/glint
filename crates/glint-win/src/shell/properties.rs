@@ -26,6 +26,8 @@ impl PropertyKey {
     pub const VIDEO_WIDTH: Self = Self::of_a_video(3);
     /// How many it is high (`System.Video.FrameHeight`).
     pub const VIDEO_HEIGHT: Self = Self::of_a_video(4);
+    /// How many pictures it shows in 1,000 seconds (`System.Video.FrameRate`).
+    pub const VIDEO_RATE: Self = Self::of_a_video(6);
     /// How long a video or a song plays, in ten-millionths of a second (`System.Media.Duration`).
     pub const MEDIA_DURATION: Self = Self(PROPERTYKEY {
         fmtid: GUID::from_u128(0x64440490_4c8b_11d1_8b70_080036b11a03),

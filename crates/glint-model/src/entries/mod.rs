@@ -79,6 +79,8 @@ pub struct MediaFacts {
     pub height: Option<u32>,
     /// Seconds.
     pub duration: Option<f64>,
+    /// How many pictures a video shows in 1,000 seconds, as Windows counts them: 29970 is 29.97 a second.
+    pub frame_rate: Option<u32>,
     /// As the file has them (filters compare them in lower case).
     pub camera: Option<String>,
     /// The artist from the file's tags.

@@ -58,6 +58,13 @@ fn dimensions_and_durations_read_as_people_write_them() {
     assert_eq!(duration_text(&facts(1, 1, 0.)), "");
     assert_eq!(duration_text(&MediaFacts::default()), "");
     assert_eq!(duration_text(&facts(1, 1, f64::NAN)), "");
+    let rate = |frame_rate| {
+        frame_rate_text(&MediaFacts {
+            frame_rate,
+            ..MediaFacts::default()
+        })
+    };
+    assert_eq!([Some(59_940), Some(0), None].map(rate), ["59.94 fps", "", ""]);
 }
 
 #[test]

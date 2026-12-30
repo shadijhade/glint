@@ -19,7 +19,7 @@ use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::media::{Medium, medium_of};
 use glint_model::columns::clock_time;
 use glint_model::entries::{FileEntry, MediaFacts, is_off_disk, is_recycled};
-use glint_model::format::{format_date, format_full_date};
+use glint_model::format::{format_date, format_frame_rate, format_full_date};
 use glint_model::marks::Marks;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -69,7 +69,7 @@ impl Media {
 pub struct Want {
     /// Each entry's tags (the dots).
     pub tags: bool,
-    /// What the files say about themselves (the Taken, Dimensions, Duration, Artist and Album columns).
+    /// What the files say about themselves (the Taken, Dimensions, Duration, Frame rate, Artist and Album columns).
     pub media: Media,
 }
 
@@ -1276,6 +1276,8 @@ pub struct MediaCells {
     pub dimensions: String,
     /// "3:05" or "1:02:03".
     pub duration: String,
+    /// "29.97 fps".
+    pub frame_rate: String,
     pub artist: String,
     pub album: String,
 }
@@ -1296,6 +1298,13 @@ pub fn duration_text(facts: &MediaFacts) -> String {
         Some(seconds) if seconds != 0. && !seconds.is_nan() => clock_time(seconds),
         _ => String::new(),
     }
+}
+
+/// How many pictures a second a video shows, or nothing when it is 0 or missing.
+#[must_use]
+pub fn frame_rate_text(facts: &MediaFacts) -> String {
+    let rate = facts.frame_rate.filter(|&rate| rate != 0);
+    rate.map(format_frame_rate).unwrap_or_default()
 }
 
 /// What the media cells of `entry` say, given what was read of it (`media_of`): empty while `read` is `Unread` and
@@ -1331,6 +1340,7 @@ pub fn media_cells(entry: &FileEntry, read: MediaState<'_>) -> MediaCells {
         taken_title,
         dimensions: facts.map(dimensions_text).unwrap_or_default(),
         duration: facts.map(duration_text).unwrap_or_default(),
+        frame_rate: facts.map(frame_rate_text).unwrap_or_default(),
         artist: facts.and_then(|facts| facts.artist.clone()).unwrap_or_default(),
         album: facts.and_then(|facts| facts.album.clone()).unwrap_or_default(),
     }

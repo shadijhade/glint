@@ -415,9 +415,9 @@ impl Rows {
         self.groups.as_ref()?.sections
     }
 
-    /// The sorts by how large and how long pictures and videos are that these rows are offered
-    /// ([`media_sorts_of`]). What a filter leaves out counts too, so they stay while one is typed, and a large folder's
-    /// items are looked at in an even sample.
+    /// The sorts by what pictures and videos say of themselves that these rows are offered ([`media_sorts_of`]). What a
+    /// filter leaves out counts too, so they stay while one is typed, and a large folder's items are looked at in an even
+    /// sample.
     #[must_use]
     pub fn media_sorts(&self) -> &'static [SortKey] {
         let step = (self.entries.len() / KIND_SAMPLE).max(1);

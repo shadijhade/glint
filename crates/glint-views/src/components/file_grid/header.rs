@@ -51,8 +51,7 @@ impl FileGrid {
         columns
     }
 
-    /// The sorts by how large and how long the pictures and videos among `rows` are, looked up again when the rows are
-    /// others.
+    /// The sorts by what the pictures and videos among `rows` say of themselves, looked up again when the rows are others.
     fn media_sorts(&mut self, rows: &Rows) -> &'static [SortKey] {
         match self.media_sorts {
             Some((of, sorts)) if of == rows.id() => sorts,
