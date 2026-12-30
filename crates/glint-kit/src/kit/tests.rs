@@ -1107,6 +1107,60 @@ mod scrollbars {
     }
 }
 
+/// A box for a line of text takes the keyboard wherever it is pressed.
+mod boxes {
+    use crate::kit::prelude::*;
+    use crate::testing;
+    use gpui_kit::TestAppContext;
+
+    /// A box with an icon before its text.
+    struct LineBox(Entity<InputState>);
+
+    impl Render for LineBox {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let line = Input::new(&self.0).prefix(icon(IconName::Search));
+            let around = div().id("around").w(px(200.)).child(line).test_support();
+            div().size_full().child(around)
+        }
+    }
+
+    /// Bug: a press there drew the box as the one that has the keyboard, and what was typed then went nowhere.
+    #[gpui_kit::test]
+    fn a_press_beside_the_text_of_a_box_gives_it_the_keyboard(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, text) = testing::open_window(cx, |window, cx| {
+            let state = cx.new(|cx| InputState::new(window, cx));
+            cx.new(|_| LineBox(state))
+        });
+        testing::frames(&mut visual);
+        let around = testing::bounds_of(&mut visual, "around");
+        let line = text.read_with(&visual, |text, cx| text.0.read(cx).input_bounds());
+        let (across, down) = (line.center().x, around.center().y);
+        let beside = [
+            ("over the text", point(across, around.top() + px(2.))),
+            ("under it", point(across, around.bottom() - px(2.))),
+            ("before the icon", point(around.left() + px(3.), down)),
+            ("on the icon", point((around.left() + line.left()) / 2., down)),
+            ("after the text", point(around.right() - px(3.), down)),
+        ];
+        for (place, at) in beside {
+            assert!(
+                around.contains(&at) && !line.contains(&at),
+                "{place}: {at:?} in {around:?}, {line:?}"
+            );
+            visual.update(|window, cx| {
+                text.read(cx).0.clone().update(cx, |line, cx| line.clean(window, cx));
+                window.blur(cx);
+            });
+            testing::press_at(&mut visual, at, 1);
+            visual.simulate_input("typed");
+            let typed = text.read_with(&visual, |text, cx| text.0.read(cx).value());
+            assert_eq!(typed, "typed", "{place}");
+        }
+    }
+}
+
 /// A line of text is whole, or has a tooltip with all of it.
 mod lines {
     use crate::kit::prelude::*;

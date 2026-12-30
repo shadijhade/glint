@@ -797,6 +797,18 @@ impl RenderOnce for Input {
             .focused(focused)
             .disabled(disabled)
             .track_focus(&frame_focus_handle)
+            .on_mouse_down(MouseButton::Left, {
+                let state = state.clone();
+                move |_, window, cx| {
+                    // The padding around the text, or an icon beside it: the
+                    // frame would take the focus itself, and what is typed then
+                    // would go nowhere.
+                    if !window.default_prevented() {
+                        state.focus(window, cx);
+                        window.prevent_default();
+                    }
+                }
+            })
             .on_mouse_down(MouseButton::Right, {
                 let state = state.clone();
                 move |_, window, cx| {
