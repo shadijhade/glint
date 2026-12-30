@@ -2337,6 +2337,7 @@ msgstr ""
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
@@ -2353,7 +2354,7 @@ msgid "Recycle Bin"
 msgstr ""
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2365,7 +2366,7 @@ msgid "Recent"
 msgstr ""
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3430,6 +3431,8 @@ msgid "Label"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/dialogs/submit_theme.rs
@@ -3461,7 +3464,7 @@ msgid "Any folder"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/plugins.rs
+#: crates/glint-model/src/plugins.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3474,19 +3477,21 @@ msgid "Pictures"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3517,7 +3522,7 @@ msgid "Audio"
 msgstr ""
 
 #. the title of the settings about zip and 7z files.
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
@@ -3525,6 +3530,7 @@ msgid "Archives"
 msgstr ""
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3705,7 +3711,7 @@ msgstr ""
 msgid "Small"
 msgstr ""
 
-#: crates/glint-model/src/grid.rs
+#: crates/glint-model/src/grid.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Medium"
@@ -3875,14 +3881,14 @@ msgid ""
 "{message}"
 msgstr ""
 
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Home"
 msgstr ""
 
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
@@ -3903,6 +3909,7 @@ msgid "Code"
 msgstr ""
 
 #: crates/glint-model/src/plugins/check.rs
+#: crates/glint-model/src/style/syntax.rs
 msgid "Types"
 msgstr ""
 
@@ -4100,6 +4107,80 @@ msgstr ""
 msgid "Plugins"
 msgstr ""
 
+#: crates/glint-model/src/style/emitter.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Dots"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Rings"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Streaks"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Sparks"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the top"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the bottom"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the left"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the right"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Everywhere"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the header"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the corners"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Always there"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Fades away"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Twinkles"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Pulses"
+msgstr ""
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Burns out"
+msgstr ""
+
+#: crates/glint-model/src/style/fill.rs
+msgid "Circle"
+msgstr ""
+
+#: crates/glint-model/src/style/fill.rs
+msgid "Ellipse"
+msgstr ""
+
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
 msgstr ""
@@ -4154,6 +4235,75 @@ msgstr ""
 msgid "Toolbar"
 msgstr ""
 
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Round"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Squircle"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+msgid "Cut flat"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+msgid "Two ridges"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+msgid "Hollow"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Smooth"
+msgstr ""
+
+#. a kind of glass, a little blurred.
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+msgid "Brushed metal"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+msgid "Paper"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+msgid "Linen"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+msgid "Iridescent"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+msgid "From one side"
+msgstr ""
+
+#: crates/glint-model/src/style/material.rs
+msgid "From the pointer"
+msgstr ""
+
+#: crates/glint-model/src/style/mood.rs
+msgid "Code projects"
+msgstr ""
+
+#: crates/glint-model/src/style/mood.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/pane.rs
+msgid "Search results"
+msgstr ""
+
 #: crates/glint-model/src/style/parts.rs
 msgid "Header and bars"
 msgstr ""
@@ -4171,10 +4321,228 @@ msgstr ""
 msgid "Stickers"
 msgstr ""
 
+#: crates/glint-model/src/style/postfx.rs
+msgid "Newspaper dots"
+msgstr ""
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Two inks"
+msgstr ""
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Coarse pattern"
+msgstr ""
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Fine pattern"
+msgstr ""
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Without a pattern"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Cut off"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Scooped"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Stepped"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Continuous"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Double"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dashed"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dotted"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Raised"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Sunken"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Ridge"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Glowing"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Hairline"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Thick"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Very thick"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Compact"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Regular"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Wide"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Airy"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Part of the window"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Floating"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Ruled"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "None"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Lines"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dotted lines"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Curved lines"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Plain"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Pills"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Slanted"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Ribbons"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Numbered"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Blocks"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Striped"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Thin"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Arrows"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Slashes"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Tight"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Normal"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Very wide"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "In two colors"
+msgstr ""
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Shadow"
+msgstr ""
+
+#. how something is drawn: only a line round it, or as pictures of lines.
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Outlined"
+msgstr ""
+
 #: crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Black and white"
+msgstr ""
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Northern lights"
+msgstr ""
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Flowing colors"
+msgstr ""
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Light in water"
+msgstr ""
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Nebula"
+msgstr ""
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Grid to the horizon"
+msgstr ""
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Contour lines"
+msgstr ""
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Silk"
 msgstr ""
 
 #: crates/glint-model/src/style/shelf.rs
@@ -4227,6 +4595,21 @@ msgstr ""
 #: crates/glint-views/src/components/theme_gallery/foot.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Dark"
+msgstr ""
+
+#. a way to blend two colors: the plain one that screens use.
+#: crates/glint-model/src/style/space.rs
+msgid "As screens mix"
+msgstr ""
+
+#. a way to blend two colors: evenly to the eye, with no dull middle.
+#: crates/glint-model/src/style/space.rs
+msgid "As the eye mixes"
+msgstr ""
+
+#. a way to blend two colors: through the colors of the rainbow that lie between them.
+#: crates/glint-model/src/style/space.rs
+msgid "Through the hues"
 msgstr ""
 
 #: crates/glint-model/src/style/sticker.rs
@@ -4317,6 +4700,107 @@ msgstr ""
 msgid "Passes by"
 msgstr ""
 
+#. how a sticker moves: to and fro, as a lantern that hangs from a hook.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Swings"
+msgstr ""
+
+#. how a sticker moves: it grows a little and shrinks again, as something asleep.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Breathes"
+msgstr ""
+
+#. how a sticker moves: round and round, as a moon.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Circles"
+msgstr ""
+
+#. how a sticker moves: gently up and down while it tilts, as a boat.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Bobs"
+msgstr ""
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Light and dark"
+msgstr ""
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Only in the dark"
+msgstr ""
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Only in the light"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Keywords"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Texts"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Numbers"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Functions"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Comments"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Operators"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Attributes"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Macros"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Added lines"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Changed lines"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Removed lines"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+msgid "Each kind its own"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "In harmony with the accent"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Shades of the accent"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Neon"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+msgid "Pastel"
+msgstr ""
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "By heat"
+msgstr ""
+
 #: crates/glint-model/src/style.rs
 msgid "Square"
 msgstr ""
@@ -4330,21 +4814,7 @@ msgid "Soft"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
-msgid "Round"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
 msgid "Very round"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-msgid "Compact"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Regular"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
@@ -4376,10 +4846,6 @@ msgstr ""
 #: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Icons only"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-msgid "Floating"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
@@ -4420,15 +4886,6 @@ msgstr ""
 
 #: crates/glint-model/src/style.rs
 msgid "All over"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/general.rs
-msgid "None"
-msgstr ""
-
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Dots"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
@@ -4531,10 +4988,6 @@ msgid "Rays"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
-msgid "Ribbons"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
 msgid "Circuit board"
 msgstr ""
 
@@ -4597,10 +5050,6 @@ msgid "Strong"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
-msgid "Part of the window"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
 msgid "Card"
 msgstr ""
 
@@ -4625,11 +5074,6 @@ msgstr ""
 msgid "Clear as water"
 msgstr ""
 
-#. a kind of glass, a little blurred.
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Frosted"
-msgstr ""
-
 #. a kind of glass, very blurred.
 #: crates/glint-model/src/style.rs
 msgid "Milky"
@@ -4650,10 +5094,6 @@ msgstr ""
 
 #: crates/glint-model/src/style.rs
 msgid "Hard"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-msgid "Plain"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
@@ -4718,13 +5158,20 @@ msgstr ""
 msgid "Full color"
 msgstr ""
 
-#. how something is drawn: only a line round it, or as pictures of lines.
 #: crates/glint-model/src/style.rs
-msgid "Outlined"
+msgid "Line at the edge"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
-msgid "Line at the edge"
+msgid "Corner ticks"
+msgstr ""
+
+#: crates/glint-model/src/style.rs
+msgid "Glow"
+msgstr ""
+
+#: crates/glint-model/src/style.rs
+msgid "Your own frame"
 msgstr ""
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
@@ -4741,18 +5188,6 @@ msgstr ""
 
 #: crates/glint-model/src/style.rs
 msgid "Sketch"
-msgstr ""
-
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Neon"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-msgid "Each kind its own"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-msgid "Pastel"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
@@ -4775,14 +5210,6 @@ msgstr ""
 
 #: crates/glint-model/src/style.rs
 msgid "All in color"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-msgid "Thin"
-msgstr ""
-
-#: crates/glint-model/src/style.rs
-msgid "Thick"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
@@ -4892,14 +5319,6 @@ msgstr ""
 
 #: crates/glint-model/src/wallpaper.rs
 msgid "Scanlines"
-msgstr ""
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Linen"
-msgstr ""
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Paper"
 msgstr ""
 
 #: crates/glint-model/src/wallpaper.rs
@@ -8421,13 +8840,6 @@ msgstr ""
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
-msgstr ""
-
-#: crates/glint-views/src/components/file_grid/mod.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/pane.rs
-msgid "Search results"
 msgstr ""
 
 #: crates/glint-views/src/components/file_grid/rename.rs
@@ -12748,10 +13160,6 @@ msgid "Shown on"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Everywhere"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Kind of items"
 msgstr ""
 
@@ -14677,11 +15085,6 @@ msgstr ""
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/components/style/paint.rs
 msgid "What the files lie on"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Lines"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs

@@ -2484,6 +2484,7 @@ msgstr "Bu bilgisayar"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
@@ -2500,7 +2501,7 @@ msgid "Recycle Bin"
 msgstr "Geri Dönüşüm Kutusu"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2512,7 +2513,7 @@ msgid "Recent"
 msgstr "Son öğeler"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3600,6 +3601,8 @@ msgid "Label"
 msgstr "Renk etiketi"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/dialogs/submit_theme.rs
@@ -3631,7 +3634,7 @@ msgid "Any folder"
 msgstr "Herhangi bir klasör"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/plugins.rs
+#: crates/glint-model/src/plugins.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3644,19 +3647,21 @@ msgid "Pictures"
 msgstr "Resimler"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "Videolar"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr "Müzik"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3687,7 +3692,7 @@ msgid "Audio"
 msgstr "Ses"
 
 #. the title of the settings about zip and 7z files.
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
@@ -3695,6 +3700,7 @@ msgid "Archives"
 msgstr "Arşivler"
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3875,7 +3881,7 @@ msgstr "Dün {time}"
 msgid "Small"
 msgstr "Küçük"
 
-#: crates/glint-model/src/grid.rs
+#: crates/glint-model/src/grid.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Medium"
@@ -4047,14 +4053,14 @@ msgstr ""
 "Geri alınabilmesi için önceki işaretler saklanamadığından içe aktarma "
 "durduruldu: {message}"
 
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Home"
 msgstr "Ana sayfa"
 
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
@@ -4075,6 +4081,7 @@ msgid "Code"
 msgstr "Kod"
 
 #: crates/glint-model/src/plugins/check.rs
+#: crates/glint-model/src/style/syntax.rs
 msgid "Types"
 msgstr "Türler"
 
@@ -4272,6 +4279,80 @@ msgstr "Aramalar"
 msgid "Plugins"
 msgstr "Eklentiler"
 
+#: crates/glint-model/src/style/emitter.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Dots"
+msgstr "Noktalar"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Rings"
+msgstr "Halkalar"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Streaks"
+msgstr "Işık çizgileri"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Sparks"
+msgstr "Kıvılcımlar"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the top"
+msgstr "Üstten"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the bottom"
+msgstr "Alttan"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the left"
+msgstr "Soldan"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the right"
+msgstr "Sağdan"
+
+#: crates/glint-model/src/style/emitter.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Everywhere"
+msgstr "Her yerde"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the header"
+msgstr "Başlıktan"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the corners"
+msgstr "Köşelerden"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Always there"
+msgstr "Hep orada"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Fades away"
+msgstr "Solar"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Twinkles"
+msgstr "Göz kırpar"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Pulses"
+msgstr "Atar"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Burns out"
+msgstr "Yanıp söner"
+
+#: crates/glint-model/src/style/fill.rs
+msgid "Circle"
+msgstr "Daire"
+
+#: crates/glint-model/src/style/fill.rs
+msgid "Ellipse"
+msgstr "Elips"
+
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
 msgstr "Vurgu rengi"
@@ -4326,6 +4407,75 @@ msgstr "Başlık"
 msgid "Toolbar"
 msgstr "Araç çubuğu"
 
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Round"
+msgstr "Yuvarlak"
+
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Squircle"
+msgstr "Süperelips"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Cut flat"
+msgstr "Düz pah"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Two ridges"
+msgstr "İki sırt"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Hollow"
+msgstr "İçbükey"
+
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Smooth"
+msgstr "Pürüzsüz"
+
+#. a kind of glass, a little blurred.
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr "Buzlu cam"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Brushed metal"
+msgstr "Fırçalanmış metal"
+
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+msgid "Paper"
+msgstr "Kağıt"
+
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+msgid "Linen"
+msgstr "Keten"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Iridescent"
+msgstr "Yanardöner"
+
+#: crates/glint-model/src/style/material.rs
+msgid "From one side"
+msgstr "Tek yönden"
+
+#: crates/glint-model/src/style/material.rs
+msgid "From the pointer"
+msgstr "İşaretçiden"
+
+#: crates/glint-model/src/style/mood.rs
+msgid "Code projects"
+msgstr "Kod projeleri"
+
+#: crates/glint-model/src/style/mood.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/pane.rs
+msgid "Search results"
+msgstr "Arama sonuçları"
+
 #: crates/glint-model/src/style/parts.rs
 msgid "Header and bars"
 msgstr "Başlık ve çubuklar"
@@ -4343,11 +4493,229 @@ msgstr "Metin"
 msgid "Stickers"
 msgstr "Çıkartmalar"
 
+#: crates/glint-model/src/style/postfx.rs
+msgid "Newspaper dots"
+msgstr "Gazete noktaları"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Two inks"
+msgstr "İki mürekkep"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Coarse pattern"
+msgstr "Kaba desen"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Fine pattern"
+msgstr "İnce desen"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Without a pattern"
+msgstr "Desensiz"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Cut off"
+msgstr "Pahlı"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Scooped"
+msgstr "Oyuk"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Stepped"
+msgstr "Basamaklı"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Continuous"
+msgstr "Kesintisiz"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Double"
+msgstr "Çift"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dashed"
+msgstr "Kesik çizgili"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dotted"
+msgstr "Noktalı"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Raised"
+msgstr "Kabartma"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Sunken"
+msgstr "Oyma"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Ridge"
+msgstr "Sırt"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Glowing"
+msgstr "Işıldayan"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Hairline"
+msgstr "Kıl inceliğinde"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Thick"
+msgstr "Kalın"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Very thick"
+msgstr "Çok kalın"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Compact"
+msgstr "Sıkı"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Regular"
+msgstr "Normal"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Wide"
+msgstr "Geniş"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Airy"
+msgstr "Ferah"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Part of the window"
+msgstr "Pencerenin parçası"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Floating"
+msgstr "Yüzen"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Ruled"
+msgstr "Çizgiyle ayrılmış"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "None"
+msgstr "Yok"
+
+#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Lines"
+msgstr "Çizgiler"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dotted lines"
+msgstr "Noktalı çizgiler"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Curved lines"
+msgstr "Kavisli çizgiler"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Plain"
+msgstr "Sade"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Pills"
+msgstr "Haplar"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Slanted"
+msgstr "Eğik"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Ribbons"
+msgstr "Kurdeleler"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Numbered"
+msgstr "Numaralı"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Blocks"
+msgstr "Bloklar"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Striped"
+msgstr "Çizgili"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Thin"
+msgstr "İnce"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Arrows"
+msgstr "Oklar"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Slashes"
+msgstr "Eğik çizgiler"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Tight"
+msgstr "Sıkışık"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Normal"
+msgstr "Normal"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Very wide"
+msgstr "Çok geniş"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "In two colors"
+msgstr "İki renkli"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Shadow"
+msgstr "Gölge"
+
+#. how something is drawn: only a line round it, or as pictures of lines.
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Outlined"
+msgstr "Dış çizgi"
+
 #: crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Black and white"
 msgstr "Siyah beyaz"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Northern lights"
+msgstr "Kuzey ışıkları"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Flowing colors"
+msgstr "Akan renkler"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Light in water"
+msgstr "Sudaki ışık"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Nebula"
+msgstr "Bulutsu"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Grid to the horizon"
+msgstr "Ufka uzanan ızgara"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Contour lines"
+msgstr "Eş yükselti eğrileri"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Silk"
+msgstr "İpek"
 
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
@@ -4400,6 +4768,21 @@ msgstr "Açık"
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Dark"
 msgstr "Koyu"
+
+#. a way to blend two colors: the plain one that screens use.
+#: crates/glint-model/src/style/space.rs
+msgid "As screens mix"
+msgstr "Ekranların karıştırdığı gibi"
+
+#. a way to blend two colors: evenly to the eye, with no dull middle.
+#: crates/glint-model/src/style/space.rs
+msgid "As the eye mixes"
+msgstr "Gözün karıştırdığı gibi"
+
+#. a way to blend two colors: through the colors of the rainbow that lie between them.
+#: crates/glint-model/src/style/space.rs
+msgid "Through the hues"
+msgstr "Tonların içinden"
 
 #: crates/glint-model/src/style/sticker.rs
 msgid "Behind"
@@ -4489,6 +4872,107 @@ msgstr "Parıldar"
 msgid "Passes by"
 msgstr "Geçip gider"
 
+#. how a sticker moves: to and fro, as a lantern that hangs from a hook.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Swings"
+msgstr "Sallanır"
+
+#. how a sticker moves: it grows a little and shrinks again, as something asleep.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Breathes"
+msgstr "Nefes alır"
+
+#. how a sticker moves: round and round, as a moon.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Circles"
+msgstr "Döner"
+
+#. how a sticker moves: gently up and down while it tilts, as a boat.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Bobs"
+msgstr "Dalgalanır"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Light and dark"
+msgstr "Açık ve koyu"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Only in the dark"
+msgstr "Yalnızca koyuda"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Only in the light"
+msgstr "Yalnızca açıkta"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Keywords"
+msgstr "Anahtar sözcükler"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Texts"
+msgstr "Metinler"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Numbers"
+msgstr "Sayılar"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Functions"
+msgstr "İşlevler"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Comments"
+msgstr "Yorumlar"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Operators"
+msgstr "İşleçler"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Attributes"
+msgstr "Öznitelikler"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Macros"
+msgstr "Makrolar"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Added lines"
+msgstr "Eklenen satırlar"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Changed lines"
+msgstr "Değişen satırlar"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Removed lines"
+msgstr "Silinen satırlar"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+msgid "Each kind its own"
+msgstr "Türe göre"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "In harmony with the accent"
+msgstr "Vurgu rengiyle uyumlu"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Shades of the accent"
+msgstr "Vurgu renginin tonları"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Neon"
+msgstr "Neon"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+msgid "Pastel"
+msgstr "Pastel"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "By heat"
+msgstr "Sıcaklığa göre"
+
 #: crates/glint-model/src/style.rs
 msgid "Square"
 msgstr "Köşeli"
@@ -4502,22 +4986,8 @@ msgid "Soft"
 msgstr "Yumuşak"
 
 #: crates/glint-model/src/style.rs
-msgid "Round"
-msgstr "Yuvarlak"
-
-#: crates/glint-model/src/style.rs
 msgid "Very round"
 msgstr "Çok yuvarlak"
-
-#: crates/glint-model/src/style.rs
-msgid "Compact"
-msgstr "Sıkı"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Regular"
-msgstr "Normal"
 
 #: crates/glint-model/src/style.rs
 msgid "Roomy"
@@ -4549,10 +5019,6 @@ msgstr "Simge ve metin"
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Icons only"
 msgstr "Yalnızca simge"
-
-#: crates/glint-model/src/style.rs
-msgid "Floating"
-msgstr "Yüzen"
 
 #: crates/glint-model/src/style.rs
 msgid "Flat"
@@ -4593,15 +5059,6 @@ msgstr "İki köşeden"
 #: crates/glint-model/src/style.rs
 msgid "All over"
 msgstr "Her yerde"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/general.rs
-msgid "None"
-msgstr "Yok"
-
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Dots"
-msgstr "Noktalar"
 
 #: crates/glint-model/src/style.rs
 msgid "Scan lines"
@@ -4703,10 +5160,6 @@ msgid "Rays"
 msgstr "Işınlar"
 
 #: crates/glint-model/src/style.rs
-msgid "Ribbons"
-msgstr "Kurdeleler"
-
-#: crates/glint-model/src/style.rs
 msgid "Circuit board"
 msgstr "Devre kartı"
 
@@ -4769,10 +5222,6 @@ msgid "Strong"
 msgstr "Kalın"
 
 #: crates/glint-model/src/style.rs
-msgid "Part of the window"
-msgstr "Pencerenin parçası"
-
-#: crates/glint-model/src/style.rs
 msgid "Card"
 msgstr "Kart"
 
@@ -4797,11 +5246,6 @@ msgstr "Dosyaların sayfası da"
 msgid "Clear as water"
 msgstr "Su gibi saydam"
 
-#. a kind of glass, a little blurred.
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Frosted"
-msgstr "Buzlu cam"
-
 #. a kind of glass, very blurred.
 #: crates/glint-model/src/style.rs
 msgid "Milky"
@@ -4823,10 +5267,6 @@ msgstr "Derin"
 #: crates/glint-model/src/style.rs
 msgid "Hard"
 msgstr "Sert"
-
-#: crates/glint-model/src/style.rs
-msgid "Plain"
-msgstr "Sade"
 
 #: crates/glint-model/src/style.rs
 msgid "Lines between"
@@ -4890,14 +5330,21 @@ msgstr "Doldur"
 msgid "Full color"
 msgstr "Tam renk"
 
-#. how something is drawn: only a line round it, or as pictures of lines.
-#: crates/glint-model/src/style.rs
-msgid "Outlined"
-msgstr "Dış çizgi"
-
 #: crates/glint-model/src/style.rs
 msgid "Line at the edge"
 msgstr "Kenarda çizgi"
+
+#: crates/glint-model/src/style.rs
+msgid "Corner ticks"
+msgstr "Köşe işaretleri"
+
+#: crates/glint-model/src/style.rs
+msgid "Glow"
+msgstr "Parıltı"
+
+#: crates/glint-model/src/style.rs
+msgid "Your own frame"
+msgstr "Kendi çerçeveniz"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
 msgid "Glass"
@@ -4914,18 +5361,6 @@ msgstr "Pikseller"
 #: crates/glint-model/src/style.rs
 msgid "Sketch"
 msgstr "Eskiz"
-
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Neon"
-msgstr "Neon"
-
-#: crates/glint-model/src/style.rs
-msgid "Each kind its own"
-msgstr "Türe göre"
-
-#: crates/glint-model/src/style.rs
-msgid "Pastel"
-msgstr "Pastel"
 
 #: crates/glint-model/src/style.rs
 msgid "Muted"
@@ -4948,14 +5383,6 @@ msgstr "Renkli klasörler"
 #: crates/glint-model/src/style.rs
 msgid "All in color"
 msgstr "Hepsi renkli"
-
-#: crates/glint-model/src/style.rs
-msgid "Thin"
-msgstr "İnce"
-
-#: crates/glint-model/src/style.rs
-msgid "Thick"
-msgstr "Kalın"
 
 #: crates/glint-model/src/style.rs
 msgid "Sharp"
@@ -5065,14 +5492,6 @@ msgstr "Doku yok"
 #: crates/glint-model/src/wallpaper.rs
 msgid "Scanlines"
 msgstr "Tarama çizgileri"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Linen"
-msgstr "Keten"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Paper"
-msgstr "Kağıt"
 
 #: crates/glint-model/src/wallpaper.rs
 msgid "Cinema"
@@ -8749,13 +9168,6 @@ msgstr "Sırala"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "Sıralama ölçütü: {name}"
-
-#: crates/glint-views/src/components/file_grid/mod.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/pane.rs
-msgid "Search results"
-msgstr "Arama sonuçları"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs
@@ -13237,10 +13649,6 @@ msgid "Shown on"
 msgstr "Gösterileceği yer"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Everywhere"
-msgstr "Her yerde"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Kind of items"
 msgstr "Öğe türü"
 
@@ -15369,11 +15777,6 @@ msgstr "Araç çubuğu köşeleri"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "What the files lie on"
 msgstr "Dosyaların zemini"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Lines"
-msgstr "Çizgiler"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

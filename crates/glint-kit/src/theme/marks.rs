@@ -37,8 +37,10 @@ impl Mark {
             text: None,
         };
         match marks {
-            Marks::Fill | Marks::Solid => plain,
-            Marks::Outline => Self {
+            // A light under it is drawn by what shows it, over the fill it has anyway.
+            Marks::Fill | Marks::Solid | Marks::Glow => plain,
+            // The ticks and the frame are drawn by what shows it too: where that draws none, this outline marks it.
+            Marks::Outline | Marks::Brackets | Marks::Frame => Self {
                 fill: Ground::plain(none),
                 over: Ground::plain(t.accent),
                 edge: color,

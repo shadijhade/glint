@@ -42,9 +42,9 @@ fn a_picture_is_known_by_its_colors() {
             for dark in [false, true] {
                 let own = theme.style.palette(dark);
                 for (what, color) in [
-                    ("accent", own.accent.map(|accent| accent.first)),
+                    ("accent", own.accent.map(Fill::first)),
                     ("second", own.second()),
-                    ("window", own.window.map(|window| window.first)),
+                    ("window", own.window.map(Fill::first)),
                 ] {
                     let color = color.unwrap();
                     let is_gray = Oklch::of(color).chroma < 0.02;
@@ -62,8 +62,8 @@ fn a_picture_without_color_is_ink_on_paper() {
     for theme in themes_of("a street without color") {
         for dark in [false, true] {
             let own = theme.style.palette(dark);
-            let ground = own.window.unwrap().first;
-            for color in [ground, own.accent.unwrap().first, own.text.unwrap()] {
+            let ground = own.window.unwrap().first();
+            for color in [ground, own.accent.unwrap().first(), own.text.unwrap()] {
                 assert!(Oklch::of(color).chroma < COLORED, "{}", color.hex());
             }
         }

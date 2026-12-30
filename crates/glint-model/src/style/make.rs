@@ -24,6 +24,7 @@ mod moods;
 mod names;
 pub(super) mod oklch;
 mod photo;
+mod sculpture;
 mod shades;
 mod speech;
 mod stickers;
@@ -33,7 +34,9 @@ mod tests;
 mod wish;
 mod words;
 
-use super::{BarFill, BarShape, Color, Glow, GlowFrom, HeadCover, Marks, Palette, Pattern, Role, ThemeFile, choice};
+use super::{
+    BarFill, BarShape, Color, Fill, Glow, GlowFrom, HeadCover, Marks, Palette, Pattern, Role, ThemeFile, choice,
+};
 use crate::english;
 use crate::store::{Backdrop, Theme};
 use crate::wallpaper::Percent;
@@ -244,6 +247,7 @@ fn made(family: &'static Family, wish: &Wish, dice: &Dice) -> ThemeFile {
     for facet in ORDER {
         theme = thrown(&theme, facet, family, wish, false, &mut dice.about(facet.slot()));
     }
+    sculpture::carve(&mut theme, family.kin, wish.bare, &mut dice.about("sculpture"));
     keep_used_fills(&mut theme);
     fit::evened(&mut theme);
     let mut air = dice.about("backdrop");
@@ -275,7 +279,7 @@ fn tags(family: &Family, wish: &Wish) -> Vec<String> {
 fn is_clear(kin: Kin, theme: &ThemeFile) -> bool {
     let is_plain = |dark: bool| {
         let window = theme.style.palette(dark).window;
-        window.is_some_and(|window| window.second.is_none())
+        window.is_some_and(Fill::is_plain)
     };
     matches!(kin, Kin::Glass | Kin::Aurora | Kin::Fog | Kin::Dusk) && is_plain(false) && is_plain(true)
 }
@@ -329,7 +333,7 @@ fn color(theme: &mut ThemeFile, family: &Family, wish: &Wish, dice: &mut Dice) {
     let (by_day, by_night) = harmony::palettes(&story.told_again(dice), dice);
     for (dark, made) in [(false, by_day), (true, by_night)] {
         let own = theme.style.palette_mut(dark);
-        let made = harmony::threaded(made, harmony::thread_of(own));
+        let made = harmony::threaded(&made, harmony::thread_of(own));
         *own = Palette {
             scene: own.scene,
             pattern: own.pattern,
@@ -348,7 +352,7 @@ fn light(theme: &mut ThemeFile, thread: Option<Role>, dice: &mut Dice) {
         let thread = thread.or_else(|| is_inked.then_some(Role::Second));
         let own = style.palette_mut(dark);
         *own = if own.accent.is_some() {
-            harmony::threaded(harmony::lit_again(*own, dark, dice), thread)
+            harmony::threaded(&harmony::lit_again(own, dark, dice), thread)
         } else {
             // Its accent is the person's own, which isn't known here.
             Palette {

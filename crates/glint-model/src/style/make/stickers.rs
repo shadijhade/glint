@@ -94,6 +94,10 @@ fn way_of(name: &str) -> Moves {
         "feather" | "fish" | "leaf" | "snowflake" | "turtle" | "wind" => Moves::Drifts,
         "balloon" | "ghost" | "heart" | "rocket" => Moves::Floats,
         "flame" | "flame-kindling" | "lightbulb" | "moon" | "moon-star" | "sparkles" | "star" | "sun" => Moves::Glows,
+        "anchor" | "cherry" | "headphones" | "umbrella" => Moves::Swings,
+        "cat" | "flower" | "flower-2" | "sprout" | "squirrel" => Moves::Breathes,
+        "bug" | "orbit" => Moves::Orbits,
+        "shell" | "waves-horizontal" => Moves::Bobs,
         _ => Moves::Still,
     }
 }

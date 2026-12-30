@@ -883,8 +883,8 @@ mod tests {
 
     #[test]
     fn the_sizes_go_from_the_smallest_to_the_largest_and_back() {
-        assert_eq!(size_at(Percent::NONE), 12);
-        assert_eq!(size_at(Percent::ALL), 1000);
+        assert_eq!(size_at(Percent::NONE), *Sticker::SIZES.start());
+        assert_eq!(size_at(Percent::ALL), *Sticker::SIZES.end());
         for percent in 0..=100 {
             let percent = Percent::new(percent);
             let back = size_of(size_at(percent));

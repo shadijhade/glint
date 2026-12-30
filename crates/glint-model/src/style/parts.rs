@@ -1,6 +1,6 @@
 //! A theme taken apart: only its colors, or all of it but where the toolbar is, and the rest as it was.
 
-use super::{Drawings, Motif, Palette, Sticker, Style, ThemeFile, choice};
+use super::{Drawings, Emitter, Mote, Motif, Palette, Sticker, Style, ThemeFile, choice};
 use crate::english;
 use crate::store::Settings;
 use serde::{Deserialize, Serialize};
@@ -88,6 +88,7 @@ impl ThemeFile {
             font: text.font.clone(),
             head_font: text.head_font.clone(),
             code_font: text.code_font.clone(),
+            number_font: text.number_font.clone(),
             text_weight: text.text_weight,
             stripes: files.stripes,
             style: self.style.over(&base.style, parts),
@@ -147,8 +148,35 @@ impl Style {
         let emblem = bars.emblem.as_ref().map(|sign| drawings.take_in(sign, &bars.drawings));
         let stickers = stuck.stickers.iter().map(|sticker| Sticker {
             draw: drawings.take_in(&sticker.draw, &stuck.drawings),
+            frames: {
+                let frames = sticker.frames.iter();
+                frames.map(|frame| drawings.take_in(frame, &stuck.drawings)).collect()
+            },
             ..sticker.clone()
         });
+        let stickers = stickers.collect();
+        // What falls can be one of the drawings too, and so can what a place has behind its head.
+        let shed = |drawings: &mut Drawings, emitter: &Emitter| {
+            let draw = match &emitter.draw {
+                Mote::Motif(motif) => Mote::Motif(drawings.take_in(motif, &behind.drawings)),
+                speck @ Mote::Speck(_) => speck.clone(),
+            };
+            Emitter {
+                draw,
+                ..emitter.clone()
+            }
+        };
+        let emitters = behind.emitters.iter().map(|emitter| shed(&mut drawings, emitter));
+        let emitters = emitters.collect();
+        let moods =
+            behind.moods.with_drawings(
+                |name| match drawings.take_in(&Motif::Own(name.into()), &behind.drawings) {
+                    Motif::Own(name) => name,
+                    _ => name.into(),
+                },
+            );
+        let apart = self.apart.over(&base.apart, parts);
+        let apart = apart.with_signs(|sign, part| drawings.take_in(sign, &of(part).drawings));
         Self {
             light: colors.light.before(&behind.light),
             dark: colors.dark.before(&behind.dark),
@@ -180,8 +208,26 @@ impl Style {
             address: bars.address,
             density: bars.density,
             emblem,
-            stickers: stickers.collect(),
+            stickers,
             drawings,
+            shape: shapes.shape,
+            shapes: shapes.shapes,
+            line_style: shapes.line_style,
+            line_width: shapes.line_width,
+            card_gap: shapes.card_gap,
+            meter: shapes.meter,
+            material: shapes.material,
+            materials: shapes.materials,
+            rail: bars.rail,
+            guides: bars.guides,
+            tab_shape: bars.tab_shape,
+            crumbs: bars.crumbs,
+            backdrop: behind.backdrop.clone(),
+            post: behind.post,
+            emitters,
+            moods,
+            cycle: colors.cycle.clone(),
+            apart,
         }
     }
 }
@@ -206,12 +252,16 @@ impl Part {
     #[must_use]
     pub fn of_drawing(name: &str) -> Self {
         let name = Drawings::of_both(name);
+        if Drawings::is_of_ending(name) {
+            return Self::Files;
+        }
         if !Drawings::uses().contains(&name) {
             return Self::Stickers;
         }
         match name.split('-').next() {
             Some(Drawings::SCENE | Drawings::PATTERN) => Self::Background,
             Some(Drawings::HEAD) => Self::Bars,
+            Some("frame" | "btn") => Self::Shapes,
             _ => Self::Files,
         }
     }
@@ -219,7 +269,10 @@ impl Part {
     /// Whether a theme can have drawings for it.
     #[must_use]
     pub const fn has_drawings(self) -> bool {
-        matches!(self, Self::Background | Self::Files | Self::Bars | Self::Stickers)
+        matches!(
+            self,
+            Self::Background | Self::Shapes | Self::Files | Self::Bars | Self::Stickers
+        )
     }
 }
 

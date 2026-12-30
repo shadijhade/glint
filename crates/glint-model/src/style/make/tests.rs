@@ -369,7 +369,7 @@ fn what_is_in_a_theme_goes_together() {
     assert!(percent(&ASKED, |theme| fit::broken(theme) == 0) >= 95);
     for theme in SURPRISES.iter().chain(ASKED.iter()) {
         for dark in [false, true] {
-            let is_even = |fill: Fill| fill.second.is_none();
+            let is_even = |fill: Fill| fill.is_plain();
             let has_clouds = theme.style.scene_in(dark).scene == Scene::Clouds;
             // They fade into the color of the window, which has to be that color there.
             assert!(!has_clouds || theme.style.palette(dark).window.is_some_and(is_even));

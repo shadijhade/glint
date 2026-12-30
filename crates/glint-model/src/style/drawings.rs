@@ -68,6 +68,28 @@ const SIGNS: [&str; 22] = [
     "place-settings",
 ];
 
+/// The frames that parts of the window can have: drawings that are drawn out to the size of what they are round, their
+/// corners as they are ([`Drawing::slice`]).
+const FRAMES: [&str; 8] = [
+    "frame-sheet",
+    "frame-card",
+    "frame-panel",
+    "frame-head",
+    "frame-bar",
+    "frame-selected",
+    "frame-field",
+    "frame-button",
+];
+
+/// The window's own buttons, where they are the theme's ([`super::Buttons::Own`]).
+const BUTTONS: [&str; 3] = ["btn-min", "btn-max", "btn-close"];
+
+/// The two halves of a folder that stands open in the grid, with what is in it between them.
+const POCKETS: [&str; 2] = ["folder-back", "folder-front"];
+
+/// The most characters of what a file's name ends in, for a drawing to be for it.
+const LONGEST_ENDING: usize = 16;
+
 /// What the name of a drawing ends in that is for the dark alone, or for the light.
 const DARK: &str = "-dark";
 const LIGHT: &str = "-light";
@@ -79,7 +101,7 @@ pub struct Drawings(Arc<BTreeMap<Arc<str>, Drawing>>);
 
 impl Drawings {
     /// The most of them there are: a picture for each kind of file and place, and a few more.
-    pub const MOST: usize = 64;
+    pub const MOST: usize = 192;
     /// The one that is the scene behind the window.
     pub const SCENE: &'static str = "scene";
     /// The tile that is the pattern on the window.
@@ -93,6 +115,89 @@ impl Drawings {
     pub const FILE: &'static str = "file";
     /// The signs of places: in the sidebar, on tabs, in This PC. `place-home` is one for Home alone.
     pub const PLACE: &'static str = "place";
+    /// What the name of one begins with that is for the files whose names end in something: `ext-rs`.
+    pub const ENDING: &'static str = "ext-";
+    /// The half of an open folder that is behind what is in it.
+    pub const FOLDER_BACK: &'static str = "folder-back";
+    /// The half that is in front of it.
+    pub const FOLDER_FRONT: &'static str = "folder-front";
+    /// The frame round what is selected.
+    pub const FRAME_SELECTED: &'static str = "frame-selected";
+
+    /// What the half of an open folder is called: the one in `front` of what is in it, or the one behind it. It is the
+    /// one of every folder, or of the folder of `place` alone.
+    #[must_use]
+    pub const fn of_pocket(place: Option<KnownId>, front: bool) -> &'static str {
+        match (place, front) {
+            (None, false) => Self::FOLDER_BACK,
+            (None, true) => Self::FOLDER_FRONT,
+            (Some(KnownId::Home), false) => "folder-home-back",
+            (Some(KnownId::Home), true) => "folder-home-front",
+            (Some(KnownId::Desktop), false) => "folder-desktop-back",
+            (Some(KnownId::Desktop), true) => "folder-desktop-front",
+            (Some(KnownId::Documents), false) => "folder-documents-back",
+            (Some(KnownId::Documents), true) => "folder-documents-front",
+            (Some(KnownId::Downloads), false) => "folder-downloads-back",
+            (Some(KnownId::Downloads), true) => "folder-downloads-front",
+            (Some(KnownId::Pictures), false) => "folder-pictures-back",
+            (Some(KnownId::Pictures), true) => "folder-pictures-front",
+            (Some(KnownId::Music), false) => "folder-music-back",
+            (Some(KnownId::Music), true) => "folder-music-front",
+            (Some(KnownId::Videos), false) => "folder-videos-back",
+            (Some(KnownId::Videos), true) => "folder-videos-front",
+        }
+    }
+
+    /// The half of the open folder of `place` in the `dark` or in the light: its own, or else the one of every folder.
+    #[must_use]
+    pub fn pocket(&self, place: Option<KnownId>, front: bool, dark: bool) -> Option<&Drawing> {
+        if self.is_empty() {
+            return None;
+        }
+        let own = place.and_then(|place| self.in_mode(Self::of_pocket(Some(place), front), dark));
+        own.or_else(|| self.in_mode(Self::of_pocket(None, front), dark))
+    }
+
+    /// The frames that parts of the window can have, by their names.
+    #[must_use]
+    pub const fn frames() -> [&'static str; 8] {
+        FRAMES
+    }
+
+    /// The window's own buttons: the one that puts it away, the one that makes it large, and the one that closes it.
+    #[must_use]
+    pub const fn buttons() -> [&'static str; 3] {
+        BUTTONS
+    }
+
+    /// What the one for files whose names end in `ending` is called: `ext-rs` for `rs`, in any case. `None` for an
+    /// ending that no drawing can be named by.
+    #[must_use]
+    pub fn of_ending(ending: &str) -> Option<String> {
+        let ending = ending.trim_start_matches('.').to_ascii_lowercase();
+        let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
+        let fits = !ending.is_empty() && ending.len() <= LONGEST_ENDING && ending.chars().all(plain);
+        fits.then(|| format!("{}{ending}", Self::ENDING))
+    }
+
+    /// Whether `name` is one for the files whose names end in something.
+    #[must_use]
+    pub fn is_of_ending(name: &str) -> bool {
+        let ending = Self::of_both(name).strip_prefix(Self::ENDING);
+        ending.is_some_and(|ending| Self::of_ending(ending).is_some())
+    }
+
+    /// The drawing for a file whose name ends in `ending` and whose kind has the sign `kind`, in the `dark` or in the
+    /// light: the one for the ending, or else the one for the kind, or else the one for all files.
+    #[must_use]
+    pub fn of_file(&self, ending: &str, kind: Icon, dark: bool) -> Option<&Drawing> {
+        if self.is_empty() {
+            return None;
+        }
+        let own = Self::of_ending(ending).and_then(|name| self.in_mode(&name, dark));
+        let of_kind = || Self::of_kind(kind).and_then(|name| self.in_mode(name, dark));
+        own.or_else(of_kind).or_else(|| self.in_mode(Self::FILE, dark))
+    }
 
     /// The names there can be a drawing by for the window itself, for folders, for files and for places, in the order they are
     /// offered in.
@@ -106,7 +211,10 @@ impl Drawings {
             .into_iter()
             .chain(KINDS.into_iter().filter_map(Self::of_kind));
         let places = [Self::PLACE].into_iter().chain(SIGNS);
-        window.chain(folders).chain(files).chain(places).collect()
+        let halves = |place: KnownId| [false, true].map(|front| Self::of_pocket(Some(place), front));
+        let folders = folders.chain(POCKETS).chain(PLACES.into_iter().flat_map(halves));
+        let shapes = FRAMES.into_iter().chain(BUTTONS);
+        window.chain(folders).chain(files).chain(places).chain(shapes).collect()
     }
 
     /// What the one for the window in the `dark` or in the light alone is called, of the one called `name`.

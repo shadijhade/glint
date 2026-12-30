@@ -71,9 +71,9 @@ impl Knobs {
             // One that is chosen is as it was chosen, though the window may draw it a little otherwise to be read.
             let fill = open.paint.now(cx);
             let color = if open.second {
-                fill.second.unwrap_or(fill.first)
+                fill.second().unwrap_or_else(|| fill.first())
             } else {
-                fill.first
+                fill.first()
             };
             open.mixer.update(cx, |mixer, cx| mixer.show(color, window, cx));
         }
@@ -92,9 +92,9 @@ impl Knobs {
     fn mix(&mut self, paint: Paint, second: bool, window: &mut Window, cx: &mut Context<Self>) {
         let fill = paint.now(cx);
         let color = if second {
-            fill.second.unwrap_or(fill.first)
+            fill.second().unwrap_or_else(|| fill.first())
         } else {
-            fill.first
+            fill.first()
         };
         let mixer = cx.new(|cx| Mixer::new(paint.label(), color, window, cx));
         let heard = cx.subscribe(&mixer, move |_, _, Mixed(color): &Mixed, cx| {
@@ -113,12 +113,9 @@ impl Knobs {
     fn put(paint: Paint, second: bool, color: Color, cx: &mut App) {
         let chosen = paint.chosen(state::settings(cx).style.palette(theme::is_dark(cx)));
         let fill = match (second, chosen) {
-            (false, Some(fill)) => Fill { first: color, ..fill },
+            (false, Some(fill)) => fill.with_first(color),
             (false, None) => Fill::plain(color),
-            (true, _) => Fill {
-                second: Some(color),
-                ..paint.now(cx)
-            },
+            (true, _) => paint.now(cx).with_second(Some(color)),
         };
         paint.put(Some(fill), cx);
     }
@@ -331,8 +328,8 @@ impl Knobs {
         let label = paint.label();
         let says = match chosen {
             None => t!("Automatic"),
-            Some(fill) if fill.second.is_some() => t!("Two colors"),
-            Some(fill) => SharedString::from(fill.first.hex()),
+            Some(fill) if fill.second().is_some() => t!("Two colors"),
+            Some(fill) => SharedString::from(fill.first().hex()),
         };
         let ring = t.ring;
         let reset = chosen.map(|_| {
@@ -416,7 +413,7 @@ impl Knobs {
                     t,
                 ),
             );
-            if fill.second.is_some() {
+            if fill.second().is_some() {
                 more.insert(1, part(t!("Which way"), Self::ways(paint, fill, t, cx), t));
             }
         }
@@ -455,20 +452,20 @@ impl Knobs {
                 .on_click(cx.listener(move |this, _, window, cx| this.mix(paint, second, window, cx)))
                 .child(dot(Ground::plain(theme::of_color(color)), t).size(space(5.)))
         };
-        let first = end(false, fill.first, t!("The first color"));
+        let first = end(false, fill.first(), t!("The first color"));
         let row = row_start().gap(space(1.5)).child(first);
-        let row = match fill.second {
+        let row = match fill.second() {
             Some(second) => row
                 .child(div().w(space(8.)).h(px(4.)).rounded_full().bg(linear_gradient(
                     if i18n::is_rtl() { 270. } else { 90. },
-                    linear_color_stop(theme::of_color(fill.first), 0.),
+                    linear_color_stop(theme::of_color(fill.first()), 0.),
                     linear_color_stop(theme::of_color(second), 1.),
                 )))
                 .child(end(true, second, t!("The second color")))
                 .child(
                     widgets::icon_button("end-remove", IconName::X, t!("One color")).on_click(cx.listener(
                         move |this, _, window, cx| {
-                            paint.put(Some(Fill::plain(fill.first)), cx);
+                            paint.put(Some(Fill::plain(fill.first())), cx);
                             this.mix(paint, false, window, cx);
                         },
                     )),
@@ -477,11 +474,8 @@ impl Knobs {
                 widgets::quiet_button("end-add", t!("Add a second color"))
                     .icon(IconName::Plus)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        let second = beside(fill.first);
-                        let fill = Fill {
-                            second: Some(second),
-                            ..Fill::plain(fill.first)
-                        };
+                        let second = beside(fill.first());
+                        let fill = Fill::plain(fill.first()).with_second(Some(second));
                         paint.put(Some(fill), cx);
                         this.mix(paint, true, window, cx);
                     })),
@@ -499,7 +493,7 @@ impl Knobs {
             .gap(px(2.))
             .children((0..8).map(|nth| {
                 let angle = eighth(nth);
-                let on = fill.angle == angle;
+                let on = fill.angle() == angle;
                 div()
                     .id(widgets::id(&["look-way", &nth.to_string()]))
                     .role(Role::RadioButton)
@@ -518,7 +512,7 @@ impl Knobs {
                     .when(on, |button| button.bg(on_ground).text_color(on_text))
                     .hover(move |style| style.bg(on_ground))
                     .focus_visible(move |style| style.border_color(ring))
-                    .on_click(cx.listener(move |_, _, _, cx| paint.put(Some(Fill { angle, ..fill }), cx)))
+                    .on_click(cx.listener(move |_, _, _, cx| paint.put(Some(fill.with_angle(angle)), cx)))
                     // The same arrow for all of them: those that are drawn for a corner have other lines.
                     .child(
                         icon(IconName::ArrowUp)

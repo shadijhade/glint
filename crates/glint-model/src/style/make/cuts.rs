@@ -3,9 +3,9 @@
 
 use super::super::{
     Address, Backcloth, Bar, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Drawn,
-    Film, Glass, GlassKind, GlassOn, Glow, GlowFrom, GlowShape, Head, HeadAlign, HeadCase, HeadCover, HeadSize,
-    HeadWeight, Icons, Lines, Marks, Motif, Motion, Names, Pattern, Role, Rounds, Rows, Scene, SheetShape, SidebarAt,
-    Sky, Strokes, Style, TabsAt, Texture, ThemeFile, Tiles, Tones, Weather,
+    Film, Glass, GlassKind, GlassOn, Glow, GlowFrom, GlowShape, Head, HeadAlign, HeadCase, HeadCover, HeadEffect,
+    HeadSize, HeadTracking, HeadWeight, Icons, Lines, Marks, Motif, Motion, Names, Pattern, Role, Rounds, Rows, Scene,
+    SheetShape, SidebarAt, Sky, Strokes, Style, TabsAt, Texture, ThemeFile, Tiles, Tones, Weather,
 };
 use super::dice::Dice;
 use super::families::Family;
@@ -321,6 +321,8 @@ pub(super) const fn header(font: &'static str, size: HeadSize, align: HeadAlign,
             picture: true,
             chips: true,
             band: true,
+            tracking: HeadTracking::Normal,
+            effect: HeadEffect::None,
         },
         font,
         address: Address::Box,

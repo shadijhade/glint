@@ -129,6 +129,7 @@ fn expected() -> AppState {
             font: String::new(),
             head_font: String::new(),
             code_font: String::new(),
+            number_font: String::new(),
             interface_size: InterfaceSize::default(),
             wallpaper: glint_model::wallpaper::WallpaperSettings::default(),
             style: glint_model::style::Style::default(),

@@ -126,7 +126,7 @@ fn shares_of(palette: &Palette, dark: bool, shares: &mut [f64; ENDS.len()]) {
         ground(window, WINDOW);
     }
     if let Some(sheet) = palette.sheet {
-        ground(sheet.into(), SHEET);
+        ground(sheet, SHEET);
     }
     for bar in [palette.title, palette.sidebar, palette.head].into_iter().flatten() {
         ground(bar, BAR);
@@ -150,7 +150,7 @@ mod tests {
     fn shades(mode: Theme, window: &str, sheet: &str, accent: &str, folder: &str) -> Vec<Shade> {
         let palette = Palette {
             window: Fill::parse(window),
-            sheet: Color::parse(sheet),
+            sheet: Fill::parse(sheet),
             accent: Fill::parse(accent),
             folder: Color::parse(folder),
             ..Palette::default()

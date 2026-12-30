@@ -114,8 +114,8 @@ impl Dress {
             palette.preview.map(block),
             Some(block(palette.selection.unwrap_or(accent))),
             palette.card.map(|card| Tokens {
-                card: of_color(card),
-                ..block(card.into())
+                card: of_color(card.middle()),
+                ..block(card)
             }),
         ];
         let mut t = t;
@@ -123,25 +123,33 @@ impl Dress {
             tint(&mut t, colors.on.accent, palette.accent.is_some());
         }
         if palette.has_grounds() {
-            let sheet = colors.sheet;
+            let sheet = colors.sheet.middle();
             // What stands on the window itself, with no sheet between, has white to stand out with.
             let paper = if open && !t.dark {
                 sheet.toward(Color::WHITE, 0.6)
             } else {
                 sheet
             };
-            lay(&mut t, colors.window.middle(), sheet, paper, colors.panel, &colors.on);
+            lay(
+                &mut t,
+                colors.window.middle(),
+                sheet,
+                paper,
+                colors.panel.middle(),
+                &colors.on,
+            );
         }
         sweep(&mut t, palette.accent);
         color_code(&mut t, &palette.hues);
         color_folders(&mut t, palette, colors.on.folder, style.drawn.tones);
         // The sidebar is on the window, and has these colors too where it has none of its own.
-        let rail = if turned { colors.sheet.into() } else { colors.window };
+        let rail = if turned { colors.sheet } else { colors.window };
         color_drive_bars(&mut t, palette, rail);
         if let Some(selection) = palette.selection {
-            select(&mut t, selection.first);
+            select(&mut t, selection.first());
         }
-        let mut sheet = thin(veil(ruled(t, style.lines, palette.line), style), style);
+        let line = palette.line.map(Fill::first);
+        let mut sheet = thin(veil(ruled(t, style.lines, line), style), style);
         sheet.ground = Ground::plain(sheet.background);
         Self {
             // As it was, where nothing says another: a color that goes there and back is a hair off.
@@ -183,10 +191,10 @@ fn on_its_own(fill: Fill, stands_alone: bool, on: &Written, palette: &Palette, s
     color_folders(&mut t, palette, on.folder, style.drawn.tones);
     color_drive_bars(&mut t, palette, fill);
     if let Some(selection) = palette.selection.filter(|_| !stands_alone) {
-        select(&mut t, selection.first);
+        select(&mut t, selection.first());
     }
     t.ground = fill.into();
-    ruled(t, style.lines, palette.line)
+    ruled(t, style.lines, palette.line.map(Fill::first))
 }
 
 /// What is selected in `selection`: as much of it as leaves what is written there readable.
@@ -203,12 +211,8 @@ fn select(t: &mut Tokens, selection: Color) {
 
 /// The glint between the two colors of an `accent` that goes from one to another.
 fn sweep(t: &mut Tokens, accent: Option<Fill>) {
-    if let Some(Fill {
-        first,
-        second: Some(second),
-        ..
-    }) = accent
-    {
+    let ends = accent.and_then(|accent| Some((accent.first(), accent.second()?)));
+    if let Some((first, second)) = ends {
         (t.glint_from, t.glint_to) = (of_color(first), of_color(second));
     }
 }

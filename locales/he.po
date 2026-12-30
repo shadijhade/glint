@@ -2470,6 +2470,7 @@ msgstr "מחשב זה"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
@@ -2486,7 +2487,7 @@ msgid "Recycle Bin"
 msgstr "סל המיחזור"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2498,7 +2499,7 @@ msgid "Recent"
 msgstr "אחרונים"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3573,6 +3574,8 @@ msgid "Label"
 msgstr "תווית"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/dialogs/submit_theme.rs
@@ -3604,7 +3607,7 @@ msgid "Any folder"
 msgstr "כל תיקייה"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/plugins.rs
+#: crates/glint-model/src/plugins.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3617,19 +3620,21 @@ msgid "Pictures"
 msgstr "תמונות"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "סרטונים"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr "מוזיקה"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3660,7 +3665,7 @@ msgid "Audio"
 msgstr "שמע"
 
 #. the title of the settings about zip and 7z files.
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
@@ -3668,6 +3673,7 @@ msgid "Archives"
 msgstr "ארכיונים"
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3848,7 +3854,7 @@ msgstr "אתמול {time}"
 msgid "Small"
 msgstr "קטן"
 
-#: crates/glint-model/src/grid.rs
+#: crates/glint-model/src/grid.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Medium"
@@ -4019,14 +4025,14 @@ msgid ""
 msgstr ""
 "הייבוא נעצר, כיוון שלא ניתן היה לשמור את הסימונים הקודמים לביטול: {message}"
 
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Home"
 msgstr "בית"
 
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
@@ -4047,6 +4053,7 @@ msgid "Code"
 msgstr "קוד"
 
 #: crates/glint-model/src/plugins/check.rs
+#: crates/glint-model/src/style/syntax.rs
 msgid "Types"
 msgstr "טיפוסים"
 
@@ -4244,6 +4251,80 @@ msgstr "חיפושים"
 msgid "Plugins"
 msgstr "תוספים"
 
+#: crates/glint-model/src/style/emitter.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Dots"
+msgstr "נקודות"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Rings"
+msgstr "טבעות"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Streaks"
+msgstr "קווי אור"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Sparks"
+msgstr "ניצוצות"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the top"
+msgstr "מלמעלה"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the bottom"
+msgstr "מלמטה"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the left"
+msgstr "משמאל"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the right"
+msgstr "מימין"
+
+#: crates/glint-model/src/style/emitter.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Everywhere"
+msgstr "בכל מקום"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the header"
+msgstr "מהכותרת"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the corners"
+msgstr "מהפינות"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Always there"
+msgstr "תמיד שם"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Fades away"
+msgstr "דוהה"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Twinkles"
+msgstr "מנצנץ"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Pulses"
+msgstr "פועם"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Burns out"
+msgstr "נשרף וכבה"
+
+#: crates/glint-model/src/style/fill.rs
+msgid "Circle"
+msgstr "עיגול"
+
+#: crates/glint-model/src/style/fill.rs
+msgid "Ellipse"
+msgstr "אליפסה"
+
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
 msgstr "צבע ההדגשה"
@@ -4298,6 +4379,75 @@ msgstr "כותרת"
 msgid "Toolbar"
 msgstr "סרגל כלים"
 
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Round"
+msgstr "עגול"
+
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Squircle"
+msgstr "סופר־אליפסה"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Cut flat"
+msgstr "קיטום שטוח"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Two ridges"
+msgstr "שני רכסים"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Hollow"
+msgstr "קעור"
+
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Smooth"
+msgstr "חלק"
+
+#. a kind of glass, a little blurred.
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr "חלבית"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Brushed metal"
+msgstr "מתכת מוברשת"
+
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+msgid "Paper"
+msgstr "נייר"
+
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+msgid "Linen"
+msgstr "פשתן"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Iridescent"
+msgstr "ססגוני"
+
+#: crates/glint-model/src/style/material.rs
+msgid "From one side"
+msgstr "מצד אחד"
+
+#: crates/glint-model/src/style/material.rs
+msgid "From the pointer"
+msgstr "מהסמן"
+
+#: crates/glint-model/src/style/mood.rs
+msgid "Code projects"
+msgstr "פרויקטי קוד"
+
+#: crates/glint-model/src/style/mood.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/pane.rs
+msgid "Search results"
+msgstr "תוצאות חיפוש"
+
 #: crates/glint-model/src/style/parts.rs
 msgid "Header and bars"
 msgstr "כותרת וסרגלים"
@@ -4315,11 +4465,229 @@ msgstr "טקסט"
 msgid "Stickers"
 msgstr "מדבקות"
 
+#: crates/glint-model/src/style/postfx.rs
+msgid "Newspaper dots"
+msgstr "נקודות עיתון"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Two inks"
+msgstr "שני צבעי דיו"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Coarse pattern"
+msgstr "דוגמה גסה"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Fine pattern"
+msgstr "דוגמה עדינה"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Without a pattern"
+msgstr "ללא דוגמה"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Cut off"
+msgstr "קטום"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Scooped"
+msgstr "קעור"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Stepped"
+msgstr "מדורג"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Continuous"
+msgstr "רציף"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Double"
+msgstr "כפול"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dashed"
+msgstr "מקווקו"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dotted"
+msgstr "מנוקד"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Raised"
+msgstr "מובלט"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Sunken"
+msgstr "שקוע"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Ridge"
+msgstr "רכס"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Glowing"
+msgstr "זוהר"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Hairline"
+msgstr "דק מאוד"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Thick"
+msgstr "עבה"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Very thick"
+msgstr "עבה מאוד"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Compact"
+msgstr "צפוף"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Regular"
+msgstr "רגיל"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Wide"
+msgstr "רחב"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Airy"
+msgstr "אוורירי"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Part of the window"
+msgstr "חלק מהחלון"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Floating"
+msgstr "צף"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Ruled"
+msgstr "עם קו מפריד"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "None"
+msgstr "ללא"
+
+#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Lines"
+msgstr "קווים"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dotted lines"
+msgstr "קווים מנוקדים"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Curved lines"
+msgstr "קווים מעוגלים"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Plain"
+msgstr "פשוט"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Pills"
+msgstr "גלולות"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Slanted"
+msgstr "משופעות"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Ribbons"
+msgstr "רצועות"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Numbered"
+msgstr "ממוספרות"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Blocks"
+msgstr "בלוקים"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Striped"
+msgstr "מפוספס"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Thin"
+msgstr "דק"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Arrows"
+msgstr "חצים"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Slashes"
+msgstr "לוכסנים"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Tight"
+msgstr "צפוף"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Normal"
+msgstr "רגיל"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Very wide"
+msgstr "רחב מאוד"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "In two colors"
+msgstr "בשני צבעים"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Shadow"
+msgstr "צל"
+
+#. how something is drawn: only a line round it, or as pictures of lines.
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Outlined"
+msgstr "קו מתאר"
+
 #: crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Black and white"
 msgstr "שחור-לבן"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Northern lights"
+msgstr "זוהר הצפון"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Flowing colors"
+msgstr "צבעים זורמים"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Light in water"
+msgstr "אור במים"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Nebula"
+msgstr "ערפילית"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Grid to the horizon"
+msgstr "רשת עד האופק"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Contour lines"
+msgstr "קווי גובה"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Silk"
+msgstr "משי"
 
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
@@ -4372,6 +4740,21 @@ msgstr "בהיר"
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Dark"
 msgstr "כהה"
+
+#. a way to blend two colors: the plain one that screens use.
+#: crates/glint-model/src/style/space.rs
+msgid "As screens mix"
+msgstr "כמו שמסכים מערבבים"
+
+#. a way to blend two colors: evenly to the eye, with no dull middle.
+#: crates/glint-model/src/style/space.rs
+msgid "As the eye mixes"
+msgstr "כמו שהעין מערבבת"
+
+#. a way to blend two colors: through the colors of the rainbow that lie between them.
+#: crates/glint-model/src/style/space.rs
+msgid "Through the hues"
+msgstr "דרך הגוונים"
 
 #: crates/glint-model/src/style/sticker.rs
 msgid "Behind"
@@ -4461,6 +4844,107 @@ msgstr "זוהרת"
 msgid "Passes by"
 msgstr "חולפת"
 
+#. how a sticker moves: to and fro, as a lantern that hangs from a hook.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Swings"
+msgstr "מתנדנדת"
+
+#. how a sticker moves: it grows a little and shrinks again, as something asleep.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Breathes"
+msgstr "נושמת"
+
+#. how a sticker moves: round and round, as a moon.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Circles"
+msgstr "חגה"
+
+#. how a sticker moves: gently up and down while it tilts, as a boat.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Bobs"
+msgstr "מתנודדת"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Light and dark"
+msgstr "בהיר וכהה"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Only in the dark"
+msgstr "רק בכהה"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Only in the light"
+msgstr "רק בבהיר"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Keywords"
+msgstr "מילות מפתח"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Texts"
+msgstr "מחרוזות"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Numbers"
+msgstr "מספרים"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Functions"
+msgstr "פונקציות"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Comments"
+msgstr "הערות"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Operators"
+msgstr "אופרטורים"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Attributes"
+msgstr "תכונות"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Macros"
+msgstr "מאקרו"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Added lines"
+msgstr "שורות שנוספו"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Changed lines"
+msgstr "שורות ששונו"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Removed lines"
+msgstr "שורות שהוסרו"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+msgid "Each kind its own"
+msgstr "לכל סוג צבע משלו"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "In harmony with the accent"
+msgstr "בהרמוניה עם צבע ההדגשה"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Shades of the accent"
+msgstr "גוני צבע ההדגשה"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Neon"
+msgstr "ניאון"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+msgid "Pastel"
+msgstr "פסטל"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "By heat"
+msgstr "לפי חום"
+
 #: crates/glint-model/src/style.rs
 msgid "Square"
 msgstr "ישר"
@@ -4474,22 +4958,8 @@ msgid "Soft"
 msgstr "רך"
 
 #: crates/glint-model/src/style.rs
-msgid "Round"
-msgstr "עגול"
-
-#: crates/glint-model/src/style.rs
 msgid "Very round"
 msgstr "עגול מאוד"
-
-#: crates/glint-model/src/style.rs
-msgid "Compact"
-msgstr "צפוף"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Regular"
-msgstr "רגיל"
 
 #: crates/glint-model/src/style.rs
 msgid "Roomy"
@@ -4521,10 +4991,6 @@ msgstr "סמלים ומילים"
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Icons only"
 msgstr "סמלים בלבד"
-
-#: crates/glint-model/src/style.rs
-msgid "Floating"
-msgstr "צף"
 
 #: crates/glint-model/src/style.rs
 msgid "Flat"
@@ -4565,15 +5031,6 @@ msgstr "משתי פינות"
 #: crates/glint-model/src/style.rs
 msgid "All over"
 msgstr "בכל מקום"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/general.rs
-msgid "None"
-msgstr "ללא"
-
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Dots"
-msgstr "נקודות"
 
 #: crates/glint-model/src/style.rs
 msgid "Scan lines"
@@ -4675,10 +5132,6 @@ msgid "Rays"
 msgstr "קרניים"
 
 #: crates/glint-model/src/style.rs
-msgid "Ribbons"
-msgstr "רצועות"
-
-#: crates/glint-model/src/style.rs
 msgid "Circuit board"
 msgstr "מעגל מודפס"
 
@@ -4741,10 +5194,6 @@ msgid "Strong"
 msgstr "עבה"
 
 #: crates/glint-model/src/style.rs
-msgid "Part of the window"
-msgstr "חלק מהחלון"
-
-#: crates/glint-model/src/style.rs
 msgid "Card"
 msgstr "כרטיס"
 
@@ -4769,11 +5218,6 @@ msgstr "גם הגיליון של הקבצים"
 msgid "Clear as water"
 msgstr "צלול כמים"
 
-#. a kind of glass, a little blurred.
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Frosted"
-msgstr "חלבית"
-
 #. a kind of glass, very blurred.
 #: crates/glint-model/src/style.rs
 msgid "Milky"
@@ -4795,10 +5239,6 @@ msgstr "עמוק"
 #: crates/glint-model/src/style.rs
 msgid "Hard"
 msgstr "קשיח"
-
-#: crates/glint-model/src/style.rs
-msgid "Plain"
-msgstr "פשוט"
 
 #: crates/glint-model/src/style.rs
 msgid "Lines between"
@@ -4862,14 +5302,21 @@ msgstr "מילוי"
 msgid "Full color"
 msgstr "צבע מלא"
 
-#. how something is drawn: only a line round it, or as pictures of lines.
-#: crates/glint-model/src/style.rs
-msgid "Outlined"
-msgstr "קו מתאר"
-
 #: crates/glint-model/src/style.rs
 msgid "Line at the edge"
 msgstr "קו בקצה"
+
+#: crates/glint-model/src/style.rs
+msgid "Corner ticks"
+msgstr "סימני פינות"
+
+#: crates/glint-model/src/style.rs
+msgid "Glow"
+msgstr "זוהר"
+
+#: crates/glint-model/src/style.rs
+msgid "Your own frame"
+msgstr "מסגרת משלך"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
 msgid "Glass"
@@ -4886,18 +5333,6 @@ msgstr "פיקסלים"
 #: crates/glint-model/src/style.rs
 msgid "Sketch"
 msgstr "סקיצה"
-
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Neon"
-msgstr "ניאון"
-
-#: crates/glint-model/src/style.rs
-msgid "Each kind its own"
-msgstr "לכל סוג צבע משלו"
-
-#: crates/glint-model/src/style.rs
-msgid "Pastel"
-msgstr "פסטל"
 
 #: crates/glint-model/src/style.rs
 msgid "Muted"
@@ -4920,14 +5355,6 @@ msgstr "תיקיות בצבע"
 #: crates/glint-model/src/style.rs
 msgid "All in color"
 msgstr "הכול בצבע"
-
-#: crates/glint-model/src/style.rs
-msgid "Thin"
-msgstr "דק"
-
-#: crates/glint-model/src/style.rs
-msgid "Thick"
-msgstr "עבה"
 
 #: crates/glint-model/src/style.rs
 msgid "Sharp"
@@ -5037,14 +5464,6 @@ msgstr "ללא מרקם"
 #: crates/glint-model/src/wallpaper.rs
 msgid "Scanlines"
 msgstr "קווי סריקה"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Linen"
-msgstr "פשתן"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Paper"
-msgstr "נייר"
 
 #: crates/glint-model/src/wallpaper.rs
 msgid "Cinema"
@@ -8696,13 +9115,6 @@ msgstr "מיין לפי"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "מיין לפי {name}"
-
-#: crates/glint-views/src/components/file_grid/mod.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/pane.rs
-msgid "Search results"
-msgstr "תוצאות חיפוש"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs
@@ -13321,10 +13733,6 @@ msgid "Shown on"
 msgstr "מוצג עבור"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Everywhere"
-msgstr "בכל מקום"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Kind of items"
 msgstr "סוג הפריטים"
 
@@ -15409,11 +15817,6 @@ msgstr "פינות סרגל הכלים"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "What the files lie on"
 msgstr "המשטח שמתחת לקבצים"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Lines"
-msgstr "קווים"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

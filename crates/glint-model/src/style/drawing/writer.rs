@@ -10,6 +10,8 @@ use std::borrow::Cow;
 
 /// How the element begins that says where a sign goes. No other has a name this long.
 pub(super) const MARK: &str = "<rect id=\"mark\"";
+/// How the element begins that says which part of a frame is its middle.
+pub(super) const SLICE: &str = "<rect id=\"slice\"";
 
 /// What is so where nothing is said of it. What a drawing says of these is of use only when it says something else
 /// somewhere.
@@ -147,6 +149,7 @@ fn said<'a>(
     let (first, id) = match part.kind {
         Kind::Svg => ([("xmlns", SVG.into()), ("viewBox", view.text().into())], None),
         Kind::Mark => (<[(&str, Cow<str>); 2]>::default(), Some("mark")),
+        Kind::Slice => (<[(&str, Cow<str>); 2]>::default(), Some("slice")),
         _ => (<[(&str, Cow<str>); 2]>::default(), name),
     };
     let mut all = Vec::from(first);

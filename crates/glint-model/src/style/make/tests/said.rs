@@ -276,7 +276,7 @@ fn a_color_that_was_named_carries_the_theme() {
         let shade = SHADES.iter().find(|shade| shade.name() == named).unwrap();
         for theme in themes_of(named) {
             for dark in [false, true] {
-                let accent = Oklch::of(theme.style.palette(dark).accent.unwrap().first);
+                let accent = Oklch::of(theme.style.palette(dark).accent.unwrap().first());
                 let away = accent.way_to(shade.tint.shade().hue).abs();
                 assert!(accent.chroma > 0.07 && away <= 15., "{named}: {accent:?}");
             }
@@ -286,7 +286,7 @@ fn a_color_that_was_named_carries_the_theme() {
     for theme in themes_of("yellow") {
         let day = theme.style.light;
         let is_yellow = |fill: Option<Fill>| {
-            let own = Oklch::of(fill.unwrap_or(Fill::plain(Color::WHITE)).first);
+            let own = Oklch::of(fill.unwrap_or(Fill::plain(Color::WHITE)).first());
             own.chroma > 0.09 && (75. ..=112.).contains(&own.hue)
         };
         assert!(is_yellow(theme.style.dark.accent), "{:?}", theme.style.dark.accent);
@@ -294,7 +294,7 @@ fn a_color_that_was_named_carries_the_theme() {
     }
     for theme in themes_of("black and gold") {
         let window = theme.style.dark.window.unwrap();
-        assert!(is_dark(&theme) && Oklch::of(window.first).light < 0.2);
+        assert!(is_dark(&theme) && Oklch::of(window.first()).light < 0.2);
     }
 }
 

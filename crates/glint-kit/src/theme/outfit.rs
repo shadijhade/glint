@@ -210,7 +210,7 @@ mod tests {
     fn dressed() -> Settings {
         let mut settings = Settings::default();
         let style = &mut settings.style;
-        style.dark.sheet = Color::parse("#102030");
+        style.dark.sheet = Color::parse("#102030").map(Fill::plain);
         style.dark.accent = Color::parse("#ffcc00").map(Fill::plain);
         style.dark.sidebar = Color::parse("#203040").map(Fill::plain);
         style.corners = Corners::Square;

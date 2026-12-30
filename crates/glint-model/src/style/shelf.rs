@@ -223,12 +223,12 @@ impl Hue {
         const CUT: f64 = 12.;
         let grounds = [
             palette.window.map(Fill::middle),
-            palette.sheet,
+            palette.sheet.map(Fill::middle),
             palette.head.map(Fill::middle),
             palette.title.map(Fill::middle),
             palette.sidebar.map(Fill::middle),
         ];
-        let signs = [palette.accent.map(|fill| fill.first), palette.folder];
+        let signs = [palette.accent.map(Fill::first), palette.folder];
         let told = |colors: &[Option<Color>], least: f64| {
             let colors = colors.iter().flatten().map(|color| Oklch::of(*color));
             colors.into_iter().find(|color| color.chroma >= least)
@@ -530,7 +530,7 @@ mod tests {
     fn listed(name: &str, dark: bool, ground: &str, tags: &[&str]) -> Listed {
         let palette = Palette {
             window: Fill::parse(ground),
-            sheet: Color::parse(ground),
+            sheet: Fill::parse(ground),
             ..Palette::default()
         };
         Listed {

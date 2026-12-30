@@ -246,7 +246,7 @@ impl Part {
         let says = |name| !self.said(name).is_empty();
         match self.kind {
             Kind::Path => says("d"),
-            Kind::Rect | Kind::Mark => says("width") && says("height"),
+            Kind::Rect | Kind::Mark | Kind::Slice => says("width") && says("height"),
             Kind::Circle => says("r"),
             Kind::Ellipse => (says("rx") || says("ry")) && !self.is_flat(["rx", "ry"]),
             Kind::Polyline | Kind::Polygon => says("points"),
@@ -523,15 +523,25 @@ impl Reader {
         }
         let id = element.attribute("id");
         // Inkscape writes the name a person gives a shape apart from its id.
-        let mut names = [id, element.attribute("inkscape:label")].into_iter().flatten();
-        let can_be_mark = kind == Kind::Rect && above != Kind::Clip;
-        let is_mark = can_be_mark && names.any(|name| name.trim().eq_ignore_ascii_case("mark"));
-        let mut part = Part::new(if is_mark { Kind::Mark } else { kind }, Some(within));
+        let names = [id, element.attribute("inkscape:label")];
+        let is_named = |sought: &str| {
+            let mut names = names.iter().flatten();
+            names.any(|name| name.trim().eq_ignore_ascii_case(sought))
+        };
+        let is_mark = kind == Kind::Rect && above != Kind::Clip && is_named("mark");
+        // The middle of a frame is told in the drawing's own measure: it counts where nothing moves it.
+        let is_slice = kind == Kind::Rect && above == Kind::Svg && is_named("slice");
+        let own = match (is_mark, is_slice) {
+            (true, _) => Kind::Mark,
+            (false, true) => Kind::Slice,
+            (false, false) => kind,
+        };
+        let mut part = Part::new(own, Some(within));
         part.take(said);
-        if is_mark {
-            self.settle_mark(&mut part);
-        } else {
-            part.id = id.filter(|_| element.is_first).map(str::to_owned);
+        match own {
+            Kind::Mark => self.settle_mark(&mut part),
+            Kind::Slice => self.settle_lengths(&mut part),
+            _ => part.id = id.filter(|_| element.is_first).map(str::to_owned),
         }
         let has_room = kind != Kind::Svg || self.settle_inner(&mut part, said);
         if !has_room || !part.is_whole() {
@@ -547,18 +557,23 @@ impl Reader {
     /// Settles what the rectangle for a sign says: where it is in pixels, and a color where it has one. One that can't
     /// be seen is there to show where the sign goes and says nothing of how.
     fn settle_mark(&self, mark: &mut Part) {
-        let (width, height) = self.view.map_or((0., 0.), |view| view.size);
-        for (name, whole) in [("x", width), ("y", height), ("width", width), ("height", height)] {
-            if let Some(length @ Length::Percent(_)) = Length::read(mark.said(name)) {
-                mark.say(name, written(length.within(whole)));
-            }
-        }
+        self.settle_lengths(mark);
         if mark.said("opacity") == "0" {
             mark.say("opacity", String::new());
         }
         let colored = matches!(mark.fill.flat, Some(Flat::Fixed(..) | Flat::Named(_)));
         if !colored || mark.fill.gradient.id.is_some() || mark.fill.share == Some(0.) {
             mark.fill = Coat::default();
+        }
+    }
+
+    /// Says where a rectangle is in the drawing's own measure, where it says so in hundredths of the drawing.
+    fn settle_lengths(&self, part: &mut Part) {
+        let (width, height) = self.view.map_or((0., 0.), |view| view.size);
+        for (name, whole) in [("x", width), ("y", height), ("width", width), ("height", height)] {
+            if let Some(length @ Length::Percent(_)) = Length::read(part.said(name)) {
+                part.say(name, written(length.within(whole)));
+            }
         }
     }
 

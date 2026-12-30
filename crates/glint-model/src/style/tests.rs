@@ -19,20 +19,20 @@ fn lamp() -> Drawing {
 /// A palette with a color for everything.
 fn palette() -> Palette {
     Palette {
-        window: Some(fill("#101418 to #18202a at 135")),
-        title: Some(fill("#0c1014")),
-        sidebar: Some(fill("#0e1822 to #101418")),
-        sheet: Some(color("#161b20")),
-        head: Some(fill("#24506b to #4cc2a0 at 90")),
-        toolbar: Some(fill("#4cc2a0")),
-        preview: Some(fill("#12171c")),
-        panel: Some(color("#1d242b")),
-        card: Some(color("#222a32")),
+        window: Some(fill("oklch(#101418, #141a22 40%, #18202a) at 135")),
+        title: Some(fill("radial(#0c1014, #10161c at 30% 20%)")),
+        sidebar: Some(fill("oklab(#0e1822, #101418)")),
+        sheet: Some(fill("#161b20 to #181e24")),
+        head: Some(fill("conic(#24506b, #4cc2a0, #24506b from 90)")),
+        toolbar: Some(fill("mesh(2x2: #4cc2a0, #46b898, #40ae90 +10 -5, #3aa488)")),
+        preview: Some(fill("srgb(#12171c, #141a20 30%, #161d24)")),
+        panel: Some(fill("#1d242b to #20282f at 90")),
+        card: Some(fill("oklab(#222a32, #262e36)")),
         text: Some(color("#e6edf3")),
         quiet: Some(color("#93a1ad")),
-        accent: Some(fill("#4cc2a0 to #6fd3ff at 90")),
-        selection: Some(fill("#d9a441")),
-        line: Some(color("#2a333c")),
+        accent: Some(fill("oklch(#4cc2a0, #6fd3ff) at 90")),
+        selection: Some(fill("radial(#d9a441, #e0b050)")),
+        line: Some(fill("#2a333c to #323c46")),
         drive_bar: Some(color("#5fb3f0")),
         folder: Some(color("#d9a441")),
         hues: Hues {
@@ -45,12 +45,28 @@ fn palette() -> Palette {
             purple: Some(color("#bd93f9")),
             pink: Some(color("#ff79c6")),
         },
-        glow: Some(fill("#ff4d8d to #7c5cff at 90")),
+        glow: Some(fill("oklch(#ff4d8d, #b84dff, #7c5cff) at 90")),
         pattern_color: Some(color("#ffe08a")),
         weather_color: Some(color("#cfe8ff")),
         scene: Some(Scene::City),
         pattern: Some(Pattern::Dots),
         weather: Some(Weather::Rain),
+        syntax: Some(SyntaxColors {
+            keyword: Some(color("#c678dd")),
+            string: Some(color("#98c379")),
+            number: Some(color("#d19a66")),
+            function: Some(color("#61afef")),
+            type_name: Some(color("#e5c07b")),
+            comment: Some(color("#7f848e")),
+            operator: Some(color("#56b6c2")),
+            tag: Some(color("#e06c75")),
+            attr: Some(color("#d19a66")),
+            macro_name: Some(color("#56b6c2")),
+            diff_add: Some(color("#98c379")),
+            diff_mod: Some(color("#e5c07b")),
+            diff_del: Some(color("#e06c75")),
+        }),
+        treemap: Some(TreemapTone::Neon),
     }
 }
 
@@ -71,6 +87,22 @@ fn stuck() -> Sticker {
         room: 640,
         keeps_clear: true,
         draw: Motif::parse("cat").unwrap(),
+        frames: ["own:lamp", "dog"]
+            .iter()
+            .filter_map(|frame| Motif::parse(frame))
+            .collect(),
+        fps: 6,
+        ping_pong: true,
+        pivot: Spot::Bottom,
+        speed: Percent::new(80),
+        reach: Percent::new(20),
+        parallax: Parallax {
+            scroll_x: -10,
+            scroll_y: 25,
+            pointer_x: 5,
+            pointer_y: -100,
+        },
+        mode: ModeFilter::Dark,
     }
 }
 
@@ -138,6 +170,8 @@ fn dressed() -> Style {
             picture: false,
             chips: false,
             band: false,
+            tracking: HeadTracking::Editorial,
+            effect: HeadEffect::Gradient,
         },
         tabs: TabsAt::Top,
         tab_marks: Some(Marks::Line),
@@ -162,6 +196,115 @@ fn dressed() -> Style {
         .into_iter()
         .collect(),
         drawings: Drawings::default().with("lamp", Some(lamp())),
+        ..carved()
+    }
+}
+
+/// What a style can say since Glint's second engine, each of it said.
+fn carved() -> Style {
+    Style {
+        shape: CornerShape::Chamfer,
+        shapes: CornerShapes {
+            rows: Some(CornerShape::Squircle),
+            tabs: Some(CornerShape::Notch),
+            controls: Some(CornerShape::Step),
+            panels: Some(CornerShape::Round),
+            sheet: Some(CornerShape::Squircle),
+            bar: Some(CornerShape::Notch),
+        },
+        line_style: LineStyle::BevelRaised,
+        line_width: LineWidth::Thick,
+        card_gap: CardGap::Airy,
+        rail: RailStyle::Floating,
+        guides: TreeGuides::Curved,
+        tab_shape: TabShape::Angled,
+        meter: MeterStyle::Segmented,
+        crumbs: CrumbStyle::Ribbons,
+        material: said(
+            r#"{"blur":24,"refraction":-12,"bevelDepth":8,"bevelProfile":"squircle","dispersion":20,
+            "saturation":140,"rimIntensity":120,"rimWidth":15,"causticShadow":30,"finish":"brushedMetal",
+            "lightMode":"pointer"}"#,
+        ),
+        materials: said(
+            r#"{"sheet":{"blur":4},"sidebar":{"finish":"linen"},"toolbar":{"blur":40},
+            "floating":{"saturation":200},"cards":{"bevelDepth":2},"fields":{"rimWidth":8},"head":{"blur":0}}"#,
+        ),
+        backdrop: said(
+            r#"{"kind":"custom","ops":[["fbm","r1","p",2.5,4],["mix","r0","@window","@accent","r1"]],
+            "strength":70,"speed":20,"scale":65}"#,
+        ),
+        post: said(
+            r##"{"crt":{"scanlines":40,"mask":10,"curvature":25,"bloom":30},"print":{"kind":"risograph",
+            "angle":30,"frequency":70,"offset":true},"dither":{"kind":"bayer8","levels":4},
+            "bloom":{"strength":55,"threshold":80},"grain":{"strength":35,"tint":"accent"},
+            "vignette":{"strength":45,"tint":"#102030"}}"##,
+        ),
+        emitters: said(
+            r##"[{"draw":"own:lamp","on":"head","from":"corners","amount":70,"size":[4,18],"planes":3,
+            "velocity":[-20,60],"spread":45,"sway":[12,30],"tumble":true,"spin":90,"life":"twinkle","halo":true,
+            "colors":["accent","#ffcc00"],"mode":"light"},{"draw":"streak"}]"##,
+        ),
+        cycle: said(
+            r##"{"stops":[{"hour":6,"dark":{"window":"#102040"},"light":{"accent":"#ff8800"},
+            "glowStrength":30,"sceneStrength":20,"patternStrength":10,"weatherStrength":5,"seeThrough":15},
+            {"hour":19.5,"dark":{"glow":"#402010 to #201040"}}]}"##,
+        ),
+        moods: said(
+            r##"{"music":{"accent":"#ff4d8d","glow":"#ff4d8d to #7c5cff","head":"#201428",
+            "headDrawing":"own:lamp","scene":"city","weather":"stars","emitters":[{"draw":"spark"}],
+            "backdropFx":"aurora"},"code":{"accent":"#50fa7b"}}"##,
+        ),
+        apart: Aparts {
+            light: said(r#"{"glowStrength":10,"glass":"floats"}"#),
+            dark: Some(Box::new(apart())),
+        },
+        ..Style::default()
+    }
+}
+
+/// What `text` says, which is something.
+fn said<T: serde::de::DeserializeOwned + Default + PartialEq + std::fmt::Debug>(text: &str) -> T {
+    let said: T = serde_json::from_str(text).unwrap();
+    assert_ne!(said, T::default(), "{text}");
+    said
+}
+
+/// A mode that says something of everything it can say.
+fn apart() -> Apart {
+    Apart {
+        scene_strength: Some(Percent::new(15)),
+        pattern_strength: Some(Percent::new(25)),
+        weather_strength: Some(Percent::new(65)),
+        glow_from: Some(GlowFrom::Accent),
+        glow_shape: Some(GlowShape::Lamp),
+        glow_strength: Some(Percent::new(95)),
+        see_through: Some(Percent::new(5)),
+        desktop: Some(Percent::new(40)),
+        film: Some(Film::Scan),
+        post_fx: said(r#"{"bloom":{"strength":10}}"#),
+        backdrop_fx: said(r#""nebula""#),
+        glass: Some(GlassOn::All),
+        glass_kind: Some(GlassKind::Clear),
+        glass_tint: Some(Percent::new(5)),
+        material: said(r#"{"blur":2}"#),
+        lines: Some(Lines::None),
+        line_style: Some(LineStyle::Glow),
+        line_width: Some(LineWidth::Bold),
+        depth: Some(Depth::Deep),
+        corners: Some(Corners::Square),
+        corner_shape: Some(CornerShape::Step),
+        marks: Some(Marks::Brackets),
+        tab_marks: Some(Marks::Glow),
+        rows: Some(Rows::Ruled),
+        tiles: Some(Tiles::Shelf),
+        icons: Some(Icons::Neon),
+        tones: Some(Tones::Ink),
+        names: Some(Names::Folders),
+        strokes: Some(Strokes::Sharp),
+        head_cover: Some(HeadCover::Wash),
+        head_weight: Some(HeadWeight::Thin),
+        emblem: Motif::parse("moon"),
+        folder_sign: Motif::parse("star"),
     }
 }
 
@@ -177,6 +320,7 @@ fn whole() -> ThemeFile {
         font: "Bahnschrift".into(),
         head_font: "Georgia".into(),
         code_font: "Consolas".into(),
+        number_font: "Cascadia Mono".into(),
         text_weight: TextWeight::Semibold,
         stripes: true,
         style: dressed(),
@@ -399,6 +543,7 @@ fn a_theme_touches_nothing_but_looks() {
     settings.font.clear();
     settings.head_font.clear();
     settings.code_font.clear();
+    settings.number_font.clear();
     settings.text_weight = usual.text_weight;
     settings.list = usual.list;
     settings.style.clone_from(&usual.style);
@@ -642,9 +787,26 @@ fn every_option_a_theme_can_have_differs_from_glints_own_in_the_whole_one() {
         assert!(written.contains_key(*key), "{key}");
     }
     let palette = written["dark"].as_object().unwrap();
-    for key in Palette::FIELDS {
+    for key in Palette::FIELDS.iter().chain(Apart::FIELDS) {
         assert!(palette.contains_key(*key), "{key}");
     }
+    // And so on, down into what has options of its own.
+    for (key, fields) in [
+        ("material", MaterialSpec::FIELDS),
+        ("materials", Materials::FIELDS),
+        ("postFx", PostFx::FIELDS),
+    ] {
+        let inner = written[key].as_object().unwrap();
+        for field in fields {
+            assert!(inner.contains_key(*field), "{key}.{field}");
+        }
+    }
+    let fields = |value: &serde_json::Value| value.as_object().unwrap().len();
+    assert_eq!(fields(&written["postFx"]["crt"]), Crt::FIELDS.len());
+    assert_eq!(fields(&written["postFx"]["print"]), Print::FIELDS.len());
+    assert_eq!(fields(&written["cycle"]["stops"][0]), CycleStop::FIELDS.len());
+    assert_eq!(fields(&written["moods"]["music"]), MoodOverride::FIELDS.len());
+    assert_eq!(fields(&written["stickers"][0]["parallax"]), Parallax::FIELDS.len());
 }
 
 #[test]
@@ -767,7 +929,7 @@ fn an_empty_palette_leaves_the_usual_colors() {
         let colors = Palette::default().colors(dark, &usual, false);
         assert_eq!(
             (colors.window, colors.sheet, colors.panel),
-            (usual.window.into(), usual.sheet, usual.panel)
+            (usual.window.into(), usual.sheet.into(), usual.panel.into())
         );
         assert_eq!((colors.on.text, colors.on.folder), (usual.text, None));
         assert_eq!(colors.on_window, colors.on);
@@ -782,10 +944,11 @@ fn a_ground_that_is_not_named_goes_with_the_one_that_is() {
     };
     let colors = plum.colors(true, &USUAL_DARK, false);
     assert_eq!(colors.window, fill("#1d1024"), "a dark window is kept as chosen");
-    assert!(colors.window.first.luminance() < colors.sheet.luminance());
-    assert!(colors.sheet.luminance() < colors.panel.luminance());
-    let [r, g, b] = colors.sheet.0;
-    assert!(g < r && r < b, "the sheet is plum too: {}", colors.sheet.hex());
+    let (sheet, panel) = (colors.sheet.middle(), colors.panel.middle());
+    assert!(colors.window.first().luminance() < sheet.luminance());
+    assert!(sheet.luminance() < panel.luminance());
+    let [r, g, b] = sheet.0;
+    assert!(g < r && r < b, "the sheet is plum too: {}", sheet.hex());
 }
 
 #[test]
@@ -798,7 +961,10 @@ fn a_window_can_be_dark_round_light_files_and_light_round_dark_ones() {
         };
         let c = palette.colors(dark, &usual, false);
         assert_eq!(c.window, fill(window), "as chosen");
-        assert_eq!((c.sheet, c.panel, c.on.text), (usual.sheet, usual.panel, usual.text));
+        assert_eq!(
+            (c.sheet, c.panel, c.on.text),
+            (usual.sheet.into(), usual.panel.into(), usual.text)
+        );
         assert_eq!(
             c.on_window.text.is_dark(),
             dark,
@@ -806,7 +972,7 @@ fn a_window_can_be_dark_round_light_files_and_light_round_dark_ones() {
         );
         // Files that are on the window itself have to be read on it in the mode's own colors.
         let open = palette.colors(dark, &usual, true);
-        assert_eq!(open.window, open.sheet.into());
+        assert_eq!(open.window, open.sheet);
         assert_eq!(open.window.is_dark(), dark);
         assert_eq!(open.on_window, open.on);
     }
@@ -825,8 +991,8 @@ fn whatever_colors_are_chosen_everything_written_can_be_read() {
                 let (panel, text) = (some[(i + j) % some.len()], some[(i * 3 + j) % some.len()]);
                 let palette = Palette {
                     window: Some(window.into()),
-                    sheet: Some(sheet),
-                    panel: Some(panel),
+                    sheet: Some(sheet.into()),
+                    panel: Some(panel.into()),
                     text: Some(text),
                     quiet: Some(sheet),
                     accent: Some(window.into()),
@@ -835,7 +1001,7 @@ fn whatever_colors_are_chosen_everything_written_can_be_read() {
                 };
                 for open in [false, true] {
                     let c = palette.colors(dark, &usual, open);
-                    for (ground, on) in [(c.sheet.into(), c.on), (c.panel.into(), c.on), (c.window, c.on_window)] {
+                    for (ground, on) in [(c.sheet, c.on), (c.panel, c.on), (c.window, c.on_window)] {
                         for written in [on.text, on.quiet, on.accent] {
                             let reads = ground.contrast(written);
                             assert!(reads >= 4.5, "{} on {} is {reads:.2}", written.hex(), ground.text());
@@ -859,7 +1025,7 @@ fn a_fill_reads_as_it_is_written() {
     for text in ["#1b1030", "#1b1030 to #ff4d8d", "#1b1030 to #ff4d8d at 90"] {
         assert_eq!(fill(text).text(), text);
     }
-    assert_eq!(fill("#fff to #000 at 450deg").angle, 90);
+    assert_eq!(fill("#fff to #000 at 450deg").angle(), 90);
     assert_eq!(fill("#abc at 20"), color("#abc").into(), "one color goes no way");
     for wrong in [
         "",
@@ -949,7 +1115,7 @@ fn a_sticker_that_cannot_be_drawn_is_left_out_and_one_that_is_far_off_is_kept_ne
     assert_eq!(style.stickers.len(), 2);
     assert_eq!(style.stickers[0], Sticker::new(Motif::parse("cat").unwrap()));
     let crab = &style.stickers[1];
-    assert_eq!((crab.size, crab.x, crab.y, crab.turn), (1000, 4000, -4000, 5));
+    assert_eq!((crab.size, crab.x, crab.y, crab.turn), (2400, 4000, -4000, 5));
     assert_eq!(
         (crab.at, crab.ink, crab.strength),
         (Spot::BottomEnd, Ink::default(), Percent::ALL)
@@ -974,9 +1140,17 @@ fn a_sticker_that_moves_begins_at_its_place_and_stays_near_it() {
         assert!((first.seen - 1.).abs() < 1e-6, "{moves:?}");
         let way: Vec<Moved> = (0..4000).map(at).collect();
         assert_eq!(way.iter().any(|now| *now != first), moves != Moves::Still, "{moves:?}");
+        // One that goes round is as far under its place as its round is high.
+        let near = if moves == Moves::Orbits { 40. } else { 10. };
         assert!(
             way.iter()
-                .all(|now| now.down.abs() <= 10. && (0.399..=1.).contains(&now.seen))
+                .all(|now| now.down.abs() <= near && (0.399..=1.).contains(&now.seen)),
+            "{moves:?}"
+        );
+        assert!(
+            way.iter()
+                .all(|now| now.turn.abs() <= 12. && (0.95..=1.05).contains(&now.scale)),
+            "{moves:?}"
         );
         // None leaps, but where it comes in again.
         let leaps = way.windows(2).filter(|two| (two[1].across - two[0].across).abs() > 1.);
@@ -1247,4 +1421,74 @@ fn a_mixer_keeps_its_hue_through_gray_and_black() {
             value: 0.
         }
     );
+}
+
+/// The themes that people have made, where this machine has them: `GLINT_THEMES` names their folder. Each reads, is
+/// written as the theme it was, and has nothing in it that an older Glint didn't have: it is drawn as it was.
+#[test]
+fn every_theme_that_people_made_is_the_theme_it_was() {
+    let Some(folder) = std::env::var_os("GLINT_THEMES") else {
+        return;
+    };
+    let keys = |value: &serde_json::Value| -> HashSet<String> {
+        let fields = value.as_object().map(|fields| fields.keys().cloned().collect());
+        fields.unwrap_or_default()
+    };
+    let mut read = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|ending| ending != "json") {
+            continue;
+        }
+        let name = path.display();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let theme = ThemeFile::parse(&text).unwrap_or_else(|why| panic!("{name}: {why}"));
+        let written = theme.text().unwrap();
+        assert_eq!(ThemeFile::parse(&written).as_ref(), Ok(&theme), "{name}");
+        let [was, is] = [&text, &written].map(|text| serde_json::from_str::<serde_json::Value>(text).unwrap());
+        // Nothing is written that the file didn't say, in the style or in either palette.
+        let parts = [
+            (&was["style"], &is["style"]),
+            (&was["style"]["dark"], &is["style"]["dark"]),
+            (&was["style"]["light"], &is["style"]["light"]),
+        ];
+        for (was, is) in parts {
+            let more: Vec<String> = keys(is).difference(&keys(was)).cloned().collect();
+            assert_eq!(more, Vec::<String>::new(), "{name}");
+        }
+        let style = &theme.style;
+        assert!(
+            !make_is_carved(style) && style.apart.is_empty() && style.moods.is_empty(),
+            "{name}"
+        );
+        assert!(style.cycle.is_none() && style.materials.is_empty(), "{name}");
+        assert_eq!(*style.resolved_for(true), *style, "{name}");
+        for sticker in style.stickers.iter() {
+            assert!(sticker.frames.is_empty() && sticker.parallax.is_none(), "{name}");
+            assert_eq!(
+                (sticker.speed, sticker.reach),
+                (Sticker::USUAL, Sticker::USUAL),
+                "{name}"
+            );
+        }
+        read += 1;
+    }
+    assert!(read > 100, "{read} themes");
+}
+
+/// Whether `style` has any of the shapes, materials and pictures that came with the second engine.
+fn make_is_carved(style: &Style) -> bool {
+    let usual = Style::default();
+    let (head, own) = (style.head, usual.head);
+    (style.shape, style.shapes) != (usual.shape, usual.shapes)
+        || (style.line_style, style.line_width) != (usual.line_style, usual.line_width)
+        || (style.card_gap, style.rail, style.guides) != (usual.card_gap, usual.rail, usual.guides)
+        || (style.tab_shape, style.meter, style.crumbs) != (usual.tab_shape, usual.meter, usual.crumbs)
+        || (head.tracking, head.effect) != (own.tracking, own.effect)
+        || matches!(style.marks, Marks::Brackets | Marks::Glow | Marks::Frame)
+        || matches!(style.buttons, Buttons::Geometric | Buttons::Own)
+        || !style.material.is_empty()
+        || style.backdrop.is_some()
+        || !style.post.is_none()
+        || !style.emitters.is_empty()
 }

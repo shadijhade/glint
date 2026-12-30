@@ -64,10 +64,13 @@ macro_rules! paints {
     };
     (@get blend $place:expr) => { $place };
     (@get plain $place:expr) => { $place.map(Fill::plain) };
+    (@get flat $place:expr) => { $place.map(|fill| Fill::plain(fill.first())) };
     (@set blend $place:expr, $fill:expr) => { $place = $fill };
-    (@set plain $place:expr, $fill:expr) => { $place = $fill.map(|fill| fill.first) };
+    (@set plain $place:expr, $fill:expr) => { $place = $fill.map(Fill::first) };
+    (@set flat $place:expr, $fill:expr) => { $place = $fill.map(|fill| Fill::plain(fill.first())) };
     (@blends blend) => { true };
     (@blends plain) => { false };
+    (@blends flat) => { false };
 }
 
 paints! {
@@ -78,7 +81,7 @@ paints! {
     /// The sidebar.
     Sidebar "color-sidebar" blend (sidebar) t!("Sidebar color"), None;
     /// What the files lie on.
-    Sheet "color-sheet" plain (sheet) t!("File list color"), Some(t!("What the files lie on"));
+    Sheet "color-sheet" flat (sheet) t!("File list color"), Some(t!("What the files lie on"));
     /// The head over the files.
     Head "color-head" blend (head) t!("Header color"), Some(t!("Behind the folder's name"));
     /// The toolbar.
@@ -86,7 +89,7 @@ paints! {
     /// The preview pane.
     Preview "color-preview" blend (preview) t!("Preview color"), None;
     /// Menus and dialogs.
-    Panel "color-panel" plain (panel) t!("Menu color"), Some(t!("Menus, dialogs and the toolbar"));
+    Panel "color-panel" flat (panel) t!("Menu color"), Some(t!("Menus, dialogs and the toolbar"));
     /// Names, and all that is read.
     Text "color-text" plain (text) t!("Text color"), Some(t!("Names and everything else that is read"));
     /// Dates, sizes and hints.
@@ -96,7 +99,7 @@ paints! {
     /// The mark on what is selected.
     Selection "color-selection" blend (selection) t!("Selection color"), Some(t!("Behind the files that are selected"));
     /// The lines between the parts.
-    Line "color-line" plain (line) t!("Line color"), None;
+    Line "color-line" flat (line) t!("Line color"), None;
     /// The bars that show how full a drive is.
     DriveBar "color-drive-bar" plain (drive_bar) t!("Drive bar color"), Some(t!("How full each drive is. One that is nearly full stays red"));
     /// Folders.
@@ -108,7 +111,7 @@ paints! {
     /// What moves behind the window's parts.
     Weather "color-weather" plain (weather_color) t!("Weather color"), None;
     /// Cards of files, prints and shelves.
-    Card "color-card" plain (card) t!("Card color"), Some(t!("Rows and tiles on cards, and shelves"));
+    Card "color-card" flat (card) t!("Card color"), Some(t!("Rows and tiles on cards, and shelves"));
     /// Red, wherever Glint has it.
     Red "color-red" plain (hues.red) t!("Red"), None;
     /// Orange.
@@ -169,10 +172,7 @@ impl Paint {
             Self::Folder => plain(sheet.folder),
             Self::Glow => {
                 let (first, second) = theme::glow_colors(cx);
-                Fill {
-                    second: (second != first).then_some(second),
-                    ..Fill::plain(first)
-                }
+                Fill::plain(first).with_second((second != first).then_some(second))
             }
             Self::Pattern => theme::texture_color(cx).map_or_else(|| plain(sheet.foreground), Fill::plain),
             Self::Weather => plain(art::tints(theme::sky(cx).weather, cx)[0]),
@@ -205,11 +205,8 @@ impl Paint {
 fn fill_of(ground: Ground) -> Fill {
     let first = theme::as_color(ground.from);
     let second = theme::as_color(ground.to);
-    Fill {
-        first,
-        second: (second != first).then_some(second),
-        angle: saturating_u16(ground.angle),
-    }
+    let one = Fill::plain(first).with_second((second != first).then_some(second));
+    one.with_angle(saturating_u16(ground.angle))
 }
 
 #[cfg(test)]
@@ -219,15 +216,15 @@ mod tests {
 
     #[test]
     fn a_color_that_is_chosen_is_read_back_and_no_other_changes() {
-        let fill = Fill {
-            first: Color([1, 2, 3]),
-            second: Some(Color([4, 5, 6])),
-            angle: 90,
-        };
+        let fill = Fill::two(Color([1, 2, 3]), Color([4, 5, 6]), 90);
         for paint in Paint::ALL {
             let mut palette = Palette::default();
             paint.choose(&mut palette, Some(fill));
-            let kept = if paint.blends() { fill } else { Fill::plain(fill.first) };
+            let kept = if paint.blends() {
+                fill
+            } else {
+                Fill::plain(fill.first())
+            };
             assert_eq!(paint.chosen(&palette), Some(kept), "{paint:?}");
             let others = Paint::ALL.iter().filter(|other| *other != paint);
             for other in others {

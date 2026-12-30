@@ -291,7 +291,18 @@ impl Picture<'_> {
                 let color = theme::of_color(self.inks.of(tint));
                 div().size(self.px(2.5)).rounded_full().bg(color)
             }),
-            Buttons::Windows => [2.5, 2.5, 2.5].map(|wide| self.line(wide, 1., t.foreground.opacity(0.4))),
+            // A line, a square and a dot for the diamond: so small, that is what is seen of them.
+            Buttons::Geometric => {
+                let ink = t.foreground.opacity(0.5);
+                [
+                    self.line(2.5, 1., ink),
+                    div().size(self.px(2.5)).border_1().border_color(ink),
+                    div().size(self.px(2.5)).rounded(self.px(0.8)).bg(ink),
+                ]
+            }
+            Buttons::Windows | Buttons::Own => {
+                [2.5, 2.5, 2.5].map(|wide| self.line(wide, 1., t.foreground.opacity(0.4)))
+            }
         };
         let has_tabs = self.style.tabs == TabsAt::Title;
         let middle = if has_tabs {
@@ -426,9 +437,9 @@ impl Picture<'_> {
     /// `row` as what is chosen among others is marked, where a fill does it with `fill`.
     fn marked(&self, row: Div, fill: Hsla, t: &Tokens) -> Div {
         match self.style.marks {
-            Marks::Fill => row.bg(fill),
+            Marks::Fill | Marks::Glow => row.bg(fill),
             Marks::Solid => row.bg(self.of(Region::Mark).ground.paint()),
-            Marks::Outline => row.border_1().border_color(t.primary),
+            Marks::Outline | Marks::Brackets | Marks::Frame => row.border_1().border_color(t.primary),
             Marks::Line => {
                 let line = div().absolute().top(self.px(1.)).bottom(self.px(1.)).w(self.px(1.5));
                 let line = line.rounded_full().bg(t.primary);

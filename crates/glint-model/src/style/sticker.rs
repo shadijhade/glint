@@ -2,7 +2,8 @@
 
 use super::{Ink, choice};
 use crate::english;
-use crate::num::{nearest_f32, saturating_i16};
+use crate::num::{nearest_f32, saturating_i16, saturating_usize};
+use crate::store::lenient_deserialize;
 use crate::wallpaper::Percent;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::f32::consts::TAU;
@@ -186,6 +187,18 @@ choice! {
         /// All the way across what it is on, to the side it looks to, and in again at the other: a cloud, a train.
         // For translators: how a sticker moves: across the whole window, as a cloud, and in again at the other side.
         Passes "passes" english!("Passes by"),
+        /// It turns to one side and back round the point it hangs from ([`Sticker::pivot`]): a lantern, a sign.
+        // For translators: how a sticker moves: to and fro, as a lantern that hangs from a hook.
+        Swings "swings" english!("Swings"),
+        /// It grows a little and comes back, as something that breathes.
+        // For translators: how a sticker moves: it grows a little and shrinks again, as something asleep.
+        Breathes "breathes" english!("Breathes"),
+        /// Round and round, on a path a little wider than it is high.
+        // For translators: how a sticker moves: round and round, as a moon.
+        Orbits "orbits" english!("Circles"),
+        /// Up and down and a little from side to side, as a boat on water.
+        // For translators: how a sticker moves: gently up and down while it tilts, as a boat.
+        Bobs "bobs" english!("Bobs"),
     } default Still
 }
 
@@ -195,8 +208,8 @@ impl Moves {
     pub const fn step(self) -> Option<u64> {
         match self {
             Self::Still => None,
-            Self::Floats => Some(50),
-            Self::Drifts | Self::Passes => Some(40),
+            Self::Floats | Self::Breathes | Self::Bobs => Some(50),
+            Self::Drifts | Self::Passes | Self::Swings | Self::Orbits => Some(40),
             Self::Glows => Some(66),
         }
     }
@@ -211,10 +224,139 @@ pub struct Moved {
     pub down: f32,
     /// How much of its strength it has, 0 to 1.
     pub seen: f32,
+    /// How far it is turned beside how it stands, in degrees round the clock.
+    pub turn: f32,
+    /// How many times as large as it is: 1 where it is as it is.
+    pub scale: f32,
+}
+
+choice! {
+    /// The mode something is there in.
+    ModeFilter {
+        /// In the light and in the dark.
+        Both "both" english!("Light and dark"),
+        /// In the dark alone.
+        Dark "dark" english!("Only in the dark"),
+        /// In the light alone.
+        Light "light" english!("Only in the light"),
+    } default Both
+}
+
+impl ModeFilter {
+    /// Whether it is there in the `dark`, or in the light.
+    #[must_use]
+    pub const fn fits(self, dark: bool) -> bool {
+        match self {
+            Self::Both => true,
+            Self::Dark => dark,
+            Self::Light => !dark,
+        }
+    }
+}
+
+/// How far a sticker goes with the files as they are scrolled, and with the pointer: what is nearer the eye goes farther.
+/// Each is hundredths of the way, and less than nothing is the other way. Nothing moves where motion is not wanted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Parallax {
+    /// With the files, across.
+    #[serde(skip_serializing_if = "is_none")]
+    pub scroll_x: i8,
+    /// With the files, down.
+    #[serde(skip_serializing_if = "is_none")]
+    pub scroll_y: i8,
+    /// With the pointer, across.
+    #[serde(skip_serializing_if = "is_none")]
+    pub pointer_x: i8,
+    /// With the pointer, down.
+    #[serde(skip_serializing_if = "is_none")]
+    pub pointer_y: i8,
+}
+
+/// Whether `share` is none of the way.
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "what serde calls")]
+const fn is_none(share: &i8) -> bool {
+    *share == 0
+}
+
+/// Hundredths of the way, kept to all of it either way.
+///
+/// # Errors
+/// Where `raw` is no whole number.
+fn hundredths(raw: serde_json::Value) -> Result<i8, ()> {
+    let share: i64 = serde_json::from_value(raw).map_err(|_| ())?;
+    let share = share.clamp(-Parallax::ALL, Parallax::ALL);
+    i8::try_from(share).map_err(|_| ())
+}
+
+lenient_deserialize!(Parallax {
+    "scrollX" => scroll_x with hundredths,
+    "scrollY" => scroll_y with hundredths,
+    "pointerX" => pointer_x with hundredths,
+    "pointerY" => pointer_y with hundredths,
+});
+
+impl Parallax {
+    /// All of the way.
+    const ALL: i64 = 100;
+
+    /// Whether it goes with nothing.
+    #[must_use]
+    pub fn is_none(self) -> bool {
+        self == Self::default()
+    }
+
+    /// How far it is beside its place, across and down, where the files are scrolled by `scroll` and the pointer is
+    /// `pointer` from the middle of what it is on, all in pixels.
+    #[must_use]
+    pub fn shift(self, scroll: (f32, f32), pointer: (f32, f32)) -> (f32, f32) {
+        let share = |part: i8| f32::from(part) / 100.;
+        (
+            -scroll.0 * share(self.scroll_x) + pointer.0 * share(self.pointer_x) * Self::POINTER,
+            -scroll.1 * share(self.scroll_y) + pointer.1 * share(self.pointer_y) * Self::POINTER,
+        )
+    }
+
+    /// How much of the pointer's way one goes that goes all of it: a nod, and no chase.
+    const POINTER: f32 = 0.08;
+}
+
+/// The drawings a sticker shows one after another, after the one it shows first.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Frames(Arc<[Motif]>);
+
+impl Default for Frames {
+    fn default() -> Self {
+        Self(Arc::from([]))
+    }
+}
+
+impl std::ops::Deref for Frames {
+    type Target = [Motif];
+
+    fn deref(&self) -> &[Motif] {
+        &self.0
+    }
+}
+
+impl Frames {
+    /// The most of them there are.
+    pub const MOST: usize = 8;
+}
+
+impl FromIterator<Motif> for Frames {
+    /// The first [`Self::MOST`] of them.
+    fn from_iter<I: IntoIterator<Item = Motif>>(all: I) -> Self {
+        Self(all.into_iter().take(Self::MOST).collect())
+    }
 }
 
 /// Something stuck on the window.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an option of its own in a theme's file"
+)]
 pub struct Sticker {
     /// What it shows.
     pub draw: Motif,
@@ -246,11 +388,31 @@ pub struct Sticker {
     /// Whether nothing lies over it in the sidebar: what is written there begins under one that keeps to the top, and ends
     /// over one at the foot.
     pub keeps_clear: bool,
+    /// What it shows after [`Self::draw`], one after another: a cat that blinks, a candle that flickers.
+    pub frames: Frames,
+    /// How many of those it shows in a second, up to [`Self::FASTEST`]. It stays what it is at none.
+    pub fps: u8,
+    /// Whether it goes back through them from the last, and not on from the first again.
+    pub ping_pong: bool,
+    /// The point of it that stays where it is while it swings.
+    pub pivot: Spot,
+    /// How fast it moves, [`Self::USUAL`] to begin with.
+    pub speed: Percent,
+    /// How far it moves, [`Self::USUAL`] to begin with.
+    pub reach: Percent,
+    /// How far it goes with the files and with the pointer.
+    pub parallax: Parallax,
+    /// The mode it is there in.
+    pub mode: ModeFilter,
 }
 
 impl Sticker {
     /// The sizes one can have.
-    pub const SIZES: std::ops::RangeInclusive<u16> = 12..=1000;
+    pub const SIZES: std::ops::RangeInclusive<u16> = 8..=2400;
+    /// How fast and how far one moves that doesn't say.
+    pub const USUAL: Percent = Percent::new(50);
+    /// The most drawings one shows in a second.
+    pub const FASTEST: u8 = 24;
     /// How high one is that doesn't say.
     pub const USUAL_SIZE: u16 = 120;
     /// How far from its place one can be.
@@ -278,7 +440,46 @@ impl Sticker {
             mirrors: true,
             room: 0,
             keeps_clear: false,
+            frames: Frames::default(),
+            fps: 0,
+            ping_pong: false,
+            pivot: Spot::Top,
+            speed: Self::USUAL,
+            reach: Self::USUAL,
+            parallax: Parallax::default(),
+            mode: ModeFilter::default(),
         }
+    }
+
+    /// What it shows once it has been there for `time` seconds.
+    #[must_use]
+    pub fn shown(&self, time: f32) -> &Motif {
+        let many = self.frames.len() + 1;
+        if self.fps == 0 || many == 1 {
+            return &self.draw;
+        }
+        let step = saturating_usize((time.max(0.) * f32::from(self.fps)).floor());
+        let nth = if self.ping_pong && many > 2 {
+            let round = 2 * (many - 1);
+            let at = step % round;
+            if at < many { at } else { round - at }
+        } else {
+            step % many
+        };
+        let later = nth.checked_sub(1).and_then(|nth| self.frames.get(nth));
+        later.unwrap_or(&self.draw)
+    }
+
+    /// How long it shows one drawing, in milliseconds. None where it shows one alone.
+    #[must_use]
+    pub fn frame_step(&self) -> Option<u64> {
+        (self.fps > 0 && !self.frames.is_empty()).then(|| 1000 / u64::from(self.fps.min(Self::FASTEST)))
+    }
+
+    /// Whether it is there in the `dark`, or in the light.
+    #[must_use]
+    pub const fn is_in(&self, dark: bool) -> bool {
+        self.mode.fits(dark)
     }
 
     /// Whether it is drawn with those on `part` of the window. One that goes out of a head is on that as well.
@@ -351,6 +552,12 @@ impl Sticker {
     /// it takes up `own` of the width.
     #[must_use]
     pub fn moved(&self, time: f32, from_left: f32, wide: f32, own: f32) -> Moved {
+        // As fast and as far as it says: once each, where it says nothing.
+        let (pace, reach) = (
+            self.speed.share() / Self::USUAL.share(),
+            self.reach.share() / Self::USUAL.share(),
+        );
+        let time = time * pace;
         // From -1 to 1 and back, once in so many seconds. It begins at its place.
         let sway = |seconds: f32| (time / seconds * TAU).sin();
         let (size, one) = (f32::from(self.size), self.one_of_its_own());
@@ -358,11 +565,13 @@ impl Sticker {
             across: 0.,
             down: 0.,
             seen: 1.,
+            turn: 0.,
+            scale: 1.,
         };
         match self.moves {
             Moves::Still => still,
             Moves::Floats => {
-                let (far, seconds) = ((size * 0.035).clamp(3., 10.), 6. + 3. * one);
+                let (far, seconds) = ((size * 0.035).clamp(3., 10.) * reach, 6. + 3. * one);
                 Moved {
                     across: 0.4 * far * sway(seconds * 1.7),
                     down: -far * sway(seconds),
@@ -370,7 +579,7 @@ impl Sticker {
                 }
             }
             Moves::Drifts => {
-                let (far, seconds) = ((size * 0.14).clamp(10., 70.), 22. + 10. * one);
+                let (far, seconds) = ((size * 0.14).clamp(10., 70.) * reach, 22. + 10. * one);
                 Moved {
                     across: far * sway(seconds),
                     down: 0.1 * far * sway(seconds * 0.6),
@@ -380,7 +589,7 @@ impl Sticker {
             Moves::Glows => {
                 let paler = 0.5 - 0.5 * (time / (3.6 + 2.4 * one) * TAU).cos();
                 Moved {
-                    seen: 1. - 0.6 * paler,
+                    seen: 1. - (0.6 * reach).min(1.) * paler,
                     ..still
                 }
             }
@@ -390,6 +599,39 @@ impl Sticker {
                 let way = (wide + own).max(1.);
                 Moved {
                     across: (from_left + own + gone).rem_euclid(way) - own - from_left,
+                    ..still
+                }
+            }
+            Moves::Swings => {
+                let turn = 12. * reach * sway(4. + 2. * one);
+                // The point it hangs from stays where it is, and so its middle goes round that.
+                let (along, down) = self.pivot.at();
+                let (to_x, to_y) = ((f32::from(along) / 2. - 0.5) * own, (f32::from(down) / 2. - 0.5) * size);
+                let (rise, run) = turn.to_radians().sin_cos();
+                Moved {
+                    across: to_x - (to_x * run - to_y * rise),
+                    down: to_y - (to_x * rise + to_y * run),
+                    turn,
+                    ..still
+                }
+            }
+            Moves::Breathes => Moved {
+                scale: 1. + 0.05 * reach * sway(5. + 2. * one),
+                ..still
+            },
+            Moves::Orbits => {
+                let (far, round) = ((size * 0.25).clamp(6., 120.) * reach, time / (14. + 6. * one) * TAU);
+                Moved {
+                    across: far * round.sin(),
+                    down: 0.6 * far * (1. - round.cos()),
+                    ..still
+                }
+            }
+            Moves::Bobs => {
+                let (far, seconds) = ((size * 0.03).clamp(2., 8.) * reach, 4. + 2. * one);
+                Moved {
+                    down: far * sway(seconds),
+                    turn: 3. * reach * sway(seconds * 1.3),
                     ..still
                 }
             }
@@ -428,6 +670,18 @@ impl Sticker {
             mirrors: field(value, "mirrors").unwrap_or(usual.mirrors),
             room: field(value, "room").map_or(usual.room, |room: u16| room.min(Self::ROOMIEST)),
             keeps_clear: field(value, "keepsClear").unwrap_or_default(),
+            frames: {
+                let frames = field::<Vec<serde_json::Value>>(value, "frames").unwrap_or_default();
+                let frames = frames.iter().filter_map(|frame| Motif::parse(frame.as_str()?));
+                frames.collect()
+            },
+            fps: field(value, "fps").map_or(0, |fps: u8| fps.min(Self::FASTEST)),
+            ping_pong: field(value, "pingPong").unwrap_or_default(),
+            pivot: field(value, "pivot").unwrap_or(usual.pivot),
+            speed: field(value, "speed").unwrap_or(usual.speed),
+            reach: field(value, "reach").unwrap_or(usual.reach),
+            parallax: field(value, "parallax").unwrap_or_default(),
+            mode: field(value, "mode").unwrap_or_default(),
             ..usual
         })
     }
@@ -488,6 +742,30 @@ impl Serialize for Sticker {
         if self.keeps_clear {
             out.serialize_entry("keepsClear", &self.keeps_clear)?;
         }
+        if !self.frames.is_empty() {
+            out.serialize_entry("frames", &*self.frames)?;
+        }
+        if self.fps != usual.fps {
+            out.serialize_entry("fps", &self.fps)?;
+        }
+        if self.ping_pong {
+            out.serialize_entry("pingPong", &self.ping_pong)?;
+        }
+        if self.pivot != usual.pivot {
+            out.serialize_entry("pivot", &self.pivot)?;
+        }
+        if self.speed != usual.speed {
+            out.serialize_entry("speed", &self.speed)?;
+        }
+        if self.reach != usual.reach {
+            out.serialize_entry("reach", &self.reach)?;
+        }
+        if !self.parallax.is_none() {
+            out.serialize_entry("parallax", &self.parallax)?;
+        }
+        if self.mode != usual.mode {
+            out.serialize_entry("mode", &self.mode)?;
+        }
         out.end()
     }
 }
@@ -512,7 +790,7 @@ impl std::ops::Deref for Stickers {
 
 impl Stickers {
     /// The most of them there are.
-    pub const MOST: usize = 24;
+    pub const MOST: usize = 64;
 
     /// These with `change` made to them.
     #[must_use]

@@ -13,35 +13,62 @@ use crate::wallpaper::Percent;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Cow;
 
+use apart::among_colors;
+
+mod apart;
 mod borrowed;
 mod colors;
+mod cycle;
 mod drawing;
 mod drawings;
+mod emitter;
 mod file;
 mod fill;
 mod hang;
 mod hsv;
 mod ink;
 pub mod make;
+mod material;
+mod mood;
 mod parts;
+mod postfx;
+mod sculpt;
 mod shade;
+mod shader;
 mod shelf;
+mod space;
 mod sticker;
+mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub use apart::{Apart, Aparts};
 pub use colors::{Colors, Usual, Written};
-pub use drawing::{Drawing, DrawingError};
+pub use cycle::{CycleStop, DayCycle};
+pub use drawing::{Drawing, DrawingError, Slice};
 pub use drawings::Drawings;
+pub use emitter::{Emitter, Emitters, FadeCurve, Inks, Mote, SpawnEdge, Speck};
 pub use file::{Listed, MOST_BYTES, ThemeFile, ThemeFileError};
-pub use fill::Fill;
+pub use fill::{ColorStop, DOTS, Fill, Mesh, RadialShape, Sampler, Spread, Stops};
 pub use hang::{Hung, Opened, Place, Toward, Wall};
 pub use hsv::Hsv;
 pub use ink::{Ink, Role};
+pub use material::{BevelProfile, Finish, LightMode, MaterialSpec, Materials, Pane};
+pub use mood::{MoodOverride, Moods, PlaceKind};
 pub use parts::{Part, Parts};
+pub use postfx::{Bloom, Crt, Dither, DitherKind, PostFx, Print, PrintKind, Wash};
+pub use sculpt::{
+    CardGap, CornerShape, CornerShapes, CrumbStyle, HeadEffect, HeadTracking, LineStyle, LineWidth, MeterStyle,
+    RailStyle, TabShape, TreeGuides,
+};
 pub use shade::Shade;
+pub use shader::{
+    BackdropFx, BackdropPreset, BackdropSource, Inputs, Op, OpCode, Packed, ShaderError, ShaderProgram, Source,
+};
 pub use shelf::{Facts, Found, Offers, Order, Shelf, Sought};
-pub use sticker::{Motif, Moved, Moves, Spot, StickOn, Sticker, Stickers, kept_clear};
+pub use space::ColorSpace;
+pub use sticker::{Frames, ModeFilter, Motif, Moved, Moves, Parallax, Spot, StickOn, Sticker, Stickers, kept_clear};
+pub use syntax::{SyntaxColors, TreemapTone};
 
 /// A color, as `#rrggbb` in a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -239,95 +266,163 @@ impl Hues {
 }
 
 /// The colors chosen for the dark or for the light. One that isn't chosen is Glint's own, or comes from those that are.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Palette {
     /// The window itself: the title bar and the sidebar. It can be dark round light files, or the other way round.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<Fill>,
     /// The title bar, where it isn't the window's color.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<Fill>,
     /// The sidebar, where it isn't.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub sidebar: Option<Fill>,
     /// The sheet the files are on.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sheet: Option<Color>,
+    pub sheet: Option<Fill>,
     /// The head over the files, where it has a color of its own.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub head: Option<Fill>,
     /// The toolbar, where it has.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub toolbar: Option<Fill>,
     /// The preview pane, where it has.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<Fill>,
     /// What floats: menus, dialogs and the toolbar.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub panel: Option<Color>,
+    pub panel: Option<Fill>,
     /// What a row or a tile lies on where each is a card, and the shelf that tiles stand on.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub card: Option<Color>,
+    pub card: Option<Fill>,
     /// Text.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<Color>,
     /// Text that stands back: details, captions and hints.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub quiet: Option<Color>,
     /// The accent: what is chosen or on.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub accent: Option<Fill>,
     /// What marks what is selected, where the accent doesn't.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub selection: Option<Fill>,
     /// The lines that parts of the window are told apart by.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub line: Option<Color>,
+    pub line: Option<Fill>,
     /// The bars that show how full a drive is. Each as it suits the place it is in, while none is chosen.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub drive_bar: Option<Color>,
     /// Folders.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<Color>,
     /// What kinds of files and places are told apart by.
-    #[serde(flatten)]
     pub hues: Hues,
     /// The light behind the window, with [`GlowFrom::Own`]. The accent while none is chosen.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub glow: Option<Fill>,
     /// The pattern on the window. The color of text while none is chosen.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub pattern_color: Option<Color>,
     /// The weather. Of the window's own colors, each kind in those that suit it, while none is chosen.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub weather_color: Option<Color>,
     /// The scene behind the window in this mode alone: a meadow by day can be a town by night.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub scene: Option<Scene>,
     /// The pattern in this mode alone.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub pattern: Option<Pattern>,
     /// The weather in this mode alone.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub weather: Option<Weather>,
+    /// The colors of code, where they aren't the eight hues'.
+    pub syntax: Option<SyntaxColors>,
+    /// What colors a map of the disk has.
+    pub treemap: Option<TreemapTone>,
 }
 
+impl Serialize for Palette {
+    /// What is chosen, and nothing of the rest. A fill that a Glint from before it doesn't draw is written twice: under
+    /// its name as the nearest that one draws, so that an old Glint has the theme's colors, and as it is under the name
+    /// with `Fill` after it.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap as _;
+        let mut out = serializer.serialize_map(None)?;
+        // What was a fill from the first: an old Glint reads one of two colors there.
+        macro_rules! ground {
+            ($json:literal, $whole:literal, $field:ident) => {
+                if let Some(fill) = &self.$field {
+                    out.serialize_entry($json, &fill.fallback())?;
+                    if fill.is_rich() {
+                        out.serialize_entry($whole, fill)?;
+                    }
+                }
+            };
+        }
+        // What was one color until fills could be more: an old Glint reads a color there, and nothing else.
+        macro_rules! paper {
+            ($json:literal, $whole:literal, $field:ident) => {
+                if let Some(fill) = &self.$field {
+                    out.serialize_entry($json, &fill.middle())?;
+                    if !fill.is_plain() {
+                        out.serialize_entry($whole, fill)?;
+                    }
+                }
+            };
+        }
+        macro_rules! chosen {
+            ($($json:literal => $($field:ident).+),+ $(,)?) => {
+                $(if let Some(chosen) = &self.$($field).+ {
+                    out.serialize_entry($json, chosen)?;
+                })+
+            };
+        }
+        ground!("window", "windowFill", window);
+        ground!("title", "titleFill", title);
+        ground!("sidebar", "sidebarFill", sidebar);
+        paper!("sheet", "sheetFill", sheet);
+        ground!("head", "headFill", head);
+        ground!("toolbar", "toolbarFill", toolbar);
+        ground!("preview", "previewFill", preview);
+        paper!("panel", "panelFill", panel);
+        paper!("card", "cardFill", card);
+        chosen!("text" => text, "quiet" => quiet);
+        ground!("accent", "accentFill", accent);
+        ground!("selection", "selectionFill", selection);
+        paper!("line", "lineFill", line);
+        chosen! {
+            "driveBar" => drive_bar,
+            "folder" => folder,
+            "red" => hues.red,
+            "orange" => hues.orange,
+            "yellow" => hues.yellow,
+            "green" => hues.green,
+            "teal" => hues.teal,
+            "blue" => hues.blue,
+            "purple" => hues.purple,
+            "pink" => hues.pink,
+        }
+        ground!("glow", "glowFill", glow);
+        chosen! {
+            "patternColor" => pattern_color,
+            "weatherColor" => weather_color,
+            "scene" => scene,
+            "pattern" => pattern,
+            "weather" => weather,
+            "syntax" => syntax,
+            "treemap" => treemap,
+        }
+        out.end()
+    }
+}
+
+// A fill's name with `Fill` after it is read after the name itself, so that what it says is what is left.
 lenient_deserialize!(Palette {
     "window" => window,
+    "windowFill" => window,
     "title" => title,
+    "titleFill" => title,
     "sidebar" => sidebar,
+    "sidebarFill" => sidebar,
     "sheet" => sheet,
+    "sheetFill" => sheet,
     "head" => head,
+    "headFill" => head,
     "toolbar" => toolbar,
+    "toolbarFill" => toolbar,
     "preview" => preview,
+    "previewFill" => preview,
     "panel" => panel,
+    "panelFill" => panel,
     "card" => card,
+    "cardFill" => card,
     "text" => text,
     "quiet" => quiet,
     "accent" => accent,
+    "accentFill" => accent,
     "selection" => selection,
+    "selectionFill" => selection,
     "line" => line,
+    "lineFill" => line,
     "driveBar" => drive_bar,
     "folder" => folder,
     "red" => hues.red,
@@ -339,11 +434,14 @@ lenient_deserialize!(Palette {
     "purple" => hues.purple,
     "pink" => hues.pink,
     "glow" => glow,
+    "glowFill" => glow,
     "patternColor" => pattern_color,
     "weatherColor" => weather_color,
     "scene" => scene,
     "pattern" => pattern,
     "weather" => weather,
+    "syntax" => syntax,
+    "treemap" => treemap,
 });
 
 /// Declares a choice of a few: its saved name, and its name in English, translated where it is shown.
@@ -865,6 +963,12 @@ choice! {
         Outline "outline" english!("Outlined"),
         /// A line at its edge.
         Line "line" english!("Line at the edge"),
+        /// Ticks at its corners, as a camera has them round what it looks at.
+        Brackets "brackets" english!("Corner ticks"),
+        /// A soft light under it.
+        Glow "glow" english!("Glow"),
+        /// The frame that comes with the theme for it ([`Drawings::FRAME_SELECTED`]), and an outline where it has none.
+        Frame "frame" english!("Your own frame"),
     } default Fill
 }
 
@@ -943,6 +1047,10 @@ choice! {
         Windows "windows" english!("Like Windows"),
         /// Three dots, each with its sign under the pointer.
         Dots "dots" english!("Dots"),
+        /// A line, a square and a diamond.
+        Geometric "geometric" english!("Shapes"),
+        /// The three that come with the theme ([`Drawings::buttons`]), and Windows' own for one that it has not.
+        Own "own" english!("Your own"),
     } default Windows
 }
 
@@ -1031,6 +1139,10 @@ pub struct Head {
     pub chips: bool,
     /// Whether the band with the folder's make-up is under it, on by default.
     pub band: bool,
+    /// How far the letters of the folder's name are apart.
+    pub tracking: HeadTracking,
+    /// What is done to that name.
+    pub effect: HeadEffect,
 }
 
 impl Default for Head {
@@ -1044,6 +1156,8 @@ impl Default for Head {
             picture: true,
             chips: true,
             band: true,
+            tracking: HeadTracking::default(),
+            effect: HeadEffect::default(),
         }
     }
 }
@@ -1377,6 +1491,42 @@ pub struct Style {
     pub stickers: Stickers,
     /// The drawings of the person's own.
     pub drawings: Drawings,
+    /// What corners are cut as.
+    pub shape: CornerShape,
+    /// What some of them are cut as instead.
+    pub shapes: CornerShapes,
+    /// What lines are drawn as.
+    pub line_style: LineStyle,
+    /// How wide they are.
+    pub line_width: LineWidth,
+    /// How far the cards of the window are apart.
+    pub card_gap: CardGap,
+    /// What the sidebar is, to the window.
+    pub rail: RailStyle,
+    /// The lines that show how deep a folder is in the sidebar's tree.
+    pub guides: TreeGuides,
+    /// What tabs are cut as.
+    pub tab_shape: TabShape,
+    /// What the bars are that fill up.
+    pub meter: MeterStyle,
+    /// What is between the parts of the address.
+    pub crumbs: CrumbStyle,
+    /// What glass is like, where that is something else than its kind says.
+    pub material: MaterialSpec,
+    /// What it is like on some parts of the window instead.
+    pub materials: Materials,
+    /// The picture behind the window that is worked out.
+    pub backdrop: Option<BackdropFx>,
+    /// What is done to the picture of the whole window.
+    pub post: PostFx,
+    /// What falls, rises or drifts over the window.
+    pub emitters: Emitters,
+    /// The times of day it is another at.
+    pub cycle: Option<Box<DayCycle>>,
+    /// What it says for kinds of places.
+    pub moods: Moods,
+    /// What it says for one mode alone ([`Self::resolved_for`]).
+    pub apart: Aparts,
 }
 
 impl Style {
@@ -1508,6 +1658,7 @@ impl Style {
 impl Serialize for Style {
     /// Flat, and only what differs from Glint's own: a theme file then says what it is about and nothing else, and what
     /// it doesn't say follows Glint.
+    #[expect(clippy::too_many_lines, reason = "one line for each option")]
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap as _;
         let usual = Self::default();
@@ -1519,9 +1670,14 @@ impl Serialize for Style {
                 })+
             };
         }
+        // What a mode says for itself alone is written among its colors.
+        for (key, dark) in [("light", false), ("dark", true)] {
+            let (colors, own) = (self.palette(dark), self.apart.of(dark));
+            if *colors != Palette::default() || own.is_some() {
+                out.serialize_entry(key, &apart::Mode(colors, own))?;
+            }
+        }
         chosen! {
-            "light" => light,
-            "dark" => dark,
             "accentFrom" => accent,
             "corners" => corners,
             "cornerRows" => round.rows,
@@ -1581,14 +1737,38 @@ impl Serialize for Style {
             "mirrors" => mirrors,
             "stickers" => stickers,
             "drawings" => drawings,
+            "cornerShape" => shape,
+            "cornerShapeRows" => shapes.rows,
+            "cornerShapeTabs" => shapes.tabs,
+            "cornerShapeControls" => shapes.controls,
+            "cornerShapePanels" => shapes.panels,
+            "cornerShapeSheet" => shapes.sheet,
+            "cornerShapeBar" => shapes.bar,
+            "lineStyle" => line_style,
+            "lineWidth" => line_width,
+            "cardGap" => card_gap,
+            "railStyle" => rail,
+            "treeGuides" => guides,
+            "tabShape" => tab_shape,
+            "meterStyle" => meter,
+            "crumbStyle" => crumbs,
+            "headTracking" => head.tracking,
+            "headEffect" => head.effect,
+            "material" => material,
+            "materials" => materials,
+            "backdropFx" => backdrop,
+            "postFx" => post,
+            "emitters" => emitters,
+            "cycle" => cycle,
+            "moods" => moods,
         }
         out.end()
     }
 }
 
 lenient_deserialize!(Style {
-    "light" => light,
-    "dark" => dark,
+    "light" => light also apart.light by among_colors,
+    "dark" => dark also apart.dark by among_colors,
     "accentFrom" => accent,
     "corners" => corners,
     "cornerRows" => round.rows,
@@ -1648,4 +1828,28 @@ lenient_deserialize!(Style {
     "mirrors" => mirrors,
     "stickers" => stickers,
     "drawings" => drawings,
+    "cornerShape" => shape,
+    "cornerShapeRows" => shapes.rows,
+    "cornerShapeTabs" => shapes.tabs,
+    "cornerShapeControls" => shapes.controls,
+    "cornerShapePanels" => shapes.panels,
+    "cornerShapeSheet" => shapes.sheet,
+    "cornerShapeBar" => shapes.bar,
+    "lineStyle" => line_style,
+    "lineWidth" => line_width,
+    "cardGap" => card_gap,
+    "railStyle" => rail,
+    "treeGuides" => guides,
+    "tabShape" => tab_shape,
+    "meterStyle" => meter,
+    "crumbStyle" => crumbs,
+    "headTracking" => head.tracking,
+    "headEffect" => head.effect,
+    "material" => material,
+    "materials" => materials,
+    "backdropFx" => backdrop,
+    "postFx" => post,
+    "emitters" => emitters,
+    "cycle" => cycle,
+    "moods" => moods,
 });

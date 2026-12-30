@@ -157,11 +157,11 @@ fn a_color_is_mixed_typed_and_reset_for_the_mode_that_is_on(cx: &mut TestAppCont
     visual.simulate_mouse_up(corner, MouseButton::Left, Modifiers::default());
     let chosen = |visual: &mut VisualTestContext| settings(visual).style.dark.window;
     let full = chosen(&mut visual).expect("a color was mixed");
-    assert_eq!(full.first.0.iter().max(), Some(&255), "{full:?}");
-    assert_eq!(full.first.0.iter().min(), Some(&0), "{full:?}");
+    assert_eq!(full.first().0.iter().max(), Some(&255), "{full:?}");
+    assert_eq!(full.first().0.iter().min(), Some(&0), "{full:?}");
     visual.simulate_keystrokes("shift-down");
     let darker = chosen(&mut visual).expect("still one");
-    assert_eq!(darker.first.0.iter().max(), Some(&230), "{darker:?}");
+    assert_eq!(darker.first().0.iter().max(), Some(&230), "{darker:?}");
     // Black and back: the hue is where it was.
     for _ in 0..9 {
         visual.simulate_keystrokes("shift-down");

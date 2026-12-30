@@ -56,6 +56,9 @@ pub(super) enum Kind {
     Pattern,
     /// The rectangle that says where the sign of a kind of file goes. It isn't drawn.
     Mark,
+    /// The rectangle that says which part of a frame is its middle: what is round it keeps its size while the middle is
+    /// drawn out. It isn't drawn.
+    Slice,
 }
 
 /// What becomes of an element by its name.
@@ -145,7 +148,7 @@ impl Kind {
             Self::Svg => "svg",
             Self::Group => "g",
             Self::Path => "path",
-            Self::Rect | Self::Mark => "rect",
+            Self::Rect | Self::Mark | Self::Slice => "rect",
             Self::Circle => "circle",
             Self::Ellipse => "ellipse",
             Self::Line => "line",
@@ -183,7 +186,7 @@ impl Kind {
 
     /// Whether it is drawn where it stands. What isn't is drawn only where something refers to it, if anywhere.
     pub(super) const fn is_drawn(self) -> bool {
-        self.is_shape() || matches!(self, Self::Svg | Self::Group | Self::Use | Self::Mark)
+        self.is_shape() || matches!(self, Self::Svg | Self::Group | Self::Use | Self::Mark | Self::Slice)
     }
 
     /// Whether a paint can be said for it, or for all that is in it.
@@ -195,7 +198,7 @@ impl Kind {
     pub(super) const fn holds(self, child: Self) -> bool {
         match self {
             Self::Linear | Self::Radial => matches!(child, Self::Stop),
-            Self::Clip => !matches!(child, Self::Svg | Self::Group | Self::Mark | Self::Stop),
+            Self::Clip => !matches!(child, Self::Svg | Self::Group | Self::Mark | Self::Slice | Self::Stop),
             Self::Svg | Self::Group | Self::Defs | Self::Hidden | Self::Mask | Self::Symbol | Self::Pattern => {
                 !matches!(child, Self::Stop)
             }
@@ -216,6 +219,15 @@ impl Kind {
                 ("ry", thickness),
             ],
             Self::Mark => &[("x", place), ("y", place), ("width", size), ("height", size)],
+            Self::Slice => &[
+                ("x", place),
+                ("y", place),
+                ("width", size),
+                ("height", size),
+                ("data-repeat", |text| {
+                    unless(word(text, &["stretch", "tile"]), "stretch")
+                }),
+            ],
             Self::Use => &[("x", place), ("y", place), ("width", thickness), ("height", thickness)],
             Self::Circle => &[("cx", place), ("cy", place), ("r", size)],
             Self::Ellipse => &[("cx", place), ("cy", place), ("rx", thickness), ("ry", thickness)],
@@ -257,7 +269,7 @@ impl Kind {
             Self::Svg | Self::Symbol => [FADED, PAINTED, &[]],
             Self::Mask => [PAINTED, &[], &[]],
             Self::Linear | Self::Radial => [GRADED, &[], &[]],
-            Self::Defs | Self::Hidden | Self::Stop | Self::Pattern => [&[], &[], &[]],
+            Self::Defs | Self::Hidden | Self::Stop | Self::Pattern | Self::Slice => [&[], &[], &[]],
             _ => [MOVED, FADED, PAINTED],
         };
         std::iter::once(own).chain(rest).flatten().copied()

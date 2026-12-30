@@ -67,7 +67,7 @@ const fn modes(theme: &ThemeFile) -> &'static [bool] {
 fn is_recolored(theme: &ThemeFile, before: &ThemeFile, dark: bool) -> bool {
     let of = |theme: &ThemeFile| {
         let palette = theme.style.palette(dark);
-        Some((Oklch::of(palette.window?.middle()), Oklch::of(palette.accent?.first)))
+        Some((Oklch::of(palette.window?.middle()), Oklch::of(palette.accent?.first())))
     };
     let (Some(now), Some(then)) = (of(theme), of(before)) else {
         return true;

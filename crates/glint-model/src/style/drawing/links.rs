@@ -67,10 +67,12 @@ pub(super) fn settle(parts: &mut [Part], view: View) -> Result<Vec<Stay>, Drawin
         return Err(DrawingError::Empty);
     }
     let mut stay = stay(parts, &inside, &shows);
-    // A sign goes to one place: the first that is drawn.
-    let marks = parts.iter().zip(&mut stay).filter(|(part, _)| part.kind == Kind::Mark);
-    for (_, stay) in marks.filter(|(_, stay)| **stay == Stay::Whole).skip(1) {
-        *stay = Stay::Gone;
+    // A sign goes to one place: the first that is drawn. A frame has one middle in the same way.
+    for kind in [Kind::Mark, Kind::Slice] {
+        let marks = parts.iter().zip(&mut stay).filter(|(part, _)| part.kind == kind);
+        for (_, stay) in marks.filter(|(_, stay)| **stay == Stay::Whole).skip(1) {
+            *stay = Stay::Gone;
+        }
     }
     let patterned = |part: &Part| {
         let paints = [&part.fill, &part.stroke];
@@ -88,7 +90,7 @@ pub(super) fn settle(parts: &mut [Part], view: View) -> Result<Vec<Stay>, Drawin
     // Where a sign goes there is nothing when the drawing has none.
     let all = parts.iter().zip(&stay);
     let there: Vec<bool> = all
-        .map(|(part, stay)| *stay == Stay::Whole && part.kind != Kind::Mark)
+        .map(|(part, stay)| *stay == Stay::Whole && !matches!(part.kind, Kind::Mark | Kind::Slice))
         .collect();
     let boxes = boxes(parts, &inside, &order, &there, view);
     settle_regions(parts, &there, &boxes);
@@ -292,7 +294,7 @@ fn shows(parts: &[Part], inside: &[Vec<usize>], order: &[usize]) -> Vec<Shows> {
         shows[index] = match part.kind {
             _ if is_nothing(part.clip.to) || (!clips && is_faded(part)) => Shows::Nothing,
             Kind::Mask if part.is_flat(["width", "height"]) => Shows::Nothing,
-            Kind::Mark => Shows::Mark,
+            Kind::Mark | Kind::Slice => Shows::Mark,
             Kind::Stop | Kind::Linear | Kind::Radial => Shows::Shape,
             Kind::Defs | Kind::Hidden => Shows::Nothing,
             Kind::Use => {
@@ -407,7 +409,7 @@ fn settle_black(parts: &mut [Part], inside: &[Vec<usize>], order: &[usize], stay
     for &index in order {
         let part = &parts[index];
         let any = || match part.kind {
-            Kind::Line | Kind::Mark => false,
+            Kind::Line | Kind::Mark | Kind::Slice => false,
             Kind::Use => part.href.to.is_some_and(|to| takes[to]),
             Kind::Svg | Kind::Group | Kind::Symbol | Kind::Mask => {
                 let mut drawn = inside[index].iter().filter(|child| parts[**child].kind.is_drawn());
@@ -461,7 +463,7 @@ fn settle_shares(parts: &mut [Part], stay: &[Stay]) {
     let mut worn: Vec<[Worn; 2]> = Vec::with_capacity(parts.len());
     for (part, stay) in parts.iter_mut().zip(stay) {
         // What a part that goes says is lost with it, and the color of a stop and that of a sign are its own.
-        let own = matches!(part.kind, Kind::Stop | Kind::Mark);
+        let own = matches!(part.kind, Kind::Stop | Kind::Mark | Kind::Slice);
         let above = part.within.map_or([FULL; 2], |within| worn[within]);
         let above = if own { [FULL; 2] } else { above };
         let mut now = above;

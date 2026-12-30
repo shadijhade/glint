@@ -433,9 +433,9 @@ fn text_is_written_in_the_families_and_the_weight_chosen() {
 }
 
 /// The sheet's tokens with `palette` for the `dark` or for the light.
-fn dressed(dark: bool, palette: Palette) -> Tokens {
+fn dressed(dark: bool, palette: &Palette) -> Tokens {
     let mut style = Style::default();
-    *style.palette_mut(dark) = palette;
+    *style.palette_mut(dark) = *palette;
     dress_with(dark, &style).of(Region::Sheet).clone()
 }
 
@@ -453,7 +453,7 @@ fn a_palette_that_names_only_an_accent_leaves_the_grounds() {
         assert_eq!(apart.collect::<Vec<_>>(), [Region::Mark]);
         let t = dressed(
             dark,
-            Palette {
+            &Palette {
                 accent,
                 ..Palette::default()
             },
@@ -470,7 +470,7 @@ fn a_palettes_window_keeps_its_three_depths() {
     let window = Fill::parse("#1b1230");
     let t = dressed(
         true,
-        Palette {
+        &Palette {
             window,
             ..Palette::default()
         },

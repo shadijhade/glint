@@ -55,7 +55,7 @@ fn colors(family: &Family, theme: &ThemeFile) -> f64 {
     let of_mode = |dark: bool| {
         let palette = theme.style.palette(dark);
         let (window, accent) = (palette.window?, palette.accent?);
-        let own = (Oklch::of(window.middle()), Oklch::of(accent.first));
+        let own = (Oklch::of(window.middle()), Oklch::of(accent.first()));
         let near = |story: &Story| {
             let ground = if dark { story.night } else { story.day };
             f64::midpoint(alike(own.0, ground), alike(own.1, story.accent_in(dark)))

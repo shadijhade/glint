@@ -42,9 +42,9 @@ pub struct Colors {
     /// The window itself: the title bar and the sidebar.
     pub window: Fill,
     /// The sheet the files are on.
-    pub sheet: Color,
+    pub sheet: Fill,
     /// What floats: menus, dialogs and the toolbar.
-    pub panel: Color,
+    pub panel: Fill,
     /// What is on the sheet and on what floats.
     pub on: Written,
     /// What is on the window itself. The same, where that is as dark or as light as they are.
@@ -80,7 +80,7 @@ impl Palette {
         let front = Color::WHITE;
         let step = if dark { 0.04 } else { 0.6 };
         let window = self.window.or_else(|| {
-            let sheet = self.sheet?;
+            let sheet = self.sheet?.middle();
             Some(sheet.toward(Color::BLACK, if dark { 0.3 } else { 0.05 }).into())
         });
         let window = window.unwrap_or_else(|| usual.window.into());
@@ -88,32 +88,37 @@ impl Palette {
         let turned = !open && self.window.is_some() && window.is_dark() != dark;
         let window = window.map(|color| ground(color, dark != turned));
         let along = self.window.filter(|_| !turned);
-        let sheet = match (self.sheet, along) {
-            _ if open => window.middle(),
+        let sheet: Fill = match (self.sheet, along) {
+            _ if open => window.middle().into(),
             (Some(sheet), _) => sheet,
-            (None, Some(_)) => window.middle().toward(front, step),
-            (None, None) => usual.sheet,
+            (None, Some(_)) => window.middle().toward(front, step).into(),
+            (None, None) => usual.sheet.into(),
         };
-        let sheet = ground(sheet, dark);
-        let panel = match self.panel {
+        let sheet = sheet.map(|color| ground(color, dark));
+        // What the sheet is told by, where it is of more colors than one.
+        let paper = sheet.middle();
+        let panel: Fill = match self.panel {
             Some(panel) => panel,
-            None if along.is_some() || self.sheet.is_some() => sheet.toward(front, if dark { 0.05 } else { 0.5 }),
-            None => usual.panel,
+            None if along.is_some() || self.sheet.is_some() => {
+                paper.toward(front, if dark { 0.05 } else { 0.5 }).into()
+            }
+            None => usual.panel.into(),
         };
-        let panel = ground(panel, dark);
+        let panel = panel.map(|color| ground(color, dark));
         // The ground a text has the hardest time on: the lightest in the dark, the darkest in the light.
-        let (first, second) = if turned { (sheet, sheet) } else { window.ends() };
-        let hardest = [sheet, panel, first, second]
+        let round = if turned { Vec::new() } else { window.extremes() };
+        let hardest = [sheet.extremes(), panel.extremes(), round]
             .into_iter()
+            .flatten()
             .reduce(|a, b| if (a.luminance() > b.luminance()) == dark { a } else { b })
-            .unwrap_or(sheet);
+            .unwrap_or(paper);
         let text = self.text.unwrap_or(usual.text).readable_on(hardest, TEXT);
-        let quiet = self.quiet.unwrap_or_else(|| text.toward(sheet, 0.36));
+        let quiet = self.quiet.unwrap_or_else(|| text.toward(paper, 0.36));
         let on = Written {
             text,
             quiet: quiet.readable_on(hardest, TEXT),
             accent: self.accent_or(usual.accent).readable_on(hardest, TEXT),
-            folder: self.folder.map(|folder| folder.readable_on(sheet, SIGN / 2.)),
+            folder: self.folder.map(|folder| on_all(folder, sheet, SIGN / 2.)),
         };
         Colors {
             window,
@@ -147,7 +152,7 @@ impl Palette {
     /// The accent, or the color it begins with, and `usual` where none is chosen.
     #[must_use]
     pub fn accent_or(&self, usual: Color) -> Color {
-        self.accent.map_or(usual, |accent| accent.first)
+        self.accent.map_or(usual, Fill::first)
     }
 
     /// The colors the light behind the window goes between where it has its own, and the accent is `accent`.
@@ -163,8 +168,17 @@ impl Palette {
     #[must_use]
     pub fn second(&self) -> Option<Color> {
         self.accent
-            .and_then(|accent| accent.second)
+            .and_then(Fill::second)
             .or_else(|| self.glow.map(|glow| glow.ends().1))
+    }
+}
+
+/// `color` as it reads on all of `ground`, at least as well as `least` asks.
+fn on_all(color: Color, ground: Fill, least: f64) -> Color {
+    if ground.is_plain() {
+        color.readable_on(ground.first(), least)
+    } else {
+        ground.readable(color, least)
     }
 }
 

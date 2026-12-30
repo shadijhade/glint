@@ -1036,7 +1036,7 @@ pub(crate) fn sky_color(cx: &App) -> Option<Color> {
 
 /// The color chosen for cards and shelves.
 pub fn card_color(cx: &App) -> Option<Color> {
-    palette_on(cx).card
+    palette_on(cx).card.map(glint_model::style::Fill::middle)
 }
 
 /// The part of the window whose colors a row or a tile has that is a card.

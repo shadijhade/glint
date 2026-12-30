@@ -1,7 +1,8 @@
 use super::super::super::{
-    Address, BarAlign, BarEdge, BarWords, Buttons, Corners, Depth, Film, GlassKind, GlassOn, GlowShape, HeadAlign,
-    HeadCase, HeadWeight, Icons, Lines, Motif, Motion, Moves, Names, Rounds, Rows, SidebarAt, Strokes, TabsAt, Tiles,
-    Tones,
+    Address, BackdropFx, BackdropPreset, BackdropSource, BarAlign, BarEdge, BarWords, Buttons, CardGap, CornerShape,
+    Corners, CrumbStyle, Depth, Film, Finish, GlassKind, GlassOn, GlowShape, HeadAlign, HeadCase, HeadEffect,
+    HeadTracking, HeadWeight, Icons, LineStyle, LineWidth, Lines, MeterStyle, Motif, Motion, Moves, Names, RailStyle,
+    Rounds, Rows, SidebarAt, Strokes, TabShape, TabsAt, Tiles, Tones, TreeGuides,
 };
 use super::*;
 use crate::store::TextWeight;
@@ -34,7 +35,8 @@ fn every_shape_comes_up() {
     reaches(GlassOn::ALL, &[], |theme| theme.style.glass.on);
     reaches(GlassKind::ALL, &[], |theme| theme.style.glass.kind);
     reaches(SheetShape::ALL, &[], |theme| theme.style.sheet);
-    reaches(Marks::ALL, &[], |theme| theme.style.marks);
+    // A frame of its own is what a person gives a theme.
+    reaches(Marks::ALL, &[Marks::Frame], |theme| theme.style.marks);
     reaches(Motion::ALL, &[], |theme| theme.style.motion);
     let parts: [Seen<Rounds, Option<Corners>>; 6] = [
         ("rows", |round| round.rows),
@@ -46,6 +48,52 @@ fn every_shape_comes_up() {
     ];
     for (what, of) in parts {
         comes_up(what, 60, |theme| of(&theme.style.round).is_some());
+    }
+}
+
+#[test]
+fn every_carving_comes_up_and_most_windows_have_none() {
+    reaches(CornerShape::ALL, &[], |theme| theme.style.shape);
+    reaches(LineStyle::ALL, &[], |theme| theme.style.line_style);
+    reaches(LineWidth::ALL, &[], |theme| theme.style.line_width);
+    reaches(CardGap::ALL, &[], |theme| theme.style.card_gap);
+    reaches(RailStyle::ALL, &[], |theme| theme.style.rail);
+    reaches(TreeGuides::ALL, &[], |theme| theme.style.guides);
+    reaches(TabShape::ALL, &[], |theme| theme.style.tab_shape);
+    reaches(MeterStyle::ALL, &[], |theme| theme.style.meter);
+    reaches(CrumbStyle::ALL, &[], |theme| theme.style.crumbs);
+    reaches(HeadTracking::ALL, &[], |theme| theme.style.head.tracking);
+    reaches(HeadEffect::ALL, &[], |theme| theme.style.head.effect);
+    // Smooth is what glass is that says nothing.
+    let finishes: Vec<Option<Finish>> = Finish::ALL.iter().copied().map(Some).collect();
+    reaches(&finishes, &[Some(Finish::Smooth)], |theme| theme.style.material.finish);
+    let presets: Vec<Option<BackdropPreset>> = BackdropPreset::ALL.iter().copied().map(Some).collect();
+    reaches(&presets, &[], |theme| match &theme.style.backdrop {
+        Some(BackdropFx {
+            what: BackdropSource::Preset(preset),
+            ..
+        }) => Some(*preset),
+        _ => None,
+    });
+    comes_up("the glass of a screen", 2, |theme| theme.style.post.crt.is_some());
+    comes_up("print", 2, |theme| theme.style.post.print.is_some());
+    comes_up("few colors", 2, |theme| theme.style.post.dither.is_some());
+    comes_up("light round what is bright", 2, |theme| {
+        theme.style.post.bloom.is_some()
+    });
+    comes_up("specks", 2, |theme| !theme.style.emitters.is_empty());
+    comes_up("a picture that is worked out", 5, |theme| {
+        theme.style.backdrop.is_some()
+    });
+    comes_up("something carved", 42, |theme| sculpture::is_carved(&theme.style));
+    // One thing is painted behind a window, one thing falls there and one film lies on it.
+    for theme in SURPRISES.iter() {
+        let style = &theme.style;
+        let scenes = [false, true].map(|dark| style.scene_in(dark).scene != Scene::None);
+        assert!(style.backdrop.is_none() || scenes == [false; 2], "{}", theme.name);
+        let weathers = [false, true].map(|dark| style.sky_in(dark).weather != Weather::None);
+        assert!(style.emitters.is_empty() || weathers == [false; 2], "{}", theme.name);
+        assert!(style.post.is_none() || style.film == Film::None, "{}", theme.name);
     }
 }
 
@@ -86,7 +134,7 @@ fn every_header_and_toolbar_comes_up() {
     reaches(&[false, true], &[], |theme| theme.style.head.chips);
     reaches(&[false, true], &[], |theme| theme.style.head.band);
     reaches(Address::ALL, &[], |theme| theme.style.address);
-    reaches(Buttons::ALL, &[], |theme| theme.style.buttons);
+    reaches(Buttons::ALL, &[Buttons::Own], |theme| theme.style.buttons);
     reaches(TabsAt::ALL, &[], |theme| theme.style.tabs);
     reaches(&[false, true], &[], |theme| theme.style.emblem.is_some());
     reaches(SidebarAt::ALL, &[], |theme| theme.style.sidebar);
@@ -147,11 +195,11 @@ fn every_part_of_a_window_has_a_color_of_its_own_now_and_then() {
     comes_up("a dark window round light files", 6, fit::is_turned);
     comes_up("a window in two colors", 60, |theme| {
         let window = theme.style.palette(is_dark(theme)).window;
-        window.is_some_and(|window| window.second.is_some())
+        window.is_some_and(|window| !window.is_plain())
     });
     comes_up("an accent in two colors", 40, |theme| {
         let accent = theme.style.palette(is_dark(theme)).accent;
-        accent.is_some_and(|accent| accent.second.is_some())
+        accent.is_some_and(|accent| !accent.is_plain())
     });
 }
 

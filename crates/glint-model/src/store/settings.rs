@@ -269,6 +269,8 @@ pub struct Settings {
     pub head_font: String,
     /// The font family of code, paths and other text whose characters are all as wide. Empty for Glint's own.
     pub code_font: String,
+    /// The font family of sizes, dates and counts. Empty for the one of everything else.
+    pub number_font: String,
     /// How large the interface is drawn, text included, 100 percent by default.
     pub interface_size: InterfaceSize,
     /// The picture behind the window, off until chosen.
@@ -922,6 +924,7 @@ impl Default for Settings {
             font: String::new(),
             head_font: String::new(),
             code_font: String::new(),
+            number_font: String::new(),
             interface_size: InterfaceSize::default(),
             wallpaper: WallpaperSettings::default(),
             style: Style::default(),
@@ -1084,6 +1087,7 @@ impl Settings {
             is_chosen(&self.font),
             is_chosen(&self.head_font),
             is_chosen(&self.code_font),
+            is_chosen(&self.number_font),
             is_chosen(&self.interface_size),
             is_chosen(&self.wallpaper),
             is_chosen(&self.style),
@@ -1195,6 +1199,7 @@ impl Settings {
 }
 
 impl Serialize for Settings {
+    #[expect(clippy::too_many_lines, reason = "one line for each setting")]
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
         let fields = 52 + self.chosen();
@@ -1208,6 +1213,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "font", &self.font)?;
         write_chosen(&mut out, "headFont", &self.head_font)?;
         write_chosen(&mut out, "codeFont", &self.code_font)?;
+        write_chosen(&mut out, "numberFont", &self.number_font)?;
         write_chosen(&mut out, "interfaceSize", &self.interface_size)?;
         write_chosen(&mut out, "wallpaper", &self.wallpaper)?;
         write_chosen(&mut out, "style", &self.style)?;
@@ -1376,6 +1382,7 @@ lenient_deserialize!(Settings {
     "font" => font,
     "headFont" => head_font,
     "codeFont" => code_font,
+    "numberFont" => number_font,
     "interfaceSize" => interface_size,
     "wallpaper" => wallpaper,
     "style" => style,

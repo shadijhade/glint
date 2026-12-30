@@ -60,6 +60,66 @@ pub enum DrawingError {
     Empty,
 }
 
+/// The middle of a frame: a drawing that goes round something of any size. What is round the middle keeps its size, the
+/// corners where they are and each edge along its side, and the middle is drawn out to what is left. Each number is how
+/// much of the drawing is outside the middle on that side, in ten-thousandths of how wide or how high the drawing is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Slice {
+    /// At the side where reading starts.
+    pub start: u16,
+    /// At the top.
+    pub top: u16,
+    /// At the side where reading ends.
+    pub end: u16,
+    /// At the foot.
+    pub bottom: u16,
+    /// Whether the edges and the middle are repeated, and not drawn out.
+    pub tiles: bool,
+}
+
+impl Slice {
+    /// All of a side.
+    const WHOLE: f64 = 10_000.;
+
+    /// How wide the edges are at the start, the top, the end and the foot of a drawing that is drawn `wide` and
+    /// `high`.
+    #[must_use]
+    pub fn edges(self, wide: f32, high: f32) -> [f32; 4] {
+        let share = |part: u16, whole: f32| f32::from(part) / 10_000. * whole;
+        [
+            share(self.start, wide),
+            share(self.top, high),
+            share(self.end, wide),
+            share(self.bottom, high),
+        ]
+    }
+
+    /// The one that `text`, a drawing that shows `view`, says it has. `None` where it says none, or one that leaves no
+    /// middle.
+    fn of(text: &str, view: View) -> Option<Self> {
+        let (_, after) = text.split_once(writer::SLICE)?;
+        let (said, _) = after.split_once("/>")?;
+        let of = |name: &str| {
+            let mut all = said.split(' ');
+            all.find_map(|said| said.strip_prefix(name)?.strip_prefix("=\"")?.strip_suffix('"'))
+        };
+        let long = |name: &str| of(name).and_then(Length::read).map_or(0., |length| length.within(100.));
+        let (wide, high) = view.size;
+        let (before, above) = (long("x") - view.corner.0, long("y") - view.corner.1);
+        let (after, below) = (wide - before - long("width"), high - above - long("height"));
+        let share = |part: f64, whole: f64| saturating_u16((part / whole * Self::WHOLE).round().clamp(0., Self::WHOLE));
+        let slice = Self {
+            start: share(before, wide),
+            top: share(above, high),
+            end: share(after, wide),
+            bottom: share(below, high),
+            tiles: of("data-repeat") == Some("tile"),
+        };
+        let whole = saturating_u16(Self::WHOLE);
+        (slice.start + slice.end < whole && slice.top + slice.bottom < whole).then_some(slice)
+    }
+}
+
 /// A drawing of a person's own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drawing {
@@ -71,6 +131,8 @@ pub struct Drawing {
     sides: (u16, u16),
     /// The colors in it that stay what they are, the one it has most of first.
     colors: Arc<[Color]>,
+    /// Its middle, where it is a frame.
+    slice: Option<Slice>,
 }
 
 impl Drawing {
@@ -94,6 +156,7 @@ impl Drawing {
                     id: hash(&next),
                     sides: sides(view),
                     colors: colors(&parts).into(),
+                    slice: Slice::of(&next, view),
                     text: next.into(),
                 });
             }
@@ -126,6 +189,12 @@ impl Drawing {
     #[must_use]
     pub fn colors(&self) -> Vec<Color> {
         self.colors.to_vec()
+    }
+
+    /// Its middle, where it says that it is a frame: with a rectangle called `slice` that lies on it.
+    #[must_use]
+    pub const fn slice(&self) -> Option<Slice> {
+        self.slice
     }
 
     /// How large the sign is that it leaves a place for ([`Self::svg`]), next to all of it: 0.5 is half as large. 0 where it
@@ -201,6 +270,11 @@ impl Drawing {
             rest = after;
         }
         svg.push_str(rest);
+        // What says where the middle of a frame is, is for whoever draws it and nothing to see.
+        if let Some((before, slice)) = svg.split_once(writer::SLICE) {
+            let after = slice.split_once("/>").map_or("", |(_, after)| after);
+            svg = [before, after].concat();
+        }
         let Some((before, mark)) = svg.split_once(writer::MARK) else {
             return svg;
         };

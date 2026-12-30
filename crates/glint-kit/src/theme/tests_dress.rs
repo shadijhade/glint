@@ -55,11 +55,11 @@ fn what_is_written_on_any_part_of_any_color_is_read() {
                 window: Some(ground),
                 title: Some(ground),
                 sidebar: Some(ground),
-                sheet: Some(ground.first),
+                sheet: Some(Fill::plain(ground.first())),
                 head: Some(ground),
                 toolbar: Some(ground),
                 preview: Some(ground),
-                panel: Some(ground.first),
+                panel: Some(Fill::plain(ground.first())),
                 accent: Some(ground),
                 selection: Some(ground),
                 ..Palette::default()
@@ -95,7 +95,7 @@ fn the_color_of_the_drives_bars_is_as_chosen_and_told_from_what_is_empty_of_them
     };
     for dark in [true, false] {
         let blue = Palette {
-            drive_bar: Some(fill("#3b82f6").first),
+            drive_bar: Some(fill("#3b82f6").first()),
             ..Palette::default()
         };
         let dress = chosen(dark, blue);
@@ -112,7 +112,7 @@ fn the_color_of_the_drives_bars_is_as_chosen_and_told_from_what_is_empty_of_them
                 window: Some(ground),
                 sidebar: Some(ground),
                 selection: Some(ground),
-                drive_bar: Some(ground.first),
+                drive_bar: Some(ground.first()),
                 ..Palette::default()
             };
             let dress = chosen(dark, same);
@@ -176,7 +176,7 @@ fn the_toolbar_and_the_header_are_filled_as_was_chosen_where_no_color_says_anoth
     for cover in [HeadCover::None, HeadCover::Block, HeadCover::Card, HeadCover::Scene] {
         style.head.cover = cover;
         let head = dress_with(true, &style).of(Region::Cover).ground.from;
-        assert_eq!(as_color(head), own.first, "{cover:?}");
+        assert_eq!(as_color(head), own.first(), "{cover:?}");
     }
     style.head.cover = HeadCover::Wash;
     assert!(!dress_with(true, &style).has(Region::Cover));
@@ -233,7 +233,7 @@ fn lines_are_as_plain_as_was_chosen_and_a_field_is_always_seen() {
     assert!(soft.border.l < clear.border.l && clear.border.l < bold.border.l);
     // A color of their own, but where there are none.
     let mut style = Style::default();
-    style.dark.line = Some(fill("#ff8800").first);
+    style.dark.line = Some(fill("#ff8800"));
     assert_eq!(
         as_color(dress_with(true, &style).of(Region::Sheet).stroke).hex(),
         "#ff8800"
@@ -276,8 +276,8 @@ fn folders_and_kinds_have_the_tones_chosen() {
     assert_eq!(ink.folder, ink.foreground);
     // Folders are amber: they have the hue that is chosen for amber.
     let hues = Hues {
-        yellow: Some(fill("#c0ff33").first),
-        orange: Some(fill("#c0ff33").first),
+        yellow: Some(fill("#c0ff33").first()),
+        orange: Some(fill("#c0ff33").first()),
         ..Hues::default()
     };
     assert_eq!(as_color(folder(Tones::Kinds, hues).folder).hex(), "#c0ff33");

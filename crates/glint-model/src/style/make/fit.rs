@@ -47,7 +47,7 @@ pub(super) fn evened(theme: &mut ThemeFile) {
     for dark in [false, true] {
         if has_clouds(theme, dark) {
             let window = &mut theme.style.palette_mut(dark).window;
-            *window = window.map(|window| window.first.into());
+            *window = window.map(|window| window.first().into());
         }
     }
 }
@@ -83,7 +83,7 @@ pub(super) fn broken(theme: &ThemeFile) -> usize {
     let (has_a_scene, has_scenes) = (scenes.contains(&true), !scenes.contains(&false));
     let goes_on = |dark: bool| {
         let window = style.palette(dark).window;
-        window.is_some_and(|window| window.second.is_some())
+        window.is_some_and(|window| !window.is_plain())
     };
     [
         // The tab that is shown is a part of a sheet that isn't there.
@@ -139,14 +139,14 @@ fn is_like_hover(theme: &ThemeFile, dark: bool) -> bool {
     let under = if theme.style.sheet == SheetShape::Open {
         palette.window.map(Fill::middle)
     } else {
-        palette.sheet
+        palette.sheet.map(Fill::middle)
     };
     let marker = palette.selection.or(palette.accent);
     let (Some(under), Some(text), Some(marker)) = (under, palette.text, marker) else {
         return false;
     };
     let hover = Oklch::of(under.toward(text, of_text));
-    hover.apart(Oklch::of(under.toward(marker.first, of_accent))) < TOLD
+    hover.apart(Oklch::of(under.toward(marker.first(), of_accent))) < TOLD
 }
 
 /// How much of a theme calls for attention.
@@ -155,7 +155,7 @@ fn loudness(theme: &ThemeFile) -> usize {
     let is_bold = style
         .light
         .window
-        .is_some_and(|window| !window.is_dark() && Oklch::of(window.first).chroma > 0.08);
+        .is_some_and(|window| !window.is_dark() && Oklch::of(window.first()).chroma > 0.08);
     let cover = match style.head.cover {
         HeadCover::Block | HeadCover::Card => 2,
         HeadCover::Scene | HeadCover::Wash | HeadCover::None => 0,

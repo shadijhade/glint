@@ -166,7 +166,7 @@ const GLOWING: f64 = 0.17;
 pub fn name(seed: u64, theme: &ThemeFile) -> String {
     let is_dark = theme.mode == Some(Theme::Dark);
     // Two themes of one seed are not called the same.
-    let accent = theme.style.palette(is_dark).accent.map(|accent| accent.first.hex());
+    let accent = theme.style.palette(is_dark).accent.map(|accent| accent.first().hex());
     let mut dice = Dice::new(seed).about("name").about(&accent.unwrap_or_default());
     let is_picture = theme.tags.iter().any(|tag| tag == PHOTO);
     // How many of a hundred have a whole name, and of the others a color.
@@ -202,7 +202,7 @@ fn one_of(listed: &'static str, dice: &mut Dice) -> &'static str {
 
 /// The words for the color that carries `theme` in the `dark` or in the light. None where it names no color.
 fn color_of(theme: &ThemeFile, is_dark: bool) -> Option<&'static [&'static str]> {
-    let accent = Oklch::of(theme.style.palette(is_dark).accent?.first);
+    let accent = Oklch::of(theme.style.palette(is_dark).accent?.first());
     let hue = if accent.chroma < COLORED {
         &GRAYS
     } else {

@@ -93,7 +93,7 @@ impl From<Fill> for Ground {
         Self {
             from: of_color(from),
             to: of_color(to),
-            angle: f32::from(fill.angle),
+            angle: f32::from(fill.angle()),
         }
     }
 }

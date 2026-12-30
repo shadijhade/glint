@@ -105,10 +105,10 @@ fn accent(colors: impl IntoIterator<Item = Color>, page: Color) -> Option<Fill> 
 }
 
 /// The theme of `palette`, whose files are on `page`, with the look that `style` has besides.
-fn theme(name: &str, author: &str, page: Color, palette: Palette, style: Style) -> ThemeFile {
+fn theme(name: &str, author: &str, page: Color, palette: &Palette, style: Style) -> ThemeFile {
     let dark = page.is_dark();
     let mut style = style;
-    *style.palette_mut(dark) = palette;
+    *style.palette_mut(dark) = *palette;
     // Such themes are flat: a little of the light is enough to say that this is a window of Glint's.
     style.glow.from = GlowFrom::Accent;
     style.glow.strength = Percent::new(25);
@@ -152,12 +152,13 @@ fn of_editor(root: &Map<String, Value>) -> Option<ThemeFile> {
     let palette = Palette {
         window: Some(window.into()),
         title: own(first(&["titleBar.activeBackground"], window), window),
-        sheet: Some(page),
+        sheet: Some(page.into()),
         toolbar: own(first(&["statusBar.background"], window), page),
         panel: first(
             &["menu.background", "quickInput.background", "editorWidget.background"],
             page,
-        ),
+        )
+        .map(Fill::from),
         text: first(&["editor.foreground", "foreground"], page),
         quiet: first(&["descriptionForeground", "tab.inactiveForeground"], page),
         accent: accent(accents.iter().filter_map(|key| on(text_of(colors, key), page)), page),
@@ -165,7 +166,10 @@ fn of_editor(root: &Map<String, Value>) -> Option<ThemeFile> {
             first(&["list.activeSelectionBackground", "editor.selectionBackground"], page),
             page,
         ),
-        line: first(&["sideBar.border", "panel.border", "editorGroup.border"], page).filter(|line| *line != page),
+        line: own(
+            first(&["sideBar.border", "panel.border", "editorGroup.border"], page),
+            page,
+        ),
         folder: yellow,
         hues: Hues {
             red,
@@ -186,7 +190,7 @@ fn of_editor(root: &Map<String, Value>) -> Option<ThemeFile> {
     };
     style.bar.shape = BarShape::Strip;
     let (name, author) = (text_of(root, "name"), text_of(root, "author"));
-    Some(theme(name, author, page, palette, style))
+    Some(theme(name, author, page, &palette, style))
 }
 
 /// The scheme that `root`, the settings of Windows Terminal, has its windows in, or the first there is.
@@ -218,7 +222,7 @@ fn of_terminal(root: &Map<String, Value>) -> Option<ThemeFile> {
     let accents = [color("cursorColor"), Some(blue), color("purple"), Some(text)];
     let palette = Palette {
         window: Some(under(page).into()),
-        sheet: Some(page),
+        sheet: Some(page.into()),
         text: Some(text),
         accent: accent(accents.into_iter().flatten(), page),
         folder: Some(yellow),
@@ -231,7 +235,7 @@ fn of_terminal(root: &Map<String, Value>) -> Option<ThemeFile> {
         density: Density::Compact,
         ..Style::default()
     };
-    let named = theme(text_of(scheme, "name"), "", page, palette, style);
+    let named = theme(text_of(scheme, "name"), "", page, &palette, style);
     // Its own font, and the one it had before.
     let mono = "Cascadia Mono".to_owned();
     Some(ThemeFile {
@@ -276,8 +280,8 @@ fn of_sixteen(entries: &BTreeMap<String, String>) -> Option<ThemeFile> {
     let said = |keys: [&str; 2]| keys.iter().find_map(|key| entries.get(*key)).map_or("", String::as_str);
     let palette = Palette {
         window: Some(under(page).into()),
-        sheet: Some(page),
-        panel: color("01"),
+        sheet: Some(page.into()),
+        panel: color("01").map(Fill::from),
         text: Some(text),
         quiet: color("04"),
         accent: accent([blue, text], page),
@@ -296,7 +300,7 @@ fn of_sixteen(entries: &BTreeMap<String, String>) -> Option<ThemeFile> {
         ..Palette::default()
     };
     let (name, author) = (said(["name", "scheme"]), said(["author", "author"]));
-    Some(theme(name, author, page, palette, Style::default()))
+    Some(theme(name, author, page, &palette, Style::default()))
 }
 
 #[cfg(test)]
@@ -326,7 +330,7 @@ mod tests {
         assert_eq!((theme.name.as_str(), theme.mode), ("Harbor Night", Some(Theme::Dark)));
         let colors = &theme.style.dark;
         let is = |text: &str| Fill::parse(text);
-        assert_eq!(colors.sheet, Color::parse("#101820"));
+        assert_eq!(colors.sheet, is("#101820"));
         assert_eq!(
             (colors.window, colors.title),
             (is("#0c1218"), None),
@@ -334,7 +338,7 @@ mod tests {
         );
         assert_eq!(colors.toolbar, is("#e8a33d"));
         // A gray button isn't an accent, and what is seen through is what it is on the page.
-        let accent = colors.accent.expect("an accent").first;
+        let accent = colors.accent.expect("an accent").first();
         assert!(
             accent.contrast(Color([232, 163, 61])) < 1.6 && accent != Color([232, 163, 61]),
             "{}",
@@ -361,7 +365,7 @@ mod tests {
         let colors = &alone.style.dark;
         assert_eq!(
             (colors.sheet, colors.accent),
-            (Color::parse("#282a36"), Fill::parse("#bd93f9"))
+            (Fill::parse("#282a36"), Fill::parse("#bd93f9"))
         );
         let (one, two) = (scheme("One", "#000000"), scheme("Two", "#202020"));
         let settings =
@@ -402,7 +406,7 @@ mod tests {
         for text in [&old, &new, &json] {
             let theme = read(text).unwrap_or_else(|| panic!("{text}"));
             assert_eq!((theme.name.as_str(), theme.mode), ("Old paper", Some(Theme::Light)));
-            assert_eq!(theme.style.light.sheet, Color::parse("#fbf1c7"));
+            assert_eq!(theme.style.light.sheet, Fill::parse("#fbf1c7"));
             assert_eq!(theme.style.light.hues.pink, Color::parse("#d65d0e"));
             assert!(theme.style.dark.is_empty());
         }

@@ -84,11 +84,11 @@ fn by_night(story: &Story, night: Night, dice: &mut Dice) -> Grounds {
                 ..far
             };
             Grounds {
-                window: Fill {
-                    first: tint.colored(1.1).at(0.165 + deeper).color(),
-                    second: Some(foot.at(0.31 + deeper).color()),
-                    angle: way_down(dice),
-                },
+                window: Fill::two(
+                    tint.colored(1.1).at(0.165 + deeper).color(),
+                    foot.at(0.31 + deeper).color(),
+                    way_down(dice),
+                ),
                 ..even([0.2, 0.2, 0.25], [1., 0.95, 1.05])
             }
         }
@@ -122,11 +122,11 @@ fn by_day(story: &Story, day: Day, dice: &mut Dice) -> Grounds {
                 ..far
             };
             Grounds {
-                window: Fill {
-                    first: tint.colored(1.5).at(0.94).color(),
-                    second: Some(foot.at(0.885).color()),
-                    angle: way_down(dice),
-                },
+                window: Fill::two(
+                    tint.colored(1.5).at(0.94).color(),
+                    foot.at(0.885).color(),
+                    way_down(dice),
+                ),
                 ..even([0.94, 0.98, 0.993], [1., 0.5, 0.3])
             }
         }
@@ -140,18 +140,14 @@ fn shaded(grounds: Grounds, tint: Oklch, dice: &mut Dice) -> Grounds {
     if !dice.chance(38) {
         return grounds;
     }
-    let own = Oklch::of(grounds.window.first);
+    let own = Oklch::of(grounds.window.first());
     let turn = dice.between(-16., 16.);
     // Away from the sheet, or the two would be one where it ends.
     let is_under = own.light < Oklch::of(grounds.sheet).light;
     let light = own.light + if is_under { -0.03 } else { 0.03 };
     let far = Oklch::new(light, tint.chroma.max(own.chroma) * 1.25, tint.hue + turn);
     Grounds {
-        window: Fill {
-            second: Some(far.color()),
-            angle: way_down(dice),
-            ..grounds.window
-        },
+        window: Fill::two(grounds.window.first(), far.color(), way_down(dice)),
         ..grounds
     }
 }
@@ -181,8 +177,8 @@ fn written(story: &Story, grounds: &Grounds, dark: bool, dice: &mut Dice) -> Pal
     let folder = folder_on(story.folder, &under, dark);
     let palette = Palette {
         window: Some(grounds.window),
-        sheet: Some(grounds.sheet),
-        panel: Some(grounds.panel),
+        sheet: Some(grounds.sheet.into()),
+        panel: Some(grounds.panel.into()),
         text: Some(ink.at(text_from).reading_on(&under, dark, 8.5)),
         quiet: Some(ink.colored(1.3).at(quiet_from).reading_on(&under, dark, QUIET)),
         accent: Some(if story.flows {
@@ -196,13 +192,13 @@ fn written(story: &Story, grounds: &Grounds, dark: bool, dice: &mut Dice) -> Pal
         }),
         line: story
             .line
-            .map(|line| line.shade().at(if dark { 0.42 } else { 0.8 }).color()),
+            .map(|line| line.shade().at(if dark { 0.42 } else { 0.8 }).color().into()),
         folder: Some(folder),
         hues: hues(story, &under, dark),
         ..Palette::default()
     };
-    let palette = lit(palette, second, dark, dice);
-    cut_out(palette, story, grounds, dark)
+    let palette = lit(&palette, second, dark, dice);
+    cut_out(&palette, story, grounds, dark)
 }
 
 /// The accent of `story`, where it reads on all of `grounds`.
@@ -264,11 +260,11 @@ fn flow(accent: Color, second: Color, grounds: &[Color], dark: bool, dice: &mut 
     const WAYS: [u16; 3] = [90, 135, 120];
     let (from, to) = (Oklch::of(accent), Oklch::of(second));
     let near = to.at(to.light.clamp(from.light - 0.08, from.light + 0.08));
-    Fill {
-        first: accent,
-        second: Some(near.reading_on(grounds, dark, ACCENT)),
-        angle: dice.pick(&WAYS).copied().unwrap_or(90),
-    }
+    Fill::two(
+        accent,
+        near.reading_on(grounds, dark, ACCENT),
+        dice.pick(&WAYS).copied().unwrap_or(90),
+    )
 }
 
 /// The color of folders in `tint` on `grounds`: as light as amber is in Glint, less for the hues that are deep.
@@ -322,7 +318,7 @@ fn hues(story: &Story, grounds: &[Color], dark: bool) -> Hues {
 }
 
 /// `palette` with the light behind the window coming another way, in its own colors.
-pub(super) fn lit_again(palette: Palette, dark: bool, dice: &mut Dice) -> Palette {
+pub(super) fn lit_again(palette: &Palette, dark: bool, dice: &mut Dice) -> Palette {
     let second = palette.second().unwrap_or_else(|| {
         // It has one color. The one a third of the wheel on answers it and doesn't fight it.
         let accent = Oklch::of(palette.accent_or(Color::WHITE));
@@ -344,25 +340,25 @@ pub(super) fn thread_of(palette: &Palette) -> Option<Role> {
 }
 
 /// `palette` with its pattern drawn in `thread`.
-pub(super) fn threaded(palette: Palette, thread: Option<Role>) -> Palette {
+pub(super) fn threaded(palette: &Palette, thread: Option<Role>) -> Palette {
     let pattern_color = thread.and_then(|role| match role {
         Role::Second => palette.second(),
         Role::Folder => palette.folder,
-        _ => palette.accent.map(|accent| accent.first),
+        _ => palette.accent.map(Fill::first),
     });
     Palette {
         pattern_color,
-        ..palette
+        ..*palette
     }
 }
 
 /// `palette` with the colors of the light behind the window: from its accent to the `second` one.
-fn lit(palette: Palette, second: Color, dark: bool, dice: &mut Dice) -> Palette {
+fn lit(palette: &Palette, second: Color, dark: bool, dice: &mut Dice) -> Palette {
     const WAYS: [u16; 5] = [90, 135, 45, 180, 120];
     /// How much color a window has at the least that is one, and not only tinted.
     const BOLD: f64 = 0.09;
     let accent = Oklch::of(palette.accent_or(second));
-    let window = palette.window.map(|window| Oklch::of(window.first));
+    let window = palette.window.map(|window| Oklch::of(window.first()));
     let first = match window {
         // Another light on a yellow window would only be a stain.
         Some(window) if !dark && window.light > 0.7 && window.chroma > BOLD => {
@@ -372,18 +368,18 @@ fn lit(palette: Palette, second: Color, dark: bool, dice: &mut Dice) -> Palette 
         _ => accent.at(if dark { accent.light.min(0.72) } else { 0.82 }),
     };
     Palette {
-        glow: Some(Fill {
-            first: first.color(),
-            second: Some(second),
-            angle: dice.pick(&WAYS).copied().unwrap_or(90),
-        }),
-        ..palette
+        glow: Some(Fill::two(
+            first.color(),
+            second,
+            dice.pick(&WAYS).copied().unwrap_or(90),
+        )),
+        ..*palette
     }
 }
 
 /// `palette` with the parts of the window that `story` cuts from another cloth.
-fn cut_out(palette: Palette, story: &Story, grounds: &Grounds, dark: bool) -> Palette {
-    let of = |cloth| fill_of(cloth, &palette, story, grounds, dark);
+fn cut_out(palette: &Palette, story: &Story, grounds: &Grounds, dark: bool) -> Palette {
+    let of = |cloth| fill_of(cloth, palette, story, grounds, dark);
     let parts = story.parts;
     Palette {
         title: of(parts.title),
@@ -391,7 +387,7 @@ fn cut_out(palette: Palette, story: &Story, grounds: &Grounds, dark: bool) -> Pa
         preview: of(parts.preview),
         head: of(parts.head),
         toolbar: of(parts.toolbar),
-        ..palette
+        ..*palette
     }
 }
 
@@ -431,11 +427,7 @@ fn fill_of(cloth: Cloth, palette: &Palette, story: &Story, grounds: &Grounds, da
             } else {
                 (0.36, 0.545)
             };
-            Fill {
-                first: from.at(first).color(),
-                second: Some(to.at(second).color()),
-                angle: 90,
-            }
+            Fill::two(from.at(first).color(), to.at(second).color(), 90)
         }
         Cloth::Second => loud(story.second),
         Cloth::Bold => loud(story.bold.unwrap_or(story.accent)),

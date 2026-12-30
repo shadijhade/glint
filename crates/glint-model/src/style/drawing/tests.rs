@@ -3,6 +3,7 @@
 mod attacks;
 mod colors;
 mod exports;
+mod frames;
 mod limits;
 mod mutations;
 mod references;
@@ -147,7 +148,7 @@ fn check(text: &str) {
             let (value, after) = value.split_once('"').unwrap();
             assert!(known.insert(attribute), "{attribute:?} twice in {text}");
             check_value(attribute, value, text);
-            if attribute == "id" && value != "mark" {
+            if attribute == "id" && value != "mark" && value != "slice" {
                 names.push(value);
             } else if let Some((_, name)) = value
                 .split_once('#')
@@ -187,6 +188,7 @@ fn check_value(attribute: &str, value: &str, text: &str) {
     let is_right = match attribute {
         "xmlns" => value == "http://www.w3.org/2000/svg",
         "id" => is_name(value),
+        "data-repeat" => value == "tile",
         "href" => value.strip_prefix('#').is_some_and(is_name),
         "clip-path" | "mask" => is_place(value),
         "stop-color" => is_color(value),

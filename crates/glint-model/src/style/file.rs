@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 /// The most bytes a theme's file has. One without drawings of its own is a few kilobytes.
-pub const MOST_BYTES: usize = 512 * 1024;
+pub const MOST_BYTES: usize = 1024 * 1024;
 /// The most characters of a theme's name and of its author's.
 const LONGEST_NAME: usize = 40;
 /// The most characters of the line about it.
@@ -66,6 +66,8 @@ pub struct ThemeFile {
     pub head_font: String,
     /// The font of code.
     pub code_font: String,
+    /// The font of sizes, dates and counts. Empty for the one everything else has.
+    pub number_font: String,
     /// How heavy text is.
     pub text_weight: TextWeight,
     /// Whether every other row of the list has a ground.
@@ -85,6 +87,7 @@ impl ThemeFile {
             font: settings.font.clone(),
             head_font: settings.head_font.clone(),
             code_font: settings.code_font.clone(),
+            number_font: settings.number_font.clone(),
             text_weight: settings.text_weight,
             stripes: settings.list.stripes,
             style: settings.style.clone(),
@@ -119,6 +122,7 @@ impl ThemeFile {
         settings.font.clone_from(&self.font);
         settings.head_font.clone_from(&self.head_font);
         settings.code_font.clone_from(&self.code_font);
+        settings.number_font.clone_from(&self.number_font);
         settings.text_weight = self.text_weight;
         settings.list.stripes = self.stripes;
         settings.style.clone_from(&self.style);
@@ -144,6 +148,7 @@ impl ThemeFile {
             && self.font == settings.font
             && self.head_font == settings.head_font
             && self.code_font == settings.code_font
+            && self.number_font == settings.number_font
             && self.text_weight == settings.text_weight
             && self.stripes == settings.list.stripes
     }
@@ -309,6 +314,7 @@ impl ThemeFile {
             font: line("font", LONGEST_FONT),
             head_font: line("headFont", LONGEST_FONT),
             code_font: line("codeFont", LONGEST_FONT),
+            number_font: line("numberFont", LONGEST_FONT),
             text_weight: read(root, "textWeight").unwrap_or_default(),
             stripes: read(root, "stripes").unwrap_or_default(),
             style: read(root, "style").unwrap_or_default(),
@@ -449,6 +455,7 @@ impl Serialize for ThemeFile {
             ("font", &self.font),
             ("headFont", &self.head_font),
             ("codeFont", &self.code_font),
+            ("numberFont", &self.number_font),
         ];
         for (key, family) in fonts {
             if !family.is_empty() {

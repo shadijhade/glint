@@ -2342,6 +2342,7 @@ msgstr "此电脑"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
@@ -2358,7 +2359,7 @@ msgid "Recycle Bin"
 msgstr "回收站"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2370,7 +2371,7 @@ msgid "Recent"
 msgstr "最近"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3435,6 +3436,8 @@ msgid "Label"
 msgstr "颜色标签"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/dialogs/submit_theme.rs
@@ -3466,7 +3469,7 @@ msgid "Any folder"
 msgstr "任意文件夹"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/plugins.rs
+#: crates/glint-model/src/plugins.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3479,19 +3482,21 @@ msgid "Pictures"
 msgstr "图片"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "视频"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr "音乐"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3522,7 +3527,7 @@ msgid "Audio"
 msgstr "音频"
 
 #. the title of the settings about zip and 7z files.
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
@@ -3530,6 +3535,7 @@ msgid "Archives"
 msgstr "压缩包"
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3710,7 +3716,7 @@ msgstr "昨天 {time}"
 msgid "Small"
 msgstr "小"
 
-#: crates/glint-model/src/grid.rs
+#: crates/glint-model/src/grid.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Medium"
@@ -3880,14 +3886,14 @@ msgid ""
 "{message}"
 msgstr "导入已停止，因为无法保留之前的标记以便撤回：{message}"
 
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Home"
 msgstr "主页"
 
-#: crates/glint-model/src/paths.rs
+#: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
@@ -3908,6 +3914,7 @@ msgid "Code"
 msgstr "代码"
 
 #: crates/glint-model/src/plugins/check.rs
+#: crates/glint-model/src/style/syntax.rs
 msgid "Types"
 msgstr "类型"
 
@@ -4105,6 +4112,80 @@ msgstr "搜索"
 msgid "Plugins"
 msgstr "插件"
 
+#: crates/glint-model/src/style/emitter.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Dots"
+msgstr "圆点"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Rings"
+msgstr "圆环"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Streaks"
+msgstr "光痕"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Sparks"
+msgstr "火花"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the top"
+msgstr "从顶部"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the bottom"
+msgstr "从底部"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the left"
+msgstr "从左侧"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the right"
+msgstr "从右侧"
+
+#: crates/glint-model/src/style/emitter.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Everywhere"
+msgstr "所有位置"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the header"
+msgstr "从页眉"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "From the corners"
+msgstr "从四角"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Always there"
+msgstr "始终存在"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Fades away"
+msgstr "渐渐消失"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Twinkles"
+msgstr "闪烁"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Pulses"
+msgstr "脉动"
+
+#: crates/glint-model/src/style/emitter.rs
+msgid "Burns out"
+msgstr "燃尽"
+
+#: crates/glint-model/src/style/fill.rs
+msgid "Circle"
+msgstr "圆形"
+
+#: crates/glint-model/src/style/fill.rs
+msgid "Ellipse"
+msgstr "椭圆"
+
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
 msgstr "强调色"
@@ -4159,6 +4240,75 @@ msgstr "页眉"
 msgid "Toolbar"
 msgstr "工具栏"
 
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Round"
+msgstr "圆润"
+
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Squircle"
+msgstr "超椭圆"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Cut flat"
+msgstr "平切"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Two ridges"
+msgstr "双棱"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Hollow"
+msgstr "内凹"
+
+#: crates/glint-model/src/style/material.rs
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Smooth"
+msgstr "平滑"
+
+#. a kind of glass, a little blurred.
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr "磨砂"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Brushed metal"
+msgstr "拉丝金属"
+
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+msgid "Paper"
+msgstr "纸张"
+
+#: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+msgid "Linen"
+msgstr "亚麻"
+
+#: crates/glint-model/src/style/material.rs
+msgid "Iridescent"
+msgstr "虹彩"
+
+#: crates/glint-model/src/style/material.rs
+msgid "From one side"
+msgstr "来自一侧"
+
+#: crates/glint-model/src/style/material.rs
+msgid "From the pointer"
+msgstr "来自指针"
+
+#: crates/glint-model/src/style/mood.rs
+msgid "Code projects"
+msgstr "代码项目"
+
+#: crates/glint-model/src/style/mood.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/pane.rs
+msgid "Search results"
+msgstr "搜索结果"
+
 #: crates/glint-model/src/style/parts.rs
 msgid "Header and bars"
 msgstr "页眉和栏"
@@ -4176,11 +4326,229 @@ msgstr "文本"
 msgid "Stickers"
 msgstr "贴纸"
 
+#: crates/glint-model/src/style/postfx.rs
+msgid "Newspaper dots"
+msgstr "报纸网点"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Two inks"
+msgstr "双色油墨"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Coarse pattern"
+msgstr "粗网纹"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Fine pattern"
+msgstr "细网纹"
+
+#: crates/glint-model/src/style/postfx.rs
+msgid "Without a pattern"
+msgstr "无网纹"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Cut off"
+msgstr "切角"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Scooped"
+msgstr "内凹圆角"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Stepped"
+msgstr "阶梯"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Continuous"
+msgstr "实线"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Double"
+msgstr "双线"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dashed"
+msgstr "虚线"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dotted"
+msgstr "点线"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Raised"
+msgstr "凸起"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Sunken"
+msgstr "凹陷"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Ridge"
+msgstr "棱线"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Glowing"
+msgstr "发光"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Hairline"
+msgstr "极细"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Thick"
+msgstr "粗"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Very thick"
+msgstr "很粗"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Compact"
+msgstr "紧凑"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Regular"
+msgstr "常规"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Wide"
+msgstr "宽"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Airy"
+msgstr "疏朗"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Part of the window"
+msgstr "融入窗口"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Floating"
+msgstr "悬浮"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Ruled"
+msgstr "带分隔线"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "None"
+msgstr "无"
+
+#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Lines"
+msgstr "线条"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Dotted lines"
+msgstr "点状线条"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Curved lines"
+msgstr "弧形线条"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Plain"
+msgstr "简洁"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Pills"
+msgstr "胶囊"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Slanted"
+msgstr "斜切"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Ribbons"
+msgstr "丝带"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Numbered"
+msgstr "带编号"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Blocks"
+msgstr "分段"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Striped"
+msgstr "条纹"
+
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Thin"
+msgstr "细"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Arrows"
+msgstr "箭头"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Slashes"
+msgstr "斜杠"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Tight"
+msgstr "紧密"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Normal"
+msgstr "正常"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Very wide"
+msgstr "很宽"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "In two colors"
+msgstr "双色"
+
+#: crates/glint-model/src/style/sculpt.rs
+msgid "Shadow"
+msgstr "阴影"
+
+#. how something is drawn: only a line round it, or as pictures of lines.
+#: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+msgid "Outlined"
+msgstr "轮廓"
+
 #: crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Black and white"
 msgstr "黑白"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Northern lights"
+msgstr "北极光"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Flowing colors"
+msgstr "流动的色彩"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Light in water"
+msgstr "水中光影"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Nebula"
+msgstr "星云"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Grid to the horizon"
+msgstr "伸向地平线的网格"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Contour lines"
+msgstr "等高线"
+
+#: crates/glint-model/src/style/shader.rs
+msgid "Silk"
+msgstr "丝绸"
 
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
@@ -4233,6 +4601,21 @@ msgstr "浅色"
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Dark"
 msgstr "深色"
+
+#. a way to blend two colors: the plain one that screens use.
+#: crates/glint-model/src/style/space.rs
+msgid "As screens mix"
+msgstr "按屏幕的方式混合"
+
+#. a way to blend two colors: evenly to the eye, with no dull middle.
+#: crates/glint-model/src/style/space.rs
+msgid "As the eye mixes"
+msgstr "按人眼的方式混合"
+
+#. a way to blend two colors: through the colors of the rainbow that lie between them.
+#: crates/glint-model/src/style/space.rs
+msgid "Through the hues"
+msgstr "经过色相"
 
 #: crates/glint-model/src/style/sticker.rs
 msgid "Behind"
@@ -4322,6 +4705,107 @@ msgstr "忽明忽暗"
 msgid "Passes by"
 msgstr "飘过"
 
+#. how a sticker moves: to and fro, as a lantern that hangs from a hook.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Swings"
+msgstr "摆动"
+
+#. how a sticker moves: it grows a little and shrinks again, as something asleep.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Breathes"
+msgstr "呼吸"
+
+#. how a sticker moves: round and round, as a moon.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Circles"
+msgstr "环绕"
+
+#. how a sticker moves: gently up and down while it tilts, as a boat.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Bobs"
+msgstr "起伏"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Light and dark"
+msgstr "浅色和深色"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Only in the dark"
+msgstr "仅深色"
+
+#: crates/glint-model/src/style/sticker.rs
+msgid "Only in the light"
+msgstr "仅浅色"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Keywords"
+msgstr "关键字"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Texts"
+msgstr "字符串"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Numbers"
+msgstr "数字"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Functions"
+msgstr "函数"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Comments"
+msgstr "注释"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Operators"
+msgstr "运算符"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Attributes"
+msgstr "属性"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Macros"
+msgstr "宏"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Added lines"
+msgstr "新增的行"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Changed lines"
+msgstr "更改的行"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Removed lines"
+msgstr "删除的行"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+msgid "Each kind its own"
+msgstr "各类各色"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "In harmony with the accent"
+msgstr "与强调色协调"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "Shades of the accent"
+msgstr "强调色的深浅"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/wallpaper.rs
+msgid "Neon"
+msgstr "霓虹"
+
+#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+msgid "Pastel"
+msgstr "粉彩"
+
+#: crates/glint-model/src/style/syntax.rs
+msgid "By heat"
+msgstr "按热度"
+
 #: crates/glint-model/src/style.rs
 msgid "Square"
 msgstr "直角"
@@ -4335,22 +4819,8 @@ msgid "Soft"
 msgstr "柔和"
 
 #: crates/glint-model/src/style.rs
-msgid "Round"
-msgstr "圆润"
-
-#: crates/glint-model/src/style.rs
 msgid "Very round"
 msgstr "很圆"
-
-#: crates/glint-model/src/style.rs
-msgid "Compact"
-msgstr "紧凑"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Regular"
-msgstr "常规"
 
 #: crates/glint-model/src/style.rs
 msgid "Roomy"
@@ -4382,10 +4852,6 @@ msgstr "图标和文字"
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Icons only"
 msgstr "仅图标"
-
-#: crates/glint-model/src/style.rs
-msgid "Floating"
-msgstr "悬浮"
 
 #: crates/glint-model/src/style.rs
 msgid "Flat"
@@ -4426,15 +4892,6 @@ msgstr "来自两角"
 #: crates/glint-model/src/style.rs
 msgid "All over"
 msgstr "铺满"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/general.rs
-msgid "None"
-msgstr "无"
-
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Dots"
-msgstr "圆点"
 
 #: crates/glint-model/src/style.rs
 msgid "Scan lines"
@@ -4536,10 +4993,6 @@ msgid "Rays"
 msgstr "光线"
 
 #: crates/glint-model/src/style.rs
-msgid "Ribbons"
-msgstr "丝带"
-
-#: crates/glint-model/src/style.rs
 msgid "Circuit board"
 msgstr "电路板"
 
@@ -4602,10 +5055,6 @@ msgid "Strong"
 msgstr "粗"
 
 #: crates/glint-model/src/style.rs
-msgid "Part of the window"
-msgstr "融入窗口"
-
-#: crates/glint-model/src/style.rs
 msgid "Card"
 msgstr "卡片"
 
@@ -4630,11 +5079,6 @@ msgstr "也包括文件区"
 msgid "Clear as water"
 msgstr "清澈如水"
 
-#. a kind of glass, a little blurred.
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Frosted"
-msgstr "磨砂"
-
 #. a kind of glass, very blurred.
 #: crates/glint-model/src/style.rs
 msgid "Milky"
@@ -4656,10 +5100,6 @@ msgstr "深"
 #: crates/glint-model/src/style.rs
 msgid "Hard"
 msgstr "硬边"
-
-#: crates/glint-model/src/style.rs
-msgid "Plain"
-msgstr "简洁"
 
 #: crates/glint-model/src/style.rs
 msgid "Lines between"
@@ -4723,14 +5163,21 @@ msgstr "填充"
 msgid "Full color"
 msgstr "整块颜色"
 
-#. how something is drawn: only a line round it, or as pictures of lines.
-#: crates/glint-model/src/style.rs
-msgid "Outlined"
-msgstr "轮廓"
-
 #: crates/glint-model/src/style.rs
 msgid "Line at the edge"
 msgstr "边缘线条"
+
+#: crates/glint-model/src/style.rs
+msgid "Corner ticks"
+msgstr "角标"
+
+#: crates/glint-model/src/style.rs
+msgid "Glow"
+msgstr "辉光"
+
+#: crates/glint-model/src/style.rs
+msgid "Your own frame"
+msgstr "自定义边框"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
 msgid "Glass"
@@ -4747,18 +5194,6 @@ msgstr "像素"
 #: crates/glint-model/src/style.rs
 msgid "Sketch"
 msgstr "手绘"
-
-#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
-msgid "Neon"
-msgstr "霓虹"
-
-#: crates/glint-model/src/style.rs
-msgid "Each kind its own"
-msgstr "各类各色"
-
-#: crates/glint-model/src/style.rs
-msgid "Pastel"
-msgstr "粉彩"
 
 #: crates/glint-model/src/style.rs
 msgid "Muted"
@@ -4781,14 +5216,6 @@ msgstr "文件夹着色"
 #: crates/glint-model/src/style.rs
 msgid "All in color"
 msgstr "全部着色"
-
-#: crates/glint-model/src/style.rs
-msgid "Thin"
-msgstr "细"
-
-#: crates/glint-model/src/style.rs
-msgid "Thick"
-msgstr "粗"
 
 #: crates/glint-model/src/style.rs
 msgid "Sharp"
@@ -4898,14 +5325,6 @@ msgstr "无纹理"
 #: crates/glint-model/src/wallpaper.rs
 msgid "Scanlines"
 msgstr "扫描线"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Linen"
-msgstr "亚麻"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Paper"
-msgstr "纸张"
 
 #: crates/glint-model/src/wallpaper.rs
 msgid "Cinema"
@@ -8435,13 +8854,6 @@ msgstr "排序方式"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "按 {name} 排序"
-
-#: crates/glint-views/src/components/file_grid/mod.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/pane.rs
-msgid "Search results"
-msgstr "搜索结果"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs
@@ -12771,10 +13183,6 @@ msgid "Shown on"
 msgstr "显示位置"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Everywhere"
-msgstr "所有位置"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Kind of items"
 msgstr "项目类型"
 
@@ -14727,11 +15135,6 @@ msgstr "工具栏的圆角"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "What the files lie on"
 msgstr "文件的衬底"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Lines"
-msgstr "线条"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs

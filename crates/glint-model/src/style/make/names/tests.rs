@@ -133,7 +133,7 @@ fn a_name_fits_what_is_seen_and_the_color_it_is_in() {
             .iter()
             .any(|hue| [hue.night, hue.neon, hue.day].concat().contains(&first));
         if is_a_color && !is_whole {
-            let accent = Oklch::of(theme.style.palette(is_dark).accent.unwrap().first);
+            let accent = Oklch::of(theme.style.palette(is_dark).accent.unwrap().first());
             let own = HUES
                 .iter()
                 .rposition(|hue| hue.from <= accent.hue)
