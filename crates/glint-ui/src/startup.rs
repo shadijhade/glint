@@ -17,6 +17,7 @@ use crate::kit::prelude::*;
 use crate::notices::{corner, name_of};
 use crate::platform::window_state::ProgressState;
 use crate::platform::{file_dialog, launch, preview_host, secondary, tray, window_state};
+use crate::unheard::{Unheard, unheard};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -493,7 +494,8 @@ pub(crate) fn reveal_main() {
 
 /// Closing the main window keeps its place, then hides it in the tray when the tray keeps Glint running, and
 /// otherwise lets it close (the last window closing quits; see `run`). Quitting asks first when it would cut a
-/// copy or move short; hidden in the tray, that goes on, but what plays pauses and what is measured stops.
+/// copy or move short; hidden in the tray, that goes on, but what plays pauses and what is measured stops, and the
+/// tabs close where Settings don't have them reopened.
 fn close_to_tray(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |window, cx| {
         let Some(hwnd) = core_bridge::hwnd_of(window) else {
@@ -514,7 +516,17 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
         if let Some(main) = main_workspace(cx) {
             main.update(cx, |main, cx| main.put_away(cx));
         }
-        core_bridge::post_to_ui(move || hwnd.show(Show::Hidden));
+        let (hidden, is_hidden) = async_channel::bounded(1);
+        core_bridge::post_to_ui(move || {
+            hwnd.show(Show::Hidden);
+            unheard(hidden.try_send(()), Unheard::Left);
+        });
+        cx.spawn(async move |cx| {
+            if is_hidden.recv().await.is_ok() {
+                cx.update(|cx| explorer::explorer(cx).update(cx, Explorer::start_over));
+            }
+        })
+        .detach();
         false
     });
 }
@@ -734,21 +746,9 @@ fn notify(cx: &mut App, notification: Notification) {
 fn hear_later_launches(cx: &mut App) {
     let hub = launch::init(cx);
     cx.subscribe(&hub, |_, event: &launch::LaunchEvent, cx| match event {
-        // Folders to go to, or the item an app's "Show in folder" asks for in one that a launch opened just before (#13).
-        launch::LaunchEvent::Open(targets) | launch::LaunchEvent::Reveal(targets) => {
-            // A launch names its folders and items as text.
-            let targets: Vec<_> = targets
-                .iter()
-                .map(|target| explorer::LaunchTarget {
-                    path: Location::parse(&target.path),
-                    select: target.select.as_ref().map(PathBuf::from),
-                })
-                .collect();
-            explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&targets, cx));
-            uncover_files(cx);
-            // Launch already brought the window forward; this maximizes it if it starts in the tray maximized.
-            core_bridge::post_to_ui(reveal_main);
-        }
+        launch::LaunchEvent::Open { folders, from_tray } => go_to(&handed_over(folders), *from_tray, cx),
+        // The item an app's "Show in folder" asks for in a folder that a launch opened just before (#13).
+        launch::LaunchEvent::Reveal(targets) => go_to(&handed_over(targets), false, cx),
         launch::LaunchEvent::QuickSearch => quick_search(cx),
         // A secondary window's Settings are opened here, where they are kept (`open-settings`).
         launch::LaunchEvent::Settings { section } => {
@@ -758,6 +758,29 @@ fn hear_later_launches(cx: &mut App) {
     })
     .detach();
     launch::hear_win_e();
+}
+
+/// The folders and items of a launch, which names them as text.
+fn handed_over(targets: &[launch::Target]) -> Vec<explorer::LaunchTarget> {
+    let target = |target: &launch::Target| explorer::LaunchTarget {
+        path: Location::parse(&target.path),
+        select: target.select.as_ref().map(PathBuf::from),
+    };
+    targets.iter().map(target).collect()
+}
+
+/// Opens `targets` in the main window and brings it forward, `from_tray` if that is where it was as they were asked for.
+fn go_to(targets: &[explorer::LaunchTarget], from_tray: bool, cx: &mut App) {
+    explorer::explorer(cx).update(cx, |explorer, cx| {
+        if from_tray {
+            explorer.open_from_tray(targets, cx)
+        } else {
+            explorer.open_requested(targets, cx)
+        }
+    });
+    uncover_files(cx);
+    // For a launch it is in front already. This maximizes it where it starts in the tray maximized.
+    core_bridge::post_to_ui(reveal_main);
 }
 
 /// Has the main window show its files, where the gallery of themes was over them.
@@ -807,9 +830,8 @@ fn start_quick_search(cx: &mut App) {
                     select: Some(path.clone()),
                 }
             };
-            explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&[target], cx));
-            uncover_files(cx);
-            core_bridge::post_to_ui(reveal_main);
+            let from_tray = main_hwnd().is_some_and(|window| !window.is_visible());
+            go_to(&[target], from_tray, cx);
         }
     })
     .detach();

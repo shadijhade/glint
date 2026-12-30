@@ -405,10 +405,15 @@ pub fn set_main_window(window: &Window) {
 /// Shows the main window (out of the tray or minimised) and brings it forward. Does nothing before
 /// [`set_main_window`].
 pub fn bring_to_front() {
-    let raw = MAIN_WINDOW.load(Ordering::Acquire);
-    if raw != 0 {
-        bring_forward(Hwnd::from_raw(raw));
+    if let Some(window) = main_window() {
+        bring_forward(window);
     }
+}
+
+/// The main window, once it was stored.
+fn main_window() -> Option<Hwnd> {
+    let raw = MAIN_WINDOW.load(Ordering::Acquire);
+    (raw != 0).then(|| Hwnd::from_raw(raw))
 }
 
 /// `SetForegroundWindow` rather than a synthetic focus request, which presses Alt when Windows says no.
@@ -878,7 +883,12 @@ fn forward(name: &str, request: &Request, patience: Duration) -> bool {
 pub enum LaunchEvent {
     /// Open these folders, each in a tab, selecting the file when one is given. The window has already been brought
     /// forward.
-    Open(Vec<Target>),
+    Open {
+        /// The folders, in order.
+        folders: Vec<Target>,
+        /// The window was in the tray until then.
+        from_tray: bool,
+    },
     /// The taskbar's Quick search task: summon quick search (the window is not brought forward).
     QuickSearch,
     /// A secondary window asked for Settings (`open-settings`): open them here, at the section when one is named.
@@ -928,10 +938,11 @@ pub fn init(cx: &mut App) -> Entity<LaunchEvents> {
             while let Ok(request) = incoming.recv().await {
                 // Outside any update: ShowWindow and SetForegroundWindow send GPUI's window procedure messages
                 // at once, and its handlers need the app, which an update holds.
+                let from_tray = main_window().is_some_and(|window| !window.is_visible());
                 if !request.quick_search {
                     bring_to_front();
                 }
-                sink.update(cx, |_, cx| deliver(request, cx));
+                sink.update(cx, |_, cx| deliver(request, from_tray, cx));
             }
         })
         .detach();
@@ -965,15 +976,19 @@ fn this_pc() -> Request {
     }
 }
 
-/// What a second launch does on the UI thread: quick search, or the window forward and the folders.
-fn deliver(request: Request, cx: &mut Context<LaunchEvents>) {
+/// What a second launch does on the UI thread: quick search, or the window forward and the folders. `from_tray` tells
+/// where the window was.
+fn deliver(request: Request, from_tray: bool, cx: &mut Context<LaunchEvents>) {
     if request.quick_search {
         cx.emit(LaunchEvent::QuickSearch);
         return;
     }
     // The window came forward before this update (see `init`).
     if !request.open.is_empty() {
-        cx.emit(LaunchEvent::Open(request.open));
+        cx.emit(LaunchEvent::Open {
+            folders: request.open,
+            from_tray,
+        });
     }
     if !request.reveal.is_empty() {
         cx.emit(LaunchEvent::Reveal(request.reveal));
@@ -1650,6 +1665,7 @@ mod tests {
                         }),
                         ..Request::default()
                     },
+                    true,
                     cx,
                 );
             });
@@ -1657,10 +1673,13 @@ mod tests {
         assert_eq!(
             events.borrow().as_slice(),
             [
-                LaunchEvent::Open(vec![Target {
-                    path: r"C:\Work".into(),
-                    select: None
-                }]),
+                LaunchEvent::Open {
+                    folders: vec![Target {
+                        path: r"C:\Work".into(),
+                        select: None
+                    }],
+                    from_tray: true
+                },
                 LaunchEvent::Settings {
                     section: Some("about".into())
                 },
@@ -1695,14 +1714,21 @@ mod tests {
                         reveal: vec![item.clone()],
                         ..Request::default()
                     },
+                    false,
                     cx,
                 );
-                deliver(Request::default(), cx);
+                deliver(Request::default(), false, cx);
             });
         });
         assert_eq!(
             events.borrow().as_slice(),
-            [LaunchEvent::Open(vec![folder]), LaunchEvent::Reveal(vec![item])]
+            [
+                LaunchEvent::Open {
+                    folders: vec![folder],
+                    from_tray: false
+                },
+                LaunchEvent::Reveal(vec![item])
+            ]
         );
     }
 }

@@ -3,7 +3,7 @@
 
 use super::model::Explorer;
 use super::tab::Tab;
-use super::types::{LaunchTarget, NavOptions};
+use super::types::{LaunchTarget, NavOptions, TabId};
 use gpui_kit::Context;
 
 impl Explorer {
@@ -44,5 +44,35 @@ impl Explorer {
             self.show_tab(last, cx);
         }
         true
+    }
+
+    /// [`Explorer::open_requested`] with the window still in the tray as the folders were asked for: they are opened
+    /// instead of the start folder, as at a start, where the window has nothing else.
+    pub fn open_from_tray(&mut self, targets: &[LaunchTarget], cx: &mut Context<Self>) -> bool {
+        let start = self.unused_start_tab().filter(|id| {
+            let folder = self.tabs.get(id).map(|tab| &tab.location);
+            !targets
+                .iter()
+                .any(|target| folder.is_some_and(|folder| folder.same(&target.path)))
+        });
+        if !self.open_requested(targets, cx) {
+            return false;
+        }
+        if let Some(start) = start {
+            let before = self.before();
+            self.leave_list(start);
+            let held = self.tabs.remove(&start);
+            self.let_tab_go(start, held, cx);
+            self.settle(&before, cx);
+        }
+        true
+    }
+
+    /// The tab on the start folder, if it is all that is open and nobody went anywhere in it.
+    fn unused_start_tab(&self) -> Option<TabId> {
+        let id = self.startup.start_tab?;
+        let tab = self.tabs.get(&id)?;
+        let used = !tab.back.is_empty() || !tab.forward.is_empty() || tab.find.is_some();
+        (self.tabs.len() == 1 && !used).then_some(id)
     }
 }

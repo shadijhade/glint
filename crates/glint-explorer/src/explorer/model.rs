@@ -239,6 +239,9 @@ pub(super) struct Startup {
     pub(super) initialized: bool,
     /// The session is saved only once start-up has restored it, so starting can't overwrite it.
     pub(super) restored: bool,
+    /// The tab that was opened on the start folder, by the start or as the window went to the tray
+    /// ([`Explorer::start_over`]). It counts as such while nobody has used it ([`Explorer::open_from_tray`]).
+    pub(super) start_tab: Option<TabId>,
     pub(super) first_painted: bool,
 }
 

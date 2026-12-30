@@ -2371,6 +2371,104 @@ fn asked_for(path: &str, item: &str) -> LaunchTarget {
     }
 }
 
+/// Starts an explorer that opens on `C:\a`, with "Reopen my tabs" on or off.
+fn started(cx: &mut TestAppContext, restore_tabs: bool) -> Harness {
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    h.disk.set_known(vec![KnownFolder {
+        id: KnownId::Home,
+        name: "Home",
+        path: "C:\\a".into(),
+    }]);
+    cx.update(|cx| crate::state::update(cx, |s| s.startup.restore_tabs = restore_tabs));
+    let task = h.explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx));
+    cx.foreground_executor().block_test(task);
+    cx.run_until_parked();
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a"]);
+    h
+}
+
+/// #172: Glint goes on in the tray when its window is closed, and the window came back with the tabs it was closed with,
+/// though Settings had them not reopened.
+#[gpui_kit::test]
+fn closed_to_the_tray_the_window_comes_back_as_it_starts(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = started(cx, false);
+    let open_some = |cx: &mut TestAppContext| {
+        h.run(cx, |e, cx| {
+            e.open_in_new_tab(Location::parse("C:\\b"), cx);
+            e.new_tab(Some(Location::parse("C:\\c")), cx);
+            e.toggle_dual(cx);
+        });
+    };
+    open_some(cx);
+    let closed = |cx: &mut TestAppContext| -> Vec<String> {
+        let texts = |e: &Explorer| {
+            let tabs = e.closed_tabs().flat_map(|(_, folders)| folders);
+            tabs.map(|folder| folder.text().into_owned()).collect()
+        };
+        h.read(cx, texts)
+    };
+    h.run(cx, Explorer::start_over);
+    assert!(!h.read(cx, Explorer::is_dual));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a"]);
+    let ready = h.read(cx, |e| {
+        e.active_tab().is_some_and(|tab| tab.ready && tab.back.is_empty())
+    });
+    assert!(ready, "it is open by the time the window shows, and new");
+    // They come back one by one, the one that was in front first. The start folder's isn't among them.
+    let kept = closed(cx);
+    assert_eq!(kept.len(), 3, "{kept:?}");
+    assert!(!kept.contains(&"C:\\a".to_string()));
+    h.run(cx, Explorer::reopen_closed_tab);
+    assert_eq!(h.path(cx), "C:\\c");
+
+    // Closed time after time on the start folder, it fills that list with nothing.
+    h.run(cx, |e, cx| e.close_tab(None, cx));
+    let kept = closed(cx);
+    h.run(cx, Explorer::start_over);
+    h.run(cx, Explorer::start_over);
+    assert_eq!(closed(cx), kept);
+
+    // With the tabs reopened, all stay.
+    cx.update(|cx| crate::state::update(cx, |s| s.startup.restore_tabs = true));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    h.run(cx, Explorer::start_over);
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b"]);
+}
+
+/// A folder that is opened with the window in the tray takes the place of the start folder, as at a start.
+#[gpui_kit::test]
+fn a_folder_opened_from_the_tray_is_opened_instead_of_the_start_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = started(cx, false);
+    // With the window open, it is one more.
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\b")], cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b"]);
+    h.run(cx, |e, cx| e.open_from_tray(&[opened("C:\\c")], cx));
+    assert_eq!(
+        h.tab_paths(cx, 0),
+        ["C:\\a", "C:\\b", "C:\\c"],
+        "so are tabs that stayed"
+    );
+
+    h.run(cx, Explorer::start_over);
+    h.run(cx, |e, cx| e.open_from_tray(&[opened("C:\\a")], cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a"], "asked for, it stays");
+    let kept = h.read(cx, |e| e.closed_tabs().count());
+    h.run(cx, |e, cx| e.open_from_tray(&[opened("C:\\b"), opened("C:\\c")], cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\b", "C:\\c"]);
+    assert_eq!(h.path(cx), "C:\\c");
+    assert_eq!(h.read(cx, |e| e.closed_tabs().count()), kept, "nobody opened it");
+
+    // One that somebody went on from is theirs.
+    h.run(cx, Explorer::start_over);
+    assert!(h.go(cx, "C:\\b"));
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| e.open_from_tray(&[opened("C:\\c")], cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\c"]);
+}
+
 /// #76: a folder that is opened from the desktop time after time has one tab, in whichever pane that is.
 #[gpui_kit::test]
 fn a_folder_opened_from_outside_goes_to_the_tab_that_shows_it(cx: &mut TestAppContext) {
