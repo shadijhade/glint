@@ -2,6 +2,7 @@
 
 use super::comment::{Sending, Standing};
 use super::{BOX_CONTEXT, Facts, Known, MarksBlock, PutBack, SaveComment, marks_id};
+use crate::components::mark_sign::{has_ribbons, mark_sign, ribbon};
 use crate::dialogs::tags::tag_color;
 use crate::kit::prelude::*;
 use crate::kit::{Textarea, label_and_value, one_line, rtl_line};
@@ -82,11 +83,6 @@ fn label_look(labels: &[Label], name: &str) -> (Hsla, Hsla) {
     (tone, wash)
 }
 
-/// The small round mark of a label or a tag.
-fn dot(color: Hsla) -> Div {
-    div().flex_none().size(space(2.)).rounded_full().bg(color)
-}
-
 /// `word` on one line, as wide as the widest of `others` is: their widths, with no height and nothing drawn.
 fn as_wide_as(word: impl IntoElement, others: Vec<SharedString>) -> Div {
     let widths = others
@@ -100,9 +96,8 @@ impl MarksBlock {
         marks_id(&self.prefix, part)
     }
 
-    /// A quiet button of the row: a glyph, and its word while the items have no marks at all. A word too long for a
-    /// narrow pane (Russian's for a comment) ends in an ellipsis rather than stick out of it.
-    fn quiet(&self, part: &str, glyph: IconName, word: SharedString, wordy: bool, t: &theme::Tokens) -> Button {
+    /// A quiet button of the row, with nothing on it yet.
+    fn bare(&self, part: &str, t: &theme::Tokens) -> Button {
         Button::new(self.id(part))
             .ghost()
             .small()
@@ -110,12 +105,16 @@ impl MarksBlock {
             .rounded_full()
             .max_w_full()
             .text_color(t.muted_foreground)
-            .icon(glyph)
-            .when(wordy, |button| button.label(word))
     }
 
-    /// The items' label as a chip in its color, or a ring where they share none. Pressed, it brings the dots out, or
-    /// folds them away, for every item.
+    /// A quiet button of the row: a glyph, and its word while the items have no marks at all. A word too long for a
+    /// narrow pane (Russian's for a comment) ends in an ellipsis rather than stick out of it.
+    fn quiet(&self, part: &str, glyph: IconName, word: SharedString, wordy: bool, t: &theme::Tokens) -> Button {
+        self.bare(part, t).icon(glyph).when(wordy, |button| button.label(word))
+    }
+
+    /// The items' label as a chip in its color, or an empty sign where they share none. Pressed, it brings the labels' signs
+    /// out, or folds them away, for every item.
     fn label_button(
         &self,
         facts: Option<&Facts>,
@@ -143,9 +142,15 @@ impl MarksBlock {
         } else {
             Vec::new()
         };
+        let in_glyph = |sign: Div| div().flex().flex_none().w(space(GLYPH)).justify_center().child(sign);
         let Some(name) = facts.and_then(|facts| facts.label.clone()) else {
-            return self
-                .quiet("label-chip", IconName::Circle, none.clone(), false, t)
+            let button = self.bare("label-chip", t);
+            let button = if has_ribbons(cx) {
+                button.child(in_glyph(ribbon(space(2.), None, Some(t.muted_foreground))))
+            } else {
+                button.icon(IconName::Circle)
+            };
+            return button
                 .when(wordy || out, |button| button.child(as_wide_as(none, others)))
                 .accessibility_label(t!("No label"))
                 .aria_expanded(out)
@@ -160,12 +165,7 @@ impl MarksBlock {
             ..wash
         };
         let name = SharedString::from(name);
-        let mark = div()
-            .flex()
-            .flex_none()
-            .w(space(GLYPH))
-            .justify_center()
-            .child(dot(tone));
+        let mark = in_glyph(mark_sign(tone, space(2.), cx));
         Button::new(self.id("label-chip"))
             .custom(
                 ButtonCustomVariant::new(cx)
@@ -190,7 +190,7 @@ impl MarksBlock {
             .into_any_element()
     }
 
-    /// The label dots: one per label, ringed when it is the items' label.
+    /// The labels' signs: one per label, ringed when it is the items' label.
     fn label_dots(&self, facts: Option<&Facts>, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let labels = state::settings(cx).labels.clone();
         row_start()
@@ -205,7 +205,14 @@ impl MarksBlock {
                 let on = facts.is_some_and(|facts| facts.has_label(&label.name));
                 let name = label.name.clone();
                 let press = label.name.clone();
-                let ring = if on { t.foreground } else { t.background.opacity(0.) };
+                let tone = theme::label_tone(label.color);
+                let sign = if has_ribbons(cx) {
+                    ribbon(space(3.5), Some(tone), on.then_some(t.foreground))
+                } else {
+                    let ring = if on { t.foreground } else { t.background.opacity(0.) };
+                    let dot = div().size(space(3.5)).rounded_full().bg(tone);
+                    dot.border_2().border_color(ring)
+                };
                 Button::new((self.id("label"), i))
                     .custom(
                         ButtonCustomVariant::new(cx)
@@ -222,14 +229,7 @@ impl MarksBlock {
                     .accessibility_label(name.clone())
                     .tooltip(SharedString::from(name))
                     .on_click(cx.listener(move |this, _, window, cx| this.press_label(Some(&press), window, cx)))
-                    .child(
-                        div()
-                            .size(space(3.5))
-                            .rounded_full()
-                            .bg(theme::label_tone(label.color))
-                            .border_2()
-                            .border_color(ring),
-                    )
+                    .child(sign)
             }))
     }
 
@@ -250,7 +250,7 @@ impl MarksBlock {
             .border_color(t.stroke)
             .ps(2.)
             .pe(0.5)
-            .child(dot(tag_color(tag)))
+            .child(mark_sign(tag_color(tag), space(2.), cx))
             .child(one_line((self.id("chip-name"), at), isolate(name.clone())))
             .child(
                 Button::new((self.id("remove"), at))

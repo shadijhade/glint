@@ -684,6 +684,7 @@ msgstr "לא ניתן להחזיר לקדמותם: {items} ({names})."
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -725,6 +726,7 @@ msgstr "פריט אחד"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -8477,6 +8479,30 @@ msgstr "שימוש בדיסק של {title}"
 msgid "Disk usage of {title}: {items}"
 msgstr "שימוש בדיסק של {title}: {items}"
 
+#. said beside files held over a label in the sidebar, %1 being its name, such as "Red".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Label as %1"
+msgstr "הוסף תווית %1"
+
+#. said beside files held over a tag in the sidebar, %1 being its name, such as "work".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Tag as %1"
+msgstr "הוסף תגית %1"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark “{name}”"
+msgstr "לא ניתן לסמן את \"{name}\""
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark {n}"
+msgstr "לא ניתן לסמן {n}"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Online-only files can't be marked. Download them first."
+msgstr "לא ניתן לסמן קבצים מקוונים בלבד. הורידו אותם תחילה."
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/palette/mod.rs
@@ -13741,6 +13767,36 @@ msgid ""
 msgstr ""
 "כשמוצגות כמה תיקיות זו לצד זו, לכל אחת יש שורת תיקיות משלה ללחיצה, ללא קשר "
 "לחלונית שבה נמצאת המקלדת"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag icons instead of dots"
+msgstr "סמלי תגית במקום נקודות"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A small ribbon in the color of the label or the tag, in the sidebar, beside "
+"the files, in the menus and in the preview"
+msgstr ""
+"סרט קטן בצבע התווית או התגית, בסרגל הצד, לצד הקבצים, בתפריטים ובתצוגה המקדימה"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drag labels and tags"
+msgstr "גרירת תוויות ותגיות"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files dropped on a label or a tag in the sidebar get it, and so does a file "
+"or a folder that one is dragged onto. With a selected item, all that is "
+"selected gets it"
+msgstr ""
+"קבצים שמשחררים על תווית או תגית בסרגל הצד מקבלים אותה, וכך גם קובץ או תיקייה "
+"שגוררים אליהם תווית או תגית. אם הפריט נבחר, כל הפריטים שנבחרו מקבלים אותה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "תוויות ותגיות"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -21665,14 +21721,6 @@ msgstr "לא ניתן להוסיף תגיות ל-\"{name}\""
 #: crates/glint-views/src/dialogs/tags.rs
 msgid "Couldn't tag {n}"
 msgstr "לא ניתן להוסיף תגיות ל-{n}"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark “{name}”"
-msgstr "לא ניתן לסמן את \"{name}\""
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark {n}"
-msgstr "לא ניתן לסמן {n}"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "The newest {n} of {files} touched"

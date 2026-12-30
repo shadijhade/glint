@@ -708,6 +708,7 @@ msgstr "{items} не удалось вернуть: {names}."
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -749,6 +750,7 @@ msgstr "{n} элемент"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -8701,6 +8703,31 @@ msgstr "Использование диска: {title}"
 msgid "Disk usage of {title}: {items}"
 msgstr "Использование диска, {title}: {items}"
 
+#. said beside files held over a label in the sidebar, %1 being its name, such as "Red".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Label as %1"
+msgstr "Поставить метку %1"
+
+#. said beside files held over a tag in the sidebar, %1 being its name, such as "work".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Tag as %1"
+msgstr "Поставить тег %1"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark “{name}”"
+msgstr "Не удалось отметить «{name}»"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark {n}"
+msgstr "Не удалось отметить: {n}"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Online-only files can't be marked. Download them first."
+msgstr ""
+"Файлы, которые есть только в сети, нельзя отметить. Сначала скачайте их."
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/palette/mod.rs
@@ -14192,6 +14219,38 @@ msgid ""
 msgstr ""
 "Когда папки стоят рядом, у каждой есть своя строка папок для нажатия, в "
 "какой бы панели ни была клавиатура"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag icons instead of dots"
+msgstr "Значки тегов вместо точек"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A small ribbon in the color of the label or the tag, in the sidebar, beside "
+"the files, in the menus and in the preview"
+msgstr ""
+"Ленточка цвета метки или тега: на боковой панели, рядом с файлами, в меню и "
+"в предпросмотре"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drag labels and tags"
+msgstr "Перетаскивание меток и тегов"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files dropped on a label or a tag in the sidebar get it, and so does a file "
+"or a folder that one is dragged onto. With a selected item, all that is "
+"selected gets it"
+msgstr ""
+"Файлы, перетащенные на метку или тег на боковой панели, получают их, как и "
+"файл или папка, на которые перетащили метку или тег. Если элемент выделен, "
+"их получает всё выделенное"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Метки и теги"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -22517,14 +22576,6 @@ msgstr "Не удалось поставить теги на «{name}»"
 #: crates/glint-views/src/dialogs/tags.rs
 msgid "Couldn't tag {n}"
 msgstr "Не удалось поставить теги: {n}"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark “{name}”"
-msgstr "Не удалось отметить «{name}»"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark {n}"
-msgstr "Не удалось отметить: {n}"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "The newest {n} of {files} touched"

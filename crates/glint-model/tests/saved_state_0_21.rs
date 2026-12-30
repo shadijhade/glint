@@ -15,12 +15,12 @@ use glint_model::shortcuts::Shortcuts;
 use glint_model::store::{
     Accent, AppSettings, AppState, ArchiveSettings, Backdrop, CleanupSettings, CloudSettings, ColumnWidths,
     CompareSettings, FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings,
-    HiddenSettings, HistoryItem, InterfaceSize, ListSettings, MatchOptions, Mode, NamingSettings, OrderedMap,
-    PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings, QuickLookSettings, RailSettings,
-    RecentSettings, RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane, Settings, SidebarSettings,
-    StartFolder, StartupSettings, StatusSettings, StripSettings, TabScroll, TabSettings, TextSearchSettings,
-    TextWeight, Theme, ThisPcSettings, TitleBarSettings, TransferSettings, TraySettings, TreeSettings, VideoSettings,
-    ViewMode, WindowsIcons, Workspace, parse_persisted, persisted_json,
+    HiddenSettings, HistoryItem, InterfaceSize, ListSettings, MarkSettings, MatchOptions, Mode, NamingSettings,
+    OrderedMap, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings, QuickLookSettings,
+    RailSettings, RecentSettings, RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane, Settings,
+    SidebarSettings, StartFolder, StartupSettings, StatusSettings, StripSettings, TabScroll, TabSettings,
+    TextSearchSettings, TextWeight, Theme, ThisPcSettings, TitleBarSettings, TransferSettings, TraySettings,
+    TreeSettings, VideoSettings, ViewMode, WindowsIcons, Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -202,6 +202,7 @@ fn expected() -> AppState {
                 details_open: false,
                 labels_open: false,
             },
+            marks: MarkSettings::default(),
             grid: GridSettings {
                 folder_pictures: true,
                 names: true,

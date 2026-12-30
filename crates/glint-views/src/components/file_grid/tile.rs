@@ -7,6 +7,7 @@ use super::covers::{FolderCovers, PrintSize};
 use super::thumbnail::{Corners, Face, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
 use super::{Metrics, labeled_folder, photos};
 use crate::art::Print;
+use crate::components::dragged_mark::{self, Onto};
 use crate::components::file_list::gone::Painted;
 use crate::components::file_list::name_click::NameClick;
 use crate::components::file_list::{Peek, diff, link_words};
@@ -64,6 +65,8 @@ pub(super) struct Frame {
     pub dragging: Option<Arc<HashSet<PathBuf>>>,
     /// The folder tile that files dragged over the grid would be dropped into.
     pub drop_tile: Option<PathBuf>,
+    /// The tiles that a label or a tag held over them would be put on: lit in its color.
+    pub onto: Option<Onto>,
     /// The folder they wait for to open: a bar fills along its foot.
     pub opening: Option<PathBuf>,
     /// Active File Lego recipe badge `(target_path, summary)` shown over `drop_tile`.
@@ -1100,6 +1103,9 @@ fn tile_box(
                 round,
             ))
         })
+        .children(frame.rows.get(i).and_then(|entry| {
+            dragged_mark::light(("file-grid-mark", i), (entry, selected), frame.onto.as_ref(), round, cx)
+        }))
         .children(
             mark.line
                 .filter(|_| selected && fill != Fill::Dropping)

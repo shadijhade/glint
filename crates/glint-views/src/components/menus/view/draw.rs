@@ -7,6 +7,7 @@ use super::{
 };
 use crate::components::file_grid::thumbnail::Face;
 use crate::components::file_grid::{folder_at, labeled_folder};
+use crate::components::mark_sign::{has_ribbons, ribbon};
 use crate::components::menus::spec::{Badge, Entry, Glyph, Head, HeadPicture, Node, Run, Tone};
 use crate::components::mosaic::miniature;
 use crate::kit::prelude::*;
@@ -685,7 +686,7 @@ impl MenuView {
                         }));
                 }
                 if dots {
-                    return button.child(Self::dot(entry, t)).into_any_element();
+                    return button.child(Self::label_sign(entry, t, cx)).into_any_element();
                 }
                 button
                     .children(entry.icon.map(|name| icon(name).size_4().flex_none()))
@@ -694,10 +695,24 @@ impl MenuView {
             .into_any_element()
     }
 
-    /// A label's dot: its own color, with a check mark and a ring in the text's color when it is on (never the
-    /// accent), or the hollow ring of "No label".
-    fn dot(entry: &Entry, t: &theme::Tokens) -> AnyElement {
+    /// A label's sign, a dot or a ribbon: its own color, with a check mark and a ring in the text's color when it is on
+    /// (never the accent), or the hollow one of "No label".
+    fn label_sign(entry: &Entry, t: &theme::Tokens, cx: &App) -> AnyElement {
         let on = entry.check == Some(true);
+        if has_ribbons(cx) {
+            let edge = match entry.tone {
+                Some(_) => on.then_some(t.popover_foreground),
+                None => Some(t.muted_foreground),
+            };
+            let sign = ribbon(space(4.), entry.tone.map(theme::label_tone), edge).when(on, |ribbon| {
+                // Over the cut in its end.
+                let check = icon(IconName::Check).size(space(1.75)).text_color(t.popover);
+                let middle = row().absolute().inset_0().justify_center().pb(space(0.75));
+                ribbon.child(middle.child(check))
+            });
+            // No higher than the dot is: the strip has the same room with either.
+            return row().size(space(4.)).justify_center().child(sign).into_any_element();
+        }
         let dot = div()
             .size(space(4.))
             .flex_none()

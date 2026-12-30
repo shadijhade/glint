@@ -29,7 +29,7 @@ mod tests;
 mod thumbs;
 mod titles;
 
-pub(crate) use cells::link_words;
+pub(crate) use cells::{FLASH, flash_strength, link_words};
 pub use cells::{ROW_HEIGHT, drop_path};
 pub(crate) use press::{goes_up, open_pressed};
 pub use rename::{
@@ -45,6 +45,7 @@ pub(crate) use states::{hidden_everywhere, no_differences_words, not_compared_no
 
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};
+use crate::components::dragged_mark::{self, Onto};
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::held_files::HeldFiles;
 use crate::components::read_ahead::ReadAhead;
@@ -355,6 +356,8 @@ pub(crate) struct Frame {
     pub dragging: Arc<HashSet<PathBuf>>,
     /// The folder row files are dragged over: lit.
     pub drop_row: Option<PathBuf>,
+    /// The rows that a label or a tag held over them would be put on: lit in its color.
+    pub onto: Option<Onto>,
     /// The folder they wait for to open: a bar fills under it.
     pub opening: Option<PathBuf>,
     /// Active File Lego recipe badge `(target_path, summary)` drawn over `drop_row`.
@@ -594,6 +597,8 @@ pub struct FileList {
     peeks: Peeks,
     /// Where a drop of the files being dragged over the list would land.
     drop_at: Option<DropAt>,
+    /// What a label or a tag held over the list would be put on.
+    onto: Option<((), Onto)>,
     /// File-on-file dwell state while dragging over a non-folder row.
     lego_hover: Option<lego::Hover>,
     /// What the files held over it do.
@@ -662,6 +667,7 @@ impl FileList {
             dragging: Arc::new(HashSet::new()),
             peeks: Peeks::default(),
             drop_at: None,
+            onto: None,
             lego_hover: None,
             held: HeldFiles::default(),
             _subscriptions: subscriptions,
@@ -1281,6 +1287,7 @@ impl Frame {
             rest: None,
             dragging: Arc::new(HashSet::new()),
             drop_row: None,
+            onto: None,
             opening: None,
             drop_pill: None,
             lego_arming: None,
@@ -1437,6 +1444,7 @@ impl FileList {
                 Some(DropAt::Row(path) | DropAt::Lego { path, .. }) => Some(path.clone()),
                 _ => None,
             },
+            onto: dragged_mark::held_onto(self.onto.as_ref(), cx),
             opening: self.held.waits_for().map(Path::to_path_buf),
             drop_pill: match drop_at {
                 Some(DropAt::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),
@@ -1665,7 +1673,8 @@ impl FileList {
 
         let area = self.area(&view, &frame, state, &t, window, cx);
 
-        root.aria_label(Self::list_label(&view))
+        dragged_mark::takes(root, (), cx)
+            .aria_label(Self::list_label(&view))
             .track_focus(&self.focus)
             // Files dragged over the list: the folder under them takes them (see `incoming.rs`).
             .on_drag_move::<ExternalPaths>(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, window, cx| {

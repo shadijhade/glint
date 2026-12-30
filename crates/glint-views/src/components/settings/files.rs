@@ -466,6 +466,33 @@ impl SettingsView {
         widgets::section("panes", t!("Panes"), None, rows, t)
     }
 
+    /// How labels and tags look, and what the sidebar's do.
+    pub(super) fn label_signs(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![
+            Self::flag(
+                "mark-ribbons",
+                t!("Tag icons instead of dots"),
+                Some(t!(
+                    "A small ribbon in the color of the label or the tag, in the sidebar, beside the files, in the menus and in the preview"
+                )),
+                s.marks.ribbons,
+                |s, v| s.marks.ribbons = v,
+                t,
+            ),
+            Self::flag(
+                "mark-drag",
+                t!("Drag labels and tags"),
+                Some(t!(
+                    "Files dropped on a label or a tag in the sidebar get it, and so does a file or a folder that one is dragged onto. With a selected item, all that is selected gets it"
+                )),
+                s.marks.drag,
+                |s, v| s.marks.drag = v,
+                t,
+            ),
+        ];
+        widgets::section("label-signs", t!("Labels and tags"), None, rows, t)
+    }
+
     /// What is over the drives.
     pub(super) fn this_pc(s: &Settings, t: &theme::Tokens) -> AnyElement {
         let rows = vec![Self::flag(

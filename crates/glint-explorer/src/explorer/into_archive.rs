@@ -121,6 +121,18 @@ fn same_copy(a: &Path, b: &Path) -> bool {
 }
 
 impl Explorer {
+    /// Whether the dragged `files` are the copies of what was dragged out of an archive last.
+    #[must_use]
+    pub fn are_out_of_archive(&self, files: &[PathBuf]) -> bool {
+        let copies = self
+            .archives
+            .dragged
+            .as_ref()
+            .map_or(&[][..], |dragged| &dragged.copies);
+        let is_copy = |file: &PathBuf| copies.iter().any(|copy| same_copy(copy, file));
+        files.first().is_some_and(is_copy)
+    }
+
     /// What `dest` is to files that are to go into it.
     fn taking(&self, dest: &Path) -> Taking {
         let Location::Archive { file, inside } = Location::from_path(dest) else {

@@ -1,6 +1,7 @@
 //! Files dragged over the grid and dropped on it: the tile or folder under them, and what the drop does.
 
 use super::{DropOver, FileGrid, FileGridEvent};
+use crate::components::dragged_mark::{Held, Onto, TakesMarks};
 use crate::components::file_list::{drop_path, lego};
 use crate::components::held_files::{self, HeldFiles, HoldsFiles};
 use crate::drops;
@@ -24,6 +25,24 @@ impl lego::Host for FileGrid {
 impl HoldsFiles for FileGrid {
     fn held(&mut self) -> &mut HeldFiles {
         &mut self.held
+    }
+}
+
+impl TakesMarks for FileGrid {
+    type List = ();
+
+    fn onto(&mut self) -> &mut Option<((), Onto)> {
+        &mut self.onto
+    }
+
+    fn item_at<'a>(&'a self, (): (), at: Point<Pixels>, _: &Window, cx: &'a App) -> Option<Held<'a>> {
+        let tab = self.explorer.read(cx).pane_tab(self.pane)?;
+        let entry = tab.rows.get(self.tile_at(at, tab.rows.len())?)?;
+        Some(Held { entry, tab: Some(tab) })
+    }
+
+    fn scrolled_by(&self, (): ()) -> (Bounds<Pixels>, ScrollHandle) {
+        (self.body.get(), self.scroll.0.borrow().base_handle.clone())
     }
 }
 

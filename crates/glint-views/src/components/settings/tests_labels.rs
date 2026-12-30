@@ -155,7 +155,7 @@ fn the_section_draws_a_row_a_label_in_order_each_with_its_name(cx: &mut TestAppC
     let (mut visual, view, _) = open_labels(cx, None);
     assert_eq!(
         visual.update(|_, cx| view.read(cx).sections().to_vec()),
-        ["labels", "marks"]
+        ["labels", "label-signs", "marks"]
     );
     for (i, label) in default_labels().iter().enumerate() {
         let row = visual.update(|window, cx| {
@@ -503,13 +503,35 @@ fn with_no_import_the_row_says_so_and_the_button_is_off(cx: &mut TestAppContext)
     assert!(lock(&source.taken).is_empty());
 }
 
+/// Issue #170: both are off until they are chosen, each by itself.
 #[gpui_kit::test]
-fn both_sections_are_found_by_search_and_the_keyboard_reaches_the_controls(cx: &mut TestAppContext) {
+fn tag_icons_and_the_dragging_of_tags_can_be_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, _) = open_labels(cx, None);
+    let chosen = |visual: &mut VisualTestContext| {
+        let marks = settings(visual).marks;
+        (marks.ribbons, marks.drag)
+    };
+    assert_eq!(chosen(&mut visual), (false, false));
+    reveal(&mut visual, &view, "settings-switch-mark-ribbons");
+    click(&mut visual, "settings-switch-mark-ribbons");
+    assert_eq!(chosen(&mut visual), (true, false));
+    reveal(&mut visual, &view, "settings-switch-mark-drag");
+    click(&mut visual, "settings-switch-mark-drag");
+    assert_eq!(chosen(&mut visual), (true, true));
+    click(&mut visual, "settings-switch-mark-ribbons");
+    assert_eq!(chosen(&mut visual), (false, true));
+}
+
+#[gpui_kit::test]
+fn the_sections_are_found_by_search_and_the_keyboard_reaches_the_controls(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view, _) = open_labels(cx, None);
     for (words, label) in [
         ("labels", "Labels"),
         ("add a", "Add a label"),
+        ("ribbon", "Tag icons instead of dots"),
+        ("drag label", "Drag labels and tags"),
         ("xyplorer", "Keep following XYplorer"),
         ("take back", "Take back the last import"),
     ] {

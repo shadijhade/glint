@@ -59,6 +59,7 @@ use glint_model::plugins::Plugin;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::{CloudSettings, PinKind, PinnedSet, RemoteConnection, SavedSearch};
 use order::Landing;
+pub(crate) use order::chip;
 pub use order::{DraggedPlace, place_is_dragged};
 use rows::{
     Glyph, Inputs, Label, LabelRow, Line, Offer, Row, Tiled, build_edit_rows, build_rows, is_label, lines as lay_out,

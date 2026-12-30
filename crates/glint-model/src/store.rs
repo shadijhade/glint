@@ -38,7 +38,7 @@ pub use session::{
 pub use settings::{
     Accent, AppSettings, ArchiveSettings, Backdrop, CleanupSettings, CloudSettings, Column, ColumnWidths,
     CompareSettings, FileOpSettings, FolderSettings, FontSize, ForGoodSettings, GridSettings, HiddenSettings,
-    InterfaceSize, ListSettings, NamingSettings, NewTabAt, PanesSettings, PinnedSettings, PreviewPlace,
+    InterfaceSize, ListSettings, MarkSettings, NamingSettings, NewTabAt, PanesSettings, PinnedSettings, PreviewPlace,
     PreviewSettings, PropertiesSettings, QuickLookSettings, RailSettings, RecentSettings, Settings, SidebarSettings,
     StartFolder, StartupSettings, StatusSettings, StripSettings, TabSettings, TextSearchSettings, TextWeight, Theme,
     ThisPcSettings, TitleBarSettings, TransferSettings, TraySettings, TreeSettings, VideoSettings, WindowsIcons,

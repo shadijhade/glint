@@ -1,9 +1,10 @@
-//! What a drop on a place, a folder in the tree or a section's title does.
+//! What a drop on a place, a folder in the tree, a section's title, a label or a tag does.
 //!
 //! A function from the row to its [`Target`], and one from the target and the files being dragged to the words on the drag
 //! picture ([`Under`]), so the rules are tested without a window.
 
 use super::rows::Row;
+use crate::components::dragged_mark::{DraggedMark, markable};
 use crate::drops::{self, are_taken, into_folder};
 use crate::platform::dragdrop::Under;
 use crate::t;
@@ -95,11 +96,14 @@ pub(super) enum Target {
     Bin,
     /// This section of the sidebar: the files are pinned in it, and stay where they are.
     Pins(SidebarSection),
+    /// A label or a tag: the files get it, and stay where they are.
+    Mark(DraggedMark),
 }
 
 /// What a drop on `row` would do, or `None` for a row that takes no files: Recent and Gallery (views, not folders), a
 /// pinned file but for a zip or a 7z (a program opens them: `Sidebar::opens_in`), and a section's title but for two:
-/// Pinned, and Quick access, which File Explorer pins to and which is there before anything is pinned.
+/// Pinned, and Quick access, which File Explorer pins to and which is there before anything is pinned. A label and a tag
+/// are only asked while the settings have them take files ([`Sidebar::marks_files`](super::Sidebar::marks_files)).
 pub(super) fn target_of(row: &Row) -> Option<Target> {
     let place = match row {
         Row::Place(p) if row.opener().is_none() => &p.location,
@@ -108,6 +112,8 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
             section: section @ (SidebarSection::Pinned | SidebarSection::QuickAccess),
             ..
         } => return Some(Target::Pins(*section)),
+        Row::Label(label) => return Some(Target::Mark(DraggedMark::label(&label.name, label.color))),
+        Row::Tag(tag) => return Some(Target::Mark(DraggedMark::tag(&tag.name))),
         _ => return None,
     };
     match place {
@@ -128,6 +134,7 @@ pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], pins: bool, cx: 
     match target_of(row)? {
         Target::Folder(dest) => are_taken(dragged, &dest, cx).then(|| into_folder(name, &dest, cx)),
         Target::Bin => Some(into_folder(name, Path::new(RECYCLE_BIN), cx)),
+        Target::Mark(mark) => markable(dragged, cx).next().map(|_| mark.under()),
         // Nothing is copied or moved, whichever the keys say.
         Target::Pins(section) => pins.then(|| {
             let says = if section == SidebarSection::QuickAccess {

@@ -5,6 +5,7 @@ use super::head::{Head, LabelChip, label_query};
 use super::lenses::Lens;
 use super::{CHIPS, PaneHead, cover};
 use crate::components::file_grid::open_folder;
+use crate::components::mark_sign::mark_sign;
 use crate::components::menus::{MenuViewEvent, Opens};
 use crate::components::places;
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
@@ -204,7 +205,7 @@ impl PaneHead {
                     .gap(space(1.5))
                     .px(space(1.))
                     .text_size(theme::size::XS)
-                    .child(div().size(px(8.)).flex_none().rounded_full().bg(label.color))
+                    .child(mark_sign(label.color, space(2.), cx))
                     .child(isolate(label.name.clone()))
                     .child(div().opacity(0.7).child(format_count(label.count))),
             )

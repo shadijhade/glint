@@ -720,6 +720,7 @@ msgstr "Für {items} war das Zurückbenennen nicht möglich: {names}."
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -760,6 +761,7 @@ msgstr "{n} Element"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -8662,6 +8664,32 @@ msgstr "Speicherbelegung von {title}"
 msgid "Disk usage of {title}: {items}"
 msgstr "Speicherbelegung von {title}: {items}"
 
+#. said beside files held over a label in the sidebar, %1 being its name, such as "Red".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Label as %1"
+msgstr "Label %1 geben"
+
+#. said beside files held over a tag in the sidebar, %1 being its name, such as "work".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Tag as %1"
+msgstr "Tag %1 geben"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark “{name}”"
+msgstr "„{name}“ konnte nicht markiert werden"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark {n}"
+msgstr "{n} konnten nicht markiert werden"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Online-only files can't be marked. Download them first."
+msgstr ""
+"Dateien, die nur online verfügbar sind, können nicht markiert werden. Zuerst "
+"herunterladen."
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/palette/mod.rs
@@ -13836,6 +13864,39 @@ msgid ""
 msgstr ""
 "Bei Ordnern nebeneinander hat jeder seine eigene Zeile mit Ordnern zum "
 "Anklicken, egal in welchem Bereich die Tastatur ist"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag icons instead of dots"
+msgstr "Tag-Symbole statt Punkten"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A small ribbon in the color of the label or the tag, in the sidebar, beside "
+"the files, in the menus and in the preview"
+msgstr ""
+"Ein kleines Band in der Farbe des Labels oder Tags: in der Seitenleiste, "
+"neben den Dateien, in den Menüs und in der Vorschau"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drag labels and tags"
+msgstr "Labels und Tags ziehen"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files dropped on a label or a tag in the sidebar get it, and so does a file "
+"or a folder that one is dragged onto. With a selected item, all that is "
+"selected gets it"
+msgstr ""
+"Dateien, die auf ein Label oder Tag in der Seitenleiste gezogen werden, "
+"erhalten es. Ebenso eine Datei oder ein Ordner, wenn ein Label oder Tag "
+"darauf gezogen wird. Bei einem ausgewählten Element erhält es die ganze "
+"Auswahl"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Labels und Tags"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -21677,14 +21738,6 @@ msgstr "„{name}“ konnte nicht mit Tags versehen werden"
 #: crates/glint-views/src/dialogs/tags.rs
 msgid "Couldn't tag {n}"
 msgstr "{n} konnten nicht mit Tags versehen werden"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark “{name}”"
-msgstr "„{name}“ konnte nicht markiert werden"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark {n}"
-msgstr "{n} konnten nicht markiert werden"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "The newest {n} of {files} touched"

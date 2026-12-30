@@ -8,6 +8,7 @@
 
 use super::backend::Fut;
 use super::widgets;
+use crate::components::mark_sign::mark_sign;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{ExplorerEvent, OpNotice, UndoWhat};
 use crate::kit::prelude::*;
@@ -404,7 +405,7 @@ impl LabelRows {
             .ghost()
             .small()
             .accessibility_label(t!("Color of {name}", name = label.name.clone()))
-            .child(div().size(space(3.)).rounded_full().bg(theme::label_tone(label.color)))
+            .child(mark_sign(theme::label_tone(label.color), space(3.), cx))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.picking = if this.picking == Some(i) { None } else { Some(i) };
                 cx.notify();

@@ -4,6 +4,7 @@
 use super::layout::Dates;
 use super::name_line::name_line;
 use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
+use crate::components::dragged_mark;
 use crate::components::file_grid::labeled_folder;
 use crate::components::file_grid::thumbnail::{Face, thumbnail_square};
 use crate::components::held_files::spring_bar;
@@ -11,7 +12,7 @@ use crate::components::menus::kinds::in_shell;
 use crate::components::menus::{tooltip_if_cut, tooltip_under};
 use crate::components::preview::Found;
 use crate::components::row_facts::{Media, MediaCells, media_cells};
-use crate::dialogs::tags::{label_color, tag_color, tag_dots};
+use crate::dialogs::tags::{label_color, tag_dots};
 use crate::explorer::{Explorer, HitLine, Line};
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
@@ -465,6 +466,13 @@ impl FileList {
                     theme::size::RADIUS_ROW.now(),
                 ))
             })
+            .children(dragged_mark::light(
+                ("file-row-mark", i),
+                (entry, selected),
+                frame.onto.as_ref(),
+                theme::size::RADIUS_ROW.now(),
+                cx,
+            ))
             .child(name_cell);
         let fill = track_cells(fill, &row, &read, &text, cx);
         let fill = Self::lego_badge(fill, &row, cx);
@@ -950,9 +958,9 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                 ColumnId::Album => said_cell(("file-list-album", i), width, media.album.clone(), t),
                 ColumnId::Size => size_cell(width, text.size_text.clone(), text.percent, t),
                 // The marks', drawn only for an item whose marks are read and not empty.
-                ColumnId::Label => label_cell(i, width, marked, t),
+                ColumnId::Label => label_cell(i, width, marked, t, cx),
                 // `box_px` is 1.25 rem: the text size's rem, for the chips' estimated widths.
-                ColumnId::Tags => tags_cell(i, width, marked, frame.box_px / 1.25, t),
+                ColumnId::Tags => tags_cell(i, width, marked, frame.box_px / 1.25, t, cx),
                 ColumnId::Comment => comment_cell(i, width, marked, t),
                 // They come in the order of the tracks.
                 ColumnId::Plugin(_) => match added.next() {
@@ -1057,11 +1065,11 @@ fn peek_cell(i: usize, peek: &super::Peek, t: &Tokens) -> impl IntoElement {
 }
 
 /// How long a flash lasts.
-pub(super) const FLASH: std::time::Duration = std::time::Duration::from_millis(1150);
+pub(crate) const FLASH: std::time::Duration = std::time::Duration::from_millis(1150);
 
 /// How strong the flash's ring is `delta` (0 to 1) of the way through [`FLASH`]: full until a fifth of the way,
 /// then easing out to nothing (the keyframes' `cubic-bezier(0.22, 1, 0.36, 1)` between them, close enough as a quint).
-pub(super) fn flash_strength(delta: f32) -> f32 {
+pub(crate) fn flash_strength(delta: f32) -> f32 {
     const HOLD: f32 = 0.2;
     if delta <= HOLD {
         return 1.;

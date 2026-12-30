@@ -717,6 +717,7 @@ msgstr "Nie udało się przywrócić ({items}): {names}."
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -758,6 +759,7 @@ msgstr "{n} element"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -8699,6 +8701,32 @@ msgstr "Użycie dysku: {title}"
 msgid "Disk usage of {title}: {items}"
 msgstr "Użycie dysku ({title}): {items}"
 
+#. said beside files held over a label in the sidebar, %1 being its name, such as "Red".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Label as %1"
+msgstr "Nadaj etykietę %1"
+
+#. said beside files held over a tag in the sidebar, %1 being its name, such as "work".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Tag as %1"
+msgstr "Nadaj tag %1"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark “{name}”"
+msgstr "Nie udało się oznaczyć „{name}”"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark {n}"
+msgstr "Nie udało się oznaczyć: {n}"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Online-only files can't be marked. Download them first."
+msgstr ""
+"Plików dostępnych tylko w trybie online nie można oznaczyć. Najpierw je "
+"pobierz."
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/palette/mod.rs
@@ -14036,6 +14064,38 @@ msgid ""
 msgstr ""
 "Gdy foldery są obok siebie, każdy ma własny wiersz ścieżki folderów do "
 "kliknięcia, niezależnie od aktywnego panelu"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag icons instead of dots"
+msgstr "Ikony tagów zamiast kropek"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A small ribbon in the color of the label or the tag, in the sidebar, beside "
+"the files, in the menus and in the preview"
+msgstr ""
+"Mała wstążka w kolorze etykiety lub tagu: na pasku bocznym, obok plików, w "
+"menu i w podglądzie"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drag labels and tags"
+msgstr "Przeciąganie etykiet i tagów"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files dropped on a label or a tag in the sidebar get it, and so does a file "
+"or a folder that one is dragged onto. With a selected item, all that is "
+"selected gets it"
+msgstr ""
+"Pliki upuszczone na etykietę lub tag na pasku bocznym otrzymują je, podobnie "
+"jak plik lub folder, na który przeciągnięto etykietę lub tag. Jeśli element "
+"jest zaznaczony, otrzymują je wszystkie zaznaczone"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Etykiety i tagi"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -22109,14 +22169,6 @@ msgstr "Nie udało się otagować „{name}”"
 #: crates/glint-views/src/dialogs/tags.rs
 msgid "Couldn't tag {n}"
 msgstr "Nie udało się otagować: {n}"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark “{name}”"
-msgstr "Nie udało się oznaczyć „{name}”"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark {n}"
-msgstr "Nie udało się oznaczyć: {n}"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "The newest {n} of {files} touched"

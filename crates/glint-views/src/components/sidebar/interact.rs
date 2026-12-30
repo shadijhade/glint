@@ -5,6 +5,7 @@ use super::rows::{Line, Row, label_search, tag_search};
 use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
 use super::{Sidebar, SidebarEvent, SidebarRequest, drop, foot, hidden, pins, row_name};
 use crate::actions;
+use crate::components::dragged_mark;
 use crate::components::file_list::lego;
 use crate::components::held_files::SPRING_DELAY;
 use crate::components::menus::{Entry, Node, SidebarSeat};
@@ -734,7 +735,8 @@ impl Sidebar {
     }
 
     /// Files dropped where row `ix` is: copied, moved or linked into the folder by the explorer (the Recycle Bin recycles
-    /// them, a section's title pins them, and a pinned program opens them). They go to the row they were `Over`.
+    /// them, a section's title pins them, a label or a tag marks them, and a pinned program opens them). They go to the row
+    /// they were `Over`.
     pub(super) fn drop_on(&mut self, ix: usize, files: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_hover = None;
         self.held_over = None;
@@ -759,6 +761,7 @@ impl Sidebar {
         }
         match target {
             drop::Target::Pins(section) => self.pin_dropped(&paths, section, window, cx),
+            drop::Target::Mark(mark) => dragged_mark::give_files(&mark, &paths, window, cx),
             drop::Target::Folder(dest) => {
                 let Some(action) = drops::action(&paths, &dest, cx) else {
                     return;

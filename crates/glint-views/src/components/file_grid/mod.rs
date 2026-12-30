@@ -38,6 +38,7 @@ mod tests;
 
 use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem, QuickLook, SelectAll, ShowItemMenu};
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
+use crate::components::dragged_mark::{self, Onto};
 use crate::components::file_list::calm::{self, Eased};
 use crate::components::file_list::lego;
 use crate::components::file_list::name_click::NameClick;
@@ -351,6 +352,8 @@ pub struct FileGrid {
     dragging: Option<Arc<HashSet<PathBuf>>>,
     /// What a drop at the pointer would go into, while files are dragged over the grid.
     drop_over: Option<DropOver>,
+    /// What a label or a tag held over the tiles would be put on.
+    onto: Option<((), Onto)>,
     /// File-on-file dwell state while dragging over a non-folder tile.
     lego_hover: Option<lego::Hover>,
     /// What the files held over it do.
@@ -462,6 +465,7 @@ impl FileGrid {
             autoscroll: None,
             dragging: None,
             drop_over: None,
+            onto: None,
             lego_hover: None,
             held: HeldFiles::default(),
             wheel: crate::stage::Notches::default(),
@@ -882,8 +886,7 @@ impl FileGrid {
             });
 
         // It has the keyboard: with a role, a screen reader hears of the tile that the arrows are on.
-        col()
-            .id(("file-grid-pane", self.pane))
+        dragged_mark::takes(col().id(("file-grid-pane", self.pane)), (), cx)
             .role(Role::Group)
             .aria_label(scope.name())
             .relative()

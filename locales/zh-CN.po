@@ -660,6 +660,7 @@ msgstr "{items} 无法恢复原名：{names}。"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -700,6 +701,7 @@ msgstr "{n} 个项目"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/dragged_mark.rs
 #: crates/glint-views/src/components/file_list/cells/values.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/gallery_months/mod.rs
@@ -8221,6 +8223,30 @@ msgstr "{title} 的磁盘占用"
 msgid "Disk usage of {title}: {items}"
 msgstr "{title} 的磁盘占用：{items}"
 
+#. said beside files held over a label in the sidebar, %1 being its name, such as "Red".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Label as %1"
+msgstr "添加颜色标签 %1"
+
+#. said beside files held over a tag in the sidebar, %1 being its name, such as "work".
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Tag as %1"
+msgstr "添加标签 %1"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark “{name}”"
+msgstr "无法标记“{name}”"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Couldn't mark {n}"
+msgstr "无法标记 {n}"
+
+#: crates/glint-views/src/components/dragged_mark.rs
+msgid "Online-only files can't be marked. Download them first."
+msgstr "无法标记仅联机的文件。请先下载它们。"
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/palette/mod.rs
@@ -13153,6 +13179,33 @@ msgid ""
 "With folders side by side, each has its own line of folders to press, "
 "whichever one the keyboard is in"
 msgstr "文件夹并排时，每个窗格都有自己的一行文件夹可供点击，无论键盘焦点在哪个窗格"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag icons instead of dots"
+msgstr "用标签图标代替圆点"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A small ribbon in the color of the label or the tag, in the sidebar, beside "
+"the files, in the menus and in the preview"
+msgstr "以颜色标签或标签的颜色显示的小丝带，用在侧边栏、文件旁、菜单和预览中"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drag labels and tags"
+msgstr "拖动颜色标签和标签"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files dropped on a label or a tag in the sidebar get it, and so does a file "
+"or a folder that one is dragged onto. With a selected item, all that is "
+"selected gets it"
+msgstr "拖放到侧边栏中颜色标签或标签上的文件会获得它；把颜色标签或标签拖到文件或文件夹上也一样。如果该项目已选中，所有选中的项目都会获得它"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "颜色标签和标签"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -20591,14 +20644,6 @@ msgstr "无法给“{name}”加标签"
 #: crates/glint-views/src/dialogs/tags.rs
 msgid "Couldn't tag {n}"
 msgstr "无法给 {n} 加标签"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark “{name}”"
-msgstr "无法标记“{name}”"
-
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Couldn't mark {n}"
-msgstr "无法标记 {n}"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "The newest {n} of {files} touched"

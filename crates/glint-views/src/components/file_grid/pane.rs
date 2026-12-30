@@ -6,6 +6,7 @@ use super::{
     PaneView, Path, Pixels, Rc, Size, SortPlace, SortScope, Tiles, Tiling, Window, ahead, empty, handler, lego,
     nearest_f32, px, settle, size, state, tile,
 };
+use crate::components::dragged_mark;
 use crate::components::file_list::calm::{Bare, LeftOut};
 use crate::plugins::Signs;
 use crate::stage::Morph;
@@ -450,6 +451,7 @@ impl FileGrid {
                 Some(DropOver::Tile(path) | DropOver::Lego { path, .. }) => Some(path.clone()),
                 _ => None,
             },
+            onto: dragged_mark::held_onto(self.onto.as_ref(), cx),
             opening: self.held.waits_for().map(Path::to_path_buf),
             drop_pill: match drop_over {
                 Some(DropOver::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),

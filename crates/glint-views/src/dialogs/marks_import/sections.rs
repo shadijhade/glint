@@ -2,19 +2,16 @@
 
 use super::ImportDialog;
 use super::words::{becomes_words, count, extra_words};
+use crate::components::mark_sign::mark_sign;
 use crate::kit::prelude::*;
 use crate::kit::{label_and_value, rtl_line};
 use crate::{t, theme};
 use glint_core::marks::ImportPlan;
 use glint_model::marks::{MAX_LABELS, Meet};
 
-/// A label's dot in its own color (never the accent: a label is not a state).
-pub(super) fn dot(color: u32) -> Div {
-    div()
-        .size(rems(0.625))
-        .flex_none()
-        .rounded_full()
-        .bg(theme::label_tone(color))
+/// A label's sign in its own color (never the accent: a label is not a state).
+pub(super) fn sign(color: u32, cx: &App) -> Div {
+    mark_sign(theme::label_tone(color), rems(0.625), cx)
 }
 
 /// The heading of a part of the preview.
@@ -50,7 +47,7 @@ impl ImportDialog {
                                 row_start()
                                     .items_center()
                                     .gap(space(1.5))
-                                    .child(dot(have.color))
+                                    .child(sign(have.color, cx))
                                     .child(isolate(have.name.clone())),
                             ),
                     );
@@ -84,7 +81,7 @@ impl ImportDialog {
                     row_start()
                         .items_center()
                         .gap(space(2.))
-                        .child(dot(label.color))
+                        .child(sign(label.color, cx))
                         .child(
                             div()
                                 .flex_1()

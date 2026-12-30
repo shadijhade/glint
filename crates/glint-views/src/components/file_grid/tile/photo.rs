@@ -7,6 +7,7 @@ use super::{
     Fill, Frame, Paint, Plate, Spot, TILE_GROUP, badges, clicks_on, dimmed, in_its_place, line_of, marked_name,
     marks_corner, name_plate, option, pill_wash, pointer_handlers, scrub_and_lego,
 };
+use crate::components::dragged_mark;
 use crate::components::row_facts::MediaState;
 use crate::kit::prelude::*;
 use crate::{i18n, theme};
@@ -73,6 +74,13 @@ pub(super) fn photo(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) 
         .child(square.id(("file-grid-picture", i)).test_support())
         .child(over_picture().group_hover(TILE_GROUP, |style| style.bg(t.accent)))
         .children(ring(frame, i, &paint, t))
+        .children(dragged_mark::light(
+            ("file-grid-mark", i),
+            (entry, paint.selected),
+            frame.onto.as_ref(),
+            theme::size::RADIUS_SM.now(),
+            cx,
+        ))
         .child(label)
         .when_some(faded, Styled::opacity);
     let cell = div()

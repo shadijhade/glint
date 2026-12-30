@@ -29,6 +29,7 @@ use std::sync::Mutex;
 mod edit;
 mod files;
 mod groups;
+mod marks;
 mod order;
 mod slim;
 

@@ -1,7 +1,7 @@
-//! Tags for files and folders: the dots a row shows, and the "Edit tags…" dialog.
+//! Tags for files and folders: the signs a row shows, and the "Edit tags…" dialog.
 //!
 //! - [`COLOR_TAGS`], [`tag_color`], [`label_color`]: the color tags, and a tag's color or a label's.
-//! - [`tag_dots`]: a row's tags as dots, for the list and the grid.
+//! - [`tag_dots`]: a row's tags as dots or ribbons, for the list and the grid.
 //! - [`Tags::recent`]: the tags used lately (see the note on [`Tags`]).
 //! - [`set_tags`], [`set_marks`], [`change_marks`]: change the tags or marks of items, word a failure, tell
 //!   [`TagsChanged`].
@@ -11,6 +11,7 @@
 //! Core is called through [`Backend`] (`tags_read`, `tags_set`, and for marks `marks_read`, `marks_set`), so tests
 //! give a fake.
 
+use crate::components::mark_sign::{has_ribbons, mark_sign};
 use crate::explorer::tags::{Backend, Tags, TagsChanged, has_tag, hub};
 use crate::explorer::{self, UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
@@ -136,7 +137,17 @@ pub fn offered(recent: &[String], labels: &[Label]) -> Vec<String> {
         .collect()
 }
 
-/// A row's tags as small colored dots: up to five, named for a screen reader and in a tooltip. `None` for no tags. `id`
+/// The sign of `tag` in a row: a dot, with a line of the `ground` around it to be seen on a row in any color, or a ribbon.
+pub(crate) fn tag_sign(tag: &str, ground: Hsla, cx: &App) -> Div {
+    let sign = mark_sign(tag_color(tag), space(2.), cx);
+    if has_ribbons(cx) {
+        sign
+    } else {
+        sign.border_1().border_color(ground)
+    }
+}
+
+/// A row's tags as small signs in their colors: up to five, named for a screen reader and in a tooltip. `None` for no tags. `id`
 /// must be unique among the elements of the window (a row's index, say). The views read the tags they give it through
 /// `row_facts`, and again on [`TagsChanged`].
 pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<impl IntoElement> {
@@ -155,14 +166,7 @@ pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<i
             .flex_none()
             .gap(space(0.5))
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-            .children(tags.iter().take(MOST_DOTS).map(|tag| {
-                div()
-                    .size(space(2.))
-                    .rounded_full()
-                    .bg(tag_color(tag))
-                    .border_1()
-                    .border_color(t.background)
-            })),
+            .children(tags.iter().take(MOST_DOTS).map(|tag| tag_sign(tag, t.background, cx))),
     )
 }
 

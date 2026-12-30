@@ -353,6 +353,8 @@ pub struct Settings {
     pub preview: PreviewSettings,
     /// The strip under a preview.
     pub strip: StripSettings,
+    /// The signs of labels and tags, and dragging them.
+    pub marks: MarkSettings,
     /// What a folder keeps and shows of its own.
     pub folder: FolderSettings,
     /// What the grid's tiles show.
@@ -451,6 +453,16 @@ pub struct StripSettings {
     pub details_open: bool,
     /// Whether the label dots stay out rather than folded into the label, off by default.
     pub labels_open: bool,
+}
+
+/// The labels and tags of files: how their signs look, and whether they can be dragged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MarkSettings {
+    /// Whether the sign of one is a ribbon in its color rather than a dot, off by default.
+    pub ribbons: bool,
+    /// Whether files dropped on one in the sidebar get it, and one that is dragged from there is put on what it is dropped on,
+    /// off by default.
+    pub drag: bool,
 }
 
 /// What a folder keeps and shows of its own.
@@ -946,6 +958,7 @@ impl Default for Settings {
                 windows_previewers: true,
             },
             strip: StripSettings::default(),
+            marks: MarkSettings::default(),
             folder: FolderSettings {
                 per_folder_views: true,
                 show_readme: true,
@@ -1103,6 +1116,8 @@ impl Settings {
             self.archives.in_other_pane,
             self.tray.hide_icon,
             is_chosen(&self.file_dialogs),
+            self.marks.ribbons,
+            self.marks.drag,
         ];
         chosen.iter().filter(|chosen| **chosen).count()
     }
@@ -1142,15 +1157,16 @@ impl Settings {
         out.serialize_field("verifyCopies", &self.file_ops.verify_copies)
     }
 
-    /// What the file has of the box for an item's name and of packing files into archives.
+    /// What the file has of the list, of the box for an item's name and of packing files into archives.
     ///
     /// # Errors
     ///
     /// When `out` can't take a field.
-    fn write_names_and_archives<S>(&self, out: &mut S) -> Result<(), S::Error>
+    fn write_list_and_names<S>(&self, out: &mut S) -> Result<(), S::Error>
     where
         S: serde::ser::SerializeStruct,
     {
+        write_chosen(out, "doubleClickUp", &self.list.double_click_up)?;
         write_switched_off(out, "nameNewArchives", self.naming.new_archives)?;
         write_switched_off(out, "slowClickRenames", self.naming.slow_click)?;
         write_chosen(out, "archivesDeleteOriginals", &self.archives.deletes_originals)?;
@@ -1237,11 +1253,12 @@ impl Serialize for Settings {
         out.serialize_field("growthDays", &self.growth_days)?;
         out.serialize_field("showReadme", &self.folder.show_readme)?;
         out.serialize_field("readmeOpen", &self.folder.readme_open)?;
-        write_chosen(&mut out, "doubleClickUp", &self.list.double_click_up)?;
-        self.write_names_and_archives(&mut out)?;
+        self.write_list_and_names(&mut out)?;
         out.serialize_field("autoUpdate", &self.app.auto_update)?;
         out.serialize_field("haptics", &self.app.haptics)?;
         out.serialize_field("labels", &self.labels)?;
+        write_chosen(&mut out, "markRibbons", &self.marks.ribbons)?;
+        write_chosen(&mut out, "markDrag", &self.marks.drag)?;
         out.serialize_field("followXyplorer", &self.app.follow_xyplorer)?;
         self.write_sidebar(&mut out)?;
         write_chosen(&mut out, "hideHead", &self.hides.head)?;
@@ -1413,6 +1430,8 @@ lenient_deserialize!(Settings {
     "autoUpdate" => app.auto_update,
     "haptics" => app.haptics,
     "labels" => labels,
+    "markRibbons" => marks.ribbons,
+    "markDrag" => marks.drag,
     "followXyplorer" => app.follow_xyplorer,
     "sidebarTiles" => sidebar.sidebar_tiles,
     "sidebarFolded" => sidebar_folded,

@@ -21,11 +21,25 @@ const DRAWN: [&str; 3] = [
     r#"stroke-linejoin="round""#,
 ];
 
+/// The ribbon of a bookmark, two parts wide and three high: the sign of a label or a tag where somebody chose it over a dot.
+pub const RIBBON: &str = "glint/ribbon.svg";
+/// Its outline.
+pub const RIBBON_LINE: &str = "glint/ribbon-line.svg";
+
+/// The signs that Glint draws itself, by their paths.
+const OWN: [(&str, &[u8]); 2] = [
+    (RIBBON, include_bytes!("strokes/ribbon.svg")),
+    (RIBBON_LINE, include_bytes!("strokes/ribbon-line.svg")),
+];
+
 /// Everything that is embedded, with a sign as its path asks for it.
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<Cow<'static, [u8]>>> {
+        if let Some((_, drawn)) = OWN.iter().find(|(own, _)| *own == path) {
+            return Ok(Some(Cow::Borrowed(*drawn)));
+        }
         let Some((file, lines)) = path.split_once('?') else {
             return AllAssets.load(path);
         };
@@ -109,6 +123,15 @@ mod tests {
                     "{path} with {lines} lines"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn a_ribbon_and_its_outline_are_two_parts_wide_and_three_high() {
+        for (path, how) in [(RIBBON, "fill"), (RIBBON_LINE, "stroke")] {
+            let drawn = text(path).unwrap();
+            assert!(drawn.contains(r#"viewBox="0 0 16 24""#), "{drawn}");
+            assert!(drawn.contains(&format!(r#"{how}="currentColor""#)), "{drawn}");
         }
     }
 

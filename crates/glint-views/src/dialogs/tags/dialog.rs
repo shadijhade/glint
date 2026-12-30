@@ -4,6 +4,7 @@ use super::suggest::{self, Suggesting};
 use super::{
     Backend, MOST_OFFERED, Tags, has_tag, hub, is_comma, parse_typed, set_tags, shared_tags, tag_color, toggled,
 };
+use crate::components::mark_sign::mark_sign;
 use crate::dialogs::{cancel_button, last_line, main_action, show_out_of};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
@@ -302,6 +303,7 @@ impl TagsDialog {
             .gap(space(1.))
             .children(suggested.into_iter().enumerate().map(|(ix, tag)| {
                 let label = SharedString::from(tag.clone());
+                let sign = mark_sign(tag_color(&label), space(2.), cx);
                 Button::new(("tags-suggestion", ix))
                     .ghost()
                     .compact()
@@ -312,7 +314,7 @@ impl TagsDialog {
                     .child(
                         align_row(1.5)
                             .text_size(theme::size::XS)
-                            .child(div().size(space(2.)).rounded_full().bg(tag_color(&label)))
+                            .child(sign)
                             .child(isolate(label)),
                     )
             }))
@@ -335,6 +337,7 @@ impl TagsDialog {
             .children(chips.into_iter().enumerate().map(|(ix, tag)| {
                 let on = has_tag(typed, &tag);
                 let label = SharedString::from(tag.clone());
+                let sign = mark_sign(tag_color(&label), space(2.), cx);
                 Button::new(("tags-chip", ix))
                     .custom(
                         ButtonCustomVariant::new(cx)
@@ -358,7 +361,7 @@ impl TagsDialog {
                     .child(
                         align_row(1.5)
                             .text_size(theme::size::XS)
-                            .child(div().size(space(2.)).rounded_full().bg(tag_color(&label)))
+                            .child(sign)
                             .child(isolate(label)),
                     )
             }))

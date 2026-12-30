@@ -246,7 +246,7 @@ impl Page {
             ],
             Page::Preview => &["preview", "quick-look", "properties"],
             Page::Copying => &["copying", "deleting", "archives"],
-            Page::Labels => &["labels", "marks"],
+            Page::Labels => &["labels", "label-signs", "marks"],
             Page::Menu => &["context-menu", "plugins", "quick-names"],
             Page::Shortcuts => &["shortcuts"],
             Page::History => &["history"],
@@ -1150,6 +1150,16 @@ pub const SEARCH: &[Entry] = &[
         "label colors names rename tags marks",
     ),
     entry(Page::Labels, glint_model::english!("Add a label"), "new label color"),
+    entry(
+        Page::Labels,
+        glint_model::english!("Tag icons instead of dots"),
+        "ribbon bookmark icon shape color dot label tag sign",
+    ),
+    entry(
+        Page::Labels,
+        glint_model::english!("Drag labels and tags"),
+        "drag and drop sidebar files onto a label tag finder",
+    ),
     entry(
         Page::Labels,
         glint_model::english!("Keep following XYplorer"),

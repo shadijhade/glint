@@ -10,7 +10,7 @@
 //! the folder that has opened, and not into what came up in it under the pointer ([`drops::opened_here`]). One that is
 //! still being read as the files move off it, are dropped or are gone doesn't open any more ([`drops::stay`]).
 
-use crate::components::autoscroll;
+use crate::components::{autoscroll, dragged_mark};
 use crate::explorer::{NavOptions, explorer, same_item};
 use crate::frames::{Frames, each_frame};
 use crate::kit::prelude::*;
@@ -107,8 +107,14 @@ fn step<V: HoldsFiles>(view: &mut V, since: Duration, window: &mut Window, cx: &
     if autoscroll::scroll_by(&going.handle, going.speed * since.as_secs_f32()) {
         cx.notify();
     }
-    // The views hear of files outside of any update.
-    window.defer(cx, drops::again);
+    // The views hear of what is held outside of any update.
+    window.defer(cx, |window, cx| {
+        if dragged_mark::is_dragged(cx) {
+            dragged_mark::again(window, cx);
+        } else {
+            drops::again(window, cx);
+        }
+    });
 }
 
 /// The files `held` are over `folder` in the view of `pane`, or over none that takes them: when they stay there for

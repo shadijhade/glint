@@ -40,7 +40,7 @@ pub use stickers::{
     FilesAt, HeadAt, Lines, hold_stickers, kept_clear, no_stickers_on_head, out_of_head, put_sticker, sides_of,
     sticker_box, stickers, stickers_on_head, stickers_under_files,
 };
-pub use strokes::{Assets, path_for};
+pub use strokes::{Assets, RIBBON, RIBBON_LINE, path_for};
 pub use weather::{tints, weather};
 pub use windows_icon::{WindowsIcon, of_folder, of_program, of_type};
 #[cfg(any(test, feature = "test-support"))]

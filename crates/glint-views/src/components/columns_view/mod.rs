@@ -15,6 +15,7 @@ mod tests;
 
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::cursor::asks_for_menu;
+use crate::components::dragged_mark::{Held, Onto, TakesMarks};
 use crate::components::file_grid::faded;
 use crate::components::file_grid::thumbnail::{self, Face, Thumbnails};
 use crate::components::file_list::calm;
@@ -104,7 +105,7 @@ pub fn parent_of(location: &Location) -> Option<Location> {
 
 /// Which side column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Which {
+pub(crate) enum Which {
     Parent,
     Next,
 }
@@ -220,6 +221,8 @@ pub struct ColumnsView {
     autoscroll: Option<Autoscroll>,
     /// Where files dragged over the columns would land (lit while they are over it).
     drop_over: Option<DropOver>,
+    /// What a label or a tag held over a column would be put on.
+    onto: Option<(Which, Onto)>,
     /// What the files held over a column do.
     held: HeldFiles,
     /// The pointer resting on a row finds out what isn't known about its item.
@@ -284,6 +287,7 @@ impl ColumnsView {
             tracking: Rc::new(Cell::new(false)),
             autoscroll: None,
             drop_over: None,
+            onto: None,
             held: HeldFiles::default(),
             resting: None,
             thumbs: thumbnail::thumbnails(cx),
@@ -862,6 +866,7 @@ impl Render for ColumnsView {
         // Files that left the window, or were let go of elsewhere, light nothing.
         if !cx.has_active_drag() {
             self.drop_over = None;
+            self.onto = None;
         }
         for image in self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()) {
             window.drop_image(image).ok();
@@ -923,6 +928,26 @@ impl Render for ColumnsView {
 impl Autoscrolls for ColumnsView {
     fn autoscroll(&mut self) -> &mut Option<Autoscroll> {
         &mut self.autoscroll
+    }
+}
+
+impl TakesMarks for ColumnsView {
+    type List = Which;
+
+    fn onto(&mut self) -> &mut Option<(Which, Onto)> {
+        &mut self.onto
+    }
+
+    fn item_at<'a>(&'a self, which: Which, at: Point<Pixels>, window: &Window, _: &'a App) -> Option<Held<'a>> {
+        let (area, handle) = self.scrolled_by(which);
+        let row = (at.y - area.origin.y - handle.offset().y) / space(7.).to_pixels(window.rem_size());
+        let entry = (row >= 0.).then(|| self.side(which).entry(saturating_usize(row)))??;
+        Some(Held { entry, tab: None })
+    }
+
+    fn scrolled_by(&self, which: Which) -> (Bounds<Pixels>, ScrollHandle) {
+        let handle = self.side(which).scroll.0.borrow().base_handle.clone();
+        (handle.bounds(), handle)
     }
 }
 

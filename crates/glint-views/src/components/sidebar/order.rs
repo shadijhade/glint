@@ -113,19 +113,26 @@ pub fn place_is_dragged(cx: &App) -> bool {
         .is_some_and(|drag| drag.0.upgrade().is_some())
 }
 
-/// What follows the pointer meanwhile.
+/// The box that follows the pointer while something called `name` is dragged out of the sidebar, after its `sign` if it has
+/// one.
+pub(crate) fn chip(sign: Option<Div>, name: SharedString, cx: &App) -> Div {
+    row_start()
+        .gap(space(1.5))
+        .h(space(7.))
+        .px(space(2.5))
+        .max_w(space(52.))
+        .rounded(theme::size::RADIUS_LG)
+        .text_size(theme::size::SM)
+        .floats(cx)
+        .children(sign)
+        .child(div().min_w_0().truncate().child(isolate(name)))
+}
+
 struct Chip(SharedString);
 
 impl Render for Chip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        row_start()
-            .h(space(7.))
-            .px(space(2.5))
-            .max_w(space(52.))
-            .rounded(theme::size::RADIUS_LG)
-            .text_size(theme::size::SM)
-            .floats(cx)
-            .child(div().min_w_0().truncate().child(isolate(self.0.clone())))
+        chip(None, self.0.clone(), cx)
     }
 }
 

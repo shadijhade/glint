@@ -260,6 +260,23 @@ fn folders_as_wide_as_photos_are_off_and_kept_once_they_were_chosen() {
 }
 
 #[test]
+fn labels_and_tags_have_dots_and_stay_where_they_are_until_that_was_chosen() {
+    let mut state = AppState::default();
+    assert_eq!(state.settings.marks, MarkSettings::default());
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("markRibbons") && !json.contains("markDrag"), "{json}");
+    state.settings.marks.ribbons = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""markRibbons":true"#), "{json}");
+    assert!(!json.contains("markDrag"), "each for itself: {json}");
+    assert_eq!(load_persisted(&json), state);
+    state.settings.marks.drag = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""markRibbons":true,"markDrag":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn a_switch_for_light_and_dark_is_off_and_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.title_bar.mode_switch);

@@ -8,6 +8,7 @@ use super::{
     explorer, faded, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, state, t, theme,
     uniform_list,
 };
+use crate::components::dragged_mark;
 use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::file_list::name_line::name_line;
 use crate::components::held_files::spring_bar;
@@ -88,10 +89,11 @@ impl ColumnsView {
             Which::Parent => t!("{name}, in the folder above", name = name),
             Which::Next => t!("{name}, in the focused folder", name = name),
         };
-        let id = match which {
-            Which::Parent => ("columns-parent-row", index),
-            Which::Next => ("columns-next-row", index),
+        let (id, light) = match which {
+            Which::Parent => ("columns-parent-row", "columns-parent-mark"),
+            Which::Next => ("columns-next-row", "columns-next-mark"),
         };
+        let (id, light) = ((id, index), (light, index));
         let glyph = picture_of(entry, art_px, cx);
         let here = theme::selected_mark(false, cx);
         let view = cx.entity();
@@ -135,6 +137,13 @@ impl ColumnsView {
             .when_some(theme::name_tone(kind_of(entry), cx), Styled::text_color)
             .when_some(faint, Styled::opacity)
             .when(opening, |row| row.child(spring_bar("columns-spring", primary)))
+            .children(dragged_mark::light(
+                light,
+                (entry, false),
+                self.onto.as_ref().filter(|(of, _)| *of == which).map(|(_, onto)| onto),
+                theme::size::RADIUS_SM.now(),
+                cx,
+            ))
             .child(glyph)
             .child(name.flex_1())
             .when(entry.dir, |row| {
@@ -257,7 +266,7 @@ impl ColumnsView {
         .size_full();
         let focus = side.focus.clone();
         let (ring, dropping) = (theme::tokens(cx).ring, self.drop_over == Some(DropOver::Column(which)));
-        let list = Self::takes_files(div().id(drop_id), which, cx)
+        let list = dragged_mark::takes(Self::takes_files(div().id(drop_id), which, cx), which, cx)
             .test_support()
             .size_full()
             .child(list);

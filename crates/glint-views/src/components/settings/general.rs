@@ -367,6 +367,7 @@ impl SettingsView {
             "shortcuts" => self.keyboard.clone().into_any_element(),
             "plugins" => super::plugins::section(t, cx),
             "labels" => labels::panels(cx).0.into_any_element(),
+            "label-signs" => Self::label_signs(&s, t),
             "marks" => labels::panels(cx).1.into_any_element(),
             "quick-names" => self.quick_names(t),
             "instant-search" => widgets::section(
