@@ -201,6 +201,16 @@ impl Tiling {
         }
     }
 
+    /// Whether the row of `item` is in a view `view` high and scrolled to `top` with all its height, but for less than
+    /// a pixel: that much is off where the scroll is by the screen's own pixels.
+    #[must_use]
+    pub fn is_whole(&self, item: usize, top: f32, view: f32) -> bool {
+        self.cell(item).is_some_and(|cell| {
+            let from = nearest_f32(cell.top - nearest_f64(top));
+            from > -1.0 && from + cell.height < view + 1.0
+        })
+    }
+
     /// The first item of the row at `top`, and how far into that row it is, as a share of the row's height.
     fn at_top(&self, top: f32) -> (usize, f32) {
         let item = self.first_at(top);
@@ -321,6 +331,18 @@ mod tests {
         assert_eq!(kept(&small(40), &even(1, 500.0, 40), 0.0, 300.0, Some(2)), 2.0 * 500.0);
         assert_eq!(kept(&small(4), &big(4), 0.0, 300.0, Some(3)), 100.0);
         assert_eq!(kept(&big(12), &small(12), 900.0, 300.0, None), 0.0);
+    }
+
+    #[test]
+    fn a_row_is_whole_in_the_view_until_a_pixel_of_it_is_out() {
+        let tiles = even(4, 100.0, 40);
+        // The second row, in a view as high as two and a half.
+        let is_whole = |top: f32| tiles.is_whole(5, top, 250.0);
+        assert!(is_whole(0.0) && is_whole(60.0) && is_whole(100.0));
+        assert!(is_whole(100.5) && !is_whole(101.0) && !is_whole(150.0) && !is_whole(300.0));
+        assert!(tiles.is_whole(9, 50.0, 250.0) && !tiles.is_whole(9, 49.0, 250.0) && !tiles.is_whole(9, 0.0, 250.0));
+        // One that is higher than the view never is, and one that isn't there neither.
+        assert!(!tiles.is_whole(5, 100.0, 80.0) && !tiles.is_whole(40, 1000.0, 250.0));
     }
 
     #[test]

@@ -4,7 +4,7 @@
 use super::*;
 use crate::components::row_facts::fake::Media;
 use crate::components::row_facts::{self, MediaSource};
-use crate::explorer::tags;
+use crate::explorer::{Deleting, tags};
 use glint_model::entries::{FileEntry, MediaFacts};
 use glint_model::grid::TileSize;
 use std::sync::Arc;
@@ -133,6 +133,23 @@ impl Env {
 
     fn scrolled(&self) -> f32 {
         self.grid.read_with(&self.visual, |grid, _| grid.scroll_top())
+    }
+
+    /// The photo in the middle of the view, or one near it.
+    fn in_the_middle(&mut self) -> usize {
+        let (middle, tiles) = (self.body().center(), self.tiles());
+        let there = tiles.iter().find(|(_, tile)| tile.contains(&middle));
+        there.unwrap_or(&tiles[tiles.len() / 2]).0
+    }
+
+    /// Turns the wheel by a line, towards the start or the end as `lines` says, and returns how far on that brings what
+    /// was at the top. Photos that become known on the way are higher or lower than they were taken for.
+    fn wheeled(&mut self, lines: f32) -> f32 {
+        let (first, over) = self.at_the_top();
+        self.wheel(lines, Modifiers::default());
+        self.settled();
+        let view = f32::from(self.body().size.height);
+        (self.scrolled() - self.tiling().top_with(Held::Top(first, over), view)) * -lines.signum()
     }
 
     fn focused(&self) -> usize {
@@ -284,6 +301,41 @@ fn a_notch_of_the_wheel_goes_all_its_way_while_shapes_become_known(cx: &mut Test
     assert!((gone - 100.).abs() < 25., "{gone}");
 }
 
+/// Issue #158: every frame brought the selected photo back that the wheel had taken a part of out of the view. The one
+/// that a delete selects too.
+#[gpui_kit::test]
+fn the_wheel_goes_on_past_the_selected_photo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = wall_of(cx, 900);
+    env.scroll_to_pixel(4_000.);
+    env.settled();
+    let chosen = env.in_the_middle();
+    env.click(chosen);
+    let past_it = |env: &mut Env, photo: usize| {
+        for lines in [-1., 1.] {
+            for turn in 0..24 {
+                let gone = env.wheeled(lines);
+                assert!((gone - 33.).abs() < 12., "turn {turn} of {lines} went {gone}");
+            }
+            let view = env.scrolled()..env.scrolled() + f32::from(env.body().size.height);
+            let cell = env.tiling().cell(photo).expect("it is laid out");
+            let top = nearest_f32(cell.top);
+            let is_in_view = top + cell.height > view.start && top < view.end;
+            assert_eq!(is_in_view, lines > 0., "it went out of the view, and came back");
+        }
+    };
+    past_it(&mut env, chosen);
+    let path = |photo: usize| PathBuf::from(format!("C:\\x\\{}", name(photo)));
+    let deleting = env.explorer.update(&mut env.visual, |e, cx| {
+        e.delete_paths(vec![path(chosen)], Deleting::ToRecycleBin, Some(path(chosen + 1)), cx)
+    });
+    env.visual.foreground_executor().block_test(deleting);
+    env.settled();
+    assert_eq!(env.focused(), chosen + 1);
+    // It has the place of the one that went.
+    past_it(&mut env, chosen);
+}
+
 #[gpui_kit::test]
 fn the_view_stays_at_the_top_as_the_first_shapes_become_known(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -385,9 +437,7 @@ fn the_grid_and_the_photos_show_the_same_item(cx: &mut TestAppContext) {
     let mut env = wall_of(cx, 600);
     env.scroll_to_pixel(6_000.);
     env.settled();
-    let (middle, tiles) = (env.body().center(), env.tiles());
-    let in_the_middle = tiles.iter().find(|(_, tile)| tile.contains(&middle));
-    let (seen, _) = *in_the_middle.unwrap_or(&tiles[tiles.len() / 2]);
+    let seen = env.in_the_middle();
     env.click(seen);
     for view in [ViewMode::Grid, ViewMode::Photos] {
         env.show(view);

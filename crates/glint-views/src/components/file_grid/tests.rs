@@ -143,9 +143,13 @@ impl Env {
     }
 
     fn wheel(&mut self, lines: f32, modifiers: Modifiers) {
+        let at = testing::bounds_of(&mut self.visual, "file-grid-body").center();
+        self.wheel_at(at, lines, modifiers);
+    }
+
+    fn wheel_at(&mut self, at: Point<Pixels>, lines: f32, modifiers: Modifiers) {
         self.visual.update(|window, cx| {
             window.render_frame(cx);
-            let at = window.find("file-grid-body").bounds().center();
             window.dispatch_event(
                 ScrollEvent {
                     position: at,
@@ -1893,6 +1897,28 @@ fn files_dropped_on_an_archive_or_in_an_open_one_are_added_to_it_and_no_new_one_
     assert!(added.iter().all(|(request, _)| is_the_zip(request)), "{added:?}");
     assert!(disk.compressions().is_empty());
     assert_eq!(disk.ops(), []);
+}
+
+/// Issue #158: with the pointer where the notice of a delete comes up, the wheel did nothing any more.
+#[gpui_kit::test]
+fn the_wheel_scrolls_the_tiles_under_a_notice(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(300), plain());
+    env.visual
+        .update(|window, cx| window.push_notification(Notification::info("1 item moved to the Recycle Bin"), cx));
+    testing::settle_notifications(&mut env.visual);
+    let notice = testing::bounds_of(&mut env.visual, "notification").center();
+    let top = |env: &Env| env.grid.read_with(&env.visual, |grid, _| grid.scroll_top());
+    env.wheel_at(notice, -3., Modifiers::default());
+    env.frame();
+    assert!((top(&env) - 100.).abs() < 1., "{}", top(&env));
+    // It is still the notice that a click there is for.
+    env.visual.update(|window, cx| {
+        window.pointer_move(notice, None, cx);
+        window.pointer_down(notice, MouseButton::Left, cx);
+        window.pointer_up(notice, MouseButton::Left, cx);
+    });
+    assert_eq!(env.selected(), [""; 0]);
 }
 
 /// Bug: the dragged picture named the folder, and the files that were let go stayed where they were.

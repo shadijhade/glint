@@ -471,8 +471,11 @@ impl Render for Notification {
             .h_flex()
             .when(rtl, |this| this.flex_row_reverse())
             .group("")
-            // Glint: what is dragged goes to what is under the notice, which comes up over that by itself.
-            .when(!cx.has_active_drag(), |this| this.occlude())
+            // Glint: what is dragged goes to what is under the notice, which comes up over that by itself. So does the
+            // wheel, also when nothing is dragged.
+            .when(!cx.has_active_drag(), |this| {
+                this.block_mouse_except_scroll()
+            })
             .relative()
             .w_full()
             .border_1()

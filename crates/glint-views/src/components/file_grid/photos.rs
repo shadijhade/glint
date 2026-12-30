@@ -294,8 +294,9 @@ impl FileGrid {
         (wall, held.filter(|_| !is_same))
     }
 
-    /// What stays where it is in the view while the photos of `pane` are laid out in `room`. None where the view stays as far
-    /// down as it is, whatever comes to be there: the rows are in another order.
+    /// What stays where it is in the view while the photos of `pane` are laid out in `room`: the focused one, or what
+    /// is at the top. None where the view stays as far down as it is, whatever comes to be there: the rows are in
+    /// another order.
     fn held_photos(&self, pane: &PaneView, room: &WallRoom, view: f32) -> Option<Held> {
         let (Some(was), Some(old), true) = (&self.metrics, &self.drawn, self.is_placed(pane)) else {
             return Some(Held::at(pane.saved));
@@ -311,7 +312,12 @@ impl FileGrid {
         if let Some((held, _)) = kept.filter(|_| is_same && is_same_room) {
             return Some(held);
         }
-        let held = was.tiling.held(top, view, Self::focus_index(old, &pane.selection));
+        let focus = Self::focus_index(old, &pane.selection);
+        let held = if is_same_room {
+            held_in(&was.tiling, top, view, focus)
+        } else {
+            was.tiling.held(top, view, focus)
+        };
         if is_same {
             return Some(held);
         }
@@ -426,12 +432,19 @@ impl FileGrid {
             return;
         }
         let focus = Self::focus_index(&pane.rows, &pane.selection);
-        let held = m.tiling.held(top, m.body_height, focus);
+        let held = held_in(&m.tiling, top, m.body_height, focus);
         self.learn_around(pane, &m.room, Some(held), m.body_height, cx);
         m.tiling = Tiling::Wall(self.photos.wall.clone());
         self.hold_photos(held, m.tiling.top_with(held, m.body_height), &m.room, true);
         self.metrics = Some(m.metrics());
     }
+}
+
+/// What stays where it is in a view `view` high and scrolled to `top`, while the shapes of photos become known: the
+/// item at `focus` as long as all of it is in the view, or else what is at the top. A focused one that is held is
+/// brought back whole, so the wheel couldn't take one out of the view (issue #158).
+fn held_in(tiling: &Tiling, top: f32, view: f32, focus: Option<usize>) -> Held {
+    tiling.held(top, view, focus.filter(|&at| tiling.is_whole(at, top, view)))
 }
 
 /// The photos of `frame`, in a view that scrolls with `scroll`.
