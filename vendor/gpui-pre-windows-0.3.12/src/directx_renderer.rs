@@ -23,6 +23,7 @@ use crate::directx_renderer::shader_resources::{RawShaderBytes, ShaderModule, Sh
 use crate::*;
 use gpui::*;
 
+mod effects;
 mod glass;
 
 pub(crate) const DISABLE_DIRECT_COMPOSITION: &str = "GPUI_DISABLE_DIRECT_COMPOSITION";
@@ -47,6 +48,8 @@ pub(crate) struct DirectXRenderer {
     pipelines: DirectXRenderPipelines,
     /// Glint: what draws glass, made when there is some for the first time.
     glass: Option<glass::GlassRenderer>,
+    /// Glint: what draws backdrops and does what is done to the whole picture, made when a scene has one of the two.
+    effects: Option<effects::EffectsRenderer>,
     direct_composition: Option<DirectComposition>,
     font_info: &'static FontInfo,
 
@@ -194,6 +197,7 @@ impl DirectXRenderer {
             globals,
             pipelines,
             glass: None,
+            effects: None,
             direct_composition,
             font_info: Self::get_font_info(),
             width: 1,
@@ -329,6 +333,7 @@ impl DirectXRenderer {
         self.globals = globals;
         self.pipelines = pipelines;
         self.glass = None;
+        self.effects = None;
         self.direct_composition = direct_composition;
         self.skip_draws = true;
         Ok(())
@@ -393,11 +398,12 @@ impl DirectXRenderer {
                 }
                 PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range]),
                 PrimitiveBatch::Glasses(range) => self.draw_glasses(&scene.glasses, range),
+                PrimitiveBatch::Backdrops(range) => self.draw_backdrops(range),
             }
             .with_context(|| {
                 format!(
                     "scene too large:\
-                    {} paths, {} shadows, {} quads, {} underlines, {} mono, {} subpixel, {} poly, {} surfaces, {} glasses",
+                    {} paths, {} shadows, {} quads, {} underlines, {} mono, {} subpixel, {} poly, {} surfaces, {} glasses, {} backdrops",
                     scene.paths.len(),
                     scene.shadows.len(),
                     scene.quads.len(),
@@ -407,8 +413,14 @@ impl DirectXRenderer {
                     scene.polychrome_sprites.len(),
                     scene.surfaces.len(),
                     scene.glasses.len(),
+                    scene.backdrops.len(),
                 )
             })?;
+        }
+        // Glint: what is done to the picture of the whole window comes last, and is in what is read back too.
+        if let Some(pass) = &scene.post_effects {
+            self.draw_post_effects(pass)
+                .context("Drawing what is done to the whole picture")?;
         }
         Ok(())
     }
@@ -588,6 +600,10 @@ impl DirectXRenderer {
 
         if !scene.glasses.is_empty() {
             self.upload_glasses(&scene.glasses)?;
+        }
+
+        if !scene.backdrops.is_empty() {
+            self.upload_backdrops(&scene.backdrops)?;
         }
 
         Ok(())
@@ -1099,6 +1115,11 @@ struct BatchParams {
 }
 
 const _: () = assert!(std::mem::size_of::<BatchParams>() == 16);
+
+// Glint: what `shaders.hlsl` and `glass.hlsl` take the ones to be that Glint added to.
+const _: () = assert!(std::mem::size_of::<Quad>() == 164);
+const _: () = assert!(std::mem::size_of::<PolychromeSprite>() == 100);
+const _: () = assert!(std::mem::size_of::<Glass>() == 200);
 
 struct PipelineState<T> {
     label: &'static str,
@@ -1733,6 +1754,9 @@ pub(crate) mod shader_resources {
         PolychromeSprite,
         Glass,
         GlassLevel,
+        Backdrop,
+        Post,
+        PostBright,
     }
 
     #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -1813,6 +1837,18 @@ pub(crate) mod shader_resources {
                 ShaderModule::GlassLevel => match target {
                     ShaderTarget::Vertex => GLASS_LEVEL_VERTEX_BYTES,
                     ShaderTarget::Fragment => GLASS_LEVEL_FRAGMENT_BYTES,
+                },
+                ShaderModule::Backdrop => match target {
+                    ShaderTarget::Vertex => BACKDROP_VERTEX_BYTES,
+                    ShaderTarget::Fragment => BACKDROP_FRAGMENT_BYTES,
+                },
+                ShaderModule::Post => match target {
+                    ShaderTarget::Vertex => POST_VERTEX_BYTES,
+                    ShaderTarget::Fragment => POST_FRAGMENT_BYTES,
+                },
+                ShaderModule::PostBright => match target {
+                    ShaderTarget::Vertex => POST_BRIGHT_VERTEX_BYTES,
+                    ShaderTarget::Fragment => POST_BRIGHT_FRAGMENT_BYTES,
                 },
             };
             Self { inner: bytes }
@@ -1896,6 +1932,9 @@ pub(crate) mod shader_resources {
                 ShaderModule::PolychromeSprite => "polychrome_sprite",
                 ShaderModule::Glass => "glass",
                 ShaderModule::GlassLevel => "glass_level",
+                ShaderModule::Backdrop => "backdrop",
+                ShaderModule::Post => "post",
+                ShaderModule::PostBright => "post_bright",
             }
         }
     }

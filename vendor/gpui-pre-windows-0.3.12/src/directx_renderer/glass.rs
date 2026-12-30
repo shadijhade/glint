@@ -341,7 +341,7 @@ fn create_blend_state_for_glass(device: &ID3D11Device) -> Result<ID3D11BlendStat
     create_blend_state_of(device, &desc)
 }
 
-fn create_blend_state_that_replaces(device: &ID3D11Device) -> Result<ID3D11BlendState> {
+pub(super) fn create_blend_state_that_replaces(device: &ID3D11Device) -> Result<ID3D11BlendState> {
     let mut desc = D3D11_BLEND_DESC::default();
     desc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL.0 as u8;
     create_blend_state_of(device, &desc)
@@ -357,7 +357,7 @@ fn create_blend_state_of(
     state.context("no blend state")
 }
 
-fn create_sampler_that_ends(device: &ID3D11Device) -> Result<Option<ID3D11SamplerState>> {
+pub(super) fn create_sampler_that_ends(device: &ID3D11Device) -> Result<Option<ID3D11SamplerState>> {
     let desc = D3D11_SAMPLER_DESC {
         Filter: D3D11_FILTER_MIN_MAG_MIP_LINEAR,
         AddressU: D3D11_TEXTURE_ADDRESS_CLAMP,
@@ -375,7 +375,7 @@ fn create_sampler_that_ends(device: &ID3D11Device) -> Result<Option<ID3D11Sample
 }
 
 /// Whether what Windows draws with is no graphics card but a program (WARP), as in a virtual machine.
-fn is_drawn_by_the_processor(adapter: &IDXGIAdapter1) -> bool {
+pub(super) fn is_drawn_by_the_processor(adapter: &IDXGIAdapter1) -> bool {
     // SAFETY: only reads what the adapter says about itself.
     unsafe { adapter.GetDesc1() }
         .is_ok_and(|desc| desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0)

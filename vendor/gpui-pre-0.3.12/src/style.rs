@@ -5,7 +5,7 @@ use std::{
 };
 
 use crate::{
-    AbsoluteLength, App, Background, BackgroundTag, BorderStyle, Bounds, ContentMask, Corners,
+    AbsoluteLength, App, Background, BackgroundTag, BorderStyle, Bounds, ContentMask, CornerShape, Corners,
     CornersRefinement, CursorStyle, DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font,
     FontFallbacks, FontFeatures, FontStyle, FontWeight, GlassMaterial, GridLocation, Hsla, Length,
     Pixels, Point, PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun, Window, black, phi,
@@ -341,6 +341,10 @@ pub struct Style {
     /// The radius of the corners of this element
     #[refineable]
     pub corner_radii: Corners<AbsoluteLength>,
+
+    /// Glint: what the corners of this element are cut as. While it doesn't say, they are what the window has
+    /// ([`Window::corner_shape`]), unless it is as round as it can be.
+    pub corner_shape: Option<CornerShape>,
 
     /// Box shadow of the element
     pub box_shadow: Vec<BoxShadow>,
@@ -782,10 +786,28 @@ impl Style {
             .corner_radii
             .to_pixels(rem_size)
             .clamp_radii_for_quad_size(bounds.size);
+        // Glint: the cut of its corners: its own, or the window's where it is no circle and no pill.
+        let corner_shape = self.corner_shape.unwrap_or_else(|| {
+            let shape = window.corner_shape();
+            if shape == CornerShape::Round {
+                return shape;
+            }
+            let most = bounds.size.width.min(bounds.size.height) / 2.;
+            let roundest = corner_radii
+                .top_left
+                .max(corner_radii.top_right)
+                .max(corner_radii.bottom_right)
+                .max(corner_radii.bottom_left);
+            if roundest >= most {
+                CornerShape::Round
+            } else {
+                shape
+            }
+        });
 
         // Glass has a shadow of its own.
         match &self.glass {
-            Some(glass) => window.paint_glass(bounds, corner_radii, glass),
+            Some(glass) => window.paint_glass_cut(bounds, corner_radii, corner_shape, glass),
             None => window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow),
         }
 
@@ -806,14 +828,17 @@ impl Style {
                 None => Hsla::default(),
             };
             border_color.a = 0.;
-            window.paint_quad(quad(
-                bounds,
-                corner_radii,
-                background_color.unwrap_or_default(),
-                Edges::default(),
-                border_color,
-                self.border_style,
-            ));
+            window.paint_quad(
+                quad(
+                    bounds,
+                    corner_radii,
+                    background_color.unwrap_or_default(),
+                    Edges::default(),
+                    border_color,
+                    self.border_style,
+                )
+                .corner_shape(corner_shape),
+            );
         }
 
         window.paint_inset_shadows(bounds, corner_radii, &self.box_shadow);
@@ -824,14 +849,17 @@ impl Style {
             let border_widths = self.border_widths.to_pixels(rem_size);
             let mut background = self.border_color.unwrap_or_default();
             background.a = 0.;
-            window.paint_quad(quad(
-                bounds,
-                corner_radii,
-                background,
-                border_widths,
-                self.border_color.unwrap_or_default(),
-                self.border_style,
-            ));
+            window.paint_quad(
+                quad(
+                    bounds,
+                    corner_radii,
+                    background,
+                    border_widths,
+                    self.border_color.unwrap_or_default(),
+                    self.border_style,
+                )
+                .corner_shape(corner_shape),
+            );
         }
 
         #[cfg(debug_assertions)]
@@ -884,6 +912,7 @@ impl Default for Style {
             border_color: None,
             border_style: BorderStyle::default(),
             corner_radii: Corners::default(),
+            corner_shape: None,
             box_shadow: Default::default(),
             text: TextStyleRefinement::default(),
             mouse_cursor: None,

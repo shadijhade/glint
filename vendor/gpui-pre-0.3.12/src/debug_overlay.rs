@@ -223,6 +223,7 @@ fn solid_quad(
         content_mask: *content_mask,
         background: color.into(),
         border_color: transparent_black(),
+        corner_shape: Default::default(),
         corner_radii: Corners::default(),
         border_widths: Edges::default(),
     }

@@ -503,6 +503,59 @@ float quarter_ellipse_sdf(float2 pt, float2 radii) {
     return unit_circle_sdf * (radii.x + radii.y) * -0.5;
 }
 
+// Glint: the same for round dots that are as wide as they are long. `across` is how far the point is outside the
+// outer edge of the border.
+float dot_alpha(
+    float t, float period, float length, float dash_velocity,
+    float antialias_threshold, float across
+) {
+    if (dash_velocity <= 0.0) {
+        return 0.0;
+    }
+    float half_period = period / 2.0;
+    float half_length = length / 2.0;
+    float centered = fmod(t + half_period - half_length, period) - half_period;
+    // In pixels, round the middle of the border.
+    float radius = half_length / dash_velocity;
+    float2 from_middle = float2(centered / dash_velocity, across + radius);
+    return saturate(antialias_threshold - (sqrt(dot(from_middle, from_middle)) - radius));
+}
+
+// Glint: how far along its two edges the cut of a corner reaches that isn't round (shape 0). A squircle (1) begins
+// half a radius sooner, where there is room for that.
+float corner_cut_reach(uint shape, float radius, float2 half_size) {
+    return shape == 1u ? min(radius * 1.5, min(half_size.x, half_size.y)) : radius;
+}
+
+// Glint: how far a point is outside the cut of a corner that isn't round; less than nothing is inside. `from_edges`
+// is how far the point is inside the two edges that meet at the corner, and `reach` what `corner_cut_reach` says.
+float corner_cut_sdf(uint shape, float2 from_edges, float radius, float reach) {
+    if (shape == 2u) {
+        // Cut off straight.
+        return (radius - from_edges.x - from_edges.y) * 0.70710678;
+    }
+    if (shape == 3u) {
+        // A quarter of a circle taken out, round the corner itself.
+        return radius - sqrt(dot(from_edges, from_edges));
+    }
+    if (shape == 4u) {
+        // Two steps, on whole pixels.
+        float near = max(round(radius / 3.0), 1.0);
+        float far = max(round(radius * 2.0 / 3.0), near);
+        return max(min(far - from_edges.x, near - from_edges.y), min(near - from_edges.x, far - from_edges.y));
+    }
+    // A squircle: as far from the corner in its middle as a quarter of a circle of this radius, and that quarter
+    // itself where it has no more room than one.
+    float2 inside = max(reach - from_edges, 0.0) / max(reach, 0.01);
+    if (inside.x <= 0.0 || inside.y <= 0.0) {
+        return -1e4;
+    }
+    float n = -0.69314718 / log(1.0 - 0.29289322 * radius / max(reach, 0.01));
+    float along = pow(pow(inside.x, n) + pow(inside.y, n), 1.0 / n);
+    float2 slope = pow(inside, n - 1.0) * pow(max(along, 1e-5), 1.0 - n);
+    return (along - 1.0) * reach / max(sqrt(dot(slope, slope)), 1e-5);
+}
+
 /*
 **
 **              Quads
@@ -511,6 +564,7 @@ float quarter_ellipse_sdf(float2 pt, float2 radii) {
 
 struct Quad {
     uint order;
+    // Glint: 0 a line, 1 dashes, 2 two lines, 3 dots, 4 raised, 5 sunken, 6 a ridge, 7 a line that glows.
     uint border_style;
     Bounds bounds;
     Bounds content_mask;
@@ -518,6 +572,8 @@ struct Quad {
     Hsla border_color;
     Corners corner_radii;
     Edges border_widths;
+    // Glint: 0 round, 1 a squircle, 2 cut off, 3 scooped out, 4 two steps.
+    uint corner_shape;
 };
 
 struct QuadVertexOutput {
@@ -598,6 +654,12 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
     // Radius of the nearest corner
     float corner_radius = pick_corner_radius(center_to_point, quad.corner_radii);
 
+    // Glint: what the nearest corner is cut as, which a corner without a radius is not, and what the border is drawn
+    // as.
+    uint corner_shape = corner_radius > 0.0 ? quad.corner_shape : 0u;
+    uint line_style = quad.border_style;
+    float cut_reach = corner_cut_reach(corner_shape, corner_radius, half_size);
+
     float2 border = float2(
         center_to_point.x < 0.0 ? quad.border_widths.left : quad.border_widths.right,
         center_to_point.y < 0.0 ? quad.border_widths.top : quad.border_widths.bottom
@@ -622,6 +684,11 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
     bool is_near_rounded_corner =
         corner_center_to_point.x >= 0.0 &&
         corner_center_to_point.y >= 0.0;
+    if (corner_shape != 0u) {
+        is_near_rounded_corner =
+            corner_to_point.x + cut_reach >= 0.0 &&
+            corner_to_point.y + cut_reach >= 0.0;
+    }
 
     // Vector from straight border inner corner to point.
     //
@@ -641,7 +708,8 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
         straight_border_inner_corner_to_point.y < -antialias_threshold;
 
     // Fast path for points that must be part of the background
-    if (is_within_inner_straight_border && !is_near_rounded_corner) {
+    // Glint: a line that glows is seen further in.
+    if (is_within_inner_straight_border && !is_near_rounded_corner && line_style != 7u) {
         return background_color;
     }
 
@@ -657,7 +725,18 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
     //   nearest-point-on-ellipse.
     // * When it is quickly known to be outside the edge, -1.0 is used.
     float inner_sdf = 0.0;
-    if (corner_center_to_point.x <= 0.0 || corner_center_to_point.y <= 0.0) {
+    [branch]
+    if (corner_shape != 0u) {
+        // Glint: a corner that isn't round: its edges and its cut, and for the inside of the border the same, as
+        // far in as the border is wide.
+        float cut = is_near_rounded_corner
+            ? corner_cut_sdf(corner_shape, -corner_to_point, corner_radius, cut_reach)
+            : -1e4;
+        outer_sdf = max(max(corner_to_point.x, corner_to_point.y), cut);
+        inner_sdf = -max(
+            max(straight_border_inner_corner_to_point.x, straight_border_inner_corner_to_point.y),
+            cut + max(reduced_border.x, reduced_border.y));
+    } else if (corner_center_to_point.x <= 0.0 || corner_center_to_point.y <= 0.0) {
         // Fast paths for straight borders
         inner_sdf = -max(straight_border_inner_corner_to_point.x,
                         straight_border_inner_corner_to_point.y);
@@ -679,7 +758,9 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
     if (border_sdf < antialias_threshold) {
         float4 border_color = input.border_color;
         // Dashed border logic when border_style == 1
-        if (quad.border_style == 1) {
+        // Glint: dots are dashes that are as long as they are wide, and round.
+        bool is_dotted = line_style == 3u;
+        if (line_style == 1u || is_dotted) {
             // Position along the perimeter in "dash space", where each dash
             // period has length 1
             float t = 0.0;
@@ -693,9 +774,9 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
             // overlapping when dash size is smaller than the border width.
             //
             // Dash pattern: (2 * border width) dash, (1 * border width) gap
-            const float dash_length_per_width = 2.0;
+            float dash_length_per_width = is_dotted ? 1.0 : 2.0;
             const float dash_gap_per_width = 1.0;
-            const float dash_period_per_width = dash_length_per_width + dash_gap_per_width;
+            float dash_period_per_width = dash_length_per_width + dash_gap_per_width;
 
             // Since the dash size is determined by border width, the density of
             // dashes varies. Multiplying a pixel distance by this returns a
@@ -704,7 +785,7 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
             float dash_velocity = 0.0;
 
             // Dividing this by the border width gives the dash velocity
-            const float dv_numerator = 1.0 / dash_period_per_width;
+            float dv_numerator = 1.0 / dash_period_per_width;
 
             if (unrounded) {
                 // When corners aren't rounded, the dashes are separately laid
@@ -835,7 +916,9 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
                 // Adjust dash gap to evenly divide max_t
                 float dash_count = floor(max_t);
                 float dash_period = max_t / dash_count;
-                border_color.a *= dash_alpha(t, dash_period, dash_length, dash_velocity, antialias_threshold);
+                border_color.a *= is_dotted
+                    ? dot_alpha(t, dash_period, dash_length, dash_velocity, antialias_threshold, outer_sdf)
+                    : dash_alpha(t, dash_period, dash_length, dash_velocity, antialias_threshold);
             } else if (unrounded) {
                 // When there isn't enough space for the full gap between the
                 // two start / end dashes of a straight border, reduce gap to
@@ -843,8 +926,44 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
                 float dash_gap = max_t - dash_length;
                 if (dash_gap > 0.0) {
                     float dash_period = dash_length + dash_gap;
-                    border_color.a *= dash_alpha(t, dash_period, dash_length, dash_velocity, antialias_threshold);
+                    border_color.a *= is_dotted
+                        ? dot_alpha(t, dash_period, dash_length, dash_velocity, antialias_threshold, outer_sdf)
+                        : dash_alpha(t, dash_period, dash_length, dash_velocity, antialias_threshold);
                 }
+            }
+        }
+
+        // Glint: two lines, and the borders that are lit from one side.
+        [branch]
+        if (line_style == 2u || (line_style >= 4u && line_style <= 6u)) {
+            // How wide the border is here, and how far into it the point is.
+            bool is_beside = corner_to_point.x > corner_to_point.y;
+            float line_width = is_beside ? border.x : border.y;
+            if (is_near_rounded_corner || line_width <= 0.0) {
+                line_width = max(border.x, border.y);
+            }
+            float into = -outer_sdf;
+            if (line_style == 2u) {
+                // With as much between them as each is wide, where that is a pixel at the least.
+                if (line_width >= 3.0) {
+                    float gap = abs(into - line_width * 0.5) - line_width / 6.0;
+                    border_color.a *= saturate(gap + antialias_threshold);
+                }
+            } else {
+                // The way out of the quad here: out of its nearest edge, and round a corner from one edge to the other.
+                float2 from_inner = max(corner_to_point + cut_reach, 0.0);
+                float2 way_out = dot(from_inner, from_inner) > 1e-6
+                    ? normalize(from_inner)
+                    : (is_beside ? float2(1.0, 0.0) : float2(0.0, 1.0));
+                way_out *= float2(center_to_point.x < 0.0 ? -1.0 : 1.0, center_to_point.y < 0.0 ? -1.0 : 1.0);
+                // The light comes from above, a little from the left, as on glass.
+                float lit = dot(way_out, float2(-0.47, -0.883));
+                // Sunken is raised the other way round, and a ridge is raised outside and sunken inside.
+                if (line_style == 5u || (line_style == 6u && into > line_width * 0.5)) {
+                    lit = -lit;
+                }
+                float3 towards = lit > 0.0 ? float3(1.0, 1.0, 1.0) : float3(0.0, 0.0, 0.0);
+                border_color.rgb = lerp(border_color.rgb, towards, abs(lit) * 0.45);
             }
         }
 
@@ -853,6 +972,29 @@ float4 quad_fragment(QuadFragmentInput input): SV_Target {
         float4 blended_border = over(background_color, border_color);
         color = lerp(background_color, blended_border,
                     saturate(antialias_threshold - inner_sdf));
+    }
+
+    // Glint: a line that glows: its color fades from it into the quad.
+    [branch]
+    if (line_style == 7u) {
+        float line_width = max(max(border.x, border.y), 1.0);
+        // How far inside the border the point is. Where not every side has one, only from those that have.
+        float inside = inner_sdf;
+        Edges widths = quad.border_widths;
+        if (min(min(widths.top, widths.bottom), min(widths.left, widths.right)) <= 0.0) {
+            float2 from_start = input.position.xy - quad.bounds.origin;
+            float2 from_end = quad.bounds.origin + quad.bounds.size - input.position.xy;
+            float nearest = 1e4;
+            if (widths.left > 0.0) { nearest = min(nearest, from_start.x - widths.left); }
+            if (widths.right > 0.0) { nearest = min(nearest, from_end.x - widths.right); }
+            if (widths.top > 0.0) { nearest = min(nearest, from_start.y - widths.top); }
+            if (widths.bottom > 0.0) { nearest = min(nearest, from_end.y - widths.bottom); }
+            inside = max(inside, nearest);
+        }
+        float halo = input.border_color.a * 0.55 * exp(-max(inside, 0.0) / (line_width * 2.5 + 1.5));
+        if (halo > 0.002) {
+            color = over(color, float4(input.border_color.rgb, halo));
+        }
     }
 
     return color * float4(1.0, 1.0, 1.0, saturate(antialias_threshold - outer_sdf));
@@ -1234,7 +1376,18 @@ struct PolychromeSprite {
     Bounds bounds;
     Bounds content_mask;
     Corners corner_radii;
+    // Glint: how far it is turned round its middle, clockwise, in radians.
+    float turn;
 };
+
+// Glint: `position` turned round the middle of `bounds` by `turn`.
+float2 turned_round_middle(float2 position, Bounds bounds, float turn) {
+    float2 middle = bounds.origin + bounds.size * 0.5;
+    float2 from_middle = position - middle;
+    float s = sin(turn);
+    float c = cos(turn);
+    return middle + float2(from_middle.x * c - from_middle.y * s, from_middle.x * s + from_middle.y * c);
+}
 
 struct PolychromeSpriteVertexOutput {
     nointerpolation uint sprite_id: TEXCOORD0;
@@ -1255,9 +1408,13 @@ PolychromeSpriteVertexOutput polychrome_sprite_vertex(uint vertex_id: SV_VertexI
     float2 unit_vertex = float2(float(vertex_id & 1u), 0.5 * float(vertex_id & 2u));
     uint sprite_id = batch_start_index + instance_id;
     PolychromeSprite sprite = poly_sprites[sprite_id];
-    float4 device_position = to_device_position(unit_vertex, sprite.bounds);
-    float4 clip_distance = distance_from_clip_rect(unit_vertex, sprite.bounds,
-                                                    sprite.content_mask);
+    // Glint: a sprite that is turned has its corners elsewhere, and is cut off where they are.
+    float2 position = unit_vertex * sprite.bounds.size + sprite.bounds.origin;
+    if (sprite.turn != 0.0) {
+        position = turned_round_middle(position, sprite.bounds, sprite.turn);
+    }
+    float4 device_position = to_device_position_impl(position);
+    float4 clip_distance = distance_from_clip_rect_impl(position, sprite.content_mask);
     float2 tile_position = to_tile_position(unit_vertex, sprite.tile);
 
     PolychromeSpriteVertexOutput output;
@@ -1274,10 +1431,14 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
     float2 tile_position = clamp(input.tile_position, limits.xy, limits.zw);
     float4 sample = t_sprite.Sample(s_sprite, tile_position);
     Bounds rounded = sprite.bounds;
+    // Glint: its own corners are turned with it, those of the content mask are not.
+    float2 place = input.position.xy;
     if (sprite.rounds_mask != 0u) {
         rounded = sprite.content_mask;
+    } else if (sprite.turn != 0.0) {
+        place = turned_round_middle(place, sprite.bounds, -sprite.turn);
     }
-    float distance = quad_sdf(input.position.xy, rounded, sprite.corner_radii);
+    float distance = quad_sdf(place, rounded, sprite.corner_radii);
 
     float4 color = sample;
     if (sprite.grayscale != 0u) {
@@ -1295,3 +1456,12 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
 */
 
 #include "glass.hlsl"
+
+/*
+**
+**              Glint: backdrops, and what is done to the whole picture
+**
+*/
+
+#include "backdrop.hlsl"
+#include "postfx.hlsl"

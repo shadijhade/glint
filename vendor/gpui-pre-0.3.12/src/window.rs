@@ -9,7 +9,7 @@ use crate::taffy::TaffyLayoutEngine;
 use crate::{
     Action, AnyDrag, AnyElement, AnyImageCache, AnyTooltip, AnyView, App, AppContext, Arena, Asset,
     AsyncWindowContext, AtlasTile, AvailableSpace, Background, BorderStyle, Bounds, BoxShadow,
-    Capslock, Context, Corners, CursorHideMode, CursorStyle, Decorations, DevicePixels,
+    Capslock, Context, CornerShape, Corners, CursorHideMode, CursorStyle, Decorations, DevicePixels,
     DispatchActionListener, DispatchNodeId, DispatchTree, DisplayId, Edges, Effect, Entity,
     EntityId, EventEmitter, FileDropEvent, FontId, Global, GlobalElementId, GlyphId, GpuSpecs,
     Hsla, InputHandler, InputPreference, IsZero, KeyBinding, KeyContext, KeyDownEvent, KeyEvent,
@@ -17,7 +17,7 @@ use crate::{
     MonochromeSprite, MouseButton, MouseEvent, MouseMoveEvent, MouseUpEvent, PaintPosition,
     PaintSnapshot, PaintTransform, Path, Pixels,
     PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point,
-    PolychromeSprite, Priority, PromptButton, PromptLevel, Quad, Render, RenderGlyphParams,
+    PolychromeSprite, Priority, PromptButton, PromptLevel, Quad, Radians, Render, RenderGlyphParams,
     RenderImage, RenderImageParams, RenderSvgParams, Replay, ResizeEdge, SMOOTH_SVG_SCALE_FACTOR,
     SUBPIXEL_VARIANTS_X, SUBPIXEL_VARIANTS_Y, ScaledPixels, Scene, Shadow, SharedString, Size,
     StrikethroughStyle, Style, SubpixelSprite, Subscription, SystemWindowTab,
@@ -1251,6 +1251,8 @@ pub struct Window {
     text_system: Rc<WindowTextSystem>,
     text_rendering_mode: Rc<Cell<TextRenderingMode>>,
     rem_size: Pixels,
+    /// Glint: what the corners of elements are cut as that don't say.
+    corner_shape: CornerShape,
     /// The stack of override values for the window's rem size.
     ///
     /// This is used by `with_rem_size` to allow rendering an element tree with
@@ -2498,6 +2500,7 @@ impl Window {
             text_system,
             text_rendering_mode: cx.text_rendering_mode.clone(),
             rem_size: px(16.),
+            corner_shape: CornerShape::default(),
             rem_size_override_stack: SmallVec::new(),
             viewport_size: content_size,
             layout_engine: Some(TaffyLayoutEngine::new()),
@@ -3501,6 +3504,17 @@ impl Window {
     /// UI to scale, just like zooming a web page.
     pub fn set_rem_size(&mut self, rem_size: impl Into<Pixels>) {
         self.rem_size = rem_size.into();
+    }
+
+    /// Glint: what the corners of this window's elements are cut as, where an element doesn't say
+    /// ([`crate::Styled::corner_shape`]) and isn't as round as it can be: a circle and a pill stay what they are.
+    pub fn corner_shape(&self) -> CornerShape {
+        self.corner_shape
+    }
+
+    /// Glint: sets [`Self::corner_shape`]. What is painted already stays as it is until it is painted again.
+    pub fn set_corner_shape(&mut self, shape: CornerShape) {
+        self.corner_shape = shape;
     }
 
     /// Acquire a globally unique identifier for the given ElementId.
@@ -5261,11 +5275,13 @@ impl Window {
     fn largest_border_interior(quad: &Quad) -> Bounds<ScaledPixels> {
         let radii = &quad.corner_radii;
         let widths = &quad.border_widths;
+        // Glint: a corner that isn't round can begin further from the corner than its radius.
+        let reach = quad.corner_shape.reach();
         let edge_radii = Edges {
-            top: radii.top_left.max(radii.top_right),
-            right: radii.top_right.max(radii.bottom_right),
-            bottom: radii.bottom_left.max(radii.bottom_right),
-            left: radii.top_left.max(radii.bottom_left),
+            top: radii.top_left.max(radii.top_right) * reach,
+            right: radii.top_right.max(radii.bottom_right) * reach,
+            bottom: radii.bottom_left.max(radii.bottom_right) * reach,
+            left: radii.top_left.max(radii.bottom_left) * reach,
         };
 
         let antialias_inset = point(ScaledPixels(1.0), ScaledPixels(1.0));
@@ -5321,9 +5337,11 @@ impl Window {
             corner_radii: quad.corner_radii.scale(self.scale_factor()),
             border_widths: snapped_border_widths,
             border_style: quad.border_style,
+            corner_shape: quad.corner_shape,
         };
 
-        if !quad.background.is_transparent() {
+        // Glint: a line that glows does so into the quad, where there is nothing else of it.
+        if !quad.background.is_transparent() || quad.border_style == BorderStyle::Glow {
             self.next_frame.scene.insert_primitive(quad);
             return;
         }
@@ -5597,6 +5615,7 @@ impl Window {
                 content_mask,
                 tile,
                 opacity,
+                turn: 0.,
             });
         }
         Ok(())
@@ -5769,6 +5788,7 @@ impl Window {
             corner_radii,
             tile: sub_tile,
             opacity,
+            turn: 0.,
         });
         Ok(())
     }
@@ -5784,10 +5804,32 @@ impl Window {
         corner_radii: Corners<Pixels>,
         data: &RenderImage,
     ) -> Result<()> {
+        self.paint_image_turned(bounds, image_bounds, corner_radii, Radians(0.), data)
+    }
+
+    /// Glint: [`Self::paint_image_between_pixels`] with the picture turned round the middle of `image_bounds` by
+    /// `turn`, clockwise. `bounds` and their corners are not turned with it: they are what it is seen through.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_image_turned(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        image_bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        turn: Radians,
+        data: &RenderImage,
+    ) -> Result<()> {
         self.invalidator.debug_assert_paint();
 
         let seen = self.content_mask().bounds.intersect(&bounds);
-        if seen.intersect(&image_bounds).is_empty() {
+        // A picture that is turned reaches as far as its corners do, whichever way they point.
+        let covered = if turn.0 == 0. {
+            image_bounds
+        } else {
+            let across = px(image_bounds.size.width.0.hypot(image_bounds.size.height.0));
+            Bounds::centered_at(image_bounds.center(), size(across, across))
+        };
+        if seen.intersect(&covered).is_empty() {
             return Ok(());
         }
         let Some(bytes) = data.as_bytes(0) else {
@@ -5830,6 +5872,7 @@ impl Window {
             corner_radii,
             tile,
             opacity,
+            turn: turn.0,
         });
         Ok(())
     }
@@ -8568,9 +8611,19 @@ pub struct PaintQuad {
     pub border_color: Hsla,
     /// The style of the quad's borders.
     pub border_style: BorderStyle,
+    /// Glint: what the quad's corners are cut as.
+    pub corner_shape: CornerShape,
 }
 
 impl PaintQuad {
+    /// Glint: sets what the quad's corners are cut as.
+    pub fn corner_shape(self, corner_shape: CornerShape) -> Self {
+        PaintQuad {
+            corner_shape,
+            ..self
+        }
+    }
+
     /// Sets the corner radii of the quad.
     pub fn corner_radii(self, corner_radii: impl Into<Corners<Pixels>>) -> Self {
         PaintQuad {
@@ -8620,6 +8673,7 @@ pub fn quad(
         border_widths: border_widths.into(),
         border_color: border_color.into(),
         border_style,
+        corner_shape: CornerShape::default(),
     }
 }
 
@@ -8632,6 +8686,7 @@ pub fn fill(bounds: impl Into<Bounds<Pixels>>, background: impl Into<Background>
         border_widths: (0.).into(),
         border_color: transparent_black(),
         border_style: BorderStyle::default(),
+        corner_shape: CornerShape::default(),
     }
 }
 
@@ -8648,6 +8703,7 @@ pub fn outline(
         border_widths: (1.).into(),
         border_color: border_color.into(),
         border_style,
+        corner_shape: CornerShape::default(),
     }
 }
 

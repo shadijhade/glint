@@ -4,7 +4,9 @@
 
 use super::{Ground, Tokens, apply, elevation, style, tokens};
 use glint_model::style::{Depth, GlassKind, GlassOn, Style};
-use gpui_kit::{App, GlassMaterial, Hsla, Pixels, Styled, px, transparent_black};
+use gpui_kit::{
+    App, GlassFinish, GlassLight, GlassMaterial, GlassProfile, Hsla, Pixels, Styled, px, transparent_black,
+};
 use std::cell::Cell;
 
 thread_local! {
@@ -104,6 +106,10 @@ const SOFT: GlassMaterial = GlassMaterial {
         a: 0.,
     },
     darkness: 0.,
+    profile: GlassProfile::QuarterCircle,
+    finish: GlassFinish::Smooth,
+    caustic: 0.,
+    light: GlassLight::Fixed,
 };
 
 /// Glass as clear as water.

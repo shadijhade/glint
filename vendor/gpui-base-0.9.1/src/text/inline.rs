@@ -997,6 +997,8 @@ impl Inline {
             border_color: gpui::transparent_black(),
             border_style: BorderStyle::default(),
             border_widths: gpui::Edges::all(px(0.)),
+            // Glint: PaintQuad says how its corners are cut.
+            corner_shape: Default::default(),
         });
     }
 

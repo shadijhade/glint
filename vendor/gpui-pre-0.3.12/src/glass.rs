@@ -5,9 +5,55 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Bounds, ContentMask, Corners, DrawOrder, Hsla, Pixels, Point, Primitive, ScaledPixels, Window,
-    point, px,
+    Bounds, ContentMask, CornerShape, Corners, DrawOrder, Hsla, Pixels, Point, Primitive,
+    ScaledPixels, Window, point, px,
 };
+
+/// What the curved edge of a piece of glass is cut as.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[repr(u32)]
+pub enum GlassProfile {
+    /// A quarter of a circle.
+    #[default]
+    QuarterCircle = 0,
+    /// A curve that stays flat longer and falls later.
+    Squircle = 1,
+    /// Cut off straight: a flat face that bends all behind it alike.
+    Chamfer = 2,
+    /// Two ridges, one inside the other.
+    DoubleRidge = 3,
+    /// Hollow, as a lens that makes things small: it bends the other way.
+    Hollow = 4,
+}
+
+/// What the surface of a piece of glass is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[repr(u32)]
+pub enum GlassFinish {
+    /// Clear.
+    #[default]
+    Smooth = 0,
+    /// A grain so fine that it glitters.
+    Frosted = 1,
+    /// Brushed one way, as metal is.
+    Brushed = 2,
+    /// The fibers of paper.
+    Paper = 3,
+    /// The weave of cloth.
+    Linen = 4,
+    /// Colors that go with the angle it is seen at, as oil on water.
+    Iridescent = 5,
+}
+
+/// Where the light comes from that a piece of glass shines in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+pub enum GlassLight {
+    /// From above, a little from the left.
+    #[default]
+    Fixed,
+    /// From where the pointer is. The glass is lit anew only when it is painted.
+    Pointer,
+}
 
 /// What a piece of glass is made of. The surface is flat in the middle and curves down near its outline, and
 /// light that passes the curved part is bent towards the middle.
@@ -60,6 +106,18 @@ pub struct GlassMaterial {
     pub tint: Hsla,
     /// Whether it is dark glass, from 0 to 1: how its outline is set off.
     pub darkness: f32,
+    /// What its curved edge is cut as.
+    #[serde(default)]
+    pub profile: GlassProfile,
+    /// What its surface is.
+    #[serde(default)]
+    pub finish: GlassFinish,
+    /// How much of the light it gathers falls into its shadow, on the side away from the light: from 0 to 1.
+    #[serde(default)]
+    pub caustic: f32,
+    /// Where its light comes from.
+    #[serde(default)]
+    pub light: GlassLight,
 }
 
 /// Where the light comes from: from above, a little from the left.
@@ -122,6 +180,10 @@ pub struct Glass {
     pub shadow_tint: f32,
     pub darkness: f32,
     pub light: Point<f32>,
+    pub shape: CornerShape,
+    pub profile: GlassProfile,
+    pub finish: GlassFinish,
+    pub caustic: f32,
 }
 
 impl Glass {
@@ -165,6 +227,37 @@ impl Window {
         corner_radii: Corners<Pixels>,
         material: &GlassMaterial,
     ) {
+        self.paint_glass_cut(bounds, corner_radii, CornerShape::Round, material);
+    }
+
+    /// The way to the light for a piece of glass at `bounds` that is lit from where the pointer is: towards the
+    /// pointer, and the more as the light usually falls the nearer the pointer is to the middle of the piece.
+    fn light_towards_pointer(&self, bounds: Bounds<Pixels>) -> Point<f32> {
+        let to = self.mouse_position() - bounds.center();
+        let (x, y) = (to.x.0, to.y.0);
+        let far = x.hypot(y);
+        let near = (bounds.size.width.min(bounds.size.height).0 / 2.).max(1.);
+        let share = (far / near).min(1.);
+        let x = LIGHT.x * (1. - share) + x / far.max(1.) * share;
+        let y = LIGHT.y * (1. - share) + y / far.max(1.) * share;
+        let long = x.hypot(y);
+        if long < 1e-3 {
+            LIGHT
+        } else {
+            point(x / long, y / long)
+        }
+    }
+
+    /// [`Self::paint_glass`] for a piece whose corners are cut as `shape`.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_glass_cut(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        shape: CornerShape,
+        material: &GlassMaterial,
+    ) {
         self.invalidator.debug_assert_paint();
 
         let scale = self.scale_factor();
@@ -172,6 +265,10 @@ impl Window {
         if element_bounds.is_empty() {
             return;
         }
+        let light = match material.light {
+            GlassLight::Fixed => LIGHT,
+            GlassLight::Pointer => self.light_towards_pointer(bounds),
+        };
         let glass = Glass {
             order: 0,
             presence: self.element_opacity(),
@@ -202,7 +299,11 @@ impl Window {
             shadow: material.shadow,
             shadow_tint: material.shadow_tint,
             darkness: material.darkness,
-            light: point(LIGHT.x, LIGHT.y),
+            light,
+            shape,
+            profile: material.profile,
+            finish: material.finish,
+            caustic: material.caustic,
         };
         self.next_frame.scene.insert_primitive(glass);
     }

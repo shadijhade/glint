@@ -1,5 +1,5 @@
 use crate::{
-    self as gpui, AbsoluteLength, AlignContent, AlignItems, AlignSelf, BorderStyle, CursorStyle,
+    self as gpui, AbsoluteLength, AlignContent, AlignItems, AlignSelf, BorderStyle, CornerShape, CursorStyle,
     DefiniteLength, Display, Fill, FlexDirection, FlexWrap, Font, FontFeatures, FontStyle,
     FontWeight, GridPlacement, GridTemplate, GridTemplateMinSize, Hsla, JustifyContent, Length,
     SharedString, StrikethroughStyle, StyleRefinement, TextAlign, TextOverflow,
@@ -499,6 +499,19 @@ pub trait Styled: Sized {
     /// Sets the border style of the element.
     fn border_dashed(mut self) -> Self {
         self.style().border_style = Some(BorderStyle::Dashed);
+        self
+    }
+
+    /// Glint: sets what the border of the element is drawn as.
+    fn border_line(mut self, style: BorderStyle) -> Self {
+        self.style().border_style = Some(style);
+        self
+    }
+
+    /// Glint: sets what the corners of the element are cut as, whatever the window's are
+    /// ([`crate::Window::corner_shape`]).
+    fn corner_shape(mut self, shape: CornerShape) -> Self {
+        self.style().corner_shape = Some(shape);
         self
     }
 

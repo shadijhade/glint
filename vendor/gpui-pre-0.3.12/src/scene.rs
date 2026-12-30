@@ -5,8 +5,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, Glass, Hsla, Pixels,
-    Point, Radians, ScaledPixels, Size, bounds_tree::BoundsTree, point,
+    AtlasTextureId, AtlasTile, Backdrop, Background, Bounds, ContentMask, Corners, Edges, Glass,
+    Hsla, Pixels, Point, PostPass, Radians, ScaledPixels, Size, bounds_tree::BoundsTree, point,
 };
 use std::{
     fmt::Debug,
@@ -54,6 +54,10 @@ pub struct Scene {
     pub surfaces: Vec<PaintSurface>,
     /// Glint: glass over what is painted before it.
     pub glasses: Vec<Glass>,
+    /// Glint: pictures that are worked out for every pixel of them.
+    pub backdrops: Vec<Backdrop>,
+    /// Glint: what is done to the picture of the whole window once it is drawn, if anything is.
+    pub post_effects: Option<PostPass>,
 }
 
 #[expect(missing_docs)]
@@ -72,6 +76,8 @@ impl Scene {
         self.polychrome_sprites.clear();
         self.surfaces.clear();
         self.glasses.clear();
+        self.backdrops.clear();
+        self.post_effects = None;
     }
 
     pub fn len(&self) -> usize {
@@ -144,8 +150,16 @@ impl Scene {
 
     /// A primitive that is already where it is drawn (a replay of what an earlier frame painted).
     fn insert_primitive_as_is(&mut self, mut primitive: Primitive) {
+        // Glint: what is done to the whole picture lies on nothing and under nothing: it has no order.
+        if let Primitive::PostEffects(pass) = &primitive {
+            self.post_effects = Some(*pass);
+            self.paint_operations
+                .push(PaintOperation::Primitive(primitive));
+            return;
+        }
+
         let clipped_bounds = primitive
-            .bounds()
+            .covers()
             .intersect(&primitive.content_mask().bounds);
 
         if clipped_bounds.is_empty() {
@@ -195,6 +209,12 @@ impl Scene {
                 glass.order = order;
                 self.glasses.push(*glass);
             }
+            Primitive::Backdrop(backdrop) => {
+                backdrop.order = order;
+                self.backdrops.push(backdrop.clone());
+            }
+            // It left above.
+            Primitive::PostEffects(_) => {}
         }
         self.paint_operations
             .push(PaintOperation::Primitive(primitive));
@@ -293,6 +313,9 @@ impl Scene {
         if !self.glasses.is_sorted_by_key(|glass| glass.order) {
             self.glasses.sort_by_key(|glass| glass.order);
         }
+        if !self.backdrops.is_sorted_by_key(|backdrop| backdrop.order) {
+            self.backdrops.sort_by_key(|backdrop| backdrop.order);
+        }
     }
 
     #[cfg_attr(
@@ -322,6 +345,8 @@ impl Scene {
             surfaces_iter: self.surfaces.iter().peekable(),
             glasses_start: 0,
             glasses_iter: self.glasses.iter().peekable(),
+            backdrops_start: 0,
+            backdrops_iter: self.backdrops.iter().peekable(),
         }
     }
 }
@@ -345,6 +370,7 @@ pub(crate) enum PrimitiveKind {
     PolychromeSprite,
     Surface,
     Glass,
+    Backdrop,
 }
 
 #[derive(Clone)]
@@ -586,6 +612,8 @@ pub enum Primitive {
     PolychromeSprite(PolychromeSprite),
     Surface(PaintSurface),
     Glass(Glass),
+    Backdrop(Backdrop),
+    PostEffects(PostPass),
 }
 
 #[expect(missing_docs)]
@@ -648,6 +676,12 @@ impl Primitive {
                     *length = transform.length(*length);
                 }
             }
+            Primitive::Backdrop(backdrop) => {
+                backdrop.bounds = transform.bounds(backdrop.bounds);
+                backdrop.content_mask = transform.mask(backdrop.content_mask.clone());
+            }
+            // The whole window is where it is.
+            Primitive::PostEffects(_) => {}
         }
     }
 
@@ -666,6 +700,29 @@ impl Primitive {
             Primitive::PolychromeSprite(sprite) => sprite.opacity *= opacity,
             Primitive::Surface(_) => {}
             Primitive::Glass(glass) => glass.presence *= opacity,
+            Primitive::Backdrop(backdrop) => backdrop.inputs.opacity *= opacity,
+            Primitive::PostEffects(_) => {}
+        }
+    }
+
+    /// Glint: all that the primitive is drawn on: its bounds, or what they cover where they are turned.
+    fn covers(&self) -> Bounds<ScaledPixels> {
+        match self {
+            Primitive::PolychromeSprite(sprite) if sprite.turn != 0. => {
+                let (sine, cosine) = sprite.turn.sin_cos();
+                let (width, height) = (sprite.bounds.size.width.0, sprite.bounds.size.height.0);
+                let wide = (width * cosine).abs() + (height * sine).abs();
+                let high = (width * sine).abs() + (height * cosine).abs();
+                let grown = point(
+                    ScaledPixels((wide - width) / 2.),
+                    ScaledPixels((high - height) / 2.),
+                );
+                Bounds::from_corners(
+                    sprite.bounds.origin - grown,
+                    sprite.bounds.bottom_right() + grown,
+                )
+            }
+            primitive => *primitive.bounds(),
         }
     }
 
@@ -680,6 +737,8 @@ impl Primitive {
             Primitive::PolychromeSprite(sprite) => &sprite.bounds,
             Primitive::Surface(surface) => &surface.bounds,
             Primitive::Glass(glass) => &glass.bounds,
+            Primitive::Backdrop(backdrop) => &backdrop.bounds,
+            Primitive::PostEffects(pass) => &pass.bounds,
         }
     }
 
@@ -694,6 +753,8 @@ impl Primitive {
             Primitive::PolychromeSprite(sprite) => &sprite.content_mask,
             Primitive::Surface(surface) => &surface.content_mask,
             Primitive::Glass(glass) => &glass.content_mask,
+            Primitive::Backdrop(backdrop) => &backdrop.content_mask,
+            Primitive::PostEffects(pass) => &pass.content_mask,
         }
     }
 }
@@ -724,6 +785,8 @@ struct BatchIterator<'a> {
     surfaces_iter: Peekable<slice::Iter<'a, PaintSurface>>,
     glasses_start: usize,
     glasses_iter: Peekable<slice::Iter<'a, Glass>>,
+    backdrops_start: usize,
+    backdrops_iter: Peekable<slice::Iter<'a, Backdrop>>,
 }
 
 impl<'a> Iterator for BatchIterator<'a> {
@@ -760,6 +823,10 @@ impl<'a> Iterator for BatchIterator<'a> {
             (
                 self.glasses_iter.peek().map(|g| g.order),
                 PrimitiveKind::Glass,
+            ),
+            (
+                self.backdrops_iter.peek().map(|b| b.order),
+                PrimitiveKind::Backdrop,
             ),
         ];
         orders_and_kinds.sort_by_key(|(order, kind)| (order.unwrap_or(u32::MAX), *kind));
@@ -920,6 +987,20 @@ impl<'a> Iterator for BatchIterator<'a> {
                 self.glasses_start = glasses_end;
                 Some(PrimitiveBatch::Glasses(glasses_start..glasses_end))
             }
+            PrimitiveKind::Backdrop => {
+                let backdrops_start = self.backdrops_start;
+                let mut backdrops_end = backdrops_start + 1;
+                self.backdrops_iter.next();
+                while self
+                    .backdrops_iter
+                    .next_if(|backdrop| (backdrop.order, batch_kind) < max_order_and_kind)
+                    .is_some()
+                {
+                    backdrops_end += 1;
+                }
+                self.backdrops_start = backdrops_end;
+                Some(PrimitiveBatch::Backdrops(backdrops_start..backdrops_end))
+            }
         }
     }
 }
@@ -953,6 +1034,7 @@ pub enum PrimitiveBatch {
     },
     Surfaces(Range<usize>),
     Glasses(Range<usize>),
+    Backdrops(Range<usize>),
 }
 
 impl PrimitiveBatch {
@@ -986,6 +1068,7 @@ impl PrimitiveBatch {
             }
             Self::Surfaces(range) => format!("surfaces ({})", range.len()),
             Self::Glasses(range) => format!("glasses ({})", range.len()),
+            Self::Backdrops(range) => format!("backdrops ({})", range.len()),
         }
     }
 }
@@ -1002,6 +1085,8 @@ pub struct Quad {
     pub border_color: Hsla,
     pub corner_radii: Corners<ScaledPixels>,
     pub border_widths: Edges<ScaledPixels>,
+    /// Glint: what its corners are cut as.
+    pub corner_shape: CornerShape,
 }
 
 impl From<Quad> for Primitive {
@@ -1061,6 +1146,48 @@ pub enum BorderStyle {
     Solid = 0,
     /// A dashed border.
     Dashed = 1,
+    /// Glint: two lines with as much between them as each is wide. One line where it is under three pixels wide.
+    Double = 2,
+    /// Glint: round dots, as far apart as they are wide.
+    Dotted = 3,
+    /// Glint: lighter where the light falls on it, from above and a little from the left, and darker on the other
+    /// sides: something that stands out.
+    Raised = 4,
+    /// Glint: the other way round: something pressed in.
+    Sunken = 5,
+    /// Glint: its outer half raised and its inner half sunken.
+    Ridge = 6,
+    /// Glint: a line with its color fading from it into the quad.
+    Glow = 7,
+}
+
+/// Glint: what the corners of a quad are cut as. How large the cut is, is the corner's radius, so a corner without one
+/// is the same in all of them.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[repr(u32)]
+pub enum CornerShape {
+    /// A quarter of a circle.
+    #[default]
+    Round = 0,
+    /// A curve that begins half a radius sooner and turns later, and is as far from the corner in its middle as the
+    /// quarter of a circle. Where there is no room to begin sooner it is that quarter.
+    Squircle = 1,
+    /// Cut off straight.
+    Chamfer = 2,
+    /// A quarter of a circle taken out of it, round the corner itself.
+    Notch = 3,
+    /// Two steps.
+    Step = 4,
+}
+
+impl CornerShape {
+    /// How many radii from the corner the cut begins.
+    pub(crate) fn reach(self) -> f32 {
+        match self {
+            Self::Squircle => 1.5,
+            _ => 1.,
+        }
+    }
 }
 
 /// A data type representing a 2 dimensional transformation that can be applied to an element.
@@ -1217,6 +1344,8 @@ pub struct PolychromeSprite {
     pub bounds: Bounds<ScaledPixels>,
     pub content_mask: ContentMask<ScaledPixels>,
     pub corner_radii: Corners<ScaledPixels>,
+    /// Glint: how far it is turned round its middle, clockwise, in radians.
+    pub turn: f32,
 }
 
 impl From<PolychromeSprite> for Primitive {

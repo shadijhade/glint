@@ -59,6 +59,14 @@ struct Glass {
     float shadow_tint;
     float darkness;
     float2 light;
+    // 0 corners as they are, 1 squircles, 2 cut off, 3 scooped out, 4 two steps.
+    uint shape;
+    // What the curved edge is cut as: 0 a quarter of a circle, 1 a squircle, 2 a flat face, 3 two ridges, 4 hollow.
+    uint profile;
+    // The surface: 0 clear, 1 frosted, 2 brushed, 3 paper, 4 linen, 5 iridescent.
+    uint finish;
+    // How much of the light it gathers falls into its shadow.
+    float caustic;
 };
 
 struct GlassVertexOutput {
@@ -110,20 +118,56 @@ float3 glass_outline(Glass glass, float2 at) {
     float2 p = at - glass.element_bounds.origin - half_size;
     float least = min(half_size.x, half_size.y);
     float radius = min(pick_corner_radius(p, glass.corner_radii), least);
-    float room = saturate((least - radius) / max(radius * 0.35, 0.01));
-    float r = max(radius * lerp(1.0, 1.35, room), 0.01);
-    float n = lerp(2.0, 2.83, room);
-
     float2 side = float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
-    float2 q = abs(p) - (half_size - r);
-    float2 e = q - r;
-    float3 outline = e.x > e.y ? float3(e.x, side.x, 0.0) : float3(e.y, 0.0, side.y);
-    if (q.x > 0.0 && q.y > 0.0) {
-        float2 u = abs(q) / r;
-        float along = pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
-        float2 slope = pow(u, n - 1.0) * pow(along, 1.0 - n) / r;
-        float steep = max(length(slope), 1e-5);
-        outline = float3((along - 1.0) / steep, side * slope / steep);
+
+    // Corners that are cut off, scooped out or stepped: the edges, and the cut where it is nearer.
+    float3 outline;
+    if (glass.shape >= 2u && radius > 0.0) {
+        float2 outside = abs(p) - half_size;
+        float3 cut_outline = outside.x > outside.y ? float3(outside.x, side.x, 0.0) : float3(outside.y, 0.0, side.y);
+        float2 from_edges = -outside;
+        if (from_edges.x < radius && from_edges.y < radius) {
+            float cut;
+            float2 way;
+            if (glass.shape == 2u) {
+                cut = (radius - from_edges.x - from_edges.y) * 0.70710678;
+                way = float2(0.70710678, 0.70710678);
+            } else if (glass.shape == 3u) {
+                float far = max(length(from_edges), 1e-4);
+                cut = radius - far;
+                way = from_edges / far;
+            } else {
+                float near = max(round(radius / 3.0), 1.0);
+                float further = max(round(radius * 2.0 / 3.0), near);
+                float2 first = float2(further - from_edges.x, near - from_edges.y);
+                float2 second = float2(near - from_edges.x, further - from_edges.y);
+                float2 nearer = min(first.x, first.y) > min(second.x, second.y) ? first : second;
+                cut = min(nearer.x, nearer.y);
+                way = nearer.x < nearer.y ? float2(1.0, 0.0) : float2(0.0, 1.0);
+            }
+            if (cut > cut_outline.x) {
+                cut_outline = float3(cut, side * way);
+            }
+        }
+        outline = cut_outline;
+    } else {
+        // A squircle runs out longer still, and turns later.
+        float longer = glass.shape == 1u ? 1.5 : 1.35;
+        float further = glass.shape == 1u ? 0.5 : 0.35;
+        float room = saturate((least - radius) / max(radius * further, 0.01));
+        float r = max(radius * lerp(1.0, longer, room), 0.01);
+        float n = lerp(2.0, glass.shape == 1u ? 3.2 : 2.83, room);
+
+        float2 q = abs(p) - (half_size - r);
+        float2 e = q - r;
+        outline = e.x > e.y ? float3(e.x, side.x, 0.0) : float3(e.y, 0.0, side.y);
+        if (q.x > 0.0 && q.y > 0.0) {
+            float2 u = abs(q) / r;
+            float along = pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
+            float2 slope = pow(u, n - 1.0) * pow(along, 1.0 - n) / r;
+            float steep = max(length(slope), 1e-5);
+            outline = float3((along - 1.0) / steep, side * slope / steep);
+        }
     }
     return outline;
 }
@@ -134,10 +178,33 @@ float glass_bevel(float t) {
     return 1.0 - sqrt(max(1.0 - u * u, 0.0));
 }
 
+// The same for an edge that is cut another way than as a quarter of a circle.
+float glass_bevel_cut(uint profile, float t) {
+    if (profile == 1u) {
+        // A squircle: flat longer, and steeper at the rim.
+        float u = 1.0 - saturate(t);
+        float u4 = u * u * u * u;
+        return 1.0 - sqrt(sqrt(max(1.0 - u4, 0.0)));
+    }
+    if (profile == 2u) {
+        // A flat face: all that is behind it is moved alike.
+        return 0.55 * smoothstep(1.0, 0.88, t);
+    }
+    if (profile == 3u) {
+        // Two ridges, one inside the other.
+        return t >= 1.0 ? 0.0 : 0.8 * glass_bevel(frac(max(t, 0.0) * 2.0));
+    }
+    if (profile == 4u) {
+        // Hollow: it bends the other way.
+        return -0.7 * glass_bevel(t);
+    }
+    return glass_bevel(t);
+}
+
 // How far along the way out the glass shows what is behind it, `depth` pixels inside its outline.
 float glass_bend(Glass glass, float depth) {
     return glass.outer_refraction * glass_bevel(depth / max(glass.outer_depth, 0.5))
-        - glass.refraction * glass_bevel(depth / max(glass.depth, 0.5));
+        - glass.refraction * glass_bevel_cut(glass.profile, depth / max(glass.depth, 0.5));
 }
 
 float4 glass_bicubic(float2 uv, float level) {
@@ -227,15 +294,28 @@ float4 glass_shadow(Glass glass, float2 p, float d, float2 n) {
     float contact = exp(-max(d, 0.0) / (1.2 * glass.unit)) * min(glass.dark_edge, 0.3) * 0.30;
     float a = saturate(glass.shadow * soft + contact) * glass.presence;
     float3 rgb = 0.0;
-    if (glass.shadow_tint > 0.0 && a > 0.004 && !glass_is_plain()) {
+    // The light that the glass gathers falls into its shadow, on the side away from the light.
+    float pool = 0.0;
+    float3 gathered = 0.0;
+    if (glass.caustic > 0.0) {
+        float away = max(-dot(n, glass.light), 0.0);
+        float near = exp(-max(d, 0.0) / max(glass.shadow_radius * 0.6, 2.0 * glass.unit));
+        pool = glass.caustic * pow(away, 1.5) * near * glass.presence;
+    }
+    if ((glass.shadow_tint > 0.0 || pool > 0.004) && a > 0.004 && !glass_is_plain()) {
         float half_width = min(glass.element_bounds.size.x, glass.element_bounds.size.y) * 0.5;
         float2 middle = glass.element_bounds.origin + glass.element_bounds.size * 0.5;
         float2 q = p - n * (max(d, 0.0) + half_width * 0.95);
         float spread = max(half_width * 1.6, 10.0 * glass.unit);
         float3 passed = glass_vibrance(glass_around(lerp(q, middle, 0.55), spread), 2.4).rgb;
         rgb = min(passed * passed * 1.05, 1.0) * glass.shadow_tint;
+        gathered = min(passed * passed * 1.6 + 0.08, 1.0);
+    } else {
+        // Nothing was looked at that could fall there.
+        pool = 0.0;
     }
-    return float4(rgb * a, a);
+    pool = pool > 0.004 ? pool : 0.0;
+    return float4(rgb * a * (1.0 - pool) + gathered * pool, max(a, pool));
 }
 
 // What is seen through the glass, bent and blurred, its colors taken apart where it is bent the most.
@@ -319,6 +399,60 @@ float4 glass_lit(Glass glass, float4 color, float2 p, float d, float2 n, float n
     return glass_lay(color, bright, saturate(glass.rim * (all_around * profile + faces * halo)));
 }
 
+// A number from 0 to 1 that is as good as any other, and the same for the same place.
+float glass_grain(float2 at) {
+    return frac(sin(dot(at, float2(127.1, 311.7))) * 43758.5453);
+}
+
+// The same, going softly from one place to the next.
+float glass_cloud(float2 at) {
+    float2 square = floor(at);
+    float2 into = frac(at);
+    into = into * into * (3.0 - 2.0 * into);
+    float top = lerp(glass_grain(square), glass_grain(square + float2(1.0, 0.0)), into.x);
+    float foot = lerp(glass_grain(square + float2(0.0, 1.0)), glass_grain(square + float2(1.0, 1.0)), into.x);
+    return lerp(top, foot, into.y);
+}
+
+// What the surface of the glass is, on the color that is seen through it. The pattern lies on the piece: it goes with
+// it when the piece moves, and is as fine on a screen with more pixels.
+float4 glass_finished(Glass glass, float4 color, float2 p, float depth, float facing) {
+    float2 at = (p - glass.element_bounds.origin) / max(glass.unit, 0.01);
+    float3 rgb = color.rgb;
+    if (glass.finish == 1u) {
+        // Frosted: a little milk, a grain, and now and then a glitter.
+        float glitter = pow(glass_grain(floor(at) + 17.0), 28.0);
+        rgb = lerp(rgb, color.a, 0.05) * (0.97 + 0.06 * glass_grain(floor(at)));
+        rgb += glitter * 0.12 * color.a;
+    } else if (glass.finish == 2u) {
+        // Brushed one way: fine lines of uneven strength, and a band of light across them.
+        float lines = glass_cloud(float2(at.x * 0.035, at.y * 1.9));
+        float band = (p.y - glass.element_bounds.origin.y) / max(glass.element_bounds.size.y, 1.0) - 0.32;
+        rgb *= 0.92 + 0.14 * lines;
+        rgb += exp(-band * band * 14.0) * 0.07 * color.a;
+    } else if (glass.finish == 3u) {
+        // Paper: fibers that lie every way, and nothing that shines.
+        float2 one = float2(at.x * 0.825 + at.y * 0.565, at.y * 0.825 - at.x * 0.565);
+        float2 other = float2(at.x * 0.622 - at.y * 0.783, at.y * 0.622 + at.x * 0.783);
+        float fibers = 0.6 * glass_cloud(one * float2(0.9, 0.12)) + 0.4 * glass_cloud(other * float2(0.11, 0.8));
+        rgb = lerp(rgb, glass_luma(rgb).xxx, 0.12) * (0.94 + 0.10 * fibers);
+        rgb += (glass_grain(floor(at)) - 0.5) * 0.03 * color.a;
+    } else if (glass.finish == 4u) {
+        // Linen: threads that cross, each a little thicker or thinner than the next.
+        float weave = 0.5 * abs(sin(at.x * 1.0472)) + 0.5 * abs(sin(at.y * 1.0472));
+        float threads = glass_cloud(float2(at.x * 0.06, at.y * 0.9)) + glass_cloud(float2(at.x * 0.9, at.y * 0.06));
+        rgb *= 0.90 + 0.10 * weave + 0.03 * threads;
+    } else if (glass.finish == 5u) {
+        // Iridescent: a film whose color goes with where on the glass it is and how it faces the light.
+        float2 from_middle = p - glass.element_bounds.origin - glass.element_bounds.size * 0.5;
+        float phase = (depth * 0.045 + dot(from_middle, float2(0.004, 0.006))) / max(glass.unit, 0.01) + facing * 0.35;
+        float3 film = 0.5 + 0.5 * cos(6.2831853 * (phase + float3(0.0, 0.33, 0.67)));
+        float amount = 0.10 + 0.30 * exp(-depth / max(glass.depth * 1.5, 4.0 * glass.unit));
+        rgb = lerp(rgb, rgb * 0.6 + film * 0.55 * color.a, amount);
+    }
+    return float4(clamp(rgb, 0.0, color.a), color.a);
+}
+
 GlassFragmentOutput glass_fragment(GlassFragmentInput input) {
     Glass glass = glasses[input.glass_id];
     float2 p = input.position.xy;
@@ -359,6 +493,10 @@ GlassFragmentOutput glass_fragment(GlassFragmentInput input) {
         // Colored glass keeps its hue and follows how light it is behind it.
         float3 tint = input.tint.rgb * (0.86 + 0.26 * light) + 0.05 * light;
         color = glass_lay(color, tint, input.tint.a);
+        [branch]
+        if (glass.finish != 0u) {
+            color = glass_finished(glass, color, p, depth, facing);
+        }
 
         color = glass_lit(glass, color, p, d, n, near, away);
         float noise = frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715)))) - 0.5;

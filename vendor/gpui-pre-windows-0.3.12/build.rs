@@ -26,10 +26,13 @@ mod shader_compilation {
         let out_dir = std::env::var("OUT_DIR").unwrap();
 
         println!("cargo:rerun-if-changed={}", shader_path.display());
-        println!(
-            "cargo:rerun-if-changed={}",
-            shader_path.with_file_name("glass.hlsl").display()
-        );
+        // Glint: the files it includes.
+        for included in ["glass.hlsl", "backdrop.hlsl", "postfx.hlsl"] {
+            println!(
+                "cargo:rerun-if-changed={}",
+                shader_path.with_file_name(included).display()
+            );
+        }
 
         // Check if fxc.exe is available
         let fxc_path = find_fxc_compiler();
@@ -46,6 +49,9 @@ mod shader_compilation {
             "polychrome_sprite",
             "glass",
             "glass_level",
+            "backdrop",
+            "post",
+            "post_bright",
         ];
 
         let rust_binding_path = format!("{}/shaders_bytes.rs", out_dir);
