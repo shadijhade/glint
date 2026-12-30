@@ -24,6 +24,10 @@ fn a_saved_state_loads_and_saves_as_the_same_text_less_retired_settings() {
         assert!(expected.contains(setting), "the fixture has {setting}");
         expected = expected.replacen(setting, "", 1);
     }
+    // Mica was the default, and every file said so.
+    let (mica, solid) = (r#""backdrop":"mica""#, r#""backdrop":"solid""#);
+    assert!(expected.contains(mica));
+    expected = expected.replacen(mica, solid, 1);
     assert_eq!(persisted_json(&state).unwrap(), expected);
 }
 

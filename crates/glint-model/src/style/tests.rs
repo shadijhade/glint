@@ -173,7 +173,7 @@ fn whole() -> ThemeFile {
         about: "Lamps on water".into(),
         tags: vec!["night".into(), "sea".into()],
         mode: Some(Theme::Dark),
-        backdrop: Some(Backdrop::Solid),
+        backdrop: Some(Backdrop::Mica),
         font: "Bahnschrift".into(),
         head_font: "Georgia".into(),
         code_font: "Consolas".into(),

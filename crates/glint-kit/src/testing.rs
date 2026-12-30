@@ -56,7 +56,7 @@ pub fn on_scrollbar(area: Bounds<Pixels>, down: Pixels) -> Point<Pixels> {
     point(across, area.top() + down)
 }
 
-/// The kit's part of the app's start, minus what needs the real PC: the default looks without Mica, left to right
+/// The kit's part of the app's start, minus what needs the real PC: the default looks, never with Mica, left to right
 /// whatever Windows speaks, no accent watcher. After this a test can open windows.
 ///
 /// # Panics

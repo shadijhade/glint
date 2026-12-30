@@ -245,7 +245,7 @@ pub struct Settings {
     pub language: Option<Language>,
     /// The interface theme, `System` by default.
     pub theme: Theme,
-    /// The window backdrop, Mica by default.
+    /// The window backdrop, `Solid` by default.
     pub backdrop: Backdrop,
     /// Where the accent color comes from, Glint's pink by default.
     pub accent: Accent,
@@ -867,7 +867,7 @@ impl Default for Settings {
         Settings {
             language: None,
             theme: Theme::System,
-            backdrop: Backdrop::Mica,
+            backdrop: Backdrop::Solid,
             accent: Accent::Glint,
             font_size: FontSize::Medium,
             text_weight: TextWeight::default(),
@@ -1117,7 +1117,7 @@ impl Serialize for Settings {
         let mut out = serializer.serialize_struct("Settings", fields)?;
         write_chosen(&mut out, "language", &self.language.map(Language::code))?;
         out.serialize_field("theme", &self.theme)?;
-        out.serialize_field("backdrop", &self.backdrop)?;
+        out.serialize_field("backdrop", saved_backdrop(self.backdrop))?;
         out.serialize_field("accent", &self.accent)?;
         out.serialize_field("fontSize", &self.font_size)?;
         write_chosen(&mut out, "textWeight", &self.text_weight)?;
@@ -1254,10 +1254,36 @@ fn read_language(value: serde_json::Value) -> Result<Option<Language>, serde_jso
         .ok_or_else(|| serde::de::Error::custom(format_args!("{code}: no language of Glint's")))
 }
 
+/// What the file says of Mica that somebody chose. Up to 1.1 Mica was the default and every file said `mica`, chosen or not.
+const CHOSEN_MICA: &str = "micaChosen";
+
+/// The window's backdrop as the file says it.
+const fn saved_backdrop(backdrop: Backdrop) -> &'static str {
+    match backdrop {
+        Backdrop::Mica => CHOSEN_MICA,
+        Backdrop::Solid => "solid",
+    }
+}
+
+/// Reads the window's backdrop. The `mica` of a file from up to 1.1 is a solid window: it was the default then, and once
+/// it is chosen again the file says [`CHOSEN_MICA`].
+///
+/// # Errors
+///
+/// When `value` is no text, or names no backdrop.
+fn read_backdrop(value: serde_json::Value) -> Result<Backdrop, serde_json::Error> {
+    let name: String = serde_json::from_value(value)?;
+    match name.as_str() {
+        CHOSEN_MICA => Ok(Backdrop::Mica),
+        "solid" | "mica" => Ok(Backdrop::Solid),
+        _ => Err(serde::de::Error::custom(format_args!("{name}: no backdrop of Glint's"))),
+    }
+}
+
 lenient_deserialize!(Settings {
     "language" => language with read_language,
     "theme" => theme,
-    "backdrop" => backdrop,
+    "backdrop" => backdrop with read_backdrop,
     "accent" => accent,
     "fontSize" => font_size,
     "textWeight" => text_weight,

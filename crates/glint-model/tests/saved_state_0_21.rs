@@ -533,7 +533,12 @@ fn no_field_of_the_saved_state_has_its_default() {
     for name in STATE_FIELDS {
         assert_ne!(saved.get(name), default.get(name), "{name}");
     }
-    for name in keys(&default["settings"]).filter(|name| NEWER.iter().all(|(newer, _)| newer != name)) {
+    let older = |name: &&str| NEWER.iter().all(|(newer, _)| newer != name);
+    // A solid window is the default since, and what the only other one of 0.21.0 is read as.
+    for name in keys(&default["settings"])
+        .filter(older)
+        .filter(|name| *name != "backdrop")
+    {
         assert_ne!(
             saved["settings"].get(name),
             default["settings"].get(name),
