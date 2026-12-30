@@ -16,8 +16,10 @@
 
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};
+use glint_model::file_types;
 use glint_model::grid::LARGEST_THUMB;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::ffi::OsStr;
 use std::num::NonZero;
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError};
@@ -199,6 +201,8 @@ struct Job<R> {
     /// The smaller one Windows has cached, while a thumbnail at the size asked is made: the answer if
     /// that fails.
     smaller: Option<Thumb>,
+    /// It is a video's, of which only `Queue::video_cap` are made at once.
+    is_video: bool,
 }
 
 /// What a worker found.
@@ -325,6 +329,9 @@ struct Queue<R> {
     /// How many prefetches are being made at once at the most, so that real requests find a free thread.
     ahead_cap: usize,
     ahead_making: usize,
+    /// How many videos' are being made at once at the most ([`videos_at_once`]).
+    video_cap: usize,
+    videos_making: usize,
     memory: Memory,
 }
 
@@ -339,6 +346,8 @@ impl<R> Queue<R> {
             draws: VecDeque::new(),
             ahead_cap: 1,
             ahead_making: 0,
+            video_cap: 1,
+            videos_making: 0,
             memory: Memory::new(budget),
         }
     }
@@ -364,6 +373,8 @@ impl<R> Queue<R> {
         }
         let size = key.size;
         let ahead = waiter.ahead;
+        let extension = Path::new(&path).extension().and_then(OsStr::to_str).unwrap_or_default();
+        let is_video = file_types::is_video(&extension.to_ascii_lowercase(), key.bytes);
         if ahead {
             self.ahead_lookups.push_back(key.clone());
         } else {
@@ -380,8 +391,21 @@ impl<R> Queue<R> {
                 ahead,
                 waiters: vec![waiter],
                 smaller: None,
+                is_video,
             },
         );
+    }
+
+    /// Takes out the oldest thumbnail to make, or to make ahead of need. While `video_cap` videos' are being made, the
+    /// others' keep their places, and what comes after them goes first.
+    fn take_one_to_make(&mut self, ahead: bool) -> Option<Key> {
+        let lane = if ahead { &mut self.ahead_makes } else { &mut self.makes };
+        if self.videos_making < self.video_cap {
+            return lane.pop_front();
+        }
+        let is_video = |key| self.jobs.get(key).is_some_and(|job| job.is_video);
+        let at = lane.iter().position(|key| !is_video(key))?;
+        lane.remove(at)
     }
 
     /// The oldest lookup, or for a thread that makes thumbnails (`makes`), the oldest one to make
@@ -396,14 +420,14 @@ impl<R> Queue<R> {
                 .map(|key| (key, Phase::Lookup, false))
                 .or_else(|| {
                     makes
-                        .then(|| self.makes.pop_front())
+                        .then(|| self.take_one_to_make(false))
                         .flatten()
                         .map(|key| (key, Phase::Make, false))
                 })
                 .or_else(|| self.ahead_lookups.pop_front().map(|key| (key, Phase::Lookup, true)))
                 .or_else(|| {
                     may_make_ahead
-                        .then(|| self.ahead_makes.pop_front())
+                        .then(|| self.take_one_to_make(true))
                         .flatten()
                         .map(|key| (key, Phase::Make, true))
                 })?;
@@ -418,6 +442,9 @@ impl<R> Queue<R> {
                 } else {
                     Run::Running
                 };
+                if job.is_video && phase == Phase::Make {
+                    self.videos_making += 1;
+                }
                 return Some(Task {
                     path: job.path.clone(),
                     size: job.size,
@@ -462,6 +489,9 @@ impl<R> Queue<R> {
         let job = self.jobs.get_mut(key)?;
         if std::mem::replace(&mut job.run, Run::Idle) == Run::MakingAhead {
             self.ahead_making = self.ahead_making.saturating_sub(1);
+        }
+        if job.is_video && job.phase == Phase::Make {
+            self.videos_making = self.videos_making.saturating_sub(1);
         }
         if matches!(outcome, Outcome::NotCached | Outcome::Smaller { .. })
             && !job.cached_only
@@ -608,6 +638,7 @@ impl Default for Thumbs {
         let mut queue = Queue::new(MEMORY_BUDGET);
         // Prefetches take half the threads that make thumbnails at the most.
         queue.ahead_cap = (workers().1 / 2).max(1);
+        queue.video_cap = videos_at_once();
         Thumbs(Arc::new(Shared {
             queue: Mutex::new(queue),
             work: Condvar::new(),
@@ -640,8 +671,19 @@ impl Shared {
 /// Threads that only look thumbnails up (always free for the next screenful), and threads that make
 /// them, at lower priority, and look up too when there's nothing to make.
 fn workers() -> (usize, usize) {
-    let cores = std::thread::available_parallelism().map_or(4, NonZero::get);
-    (2, (cores / 2).clamp(2, 8))
+    (2, (cores() / 2).clamp(2, 8))
+}
+
+/// How many videos' thumbnails are made at once. Windows makes them one after the other in a process of its own, and gives
+/// some up of more than three that wait there. A codec pack's handler can run in this process instead, with threads for
+/// all of the cores and some hundred megabytes for each video.
+fn videos_at_once() -> usize {
+    (cores() / 8).clamp(1, 2)
+}
+
+/// How many threads this PC runs at once.
+fn cores() -> usize {
+    std::thread::available_parallelism().map_or(4, NonZero::get)
 }
 
 /// Starts the threads, `ahead` of the first request or for it. Ahead of it there is time for one of them to make
@@ -663,8 +705,7 @@ fn start(shared: &Arc<Shared>, ahead: bool) {
 /// Starts the threads that wait for stet, the first time there is a drawing for it: a few, as each has one running.
 fn start_drawers(shared: &Arc<Shared>) {
     shared.drawers_started.call_once(|| {
-        let cores = std::thread::available_parallelism().map_or(4, NonZero::get);
-        for n in 0..(cores / 4).clamp(1, 4) {
+        for n in 0..(cores() / 4).clamp(1, 4) {
             let shared = shared.clone();
             crate::spawn_or_note(&format!("thumbs-draw-{n}"), move || draw(&shared));
         }
@@ -919,7 +960,9 @@ pub fn straighten_alpha(bgra: &mut [u8]) {
 }
 
 mod icon;
+mod jpeg;
 mod own;
+mod reading;
 pub use icon::of_folder::FolderIcon;
 pub use icon::of_type::icon_of_type;
 pub use icon::pointer;

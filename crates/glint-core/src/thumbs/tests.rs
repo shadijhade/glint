@@ -149,6 +149,40 @@ fn prefetches_are_made_a_few_at_a_time() {
 }
 
 #[test]
+fn a_few_videos_are_made_at_once_and_hold_up_no_picture() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    (q.video_cap, q.ahead_cap) = (2, 4);
+    let look_up = |q: &mut Queue<u32>, name: &str, ahead: bool| {
+        let waiter = if ahead { ahead_waiter } else { waiter };
+        q.want(key(name), name.into(), false, waiter("t", 1, 1));
+        let task = q.next(false).unwrap();
+        assert!(q.finish(&task.key, Outcome::NotCached).is_none(), "on to be made");
+    };
+    for name in ["a.mp4", "b.mkv", "c.mp4", "d.jpg", "e.avi"] {
+        look_up(&mut q, name, false);
+    }
+    let (first, second) = (q.next(true).unwrap(), q.next(true).unwrap());
+    assert_eq!((first.path.as_str(), second.path.as_str()), ("a.mp4", "b.mkv"));
+    assert_eq!(q.next(true).unwrap().path, "d.jpg", "it doesn't wait behind the videos");
+    assert!(q.next(true).is_none(), "two are being made");
+    // Those that wait kept their order, and one that failed gives its turn back too.
+    q.finish(&first.key, found());
+    let third = q.next(true).unwrap();
+    assert_eq!(third.path, "c.mp4");
+    assert!(q.next(true).is_none());
+    q.finish(&second.key, Outcome::Nothing { lasting: false });
+    assert_eq!(q.next(true).unwrap().path, "e.avi");
+    // One that is made ahead of need takes a turn as well.
+    look_up(&mut q, "f.mp4", true);
+    look_up(&mut q, "g.png", true);
+    assert_eq!(q.next(true).unwrap().path, "g.png");
+    assert!(q.next(true).is_none());
+    q.finish(&third.key, found());
+    assert_eq!(q.next(true).unwrap().path, "f.mp4");
+    assert_eq!(q.videos_making, 2);
+}
+
+#[test]
 fn a_real_request_promotes_a_prefetch_and_both_are_answered() {
     let mut q: Queue<u32> = Queue::new(1 << 20);
     q.want(key("p"), "P".into(), false, ahead_waiter("t", 1, 1));
@@ -750,19 +784,39 @@ fn what_windows_handler_fails_to_show_glint_shows_itself() {
         path
     };
     let document = file("poster.psd", &own::testing::document());
-    let Outcome::Found { pixels, .. } = win::without_handler(&document, 20, E_FAIL) else {
+    let at_once = std::time::Duration::ZERO;
+    let Outcome::Found { pixels, .. } = win::without_handler(&document, 20, E_FAIL, at_once) else {
         panic!("Glint reads it");
     };
     assert_eq!((pixels.width, pixels.height), (20, 10));
-    let lasting = |path: &Path, code| match win::without_handler(path, 96, code) {
-        Outcome::Nothing { lasting } => lasting,
-        other => panic!("{other:?}"),
+    let lasting = |path: &Path, code, seconds| {
+        let took = std::time::Duration::from_secs(seconds);
+        match win::without_handler(path, 96, code, took) {
+            Outcome::Nothing { lasting } => lasting,
+            other => panic!("{other:?}"),
+        }
     };
     let (broken, text) = (file("broken.psd", b"8BPS"), file("notes.txt", b"8BPS"));
     for nothing in [&broken, &text] {
-        assert!(lasting(nothing, E_FAIL), "{nothing:?}");
-        assert!(!lasting(nothing, WTS_E_EXTRACTIONTIMEDOUT), "{nothing:?}");
+        assert!(lasting(nothing, E_FAIL, 0), "{nothing:?}");
+        assert!(!lasting(nothing, WTS_E_EXTRACTIONTIMEDOUT, 0), "{nothing:?}");
+        // One that waited behind others may be read the next time.
+        assert!(!lasting(nothing, E_FAIL, 9), "{nothing:?}");
     }
+}
+
+#[test]
+fn windows_is_not_asked_for_a_video_in_typescript() {
+    let folder = crate::testing::Scratch::new("thumbs-typescript");
+    let is_source = |name: &str, bytes: &[u8]| {
+        let path = folder.path().join(name);
+        std::fs::write(&path, bytes).unwrap();
+        win::is_source(&path)
+    };
+    // A recording comes in packets of 188 bytes that begin with a G.
+    let recording = [&b"G\x40\x00\x10\x00"[..], &[0xFF; 183]].concat().repeat(9);
+    assert!(is_source("main.ts", b"export {};") && is_source("MAIN.MTS", b"") && !is_source("show.ts", &recording));
+    assert!(!is_source("notes.txt", b"export {};") && !win::is_source(&folder.path().join("gone.ts")));
 }
 
 /// Not every PC has Windows' codec for them, and some have another picture's name.
@@ -771,12 +825,13 @@ fn an_avif_is_shown_where_windows_has_no_codec_for_it() {
     use crate::avif::testing::{BY_WINDOWS, QUARTERS, quarters};
     use windows::Win32::Foundation::E_FAIL;
     win::init_thread(false);
+    let without_handler = |path: &Path| win::without_handler(path, 24, E_FAIL, std::time::Duration::ZERO);
     let folder = crate::testing::Scratch::new("thumbs-avif");
     for name in ["photo.avif", "PHOTO.AVIF", "photo.jpg", "photo.webp"] {
         let path = folder.path().join(name);
         std::fs::write(&path, QUARTERS).unwrap();
         // As it is shown here, with the codec or without it, and without it.
-        for made in [win::outcome(&path, 24, false), win::without_handler(&path, 24, E_FAIL)] {
+        for made in [win::outcome(&path, 24, false), without_handler(&path)] {
             let Outcome::Found { pixels, .. } = made else {
                 panic!("{name}: {made:?}");
             };
@@ -786,7 +841,7 @@ fn an_avif_is_shown_where_windows_has_no_codec_for_it() {
     }
     let text = folder.path().join("notes.txt");
     std::fs::write(&text, QUARTERS).unwrap();
-    let made = win::without_handler(&text, 24, E_FAIL);
+    let made = without_handler(&text);
     assert!(matches!(made, Outcome::Nothing { lasting: true }), "{made:?}");
 }
 

@@ -177,7 +177,7 @@ fn scaled(width: u32, height: u32, size: u32) -> (u32, u32) {
 
 /// What a picture inside a file is.
 #[derive(Clone, Copy, Debug)]
-enum Kind {
+pub(super) enum Kind {
     Jpeg,
     Png,
     Tiff,
@@ -199,6 +199,35 @@ pub(crate) fn decoded_png(png: &[u8], size: u32) -> windows::core::Result<Pixels
 ///
 /// When Windows can't read it.
 fn decoded(bytes: &[u8], kind: Kind, size: u32) -> windows::core::Result<Pixels> {
+    let as_saved = ExifOrientationMode::IgnoreExifOrientation;
+    let sides = |width, height| scaled(width, height, size);
+    read(bytes, kind, sides, as_saved, ColorManagementMode::DoNotColorManage)
+}
+
+/// The same for a small picture of a photo that has these `sides`, at most `size` pixels on its long side: with the photo's
+/// proportions, upright however the camera was held, and in the colors of a usual display.
+///
+/// # Errors
+///
+/// When Windows can't read it.
+pub(super) fn upright(bytes: &[u8], kind: Kind, sides: (u32, u32), size: u32) -> windows::core::Result<Pixels> {
+    let turned = ExifOrientationMode::RespectExifOrientation;
+    let sides = |_, _| scaled(sides.0, sides.1, size);
+    read(bytes, kind, sides, turned, ColorManagementMode::ColorManageToSRgb)
+}
+
+/// The picture that `bytes` are, with the sides that `sides` makes of its own, turned and in the colors as these say.
+///
+/// # Errors
+///
+/// When Windows can't read it.
+fn read(
+    bytes: &[u8],
+    kind: Kind,
+    sides: impl Fn(u32, u32) -> (u32, u32) + Sync,
+    orientation: ExifOrientationMode,
+    colors: ColorManagementMode,
+) -> windows::core::Result<Pixels> {
     let decode = || -> windows::core::Result<Pixels> {
         glint_win::com::mta();
         let stream = InMemoryRandomAccessStream::new()?;
@@ -212,7 +241,11 @@ fn decoded(bytes: &[u8], kind: Kind, size: u32) -> windows::core::Result<Pixels>
             Kind::Tiff => BitmapDecoder::TiffDecoderId()?,
         };
         let decoder = BitmapDecoder::CreateWithIdAsync(codec, &stream)?.join()?;
-        let (width, height) = scaled(decoder.PixelWidth()?, decoder.PixelHeight()?, size);
+        let own = (decoder.PixelWidth()?, decoder.PixelHeight()?);
+        // It is made smaller before it is turned.
+        let (width, height) = sides(own.0, own.1);
+        let is_on_its_side = orientation == ExifOrientationMode::RespectExifOrientation
+            && own != (decoder.OrientedPixelWidth()?, decoder.OrientedPixelHeight()?);
         let transform = BitmapTransform::new()?;
         transform.SetScaledWidth(width)?;
         transform.SetScaledHeight(height)?;
@@ -222,11 +255,16 @@ fn decoded(bytes: &[u8], kind: Kind, size: u32) -> windows::core::Result<Pixels>
                 BitmapPixelFormat::Bgra8,
                 BitmapAlphaMode::Straight,
                 &transform,
-                ExifOrientationMode::IgnoreExifOrientation,
-                ColorManagementMode::DoNotColorManage,
+                orientation,
+                colors,
             )?
             .join()?;
         let bgra = pixels.DetachPixelData()?.to_vec();
+        let (width, height) = if is_on_its_side {
+            (height, width)
+        } else {
+            (width, height)
+        };
         Ok(Pixels { width, height, bgra })
     };
     std::thread::scope(|scope| scope.spawn(decode).join().unwrap_or_else(|_| Err(E_FAIL.into())))
