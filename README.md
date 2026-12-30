@@ -36,7 +36,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **More to do with files.** Rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
 -   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and the drive's change journal, and restores from it.
 -   **Tabs and two panes.** Each pane has its own tabs, and two folders compare and sync down through every subfolder.
--   **Still Windows.** Copies and moves that take a while or need an answer go through Windows' own file engine, with its progress, *Replace or Skip* and UAC. Glint does the quick ones itself, several times faster. Deletes go to the Recycle Bin. The clipboard, drag and drop and Windows' own context menu work with File Explorer and every other app.
+-   **Still Windows.** Copies and moves that take a while or need an answer go through Windows' own file engine, with its *Replace or Skip* and UAC, and a window of Glint's own shows how far they are. Glint does the quick ones itself, several times faster. Deletes go to the Recycle Bin. The clipboard, drag and drop and Windows' own context menu work with File Explorer and every other app.
 
 ## Install
 
@@ -63,38 +63,39 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 > [!NOTE]
 > The installer isn't code-signed yet, so Windows may say *Windows protected your PC*: choose **More info**, then **Run anyway** ([why](SECURITY.md#code-signing-and-privacy-policy)). If your browser holds the download back, choose **Keep**. With Smart App Control on, Windows doesn't run it at all: get Glint from the Microsoft Store there.
 
-**[Code signing policy](SECURITY.md#code-signing-and-privacy-policy):** Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Glint is applying for this; releases up to 1.1.0 aren't signed yet.
+**[Code signing policy](SECURITY.md#code-signing-and-privacy-policy):** Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Glint is applying for this; releases up to 1.2.0 aren't signed yet.
 
 ## What's new
 
-**1.1.0** (December 28, 2026) is mostly what you asked for after 1.0: a view for photos, shortcuts of your own, and a portable Glint that can do what an installed one can.
+**1.2.0** (December 30, 2026) is mostly what you asked for after 1.1: archives that take files, the language of your choice, and videos with the sound that Windows can't play.
 
--   **A view for photos:** the button next to Grid, or `Ctrl+Shift+1`, shows pictures and videos side by side in their own shapes. None is cropped, and every row fills the width. **Settings → Files → Folders open as** makes it, the grid or the columns the view of every folder ([#121](https://github.com/shadijhade/glint/issues/121)).
--   **Shortcuts of your own:** **Settings → Keyboard shortcuts** changes the keys of every command, and menus and tooltips name yours from then on. With several panes open, `Tab` goes from one to the next ([#131](https://github.com/shadijhade/glint/issues/131)).
--   **A portable Glint with everything:** instant search, `Win+E`, start with Windows, and updates that come by themselves. An installed Glint can keep its data on another drive or a server: **Settings → About → Data folder** ([#126](https://github.com/shadijhade/glint/issues/126), [more](docs/data-folder.md)).
--   **Folders the way you want them:** they show the icon you gave them in Windows, or that OneDrive gave its own ([#140](https://github.com/shadijhade/glint/issues/140)). **Sort by** can put the files first, or mix them with the folders ([#137](https://github.com/shadijhade/glint/issues/137)). In the grid they can be as wide as photos ([#139](https://github.com/shadijhade/glint/issues/139)), and the bars that show how full a drive is can have a color of their own ([#129](https://github.com/shadijhade/glint/issues/129)).
--   **Phones and cameras:** plug one in with a USB cable, and it shows in **This PC** and in the sidebar. Its folders open like any other, and you can copy to and from them ([#141](https://github.com/shadijhade/glint/issues/141)).
--   **More from plugins:** a plugin's preview can lie over a video while it plays ([#138](https://github.com/shadijhade/glint/issues/138)). New among the [15 plugins](https://shadijhade.github.io/glint-plugins/) are **Media Info**, for codecs, bitrates, HDR and tracks, and **ComfyUI Prompt Viewer**, made by [macxrus](https://github.com/macxrus). With the Theme Studio, **Submit to the gallery** sends in a theme of yours without a GitHub account.
--   **Glint in older dialogs too:** with **Settings → Windows → Use Glint in Open and Save dialogs** on, it also stands in for most of those from before Vista, and for Browse For Folder.
--   **Passwords of archives are soon forgotten:** when Glint's window closes, before the PC sleeps, and after 15 minutes without use. Until then they are encrypted in memory ([#132](https://github.com/shadijhade/glint/issues/132)).
--   **Lighter:** in the tray Glint goes down to a few MB of memory. Thumbnails come sooner, and the preview of a file starts as you click it.
--   **Fixes:** when you restored a folder from the Recycle Bin and a new one of its name was there by then, `Ctrl+Z` also took away the files that had been in the new one. **Ask before moving to the Recycle Bin** now asks ([#123](https://github.com/shadijhade/glint/issues/123)). Typing `i` also finds the Turkish `İ` and `ı` ([#130](https://github.com/shadijhade/glint/pull/130)), wildcards find more without instant search ([#124](https://github.com/shadijhade/glint/pull/124)), and a copy's notice stays in place ([#133](https://github.com/shadijhade/glint/pull/133)): all three made by [KawLLx](https://github.com/KawLLx).
+-   **Archives take files:** drop or paste them into an open zip or 7z, or send them there from the other pane. If you like, the originals go to the Recycle Bin, once Glint has read the archive back and found them whole in it ([#148](https://github.com/shadijhade/glint/issues/148)). And an archive's preview lets you look through it while your tab stays where it is.
+-   **Copies, moves and deletes in Glint's own window:** it shows their speed and the time left, and **Pause** works in the middle of a large file too. With **Settings → Windows → Use Glint for other programs' copies and deletes** turned on, those of File Explorer and other programs show there as well.
+-   **In the language you choose:** **Settings → Appearance → Interface language** has all ten, whatever language Windows is in, and a choice shows at once ([#157](https://github.com/shadijhade/glint/issues/157)).
+-   **Videos with their sound:** Windows 11 has no decoder for AC-3 since version 24H2, and none for DTS. FFmpeg plays that sound along with the video now, without making a copy ([#165](https://github.com/shadijhade/glint/issues/165)). A video can show its cover first ([#155](https://github.com/shadijhade/glint/issues/155)), and recordings of broadcasts play too ([#163](https://github.com/shadijhade/glint/issues/163)).
+-   **AVIF without extensions:** these pictures show everywhere in Glint, in their right colors, on every PC. Made by [HarpeLm](https://github.com/HarpeLm) ([#164](https://github.com/shadijhade/glint/pull/164)).
+-   **Windows' own menu in more places:** **Show more options** is in the menu of a folder's empty space and of the folders in the sidebar, and `Shift`+right-click on the empty space opens Windows' menu at once ([#159](https://github.com/shadijhade/glint/issues/159), [#175](https://github.com/shadijhade/glint/issues/175)).
+-   **Rename the rest the same way:** rename two files with `F2`, and `Ctrl+D` makes the same change to the ones like them.
+-   **Tabs your way:** new tabs open where you choose ([#154](https://github.com/shadijhade/glint/issues/154)), or in front ([#145](https://github.com/shadijhade/glint/issues/145)). The sidebar shows more of them ([#119](https://github.com/shadijhade/glint/issues/119)) and more of their names ([#168](https://github.com/shadijhade/glint/issues/168)), and `Ctrl+Shift+O` shows the folder in the other pane too ([#174](https://github.com/shadijhade/glint/issues/174)).
+-   **Sorted as you expect:** names go by the region set in Windows, so Chinese goes by pinyin where that is China ([#162](https://github.com/shadijhade/glint/issues/162)). Pictures and videos can go by dimensions, width, height, length and frame rate ([#152](https://github.com/shadijhade/glint/issues/152)).
+-   **Large photos and many videos:** 100 progressive JPEGs of 45 megapixels have their thumbnails in 0.6 seconds instead of 13.5, and videos no longer keep the whole PC busy ([#163](https://github.com/shadijhade/glint/issues/163)).
+-   **Fixes:** Glint stays behind the window in front of it while you drag files out of it ([#156](https://github.com/shadijhade/glint/issues/156)). A PDF can be deleted while its preview is open ([#161](https://github.com/shadijhade/glint/issues/161)). A search inside documents no longer leaves out your text files ([#149](https://github.com/shadijhade/glint/issues/149)), and the wheel no longer sticks in the Photos view ([#158](https://github.com/shadijhade/glint/issues/158)).
 
-**Did you make a 7z file with a password in Glint? Make it again with this version.** The password of the old one is much easier to guess than it should be. **Do you use the portable zip?** Update it by hand one last time: quit Glint and unpack the new zip over its folder. Your data stays.
+**The window is solid now.** If you like Mica, turn it on again in **Settings → Appearance → Backdrop**. A second click on a selected item's name renames it, as in File Explorer, and **Recent** keeps a list of its own on your PC. Both can be turned off in Settings ([what is different after the update](https://github.com/shadijhade/glint/releases/tag/v1.2.0)).
 
-A click on a pinned program that is open now brings its window to the front. `Shift+click` starts another one ([#120](https://github.com/shadijhade/glint/issues/120)).
+**1.1** brought a view for photos, shortcuts of your own, and a portable Glint that can do what an installed one can ([release notes](https://github.com/shadijhade/glint/releases/tag/v1.1.0)). **Did you make a 7z file with a password in Glint 1.0 or older? Make it again.** The password of the old one is much easier to guess than it should be.
 
-**1.0** brought themes that change the whole window, and plugins with a marketplace of their own ([release notes](https://github.com/shadijhade/glint/releases/tag/v1.0.0)).
+**1.0** brought themes that change the whole window, and plugins with a marketplace of their own ([release notes](https://github.com/shadijhade/glint/releases/tag/v1.0.0)). There are [117 themes](https://shadijhade.github.io/glint-themes/) and [17 plugins](https://shadijhade.github.io/glint-plugins/) now.
 
 <p align="center"><a href="https://shadijhade.github.io/glint-themes/"><img src="screenshots/themes.webp" alt="Nine of the themes, each on Glint's window" width="100%"></a></p>
 
 <p align="center"><a href="https://shadijhade.github.io/glint-plugins/"><img src="screenshots/plugins.webp" alt="Nine of the plugins at work in Glint, in its light and its dark look" width="100%"></a></p>
 
-Glint speaks ten languages. 1.0 brought **Brazilian Portuguese** (translated by PortgasDev) and **Hebrew** (translated by Amlaach). 0.18 brought **Chinese** (translated by Helius), **German** and **Arabic**, 0.24 **Russian** and **Spanish**, and 0.25 **Turkish** and **Polish**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
+Glint speaks ten languages. 1.0 brought **Brazilian Portuguese** (translated by PortgasDev) and **Hebrew** (translated by Amlaach). 0.18 brought **Chinese** (translated by Helius), **German** and **Arabic**, 0.24 **Russian** and **Spanish**, and 0.25 **Turkish** and **Polish**. Glint uses your Windows display language, or the one you choose in Settings, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/languages-still.webp"><source type="image/avif" srcset="screenshots/languages.avif"><img src="screenshots/languages-still.webp" alt="The same folder in ten windows that stand one behind the other and are drawn up one by one, each in another language: English, Turkish, German, Arabic, Russian, Spanish, Polish, Chinese, Brazilian Portuguese and Hebrew, the Arabic and the Hebrew one mirrored from right to left" width="100%"></picture></p>
 
-Release notes: [1.1.0](https://github.com/shadijhade/glint/releases/tag/v1.1.0) · [Every release](https://github.com/shadijhade/glint/releases) · 1.0 brought [themes and plugins](https://github.com/shadijhade/glint/releases/tag/v1.0.0), 0.27 put [several folders in one tab](https://github.com/shadijhade/glint/releases/tag/v0.27.0), 0.26 showed [Glint in other programs' dialogs](https://github.com/shadijhade/glint/releases/tag/v0.26.0), 0.25 made [deleting and undoing much faster](https://github.com/shadijhade/glint/releases/tag/v0.25.0), 0.24 added [larger text and a sidebar you arrange](https://github.com/shadijhade/glint/releases/tag/v0.24.0), 0.23 made [the preview a place to work](https://github.com/shadijhade/glint/releases/tag/v0.23.0), 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
+Release notes: [1.2.0](https://github.com/shadijhade/glint/releases/tag/v1.2.0) · [Every release](https://github.com/shadijhade/glint/releases) · 1.1 brought [photos, shortcuts and a full portable Glint](https://github.com/shadijhade/glint/releases/tag/v1.1.0), 1.0 [themes and plugins](https://github.com/shadijhade/glint/releases/tag/v1.0.0), 0.27 put [several folders in one tab](https://github.com/shadijhade/glint/releases/tag/v0.27.0), 0.26 showed [Glint in other programs' dialogs](https://github.com/shadijhade/glint/releases/tag/v0.26.0), 0.25 made [deleting and undoing much faster](https://github.com/shadijhade/glint/releases/tag/v0.25.0), 0.24 added [larger text and a sidebar you arrange](https://github.com/shadijhade/glint/releases/tag/v0.24.0), 0.23 made [the preview a place to work](https://github.com/shadijhade/glint/releases/tag/v0.23.0), 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
 ## Benchmarks
 
@@ -290,7 +291,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 ### More to do with files
 
 -   **File Lego.** Drop one file onto another for what the two make together: files packed into an archive, two files compared, a checksum checked.
--   **Archives and disk images open like folders.** Zip, 7z, RAR, tar and the rest, ISO, VHDX and WIM images and installers, read-only, with nothing extracted until a file's bytes are needed. Compress to zip, 7z or tar.zst, a zip or a 7z with a password.
+-   **Archives and disk images open like folders.** Zip, 7z, RAR, tar and the rest, ISO, VHDX and WIM images and installers, with nothing extracted until a file's bytes are needed. A zip or a 7z takes files too: drop or paste them in. Compress to zip, 7z or tar.zst, a zip or a 7z with a password.
 -   **Batch rename** with a live preview, by pattern or by example.
 
 [More about media →](docs/features.md#media) · [Archives →](docs/features.md#archives-and-disk-images)
@@ -333,7 +334,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 -   **Windows' own file engine** for big copies, moves to another drive and name conflicts. Glint does the quick work itself, several times faster, and `Ctrl+Z` works either way.
 -   **Windows' own menu** on `Shift`+right-click, Properties and Open with, and OneDrive's sync marks.
--   **Mica and your accent color**, the Recycle Bin as a place, and the taskbar button's jump list.
+-   **Your accent color**, Mica if you like it (**Settings → Appearance → Backdrop**), the Recycle Bin as a place, and the taskbar button's jump list.
 -   **Open in Glint** from File Explorer, `Win+E` and folders that open in Glint by default (installer copy), and `Ctrl+G` or `Ctrl+Alt+G` to take any file dialog to Glint's folder.
 -   **A touchpad that taps back**, on haptic Precision Touchpads: light taps for zoom steps, the end of a list and a matching checksum.
 -   **Settings that find themselves.** An Overview of how Glint is set up, and a search box for any setting.
@@ -403,6 +404,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+Shift+D` | Dual pane on or off |
 | `Ctrl+Shift+M` | Compare the two panes |
 | `Ctrl+Shift+U` | Swap the panes |
+| `Ctrl+Shift+O` | Show this folder in the other pane too (with one pane: beside itself) |
 | `Ctrl+Alt+← → ↑ ↓` · `Ctrl+Alt+Shift+← → ↑ ↓` | Go to the tiled pane on that side · move the current pane there |
 | `Ctrl+Shift+Enter` · `Ctrl+Shift+G` | Zoom one tiled pane to fill the tab (again: put it back) · cycle pane layouts |
 | `Ctrl+M` | Compare two selected files (or one selected in each pane) |
@@ -426,6 +428,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste (works with File Explorer too; a copied picture or text pastes as a new file) |
 | `Ctrl+Shift+C` | Copy path |
 | `F2` | Rename (several selected: batch rename) |
+| `Ctrl+D` | After two renames with `F2`: rename the files like them the same way |
 | `Ctrl+Shift+R` | Batch rename the selection, or every item in the folder |
 | `Ctrl+Shift+K` | Clean up the folder shown: build output, empty folders, leftovers and big files |
 | `Delete` / `Shift+Delete` | Move to the Recycle Bin / delete permanently (in the Recycle Bin, `Delete` deletes for good, once asked) |
@@ -582,11 +585,11 @@ Glint 1.0 made it a fast, native explorer with themes and plugins on Windows x64
 
 -   [ ] **Keyboard shortcut presets** — switchable sets for people coming from Total Commander, Directory Opus, or Vim.
 -   [ ] **Built-in Properties & deep media inspection** ([#73](https://github.com/shadijhade/glint/issues/73)) — a fast native properties view (permissions, NTFS streams, marks, hashes, video/audio codecs, bitrates, and camera EXIF) without waiting on the OS sheet.
--   [ ] **Photo & creative layouts** ([#91](https://github.com/shadijhade/glint/issues/91), [#108](https://github.com/shadijhade/glint/issues/108)) — custom folder icon styles, and built-in HEIC/AVIF decoding without needing external Store codecs.
+-   [ ] **Photo & creative layouts** ([#91](https://github.com/shadijhade/glint/issues/91), [#108](https://github.com/shadijhade/glint/issues/108)) — custom folder icon styles, and built-in HEIC decoding without needing external Store codecs.
 -   [ ] **Duplicate finder & zero-copy deduplication** — fast size → partial-hash → BLAKE3 duplicate discovery across folders or whole indexed drives, with side-by-side preview and optional hard-link or ReFS/APFS block-clone deduplication to reclaim space safely.
 -   [ ] **Live smart folders & local rules** — saved searches in the sidebar that stay live as files change, plus optional user-approved folder rules (auto-label, auto-tag, sort downloads, or clean stale artifacts on demand).
 -   [ ] **Faster network, ReFS & Everything** ([#126](https://github.com/shadijhade/glint/issues/126)) — smarter directory and thumbnail caching for SMB/NAS shares, full ReFS/Dev Drive verification, and optional integration with an existing Everything index when running Glint in portable mode.
--   [ ] **Pinyin sorting & initial search, plus more languages** ([#30](https://github.com/shadijhade/glint/issues/30)) — Chinese pinyin collation and initial-letter matching alongside the 10 existing interface languages.
+-   [ ] **Pinyin initial search, plus more languages** ([#30](https://github.com/shadijhade/glint/issues/30)) — initial-letter matching for Chinese names, and more languages beside the 10 the interface has.
 
 ### Ecosystem & workflows
 
@@ -595,8 +598,9 @@ Glint 1.0 made it a fast, native explorer with themes and plugins on Windows x64
 -   [ ] **First-class CLI & workspace automation** — script Glint from terminals and tools: open named workspaces or tiled pane groups, query the instant search index, inspect or edit marks, and run reproducible batch operations.
 
 <details>
-<summary><b>Shipped (0.10 – 1.1)</b></summary>
+<summary><b>Shipped (0.10 – 1.2)</b></summary>
 
+-   [x] **1.2**: files into open zip and 7z archives, Glint's own window for copies and deletes, the interface's language in Settings, the sound of videos that Windows can't play, AVIF without extensions, Windows' own menu for a folder's empty space, and names in the order of your region
 -   [x] **1.1**: a Photos view, shortcuts of your own, folders with their Windows icons, phones and cameras over USB, and a portable Glint with instant search, `Win+E` and updates
 -   [x] **1.0**: whole-window themes with a 92-theme gallery, plugins that say first what they may do, with a marketplace, Quick Look photo sorting and animated GIFs, `F7` / `Ctrl+Shift+S` / `Ctrl+Y` / `Ctrl+J`, smart `F2` rename suggestions, sidebar program pins and hover-expand, Brazilian Portuguese and Hebrew
 -   [x] **0.27**: several folders tiled in one tab (mosaic & pinned groups), portable mode (`Glint-portable.zip`), rebuilt Settings

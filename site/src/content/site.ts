@@ -119,11 +119,11 @@ export const FIND = {
 export const THEMES = {
   label: "Themes & plugins",
   lines: ["Change how it looks.", "And what it does."],
-  /** The counts are those of the day 1.0 came out: "to begin with" stays true as the galleries grow. */
+  /** The counts are those of the day 1.2 came out: "to begin with" stays true as the galleries grow. */
   cards: [
     {
       sheet: "themes",
-      title: "92 themes to begin with",
+      title: "117 themes to begin with",
       text: "A theme changes colors, icons, shapes, fonts and what is behind it all, with snow, rain and fireflies that move. Try one on your own window, and keep all of it or only the parts you like.",
       alt: "Glint's window in four themes: a pixel adventure, glowing lava, the northern lights, and a whale that carries a village through the sky",
       link: "See the themes",
@@ -131,7 +131,7 @@ export const THEMES = {
     },
     {
       sheet: "plugins",
-      title: "15 plugins to begin with",
+      title: "17 plugins to begin with",
       text: "Plugins add what Glint doesn't have: Git, tools for photos, videos, PDFs and mail, 3D models as thumbnails, files on servers. Glint says what a plugin may do before you install it.",
       alt: "Four plugins at work in Glint: a film being cut, the pages of a PDF being put in order, a 3D model in the preview, and a photo before and after its colors are changed",
       link: "See the plugins",
