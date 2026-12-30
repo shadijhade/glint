@@ -666,6 +666,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
 #: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -704,6 +705,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
 #: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -6653,6 +6655,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/transfer.rs
 #: crates/glint-views/src/dialogs/mod.rs
@@ -7545,6 +7548,7 @@ msgid "Checking the copy"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "Paused"
 msgstr ""
 
@@ -7609,6 +7613,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/appearance.rs
@@ -7622,11 +7627,13 @@ msgid "{n}%"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "{done} of {total}"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "{speed}/s"
 msgstr ""
 
@@ -7636,14 +7643,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "{what} went without marks"
-msgstr ""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Moving “{name}” to “{dest}”"
-msgstr ""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Copying “{name}” to “{dest}”"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
@@ -7668,14 +7667,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Couldn't copy “{name}” to “{dest}”"
-msgstr ""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Moving {what} to “{dest}”"
-msgstr ""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Copying {what} to “{dest}”"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
@@ -7707,6 +7698,22 @@ msgid "Couldn't copy {what} to “{dest}”"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moving “{name}” to “{dest}”"
+msgstr ""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copying “{name}” to “{dest}”"
+msgstr ""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moving {what} to “{dest}”"
+msgstr ""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copying {what} to “{dest}”"
+msgstr ""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Nothing was copied to “{dest}”"
 msgstr ""
 
@@ -7729,25 +7736,25 @@ msgid "From {from} to {to}"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Resume"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Pause: a file half-copied waits where it is"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Cancel: what's copied stays, a file half-copied goes"
-msgstr ""
-
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "{title}: {n}%"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
@@ -7763,6 +7770,7 @@ msgid "All done"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "Waiting for your answer"
 msgstr ""
 
@@ -7787,6 +7795,7 @@ msgid "Hide the copy queue"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Jobs"
 msgstr ""
 
@@ -9876,6 +9885,62 @@ msgstr ""
 
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
+msgstr ""
+
+#. asked when someone closes the window that shows several copies, moves and deletes.
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Cancel all of them?"
+msgstr ""
+
+#. the other answer to "Cancel all of them?".
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Keep going"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Cancel all"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Copying {what}…"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Moving {what}…"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Deleting “{name}”…"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Deleting {what}…"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Restoring “{name}”…"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Restoring {what}…"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Counting the items…"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Stopping…"
+msgstr ""
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/components/sliding_bar.rs
+msgid "{title}: {n}%"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/files.rs
@@ -12919,6 +12984,18 @@ msgid ""
 "at a time, and moves files to another place on their drive at once. Big "
 "copies, folders to move, and what needs a question are left to Windows. Off, "
 "Windows does all of it"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show progress in Glint's own window"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A copy, move or delete that takes a while says how far it is, with Pause and "
+"Cancel. Off, Windows' own window does. It also does when a name is taken, as "
+"Windows then asks what to keep"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
@@ -17878,10 +17955,6 @@ msgid "{n} chosen"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Stopping…"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
 msgstr ""
 
@@ -21604,22 +21677,6 @@ msgstr ""
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't link {what}"
-msgstr ""
-
-#: crates/glint-views/src/notices.rs
-msgid "Copying {what}…"
-msgstr ""
-
-#: crates/glint-views/src/notices.rs
-msgid "Moving {what}…"
-msgstr ""
-
-#: crates/glint-views/src/notices.rs
-msgid "Deleting {what}…"
-msgstr ""
-
-#: crates/glint-views/src/notices.rs
-msgid "Restoring {what}…"
 msgstr ""
 
 #. shown when Undo (Ctrl+Z) was pressed again and waits for the one before it to end.

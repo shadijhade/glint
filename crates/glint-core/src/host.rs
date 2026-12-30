@@ -68,6 +68,8 @@ pub enum Event {
     Search(crate::SearchEvent),
     /// The copy queue's jobs as they are now (`queue.rs`).
     CopyQueue(Vec<crate::queue::JobView>),
+    /// What Windows' copy engine is at for longer than a moment, as it is now (`shell/progress.rs`).
+    Operations(Vec<crate::shell::progress::Operation>),
     /// The Gallery read the dates of more of its pictures (`gallery.rs`).
     GalleryDated,
     /// A Glint that stood in for another program's file dialog has something to remember (`file_dialog.rs`).

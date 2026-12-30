@@ -271,13 +271,19 @@ fn a_switch_for_light_and_dark_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
-fn fast_moves_stay_out_of_the_file_until_they_are_switched_off() {
+fn fast_moves_and_glints_own_progress_stay_out_of_the_file_until_they_are_switched_off() {
     let mut state = AppState::default();
-    assert!(state.settings.transfers.fast);
-    assert!(!persisted_json(&state).unwrap().contains("fastMoves"));
+    let transfers = state.settings.transfers;
+    assert!(transfers.fast && transfers.own_progress);
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("fastMoves") && !json.contains("ownProgress"), "{json}");
     state.settings.transfers.fast = false;
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""fastMoves":false"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+    state.settings.transfers.own_progress = false;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""ownProgress":false"#), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 

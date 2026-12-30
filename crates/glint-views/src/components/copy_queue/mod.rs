@@ -14,6 +14,7 @@ mod job;
 mod tests;
 
 use crate::components::panel_header::{Header, header_row, tool_button};
+use crate::components::sliding_bar::{Ids, Slide, sliding_bar};
 use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
 use crate::platform::window_state::{ask_for_attention, taskbar_progress};
@@ -22,7 +23,7 @@ use glint_core::queue::{Failure, FailureKind, JobKind, JobState, JobView};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, saturating_u64};
 use glint_model::paths::base_name;
-use gpui_kit::{Animation, AnimationExt as _, FocusHandle, HighlightStyle, KeyDownEvent, ScrollStrategy, StyledText};
+use gpui_kit::{FocusHandle, HighlightStyle, KeyDownEvent, ScrollStrategy, StyledText};
 use job::{failures_label, went_well};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -32,6 +33,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use job::{finished, job_from, job_title, some_of, status_line, taskbar};
+pub(super) use job::{time_left, under_way};
 
 /// What the panel asks of the queue: core's `queue_*` functions, one for each button.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,9 +138,8 @@ pub struct CopyQueue {
     all: HashSet<u64>,
     /// Jobs whose list of what didn't go is open.
     errors_open: HashMap<u64, ErrorList>,
-    /// How far each running job's bar was and is going to, so it slides to the new number between two of core's
-    /// news (150 ms apart) instead of jumping: `(from, to, version)`, the version names the slide.
-    slides: HashMap<u64, (f32, f32, u32)>,
+    /// How far each running job's bar is.
+    slides: HashMap<u64, Slide>,
     /// The panel's keyboard focus (a press inside it takes it), so Escape can hide it.
     focus: FocusHandle,
     /// Whether the pointer is on the panel.
@@ -261,10 +262,7 @@ impl CopyQueue {
         self.slides.retain(|id, _| jobs.iter().any(|j| j.id == *id));
         for job in &jobs {
             let to = nearest_f32(share_of(job) / 100.0);
-            let slide = self.slides.entry(job.id).or_insert((to, to, 0));
-            if (slide.1 - to).abs() > f32::EPSILON {
-                *slide = (slide.1, to, slide.2.wrapping_add(1));
-            }
+            self.slides.entry(job.id).or_insert_with(|| Slide::at(to)).go_to(to);
         }
         let asks = asks_anew(&self.jobs, &jobs);
         if self.open {
@@ -355,10 +353,6 @@ fn asks_anew(before: &[JobView], jobs: &[JobView]) -> bool {
         .filter(asks)
         .any(|job| !before.iter().filter(asks).any(|asked| asked.id == job.id))
 }
-
-/// How long a bar takes to reach the number core just told: as long as core waits between news, so it is always
-/// on its way and never waits.
-const SLIDE: Duration = Duration::from_millis(150);
 
 /// How long the panel stays once every job has gone well: as long as a notice that asks for nothing.
 const STAYS_FOR: Duration = Duration::from_secs(5);
@@ -469,54 +463,6 @@ impl CopyQueue {
         row_start().flex_none().gap(space(0.5)).child(toggle).child(cancel)
     }
 
-    /// The progress bar of a job that has not ended, sliding from where it was to where it is.
-    fn job_bar(
-        job: &JobView,
-        key: usize,
-        title: &SharedString,
-        share: f64,
-        (slide_from, slide_to, version): (f32, f32, u32),
-        reduce: bool,
-        t: &theme::Tokens,
-    ) -> impl IntoElement + use<> {
-        let fill = if job.state == JobState::Paused {
-            t.warning
-        } else {
-            t.primary
-        };
-        row_start()
-            .id(("copy-queue-progress", key))
-            .role(Role::ProgressIndicator)
-            .aria_label(t!(
-                "{title}: {n}%",
-                title = title.clone(),
-                n = saturating_u64(share.round())
-            ))
-            .test_support()
-            .h(space(1.5))
-            .w_full()
-            .overflow_hidden()
-            .rounded_full()
-            .bg(t.muted)
-            .child(
-                div()
-                    .id(("copy-queue-fill", key))
-                    .h_full()
-                    .w(relative(slide_to))
-                    .rounded_full()
-                    .bg(fill)
-                    // Slides from where the bar was to where it is, once for each news of core's.
-                    .with_animation(
-                        ("copy-queue-slide", key * 65_536 + version as usize),
-                        Animation::new(SLIDE),
-                        move |fill, delta| {
-                            let delta = if reduce { 1.0 } else { delta };
-                            fill.w(relative(slide_from + (slide_to - slide_from) * delta))
-                        },
-                    ),
-            )
-    }
-
     /// The pill that stands for the closed panel: the share done, or that the queue asks.
     fn pill(running: &[&JobView], asking: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let bytes: u64 = running.iter().map(|j| j.bytes).sum();
@@ -622,16 +568,11 @@ impl CopyQueue {
     /// One job: title, status, its buttons, the bar, the file it's on, the question, the errors.
     fn job_card(&self, job: &JobView, last: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let reduce = cx.reduce_motion();
         let id = job.id;
         let key = job_key(id);
         let over = finished(job);
         let share = share_of(job);
-        let (slide_from, slide_to, version) = self
-            .slides
-            .get(&id)
-            .copied()
-            .unwrap_or_else(|| (0., nearest_f32(share / 100.0), 0));
+        let slide = self.slides.get(&id).copied().unwrap_or_default();
         let title = SharedString::from(job_title(job));
         let status = SharedString::from(status_line(job));
 
@@ -664,7 +605,15 @@ impl CopyQueue {
             .children(buttons)
             .children(done_mark);
 
-        let bar = (!over).then(|| Self::job_bar(job, key, &title, share, (slide_from, slide_to, version), reduce, &t));
+        let bar = (!over).then(|| {
+            let fill = if job.state == JobState::Paused {
+                t.warning
+            } else {
+                t.primary
+            };
+            let ids = Ids("copy-queue-progress", "copy-queue-fill", "copy-queue-slide");
+            sliding_bar(&ids, key, &title, share, slide, fill, cx)
+        });
 
         let current = job.current.clone().filter(|c| !over && !c.is_empty()).map(|current| {
             div()

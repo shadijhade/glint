@@ -29,7 +29,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{IsWindowEnabled, SetFocus};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, DestroyWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW,
     GA_PARENT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetClientRect,
@@ -102,6 +102,12 @@ impl Hwnd {
     pub fn is_enabled(self) -> bool {
         // SAFETY: Windows checks the handle, the only argument.
         unsafe { IsWindowEnabled(self.get()) }.as_bool()
+    }
+
+    /// Has the window take the mouse and the keyboard again, while the dialog that it waits for is still open.
+    pub fn enable(self) {
+        // SAFETY: Windows checks the handle; the rest is a yes. The result says how the window was before.
+        let _ = unsafe { EnableWindow(self.get(), true) };
     }
 
     /// Whether the window stays above every window that isn't topmost too, as a screenshot tool's layer over the screen
@@ -441,7 +447,8 @@ impl Hwnd {
     }
 
     /// The id of the thread that made the window. Zero for a handle with no window.
-    pub(crate) fn thread_id(self) -> u32 {
+    #[must_use]
+    pub fn thread_id(self) -> u32 {
         // SAFETY: Windows checks the handle, and nothing is written.
         unsafe { GetWindowThreadProcessId(self.get(), None) }
     }
@@ -1338,6 +1345,18 @@ mod tests {
         hidden.0.set_owner(owner);
         // SAFETY: a window this thread just made, which nothing else destroys.
         unsafe { OwnedWindow::new(hidden.0.get()) }
+    }
+
+    #[test]
+    fn a_window_that_waits_for_its_dialog_takes_input_again() {
+        let window = Hidden::new();
+        assert!(window.0.is_enabled());
+        // As a dialog does with its owner.
+        // SAFETY: the window is this test's, and the rest is a no.
+        let _ = unsafe { EnableWindow(window.0.get(), false) };
+        assert!(!window.0.is_enabled());
+        window.0.enable();
+        assert!(window.0.is_enabled());
     }
 
     #[test]

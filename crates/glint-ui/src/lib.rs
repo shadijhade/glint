@@ -93,12 +93,13 @@ pub fn run() -> i32 {
         // Closing the last window quits. With the tray keeping Glint running, closing only hides the window
         // (startup.rs), so this doesn't come.
         cx.on_window_closed(|cx, _| {
-            // The Quick Search window, made ahead of time and only ever hidden, doesn't keep the app open.
+            // The Quick Search window, made ahead of time and only ever hidden, doesn't keep the app open. Nor does that of
+            // the copies, which end with the app.
             let windows = cx.windows();
-            if windows
-                .iter()
-                .all(|window| components::quick_search::is_quick_window(cx, *window))
-            {
+            if windows.iter().all(|window| {
+                components::quick_search::is_quick_window(cx, *window)
+                    || components::operations::is_operations_window(cx, *window)
+            }) {
                 components::quick_search::close(cx);
                 cx.quit();
             }

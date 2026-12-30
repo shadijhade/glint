@@ -691,6 +691,7 @@ msgstr "לא ניתן להחזיר לקדמותם: {items} ({names})."
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
 #: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -730,6 +731,7 @@ msgstr "פריט אחד"
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
 #: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -3046,6 +3048,12 @@ msgstr "החלונית השנייה"
 msgid "Swap the panes"
 msgstr "החלפת החלוניות"
 
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Show this folder in the other pane"
+msgstr "הצג תיקייה זו בחלונית השנייה"
+
 #: crates/glint-kit/src/actions.rs
 msgid "The pane on that side"
 msgstr "החלונית שבאותו צד"
@@ -3394,6 +3402,12 @@ msgstr "החלונית שמתחת"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Swap panes"
 msgstr "החלף חלוניות"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open the other pane's folder here"
+msgstr "פתח כאן את התיקייה שבחלונית השנייה"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
 msgid "Move the pane to the left"
@@ -6853,6 +6867,7 @@ msgstr "עוד"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/transfer.rs
 #: crates/glint-views/src/dialogs/mod.rs
@@ -7777,6 +7792,7 @@ msgid "Checking the copy"
 msgstr "בודק את ההעתקה"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "Paused"
 msgstr "מושהה"
 
@@ -7841,6 +7857,7 @@ msgstr "{n} נבדקו"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/appearance.rs
@@ -7854,11 +7871,13 @@ msgid "{n}%"
 msgstr "{n}%"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "{done} of {total}"
 msgstr "{done} מתוך {total}"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "{speed}/s"
 msgstr "{speed}/שנייה"
 
@@ -7869,14 +7888,6 @@ msgstr "לא עברו: {what}"
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "{what} went without marks"
 msgstr "עברו ללא סימונים: {what}"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Moving “{name}” to “{dest}”"
-msgstr "מעביר את \"{name}\" אל \"{dest}\""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Copying “{name}” to “{dest}”"
-msgstr "מעתיק את \"{name}\" אל \"{dest}\""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Moved “{name}” to “{dest}”"
@@ -7901,14 +7912,6 @@ msgstr "לא ניתן להעביר את \"{name}\" אל \"{dest}\""
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Couldn't copy “{name}” to “{dest}”"
 msgstr "לא ניתן להעתיק את \"{name}\" אל \"{dest}\""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Moving {what} to “{dest}”"
-msgstr "מעביר {what} אל \"{dest}\""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Copying {what} to “{dest}”"
-msgstr "מעתיק {what} אל \"{dest}\""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/notices.rs
@@ -7939,6 +7942,22 @@ msgid "Couldn't copy {what} to “{dest}”"
 msgstr "לא ניתן להעתיק {what} אל \"{dest}\""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moving “{name}” to “{dest}”"
+msgstr "מעביר את \"{name}\" אל \"{dest}\""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copying “{name}” to “{dest}”"
+msgstr "מעתיק את \"{name}\" אל \"{dest}\""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moving {what} to “{dest}”"
+msgstr "מעביר {what} אל \"{dest}\""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copying {what} to “{dest}”"
+msgstr "מעתיק {what} אל \"{dest}\""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Nothing was copied to “{dest}”"
 msgstr "דבר לא הועתק אל \"{dest}\""
 
@@ -7961,26 +7980,26 @@ msgid "From {from} to {to}"
 msgstr "מ-{from} אל {to}"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Resume"
 msgstr "המשך"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "השהה"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Pause: a file half-copied waits where it is"
 msgstr "השהה: קובץ שהועתק חלקית ממתין במקומו"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Cancel: what's copied stays, a file half-copied goes"
 msgstr "ביטול: מה שכבר הועתק נשאר, קובץ שהועתק חלקית מוסר"
-
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "{title}: {n}%"
-msgstr "{title}: {n}%"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "The copy queue asks you"
@@ -7995,6 +8014,7 @@ msgid "All done"
 msgstr "הכול הושלם"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "Waiting for your answer"
 msgstr "ממתין לתשובתך"
 
@@ -8019,6 +8039,7 @@ msgid "Hide the copy queue"
 msgstr "הסתר את תור ההעתקות"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Jobs"
 msgstr "משימות"
 
@@ -9864,10 +9885,6 @@ msgstr "שנה שם לפריטים בתיקייה זו…"
 msgid "Check files in this folder"
 msgstr "בדוק קבצים בתיקייה זו"
 
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Show more options"
-msgstr "הצג אפשרויות נוספות"
-
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Paste into each selected folder"
@@ -10169,6 +10186,10 @@ msgid "Read-only: inside an archive"
 msgstr "לקריאה בלבד: בתוך ארכיון"
 
 #: crates/glint-views/src/components/menus/item.rs
+msgid "Show more options"
+msgstr "הצג אפשרויות נוספות"
+
+#: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: Windows keeps this folder closed"
 msgstr "לקריאה בלבד: Windows שומרת תיקייה זו סגורה"
 
@@ -10288,6 +10309,62 @@ msgstr "הוצג תוך {time}"
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
 msgstr "שינוי גודל החלוניות"
+
+#. asked when someone closes the window that shows several copies, moves and deletes.
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Cancel all of them?"
+msgstr "לבטל את כולן?"
+
+#. the other answer to "Cancel all of them?".
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Keep going"
+msgstr "המשך"
+
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Cancel all"
+msgstr "בטל את כולן"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Copying {what}…"
+msgstr "מעתיק: {what}…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Moving {what}…"
+msgstr "מעביר: {what}…"
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Deleting “{name}”…"
+msgstr "מוחק את \"{name}\"…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Deleting {what}…"
+msgstr "מוחק: {what}…"
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Restoring “{name}”…"
+msgstr "משחזר את \"{name}\"…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Restoring {what}…"
+msgstr "משחזר: {what}…"
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Counting the items…"
+msgstr "סופר את הפריטים…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Stopping…"
+msgstr "עוצר…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/components/sliding_bar.rs
+msgid "{title}: {n}%"
+msgstr "{title}: {n}%"
 
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Compress the selection to a zip file"
@@ -10468,18 +10545,8 @@ msgid "Compare panes: highlight differences between both panes"
 msgstr "השווה חלוניות: הדגש הבדלים בין שתי החלוניות"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Show this folder in the other pane"
-msgstr "הצג תיקייה זו בחלונית השנייה"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show this folder side by side"
 msgstr "הצג תיקייה זו זה לצד זה"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open the other pane's folder here"
-msgstr "פתח כאן את התיקייה שבחלונית השנייה"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Extract the file next to the archive"
@@ -13533,6 +13600,21 @@ msgstr ""
 "Glint מעתיק בעצמו קבצים קטנים ותיקיות בין כונני SSD במחשב זה, כמה במקביל, "
 "ומעביר קבצים למקום אחר באותו כונן באופן מיידי. העתקות גדולות, העברת תיקיות "
 "ומה שדורש שאלה נשארים ל-Windows. כשכבוי, Windows מבצע הכל"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show progress in Glint's own window"
+msgstr "הצג את ההתקדמות בחלון של Glint"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A copy, move or delete that takes a while says how far it is, with Pause and "
+"Cancel. Off, Windows' own window does. It also does when a name is taken, as "
+"Windows then asks what to keep"
+msgstr ""
+"העתקה, העברה או מחיקה שנמשכת זמן מה מראה כמה כבר נעשה, עם \"השהה\" "
+"ו\"ביטול\". כשזה כבוי, מופיע החלון של Windows. הוא מופיע גם כששם כבר תפוס, "
+"כי Windows שואל אז מה להשאיר"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18829,10 +18911,6 @@ msgid "{n} chosen"
 msgstr "{n} נבחרו"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Stopping…"
-msgstr "עוצר…"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
 msgstr "חפש שוב"
 
@@ -23100,22 +23178,6 @@ msgstr "לא ניתן להדביק כקישור"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't link {what}"
 msgstr "לא ניתן לקשר: {what}"
-
-#: crates/glint-views/src/notices.rs
-msgid "Copying {what}…"
-msgstr "מעתיק: {what}…"
-
-#: crates/glint-views/src/notices.rs
-msgid "Moving {what}…"
-msgstr "מעביר: {what}…"
-
-#: crates/glint-views/src/notices.rs
-msgid "Deleting {what}…"
-msgstr "מוחק: {what}…"
-
-#: crates/glint-views/src/notices.rs
-msgid "Restoring {what}…"
-msgstr "משחזר: {what}…"
 
 #. shown when Undo (Ctrl+Z) was pressed again and waits for the one before it to end.
 #: crates/glint-views/src/notices.rs

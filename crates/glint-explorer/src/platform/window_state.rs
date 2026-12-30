@@ -582,6 +582,14 @@ pub fn taskbar_progress(window: &gpui_kit::Window, state: ProgressState, complet
     }
 }
 
+/// Sets the taskbar button's progress bar for a `window` that goes with its work, so that nothing of it is there to flash at the
+/// end. Best effort. Call on the UI thread.
+pub fn taskbar_share(window: &gpui_kit::Window, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
+    if let Some(hwnd) = crate::core_bridge::hwnd_of(window) {
+        imp::taskbar_share(hwnd, state, completed, total);
+    }
+}
+
 /// Flashes the taskbar button of `window` when another program is in front, for a question that waits there. Best effort. Call
 /// on the UI thread.
 pub fn ask_for_attention(window: &gpui_kit::Window) {
@@ -734,6 +742,11 @@ mod imp {
         if ended {
             flash_unless_in_front(window);
         }
+        taskbar_share(window, state, completed, total);
+    }
+
+    /// Sets the bar on the taskbar button of `window`.
+    pub(super) fn taskbar_share(window: Hwnd, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
         let Some(bar) = taskbar() else {
             return;
         };

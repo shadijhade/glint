@@ -53,7 +53,12 @@ pub(super) fn left(job: &JobView) -> String {
     if job.speed <= 0.0 || job.speed.is_nan() || job.bytes_done >= job.bytes {
         return String::new();
     }
-    let (seconds, minutes) = rounded(glint_model::num::nearest_f64(job.bytes - job.bytes_done) / job.speed);
+    time_left(glint_model::num::nearest_f64(job.bytes - job.bytes_done) / job.speed)
+}
+
+/// What is left of a copy's time, in words: "8 s left", "2 min left".
+pub(in crate::components) fn time_left(seconds: f64) -> String {
+    let (seconds, minutes) = rounded(seconds);
     if seconds < 60 {
         t!("{n} s left", n = seconds).to_string()
     } else if minutes < 60 {
@@ -199,21 +204,17 @@ pub fn job_title(job: &JobView) -> String {
         "" => job.dest.as_str(),
         name => name,
     };
-    let reached = Reached::of(job.state);
+    let Some(reached) = Reached::of(job.state) else {
+        return under_way(job.kind, Subject::of(&job.sources), dest).into();
+    };
     let (kind, done) = match reached {
         Reached::Done => job.outcome(),
-        _ => (job.kind, job.sources.len()),
+        Reached::Stopped | Reached::Failed => (job.kind, job.sources.len()),
     };
     if done < job.sources.len() {
         return some_of((kind, done), job.sources.len(), dest).into();
     }
     match (Subject::of(&job.sources), reached, kind) {
-        (Subject::One(name), Reached::Going, JobKind::Move) => {
-            t!("Moving “{name}” to “{dest}”", name = name, dest = dest)
-        }
-        (Subject::One(name), Reached::Going, JobKind::Copy) => {
-            t!("Copying “{name}” to “{dest}”", name = name, dest = dest)
-        }
         (Subject::One(name), Reached::Done, JobKind::Move) => {
             t!("Moved “{name}” to “{dest}”", name = name, dest = dest)
         }
@@ -235,8 +236,6 @@ pub fn job_title(job: &JobView) -> String {
         (Subject::Many(n), reached, kind) => {
             let what = plural(n, "item");
             match (reached, kind) {
-                (Reached::Going, JobKind::Move) => t!("Moving {what} to “{dest}”", what = what, dest = dest),
-                (Reached::Going, JobKind::Copy) => t!("Copying {what} to “{dest}”", what = what, dest = dest),
                 (Reached::Done, JobKind::Move) => t!("Moved {what} to “{dest}”", what = what, dest = dest),
                 (Reached::Done, JobKind::Copy) => t!("Copied {what} to “{dest}”", what = what, dest = dest),
                 (Reached::Stopped, JobKind::Move) => {
@@ -251,6 +250,20 @@ pub fn job_title(job: &JobView) -> String {
         }
     }
     .to_string()
+}
+
+/// What a copy or a move that goes on is called: "Copying 3 items to “Backup”".
+pub(in crate::components) fn under_way(kind: JobKind, what: Subject, dest: &str) -> SharedString {
+    match (what, kind) {
+        (Subject::One(name), JobKind::Move) => t!("Moving “{name}” to “{dest}”", name = name, dest = dest),
+        (Subject::One(name), JobKind::Copy) => t!("Copying “{name}” to “{dest}”", name = name, dest = dest),
+        (Subject::Many(n), JobKind::Move) => {
+            t!("Moving {what} to “{dest}”", what = plural(n, "item"), dest = dest)
+        }
+        (Subject::Many(n), JobKind::Copy) => {
+            t!("Copying {what} to “{dest}”", what = plural(n, "item"), dest = dest)
+        }
+    }
 }
 
 /// What is said of a job that copied or moved only some `of` its items: "Copied 17 of 31 items to “Backup”".
@@ -279,11 +292,9 @@ pub fn some_of(did: (JobKind, usize), of: usize, dest: &str) -> SharedString {
     }
 }
 
-/// How far a job got, as its title says it.
+/// How far a job that has ended got, as its title says it.
 #[derive(Clone, Copy)]
 enum Reached {
-    /// Waiting, under way, paused or asking.
-    Going,
     /// Finished.
     Done,
     /// Cancelled.
@@ -293,18 +304,18 @@ enum Reached {
 }
 
 impl Reached {
-    /// How far a job in `state` got.
-    fn of(state: JobState) -> Reached {
+    /// How far a job in `state` got. `None` while it waits, goes on, is paused or asks.
+    fn of(state: JobState) -> Option<Reached> {
         match state {
             JobState::Waiting
             | JobState::Planning
             | JobState::Copying
             | JobState::Checking
             | JobState::Paused
-            | JobState::Asking => Reached::Going,
-            JobState::Done => Reached::Done,
-            JobState::Cancelled => Reached::Stopped,
-            JobState::Failed => Reached::Failed,
+            | JobState::Asking => None,
+            JobState::Done => Some(Reached::Done),
+            JobState::Cancelled => Some(Reached::Stopped),
+            JobState::Failed => Some(Reached::Failed),
         }
     }
 }

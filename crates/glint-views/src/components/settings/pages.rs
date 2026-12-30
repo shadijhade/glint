@@ -1041,6 +1041,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Copying,
+        glint_model::english!("Show progress in Glint's own window"),
+        "copies moves deletes dialog windows bar speed pause cancel",
+    ),
+    entry(
+        Page::Copying,
         glint_model::english!("Check each copy the queue makes"),
         "verify copies checksum",
     ),
@@ -1371,10 +1376,11 @@ mod tests {
             ("node_modules", "Skip what .gitignore lists"),
             ("clear history", "Save search history"),
             ("delete history", "Save search history"),
-            ("progress bar", "Drive bar color"),
         ] {
             assert_eq!(labels(typed), [row], "{typed}");
         }
+        let bars = ["Drive bar color", "Show progress in Glint's own window"];
+        assert_eq!(labels("progress bar"), bars);
     }
 
     /// Search knew the settings' English names only, whatever language they were shown in.

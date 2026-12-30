@@ -22,6 +22,7 @@ mod file_op;
 mod imp;
 mod move_by_rename;
 mod pasted;
+pub mod progress;
 mod restore;
 #[cfg(test)]
 mod tests;

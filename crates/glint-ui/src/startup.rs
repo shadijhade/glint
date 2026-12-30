@@ -139,6 +139,7 @@ fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
     start_quick_search(cx);
     glint_core::startup::mark("quick search");
     start_explorer(cx);
+    crate::components::operations::init(cx);
     glint_core::startup::mark("explorer");
     // The disk usage maps, reading glint-core (after the explorer, whose tabs they follow).
     crate::components::disk_usage::init(cx);
@@ -579,9 +580,11 @@ pub(crate) fn start_again(window: &mut Window, cx: &mut App) {
     ask_before_quitting(window, cx, again);
 }
 
-/// Closes the main window after the questions: the hidden Quick Search window goes too, and the app quits.
+/// Closes the main window after the questions: the hidden Quick Search window and that of the copies go too, and the app
+/// quits.
 fn quit_now(window: &mut Window, cx: &mut App) {
     quick_search::close(cx);
+    crate::components::operations::close(cx);
     window.remove_window();
 }
 

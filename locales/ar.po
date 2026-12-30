@@ -705,6 +705,7 @@ msgstr "تعذرت إعادة أسماء العناصر ({items}) كما كان�
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
 #: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -744,6 +745,7 @@ msgstr "عنصر واحد"
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
 #: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -3212,6 +3214,12 @@ msgstr "الجزء الآخر"
 msgid "Swap the panes"
 msgstr "تبديل الجزأين"
 
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Show this folder in the other pane"
+msgstr "عرض هذا المجلد في الجزء الآخر"
+
 #: crates/glint-kit/src/actions.rs
 msgid "The pane on that side"
 msgstr "الجزء الذي في ذلك الاتجاه"
@@ -3562,6 +3570,12 @@ msgstr "الجزء في الأسفل"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Swap panes"
 msgstr "تبديل الجزأين"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open the other pane's folder here"
+msgstr "فتح مجلد الجزء الآخر هنا"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
 msgid "Move the pane to the left"
@@ -7066,6 +7080,7 @@ msgstr "المزيد"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/transfer.rs
 #: crates/glint-views/src/dialogs/mod.rs
@@ -8023,6 +8038,7 @@ msgid "Checking the copy"
 msgstr "جارٍ التحقق من النسخة"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "Paused"
 msgstr "متوقف مؤقتًا"
 
@@ -8087,6 +8103,7 @@ msgstr "تم التحقق: {n}"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/appearance.rs
@@ -8100,11 +8117,13 @@ msgid "{n}%"
 msgstr "{n}%"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "{done} of {total}"
 msgstr "{done} من {total}"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "{speed}/s"
 msgstr "{speed}/s"
 
@@ -8115,14 +8134,6 @@ msgstr "لم يصل {what}"
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "{what} went without marks"
 msgstr "وصل {what} دون العلامات"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Moving “{name}” to “{dest}”"
-msgstr "جارٍ نقل «{name}» إلى «{dest}»"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Copying “{name}” to “{dest}”"
-msgstr "جارٍ نسخ «{name}» إلى «{dest}»"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Moved “{name}” to “{dest}”"
@@ -8147,14 +8158,6 @@ msgstr "تعذر نقل «{name}» إلى «{dest}»"
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Couldn't copy “{name}” to “{dest}”"
 msgstr "تعذر نسخ «{name}» إلى «{dest}»"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Moving {what} to “{dest}”"
-msgstr "يُنقل {what} إلى «{dest}»"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Copying {what} to “{dest}”"
-msgstr "يُنسخ {what} إلى «{dest}»"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/notices.rs
@@ -8185,6 +8188,22 @@ msgid "Couldn't copy {what} to “{dest}”"
 msgstr "لم يُنسخ {what} إلى «{dest}»"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moving “{name}” to “{dest}”"
+msgstr "جارٍ نقل «{name}» إلى «{dest}»"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copying “{name}” to “{dest}”"
+msgstr "جارٍ نسخ «{name}» إلى «{dest}»"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moving {what} to “{dest}”"
+msgstr "يُنقل {what} إلى «{dest}»"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copying {what} to “{dest}”"
+msgstr "يُنسخ {what} إلى «{dest}»"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Nothing was copied to “{dest}”"
 msgstr "لم يُنسخ أي شيء إلى «{dest}»"
 
@@ -8207,26 +8226,26 @@ msgid "From {from} to {to}"
 msgstr "من {from} إلى {to}"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Resume"
 msgstr "استئناف"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "إيقاف مؤقت"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Pause: a file half-copied waits where it is"
 msgstr "إيقاف مؤقت: ينتظر الملف المنسوخ جزئيًا في مكانه"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Cancel: what's copied stays, a file half-copied goes"
 msgstr "إلغاء: يبقى ما نُسخ، ويُزال الملف المنسوخ جزئيًا"
-
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "{title}: {n}%"
-msgstr "{title}: {n}%"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "The copy queue asks you"
@@ -8241,6 +8260,7 @@ msgid "All done"
 msgstr "اكتمل الكل"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/words.rs
 msgid "Waiting for your answer"
 msgstr "في انتظار ردك"
 
@@ -8265,6 +8285,7 @@ msgid "Hide the copy queue"
 msgstr "إخفاء قائمة انتظار النسخ"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/mod.rs
 msgid "Jobs"
 msgstr "المهام"
 
@@ -10304,10 +10325,6 @@ msgstr "إعادة تسمية العناصر في هذا المجلد…"
 msgid "Check files in this folder"
 msgstr "تدقيق الملفات في هذا المجلد"
 
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Show more options"
-msgstr "إظهار مزيد من الخيارات"
-
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Paste into each selected folder"
@@ -10669,6 +10686,10 @@ msgid "Read-only: inside an archive"
 msgstr "للقراءة فقط: داخل أرشيف"
 
 #: crates/glint-views/src/components/menus/item.rs
+msgid "Show more options"
+msgstr "إظهار مزيد من الخيارات"
+
+#: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: Windows keeps this folder closed"
 msgstr "للقراءة فقط: يُبقي Windows هذا المجلد مغلقًا"
 
@@ -10803,6 +10824,62 @@ msgstr "عُرض خلال {time}"
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
 msgstr "تغيير حجم الأجزاء"
+
+#. asked when someone closes the window that shows several copies, moves and deletes.
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Cancel all of them?"
+msgstr "هل تريد إلغاءها كلها؟"
+
+#. the other answer to "Cancel all of them?".
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Keep going"
+msgstr "متابعة"
+
+#: crates/glint-views/src/components/operations/mod.rs
+msgid "Cancel all"
+msgstr "إلغاء الكل"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Copying {what}…"
+msgstr "جارٍ نسخ {what}…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Moving {what}…"
+msgstr "جارٍ نقل {what}…"
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Deleting “{name}”…"
+msgstr "جارٍ حذف «{name}»…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Deleting {what}…"
+msgstr "جارٍ حذف {what}…"
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Restoring “{name}”…"
+msgstr "جارٍ استعادة «{name}»…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/notices.rs
+msgid "Restoring {what}…"
+msgstr "جارٍ استعادة {what}…"
+
+#: crates/glint-views/src/components/operations/words.rs
+msgid "Counting the items…"
+msgstr "جارٍ عدّ العناصر…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Stopping…"
+msgstr "جارٍ الإيقاف…"
+
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/components/sliding_bar.rs
+msgid "{title}: {n}%"
+msgstr "{title}: {n}%"
 
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Compress the selection to a zip file"
@@ -10984,18 +11061,8 @@ msgid "Compare panes: highlight differences between both panes"
 msgstr "مقارنة الجزأين: تمييز الاختلافات بين الجزأين"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Show this folder in the other pane"
-msgstr "عرض هذا المجلد في الجزء الآخر"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show this folder side by side"
 msgstr "عرض هذا المجلد جنبًا إلى جنب"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open the other pane's folder here"
-msgstr "فتح مجلد الجزء الآخر هنا"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Extract the file next to the archive"
@@ -14300,6 +14367,21 @@ msgstr ""
 "عدة منها في آنٍ واحد، وينقل الملفات إلى مكان آخر على محرك الأقراص نفسه "
 "فورًا. أما عمليات النسخ الكبيرة ونقل المجلدات وما يحتاج إلى سؤال فتُترك "
 "لنظام Windows. عند إيقافه، يتولى Windows كل ذلك"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show progress in Glint's own window"
+msgstr "إظهار التقدم في نافذة Glint الخاصة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A copy, move or delete that takes a while says how far it is, with Pause and "
+"Cancel. Off, Windows' own window does. It also does when a name is taken, as "
+"Windows then asks what to keep"
+msgstr ""
+"يظهر مدى تقدم كل نسخ أو نقل أو حذف يستغرق وقتًا، مع «إيقاف مؤقت» و«إلغاء». "
+"وعند إيقاف هذا الخيار تظهر نافذة Windows نفسها. وتظهر أيضًا عندما يكون الاسم "
+"مستخدمًا من قبل، لأن Windows يسأل حينها عما تريد الاحتفاظ به"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -20147,10 +20229,6 @@ msgid "{n} chosen"
 msgstr "المحدد: {n}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Stopping…"
-msgstr "جارٍ الإيقاف…"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
 msgstr "البحث مجددًا"
 
@@ -25624,22 +25702,6 @@ msgstr "تعذر اللصق كارتباط"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't link {what}"
 msgstr "تعذر إنشاء ارتباطات للعناصر ({what})"
-
-#: crates/glint-views/src/notices.rs
-msgid "Copying {what}…"
-msgstr "جارٍ نسخ {what}…"
-
-#: crates/glint-views/src/notices.rs
-msgid "Moving {what}…"
-msgstr "جارٍ نقل {what}…"
-
-#: crates/glint-views/src/notices.rs
-msgid "Deleting {what}…"
-msgstr "جارٍ حذف {what}…"
-
-#: crates/glint-views/src/notices.rs
-msgid "Restoring {what}…"
-msgstr "جارٍ استعادة {what}…"
 
 #. shown when Undo (Ctrl+Z) was pressed again and waits for the one before it to end.
 #: crates/glint-views/src/notices.rs

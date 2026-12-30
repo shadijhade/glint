@@ -711,16 +711,21 @@ fn the_panels_header_names_its_buttons_and_the_bar_slides_to_each_new_number(cx:
     assert_eq!(role_of(&mut visual, "Hide the copy queue"), Some(Role::Button));
     // Two numbers from core: the second starts a slide from the first to it.
     let slide = |visual: &mut VisualTestContext| queue.read_with(visual, |q, _| q.slides.get(&1).copied());
-    assert_eq!(slide(&mut visual), Some((0.4, 0.4, 0)));
+    assert_eq!(slide(&mut visual), Some(Slide::at(0.4)));
     let mut more = job(1, JobState::Copying);
     more.bytes_done = 700;
     tell(&mut visual, &[more.clone()]);
-    settle(&mut visual, |cx| slide(cx).is_some_and(|s| s.2 == 1));
-    assert_eq!(slide(&mut visual), Some((0.4, 0.7, 1)));
+    settle(&mut visual, |cx| slide(cx).is_some_and(|s| s.version == 1));
+    let to_the_next = Slide {
+        from: 0.4,
+        to: 0.7,
+        version: 1,
+    };
+    assert_eq!(slide(&mut visual), Some(to_the_next));
     // The same number again changes nothing (no slide to restart).
     tell(&mut visual, &[more]);
     visual.run_until_parked();
-    assert_eq!(slide(&mut visual), Some((0.4, 0.7, 1)));
+    assert_eq!(slide(&mut visual), Some(to_the_next));
 }
 
 /// Thousands of files found by a search and copied from there come out of as many folders. A card names them in its

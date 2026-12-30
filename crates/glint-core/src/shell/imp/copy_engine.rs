@@ -7,6 +7,7 @@ use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
 use crate::recycle::in_bin;
 use crate::shell::file_op::carry_to_copies;
+use crate::shell::progress::{self, Operation, Told};
 use glint_model::marks::Marks;
 use glint_model::paths::{into_text, name_there, path_key, same_path, share_name};
 use glint_win::CallError;
@@ -18,16 +19,18 @@ use glint_win::window::{self, Hwnd};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::ops::ControlFlow;
+use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
-/// Visible top-level windows of this process.
-fn visible_windows() -> HashSet<Hwnd> {
-    let me = std::process::id();
+/// Visible top-level windows of this process, without those of the thread that made `owner`: they are Glint's own, which
+/// come up where they are to.
+fn visible_windows(owner: Option<Hwnd>) -> HashSet<Hwnd> {
+    let (me, ui) = (std::process::id(), owner.map(Hwnd::thread_id));
     let mut found = HashSet::new();
     window::each_top_level(|window| {
-        if window.process_id() == me && window.is_visible() {
+        if window.process_id() == me && window.is_visible() && Some(window.thread_id()) != ui {
             found.insert(window);
         }
         ControlFlow::Continue(())
@@ -39,8 +42,15 @@ fn visible_windows() -> HashSet<Hwnd> {
 /// thread of its own, unowned, so they can open behind our window. While `done` is false, bring each new
 /// one to the front like Explorer's (if we're not the foreground app, Windows flashes it instead).
 /// Waits on a Condvar first so quick operations (<100 ms) finish with zero sleep and no `EnumWindows` call.
-fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHandle<()> {
-    let ours = visible_windows();
+///
+/// `asks_midway` says whether the engine asks about an item that it is at, in a dialog of `owner`'s. Glint goes on meanwhile,
+/// as it does while Windows' own window asks: whoever has to close a file first may have it open in Glint.
+fn raise_new_dialogs(
+    owner: Option<Hwnd>,
+    asks_midway: impl Fn() -> bool + Send + 'static,
+    done: Arc<(Mutex<bool>, Condvar)>,
+) -> std::thread::JoinHandle<()> {
+    let ours = visible_windows(owner);
     crate::named_thread("shell-dialogs", move || {
         let (lock, wake) = &*done;
         let mut shown = ours.clone();
@@ -54,9 +64,12 @@ fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHand
                 break;
             }
             drop(finished);
-            let now = visible_windows();
+            let now = visible_windows(owner);
             for window in now.difference(&shown) {
                 window.bring_to_front();
+                if let Some(owner) = owner.filter(|_| asks_midway()) {
+                    owner.enable();
+                }
             }
             // A dialog that closes and opens again (the next conflict) is raised again.
             shown = now.union(&ours).copied().collect();
@@ -134,6 +147,8 @@ struct Asked {
     merging: HashMap<(Vec<u8>, String), usize>,
     /// The folders that a move has, in its order, by where they go.
     going: HashMap<String, Vec<PathBuf>>,
+    /// Where each item goes.
+    places: Vec<PathBuf>,
 }
 
 impl Asked {
@@ -172,12 +187,21 @@ impl Asked {
         kind: Transfer,
     ) -> Result<ShellItem, Error> {
         let made = self.item(path)?;
-        if let (Some(from), Some(folder), Some(name)) = (made.file_system_path(), folder.file_system_path(), name)
-            && is_folder(&from)
-        {
-            self.note_merging(from, folder.join(name), kind);
+        if let (Some(from), Some(folder), Some(name)) = (made.file_system_path(), folder.file_system_path(), name) {
+            let place = folder.join(name);
+            if is_folder(&from) {
+                self.note_merging(from, place.clone(), kind);
+            }
+            self.places.push(place);
         }
         Ok(made)
+    }
+
+    /// Whether something is where one of the items goes, or another of them goes there too.
+    fn meets_one(&self) -> bool {
+        let mut before = HashSet::new();
+        let mut places = self.places.iter();
+        places.any(|place| !before.insert(path_key(&into_text(place))) || place.symlink_metadata().is_ok())
     }
 
     /// Notes the folder `from` if there is a folder at `to`, where it goes, or an earlier one of a move brings one
@@ -437,6 +461,7 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
                 if restoring && back.place().is_dir() {
                     asked.item_into(&back.path, &item(&back.folder)?, Some(&back.name), Transfer::Copy)
                 } else {
+                    asked.places.push(back.place());
                     asked.item(&back.path)
                 }
             };
@@ -518,8 +543,17 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
 ///
 /// When the engine fails.
 pub(crate) fn in_front(engine: CopyEngine) -> Result<Outcome, CallError> {
+    raised(engine, || false)
+}
+
+/// [`in_front`], with what [`raise_new_dialogs`] says of `asks_midway`.
+///
+/// # Errors
+///
+/// When the engine fails.
+fn raised(engine: CopyEngine, asks_midway: impl Fn() -> bool + Send + 'static) -> Result<Outcome, CallError> {
     let done = Arc::new((Mutex::new(false), Condvar::new()));
-    let raiser = raise_new_dialogs(done.clone());
+    let raiser = raise_new_dialogs(engine.owner(), asks_midway, done.clone());
     // The raiser is stopped on every way out, a panic of the engine's included.
     let raising = Raising(done);
     let performed = engine.perform();
@@ -527,6 +561,37 @@ pub(crate) fn in_front(engine: CopyEngine) -> Result<Outcome, CallError> {
     // It only brings the dialogs to the front: if it panicked, the operation's own result still stands.
     let _ = raiser.join();
     performed
+}
+
+/// Whether Windows does `op` only once an administrator agrees, going by the folders that items go to and the first item
+/// that leaves each folder. What is inside a folder that goes isn't looked at.
+fn needs_administrator(op: &FileOp) -> bool {
+    const ADD_FILE: u32 = 0x2;
+    const ADD_SUBDIRECTORY: u32 = 0x4;
+    const DELETE: u32 = 0x0001_0000;
+    // To open a folder, and a link itself.
+    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    let is_refused = |path: &Path, right: u32| {
+        let mut opening = std::fs::OpenOptions::new();
+        opening.access_mode(right);
+        opening.custom_flags(BACKUP_SEMANTICS | OPEN_REPARSE_POINT);
+        let opened = opening.open(path);
+        opened.is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+    };
+    let paths = |items: &[Back]| items.iter().map(|item| item.path.clone()).collect();
+    let folders = |items: &[Back]| items.iter().map(|item| item.folder.clone()).collect();
+    let (leaving, to): (Vec<PathBuf>, HashSet<PathBuf>) = match op {
+        FileOp::Copy { dest, .. } => (Vec::new(), HashSet::from([dest.clone()])),
+        FileOp::Move { sources, dest } => (sources.clone(), HashSet::from([dest.clone()])),
+        FileOp::Delete { paths, .. } | FileOp::Purge { paths } => (paths.clone(), HashSet::new()),
+        FileOp::Rename { path, .. } => (vec![path.clone()], HashSet::new()),
+        FileOp::CopyInto { items } | FileOp::Sync { items } => (Vec::new(), folders(items)),
+        FileOp::MoveBack { items } | FileOp::Restore { items, .. } => (paths(items), folders(items)),
+    };
+    let mut left = HashSet::new();
+    let mut first = leaving.iter().filter(|path| left.insert(path.parent()));
+    first.any(|path| is_refused(path, DELETE)) || to.iter().any(|to| is_refused(to, ADD_FILE | ADD_SUBDIRECTORY))
 }
 
 /// Does one file operation with the shell's own copy engine, its progress and its questions, on a thread in a
@@ -549,6 +614,8 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
         }
     );
     let engine = CopyEngine::new((owner != 0).then_some(Hwnd::from_raw(owner)))?;
+    // How an administrator's consent goes without Windows' own window hasn't been tried, so what needs it keeps that.
+    let operation = Operation::of(&op).filter(|_| !needs_administrator(&op));
     let mut asked = Asked::default();
     if !queue(&engine, op, &mut asked)? {
         let nothing = Performed {
@@ -559,7 +626,14 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
         };
         return Ok((nothing, None));
     }
-    let outcome = in_front(engine)?;
+    // Where a name is taken, Windows' own window asks about all of them at once. Without it, Windows would ask about one
+    // after the other, and about folders that it otherwise makes one.
+    let told = operation
+        .and_then(progress::begin)
+        .filter(|told| !asked.meets_one() && engine.watched_by(told.watch()).is_ok());
+    let asks = told.as_ref().map(Told::asks);
+    let outcome = raised(engine, move || asks.as_ref().is_some_and(|asks| asks()))?;
+    drop(told);
     let mut one_by_one = asked.one_by_one(&outcome.done);
     if restoring {
         // The Recycle Bin only knows the folder that they came in.
@@ -603,6 +677,126 @@ mod tests {
             assert!(is_misread(Path::new(path)), "{path}");
             assert_eq!(loose_name(Path::new(path)), name);
         }
+    }
+
+    /// Windows' own window asks about all the names that are taken at once, and makes one of two folders without asking.
+    #[test]
+    fn what_goes_where_something_is_already_is_left_to_windows_own_window() {
+        let scratch = crate::testing::Scratch::new("meets");
+        let at = |name: &str| scratch.path().join(name);
+        for folder in ["from\\album", "other", "to\\Album"] {
+            std::fs::create_dir_all(at(folder)).unwrap();
+        }
+        for file in ["from\\a.txt", "from\\b.txt", "other\\a.txt", "to\\B.TXT"] {
+            std::fs::write(at(file), "glint").unwrap();
+        }
+        let copy = |from: &[&str], to: &str| FileOp::Copy {
+            sources: from.iter().map(|name| at(name)).collect(),
+            dest: at(to),
+        };
+        let back = |from: &str, name: &str| Back {
+            path: at(from),
+            folder: at("to"),
+            name: name.into(),
+        };
+        let cases = vec![
+            (copy(&["from\\a.txt"], "to"), false),
+            (copy(&["from\\a.txt", "from\\b.txt"], "to"), true),
+            (copy(&["from\\album"], "to"), true),
+            // Two that would have one name there.
+            (copy(&["from\\a.txt", "other\\a.txt"], "to"), true),
+            // Copies beside the originals get names of their own.
+            (copy(&["from\\a.txt", "from\\b.txt"], "from"), false),
+            (
+                FileOp::Move {
+                    sources: vec![at("from\\b.txt")],
+                    dest: at("to"),
+                },
+                true,
+            ),
+            (
+                FileOp::CopyInto {
+                    items: vec![back("from\\a.txt", "new.txt")],
+                },
+                false,
+            ),
+            (
+                FileOp::CopyInto {
+                    items: vec![back("from\\a.txt", "b.txt")],
+                },
+                true,
+            ),
+            (
+                FileOp::MoveBack {
+                    items: vec![back("from\\a.txt", "a.txt")],
+                },
+                false,
+            ),
+            (
+                FileOp::MoveBack {
+                    items: vec![back("from\\album", "album")],
+                },
+                true,
+            ),
+        ];
+        let answers = in_sta(move || {
+            let meets = |(op, meets): (FileOp, bool)| {
+                let said = format!("{op:?}");
+                let engine = CopyEngine::new(None).unwrap();
+                let mut asked = Asked::default();
+                assert!(queue(&engine, op, &mut asked).unwrap());
+                (said, asked.meets_one(), meets)
+            };
+            cases.into_iter().map(meets).collect::<Vec<_>>()
+        });
+        for (op, said, meets) in answers.unwrap() {
+            assert_eq!(said, meets, "{op}");
+        }
+    }
+
+    /// Into a folder that Windows protects, and out of one.
+    #[test]
+    fn what_an_administrator_has_to_agree_to_is_left_to_windows_own_window() {
+        use crate::testing::icacls;
+        let scratch = crate::testing::Scratch::new("agrees");
+        let at = |name: &str| scratch.path().join(name);
+        for folder in ["open", "closed"] {
+            std::fs::create_dir_all(at(folder)).unwrap();
+            std::fs::write(at(folder).join("a.txt"), "glint").unwrap();
+        }
+        let (free, kept) = (at("open\\a.txt"), at("closed\\a.txt"));
+        let copy = |from: &Path, to: &str| FileOp::Copy {
+            sources: vec![from.to_path_buf()],
+            dest: at(to),
+        };
+        let moves = |from: &Path, to: &str| FileOp::Move {
+            sources: vec![from.to_path_buf()],
+            dest: at(to),
+        };
+        let delete = |path: &Path| FileOp::Purge {
+            paths: vec![path.to_path_buf()],
+        };
+        let all = || {
+            [
+                copy(&free, "closed"),
+                copy(&kept, "open"),
+                moves(&free, "closed"),
+                moves(&kept, "open"),
+                delete(&kept),
+                delete(&free),
+            ]
+        };
+        assert_eq!(all().map(|op| needs_administrator(&op)), [false; 6]);
+        icacls(&at("closed"), &["/deny", "*S-1-1-0:(WD,AD,DC)"]);
+        icacls(&kept, &["/deny", "*S-1-1-0:(DE)"]);
+        let needs = all().map(|op| needs_administrator(&op));
+        icacls(&kept, &["/remove:d", "*S-1-1-0"]);
+        icacls(&at("closed"), &["/remove:d", "*S-1-1-0"]);
+        assert_eq!(needs, [true, false, true, true, true, false]);
+        assert!(
+            !needs_administrator(&copy(&free, "gone")),
+            "a folder that isn't there yet"
+        );
     }
 
     /// Of the folders before it, only one that has a folder of the name in it brings that one: when it stays, the folder in

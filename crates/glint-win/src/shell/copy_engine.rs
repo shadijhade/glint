@@ -1,11 +1,14 @@
 //! Windows' copy engine (`IFileOperation`), which copies, moves, renames and deletes items with File Explorer's
 //! progress window, questions and Recycle Bin, and reports where each item went.
 
+mod report;
 mod sink;
 
 use super::ShellItem;
 use crate::error::{CallError, Named};
 use crate::window::Hwnd;
+use report::Report;
+pub use report::{Phase, Progress, Watch};
 use sink::Track;
 use std::ffi::OsStr;
 use std::ops::BitOr;
@@ -16,7 +19,7 @@ use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::UI::Shell::{
     COPYENGINE_E_USER_CANCELLED, FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NO_CONNECTED_ELEMENTS, FOF_NOCONFIRMATION,
     FOF_NOCONFIRMMKDIR, FOF_RENAMEONCOLLISION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation,
-    IFileOperation, IFileOperationProgressSink,
+    IFileOperation, IFileOperationProgressSink, IOperationsProgressDialog,
 };
 use windows::core::{BOOL, ComObject, HRESULT, HSTRING, PCWSTR};
 
@@ -82,6 +85,7 @@ pub struct Done {
 /// The engine shows windows and asks questions, so the thread that uses it should be in a single-threaded apartment.
 pub struct CopyEngine {
     engine: IFileOperation,
+    owner: Option<Hwnd>,
     track: ComObject<Track>,
     /// The engine's number for the sink, to take it off again.
     cookie: u32,
@@ -113,7 +117,31 @@ impl CopyEngine {
         // SAFETY: a method of the engine just made, given the sink, which the engine keeps a reference to.
         let cookie = unsafe { engine.Advise(&*track.as_interface::<IFileOperationProgressSink>()) }
             .named("IFileOperation::Advise")?;
-        Ok(Self { engine, track, cookie })
+        Ok(Self {
+            engine,
+            owner,
+            track,
+            cookie,
+        })
+    }
+
+    /// The window that the engine's windows belong to.
+    #[must_use]
+    pub fn owner(&self) -> Option<Hwnd> {
+        self.owner
+    }
+
+    /// Tells `watch` how the batch goes, in the place of Windows' own progress window, which doesn't come up then. The
+    /// engine still asks what it has to, one window for each question. Where that window would ask about all the names
+    /// that are taken at once, this asks about one after the other, and also before it puts a folder into one of its name.
+    ///
+    /// # Errors
+    ///
+    /// When the engine refuses it. Windows' own window comes up then.
+    pub fn watched_by(&self, watch: Box<dyn Watch>) -> Result<(), CallError> {
+        let report: IOperationsProgressDialog = Report::new(watch).into();
+        // SAFETY: a method of the engine, given an object that the engine keeps a reference to.
+        unsafe { self.engine.SetProgressDialog(&report) }.named("IFileOperation::SetProgressDialog")
     }
 
     /// Sets how the engine goes about the whole batch.
@@ -191,7 +219,8 @@ impl CopyEngine {
         .named("IFileOperation::NewItem")
     }
 
-    /// Does the queued operations with the engine's progress window and questions, and says what became of each item.
+    /// Does the queued operations with the engine's progress window, if nothing watches it, and its questions, and says
+    /// what became of each item.
     /// The calling thread waits in the engine's message loop until the batch is done.
     ///
     /// # Errors
@@ -244,7 +273,11 @@ mod tests {
     use super::*;
     use crate::com::Sta;
     use crate::shell::device::stage::StagedDevice;
+    use std::collections::HashSet;
+    use std::ffi::OsString;
     use std::path::Path;
+    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+    use std::thread::ThreadId;
     use windows::Win32::Foundation::E_FAIL;
 
     #[test]
@@ -279,6 +312,7 @@ mod tests {
 
     #[test]
     fn the_engine_says_where_each_item_went() {
+        let _alone = alone();
         let _apartment = Sta::enter().expect("a test thread enters an apartment");
         let folder = Scratch::new();
         let into = folder.0.join("into");
@@ -331,8 +365,137 @@ mod tests {
         assert!(ShellItem::from_path(&a).is_err(), "nothing is there to make an item of");
     }
 
+    /// Held by each test that has an engine at work: Windows shows its own window for one that nothing watches, and another
+    /// test looks whether there is any.
+    fn alone() -> MutexGuard<'static, ()> {
+        static ENGINE: Mutex<()> = Mutex::new(());
+        ENGINE.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What a watched batch said, and on which threads.
+    #[derive(Default)]
+    struct Heard {
+        phases: Vec<Phase>,
+        progress: Vec<Progress>,
+        names: Vec<OsString>,
+        threads: HashSet<ThreadId>,
+        /// The windows of Windows' own that were there while it went on.
+        windows: HashSet<OsString>,
+    }
+
+    /// Keeps what a batch says, and stops it once it has come to so many items.
+    struct Listener {
+        heard: Arc<Mutex<Heard>>,
+        stops_at: usize,
+    }
+
+    impl Listener {
+        fn heard(&self) -> MutexGuard<'_, Heard> {
+            let mut heard = self.heard.lock().expect("no test panicked with it");
+            heard.threads.insert(std::thread::current().id());
+            heard
+        }
+    }
+
+    impl Watch for Listener {
+        fn enters(&self, phase: Phase) {
+            self.heard().phases.push(phase);
+        }
+        fn is_at(&self, progress: Progress) {
+            let windows = operation_windows();
+            let mut heard = self.heard();
+            heard.progress.push(progress);
+            heard.windows.extend(windows);
+        }
+        fn comes_to(&self, name: OsString) {
+            self.heard().names.push(name);
+        }
+        fn goes_on(&self) -> bool {
+            self.heard().names.len() < self.stops_at
+        }
+    }
+
+    /// The classes of this process's windows that Windows shows the progress of a batch in.
+    fn operation_windows() -> Vec<OsString> {
+        let mut found = Vec::new();
+        crate::window::each_top_level(|window| {
+            let class = window.class_name();
+            if window.process_id() == std::process::id() && class == "OperationStatusWindow" {
+                found.push(class);
+            }
+            std::ops::ControlFlow::Continue(())
+        });
+        found
+    }
+
+    /// Copies `count` files of `size` bytes with a listener that stops the batch once it has come to `stops_at` items.
+    fn watched_copy(folder: &Scratch, count: usize, size: usize, stops_at: usize) -> (Outcome, Heard) {
+        let into = folder.0.join("into");
+        std::fs::create_dir(&into).expect("a folder to copy into");
+        let item = |path: &Path| ShellItem::from_path(path).expect("a shell item");
+        let engine = CopyEngine::new(None).expect("an engine");
+        engine.set_flags(Flags::NO_CONFIRM_MKDIR).expect("the flags");
+        for number in 0..count {
+            let file = folder.0.join(format!("{number}.txt"));
+            std::fs::write(&file, vec![b'g'; size]).expect("a file");
+            engine.copy_item(&item(&file), &item(&into), None).expect("a copy");
+        }
+        let heard = Arc::new(Mutex::new(Heard::default()));
+        let listener = Listener {
+            heard: heard.clone(),
+            stops_at,
+        };
+        engine.watched_by(Box::new(listener)).expect("the engine takes it");
+        let outcome = engine.perform().expect("the engine does the batch");
+        let heard = std::mem::take(&mut *heard.lock().expect("no test panicked with it"));
+        (outcome, heard)
+    }
+
+    #[test]
+    fn a_watched_batch_tells_how_far_it_is_and_shows_no_window() {
+        let _alone = alone();
+        let _apartment = Sta::enter().expect("a test thread enters an apartment");
+        let folder = Scratch::of("watched");
+        let (outcome, heard) = watched_copy(&folder, 5, 3000, usize::MAX);
+        assert!(outcome.completed);
+        assert_eq!(outcome.done.len(), 5);
+        assert_eq!(heard.phases, [Phase::Counting, Phase::Working]);
+        assert_eq!(heard.names, ["0.txt", "1.txt", "2.txt", "3.txt", "4.txt"]);
+        let last = heard.progress.last().copied().expect("it said how far it is");
+        assert_eq!((last.bytes, last.items), ((15_000, 15_000), (5, 5)));
+        assert_eq!(last.points.0, last.points.1, "all of it is done: {last:?}");
+        assert!(last.points.1 > 0);
+        let steps = heard.progress.windows(2);
+        assert!(
+            steps.into_iter().all(|step| step[0].points.0 <= step[1].points.0),
+            "it never goes back: {:?}",
+            heard.progress
+        );
+        // A watch can hold the batch only from the thread that does it.
+        assert_eq!(heard.threads, HashSet::from([std::thread::current().id()]));
+        assert!(heard.windows.is_empty(), "{:?}", heard.windows);
+    }
+
+    #[test]
+    fn a_watched_batch_stops_when_it_is_not_to_go_on() {
+        let _alone = alone();
+        let _apartment = Sta::enter().expect("a test thread enters an apartment");
+        let folder = Scratch::of("stopped");
+        let (outcome, heard) = watched_copy(&folder, 5, 3000, 3);
+        assert!(!outcome.completed && outcome.cancelled);
+        assert_eq!(heard.names.len(), 3, "{:?}", heard.names);
+        let there = |number: &usize| folder.0.join("into").join(format!("{number}.txt")).exists();
+        assert_eq!(
+            (0..5).filter(there).collect::<Vec<_>>(),
+            [0, 1],
+            "what was copied stays"
+        );
+        assert!((0..5).all(|number| folder.0.join(format!("{number}.txt")).exists()));
+    }
+
     #[test]
     fn the_engine_works_on_a_device_and_says_so_by_its_paths() {
+        let _alone = alone();
         let _apartment = Sta::enter().expect("a test thread enters an apartment");
         let folder = Scratch::of("device");
         let (on_it, out) = (folder.0.join("phone").join("Storage"), folder.0.join("out"));

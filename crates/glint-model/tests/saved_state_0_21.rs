@@ -246,7 +246,10 @@ fn expected() -> AppState {
             title_bar: TitleBarSettings::default(),
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
-            transfers: TransferSettings { fast: true },
+            transfers: TransferSettings {
+                fast: true,
+                own_progress: true,
+            },
             file_ops: FileOpSettings {
                 copy_queue: true,
                 verify_copies: false,

@@ -650,6 +650,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "own-progress",
+                t!("Show progress in Glint's own window"),
+                Some(t!(
+                    "A copy, move or delete that takes a while says how far it is, with Pause and Cancel. Off, Windows' own window does. It also does when a name is taken, as Windows then asks what to keep"
+                )),
+                s.transfers.own_progress,
+                |s, v| s.transfers.own_progress = v,
+                t,
+            ),
+            Self::flag(
                 "copy-queue",
                 t!("Copy and move with Glint's queue"),
                 Some(t!(

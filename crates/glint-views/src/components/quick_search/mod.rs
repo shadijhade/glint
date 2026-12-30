@@ -29,7 +29,7 @@ use std::time::Duration;
 
 pub mod search;
 pub mod source;
-mod window;
+pub(super) mod window;
 
 #[cfg(test)]
 mod tests;

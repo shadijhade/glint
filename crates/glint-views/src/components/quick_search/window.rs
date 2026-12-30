@@ -236,22 +236,27 @@ pub fn is_quick_window(cx: &App, handle: AnyWindowHandle) -> bool {
 
 /// The corner of a `size` window that centers it on `monitor` (left, top, right, bottom). Saturating, so nonsense
 /// rectangles can't overflow.
-pub(super) fn centered_on(monitor: (i32, i32, i32, i32), width: i32, height: i32) -> (i32, i32) {
+pub(in crate::components) fn centered_on(monitor: (i32, i32, i32, i32), width: i32, height: i32) -> (i32, i32) {
     let (left, top, right, bottom) = monitor;
     let x = left.saturating_add(right.saturating_sub(left).saturating_sub(width) / 2);
     let y = top.saturating_add(bottom.saturating_sub(top).saturating_sub(height) / 2);
     (x, y)
 }
 
-/// The window's width and height on the screen when one of the interface's pixels takes `scale` of it: room for its
-/// content and a `border` around that, and no more than `most`.
-pub(super) fn size_at(scale: f32, border: (i32, i32), most: (i32, i32)) -> (i32, i32) {
+/// The width and height on the screen of a window whose content is `content` wide and high in the interface's own pixels,
+/// when one of these takes `scale` of the screen's: room for the content and a `border` around that, and no more than `most`.
+pub(in crate::components) fn size_at(
+    content: (f32, f32),
+    scale: f32,
+    border: (i32, i32),
+    most: (i32, i32),
+) -> (i32, i32) {
     let one = |content: f32, border: i32, most: i32| {
         saturating_i32((content * scale).round())
             .saturating_add(border)
             .min(most)
     };
-    (one(WIDTH, border.0, most.0), one(HEIGHT, border.1, most.1))
+    (one(content.0, border.0, most.0), one(content.1, border.1, most.1))
 }
 
 /// Centers the window on the monitor it is on (`center()`), at the size the interface has there now. A window that has
@@ -268,7 +273,8 @@ fn place(hwnd: Hwnd) {
     let size = |r: Rect| (r.right.saturating_sub(r.left), r.bottom.saturating_sub(r.top));
     let whole = size(rect);
     let border = (whole.0.saturating_sub(content.0), whole.1.saturating_sub(content.1));
-    let (width, height) = size_at(interface_size::scale_at(hwnd.dpi()), border, size(free));
+    let scale = interface_size::scale_at(hwnd.dpi());
+    let (width, height) = size_at((WIDTH, HEIGHT), scale, border, size(free));
     let (left, top) = centered_on((screen.left, screen.top, screen.right, screen.bottom), width, height);
     let place = Rect {
         left,
@@ -291,11 +297,11 @@ mod tests {
 
     #[test]
     fn the_window_is_as_large_as_the_interface_and_no_larger_than_its_monitor() {
-        let room = (1920, 1032);
-        assert_eq!(size_at(1., (0, 0), room), (640, 440));
-        assert_eq!(size_at(1.5, (2, 1), room), (962, 661));
+        let at = |scale, border| size_at((WIDTH, HEIGHT), scale, border, (1920, 1032));
+        assert_eq!(at(1., (0, 0)), (640, 440));
+        assert_eq!(at(1.5, (2, 1)), (962, 661));
         // Twice as large on a monitor at 125%: as high as it can be.
-        assert_eq!(size_at(2.5, (0, 0), room), (1600, 1032));
+        assert_eq!(at(2.5, (0, 0)), (1600, 1032));
     }
 
     #[test]

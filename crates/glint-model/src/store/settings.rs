@@ -403,7 +403,7 @@ pub struct Settings {
     pub file_ops: FileOpSettings,
     /// Deleting for good.
     pub for_good: ForGoodSettings,
-    /// Copying and moving without the queue.
+    /// What is copied, moved and deleted without the queue.
     pub transfers: TransferSettings,
     /// Cleaning up a folder.
     pub cleanup: CleanupSettings,
@@ -719,11 +719,13 @@ pub struct PinnedSettings {
     pub tiles: bool,
 }
 
-/// Copying and moving without the queue.
+/// Copying, moving and deleting without the queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TransferSettings {
     /// Glint copies and moves what it can itself, and leaves the rest to Windows.
     pub fast: bool,
+    /// A window of Glint's shows how far Windows is with what is left to it, in the place of Windows' own.
+    pub own_progress: bool,
 }
 
 /// Copying and deleting.
@@ -950,7 +952,10 @@ impl Default for Settings {
             title_bar: TitleBarSettings::default(),
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
-            transfers: TransferSettings { fast: true },
+            transfers: TransferSettings {
+                fast: true,
+                own_progress: true,
+            },
             file_ops: FileOpSettings {
                 copy_queue: false,
                 verify_copies: true,
@@ -1056,6 +1061,7 @@ impl Settings {
             is_chosen(&self.custom_commands),
             is_chosen(&self.shortcuts),
             !self.transfers.fast,
+            !self.transfers.own_progress,
             !self.grid.folder_pictures,
             !self.grid.names,
             self.grid.wide_folders,
@@ -1097,6 +1103,21 @@ impl Settings {
         write_chosen(out, "compactFooter", &self.rail.compact_footer)?;
         write_chosen(out, "sidebarClouds", &self.clouds.in_sidebar)?;
         write_chosen(out, "sidebarOpensOnHover", &self.rail.opens_on_hover)
+    }
+
+    /// What the file has of copying, moving and deleting.
+    ///
+    /// # Errors
+    ///
+    /// When `out` can't take a field.
+    fn write_transfers<S>(&self, out: &mut S) -> Result<(), S::Error>
+    where
+        S: serde::ser::SerializeStruct,
+    {
+        out.serialize_field("copyQueue", &self.file_ops.copy_queue)?;
+        write_switched_off(out, "fastMoves", self.transfers.fast)?;
+        write_switched_off(out, "ownProgress", self.transfers.own_progress)?;
+        out.serialize_field("verifyCopies", &self.file_ops.verify_copies)
     }
 
     /// What the file has of the box for an item's name and of packing files into archives.
@@ -1151,9 +1172,7 @@ impl Serialize for Settings {
         out.serialize_field("perFolderViews", &self.folder.per_folder_views)?;
         out.serialize_field("listColumns", &self.list_columns)?;
         out.serialize_field("galleryFolders", &PathsOut(&self.gallery_folders))?;
-        out.serialize_field("copyQueue", &self.file_ops.copy_queue)?;
-        write_switched_off(&mut out, "fastMoves", self.transfers.fast)?;
-        out.serialize_field("verifyCopies", &self.file_ops.verify_copies)?;
+        self.write_transfers(&mut out)?;
         out.serialize_field("listThumbnails", &self.preview.list_thumbnails)?;
         write_chosen(&mut out, "view", &self.view)?;
         out.serialize_field("tileSize", &self.tile_size)?;
@@ -1320,6 +1339,7 @@ lenient_deserialize!(Settings {
     "galleryFolders" => gallery_folders with read_paths,
     "copyQueue" => file_ops.copy_queue,
     "fastMoves" => transfers.fast,
+    "ownProgress" => transfers.own_progress,
     "verifyCopies" => file_ops.verify_copies,
     "listThumbnails" => preview.list_thumbnails,
     "view" => view,
