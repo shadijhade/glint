@@ -27,8 +27,7 @@ impl Fallback {
         if event.keystroke.key != "escape" || event.keystroke.modifiers.modified() || event.is_held {
             return None;
         }
-        // A dialog, a menu (or one on its way) and a drag are over the window even when the keyboard is still in it.
-        if window.has_active_dialog(cx) || menus::showing(cx) || cx.has_active_drag() {
+        if is_covered(window, cx) {
             return None;
         }
         let searching = explorer::explorer(cx)
@@ -45,6 +44,11 @@ impl Fallback {
             window.is_minimizable().then_some(Self::Minimize)
         }
     }
+}
+
+/// Whether a dialog, a menu (or one on its way) or a drag is over the window, even when the keyboard is still in it.
+pub(super) fn is_covered(window: &mut Window, cx: &mut App) -> bool {
+    window.has_active_dialog(cx) || menus::showing(cx) || cx.has_active_drag()
 }
 
 /// Whether the keyboard is in the sidebar or the preview, from where Escape goes back to the files first.

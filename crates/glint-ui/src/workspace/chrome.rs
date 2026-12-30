@@ -6,6 +6,7 @@ mod escape;
 mod gallery;
 mod handlers;
 mod layout;
+mod paste;
 mod sheet;
 mod slim;
 mod staging;
@@ -337,6 +338,7 @@ impl Render for Workspace {
             Self::tool_actions(root, cx)
         };
         let root = Self::escape_fallback(root, cx);
+        let root = Self::paste_fallback(root, cx);
         let root = self.trial_keys(root, cx);
         root.child(self.bar(window, cx))
             // Under tabs in the bar, the address and what else is over all of the window.

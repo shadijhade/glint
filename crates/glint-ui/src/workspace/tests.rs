@@ -23,7 +23,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{DragEnd, DropEffect};
 use crate::platform::pickers::{self, PickerError};
 use crate::platform::secondary;
-use crate::{actions, aware, core_bridge, state, t, theme};
+use crate::{a11y_tests, actions, aware, core_bridge, state, t, theme};
 use glint_model::aware::Clip;
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::location::{Location, Place};
@@ -2619,6 +2619,68 @@ fn after_a_click_in_the_sidebar_the_keys_act_on_the_folder_it_opened(cx: &mut Te
     testing::press(&mut visual, "backspace");
     settle(&mut visual);
     assert_eq!(place_shown(&mut visual).0, "C:\\Work");
+}
+
+/// #173: with the keyboard outside the files, Ctrl+V did nothing.
+#[gpui_kit::test]
+fn ctrl_v_pastes_into_the_folder_shown_wherever_the_keyboard_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder("C:\\Other", vec![file("C:\\Other", "new.txt", 1, 0)]);
+        kept = Some(disk.clone());
+    });
+    let disk = kept.expect("the window's disk");
+    disk.set_clipboard(&["C:\\Other\\new.txt"], explorer::ClipboardMode::Copy);
+    let before = disk.names("C:\\Work").len();
+    let paste = |visual: &mut VisualTestContext| {
+        testing::press(visual, "ctrl-v");
+        settle(visual);
+        disk.names("C:\\Work").len() - before
+    };
+    let to_the_window = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            let keyboard = workspace.read(cx).focus.clone();
+            window.focus(&keyboard, cx);
+        });
+        settle(visual);
+    };
+    to_the_window(&mut visual);
+    assert_eq!(paste(&mut visual), 1);
+
+    // A text box has the key for itself.
+    testing::press(&mut visual, "ctrl-l");
+    assert_eq!(paste(&mut visual), 1);
+    testing::press(&mut visual, "escape");
+
+    // Not under a dialog, nor with the map in the files' place.
+    to_the_window(&mut visual);
+    visual.update(crate::dialogs::shortcuts::open);
+    settle(&mut visual);
+    assert_eq!(paste(&mut visual), 1);
+    testing::press(&mut visual, "escape");
+    visual.dispatch_action(actions::DiskUsage);
+    to_the_window(&mut visual);
+    assert_eq!(paste(&mut visual), 1);
+}
+
+/// The preview of a text is drawn by what a text box is made of, which has a Ctrl+V of its own.
+#[gpui_kit::test]
+fn ctrl_v_in_the_preview_of_a_text_pastes_into_the_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let files = a11y_tests::Files::new("paste");
+    let (mut visual, workspace, disk) = a11y_tests::open_workspace_on(cx, &files, false);
+    a11y_tests::select(&mut visual, &workspace, &files, &["notes.txt"]);
+    disk.folder("C:\\Other", vec![file("C:\\Other", "new.txt", 1, 0)]);
+    disk.set_clipboard(&["C:\\Other\\new.txt"], explorer::ClipboardMode::Copy);
+
+    let text = bounds_of(&mut visual, "text-preview").center();
+    testing::press_at(&mut visual, text, 1);
+    let has_the_keyboard = visual.update(|window, _| window.context_stack().iter().any(|part| part.contains("Input")));
+    assert!(has_the_keyboard);
+    testing::press(&mut visual, "ctrl-v");
+    settle(&mut visual);
+    assert!(disk.names(&files.path()).contains(&"new.txt".to_string()));
 }
 
 #[gpui_kit::test]
