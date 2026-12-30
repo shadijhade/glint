@@ -63,7 +63,7 @@ pub(crate) use folder::{can_reselect, reselect_label};
 pub use item::{ItemCtx, item_menu, shell_menu_fits};
 pub use kinds::on_disk;
 pub use open::{OpenMenu, Opens};
-pub use running::show_properties;
+pub use running::{show_properties, show_windows_properties};
 pub use spec::{Choice, Command, Entry, Glyph, Head, Node, Picked, Run, Switch, Task, Tone, visible_items};
 pub use view::{MenuView, MenuViewEvent};
 pub use windows::{ReadMenu, WindowsMenu};

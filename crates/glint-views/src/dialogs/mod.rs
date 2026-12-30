@@ -33,17 +33,19 @@ pub mod timeline;
 pub mod versions;
 pub mod xray;
 
-/// Makes F5 run `refresh` on `view` for as long as the view lives: in a dialog with a Refresh button the key does what
-/// the button does. The dialog layer sits outside the workspace, so the window's own F5 never reaches a dialog; and no
-/// focus has to be inside the view, as with the dialog's own buttons.
+/// Makes F5 in `window` run `refresh` on `view` for as long as the view lives: in a dialog with a Refresh button the key
+/// does what the button does. The dialog layer sits outside the workspace, so the window's own F5 never reaches a dialog;
+/// and no focus has to be inside the view, as with the dialog's own buttons.
 pub fn refresh_on_f5<V: 'static>(
+    window: &Window,
     cx: &mut Context<V>,
     refresh: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
 ) {
-    let view = cx.weak_entity();
+    let (view, of) = (cx.weak_entity(), window.window_handle());
     let keys = cx.intercept_keystrokes(move |event, window, cx| {
         let modifiers = event.keystroke.modifiers;
-        if event.keystroke.key != "f5" || modifiers.modified() {
+        // The keys of every window come by here.
+        if event.keystroke.key != "f5" || modifiers.modified() || window.window_handle() != of {
             return;
         }
         cx.stop_propagation();

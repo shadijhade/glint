@@ -670,6 +670,7 @@ msgstr "{items} 无法恢复原名：{names}。"
 #: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
@@ -709,6 +710,7 @@ msgstr "{n} 个项目"
 #: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
@@ -1101,6 +1103,7 @@ msgstr "无法读取 {what}（其中包括“{path}”），因此未导出任�
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
@@ -1115,6 +1118,7 @@ msgstr "{n} 个文件夹"
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
@@ -1522,6 +1526,11 @@ msgstr "插件无法使用带有这种名称的项目：{name}"
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "应用旁缺少 {exe}；请重新安装该应用"
+
+#. how a video or a song is compressed, as "H.264" or "MP3".
+#: crates/glint-core/src/properties.rs
+msgid "Codec"
+msgstr "编解码器"
 
 #. after the name of a file that was to be copied. {error} is why, in Windows' words.
 #: crates/glint-core/src/queue/copy.rs
@@ -2720,6 +2729,8 @@ msgstr "选中项的菜单"
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Properties"
 msgstr "属性"
 
@@ -3023,6 +3034,7 @@ msgstr "“{name}”"
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
@@ -3222,7 +3234,10 @@ msgstr "冻结顺序：文件变化时保持此文件夹列表不动，或再次
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Disk usage"
 msgstr "磁盘占用"
 
@@ -3384,6 +3399,7 @@ msgstr "类型"
 #: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
@@ -4325,6 +4341,7 @@ msgstr "宽松"
 
 #: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Hidden"
 msgstr "隐藏"
 
@@ -6051,6 +6068,7 @@ msgstr "{name} 与其 {algo} 校验和不匹配"
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
@@ -6075,6 +6093,7 @@ msgstr "{n} 个文件"
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
@@ -6203,6 +6222,7 @@ msgstr "可能有其他程序正在使用剪贴板。请稍后重试。"
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Couldn't copy the path"
@@ -7090,6 +7110,7 @@ msgstr "分栏：上级文件夹、此文件夹，以及焦点文件夹中的内
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Back to the file list"
 msgstr "返回文件列表"
@@ -9210,6 +9231,7 @@ msgstr "从侧边栏中隐藏"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 #: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy path"
@@ -9362,10 +9384,12 @@ msgid "In use by {app}"
 msgstr "被 {app} 使用"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "From the internet"
 msgstr "来自互联网"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "From {host}"
 msgstr "来自 {host}"
 
@@ -9374,14 +9398,17 @@ msgid "Windows marked it as downloaded"
 msgstr "Windows 将其标记为已下载"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Not signed"
 msgstr "未签名"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Signature is broken"
 msgstr "签名已损坏"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Signature was revoked"
 msgstr "签名已被吊销"
 
@@ -9442,6 +9469,7 @@ msgstr "始终在此电脑上"
 
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/menus/mod.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Read-only"
 msgstr "只读"
 
@@ -9624,6 +9652,7 @@ msgstr "解除阻止 {n} 个文件"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/shell.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Unblock"
 msgstr "解除阻止"
 
@@ -9854,6 +9883,7 @@ msgid "Couldn't run it as administrator"
 msgstr "无法以管理员身份运行"
 
 #: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Couldn't show the properties"
 msgstr "无法显示属性"
 
@@ -10877,6 +10907,8 @@ msgid "Show the details"
 msgstr "显示详情"
 
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Details"
 msgstr "详情"
 
@@ -10909,11 +10941,14 @@ msgid "Deleted"
 msgstr "已删除"
 
 #: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Modified"
 msgstr "已修改"
 
+#. said in place of the folder that several items are in.
 #: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Location"
 msgstr "位置"
 
@@ -12043,6 +12078,164 @@ msgstr "此文档已损坏，或者其内容并不是文档。"
 msgid "Error details"
 msgstr "错误详情"
 
+#. the title of a notice, when a file couldn't be made read-only or hidden.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Couldn't change the attributes"
+msgstr "无法更改文件特性"
+
+#. a box that some of the selected files have checked, as "Hidden (2 of 5)".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "{box} ({n} of {all})"
+msgstr "{box}（{all} 个中的 {n} 个）"
+
+#. the tooltip of "Unblock", on a file that was downloaded.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Windows no longer warns before it opens"
+msgstr "Windows 不再在打开前发出警告"
+
+#. how much of a folder one kind of file is, as "Images 2.9 KB".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "{kind} {size}"
+msgstr "{kind} {size}"
+
+#. a heading over the kinds of files in a folder, with how much each of them is.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "What fills it"
+msgstr "占用空间的内容"
+
+#. a button that opens Windows' own window with a file's properties.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Windows' Properties"
+msgstr "Windows 的属性窗口"
+
+#: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Checksums"
+msgstr "校验和"
+
+#. a row of a file's properties: the app that opens such files, as "Photos".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Opens with"
+msgstr "打开方式"
+
+#. a row of a file's properties: where a symbolic link leads.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Points to"
+msgstr "指向"
+
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Different folders"
+msgstr "不同的文件夹"
+
+#. how large a folder is as far as it was counted, as "3.9 GB so far…".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "{size} so far…"
+msgstr "目前 {size}…"
+
+#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Size on disk"
+msgstr "占用空间"
+
+#. a row of a folder's properties, as "Contains: 4,178 files and 480 folders".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Contains"
+msgstr "包含"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "{n} folder that can't be opened"
+msgstr "{n} 个无法打开的文件夹"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "{n} folders that can't be opened"
+msgstr "{n} 个无法打开的文件夹"
+
+#. a row of a folder's properties, as "Not counted: 3 folders that can't be opened".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Not counted"
+msgstr "未计入"
+
+#. when a file was made.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Created"
+msgstr "创建时间"
+
+#. when a file was last opened.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Accessed"
+msgstr "访问时间"
+
+#. a row of a program's properties: who signed it, as "Microsoft Corporation".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Signature"
+msgstr "签名"
+
+#. a row of a file's properties: the account whose file it is.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Owner"
+msgstr "所有者"
+
+#. what an account may not do with a file, as "Denied: Write".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Denied: {what}"
+msgstr "拒绝：{what}"
+
+#. said of a file that has no permissions, with which everyone may do everything.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Everyone"
+msgstr "所有人"
+
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Permissions"
+msgstr "权限"
+
+#. what an account may do with a file, as Windows' Security tab calls it.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Full control"
+msgstr "完全控制"
+
+#. what an account may do with a file, as Windows' Security tab calls it: change and delete it.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Modify"
+msgstr "修改"
+
+#. what an account may do with a file, as Windows' Security tab calls it.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Read & execute"
+msgstr "读取和执行"
+
+#. what an account may do with a file.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Read & write"
+msgstr "读取和写入"
+
+#. what an account may do with a file.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Read"
+msgstr "读取"
+
+#. what an account may do with a file.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Write"
+msgstr "写入"
+
+#. what an account may do with a file, as Windows' Security tab calls it: something that has no name of its own.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Special permissions"
+msgstr "特殊权限"
+
+#. a heading over the data that programs keep beside a file's own, which NTFS calls streams.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "NTFS streams"
+msgstr "NTFS 流"
+
+#. the title of a window with a file's properties, on the taskbar.
+#: crates/glint-views/src/components/properties/window.rs
+msgid "Properties: {name}"
+msgstr "属性：{name}"
+
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Search every drive…"
 msgstr "搜索每个驱动器…"
@@ -13034,6 +13227,20 @@ msgstr "按空格键时播放音乐和视频"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Quick Look starts them as it opens. The preview pane waits for Play."
 msgstr "快速预览打开时立即开始播放。预览窗格则等待您点击“播放”。"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show Properties in Glint's own window"
+msgstr "在 Glint 自己的窗口中显示属性"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"It opens at once, says what fills a folder and who may change a file, and "
+"has a button for Windows' own window. Shortcuts, drives and files on a phone "
+"always open that one. Off, everything does"
+msgstr ""
+"它会立即打开，显示文件夹被什么占用以及谁可以更改文件，并有一个按钮可打开 Windows 自己的窗口。快捷方式、驱动器和手机上的文件始终打开 "
+"Windows 的窗口。关闭后，全部都打开它"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -20721,10 +20928,6 @@ msgstr "无法 X-Ray 此项目"
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
 msgstr "SHA-256、BLAKE3 或 CRC32 校验和，如下载页所发布"
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "Checksums"
-msgstr "校验和"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "File X-Ray: {name}"

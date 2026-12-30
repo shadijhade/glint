@@ -394,13 +394,14 @@ fn deleting_for_good_asks_and_is_saved_once_it_doesnt() {
 }
 
 #[test]
-fn what_the_list_the_tiles_quick_look_the_panes_and_this_pc_show_is_kept_once_it_was_chosen() {
+fn what_the_list_the_tiles_quick_look_properties_the_panes_and_this_pc_show_is_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     let json = persisted_json(&state).unwrap();
     for key in [
         "tileNames",
         "listStripes",
         "quickLookPlays",
+        "ownProperties",
         "videoCovers",
         "panePaths",
         "thisPcFolders",
@@ -411,12 +412,13 @@ fn what_the_list_the_tiles_quick_look_the_panes_and_this_pc_show_is_kept_once_it
     let settings = &mut state.settings;
     (settings.grid.names, settings.list.stripes) = (false, true);
     (settings.quick_look.plays, settings.videos.covers) = (false, true);
+    settings.properties.own_window = false;
     (settings.panes.paths, settings.this_pc.folders) = (true, false);
     settings.recent.keeps = false;
     let json = persisted_json(&state).unwrap();
     let kept = concat!(
-        r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"videoCovers":true,"#,
-        r#""panePaths":true,"thisPcFolders":false,"keepRecent":false,"#
+        r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"ownProperties":false,"#,
+        r#""videoCovers":true,"panePaths":true,"thisPcFolders":false,"keepRecent":false,"#
     );
     assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);

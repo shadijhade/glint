@@ -21,7 +21,7 @@ use super::cards::items;
 use super::frame::EntryView;
 use super::frame::{EntryEvent, Place};
 use super::handover::Handover;
-use super::marks::MarksBlock;
+use super::marks::{MARKS_FOR, MarksBlock};
 use super::picture::release_retired;
 use super::quick_look;
 use super::states::{Middle, middle};
@@ -43,7 +43,7 @@ use glint_model::location::Location;
 use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
 use glint_model::store::PreviewPlace;
 use gpui_kit::{ScrollHandle, Subscription, Task};
-use model::{Fingerprint, MARKS_FOR, Scan};
+use model::{Fingerprint, Scan};
 use std::time::{Duration, Instant};
 
 /// How long a selection rests before one item is previewed, when it follows another one closely: the keys held down, a

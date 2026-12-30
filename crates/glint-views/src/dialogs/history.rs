@@ -53,7 +53,7 @@ impl HistoryDialog {
     /// Shows `history` in a dialog with its query in the search box, and puts the cursor there.
     pub fn new(history: Entity<History>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // F5 is the Refresh button's key.
-        super::refresh_on_f5(cx, |this, _, cx| {
+        super::refresh_on_f5(window, cx, |this, _, cx| {
             this.history.update(cx, History::load);
         });
         let query = history.read(cx).query().to_string();

@@ -135,7 +135,7 @@ fn is_more_data(error: &io::Error) -> bool {
 }
 
 /// `buffer` as its bytes.
-fn bytes_of(buffer: &[u64]) -> &[u8] {
+pub(super) fn bytes_of(buffer: &[u64]) -> &[u8] {
     // SAFETY: the same memory, as long as `buffer` is borrowed: a `u64` has no padding, and a `u8` needs no alignment.
     unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size_of_val(buffer)) }
 }

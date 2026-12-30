@@ -47,7 +47,7 @@ pub struct TimelineDialog {
 impl TimelineDialog {
     pub fn new(model: Entity<Timeline>, effects: Effects, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // F5 is the Refresh button's key.
-        super::refresh_on_f5(cx, |this, _, cx| {
+        super::refresh_on_f5(window, cx, |this, _, cx| {
             this.model.update(cx, |model, cx| model.scan(None, cx));
         });
         let query = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter files by name or path…")));

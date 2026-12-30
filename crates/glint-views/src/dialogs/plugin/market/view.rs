@@ -112,7 +112,7 @@ impl MarketView {
         let backend = market.read(cx).backend().clone();
         let icons = cx.new(|_| Icons::new(backend));
         let (known, engine) = (plugins::known(cx), plugins::engine(cx));
-        dialogs::refresh_on_f5(cx, |this: &mut Self, _, cx| this.refresh(cx));
+        dialogs::refresh_on_f5(window, cx, |this: &mut Self, _, cx| this.refresh(cx));
         let subscriptions = vec![
             cx.observe(&market, |_, _, cx| cx.notify()),
             cx.observe(&known, |_, _, cx| cx.notify()),

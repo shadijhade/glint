@@ -2,6 +2,7 @@
 
 use crate::components::menus::kinds::{kept_by, takes_marks};
 use crate::components::menus::on_disk;
+use crate::components::preview::marks::MARKS_FOR;
 use crate::components::seen_listing::SeenListing;
 use crate::explorer::{self, Rows, Selection, Tab};
 use crate::notices;
@@ -11,8 +12,6 @@ use gpui_kit::SharedString;
 
 /// The deck shows this many items.
 const DECK: usize = 3;
-/// The most items the pane's Marks block is about (it reads each one's marks, and draws what they share).
-pub(super) const MARKS_FOR: usize = 1000;
 
 /// What the folder shown has to say when nothing is selected.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -571,6 +571,19 @@ fn the_switch_for_other_programs_copies_and_deletes(cx: &mut TestAppContext) {
     assert!(!settings(&mut visual).file_dialogs.on);
 }
 
+#[gpui_kit::test]
+fn the_switch_for_glints_own_properties(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "properties");
+    let switch = testing::by_id(&mut visual, "settings-switch-own-properties");
+    let label = "Show Properties in Glint's own window";
+    assert_eq!((switch.role(), switch.label()), (Some(Role::Switch), Some(label)));
+    assert!(settings(&mut visual).properties.own_window);
+    click(&mut visual, "settings-switch-own-properties");
+    assert!(!settings(&mut visual).properties.own_window);
+}
+
 /// Bug: the error of a picker that failed was dropped, so a Browse button seemed to do nothing.
 #[gpui_kit::test]
 fn a_browse_whose_picker_fails_says_why_and_changes_nothing(cx: &mut TestAppContext) {

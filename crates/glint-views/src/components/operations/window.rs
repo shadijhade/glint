@@ -191,7 +191,7 @@ fn make(operations: &[Operation], cx: &mut App) -> bool {
 
 /// How a window called `title` is opened: hidden, to be placed and shown later without the keyboard, as whoever copies goes on
 /// with something else.
-pub(super) fn options(title: SharedString, cx: &App) -> WindowOptions {
+pub(in crate::components) fn options(title: SharedString, cx: &App) -> WindowOptions {
     let bounds = Bounds::centered(None, size(px(WIDTH * 4.), px(WIDTH)), cx);
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -366,7 +366,7 @@ fn place(hwnd: Hwnd, height: f32, is_new: bool, over: Option<Over>) {
             unreported(hwnd.move_corner_to(Point { x, y }), Unreported::Cosmetic);
         }
     }
-    let (Ok(rect), Some((wanted, free))) = (hwnd.rect(), size_for(hwnd, height)) else {
+    let (Ok(rect), Some((wanted, free))) = (hwnd.rect(), size_for(hwnd, (WIDTH * 4., height))) else {
         return;
     };
     let place = if is_new && corner.is_none() {
@@ -386,8 +386,8 @@ fn place(hwnd: Hwnd, height: f32, is_new: bool, over: Option<Over>) {
     }
 }
 
-/// How large the window is with `height` logical pixels in it, and the room on its monitor.
-fn size_for(hwnd: Hwnd, height: f32) -> Option<((i32, i32), Rect)> {
+/// How large the window is with `inside` in it, in logical pixels, and the room on its monitor.
+fn size_for(hwnd: Hwnd, inside: (f32, f32)) -> Option<((i32, i32), Rect)> {
     let (whole, content, free) = (
         hwnd.rect().ok()?,
         hwnd.client_size().ok()?,
@@ -397,15 +397,16 @@ fn size_for(hwnd: Hwnd, height: f32) -> Option<((i32, i32), Rect)> {
     let whole = size(whole);
     let border = (whole.0.saturating_sub(content.0), whole.1.saturating_sub(content.1));
     let scale = interface_size::scale_at(hwnd.dpi());
-    Some((size_at((WIDTH * 4., height), scale, border, size(free)), free))
+    Some((size_at(inside, scale, border, size(free)), free))
 }
 
-/// The place of the window over the middle of `over`, `height` logical pixels high. It is on the monitor of that from now on.
-pub(super) fn over_the_middle(hwnd: Hwnd, height: f32, over: Rect) -> Option<Rect> {
+/// The place of the window over the middle of `over`, with `inside` in it, in logical pixels. It is on the monitor of that
+/// from now on.
+pub(in crate::components) fn over_the_middle(hwnd: Hwnd, inside: (f32, f32), over: Rect) -> Option<Rect> {
     // To its monitor first, whose scale it is then drawn at.
     let (x, y) = (over.left, over.top);
     unreported(hwnd.move_corner_to(Point { x, y }), Unreported::Cosmetic);
-    let (size, free) = size_for(hwnd, height)?;
+    let (size, free) = size_for(hwnd, inside)?;
     Some(middle_of(over, size, free))
 }
 

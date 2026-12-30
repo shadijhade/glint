@@ -365,6 +365,8 @@ pub struct Settings {
     pub archives: ArchiveSettings,
     /// What Quick Look does when it opens.
     pub quick_look: QuickLookSettings,
+    /// What Properties open.
+    pub properties: PropertiesSettings,
     /// What previews show of videos.
     pub videos: VideoSettings,
     /// How the two panes look side by side.
@@ -538,6 +540,13 @@ pub struct ArchiveSettings {
 pub struct QuickLookSettings {
     /// Whether a song or a video starts playing at once, on by default.
     pub plays: bool,
+}
+
+/// What Properties open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PropertiesSettings {
+    /// Whether it is Glint's own window, on by default. Otherwise it is Windows'.
+    pub own_window: bool,
 }
 
 /// What previews show of videos.
@@ -947,6 +956,7 @@ impl Default for Settings {
             naming: NamingSettings::default(),
             archives: ArchiveSettings::default(),
             quick_look: QuickLookSettings { plays: true },
+            properties: PropertiesSettings { own_window: true },
             videos: VideoSettings::default(),
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),
@@ -1077,6 +1087,7 @@ impl Settings {
             self.grid.wide_folders,
             self.list.stripes,
             !self.quick_look.plays,
+            !self.properties.own_window,
             self.videos.covers,
             self.panes.paths,
             self.tabs.new_in_front,
@@ -1192,6 +1203,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "wideFolders", &self.grid.wide_folders)?;
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
+        write_switched_off(&mut out, "ownProperties", self.properties.own_window)?;
         write_chosen(&mut out, "videoCovers", &self.videos.covers)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
         write_chosen(&mut out, "newTabsInFront", &self.tabs.new_in_front)?;
@@ -1361,6 +1373,7 @@ lenient_deserialize!(Settings {
     "wideFolders" => grid.wide_folders,
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
+    "ownProperties" => properties.own_window,
     "videoCovers" => videos.covers,
     "panePaths" => panes.paths,
     "newTabsInFront" => tabs.new_in_front,

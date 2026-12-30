@@ -35,6 +35,7 @@ pub mod places;
 pub mod plugin_beside;
 pub mod plugin_pages;
 pub mod preview;
+pub mod properties;
 pub mod quick_search;
 pub(crate) mod read_ahead;
 pub(crate) mod read_as;

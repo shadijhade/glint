@@ -9,7 +9,7 @@
 
 mod asked;
 mod question;
-mod window;
+pub(in crate::components) mod window;
 mod words;
 
 #[cfg(test)]
@@ -386,7 +386,7 @@ impl Operations {
 }
 
 /// The first row of a window, under its `id`.
-fn first_row(id: &'static str, t: &theme::Tokens) -> Stateful<Div> {
+pub(in crate::components) fn first_row(id: &'static str, t: &theme::Tokens) -> Stateful<Div> {
     row_start()
         .id(id)
         .flex_none()
@@ -399,7 +399,12 @@ fn first_row(id: &'static str, t: &theme::Tokens) -> Stateful<Div> {
 
 /// A button at the end of a window's first row that Windows takes for its own one of that `area`. While the mouse is on it
 /// it has the first of the `hovered` colors, and its glyph the second.
-fn frame_button(id: &'static str, glyph: IconName, area: WindowControlArea, hovered: (Hsla, Hsla)) -> impl IntoElement {
+pub(in crate::components) fn frame_button(
+    id: &'static str,
+    glyph: IconName,
+    area: WindowControlArea,
+    hovered: (Hsla, Hsla),
+) -> impl IntoElement {
     div()
         .id(id)
         .test_support()
@@ -415,7 +420,7 @@ fn frame_button(id: &'static str, glyph: IconName, area: WindowControlArea, hove
 }
 
 /// The icon of `program` in a square `across` wide. None for one without, and until it was read.
-fn program_icon(program: Option<&Path>, across: Pixels, cx: &App) -> Option<Div> {
+pub(in crate::components) fn program_icon(program: Option<&Path>, across: Pixels, cx: &App) -> Option<Div> {
     let own = crate::art::of_program(program?, across, cx)?;
     let picture = img(own.picture).max_w(across).max_h(across);
     Some(

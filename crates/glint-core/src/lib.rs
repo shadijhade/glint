@@ -49,6 +49,7 @@ pub mod plugins;
 pub mod portable;
 pub mod postscript;
 pub mod proc;
+pub mod properties;
 #[cfg(test)]
 mod proptests;
 pub mod psd;

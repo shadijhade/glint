@@ -700,6 +700,7 @@ msgstr "Não foi possível restaurar os nomes de {items}: {names}."
 #: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
@@ -739,6 +740,7 @@ msgstr "{n} item"
 #: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
@@ -1163,6 +1165,7 @@ msgstr ""
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
@@ -1177,6 +1180,7 @@ msgstr "{n} pasta"
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
@@ -1606,6 +1610,11 @@ msgstr "Plugins não podem usar um item com um nome assim: {name}"
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "Falta {exe} na pasta do aplicativo. Reinstale o aplicativo"
+
+#. how a video or a song is compressed, as "H.264" or "MP3".
+#: crates/glint-core/src/properties.rs
+msgid "Codec"
+msgstr "Codec"
 
 #. after the name of a file that was to be copied. {error} is why, in Windows' words.
 #: crates/glint-core/src/queue/copy.rs
@@ -2887,6 +2896,8 @@ msgstr "Menu da seleção"
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Properties"
 msgstr "Propriedades"
 
@@ -3200,6 +3211,7 @@ msgstr "“{name}”"
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
@@ -3402,7 +3414,10 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Disk usage"
 msgstr "Uso do disco"
 
@@ -3564,6 +3579,7 @@ msgstr "Tipo"
 #: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
@@ -4507,6 +4523,7 @@ msgstr "Espaçoso"
 
 #: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Hidden"
 msgstr "Oculto"
 
@@ -6317,6 +6334,7 @@ msgstr "A soma de verificação {algo} de {name} não confere"
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
@@ -6341,6 +6359,7 @@ msgstr "{n} arquivo"
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
@@ -6474,6 +6493,7 @@ msgstr ""
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Couldn't copy the path"
@@ -7379,6 +7399,7 @@ msgstr "Colunas: pasta acima, pasta atual e conteúdo da pasta em foco ({0})"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Back to the file list"
 msgstr "Voltar à lista de arquivos"
@@ -9610,6 +9631,7 @@ msgstr "Ocultar da barra lateral"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 #: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy path"
@@ -9762,10 +9784,12 @@ msgid "In use by {app}"
 msgstr "Em uso por {app}"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "From the internet"
 msgstr "Da internet"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "From {host}"
 msgstr "De {host}"
 
@@ -9774,14 +9798,17 @@ msgid "Windows marked it as downloaded"
 msgstr "O Windows marcou este arquivo como baixado"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Not signed"
 msgstr "Sem assinatura"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Signature is broken"
 msgstr "Assinatura inválida"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Signature was revoked"
 msgstr "Assinatura revogada"
 
@@ -9844,6 +9871,7 @@ msgstr "Sempre neste computador"
 
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/menus/mod.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Read-only"
 msgstr "Somente leitura"
 
@@ -10026,6 +10054,7 @@ msgstr "Desbloquear {n} arquivos"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/shell.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Unblock"
 msgstr "Desbloquear"
 
@@ -10256,6 +10285,7 @@ msgid "Couldn't run it as administrator"
 msgstr "Não foi possível executar como administrador"
 
 #: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/properties/mod.rs
 msgid "Couldn't show the properties"
 msgstr "Não foi possível exibir as propriedades"
 
@@ -11309,6 +11339,8 @@ msgid "Show the details"
 msgstr "Mostrar detalhes"
 
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Details"
 msgstr "Detalhes"
 
@@ -11341,11 +11373,14 @@ msgid "Deleted"
 msgstr "Excluído"
 
 #: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Modified"
 msgstr "Modificado"
 
+#. said in place of the folder that several items are in.
 #: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
 msgid "Location"
 msgstr "Local"
 
@@ -12495,6 +12530,164 @@ msgstr "O documento está danificado ou o conteúdo não corresponde ao formato.
 msgid "Error details"
 msgstr "Detalhes do erro"
 
+#. the title of a notice, when a file couldn't be made read-only or hidden.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Couldn't change the attributes"
+msgstr "Não foi possível alterar os atributos"
+
+#. a box that some of the selected files have checked, as "Hidden (2 of 5)".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "{box} ({n} of {all})"
+msgstr "{box} ({n} de {all})"
+
+#. the tooltip of "Unblock", on a file that was downloaded.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Windows no longer warns before it opens"
+msgstr "O Windows não avisa mais antes de abrir"
+
+#. how much of a folder one kind of file is, as "Images 2.9 KB".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "{kind} {size}"
+msgstr "{kind} {size}"
+
+#. a heading over the kinds of files in a folder, with how much each of them is.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "What fills it"
+msgstr "O que ocupa o espaço"
+
+#. a button that opens Windows' own window with a file's properties.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Windows' Properties"
+msgstr "Propriedades do Windows"
+
+#: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Checksums"
+msgstr "Somas de verificação"
+
+#. a row of a file's properties: the app that opens such files, as "Photos".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Opens with"
+msgstr "Abre com"
+
+#. a row of a file's properties: where a symbolic link leads.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Points to"
+msgstr "Aponta para"
+
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Different folders"
+msgstr "Pastas diferentes"
+
+#. how large a folder is as far as it was counted, as "3.9 GB so far…".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "{size} so far…"
+msgstr "{size} até agora…"
+
+#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Size on disk"
+msgstr "Tamanho em disco"
+
+#. a row of a folder's properties, as "Contains: 4,178 files and 480 folders".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Contains"
+msgstr "Contém"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "{n} folder that can't be opened"
+msgstr "{n} pasta que não pode ser aberta"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "{n} folders that can't be opened"
+msgstr "{n} pastas que não podem ser abertas"
+
+#. a row of a folder's properties, as "Not counted: 3 folders that can't be opened".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Not counted"
+msgstr "Não contado"
+
+#. when a file was made.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Created"
+msgstr "Criado"
+
+#. when a file was last opened.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Accessed"
+msgstr "Último acesso"
+
+#. a row of a program's properties: who signed it, as "Microsoft Corporation".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Signature"
+msgstr "Assinatura"
+
+#. a row of a file's properties: the account whose file it is.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Owner"
+msgstr "Proprietário"
+
+#. what an account may not do with a file, as "Denied: Write".
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Denied: {what}"
+msgstr "Negado: {what}"
+
+#. said of a file that has no permissions, with which everyone may do everything.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Everyone"
+msgstr "Todos"
+
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Permissions"
+msgstr "Permissões"
+
+#. what an account may do with a file, as Windows' Security tab calls it.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Full control"
+msgstr "Controle total"
+
+#. what an account may do with a file, as Windows' Security tab calls it: change and delete it.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Modify"
+msgstr "Modificar"
+
+#. what an account may do with a file, as Windows' Security tab calls it.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Read & execute"
+msgstr "Ler e executar"
+
+#. what an account may do with a file.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Read & write"
+msgstr "Ler e gravar"
+
+#. what an account may do with a file.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Read"
+msgstr "Ler"
+
+#. what an account may do with a file.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Write"
+msgstr "Gravar"
+
+#. what an account may do with a file, as Windows' Security tab calls it: something that has no name of its own.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "Special permissions"
+msgstr "Permissões especiais"
+
+#. a heading over the data that programs keep beside a file's own, which NTFS calls streams.
+#: crates/glint-views/src/components/properties/rows.rs
+msgid "NTFS streams"
+msgstr "Fluxos NTFS"
+
+#. the title of a window with a file's properties, on the taskbar.
+#: crates/glint-views/src/components/properties/window.rs
+msgid "Properties: {name}"
+msgstr "Propriedades: {name}"
+
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Search every drive…"
 msgstr "Pesquisar em todas as unidades…"
@@ -13577,6 +13770,22 @@ msgid "Quick Look starts them as it opens. The preview pane waits for Play."
 msgstr ""
 "A visualização rápida inicia a reprodução ao abrir. No painel de "
 "visualização, clique em Reproduzir."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Show Properties in Glint's own window"
+msgstr "Mostrar as propriedades em uma janela do próprio Glint"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"It opens at once, says what fills a folder and who may change a file, and "
+"has a button for Windows' own window. Shortcuts, drives and files on a phone "
+"always open that one. Off, everything does"
+msgstr ""
+"Ela abre na hora, mostra o que ocupa uma pasta e quem pode alterar um "
+"arquivo, e tem um botão para a janela do Windows. Atalhos, unidades e "
+"arquivos em um celular sempre abrem a do Windows. Desativado, ela abre para "
+"tudo"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -21586,10 +21795,6 @@ msgstr "Não foi possível fazer o raio X deste item"
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
 msgstr "Valor SHA-256, BLAKE3 ou CRC32 publicado na página de download"
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "Checksums"
-msgstr "Somas de verificação"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "File X-Ray: {name}"

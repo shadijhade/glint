@@ -364,7 +364,7 @@ pub struct VersionsDialog {
 impl VersionsDialog {
     pub fn new(versions: Entity<Versions>, on_request: OnRequest, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // F5 is the Refresh button's key.
-        super::refresh_on_f5(cx, |this, _, cx| {
+        super::refresh_on_f5(window, cx, |this, _, cx| {
             this.versions.update(cx, Versions::load);
         });
         let redraw = cx.observe(&versions, |_, _, cx| cx.notify());

@@ -15,7 +15,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::PCWSTR;
 
-/// A file's or folder's attributes, size, creation and last write, as `GetFileAttributesExW` gives them.
+/// A file's or folder's attributes, size and dates, as `GetFileAttributesExW` gives them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Metadata {
     /// Its `FILE_ATTRIBUTE_*` bits.
@@ -26,6 +26,8 @@ pub struct Metadata {
     pub created: u64,
     /// When it was last written, in the same ticks.
     pub modified: u64,
+    /// When it was last read, in the same ticks. Windows may be set not to keep this up to date.
+    pub accessed: u64,
 }
 
 /// What Windows knows of `path` without opening it.
@@ -45,6 +47,7 @@ pub fn metadata(path: &Path) -> io::Result<Metadata> {
         size: (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow),
         created: ticks(data.ftCreationTime),
         modified: ticks(data.ftLastWriteTime),
+        accessed: ticks(data.ftLastAccessTime),
     })
 }
 
@@ -227,7 +230,7 @@ mod tests {
         std::fs::write(&file, b"hello").expect("a file");
         let found = metadata(&file).expect("the file is known");
         assert_eq!((found.size, found.attributes & FILE_ATTRIBUTE_DIRECTORY.0), (5, 0));
-        assert!(found.created > 0 && found.modified >= found.created);
+        assert!(found.created > 0 && found.modified >= found.created && found.accessed >= found.created);
         let folder = metadata(&dir).expect("the folder is known");
         assert_ne!(folder.attributes & FILE_ATTRIBUTE_DIRECTORY.0, 0);
         assert_eq!(

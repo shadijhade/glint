@@ -155,7 +155,7 @@ impl XRayDialog {
     /// The view of `xray`.
     pub fn new(xray: Entity<XRay>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // F5 is the Refresh button's key.
-        super::refresh_on_f5(cx, |this, _, cx| {
+        super::refresh_on_f5(window, cx, |this, _, cx| {
             this.xray.update(cx, |xray, cx| xray.inspect(false, cx));
         });
         let expected = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Paste a checksum to compare")));

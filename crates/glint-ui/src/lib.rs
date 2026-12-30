@@ -94,11 +94,12 @@ pub fn run() -> i32 {
         // (startup.rs), so this doesn't come.
         cx.on_window_closed(|cx, _| {
             // The Quick Search window, made ahead of time and only ever hidden, doesn't keep the app open. Nor does that of
-            // the copies, which end with the app.
+            // the copies, which end with the app, or one with the properties of a file.
             let windows = cx.windows();
             if windows.iter().all(|window| {
                 components::quick_search::is_quick_window(cx, *window)
                     || components::operations::is_operations_window(cx, *window)
+                    || components::properties::is_one(cx, *window)
             }) {
                 components::quick_search::close(cx);
                 cx.quit();

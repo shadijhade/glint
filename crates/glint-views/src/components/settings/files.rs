@@ -636,6 +636,21 @@ impl SettingsView {
         widgets::section("quick-look", t!("Quick Look"), None, rows, t)
     }
 
+    /// Whose window Properties open.
+    pub(super) fn properties(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "own-properties",
+            t!("Show Properties in Glint's own window"),
+            Some(t!(
+                "It opens at once, says what fills a folder and who may change a file, and has a button for Windows' own window. Shortcuts, drives and files on a phone always open that one. Off, everything does"
+            )),
+            s.properties.own_window,
+            |s, v| s.properties.own_window = v,
+            t,
+        )];
+        widgets::section("properties", t!("Properties"), None, rows, t)
+    }
+
     /// Who copies and moves, and how.
     pub(super) fn copying(s: &Settings, t: &theme::Tokens) -> AnyElement {
         let rows = vec![

@@ -244,7 +244,7 @@ impl Page {
                 "this-pc",
                 "gallery",
             ],
-            Page::Preview => &["preview", "quick-look"],
+            Page::Preview => &["preview", "quick-look", "properties"],
             Page::Copying => &["copying", "deleting", "archives"],
             Page::Labels => &["labels", "marks"],
             Page::Menu => &["context-menu", "plugins", "quick-names"],
@@ -958,6 +958,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Preview,
         glint_model::english!("Play music and videos with Space"),
         "autoplay auto start quick look mp3 audio sound video",
+    ),
+    entry(
+        Page::Preview,
+        glint_model::english!("Show Properties in Glint's own window"),
+        "details info size on disk attributes read-only hidden permissions security alt enter windows sheet dialog",
     ),
     entry(
         Page::Preview,

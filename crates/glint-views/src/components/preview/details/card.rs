@@ -204,8 +204,12 @@ impl RenderOnce for DetailsLine {
 #[derive(IntoElement)]
 pub struct DetailsCard {
     /// What the ids start with: the pane's card and Quick Look's can be on screen at once.
-    prefix: &'static str,
+    prefix: SharedString,
     rows: Vec<Row>,
+    /// What the rows are together, for a screen reader.
+    called: SharedString,
+    /// How wide the labels' column is, in spacing units.
+    labels: f32,
     reading: Reading,
     open_location: Press,
 }
@@ -213,17 +217,26 @@ pub struct DetailsCard {
 impl DetailsCard {
     /// The card with `rows`. `open_location` goes to the folder the item is in.
     pub fn new(
-        prefix: &'static str,
+        prefix: impl Into<SharedString>,
         rows: Vec<Row>,
         reading: Reading,
         open_location: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         Self {
-            prefix,
+            prefix: prefix.into(),
             rows,
+            called: t!("Details"),
+            labels: 24.,
             reading,
             open_location: Rc::new(open_location),
         }
+    }
+
+    /// Has it be called `called`, with a column `labels` spacing units wide for the labels.
+    #[must_use]
+    pub fn called(mut self, called: SharedString, labels: f32) -> Self {
+        (self.called, self.labels) = (called, labels);
+        self
     }
 
     /// The row `i`: the label, the value (a link, when it leads somewhere), and the button that copies it.
@@ -240,7 +253,8 @@ impl DetailsCard {
                     .compact()
                     .max_w_full()
                     .accessibility_label(name.clone())
-                    .child(words);
+                    // As large as the other values.
+                    .child(div().min_w_0().text_size(theme::size::XS).child(words));
                 match link {
                     Link::Map(address) => {
                         let address = address.clone();
@@ -276,12 +290,11 @@ impl DetailsCard {
             .items_start()
             .gap(space(3.))
             .child(
-                div()
-                    .w(space(24.))
+                row_start()
+                    .w(space(self.labels))
                     .flex_none()
-                    .truncate()
                     .text_color(t.muted_foreground)
-                    .child(label.clone()),
+                    .child(one_line(id("-label"), label.clone())),
             )
             // A link keeps to its words' width, at the start of the column like the other values.
             .child(row_start().flex_1().min_w_0().child(shown))
@@ -325,9 +338,9 @@ impl RenderOnce for DetailsCard {
             .map(|(i, row)| self.row(i, row, t))
             .collect();
         col()
-            .id(part(self.prefix, ""))
+            .id(part(&self.prefix, ""))
             .role(Role::Group)
-            .aria_label(t!("Details"))
+            .aria_label(self.called)
             .test_support()
             .relative()
             .w_full()

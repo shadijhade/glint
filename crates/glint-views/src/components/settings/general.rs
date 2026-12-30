@@ -355,6 +355,7 @@ impl SettingsView {
             "gallery" => Self::gallery(&s, t, cx),
             "preview" => Self::preview(&s, t, cx),
             "quick-look" => Self::quick_look(&s, t),
+            "properties" => Self::properties(&s, t),
             "copying" => Self::copying(&s, t),
             "deleting" => Self::deleting(&s, t),
             "archives" => Self::archives(&s, t),

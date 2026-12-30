@@ -47,7 +47,8 @@ pub struct Row {
 }
 
 impl Row {
-    fn new(key: &'static str, value: String, link: Option<Link>) -> Self {
+    /// The row called `key`, which is translated.
+    pub(in crate::components) fn new(key: &'static str, value: String, link: Option<Link>) -> Self {
         Row {
             key,
             label: i18n::translate(key),
@@ -58,7 +59,7 @@ impl Row {
 }
 
 /// A size and its exact count of bytes: "1.5 KB (1,536 bytes)".
-pub(super) fn size_and_bytes(size: u64) -> SharedString {
+pub(in crate::components) fn size_and_bytes(size: u64) -> SharedString {
     t!(
         "{size} ({bytes})",
         size = format_size(size),
@@ -74,10 +75,7 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>, in_gallery: bool) -> Vec<R
     let recycled = is_recycled(entry);
     let mut rows = Vec::new();
     if let Some(media) = media {
-        rows.extend(media.rows.iter().map(|&(key, ref value)| {
-            let place = media.place.filter(|_| key == glint_core::media::PLACE);
-            Row::new(key, value.clone(), place.map(|place| Link::Map(map_link(place))))
-        }));
+        rows.extend(media_rows(&media.rows, media.place));
     }
     rows.push(Row::new(english!("Type"), type_label(entry), None));
     if !entry.dir || recycled {
@@ -105,6 +103,17 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>, in_gallery: bool) -> Vec<R
     }
     rows.retain(|row| !row.value.is_empty());
     rows
+}
+
+/// What a photo, video or song says of itself, as core reads it. That it was taken at `place` leads to a map.
+pub(in crate::components) fn media_rows(
+    told: &[(&'static str, String)],
+    place: Option<[f64; 2]>,
+) -> impl Iterator<Item = Row> {
+    told.iter().map(move |&(key, ref value)| {
+        let place = place.filter(|_| key == glint_core::media::PLACE);
+        Row::new(key, value.clone(), place.map(|place| Link::Map(map_link(place))))
+    })
 }
 
 /// The folder an item is in, or was in before it was deleted.

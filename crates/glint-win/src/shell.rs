@@ -35,6 +35,6 @@ pub(crate) use item::{display_name, items_in, path_of, paths_in};
 pub use items::{ItemsError, SharedItems, ShellItems};
 pub use known_folder::{KnownFolder, known_folder, named_place};
 pub use notify::associations_changed;
-pub use properties::{Properties, PropertyKey};
+pub use properties::{Detail, DetailGroup, Properties, PropertyKey};
 pub use shortcut::Shortcut;
 pub use thumbnail_cache::{Making, Thumbnail, ThumbnailCache};

@@ -170,7 +170,7 @@ impl CleanupDialog {
     /// The dialog over `model`.
     pub fn new(model: Entity<Cleanup>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // F5 is the Refresh button's key.
-        crate::dialogs::refresh_on_f5(cx, |this, window, cx| {
+        crate::dialogs::refresh_on_f5(window, cx, |this, window, cx| {
             {
                 this.park_focus(window, cx);
                 this.model.update(cx, Cleanup::refresh);

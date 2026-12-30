@@ -38,6 +38,7 @@
             "ImpersonateSelf",
             "IsValidSid",
             "IsWellKnownSid",
+            "LookupAccountSidW",
             "LookupPrivilegeValueA",
             "LookupPrivilegeValueW",
             "MapGenericMask",
@@ -587,6 +588,7 @@
         ],
         "propsys.dll": [
             "InitVariantFromBuffer",
+            "PSGetPropertyDescriptionListFromString",
             "PropVariantToBSTR",
             "PropVariantToUInt16",
             "PropVariantToUInt64"

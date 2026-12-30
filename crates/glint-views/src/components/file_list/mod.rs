@@ -115,7 +115,7 @@ pub enum FileListEvent {
     ResetFolderView,
     /// "Open in File Explorer" on a folder Windows keeps closed.
     OpenInFileExplorer { folder: Location },
-    /// "Properties" on a folder Windows keeps closed.
+    /// "Properties" on a folder Windows keeps closed: Windows' own window, where its permissions can be changed.
     ShowProperties { path: PathBuf },
     /// "Sign in…" on a Windows share that wants a user name and password (or another one): the connection's
     /// dialog, made for the share or the one it has.

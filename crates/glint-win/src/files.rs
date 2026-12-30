@@ -8,6 +8,7 @@ mod attributes;
 mod copy;
 mod final_path;
 mod junction;
+mod listing;
 mod placeholders;
 pub mod ring;
 mod scan;
@@ -20,6 +21,7 @@ pub use attributes::{
 pub use copy::{copy, copy_new, copy_reporting, move_no_replace, move_replacing, replace};
 pub use final_path::final_path;
 pub use junction::make_junction;
+pub use listing::{Listed, each_entry, size_on_disk};
 pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state, unregister_sync_root};
 pub use scan::{Found, Scan, Wanted};
 pub use streams::{Stream, each_stream_name, streams};

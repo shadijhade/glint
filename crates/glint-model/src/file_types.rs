@@ -677,6 +677,18 @@ pub fn type_group(entry: &FileEntry) -> &'static TypeGroup {
     kind_of(entry).group
 }
 
+/// [`type_group`] of a file called `name` with so many `bytes`.
+#[must_use]
+pub fn group_of_name(name: &str, bytes: u64) -> &'static TypeGroup {
+    let lower = name.to_lowercase();
+    let ext = lower.rsplit_once('.').map_or("", |(_, ext)| ext);
+    if is_large_video(ext, bytes) {
+        &G.video
+    } else {
+        kind_of_lower(&lower, ext).group
+    }
+}
+
 /// Pictures and videos: what a thumbnail in the list's icon column tells apart better than an icon.
 #[must_use]
 pub fn is_picture_or_video(entry: &FileEntry) -> bool {
@@ -988,6 +1000,28 @@ mod tests {
         assert!(!has_own_icon(&entry("exe")));
         let in_rows = ["a.png", "a.mp4", "a.exe", "a.lnk", "a.mp3", "a.png/"].map(|name| has_row_picture(&entry(name)));
         assert_eq!(in_rows, [true, true, true, true, false, false]);
+    }
+
+    #[test]
+    fn a_name_and_a_size_have_the_group_that_their_file_has() {
+        for name in [
+            "a.png",
+            "A.MP4",
+            "setup.exe",
+            "Makefile",
+            "noext",
+            ".gitignore",
+            "a.tar.gz",
+            "a.ts",
+        ] {
+            for bytes in [100, 20 << 20] {
+                let mut file = entry(name);
+                file.size = bytes;
+                assert_eq!(group_of_name(name, bytes), type_group(&file), "{name}, {bytes} bytes");
+            }
+        }
+        assert_eq!(group_of_name("a.ts", 20 << 20), &TYPE_GROUPS.video);
+        assert_eq!(group_of_name("a.ts", 100), &TYPE_GROUPS.code);
     }
 
     #[test]

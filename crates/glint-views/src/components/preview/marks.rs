@@ -51,6 +51,8 @@ actions!(
     ]
 );
 
+/// The most items a block is about: it reads each one's marks, and draws what they share.
+pub(in crate::components) const MARKS_FOR: usize = 1000;
 /// How long a selection that changes rests before its marks are read, when it follows another one closely. One that
 /// comes after a rest, as every click does, has them read at once.
 const REST: Duration = Duration::from_millis(70);
