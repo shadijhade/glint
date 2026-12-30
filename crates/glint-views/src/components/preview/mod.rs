@@ -6,6 +6,7 @@ pub mod hex;
 pub mod markdown;
 pub mod text;
 
+mod archive;
 pub mod cards;
 pub mod choose;
 mod cover;
@@ -40,6 +41,7 @@ mod table;
 mod tests;
 mod toolbar;
 pub mod trouble;
+mod walk;
 
 use crate::explorer::{self, ExplorerEvent};
 use glint_model::paths::same_path;

@@ -17,9 +17,9 @@ use super::ops_state::OpsState;
 use super::passwords::Forgetting;
 use super::rows::{RowCells, RowFileMarks, RowFileMedia, RowSpec, Rows, build_rows, build_rows_while};
 use super::sets::TabSet;
-use super::source::Source;
+use super::source::{Fut, Source};
 use super::tab::Tab;
-use super::types::{Drive, ExplorerEvent, KnownFolder, KnownId, Pane, TabId, ViewMode, tab_name};
+use super::types::{Drive, ExplorerEvent, KnownFolder, KnownId, ListError, Listed, Pane, TabId, ViewMode, tab_name};
 use super::view_mode::{Usual, ViewSetting};
 use crate::core_bridge::{self, CoreEvent};
 use crate::i18n::{self, Spoken};
@@ -35,7 +35,7 @@ use glint_model::mosaic::Mosaic;
 use glint_model::paths::{into_text, same_path};
 use glint_model::plugins::{OfPlugin, Plugin};
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
-use gpui_kit::{App, AppContext as _, AsyncApp, Context, EventEmitter, Subscription, Task, WeakEntity};
+use gpui_kit::{App, AppContext as _, AsyncApp, Context, EntityId, EventEmitter, Subscription, Task, WeakEntity};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -282,7 +282,7 @@ pub struct Explorer {
     pub(super) plugins: Arc<[Plugin]>,
     /// The known folders being read since [`Explorer::read_ahead_for_start`], for [`Explorer::init_explorer`]
     /// to take.
-    pub(super) known_reading: Option<super::source::Fut<Vec<KnownFolder>>>,
+    pub(super) known_reading: Option<Fut<Vec<KnownFolder>>>,
     /// The Gallery's folders last handed to glint-core ([`Explorer::push_gallery_folders`]).
     pub(super) gallery_sent: Option<Vec<String>>,
     /// Whether the source was last told to note what is opened for Recent ([`Explorer::follow_recent_setting`]).
@@ -328,6 +328,8 @@ pub struct Explorer {
     pub(super) archives: ArchiveState,
     /// Forgets the passwords of archives, while Glint keeps any (`passwords.rs`).
     pub(super) forgetting: Option<Forgetting>,
+    /// The folders in archives that the archives' previews show, each with what shows it.
+    pub(super) previewed: Vec<(EntityId, Location)>,
     /// The menu actions' state: the folder sizes measured.
     pub(super) actions: ActionState,
     /// Compare panes: each pane's answer ([`Explorer::comparison_of`]).
@@ -407,6 +409,7 @@ impl Explorer {
             searching: Searching::default(),
             archives: ArchiveState::default(),
             forgetting: None,
+            previewed: Vec::new(),
             actions: ActionState::default(),
             compare: CompareState::default(),
             freezes: Freezes::default(),
@@ -517,6 +520,12 @@ impl Explorer {
         self.active_tab().map_or(&NO_TAB, |t| &t.location)
     }
 
+    /// Lists `place`, which no tab goes to for it: an archive's preview looks into it so.
+    #[must_use = "nothing is listed until it is awaited"]
+    pub fn read_place(&self, place: &Location) -> Fut<Result<Listed, ListError>> {
+        self.source.list(place)
+    }
+
     /// The archive a tab's folder is in (the active tab's by default), from its listing; `None` for a folder
     /// on disk.
     #[must_use]
@@ -574,7 +583,7 @@ impl Explorer {
 
     /// The files that stand for `folder` on its picture, looked up in the background. Dropping the future before the
     /// folder's turn comes spares the disk the look.
-    pub fn covers_of(&self, folder: &Path) -> super::source::Fut<glint_model::covers::Covers> {
+    pub fn covers_of(&self, folder: &Path) -> Fut<glint_model::covers::Covers> {
         self.source.covers(folder)
     }
 

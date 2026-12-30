@@ -1,15 +1,15 @@
 //! The small previews that are a card in the middle of the pane: a folder's counts, with what is in it where there is
-//! room, an archive's summary, a file that can't be read, a file that is only online, a folder Windows keeps closed.
+//! room, a file that can't be read, a file that is only online, a folder Windows keeps closed. An archive's is in
+//! `archive.rs`.
 
 use super::inside::Inside;
 use super::previewer::Previewer;
-use super::sources::{ArchiveFacts, Counts, sources};
+use super::sources::{Counts, sources};
 use super::states::{Middle, Waiting, icon_and_text, middle};
 use super::trouble::{Told, Trouble, no_preview};
 use crate::components::file_grid::FolderPicture;
-use crate::components::file_grid::thumbnail::picture_of;
 use crate::dialogs::password::PasswordForm;
-use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions, NoAccess};
+use crate::explorer::{self, Explorer, ExplorerEvent, NoAccess};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -17,7 +17,7 @@ use glint_model::entries::{FileEntry, attr, is_on_device};
 use glint_model::format::format_size;
 use glint_model::location::Location;
 use glint_model::store::ViewMode;
-use gpui_kit::{Subscription, Task, canvas};
+use gpui_kit::{Size, Subscription, Task, canvas};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -132,14 +132,72 @@ pub fn items(n: usize) -> String {
 /// How wide the picture of a folder is on its card, and how wide where the card would be cut otherwise.
 const FOLDER: Rems = rems(9.);
 const SMALL_FOLDER: Rems = rems(5.);
-/// From how high a room on a folder's card has a list of what is in it, and from how high a room where the card's words
+/// From how high a room on a card has a list of what is in the item, and from how high a room where the card's words
 /// are under its picture.
 const WITH_LIST: Rems = rems(18.);
 const WITH_LIST_UNDER: Rems = rems(24.);
-/// From how wide a room on a folder's card has its words beside its picture over the list.
+/// From how wide a room on a card has its words beside its picture over the list.
 const BESIDE: Rems = rems(15.);
-/// How wide the page of an archive is, whose sign is to be about as big as the folder.
-const PAGE: Rems = rems(6.);
+
+/// What there is room for on the card of an item that holds others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Room {
+    /// A list of them under it.
+    pub with_list: bool,
+    /// Its words beside its picture, over the list.
+    pub beside: bool,
+}
+
+impl Room {
+    /// What there is room for in `size`, where a rem is `rem` wide.
+    pub(super) fn of(size: Size<Pixels>, rem: Pixels) -> Self {
+        let beside = size.width >= BESIDE.to_pixels(rem);
+        let least = if beside { WITH_LIST } else { WITH_LIST_UNDER };
+        Self {
+            with_list: size.height >= least.to_pixels(rem),
+            beside,
+        }
+    }
+}
+
+/// The card of the item called `name` over the `list` of what is in it: what is `said` of it `beside` its `picture`, or
+/// under that.
+pub(super) fn over_list(
+    (id, name): (&'static str, SharedString),
+    beside: bool,
+    picture: impl IntoElement,
+    said: Vec<AnyElement>,
+    list: impl IntoElement,
+    cx: &App,
+) -> AnyElement {
+    let t = theme::tokens(cx);
+    let words = col().min_w_0().gap(space(2.)).children(said);
+    let head = if beside {
+        row_start().child(picture).child(words.flex_1().items_start())
+    } else {
+        col()
+            .items_center()
+            .text_center()
+            .child(picture)
+            .child(words.max_w_full().items_center())
+    };
+    let head = head
+        .flex_none()
+        .gap(space(4.))
+        .p(space(4.))
+        .text_size(theme::size::SM)
+        .text_color(t.muted_foreground);
+    let list = div().flex_1().min_h_0().border_t_1().border_color(t.border).child(list);
+    col()
+        .id(id)
+        .role(Role::Group)
+        .aria_label(name)
+        .test_support()
+        .size_full()
+        .child(head)
+        .child(list)
+        .into_any_element()
+}
 
 /// How high the room of a folder's card is, and in how high a room the last one was cut with its large picture, or nothing.
 /// Both are kept for the cards after it: where their picture is to be small, it is from the first.
@@ -357,20 +415,16 @@ impl Render for FolderCard {
         // Built for the room it gets in this frame.
         let card = cx.entity();
         fitted(move |room, window, cx| {
-            let rem = window.rem_size();
-            let beside = room.size.width >= BESIDE.to_pixels(rem);
-            let least = if beside { WITH_LIST } else { WITH_LIST_UNDER };
-            let with_list = room.size.height >= least.to_pixels(rem);
-            card.update(cx, |card, cx| card.drawn(with_list, beside, cx))
+            let room = Room::of(room.size, window.rem_size());
+            card.update(cx, |card, cx| card.drawn(room, cx))
         })
         .size_full()
     }
 }
 
 impl FolderCard {
-    /// The card: in the middle, or, where there is room `with_list` and something to list, at the top of that, its words
-    /// `beside` the picture or under it.
-    fn drawn(&mut self, with_list: bool, beside: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// The card: in the middle, or over the list where there is `room` for that and something to list.
+    fn drawn(&mut self, room: Room, cx: &mut Context<Self>) -> AnyElement {
         let id = cx.entity_id();
         // Until it is known that there is nothing to list, the card is where it is with a list: most folders hold
         // something, and there nothing moves when the names are in.
@@ -382,7 +436,7 @@ impl FolderCard {
         let inside = self
             .inside
             .clone()
-            .filter(|inside| with_list && !empty && !inside.read(cx).is_empty());
+            .filter(|inside| room.with_list && !empty && !inside.read(cx).is_empty());
         let small = inside.is_some() || self.fit.is_low();
         let across = if small { SMALL_FOLDER } else { FOLDER };
         self.picture.update(cx, |picture, _| picture.resize(across));
@@ -394,41 +448,9 @@ impl FolderCard {
             let card = div().relative().size_full().child(self.fit.room(id)).child(card);
             return card.into_any_element();
         };
-        let t = theme::tokens(cx).clone();
-        let words = col().min_w_0().gap(space(2.)).children(self.said(cx));
-        let head = if beside {
-            row_start()
-                .child(self.picture.clone())
-                .child(words.flex_1().items_start())
-        } else {
-            col()
-                .items_center()
-                .text_center()
-                .child(self.picture.clone())
-                .child(words.max_w_full().items_center())
-        };
-        let head = head
-            .flex_none()
-            .gap(space(4.))
-            .p(space(4.))
-            .text_size(theme::size::SM)
-            .text_color(t.muted_foreground);
-        col()
-            .id("preview-folder")
-            .role(Role::Group)
-            .aria_label(self.entry.name.clone())
-            .test_support()
-            .size_full()
-            .child(head)
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .border_t_1()
-                    .border_color(t.border)
-                    .child(inside),
-            )
-            .into_any_element()
+        let (picture, said) = (self.picture.clone(), self.said(cx));
+        let name = SharedString::from(self.entry.name.clone());
+        over_list(("preview-folder", name), room.beside, picture, said, inside, cx)
     }
 
     /// What the card says of the folder: its counts, or why there are none, and its size, or the button that measures it.
@@ -512,110 +534,8 @@ impl FolderCard {
     }
 }
 
-/// An archive: what's in it, from its list of entries.
-pub struct ArchiveCard {
-    entry: FileEntry,
-    facts: Option<Result<ArchiveFacts, Trouble>>,
-    reading: Keep<Task<()>>,
-}
-
-impl ArchiveCard {
-    pub fn new(entry: FileEntry, cx: &mut Context<Self>) -> Self {
-        let mut card = ArchiveCard {
-            entry,
-            facts: None,
-            reading: Keep::default(),
-        };
-        card.read(cx);
-        card
-    }
-
-    /// Reads the archive's list of entries.
-    fn read(&mut self, cx: &mut Context<Self>) {
-        let running = (sources(cx).archive)(&self.entry.path);
-        self.facts = None;
-        self.reading.hold(cx.spawn(async move |this, cx| {
-            let facts = running.await;
-            this.update(cx, |this, cx| {
-                this.facts = Some(facts.map_err(|error| Trouble::from(&error)));
-                cx.notify();
-            })
-            .ok();
-        }));
-        cx.notify();
-    }
-}
-
-impl Previewer for ArchiveCard {
-    fn is_ready(&self, _: &App) -> bool {
-        self.facts.is_some()
-    }
-}
-
-impl Render for ArchiveCard {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let archive = Location::from_path(self.entry.path.clone());
-        let open = Button::new("preview-archive-open")
-            .outline()
-            .small()
-            .icon(IconName::FolderOpen)
-            .label(t!("Open like a folder"))
-            .accessibility_label(t!("Open like a folder"))
-            .on_click(move |_, _, cx| {
-                let archive = archive.clone();
-                explorer::explorer(cx).update(cx, |explorer, cx| explorer.navigate(archive, NavOptions::default(), cx));
-            });
-        let across = PAGE.to_pixels(window.rem_size()).round();
-        let page = picture_of(&self.entry, across, cx);
-        let card = middle("preview-archive", Role::Group, self.entry.name.clone(), cx).child(page);
-        match &self.facts {
-            None => card.child(open),
-            Some(Err(trouble)) => card.child(
-                Told::new(trouble)
-                    .or_again(cx.listener(|this, _, _, cx| this.read(cx)))
-                    .child(open),
-            ),
-            Some(Ok(facts)) => card.child(held(facts, theme::tokens(cx))).child(open),
-        }
-    }
-}
-
-/// What an archive holds, in a few lines.
-fn held(facts: &ArchiveFacts, t: &theme::Tokens) -> Div {
-    let packed = line(
-        "preview-archive-packed",
-        t!(
-            "{size} as a {format} file",
-            size = format_size(facts.packed),
-            format = facts.format.clone()
-        ),
-    );
-    let (Some(entries), Some(unpacked)) = (facts.entries, facts.unpacked) else {
-        // A big compressed tar keeps no list of what's in it: it's read when opened, not on selection.
-        return col()
-            .max_w(rems(24.))
-            .child(packed)
-            .child(div().text_size(theme::size::XS).child(line(
-                "preview-archive-note",
-                t!("Opening it reads it from start to end once, to list what's in it."),
-            )));
-    };
-    col()
-        .child(line("preview-archive-entries", items(entries)))
-        .child(
-            div()
-                .text_color(t.foreground)
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(line(
-                    "preview-archive-unpacked",
-                    t!("{size} when extracted", size = format_size(unpacked)),
-                )),
-        )
-        .child(div().text_size(theme::size::XS).child(packed))
-}
-
 /// A line of a card, named for the accessibility tree.
-fn line(id: &'static str, text: impl Into<SharedString>) -> impl IntoElement {
+pub(super) fn line(id: &'static str, text: impl Into<SharedString>) -> impl IntoElement {
     let text: SharedString = text.into();
     div()
         .id(id)

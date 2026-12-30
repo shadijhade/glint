@@ -849,6 +849,24 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     assert_eq!(h.disk.unstaged(), Vec::<PathBuf>::new());
 }
 
+/// An archive's preview goes into it while the tab stays in the folder that the archive is in.
+#[gpui_kit::test]
+fn an_item_in_an_archive_that_no_tab_is_in_is_copied_from_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let path = format!("{ARCHIVE_DIR}\\inner.txt");
+    h.run(cx, |_, cx| Explorer::copy_out(vec![PathBuf::from(&path)], cx));
+    let job = h.archive_job().expect("the job");
+    assert_eq!(job, ArchiveJob::ToClipboard { paths: vec![path] });
+
+    h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
+    let clipboard = h.disk.clipboard().expect("a file is on the clipboard");
+    assert_eq!(clipboard.paths.len(), 1);
+    let copy = clipboard.paths[0].to_string_lossy();
+    assert!(copy.starts_with(STAGE_ROOT) && copy.ends_with("\\inner.txt"), "{copy}");
+}
+
 #[gpui_kit::test]
 fn dragging_out_of_an_archive_extracts_the_items_and_hands_over_the_copies(cx: &mut TestAppContext) {
     let _guard = testing::lock();

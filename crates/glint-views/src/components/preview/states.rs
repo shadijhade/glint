@@ -8,7 +8,7 @@ use glint_model::file_types::type_label;
 use std::time::Duration;
 
 /// A spinner shows only for what takes a moment.
-const SPINNER_AFTER: Duration = Duration::from_millis(300);
+pub(super) const SPINNER_AFTER: Duration = Duration::from_millis(300);
 /// How large a file's kind is drawn where the file itself isn't.
 const ART: Pixels = px(88.);
 

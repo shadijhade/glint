@@ -92,8 +92,13 @@ impl PreviewPane {
             |this, explorer, event: &ExplorerEvent, window, cx| match event {
                 ExplorerEvent::QuickLookChanged if explorer.read(cx).quick_look() => this.suspend(cx),
                 _ if explorer.read(cx).quick_look() => {}
-                ExplorerEvent::QuickLookChanged
-                | ExplorerEvent::SelectionChanged(_)
+                ExplorerEvent::QuickLookChanged => {
+                    if let Some(preview) = &this.preview {
+                        preview.update(cx, |preview, cx| preview.end_peek(cx));
+                    }
+                    this.refresh(window, cx);
+                }
+                ExplorerEvent::SelectionChanged(_)
                 | ExplorerEvent::RowsChanged(_)
                 | ExplorerEvent::ListingChanged { .. }
                 | ExplorerEvent::TabsChanged

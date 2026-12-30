@@ -4,6 +4,7 @@
 //! folder.
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
+mod archive;
 mod cards;
 mod cover;
 mod find;

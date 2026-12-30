@@ -49,6 +49,14 @@ impl Explorer {
         cx.notify();
     }
 
+    /// Copies `paths`, which lead into an archive, whatever the tab shows: its preview goes into one too. They are
+    /// extracted first, as the clipboard carries files. Pasting (here or in File Explorer) copies those.
+    pub fn copy_out(paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        // Paths inside an archive are text.
+        let paths = paths.into_iter().map(into_text).collect();
+        cx.emit(ExplorerEvent::FromArchive(ArchiveJob::ToClipboard { paths }));
+    }
+
     /// Ctrl+C and Ctrl+X: puts `paths` on the clipboard, copied or cut as `mode` says. Cut items show dimmed. From
     /// an archive, files are extracted first ([`ArchiveJob::ToClipboard`]); they can't be cut, and neither can a share
     /// itself. The Recycle Bin and folders Windows keeps closed say so instead.
@@ -71,12 +79,7 @@ impl Explorer {
         if self.archive_of(None).is_some() {
             match mode {
                 ClipboardMode::Cut => Self::read_only_notice(cx),
-                ClipboardMode::Copy => {
-                    // Extracted first: the clipboard carries files. Pasting (here or in File Explorer) copies them.
-                    // Paths inside an archive are text.
-                    let paths = paths.into_iter().map(into_text).collect();
-                    cx.emit(ExplorerEvent::FromArchive(ArchiveJob::ToClipboard { paths }));
-                }
+                ClipboardMode::Copy => Self::copy_out(paths, cx),
             }
             return Task::ready(());
         }

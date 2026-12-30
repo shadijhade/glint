@@ -11,7 +11,8 @@
 //!
 //! Quick Look's goes through a list. Its owner says where in it the item is ([`Look::set_position`]), and hears which
 //! item is asked for next and what is to be done to the one shown ([`LookEvent`]). Time Machine listens to neither: its
-//! item is a copy of a file as it was.
+//! item is a copy of a file as it was. While a file in an archive is on screen, that the archive's preview went to, the
+//! box goes through the files beside it there, and Backspace leads back to them.
 //!
 //! A recording has little to show, and its list is what one goes on with while it plays: the box is a card over the
 //! list then, no higher than what is in it, and what is around it isn't dimmed. A picture and a video have the box in
@@ -38,6 +39,7 @@ use gpui_kit::{Action, CursorStyle};
 pub(super) use place::ends_a_drag;
 use place::{Laid, Placement};
 pub(super) use shape::Shape;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// The width of the buttons to the items beside this one, over the start of the header, as [`space`] counts.
@@ -71,8 +73,13 @@ impl Press {
 }
 
 /// Whether `keys` close the box, as they open it.
-fn closes(keys: &Keystroke) -> bool {
+pub(super) fn closes(keys: &Keystroke) -> bool {
     keys.key == "space" && !keys.modifiers.modified() || shortcuts::runs(keys, &actions::QuickLook)
+}
+
+/// Whether `keys` copy what they are pressed on.
+pub(super) fn copies(keys: &Keystroke) -> bool {
+    LookEvent::of(keys) == Some(LookEvent::Copy)
 }
 
 /// Which item of the list a key or a button of the box's asks for.
@@ -82,6 +89,19 @@ pub enum Step {
     Next,
     First,
     Last,
+}
+
+impl Step {
+    /// The row it leads to from `position`. None before the first one, and one that isn't there after the last.
+    #[must_use]
+    pub(super) fn from(self, position: Position) -> Option<usize> {
+        match self {
+            Step::Previous => position.at.checked_sub(1),
+            Step::Next => Some(position.at + 1),
+            Step::First => Some(0),
+            Step::Last => position.of.checked_sub(1),
+        }
+    }
 }
 
 /// What a [`Look`] tells its owner.
@@ -140,7 +160,7 @@ pub struct Look {
     /// What closes the box. None for a Space that isn't the box's: one pressed in something inside it, or with Ctrl, Shift
     /// or Alt.
     closes: Option<Press>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl Look {
@@ -165,6 +185,10 @@ impl Look {
                 EntryEvent::InStrip => this.place.keep_strip(),
             },
         );
+        // It went on in an archive.
+        let went_on = cx.observe_in(&preview, window, |this, _, window, cx| {
+            this.leave_dead_button(window, cx);
+        });
         let resized = cx.observe_window_bounds(window, |this, _, _| this.place.forget());
         cx.on_release(|_, _| ahead::let_go()).detach();
         Look {
@@ -180,13 +204,19 @@ impl Look {
                 key: None,
                 from: cx.background_executor().now() + PEEK,
             }),
-            _subscriptions: [focus_lost, header, resized],
+            _subscriptions: [focus_lost, header, went_on, resized],
         }
     }
 
     /// The preview in it.
     pub fn view<'a>(&self, cx: &'a App) -> &'a Entity<EntryView> {
         self.preview.read(cx).view()
+    }
+
+    /// What is on screen of the archive that its item is, when that isn't the archive itself.
+    #[must_use]
+    pub fn inside(&self, cx: &App) -> Option<PathBuf> {
+        self.preview.read(cx).inside(cx)
     }
 
     /// Whether `entry` is the item it was given last.
@@ -229,12 +259,34 @@ impl Look {
         }
         self.position = position;
         cx.notify();
-        // A button that has nowhere further to go hands the keyboard back, or the arrows would be dead there.
-        if let Some(position) = position
+        self.leave_dead_button(window, cx);
+    }
+
+    /// Where what is on screen is among those that the box goes through: the files beside it in its archive, or the
+    /// items of its owner's list.
+    fn among(&self, cx: &App) -> Option<Position> {
+        let view = self.view(cx).read(cx);
+        if view.is_inside() {
+            view.position(cx)
+        } else {
+            self.position
+        }
+    }
+
+    /// A button that has nowhere further to go hands the keyboard back, or the arrows would be dead there.
+    fn leave_dead_button(&self, window: &mut Window, cx: &mut App) {
+        if let Some(position) = self.among(cx)
             && ((position.is_first() && self.previous.is_focused(window))
                 || (position.is_last() && self.next.is_focused(window)))
         {
             window.focus(&self.focus, cx);
+        }
+    }
+
+    /// Another item is asked for: a file beside the one on screen in its archive, or one of the owner's list.
+    fn go_on(&self, step: Step, cx: &mut Context<Self>) {
+        if !self.preview.update(cx, |preview, cx| preview.step(step, cx)) {
+            cx.emit(LookEvent::Step(step));
         }
     }
 
@@ -321,7 +373,9 @@ impl Look {
     /// Escape: takes the find bar away or else closes the box, or hands it the keyboard back. What it is taken from hears
     /// the key too, and clears a filter typed in it or closes.
     fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.focus.is_focused(window) {
+        // On a file in an archive the keys are the box's too.
+        let on_file = self.view(cx).read(cx).is_on_file(window, cx);
+        if !self.focus.is_focused(window) && !on_file {
             window.focus(&self.focus, cx);
             cx.propagate();
             return;
@@ -337,7 +391,7 @@ impl Look {
         Self::own(
             move |this, _, cx| {
                 this.place.step(false);
-                cx.emit(LookEvent::Step(step));
+                this.go_on(step, cx);
             },
             cx,
         )
@@ -398,6 +452,12 @@ impl Look {
             cx.stop_propagation();
             return;
         }
+        if own && event.keystroke.key == "backspace" && !event.keystroke.modifiers.modified() {
+            if self.preview.update(cx, |preview, cx| preview.go_back(window, cx)) {
+                cx.stop_propagation();
+            }
+            return;
+        }
         if own && !event.is_held && event.keystroke.key == "i" && !event.keystroke.modifiers.modified() {
             let view = self.view(cx).clone();
             if view.update(cx, EntryView::toggle_overlay) {
@@ -439,7 +499,7 @@ impl Look {
                 .on_click(cx.listener(move |this, press: &ClickEvent, _, cx| {
                     let under_pointer = !press.is_keyboard() && !this.maximized && !this.is_card(cx);
                     this.place.step(under_pointer);
-                    cx.emit(LookEvent::Step(step));
+                    this.go_on(step, cx);
                 }))
         };
         let previous = button(
@@ -533,7 +593,7 @@ impl Render for Look {
             // Tab goes as the header reads: from the box to its own buttons, which are drawn over the preview, and then
             // into the preview.
             .child(div().size_full().tab_group().tab_index(1).child(self.preview.clone()))
-            .children(self.position.map(|position| self.step_buttons(position, cx)))
+            .children(self.among(cx).map(|position| self.step_buttons(position, cx)))
             .child(self.place.measured(cx.entity_id()))
             .child(following(dragged, Self::drag, Self::let_go, cx))
     }

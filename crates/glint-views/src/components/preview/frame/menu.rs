@@ -319,9 +319,11 @@ impl EntryView {
 
     /// Shows it in File Explorer: for an item in an archive, the archive.
     fn reveal(&self, cx: &mut Context<Self>) {
+        let outer = self.outer(cx);
         explorer::explorer(cx).update(cx, |explorer, cx| {
             let archive = explorer.archive_of(None).filter(|_| is_archived(&self.entry));
-            let shown = archive.map_or_else(|| self.entry.path.clone(), |archive| archive.outer.clone());
+            let outer = outer.or_else(|| archive.map(|archive| archive.outer.clone()));
+            let shown = outer.unwrap_or_else(|| self.entry.path.clone());
             explorer.reveal_in_file_explorer(vec![shown], cx).detach();
         });
     }

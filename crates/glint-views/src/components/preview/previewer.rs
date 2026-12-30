@@ -3,7 +3,8 @@
 //!
 //! [`choose`](super::choose::choose) names the previewer an item gets, and [`AnyPreviewer::new`] builds it.
 
-use super::cards::{ArchiveCard, FolderCard, LockedCard, Plain, PlainCard};
+use super::archive::ArchiveCard;
+use super::cards::{FolderCard, LockedCard, Plain, PlainCard};
 use super::choose::Body;
 use super::data::DataTree;
 use super::delimited::DelimitedPreview;
@@ -308,7 +309,7 @@ impl AnyPreviewer {
             Body::Closed => plain(Plain::Closed, cx).into(),
             Body::OutOfReach => plain(Plain::OutOfReach, cx).into(),
             Body::Locked => cx.new(|cx| LockedCard::new(entry, window, cx)).into(),
-            Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
+            Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), place, window, cx)).into(),
             Body::Picture => cx
                 .new(|cx| PictureView::new(entry.clone(), window, cx).at(place))
                 .into(),

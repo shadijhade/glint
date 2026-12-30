@@ -129,8 +129,8 @@ impl Unread {
     pub fn wants_password(&self) -> bool {
         match self {
             Unread::Read(error) => error.wants_password(),
-            Unread::Copy(ArchiveError::Archive(archive::Error::Failure(failure))) => failure.wants_password(),
-            Unread::Copy(_) | Unread::Document(_) | Unread::Task(_) => false,
+            Unread::Copy(error) => error.wants_password(),
+            Unread::Document(_) | Unread::Task(_) => false,
         }
     }
 }
@@ -152,6 +152,14 @@ pub enum ArchiveError {
     Task(#[from] TaskError),
     #[error(transparent)]
     Archive(#[from] archive::Error),
+}
+
+impl ArchiveError {
+    /// The archive wants a password: none yet, or the one given doesn't open it.
+    #[must_use]
+    pub fn wants_password(&self) -> bool {
+        matches!(self, Self::Archive(archive::Error::Failure(failure)) if failure.wants_password())
+    }
 }
 
 /// Why Windows gave no thumbnail of a picture.

@@ -1,9 +1,9 @@
 //! The passwords of archives: how long Glint keeps them, and what is on screen once it has forgotten one.
 //!
-//! glint-core keeps the password that opened an archive, so that it is asked for once. Glint forgets all of them when its
-//! window closes or goes to the tray ([`Explorer::forget_passwords`]) and before the PC sleeps, and each one that nothing
-//! has used for a while ([`KEPT_FOR`]). Looking at an archive uses its password: its tab is on screen, in the window that
-//! has the keyboard, and somebody is at the PC.
+//! glint-core keeps the password that opened an archive, so that it is asked for once. Glint forgets all of them when
+//! its window closes or goes to the tray ([`Explorer::forget_passwords`]) and before the PC sleeps, and each one that
+//! nothing has used for a while ([`KEPT_FOR`]). Looking at an archive uses its password: its tab is on screen, or its
+//! preview, in the window that has the keyboard, and somebody is at the PC.
 //!
 //! An archive without its password is as it was at first. A tab in it is read again, and its files are locked. One whose
 //! list of files is encrypted too can't be read: its tab goes to the folder that the archive is in, and Back leads into it
@@ -14,7 +14,7 @@ use super::nav::{Landed, Walk, navigate_in};
 use super::types::{ExplorerEvent, ListKind, NavOptions, TabId};
 use glint_core::archive::Forgotten;
 use glint_model::location::Location;
-use gpui_kit::{App, AsyncApp, Context, Subscription, Task, WeakEntity};
+use gpui_kit::{App, AsyncApp, Context, EntityId, Subscription, Task, WeakEntity};
 use std::time::Duration;
 
 /// How long a password is kept that nothing uses. The dialog that asks for one says it too.
@@ -67,13 +67,21 @@ impl Explorer {
         self.forget(&looked_at, KEPT_FOR, cx);
     }
 
+    /// The preview `shown_by` of an archive shows the folder `place` in it from now on, or none any more.
+    pub fn set_previewed(&mut self, shown_by: EntityId, place: Option<Location>) {
+        self.previewed.retain(|(by, _)| *by != shown_by);
+        self.previewed.extend(place.map(|place| (shown_by, place)));
+    }
+
     /// The places that somebody is looking at now.
     fn looked_at(&self, cx: &App) -> Vec<String> {
         if cx.active_window().is_none() || self.source.idle() >= LOOKS_EVERY {
             return Vec::new();
         }
         let shown = self.visible_tabs().into_iter().filter_map(|id| self.tabs.get(&id));
-        shown.map(|tab| tab.location.text().into_owned()).collect()
+        let previewed = self.previewed.iter().map(|(_, place)| place);
+        let places = shown.map(|tab| &tab.location).chain(previewed);
+        places.map(|place| place.text().into_owned()).collect()
     }
 
     /// Forgets the passwords that nothing has used for `unused`, and shows what they opened as locked.

@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 
 /// The shortest time between two items shown: a held arrow key (30 steps a second) shows an item each 70 ms,
 /// not a full picture decoded for every row it passes. A single press is still shown at once.
-const SETTLE: Duration = Duration::from_millis(70);
+pub(super) const SETTLE: Duration = Duration::from_millis(70);
 /// How long an item is looked at before the picture after it is read: a held arrow key goes on sooner.
 const REST: Duration = Duration::from_millis(120);
 /// How often it is seen whether the item is all there by then, before the next one is left alone.
@@ -101,13 +101,8 @@ fn position(explorer: &Explorer) -> Option<Position> {
 
 /// The item `step` goes to from the one shown. None past the ends (no wrap-around, as the arrows in the list).
 fn toward(explorer: &Explorer, step: Step) -> Option<FileEntry> {
-    let (Position { at, of }, picked) = among(explorer)?;
-    let to = match step {
-        Step::Previous => at.checked_sub(1)?,
-        Step::Next => at + 1,
-        Step::First => 0,
-        Step::Last => of - 1,
-    };
+    let (position, picked) = among(explorer)?;
+    let to = step.from(position)?;
     match picked {
         Some(picked) => picked.get(to).copied().cloned(),
         None => explorer.active_tab()?.rows.get(to).cloned(),
@@ -339,11 +334,13 @@ impl QuickLook {
     }
 
     /// Sends the item to the Recycle Bin, as Delete does in the list, and goes on to the one after it, or from the last to
-    /// the one before. An item that stays is still shown: it was in use, or the answer to a question was no.
+    /// the one before. An item that stays is still shown: it was in use, or the answer to a question was no. An archive
+    /// stays while something in it is on screen.
     fn delete(&mut self, cx: &mut Context<Self>) {
         let explorer = self.explorer.read(cx);
         let in_the_bin = explorer.active_tab().is_some_and(Tab::is_recycle_bin);
-        let Some(view) = self.seen(cx).filter(|_| !self.deleting && !in_the_bin) else {
+        let is_inside = self.look.read(cx).inside(cx).is_some();
+        let Some(view) = self.seen(cx).filter(|_| !self.deleting && !in_the_bin && !is_inside) else {
             return;
         };
         let path = view.read(cx).entry().path.clone();
@@ -365,14 +362,15 @@ impl QuickLook {
         .detach();
     }
 
-    /// Copies the item, as Ctrl+C does in the list.
+    /// Copies the item, as Ctrl+C does in the list, or what is on screen of the archive that it is.
     fn copy(&self, cx: &mut Context<Self>) {
-        if let Some(view) = self.seen(cx) {
-            let path = view.read(cx).entry().path.clone();
-            self.explorer.update(cx, |explorer, cx| {
-                explorer.copy_to_clipboard(vec![path], ClipboardMode::Copy, cx).detach();
-            });
-        }
+        let inside = self.look.read(cx).inside(cx);
+        let seen = self.seen(cx).map(|view| view.read(cx).entry().path.clone());
+        self.explorer.update(cx, |explorer, cx| match (inside, seen) {
+            (Some(inside), _) => Explorer::copy_out(vec![inside], cx),
+            (None, Some(item)) => explorer.copy_to_clipboard(vec![item], ClipboardMode::Copy, cx).detach(),
+            (None, None) => {}
+        });
     }
 
     /// Presses the item's label at this place, as its dot in the strip under the preview does.

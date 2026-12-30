@@ -107,19 +107,31 @@ fn the_unused_ones_are_looked_for_each_minute_for_as_long_as_any_are_kept(cx: &m
     a_minute_passes(cx);
     assert_eq!(h.disk.forgettings()[1..], [(vec![inside("docs")], KEPT_FOR)]);
 
+    // The preview of an archive goes into it, and the tab doesn't.
+    let preview = cx.new(|_| ()).entity_id();
+    let previewed = Location::parse(&inside("photos"));
+    h.explorer.update(cx, |e, _| e.set_previewed(preview, Some(previewed)));
+    h.disk.forget_next(&[], true);
+    a_minute_passes(cx);
+    assert_eq!(
+        h.disk.forgettings()[2..],
+        [(vec![inside("docs"), inside("photos")], KEPT_FOR)]
+    );
+    h.explorer.update(cx, |e, _| e.set_previewed(preview, None));
+
     // They have left it.
     h.disk.set_idle(LOOKS_EVERY);
     a_minute_passes(cx);
-    assert_eq!(h.disk.forgettings()[2..], [nobody_looks()]);
+    assert_eq!(h.disk.forgettings()[3..], [nobody_looks()]);
 
     // None were left, so nothing is looked for until there is another.
     a_minute_passes(cx);
     h.run(cx, Explorer::forget_passwords);
-    assert_eq!(h.disk.forgettings().len(), 3);
+    assert_eq!(h.disk.forgettings().len(), 4);
     h.run(cx, Explorer::password_given);
     h.run(cx, Explorer::forget_passwords);
     assert_eq!(
-        h.disk.forgettings()[3..],
+        h.disk.forgettings()[4..],
         [(Vec::new(), Duration::ZERO)],
         "all of them at once"
     );

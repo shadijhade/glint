@@ -13,6 +13,7 @@
 
 mod find;
 mod menu;
+mod walked;
 
 use super::choose::{Body, View, ViewChoice, choose, effective_view, views};
 use super::details::{DetailsCard, DetailsLine, Reading, brief, has_details, rows};
@@ -55,6 +56,7 @@ use gpui_kit::accesskit::Live;
 use gpui_kit::{EntityId, IsZero as _, MouseButton, Subscription, Task, canvas, size};
 use std::cell::Cell;
 use std::rc::Rc;
+use walked::Walked;
 
 /// The least width the marks keep beside the details, in spacing units: what their three buttons take at rest.
 const MARKS_LEAST: f32 = 56.;
@@ -114,7 +116,7 @@ impl Position {
     }
 
     /// "3 of 128".
-    fn text(self) -> SharedString {
+    pub(super) fn text(self) -> SharedString {
         t!(
             "{n} of {total}",
             n = format_count(self.at + 1),
@@ -182,8 +184,11 @@ struct Deciding {
     chosen: Entity<Chosen>,
     unlocks: Entity<Unlocks>,
     known: Entity<Known>,
-    /// What shows the thing that a search found in the item, if that is why it is shown.
+    /// What shows the thing that a search found in the item, if that is why it is shown, and the list of an archive
+    /// that is gone through.
     for_found: Option<Body>,
+    /// The item is an archive, and a file in it is on screen in its place: a view that is chosen now is that one's.
+    is_behind: bool,
     /// Whether videos begin with their cover ([`covers_first`]).
     covers_first: bool,
     /// The item's cover was pressed when views had been asked for so many times ([`Chosen`]): it is the video until
@@ -314,6 +319,8 @@ pub struct EntryView {
     menu: Option<OpenMenu>,
     /// The bar words are looked for with, while it is open.
     find: Option<FindBar>,
+    /// The way that led to a file in an archive.
+    walked: Option<Walked>,
     _media: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -326,6 +333,7 @@ impl EntryView {
             unlocks: unlocks(cx),
             known: plugins::known(cx),
             for_found: body_for_found(&entry, place, cx),
+            is_behind: false,
             covers_first: covers_first(place, cx),
             pressed: None,
         };
@@ -336,6 +344,9 @@ impl EntryView {
             .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
         let mut subscriptions = vec![
             cx.observe_in(&deciding.chosen, window, |this, _, window, cx| {
+                if this.deciding.is_behind {
+                    return;
+                }
                 this.deciding.for_found = None;
                 // Another view was asked for, which the other place shows too.
                 if cx.has_global::<Spot>() {
@@ -350,6 +361,7 @@ impl EntryView {
                 }
             }),
             cx.observe_in(&deciding.unlocks, window, |this, _, window, cx| {
+                this.keep_keyboard(window, cx);
                 this.rebuild(window, cx);
             }),
             cx.observe_in(&deciding.known, window, |this, _, window, cx| {
@@ -410,6 +422,7 @@ impl EntryView {
             marks,
             menu: None,
             find: None,
+            walked: None,
             _media: media,
             _subscriptions: subscriptions,
         };
@@ -605,13 +618,15 @@ impl EntryView {
         self.built.previewer.seek_by(seconds, cx)
     }
 
-    /// Keys that nothing inside took: Escape takes the find bar away, and Page Down and Page Up scroll the preview.
+    /// Keys that nothing inside took: Escape takes the find bar away, Page Down and Page Up scroll the preview, and
+    /// those of a file in an archive lead on from it, Backspace back to the list.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
-        let taken = if keystroke.key == "escape" && !keystroke.modifiers.modified() {
-            self.close_find(window, cx)
-        } else {
-            Page::of(keystroke).is_some_and(|page| self.page(page, cx))
+        let taken = match keystroke.key.as_str() {
+            "escape" if !keystroke.modifiers.modified() => self.close_find(window, cx),
+            "backspace" if !keystroke.modifiers.modified() => self.go_back(window, cx),
+            _ if self.walks_by(event, window, cx) => true,
+            _ => Page::of(keystroke).is_some_and(|page| self.page(page, cx)),
         };
         if taken {
             cx.stop_propagation();
@@ -623,10 +638,11 @@ impl EntryView {
         self.built.previewer.zoom_with(command, cx)
     }
 
-    /// Whether the previewer has the keyboard and leaves Quick Look its keys.
+    /// Whether the previewer has the keyboard and leaves Quick Look its keys, or a file in an archive has it as a
+    /// whole.
     #[must_use]
     pub fn leaves_keys(&self, window: &Window, cx: &App) -> bool {
-        self.built.previewer.leaves_keys(window, cx)
+        self.is_on_file(window, cx) || self.built.previewer.leaves_keys(window, cx)
     }
 
     /// Builds the previewer again when something else is called for than what is on screen.
@@ -1058,7 +1074,8 @@ impl EntryView {
         let one_line = theme::rem_size(cx) * ONE_LINE;
         let narrow = self.place == Place::Pane || self.across.is_some_and(|across| across < one_line);
         let (beside, below) = if narrow { (None, show) } else { (show, None) };
-        let position = self.position.map(|position| {
+        let position = self.position(cx).filter(|_| self.place == Place::QuickLook);
+        let position = position.map(|position| {
             div()
                 .id(format!("{prefix}-position"))
                 .role(Role::Status)
@@ -1143,15 +1160,19 @@ impl Render for EntryView {
         let t = theme::tokens(cx).clone();
         let prefix = self.place.prefix();
         let header = self.header(prefix, &t, cx);
-        let find = self.find_bar(&t, cx);
+        let (bar, find) = (self.walk_bar(window, cx), self.find_bar(&t, cx));
         let overlay = self.overlay_layer(prefix, &t, window, cx);
         let (whole, body) = (self.whole.clone(), self.body.clone());
         let entity = cx.entity_id();
+        let keys = self.walks_keys(cx).cloned();
+        let position = self.position(cx).filter(|_| keys.is_some());
 
         col()
             .id(format!("{prefix}-entry"))
             .role(Role::Group)
             .aria_label(t!("Preview of {name}", name = self.entry.name.clone()))
+            .when_some(position, |entry, position| entry.aria_description(position.text()))
+            .when_some(keys, |entry, keys| entry.track_focus(&keys))
             .test_support()
             .key_context("Preview")
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| this.open_menu_by_key(window, cx)))
@@ -1177,6 +1198,7 @@ impl Render for EntryView {
             .min_w_0()
             .child(measured(whole))
             .child(header)
+            .children(bar)
             .children(find)
             .child(
                 div()
