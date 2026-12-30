@@ -576,7 +576,7 @@ mod tests {
         ),
         (
             "Video: Player(Video), Cover: Cover, Hex: Hex",
-            "mp4 webm m4v mov ogv mkv avi wmv flv mpg mpeg 3gp 3g2 m2ts",
+            "mp4 webm m4v mov ogv mkv avi wmv flv mpg mpeg 3gp 3g2 m2ts m2t tp trp",
         ),
         (
             "File: Player(Audio), Hex: Hex",
@@ -633,6 +633,12 @@ mod tests {
                 assert_eq!(route(&entry), *expected, "{extension}");
             }
         }
+    }
+
+    #[test]
+    fn a_recording_with_a_name_of_typescripts_is_played() {
+        let recording = file("C:\\x", "show.ts", 300 << 20, 1);
+        assert_eq!(route(&recording), "Video: Player(Video), Cover: Cover, Hex: Hex");
     }
 
     /// What stands in the way of reading a file comes before its type, whatever the type, and leaves it no other view.

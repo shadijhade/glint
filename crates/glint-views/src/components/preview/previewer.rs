@@ -88,12 +88,12 @@ pub trait Previewer: Render {
     }
 
     /// The picture or the video it shows, if it shows one.
-    fn framed(&self, _window: &Window) -> Option<Framed> {
+    fn framed(&self, _window: &Window, _cx: &App) -> Option<Framed> {
         None
     }
 
     /// Whether a press at `at` in the window does nothing in it: it holds the box that the preview is in then, to move it.
-    fn holds_box(&self, _at: Point<Pixels>) -> bool {
+    fn holds_box(&self, _at: Point<Pixels>, _cx: &App) -> bool {
         false
     }
 
@@ -213,11 +213,11 @@ impl<V: Previewer> Erased for Entity<V> {
     }
 
     fn framed(&self, window: &Window, cx: &App) -> Option<Framed> {
-        self.read(cx).framed(window)
+        self.read(cx).framed(window, cx)
     }
 
     fn holds_box(&self, at: Point<Pixels>, cx: &App) -> bool {
-        self.read(cx).holds_box(at)
+        self.read(cx).holds_box(at, cx)
     }
 
     fn page(&self, page: Page, cx: &mut App) -> bool {

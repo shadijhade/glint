@@ -131,6 +131,25 @@ fn a_text_written_since_that_is_none_any_more_is_shown_as_what_it_is(cx: &mut Te
     }
 }
 
+/// A short recording has a name of TypeScript's, and what is in it tells.
+#[gpui_kit::test]
+fn a_file_of_typescripts_name_that_is_not_text_is_a_video(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let bytes = || TextRead {
+        binary: true,
+        ..read_of("")
+    };
+    for name in ["show.ts", "00001.MTS"] {
+        let (view, visual) = opened(cx, &format!("C:\\videos\\{name}"), As::Text, Ok(bytes()));
+        assert!(shown_as::<PlayerView>(&view, &visual).is_some(), "{name}");
+    }
+    let (view, visual) = opened(cx, "C:\\videos\\show.js", As::Text, Ok(bytes()));
+    assert!(shown_as::<HexPreview>(&view, &visual).is_some());
+    let (view, visual) = opened(cx, "C:\\src\\main.ts", As::Text, Ok(read_of("let a = 1;")));
+    assert!(shown_as::<TextPreview>(&view, &visual).is_some());
+}
+
 #[gpui_kit::test]
 fn the_name_and_the_kind_are_up_at_once_and_a_spinner_after_a_moment(cx: &mut TestAppContext) {
     let _guard = testing::lock();

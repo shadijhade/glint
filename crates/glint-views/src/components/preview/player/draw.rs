@@ -39,7 +39,7 @@ impl Previewer for PlayerView {
         }
     }
 
-    fn framed(&self, window: &Window) -> Option<Framed> {
+    fn framed(&self, window: &Window, _: &App) -> Option<Framed> {
         let plays = !matches!(self.phase, Phase::Cant(_) | Phase::Failed(_));
         if self.kind != Kind::Video || !plays || (self.loaded && !self.facts.has_video) {
             return None;
@@ -55,7 +55,7 @@ impl Previewer for PlayerView {
     }
 
     /// The video holds the box: only a press that didn't drag it plays or pauses.
-    fn holds_box(&self, at: Point<Pixels>) -> bool {
+    fn holds_box(&self, at: Point<Pixels>, _: &App) -> bool {
         self.fills_the_box() && self.has_stage() && self.area.get().contains(&at)
     }
 

@@ -22,6 +22,24 @@ impl PropertyKey {
     /// The version of that product (`System.Software.ProductVersion`).
     pub const PRODUCT_VERSION: Self = Self::of_a_program(8);
 
+    /// How many pixels a video is wide (`System.Video.FrameWidth`).
+    pub const VIDEO_WIDTH: Self = Self::of_a_video(3);
+    /// How many it is high (`System.Video.FrameHeight`).
+    pub const VIDEO_HEIGHT: Self = Self::of_a_video(4);
+    /// How long a video or a song plays, in ten-millionths of a second (`System.Media.Duration`).
+    pub const MEDIA_DURATION: Self = Self(PROPERTYKEY {
+        fmtid: GUID::from_u128(0x64440490_4c8b_11d1_8b70_080036b11a03),
+        pid: 3,
+    });
+
+    /// One of the properties of a video's pictures.
+    const fn of_a_video(pid: u32) -> Self {
+        Self(PROPERTYKEY {
+            fmtid: GUID::from_u128(0x64440491_4c8b_11d1_8b70_080036b11a03),
+            pid,
+        })
+    }
+
     /// One of the properties of a program's version resource.
     const fn of_a_program(pid: u32) -> Self {
         Self(PROPERTYKEY {
@@ -64,6 +82,14 @@ impl Properties {
         u16::try_from(&value).ok()
     }
 
+    /// The same as a 64-bit number.
+    #[must_use]
+    pub fn u64(&self, key: PropertyKey) -> Option<u64> {
+        // SAFETY: a method of a live store, given a key that lives until the call returns.
+        let value = unsafe { self.0.GetValue(&raw const key.0) }.ok()?;
+        u64::try_from(&value).ok()
+    }
+
     /// The value of `key` as text, without the blanks around it. `None` when the item has none.
     #[must_use]
     pub fn text(&self, key: PropertyKey) -> Option<String> {
@@ -103,9 +129,10 @@ mod tests {
         let words = Properties::of(&file).expect("a text file has properties");
         let orientation = words.u16(PropertyKey::PHOTO_ORIENTATION);
         let product = words.text(PropertyKey::PRODUCT_NAME);
+        let length = words.u64(PropertyKey::MEDIA_DURATION);
         let missing = Properties::of(&folder.join("no such.txt"));
         std::fs::remove_dir_all(&folder).expect("the folder is removed");
-        assert_eq!((orientation, product), (Some(0), None));
+        assert_eq!((orientation, product, length), (Some(0), None, Some(0)));
         assert!(missing.is_err());
     }
 }

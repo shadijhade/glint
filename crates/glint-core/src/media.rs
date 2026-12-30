@@ -2,16 +2,18 @@
 //! Date taken sort and property filters (width:, taken:, artist:…): a picture's size, camera, lens,
 //! exposure, when and where it was taken (its EXIF, through nom-exif: JPEG, HEIC, AVIF, PNG, TIFF and the
 //! RAW formats; its header for the size otherwise), a video's size, date, length and place (its track's
-//! metadata), a song's tags, length and cover (lofty: MP3, FLAC, M4A, Ogg, Opus, WAV, AIFF…).
+//! metadata; Windows says the size and the length of one that isn't read here), a song's tags, length and cover (lofty:
+//! MP3, FLAC, M4A, Ogg, Opus, WAV, AIFF…).
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Datelike, Local, NaiveDateTime, TimeDelta, TimeZone};
-use glint_model::english;
 use glint_model::entries::{MediaFacts, Span};
 use glint_model::format::{format_number, in_order, plural};
 use glint_model::i18n::{self, Separator, join};
 use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
+use glint_model::{english, file_types};
 use glint_query::Prop;
+use glint_win::shell::{Properties, PropertyKey};
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
 use std::collections::HashMap;
@@ -28,6 +30,7 @@ const PICTURES: &[&str] = &[
     // Without EXIF: only their size, from their header.
     "gif", "bmp", "ico", "jxl", "psd", "qoi",
 ];
+/// The videos that are read here ([`is_read_by_windows`]).
 const VIDEOS: &[&str] = &["mp4", "m4v", "mov", "3gp", "3g2", "mkv", "webm"];
 const SONGS: &[&str] = &[
     "mp3", "flac", "m4a", "m4b", "ogg", "oga", "opus", "wav", "aif", "aiff", "aifc", "ape", "wv", "mpc", "spx", "aac",
@@ -111,8 +114,20 @@ pub fn medium_of(extension: &str) -> Option<Medium> {
     .find_map(|(medium, extensions)| extensions.contains(&extension).then_some(medium))
 }
 
+/// Whether Windows is asked how large and how long a file ending in `.extension`, in lowercase, with so many `bytes` is: a
+/// video of a kind that isn't read here.
+#[must_use]
+pub fn is_read_by_windows(extension: &str, bytes: u64) -> bool {
+    !VIDEOS.contains(&extension) && file_types::is_video(extension, bytes)
+}
+
+/// `path`'s extension, in lowercase.
+fn extension(path: &Path) -> Option<String> {
+    Some(path.extension()?.to_str()?.to_ascii_lowercase())
+}
+
 fn kind_of(path: &Path) -> Option<Medium> {
-    medium_of(&path.extension()?.to_str()?.to_ascii_lowercase())
+    medium_of(&extension(path)?)
 }
 
 /// A photo's, video's or song's details; None for other files, or when it says nothing.
@@ -250,13 +265,67 @@ pub fn details_now(path: &Path) -> Option<MediaDetails> {
     details(path, false)
 }
 
+/// [`details_now`] of a file that is read here. Of no other is it known when or where it was taken, and Windows takes
+/// longer.
+#[must_use]
+pub fn own_details(path: &Path) -> Option<MediaDetails> {
+    kind_of(path).and_then(|_| details(path, false))
+}
+
 fn details(path: &Path, cover: bool) -> Option<MediaDetails> {
-    let found = match kind_of(path)? {
-        Medium::Picture => picture(path),
-        Medium::Video => video(path),
-        Medium::Song => song(path, cover),
+    let found = match kind_of(path) {
+        Some(Medium::Picture) => picture(path),
+        Some(Medium::Video) => video(path),
+        Some(Medium::Song) => song(path, cover),
+        None => video_of_windows(path),
     };
     found.filter(|found| *found != MediaDetails::default())
+}
+
+impl MediaDetails {
+    /// Keeps how long it plays, in seconds.
+    fn set_length(&mut self, seconds: f64) {
+        self.duration = Some(seconds);
+        // For translators: how long a video or song plays, under its preview: "3:07".
+        self.rows.push((english!("Length"), duration(seconds)));
+    }
+
+    /// Keeps how large a video is.
+    fn set_size(&mut self, width: u32, height: u32) {
+        (self.width, self.height) = (Some(width), Some(height));
+        self.rows.push((english!("Dimensions"), format!("{width} × {height}")));
+    }
+}
+
+/// How large and how long a video is that isn't read here, as Windows says it in File Explorer too.
+fn video_of_windows(path: &Path) -> Option<MediaDetails> {
+    let extension = extension(path)?;
+    // Only of these names does the size tell whether it is one.
+    let bytes = if file_types::is_source_or_video(&extension) {
+        std::fs::metadata(path).ok()?.len()
+    } else {
+        0
+    };
+    let path = is_read_by_windows(&extension, bytes).then(|| path.to_owned())?;
+    let keys = [
+        PropertyKey::MEDIA_DURATION,
+        PropertyKey::VIDEO_WIDTH,
+        PropertyKey::VIDEO_HEIGHT,
+    ];
+    let read = move || {
+        let properties = Properties::of(&path).ok()?;
+        Some(keys.map(|key| properties.u64(key).filter(|number| *number > 0)))
+    };
+    let [length, width, height] = crate::shell::in_sta(read).ok()??;
+    let mut found = MediaDetails::default();
+    if let Some(length) = length {
+        found.set_length(nearest_f64(length) / 1e7);
+    }
+    let pixels = |side: Option<u64>| u32::try_from(side?).ok();
+    if let (Some(width), Some(height)) = (pixels(width), pixels(height)) {
+        found.set_size(width, height);
+    }
+    Some(found)
 }
 
 /// A picture's size, and what its EXIF says of it.
@@ -492,9 +561,7 @@ fn video_details<R: std::io::Read + std::io::Seek>(
         .and_then(EntryValue::try_as_integer)
         .filter(|ms| *ms > 0)
     {
-        out.duration = Some(nearest_f64(ms) / 1000.0);
-        // For translators: how long a video or song plays, under its preview: "3:07".
-        out.rows.push((english!("Length"), duration(nearest_f64(ms) / 1000.0)));
+        out.set_length(nearest_f64(ms) / 1000.0);
     }
     let pixels = |tag| {
         track
@@ -505,8 +572,7 @@ fn video_details<R: std::io::Read + std::io::Seek>(
     };
     if let (Some(w), Some(h)) = (pixels(TrackInfoTag::Width), pixels(TrackInfoTag::Height)) {
         let (w, h) = if out.turned { (h, w) } else { (w, h) };
-        (out.width, out.height) = (Some(w), Some(h));
-        out.rows.push((english!("Dimensions"), format!("{w} × {h}")));
+        out.set_size(w, h);
     }
     out.camera = camera_name(
         text(track.get(TrackInfoTag::Make)),
@@ -763,6 +829,67 @@ mod tests {
     use super::*;
     use chrono::{DateTime, FixedOffset, MappedLocalTime, NaiveDate};
     use std::cell::Cell;
+
+    /// An AVI, which only Windows reads: four pictures of 16 x 8 pixels, two in a second.
+    fn avi() -> Vec<u8> {
+        const FRAME: u32 = 16 * 8 * 3;
+        let chunk = |name: &[u8; 4], content: Vec<u8>| {
+            let length = u32::try_from(content.len()).unwrap().to_le_bytes();
+            [name.to_vec(), length.to_vec(), content].concat()
+        };
+        let numbers = |numbers: &[u32]| {
+            numbers
+                .iter()
+                .flat_map(|number| number.to_le_bytes())
+                .collect::<Vec<_>>()
+        };
+        let header = chunk(
+            b"avih",
+            numbers(&[500_000, FRAME * 2, 0, 0x10, 4, 0, 1, FRAME, 16, 8, 0, 0, 0, 0]),
+        );
+        let mut stream = b"vidsDIB ".to_vec();
+        stream.extend(numbers(&[0, 0, 0, 1, 2, 0, 4, FRAME, 0, 0, 0, 0x0008_0010]));
+        let format = numbers(&[40, 16, 8, 0x0018_0001, 0, FRAME, 0, 0, 0, 0]);
+        let list = |name: &[u8; 4], parts: &[Vec<u8>]| chunk(b"LIST", [name.to_vec(), parts.concat()].concat());
+        let stream = list(b"strl", &[chunk(b"strh", stream), chunk(b"strf", format)]);
+        let pictures = vec![chunk(b"00db", vec![90; 384]); 4];
+        let places = (0..4).flat_map(|n| numbers(&[u32::from_le_bytes(*b"00db"), 0x10, 4 + n * (FRAME + 8), FRAME]));
+        let parts = [
+            b"AVI ".to_vec(),
+            list(b"hdrl", &[header, stream]),
+            list(b"movi", &pictures),
+            chunk(b"idx1", places.collect()),
+        ];
+        chunk(b"RIFF", parts.concat())
+    }
+
+    #[test]
+    fn windows_says_how_large_and_how_long_a_video_is_that_is_not_read_here() {
+        let folder = crate::testing::Scratch::new("media-windows");
+        let save = |name: &str, bytes: &[u8]| {
+            let path = folder.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            path
+        };
+        let old = save("old.AVI", &avi());
+        let found = details_now(&old).unwrap();
+        assert_eq!(
+            (found.width, found.height, found.duration),
+            (Some(16), Some(8), Some(2.0))
+        );
+        assert_eq!(found.rows, [("Length", "0:02".into()), ("Dimensions", "16 × 8".into())]);
+        // It isn't asked about what it can't date, about source files, or about what isn't a video.
+        assert_eq!(own_details(&old), None);
+        for (name, bytes) in [
+            ("main.ts", &avi()[..]),
+            ("notes.txt", b"words"),
+            ("broken.wmv", b"no video"),
+        ] {
+            assert_eq!(details_now(&save(name, bytes)), None, "{name}");
+        }
+        assert!(is_read_by_windows("wmv", 0) && is_read_by_windows("ts", 300 << 20));
+        assert!(!is_read_by_windows("mp4", 0) && !is_read_by_windows("ts", 9) && !is_read_by_windows("png", 0));
+    }
 
     /// A time zone that counts how often it is asked, to show a query asks it once, not once per file.
     #[derive(Clone, Default)]

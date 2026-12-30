@@ -2,15 +2,16 @@
 //! says what is shown.
 //!
 //! Text goes to an editor ([`TextPreview`]) and Markdown to a document ([`MarkdownPreview`]), as which a Word document
-//! or a presentation is read too. A file that isn't text goes to Windows' previewer for it, or its bytes are shown; one
-//! that can't be read says why, and an empty one that it is empty.
+//! or a presentation is read too. A file that isn't text goes to Windows' previewer for it, or its bytes are shown, unless
+//! its name says that it is a video then; one that can't be read says why, and an empty one that it is empty.
 
 use super::cards::password_card;
 use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::hex::HexPreview;
 use super::markdown::{Document, MarkdownPreview};
-use super::previewer::{AnyPreviewer, Copyable, Previewer};
+use super::player::{Kind, PlayerView};
+use super::previewer::{AnyPreviewer, Copyable, Framed, Previewer};
 use super::shell::ShellHost;
 use super::sources::{Fut, TEXT_BYTES, Unread, read_document, read_text};
 use super::states::{Waiting, empty};
@@ -22,6 +23,7 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, is_archived, is_off_disk};
+use glint_model::file_types::is_source_or_video;
 use gpui_kit::Task;
 
 /// What the file is read to be shown as.
@@ -95,7 +97,7 @@ pub enum Probed {
     Empty,
     /// Nothing that is read of a document.
     Nothing,
-    /// Not text: Windows' previewer for it over its bytes, or its bytes alone.
+    /// Not text: the player for a video, or Windows' previewer for it over its bytes, or its bytes alone.
     Binary(AnyPreviewer),
     /// Text: the previewer.
     Text(AnyPreviewer),
@@ -235,6 +237,11 @@ impl TextProbe {
                 cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)),
             ),
             Err(error) => Probed::Failed(Trouble::from(&error)),
+            // A recording that is no larger than TypeScript can be.
+            Ok(Found::Binary) if is_source_or_video(entry.ext()) => {
+                let player = cx.new(|cx| PlayerView::new(entry.clone(), Kind::Video, window, cx).at(self.at, cx));
+                Probed::Binary(player.into())
+            }
             Ok(Found::Binary) => {
                 let bytes = cx.new(|cx| HexPreview::new(entry, window, cx)).into();
                 // Windows' previewers read the file from the disk themselves, and one in an archive or on a phone isn't
@@ -286,8 +293,26 @@ impl Previewer for TextProbe {
         self.previewer().is_some_and(|previewer| previewer.is_native(cx))
     }
 
+    fn framed(&self, window: &Window, cx: &App) -> Option<Framed> {
+        self.previewer()?.framed(window, cx)
+    }
+
+    fn holds_box(&self, at: Point<Pixels>, cx: &App) -> bool {
+        self.previewer().is_some_and(|previewer| previewer.holds_box(at, cx))
+    }
+
+    fn suspend(&mut self, cx: &mut Context<Self>) {
+        if let Some(previewer) = self.previewer() {
+            previewer.suspend(cx);
+        }
+    }
+
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         self.previewer().is_some_and(|previewer| previewer.page(page, cx))
+    }
+
+    fn seek_by(&mut self, seconds: f64, cx: &mut Context<Self>) -> bool {
+        self.previewer().is_some_and(|previewer| previewer.seek_by(seconds, cx))
     }
 
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {

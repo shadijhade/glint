@@ -462,7 +462,7 @@ fn read_one(job: &Job, header: Option<Vec<u8>>) -> Meta {
     });
     let parsed = match from_header {
         Some(p) => Some(p),
-        None => crate::media::details_now(&job.path).map(|d| Parsed {
+        None => crate::media::own_details(&job.path).map(|d| Parsed {
             taken: d.taken.map(saturating_i64),
             place: d.place,
             width: d.width,

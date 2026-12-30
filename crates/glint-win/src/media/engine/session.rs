@@ -124,7 +124,7 @@ impl<'a> Session<'a> {
                 reason = "the stream is what is read, so the address that goes with it only names it"
             )]
             extended
-                .SetSourceFromByteStream(&stream, &BSTR::from(file_url(&path.to_string_lossy())))
+                .SetSourceFromByteStream(&stream, &BSTR::from(address(&path.to_string_lossy())))
                 .named("IMFMediaEngineEx::SetSourceFromByteStream")?;
             Ok(Session {
                 engine,
@@ -420,7 +420,20 @@ fn as_duration(seconds: f64) -> Option<Duration> {
     (seconds.is_finite() && seconds > 0.).then(|| Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX))
 }
 
-/// A file's path as a `file:` address for the engine to tell its type by (spaces and non-ASCII are escaped).
+/// The address that goes with the stream of the file at `path`, for the engine to tell its type by. Windows reads a
+/// broadcast's recording, and doesn't know every name that one has.
+fn address(path: &str) -> String {
+    let mut address = file_url(path);
+    let is_recording = address
+        .rsplit_once('.')
+        .is_some_and(|(_, extension)| ["tp", "trp"].iter().any(|name| extension.eq_ignore_ascii_case(name)));
+    if is_recording {
+        address.push_str(".ts");
+    }
+    address
+}
+
+/// A file's path as a `file:` address (spaces and non-ASCII are escaped).
 fn file_url(path: &str) -> String {
     let mut url = String::from("file:///");
     let slashed = path.replace('\\', "/");
@@ -461,6 +474,14 @@ mod tests {
         assert_eq!(as_duration(f64::INFINITY), None);
         assert_eq!(as_duration(f64::NAN), None);
         assert_eq!(as_duration(1e30), Some(Duration::MAX));
+    }
+
+    #[test]
+    fn a_recording_of_a_broadcast_has_a_name_that_windows_knows() {
+        assert_eq!(address(r"D:\TV\news.tp"), "file:///D:/TV/news.tp.ts");
+        assert_eq!(address(r"D:\TV\NEWS.TRP"), "file:///D:/TV/NEWS.TRP.ts");
+        assert_eq!(address(r"D:\TV.tp\news.mp4"), "file:///D:/TV.tp/news.mp4");
+        assert_eq!(address(r"D:\TV\tp"), "file:///D:/TV/tp");
     }
 
     #[test]

@@ -220,10 +220,10 @@ static KINDS: &[(&str, Kind)] = &[
             "text-sky-500",
         ),
     ),
-    // What Windows can't play among these two kinds, the player has a copy made of. A .ts or .mts file is TypeScript
-    // here, though a camcorder's videos have those names too.
+    // What Windows can't play among these two kinds, the player has a copy made of. A small .ts or .mts file is TypeScript
+    // here, though a camcorder's videos have those names too ([`is_large_video`]).
     (
-        "mp4 webm m4v mov ogv mkv avi wmv flv mpg mpeg 3gp 3g2 m2ts",
+        "mp4 webm m4v mov ogv mkv avi wmv flv mpg mpeg 3gp 3g2 m2ts m2t tp trp",
         kind(
             Icon::FileVideo,
             crate::english!("% video"),
@@ -518,7 +518,27 @@ pub fn kind_of(entry: &FileEntry) -> &'static Kind {
     if entry.dir {
         return &FOLDER;
     }
+    if is_large_video(entry.ext(), entry.size) {
+        return kind_of_lower("", TRANSPORT_STREAM);
+    }
     kind_of_lower(&entry.lower, entry.ext())
+}
+
+/// The extensions of TypeScript's files that videos have too: a broadcast's `.ts`, and a camcorder's `.mts`.
+#[must_use]
+pub fn is_source_or_video(extension: &str) -> bool {
+    matches!(extension, "ts" | "mts")
+}
+
+/// The extension that has no other meaning of those that a video of that kind has.
+const TRANSPORT_STREAM: &str = "m2ts";
+
+/// Whether a file with this `extension`, in lower case, is a video by its size alone, where its name could be a source
+/// file's too. What is in a smaller one tells.
+fn is_large_video(extension: &str, bytes: u64) -> bool {
+    /// No source file is this large. A minute of a broadcast is.
+    const LARGEST_SOURCE: u64 = 16 << 20;
+    bytes > LARGEST_SOURCE && is_source_or_video(extension)
 }
 
 /// What kind of file one called `name` is, for a file that isn't there yet.
@@ -691,6 +711,12 @@ pub fn is_video_entry(entry: &FileEntry) -> bool {
     !entry.dir && *kind_of(entry).group == G.video
 }
 
+/// Whether a file with this `extension`, in lower case, and so many `bytes` is a video.
+#[must_use]
+pub fn is_video(extension: &str, bytes: u64) -> bool {
+    is_large_video(extension, bytes) || *kind_of_lower("", extension).group == G.video
+}
+
 /// Filter string (`ext:png;jpg;...`) for all extensions belonging to `group`.
 #[must_use]
 pub fn group_filter(group: &TypeGroup) -> String {
@@ -714,6 +740,30 @@ pub fn group_filter(group: &TypeGroup) -> String {
 mod tests {
     use super::*;
     use crate::entries::entry;
+
+    /// A recording has a name of TypeScript's, and is larger than any source.
+    #[test]
+    fn a_large_file_named_as_typescript_is_a_video() {
+        for name in ["show.ts", "SHOW.TS", "00001.mts"] {
+            let of = |size| FileEntry { size, ..entry(name) };
+            assert_eq!(preview_kind(&of(2 << 20)), Some(PreviewKind::Text), "{name}");
+            assert!(!is_video_entry(&of(2 << 20)), "{name}");
+            assert_eq!(preview_kind(&of(300 << 20)), Some(PreviewKind::Video), "{name}");
+            assert!(is_video_entry(&of(300 << 20)), "{name}");
+        }
+        assert!(is_video("ts", 300 << 20) && !is_video("ts", 2 << 20));
+        let recording = FileEntry {
+            size: 300 << 20,
+            ..entry("show.ts")
+        };
+        assert_eq!(type_label(&recording), "TS video");
+        // Nothing else is told by its size.
+        let source = FileEntry {
+            size: 300 << 20,
+            ..entry("dump.sql")
+        };
+        assert_eq!(preview_kind(&source), Some(PreviewKind::Text));
+    }
 
     // Type groups
     #[test]
@@ -852,6 +902,7 @@ mod tests {
         }
         // TypeScript, not a camcorder's video.
         assert_eq!(preview_kind(&entry("a.ts")), Some(PreviewKind::Text));
+        assert_eq!(preview_kind(&entry("a.tp")), Some(PreviewKind::Video));
         for sound in ["a.mp3", "a.wma", "a.aiff", "a.m4b", "a.ape"] {
             assert_eq!(preview_kind(&entry(sound)), Some(PreviewKind::Audio), "{sound}");
         }
@@ -922,6 +973,7 @@ mod tests {
         assert!(is_video_entry(&entry("a.mkv")));
         assert!(!is_video_entry(&entry("a.png")));
         assert!(!is_video_entry(&entry("clips.mp4/")));
+        assert!(is_video("mkv", 0) && !is_video("png", 0) && !is_video("", 0));
     }
 
     #[test]

@@ -26,7 +26,7 @@ impl Previewer for PictureView {
         !matches!(self.load, Load::Loading)
     }
 
-    fn framed(&self, window: &Window) -> Option<Framed> {
+    fn framed(&self, window: &Window, _: &App) -> Option<Framed> {
         let own = match &self.load {
             Load::Loading => None,
             Load::Ready(ready) => Some(ready.own.on_screen(window.scale_factor())),
@@ -41,7 +41,7 @@ impl Previewer for PictureView {
     }
 
     /// All of it shows, so a press moves nothing in it, and there is no color to copy and no word to select there.
-    fn holds_box(&self, at: Point<Pixels>) -> bool {
+    fn holds_box(&self, at: Point<Pixels>, _: &App) -> bool {
         self.room.is_quick_looks()
             && self.space.get().contains(&at)
             && !self.colors
