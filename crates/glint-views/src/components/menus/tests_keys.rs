@@ -48,6 +48,7 @@ fn command_key(command: Command) -> &'static str {
         Command::ColumnsView => "cmd:columns-view",
         Command::ToggleHidden => "cmd:toggle-hidden",
         Command::TogglePreview => "cmd:toggle-preview",
+        Command::DiskUsage => "cmd:disk-usage",
         Command::GridLarger => "cmd:grid-larger",
         Command::GridSmaller => "cmd:grid-smaller",
     }
@@ -136,6 +137,7 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::ExportMarks { .. } => "do:export-marks",
         MenuEvent::CheckSums { .. } => "do:check-sums",
         MenuEvent::FolderSizes => "do:folder-sizes",
+        MenuEvent::DiskUsage { .. } => "do:disk-usage",
         MenuEvent::NewTextDocument => "do:new-text-document",
         MenuEvent::NewOfKind { ext } => return Some(format!("do:new:{}", ext.to_lowercase())),
         MenuEvent::BatchRenameFolder => "do:batch-rename-folder",

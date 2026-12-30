@@ -113,6 +113,8 @@ pub enum MenuEvent {
 
     /// "Folder sizes".
     FolderSizes,
+    /// "Disk usage" of a folder that isn't the one open: it opens, as the map of what fills it.
+    DiskUsage { folder: Location },
     /// "New > Text document".
     NewTextDocument,
     /// "New > `<kind>`": the kind's extension with its dot.

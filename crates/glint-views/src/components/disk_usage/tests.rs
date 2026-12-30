@@ -538,6 +538,26 @@ fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_folder_opened_as_its_map_is_timed_to_the_map_not_to_a_list_that_comes_later(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
+    let took = |env: &mut Env| {
+        env.explorer
+            .read_with(&env.visual, |e, _| e.pane_tab(0).map_or(0.0, |tab| tab.shown_in))
+    };
+    assert_eq!(took(&mut env), 0.0, "nothing has shown the folder yet");
+    env.show_map();
+    let to_the_map = took(&mut env);
+    assert!(to_the_map > 0.0);
+
+    // The list is back and says that it is on screen.
+    let tab = env.tab;
+    env.visual.update(|_, cx| set(cx, tab, false));
+    env.explorer.update(&mut env.visual, |e, cx| e.mark_shown(tab, cx));
+    assert_eq!(took(&mut env), to_the_map);
+}
+
+#[gpui_kit::test]
 fn tiles_fill_the_map_without_overlapping_and_are_hit_where_they_are(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));

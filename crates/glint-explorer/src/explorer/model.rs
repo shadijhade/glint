@@ -794,8 +794,8 @@ impl Explorer {
         self.tabs.get(&tab).map_or(0.0, |t| t.saved_scroll(key))
     }
 
-    /// Called once a tab's new list is on screen, to time the whole navigation: from the click to the list
-    /// painted. Sets [`Tab::shown_in`].
+    /// Called once a tab's new list, or the map of its folder, is on screen, to time the whole navigation: from the
+    /// click to what is painted. Sets [`Tab::shown_in`].
     pub fn mark_shown(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let Some(started) = self.tabs.get_mut(&tab).and_then(|t| t.nav.started.take()) else {
             return;

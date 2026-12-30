@@ -4,6 +4,7 @@ use super::windows::own_run;
 use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry};
 use super::{Connection, FolderCtx, FolderView, ItemCtx, SidebarSeat, folder_menu, on_disk, shell_menu_fits};
 use super::{custom, folder};
+use crate::components::disk_usage;
 use crate::components::preview::Cover;
 use crate::components::this_pc::is_ejectable;
 use crate::core_bridge::{self, main_window};
@@ -604,6 +605,8 @@ impl MenuHost {
             let mut drives = explorer.drives().iter().filter(|drive| is_ejectable(drive.kind));
             let drive = drives.find(|drive| Location::parse(&drive.path).same(folder));
             ctx.eject = drive.map(|drive| drive_name(drive).into());
+            let shown = explorer.active_tab().filter(|tab| tab.location.same(folder));
+            ctx.mapped = shown.is_some_and(|tab| disk_usage::visible(cx, tab.id));
         }
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {

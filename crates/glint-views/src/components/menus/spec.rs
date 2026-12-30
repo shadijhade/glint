@@ -499,6 +499,7 @@ pub enum Command {
     ColumnsView,
     ToggleHidden,
     TogglePreview,
+    DiskUsage,
     GridLarger,
     GridSmaller,
 }
@@ -533,6 +534,7 @@ impl Command {
             Command::ColumnsView => Box::new(actions::ColumnsView),
             Command::ToggleHidden => Box::new(actions::ToggleHidden),
             Command::TogglePreview => Box::new(actions::TogglePreview),
+            Command::DiskUsage => Box::new(actions::DiskUsage),
             Command::GridLarger => Box::new(actions::GridLarger),
             Command::GridSmaller => Box::new(actions::GridSmaller),
         }

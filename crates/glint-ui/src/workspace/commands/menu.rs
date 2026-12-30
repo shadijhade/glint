@@ -4,7 +4,7 @@ use super::{pin_state, toggle_sizes, unblock_failure};
 use crate::components::menus::MenuEvent;
 use crate::components::{disk_usage, preview, time_machine};
 use crate::dialogs::batch_rename::quick;
-use crate::explorer::{DropAction, Explorer, JobKind};
+use crate::explorer::{DropAction, Explorer, JobKind, Tab};
 use crate::kit::prelude::*;
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, pickers};
@@ -31,6 +31,37 @@ impl Workspace {
             }
             time_machine::set(cx, tab, true);
         }
+    }
+
+    /// Opens `folder` in the active tab, as the map of what fills it. The map comes up once the folder is open, so nothing
+    /// is measured of the folder that the tab leaves, and one that can't be opened leaves the tab as it is.
+    fn open_disk_usage(folder: &Location, cx: &mut Context<Self>) {
+        let (tab, opening) = explorer::explorer(cx).update(cx, |e, cx| {
+            let tab = e.active_tab_id();
+            if !e.current_location().same(folder) {
+                let options = explorer::NavOptions::in_tab(tab);
+                return (tab, e.navigate_task(folder.clone(), options, cx));
+            }
+            // A search's results are in the folder's place.
+            if e.active_tab().is_some_and(|tab| tab.find.is_some()) {
+                e.clear_find_in(tab, cx);
+            }
+            (tab, Task::ready(true))
+        });
+        cx.spawn(async move |_, cx| {
+            if !opening.await {
+                return;
+            }
+            cx.update(|cx| {
+                // One that Windows keeps closed says so in the map's place, unless the index knows what is in it.
+                let is_listed = |tab: &Tab| tab.shows_a_folder() && tab.listing.is_some();
+                if explorer::explorer(cx).read(cx).tab(tab).is_some_and(is_listed) {
+                    time_machine::set(cx, tab, false);
+                    disk_usage::set(cx, tab, true);
+                }
+            });
+        })
+        .detach();
     }
 
     /// Restores the items at `paths` from the Recycle Bin shown in the active tab.
@@ -195,6 +226,7 @@ impl Workspace {
             MenuEvent::Compare { left, right } => dialogs::compare_files::open(window, cx, left.clone(), right.clone()),
             // Doing things to files and folders.
             MenuEvent::FolderSizes => Self::explorer(cx, toggle_sizes),
+            MenuEvent::DiskUsage { folder } => Self::open_disk_usage(folder, cx),
             MenuEvent::Share { paths } => Self::windows_share(paths.to_vec(), window, cx),
             MenuEvent::Unblock { paths } => Self::unblock(paths.to_vec(), window, cx),
             MenuEvent::CopyPicture { path } => preview::picture::copy_picture(path, window, cx).detach(),

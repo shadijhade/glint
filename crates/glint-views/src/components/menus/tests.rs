@@ -2,6 +2,7 @@
 //! opening one at a point, the keyboard, choosing, submenus, Windows' own menu and the Arabic interface.
 
 use super::*;
+use crate::components::disk_usage;
 use crate::components::preview::is_covered;
 use crate::components::sidebar::pins::MOST_AT_ONCE;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
@@ -246,8 +247,14 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
             "Open in new window",
             "Show in File Explorer",
             "Search here",
+            "Disk usage",
             "Inspect & check>",
         ],
+    );
+    let folder = Location::from_path("C:\\x\\docs");
+    assert_eq!(
+        find(&menu, "Disk usage").map(|e| e.run.clone()),
+        Some(Run::Ask(MenuEvent::DiskUsage { folder }))
     );
     assert_eq!(
         find(&menu, "Open in new tab").and_then(|e| e.hint.as_deref()),
@@ -777,6 +784,7 @@ fn a_share_opens_and_copies_and_only_its_server_changes_it() {
         "Paste into folder",
         "Copy to “b” in the other pane",
         "Search here",
+        "Disk usage",
         "Properties",
     ] {
         assert_eq!(find(&menu, on).map(|e| e.disabled), Some(false), "{on}");
@@ -808,7 +816,13 @@ fn a_servers_list_of_shares_takes_nothing_new_and_says_why() {
         assert_eq!(row, Some((true, Some(ON_NAS))), "{off}");
     }
     // Windows has no properties for a server.
-    for gone in ["Folder sizes", "Open in Terminal", "Search here", "Properties"] {
+    for gone in [
+        "Folder sizes",
+        "Disk usage",
+        "Open in Terminal",
+        "Search here",
+        "Properties",
+    ] {
         assert!(find(&menu, gone).is_none(), "{gone}");
     }
     assert_eq!(find(&menu, "Select all").map(|e| e.disabled), Some(false));
@@ -1137,12 +1151,17 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
         ]
     );
     assert_eq!(
+        find(&menu, "Disk usage").map(|e| e.run.clone()),
+        Some(Run::Command(Command::DiskUsage))
+    );
+    assert_eq!(
         labels(submenu(&menu, "More")),
         [
             "Open in File Explorer",
             "-",
             "Paste with the copy queue",
             "-",
+            "Disk usage",
             "Time Machine scrubber",
             "Moved and deleted here",
             "Previous versions of this folder",
@@ -1218,9 +1237,15 @@ fn a_place_or_tile_opens_pastes_into_and_pins_but_has_no_new_or_select_all() {
             "Open in new tab",
             "Open in Terminal",
             "Search here",
+            "Disk usage",
             "More>",
             "Properties",
         ],
+    );
+    let folder = Location::from_path("C:\\x\\docs");
+    assert_eq!(
+        find(&menu, "Disk usage").map(|e| e.run.clone()),
+        Some(Run::Ask(MenuEvent::DiskUsage { folder }))
     );
     for gone in [
         "New folder",
@@ -1464,6 +1489,10 @@ fn a_folder_windows_keeps_closed_leads_with_get_access_and_greys_out_changes() {
         Some(true),
         "nothing was listed"
     );
+    for tool in ["Folder sizes", "Disk usage"] {
+        let row = find(&menu, tool).map(|e| (e.disabled, e.why_not.as_deref()));
+        assert_eq!(row, Some((true, Some("Windows keeps this folder closed"))), "{tool}");
+    }
     assert!(find(&menu, "Search here").is_none() && find(&menu, "Open in Terminal").is_none());
     assert!(
         !has_submenu(&menu, "Inspect & check"),
@@ -1483,11 +1512,38 @@ fn a_folder_windows_keeps_closed_leads_with_get_access_and_greys_out_changes() {
         view.from_index = true;
     }
     let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
-    assert_eq!(find(&menu, "Select all").map(|e| e.disabled), Some(false));
+    for on in ["Select all", "Folder sizes", "Disk usage"] {
+        assert_eq!(find(&menu, on).map(|e| e.disabled), Some(false), "{on}");
+    }
     assert_eq!(
         labels(&menu).last().map(String::as_str),
         Some("Read-only: Windows keeps this folder closed")
     );
+}
+
+/// The way to a folder's map is in its menu, and so is the way back: on the map, for its folder in the sidebar, and in an
+/// archive that was opened from the map.
+#[test]
+fn the_menu_of_a_folder_shown_as_a_map_leads_back_to_its_files() {
+    let _guard = english();
+    let mut archive = shown_folder();
+    if let Some(view) = &mut archive.view {
+        view.archive = Some(an_archive());
+    }
+    for (path, current, c) in [
+        ("C:\\x", true, shown_folder()),
+        ("C:\\x", false, FolderCtx::default()),
+        ("C:\\x\\pack.zip", true, archive),
+    ] {
+        let menu = folder_menu(&Location::from_path(path), current, &FolderCtx { mapped: true, ..c });
+        let back = find(&menu, "Back to the file list").map(|e| (e.disabled, e.run.clone()));
+        assert_eq!(
+            back,
+            Some((false, Run::Command(Command::DiskUsage))),
+            "{path}, {current}"
+        );
+        assert!(find(&menu, "Disk usage").is_none(), "{path}, {current}");
+    }
 }
 
 #[test]
@@ -1504,7 +1560,9 @@ fn in_an_archive_the_folder_menu_is_read_only() {
     assert_eq!(find(&menu, "New folder").map(|e| e.disabled), Some(true));
     assert!(find(&menu, "Show the archive in File Explorer").is_some());
     assert!(find(&menu, "Archive properties").is_some() && find(&menu, "Properties").is_none());
-    assert!(find(&menu, "Search here").is_none() && find(&menu, "Open in Terminal").is_none());
+    for gone in ["Search here", "Open in Terminal", "Disk usage"] {
+        assert!(find(&menu, gone).is_none(), "{gone}");
+    }
     // A pinned folder inside an archive is read-only too, though only the path says so.
     let menu = folder_menu(
         &Location::from_path("C:\\x\\pack.zip\\inner"),
@@ -1734,6 +1792,7 @@ impl Render for Shell {
                 NewFolder,
                 OpenInNewTab,
                 CompareFiles,
+                DiskUsage,
             ))
             .child(self.menus.clone())
     }
@@ -2223,6 +2282,30 @@ fn open_in_new_tab_opens_a_tab(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn disk_usage_is_the_same_command_both_ways_for_the_folder_shown_and_opens_any_other(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &disk(), "C:\\x");
+    ui.open_background(at(100., 10.));
+    ui.click("More");
+    ui.click("Disk usage");
+    let tab = ui.explorer.read_with(&ui.visual, |e, _| e.active_tab_id());
+    ui.visual.update(|_, cx| disk_usage::set(cx, tab, true));
+    ui.open_background(at(100., 10.));
+    ui.click("More");
+    ui.click("Back to the file list");
+    // Its menu in the sidebar, or on the map's own bar.
+    ui.open_folder("C:\\x", at(100., 10.));
+    ui.click("Back to the file list");
+    assert_eq!(ui.logged(), ["DiskUsage"; 3]);
+    assert_eq!(ui.events(), []);
+    // The map is of the folder shown, not of this one.
+    ui.open_folder(DOCS, at(100., 10.));
+    ui.click("Disk usage");
+    let folder = Location::from_path(DOCS);
+    assert_eq!(ui.events(), [MenuEvent::DiskUsage { folder }]);
+}
+
+#[gpui_kit::test]
 fn open_side_by_side_tiles_the_folder_in_the_same_tab(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &disk(), "C:\\x");
@@ -2269,7 +2352,7 @@ fn the_folder_shown_offers_a_lost_selection_under_select_all(cx: &mut TestAppCon
     // The map of the folder's disk usage selects one item at most.
     ui.visual.update(|_, cx| {
         let tab = explorer::explorer(cx).read(cx).active_tab_id();
-        crate::components::disk_usage::set(cx, tab, true);
+        disk_usage::set(cx, tab, true);
     });
     ui.open_background(at(100., 10.));
     assert!(find(&ui.nodes(), again).is_none(), "over the map");

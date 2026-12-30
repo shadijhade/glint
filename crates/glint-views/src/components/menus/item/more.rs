@@ -230,6 +230,16 @@ impl Facts<'_> {
                 )
                 .node(),
             ));
+            more.push(Some(
+                Entry::ask(
+                    t!("Disk usage"),
+                    IconName::LayoutDashboard,
+                    MenuEvent::DiskUsage {
+                        folder: Location::from_path(&e.path),
+                    },
+                )
+                .node(),
+            ));
         }
         more.push(Some(separator()));
         more.push(Some(Node::menu(

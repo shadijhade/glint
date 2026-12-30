@@ -484,7 +484,7 @@ pub struct Tab {
     pub load: LoadState,
     /// A navigation is under way (a quiet re-read doesn't set this).
     pub loading: bool,
-    /// From the click to the new list on screen, ms ([`Explorer::mark_shown`](super::Explorer::mark_shown)).
+    /// From the click to the new list or map on screen, ms ([`Explorer::mark_shown`](super::Explorer::mark_shown)).
     pub shown_in: f64,
     /// The places before this one, the nearest last ([`Visit`]: a folder or a search, as it was left).
     pub back: Vec<Visit>,

@@ -752,6 +752,10 @@ impl Render for DiskUsage {
             return div().id(("disk-usage", self.pane)).size_full().into_any_element();
         };
         let title = self.explorer.read(cx).tab_name(&run.folder);
+        // The folder is on screen, as its map: that ends the time its opening took. A list that comes back later would
+        // count the time on the map too.
+        let explorer = self.explorer.clone();
+        cx.defer(move |cx| explorer.update(cx, |explorer, cx| explorer.mark_shown(tab, cx)));
 
         // The spotlit legend entries belong to one mode and folder.
         let spot_for = Some((self.mode, run.folder.clone()));

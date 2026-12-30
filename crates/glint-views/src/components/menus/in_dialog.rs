@@ -40,7 +40,11 @@ fn works(run: &Run) -> bool {
     match run {
         Run::Command(command) => !matches!(
             command,
-            Command::OpenInNewTab | Command::ColumnsView | Command::CompareFiles | Command::SendToFolder
+            Command::OpenInNewTab
+                | Command::ColumnsView
+                | Command::CompareFiles
+                | Command::SendToFolder
+                | Command::DiskUsage
         ),
         Run::Do(task) => !matches!(
             task,
@@ -61,6 +65,7 @@ fn works(run: &Run) -> bool {
                 | MenuEvent::Compare { .. }
                 | MenuEvent::BasketAdd { .. }
                 | MenuEvent::OpenTimeMachine { .. }
+                | MenuEvent::DiskUsage { .. }
                 | MenuEvent::EditQuickNames
                 | MenuEvent::EditConnection { .. }
                 | MenuEvent::RemoveConnection { .. }
@@ -158,6 +163,10 @@ mod tests {
                 !fitted.is_empty() && runs(&fitted).into_iter().all(works),
                 "{before:?} became {:?}",
                 labels(&fitted)
+            );
+            assert!(
+                find(&fitted, "Disk usage").is_none(),
+                "a map has no files to choose from"
             );
         }
     }

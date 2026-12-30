@@ -114,6 +114,8 @@ pub struct FolderCtx {
     pub beside: Option<usize>,
     /// The drive's name, when the folder is the top of one that can be ejected.
     pub eject: Option<SharedString>,
+    /// The active tab shows this very folder as the map of what fills it.
+    pub mapped: bool,
 }
 
 /// Where in the sidebar a place is, for what its menu can do with it there.
@@ -591,19 +593,18 @@ impl Facts<'_> {
         ]
     }
 
-    /// The rows after the view menus: Terminal, the commands the person added and those of plugins, then Search here and
-    /// Folder sizes.
+    /// The rows after the view menus: Terminal, the commands the person added and those of plugins, then Search here,
+    /// Folder sizes or Disk usage, and Clean up.
     fn place_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
             place,
             folder,
             current,
             c,
-            find,
             keeper,
             ..
         } = *self;
-        let (unlisted, reads) = (self.unlisted(), self.reads());
+        let reads = self.reads();
         m.push(when(reads, || {
             Node::Item(Entry::task(
                 t!("Open in Terminal"),
@@ -635,14 +636,44 @@ impl Facts<'_> {
         }));
         let has_sizes = current && self.is_folder() && keeper.is_none() && !place.is_on_device();
         m.push(when(has_sizes, || {
-            let why = if unlisted { why_shut() } else { why_find() };
+            let why = self.why_not_measured();
             Node::Item(
                 Entry::ask(t!("Folder sizes"), IconName::HardDrive, MenuEvent::FolderSizes)
-                    .disabled_because(find || unlisted, Some(&why)),
+                    .disabled_because(why.is_some(), why.as_ref()),
             )
         }));
+        m.push(self.usage_row().filter(|_| !current));
         m.push(Some(self.clean_up_row()));
         m.push(Some(separator()));
+    }
+
+    /// Why nothing measures the folder now: Windows lets nobody see what is in it, or a search's results are in its place.
+    fn why_not_measured(&self) -> Option<SharedString> {
+        if self.unlisted() {
+            Some(why_shut())
+        } else {
+            self.find.then(why_find)
+        }
+    }
+
+    /// Disk usage: the map of what fills the folder, where the command bar has it too. On that map the row leads back to
+    /// the files, as the bar's button does.
+    fn usage_row(&self) -> Option<Node> {
+        let icon = IconName::LayoutDashboard;
+        if self.c.mapped {
+            return Some(Entry::command(t!("Back to the file list"), icon, Command::DiskUsage).node());
+        }
+        let is_on_disk = self.is_folder() && !self.in_archive && !self.place.is_on_device() && self.keeper.is_none();
+        when(is_on_disk, || {
+            let row = if self.current {
+                Entry::command(t!("Disk usage"), icon, Command::DiskUsage)
+            } else {
+                let folder = self.place.clone();
+                Entry::ask(t!("Disk usage"), icon, MenuEvent::DiskUsage { folder })
+            };
+            let why = self.why_not_measured();
+            row.disabled_because(why.is_some(), why.as_ref()).node()
+        })
     }
 
     /// Clean up…, near the folder's other tools: offered for a folder on a disk, and greyed with the reason for one
@@ -728,6 +759,9 @@ impl Facts<'_> {
             )
         }));
         more.push(Some(separator()));
+        // The menu of the folder shown is the longest. With one row more it wouldn't fit a window on a small screen, and Show
+        // more options would be out of sight (`kit::menu_max_height`).
+        more.push(self.usage_row().filter(|_| current));
         self.history_rows(&mut more);
         more
     }
