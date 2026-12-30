@@ -2241,6 +2241,29 @@ fn the_arrows_step_through_the_recent_searches_then_the_filters_and_enter_takes_
     assert_eq!(rig.path(), "C:\\Users\\me");
 }
 
+/// No screen reader was told which of the two are on, and on screen both looked almost the same (#149).
+#[gpui_kit::test]
+fn what_else_is_looked_inside_is_on_or_off_and_pictures_need_documents(cx: &mut TestAppContext) {
+    const DOCUMENTS: &str = "address-search-documents";
+    const PICTURES: &str = "address-search-pictures";
+    let _guard = testing::lock();
+    let mut rig = rig_with_history(cx, "C:\\Users", &searches());
+    rig.focus_search();
+    let mut on = |press: Option<&'static str>| {
+        if let Some(press) = press {
+            testing::click(&mut rig.visual, press);
+        }
+        [DOCUMENTS, PICTURES].map(|id| testing::by_id(&mut rig.visual, id).checked())
+    };
+    let (yes, no) = (Some(true), Some(false));
+    assert_eq!(on(None), [no, no]);
+    assert_eq!(on(Some(PICTURES)), [no, no], "without documents it does nothing");
+    assert_eq!(on(Some(DOCUMENTS)), [yes, no]);
+    assert_eq!(on(Some(PICTURES)), [yes, yes]);
+    assert_eq!(on(Some(DOCUMENTS)), [no, no]);
+    assert_eq!(on(Some(DOCUMENTS)), [yes, yes], "what was chosen for pictures is kept");
+}
+
 #[gpui_kit::test]
 fn in_a_short_window_the_hints_scroll_to_the_one_the_arrows_are_on(cx: &mut TestAppContext) {
     use super::search::{FILTERS, PROP_FILTERS};

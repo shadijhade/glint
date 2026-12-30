@@ -7,6 +7,7 @@ use super::keys::{self, ListCancel, ListComplete, ListDown, ListRemove, ListUp};
 use super::look::tip;
 use super::search::{FILTERS, Offer, PROP_FILTERS, starts_with_drive};
 use super::{AddressBar, AddressBarEvent};
+use crate::components::command_bar::{Word, word};
 use crate::components::keyed::keyed;
 use crate::components::shortened::width_at;
 use crate::kit::prelude::*;
@@ -565,6 +566,7 @@ impl AddressBar {
                 .xsmall()
                 .icon(glyph)
                 .selected(on)
+                .toggled(on)
                 .accessibility_label(tip.clone())
                 .tooltip(tip)
                 // The box keeps the keyboard.
@@ -771,23 +773,27 @@ impl AddressBar {
 
     /// The switches for the other places the words are looked for inside files.
     fn also_look_inside(t: &theme::Tokens, options: SearchOptions, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        // Where else the words are looked for inside files, beyond their own text.
+        // Where else the words are looked for inside files, beyond their own text. One that is on is ticked, as its color
+        // alone is easily missed.
         let reach = |id: &'static str,
                      glyph: IconName,
                      key: SearchOptionKey,
                      on: bool,
                      label: SharedString,
                      tip: SharedString,
-                     off: bool,
                      cx: &mut Context<Self>| {
-            Button::new(id)
-                .outline()
+            let spec = Word {
+                id,
+                icon: if on { IconName::Check } else { glyph },
+                label,
+                shown: true,
+                tip,
+                pressed: Some(on),
+            };
+            word(cx, t, spec)
                 .xsmall()
-                .icon(glyph)
-                .label(label)
-                .selected(on)
-                .disabled(off)
-                .tooltip(tip)
+                .border_1()
+                .border_color(if on { t.primary } else { t.border })
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(key, cx)))
         };
@@ -807,19 +813,20 @@ impl AddressBar {
                 options.documents,
                 t!("Documents"),
                 t!("The text in PDF, Word, Excel, PowerPoint, OpenDocument and EPUB files"),
-                false,
                 cx,
             ))
-            .child(reach(
-                "address-search-pictures",
-                IconName::ScanText,
-                SearchOptionKey::Ocr,
-                options.ocr,
-                t!("Pictures"),
-                t!("With Documents: the text in pictures, read by Windows' OCR"),
-                !options.documents,
-                cx,
-            ))
+            .child(
+                reach(
+                    "address-search-pictures",
+                    IconName::ScanText,
+                    SearchOptionKey::Ocr,
+                    options.documents && options.ocr,
+                    t!("Pictures"),
+                    t!("With Documents: the text in pictures, read by Windows' OCR"),
+                    cx,
+                )
+                .disabled(!options.documents),
+            )
     }
 
     /// The last searches, and how many there are: one click opens a folder and runs its search again.
