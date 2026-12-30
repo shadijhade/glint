@@ -467,6 +467,16 @@ pub fn same_path(a: &str, b: &str) -> bool {
     }
 }
 
+/// Whether the item at `path` is one of those at `places`, or in a folder that is.
+#[must_use]
+pub fn goes_with(path: &str, places: &[String]) -> bool {
+    let path = path_key(path);
+    places.iter().any(|place| {
+        path.strip_prefix(path_key(place).as_str())
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
+    })
+}
+
 /// Where a folder is below the folder that was searched: the base is worked out once, in [`RelativeTo::new`], and
 /// [`RelativeTo::of`] answers every path of a listing against it.
 #[derive(Clone, Debug)]
@@ -894,6 +904,17 @@ mod tests {
                 && !is_root("C:\\Users")
         );
         assert!(same_path("c:\\users\\", "C:\\Users"));
+    }
+
+    #[test]
+    fn an_item_goes_with_its_folders_and_with_no_other_of_a_like_name() {
+        let places = |places: &[&str]| places.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let file = "C:\\Docs\\2026\\Tĥĩŝ.pdf";
+        assert!(goes_with(file, &places(&["D:\\", "c:\\docs\\2026\\tĥĩŝ.PDF"])));
+        assert!(goes_with(file, &places(&["C:\\docs\\"])));
+        assert!(goes_with(file, &places(&["C:\\"])));
+        assert!(!goes_with(file, &places(&["C:\\Docs\\20", "C:\\Docs\\2026\\T"])));
+        assert!(!goes_with(file, &[]));
     }
 
     #[test]

@@ -160,7 +160,7 @@ pub fn init() {
     // Process-wide: core's release hook is registered once, however often `init` runs.
     static HOOK: Once = Once::new();
     ui_ready();
-    HOOK.call_once(|| glint_core::host::previews::set_release_hook(release));
+    HOOK.call_once(|| glint_core::host::previews::add_release_hook(release));
 }
 
 /// Call once the app has ended, on the UI thread: the handler lets go of the file on screen, and the programs that run

@@ -4,7 +4,7 @@
 use super::{Event, Token};
 use crate::unheard::{Unheard, unheard};
 use async_channel::Sender;
-use glint_model::paths::{into_text, path_key};
+use glint_model::paths::{goes_with, into_text};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -13,17 +13,6 @@ struct Entry {
     token: Token,
     path: PathBuf,
     view: Sender<Event>,
-}
-
-impl Entry {
-    /// Whether the file is at one of `paths`, or in a folder that is.
-    fn goes_with(&self, paths: &[String]) -> bool {
-        let held = path_key(&into_text(&self.path));
-        paths.iter().any(|path| {
-            held.strip_prefix(path_key(path).as_str())
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
-        })
-    }
 }
 
 /// Process-wide, as core asks for any file from any thread.
@@ -90,7 +79,9 @@ impl Drop for TakenBack {
 /// Takes the files at `paths`, and those in folders there, from the previews that have them, and tells their views. A
 /// preview closes its file once it finds that it isn't held any more.
 pub(super) fn take_back(paths: &[String]) -> TakenBack {
-    let taken: Vec<Entry> = held().extract_if(.., |entry| entry.goes_with(paths)).collect();
+    let taken: Vec<Entry> = held()
+        .extract_if(.., |entry| goes_with(&into_text(&entry.path), paths))
+        .collect();
     for entry in &taken {
         unheard(entry.view.try_send(Event::Released), Unheard::Left);
     }

@@ -1,6 +1,7 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 mod copying;
+mod files;
 mod finding;
 mod passage;
 mod selecting;
@@ -45,6 +46,8 @@ struct Fake {
     scans: Gate,
     drawn: Arc<Mutex<Vec<(usize, u32, u32)>>>,
     opened: Arc<Mutex<Vec<Option<String>>>>,
+    /// Whether a document has its file open.
+    has_file: Arc<Mutex<bool>>,
 }
 
 struct FakeDocument {
@@ -64,6 +67,7 @@ impl Fake {
             scans: Arc::default(),
             drawn: Arc::default(),
             opened: Arc::default(),
+            has_file: Arc::default(),
         }
     }
 
@@ -84,11 +88,16 @@ impl Fake {
     fn tried(&self) -> Vec<Option<String>> {
         lock(&self.opened).clone()
     }
+
+    fn has_file(&self) -> bool {
+        *lock(&self.has_file)
+    }
 }
 
 impl PdfEngine for Fake {
-    fn open(&self, _: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
-        lock(&self.opened).push(password.map(str::to_string));
+    fn open(&self, _: &Path, password: Option<Secret>) -> Result<Box<dyn Document>, OpenError> {
+        let password = password.map(|password| password.reveal().unwrap().to_string());
+        lock(&self.opened).push(password.clone());
         std::thread::sleep(self.slow);
         if let Some(refuse) = self.refuse {
             return Err(refuse());
@@ -98,6 +107,7 @@ impl PdfEngine for Fake {
             (Some(_), given) => return Err(OpenError::Password { wrong: given.is_some() }),
             (None, _) => {}
         }
+        *lock(&self.has_file) = true;
         Ok(Box::new(FakeDocument { fake: self.clone() }))
     }
 }
@@ -112,6 +122,7 @@ impl Document for FakeDocument {
     }
 
     fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, PageError> {
+        *lock(&self.fake.has_file) = true;
         let to_read = self
             .fake
             .pages
@@ -126,6 +137,16 @@ impl Document for FakeDocument {
         // The page's number, for the fake that recognizes the words on it.
         bgra[0] = u8::try_from(page).unwrap_or(u8::MAX);
         Ok(Bitmap { width, height, bgra })
+    }
+
+    fn let_go(&mut self) {
+        *lock(&self.fake.has_file) = false;
+    }
+}
+
+impl Drop for FakeDocument {
+    fn drop(&mut self) {
+        self.let_go();
     }
 }
 
@@ -1356,10 +1377,14 @@ fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is
     let answers = std::thread::spawn(move || {
         let kind = |result: Result<Box<dyn Document>, OpenError>| result.err();
         let none = kind(WindowsPdf.open(&locked, None));
-        let wrong = kind(WindowsPdf.open(&locked, Some("nope")));
+        let password = |text| Some(Secret::new(text).unwrap());
+        let wrong = kind(WindowsPdf.open(&locked, password("nope")));
         let right = WindowsPdf
-            .open(&locked, Some("secret"))
-            .map(|d| d.page_count())
+            .open(&locked, password("secret"))
+            .map(|mut document| {
+                document.let_go();
+                (document.page_count(), document.page_size(0).is_some())
+            })
             .map_err(|e| format!("{e:?}"));
         let damaged = kind(WindowsPdf.open(&damaged, None));
         let not_pdf = kind(WindowsPdf.open(&not_pdf, None));
@@ -1370,7 +1395,7 @@ fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is
     let (none, wrong, right, damaged, not_pdf, missing) = answers.expect("the thread ran");
     assert!(matches!(none, Some(OpenError::Password { wrong: false })), "{none:?}");
     assert!(matches!(wrong, Some(OpenError::Password { wrong: true })), "{wrong:?}");
-    assert_eq!(right, Ok(1), "the right password opens it");
+    assert_eq!(right, Ok((1, true)), "the right password opens it, again too");
     assert!(matches!(damaged, Some(OpenError::Damaged)), "{damaged:?}");
     assert!(matches!(not_pdf, Some(OpenError::NotPdf)), "{not_pdf:?}");
     assert!(matches!(missing, Some(OpenError::Unreadable(_))), "{missing:?}");

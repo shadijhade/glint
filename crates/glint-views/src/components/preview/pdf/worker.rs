@@ -1,7 +1,10 @@
 //! The PDF's own thread. Windows' PDF objects are opened and used only there, in the multithreaded apartment. The
 //! view sends the pages it wants drawn and hears back the document's page count, the pages' sizes and the drawn pages.
+//! The file is open only while there is something to draw ([`files`]).
 //!
 //! The renderer is a trait ([`PdfEngine`], [`Document`]) so tests use a fake. [`WindowsPdf`] is Windows' own.
+
+mod files;
 
 use super::layout::device_size;
 use super::{LETTER, MAX_PAGES, MAX_SIDE, SIZE_BATCH};
@@ -17,10 +20,17 @@ use gpui_kit::RenderImage;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use windows::Data::Pdf::{PdfDocument, PdfPage};
 use windows::Storage::StorageFile;
 use windows::core::HSTRING;
+
+/// How long a PDF's file stays open after the last page was drawn. Opening it again takes some milliseconds.
+pub(super) const IDLE: Duration = if cfg!(test) {
+    Duration::from_millis(100)
+} else {
+    Duration::from_secs(2)
+};
 
 /// A page's size in device-independent pixels (96 to the inch: Windows.Data.Pdf's unit, a point is 4/3 of one).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -96,16 +106,18 @@ pub trait Document {
     ///
     /// When the page can't be drawn.
     fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, PageError>;
+    /// Closes the file. It is opened again for the next page asked for.
+    fn let_go(&mut self);
 }
 
 /// Where PDFs are opened: Windows' renderer in the app, a fake in tests. `open` runs on the worker thread.
 pub trait PdfEngine: Send + Sync + 'static {
-    /// Opens the PDF at `path`, with `password` when the person typed one.
+    /// Opens the PDF at `path`, with `password` when the person typed one. It is kept to open the file again.
     ///
     /// # Errors
     ///
     /// When the file isn't a PDF, needs a password that was missing or wrong, can't be read, or is damaged.
-    fn open(&self, path: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError>;
+    fn open(&self, path: &Path, password: Option<Secret>) -> Result<Box<dyn Document>, OpenError>;
 }
 
 /// Windows.Data.Pdf: the renderer Edge uses, built into Windows.
@@ -115,23 +127,21 @@ pub struct WindowsPdf;
 const WRONG_PASSWORD: i32 = 0x8007_052Bu32.cast_signed();
 
 impl PdfEngine for WindowsPdf {
-    fn open(&self, path: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
+    fn open(&self, path: &Path, password: Option<Secret>) -> Result<Box<dyn Document>, OpenError> {
         glint_win::com::mta();
         match looks_like_pdf(path) {
             Ok(true) => {}
             Ok(false) => return Err(OpenError::NotPdf),
             Err(e) => return Err(OpenError::Unreadable(e)),
         }
-        let opened = (|| -> windows::core::Result<PdfDocument> {
-            let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.join()?;
-            match password {
-                Some(password) => PdfDocument::LoadFromFileWithPasswordAsync(&file, &HSTRING::from(password))?.join(),
-                None => PdfDocument::LoadFromFileAsync(&file)?.join(),
-            }
-        })();
-        match opened {
+        let plain = password.as_ref().map(Secret::reveal).transpose();
+        let plain = plain.map_err(|error| OpenError::Unreadable(windows::core::Error::from(error).into()))?;
+        match load(path, plain.as_deref()) {
             Ok(document) => Ok(Box::new(WindowsDocument {
-                document,
+                path: path.to_owned(),
+                password,
+                pages: document.PageCount().map_or(0, |n| n as usize),
+                document: Some(document),
                 renderer: None,
             })),
             Err(e) if e.code().0 == WRONG_PASSWORD => Err(OpenError::Password {
@@ -154,27 +164,52 @@ fn looks_like_pdf(path: &Path) -> std::io::Result<bool> {
     Ok(head.windows(5).any(|w| w == b"%PDF-"))
 }
 
+/// The PDF at `path`, opened with `password` if it is locked. Windows has the file mapped until the document is dropped.
+///
+/// # Errors
+///
+/// When Windows can't read it, or it needs another password.
+fn load(path: &Path, password: Option<&str>) -> windows::core::Result<PdfDocument> {
+    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.join()?;
+    match password {
+        Some(password) => PdfDocument::LoadFromFileWithPasswordAsync(&file, &HSTRING::from(password))?.join(),
+        None => PdfDocument::LoadFromFileAsync(&file)?.join(),
+    }
+}
+
 struct WindowsDocument {
-    document: PdfDocument,
+    path: PathBuf,
+    /// What opens it, if it is locked. It is decrypted for no longer than that takes.
+    password: Option<Secret>,
+    pages: usize,
+    /// None while the file is let go of.
+    document: Option<PdfDocument>,
     /// What draws its pages, made for the first of them.
     renderer: Option<PageRenderer>,
 }
 
 impl WindowsDocument {
-    /// Page `page` of the document.
+    /// Page `page` of the document, which is opened again if its file was let go of.
     ///
     /// # Errors
     ///
     /// When the document has no such page, or Windows can't read it.
-    fn page(&self, page: usize) -> windows::core::Result<PdfPage> {
+    fn page(&mut self, page: usize) -> windows::core::Result<PdfPage> {
+        let document = match &mut self.document {
+            Some(document) => document,
+            closed => {
+                let password = self.password.as_ref().map(Secret::reveal).transpose()?;
+                closed.insert(load(&self.path, password.as_deref())?)
+            }
+        };
         // No document has a page of the number that stands for those past `u32`.
-        self.document.GetPage(u32::try_from(page).unwrap_or(u32::MAX))
+        document.GetPage(u32::try_from(page).unwrap_or(u32::MAX))
     }
 }
 
 impl Document for WindowsDocument {
     fn page_count(&self) -> usize {
-        self.document.PageCount().map_or(0, |n| n as usize)
+        self.pages
     }
 
     fn page_size(&mut self, page: usize) -> Option<PageSize> {
@@ -196,6 +231,10 @@ impl Document for WindowsDocument {
         self.renderer = Some(renderer);
         Ok(Bitmap { width, height, bgra })
     }
+
+    fn let_go(&mut self) {
+        self.document = None;
+    }
 }
 
 /// A page wanted, and the pixel size to draw it at.
@@ -215,8 +254,27 @@ struct Queue {
     /// The pages to draw for the words in them to be recognized, in the order they were asked for, and where the
     /// pictures go.
     pictures: VecDeque<(usize, Sender<Bitmap>)>,
+    /// The thread has the file open, or is about to.
+    has_file: bool,
+    /// How many of core's operations have the file for themselves. Nothing is read from it meanwhile.
+    lent: usize,
     /// The view or the thread has let go of the other.
     closed: bool,
+}
+
+impl Queue {
+    /// What there is to do with the file: what is on screen comes first, and the sizes, if some are left, before a
+    /// picture to recognize words in.
+    fn take(&mut self, sizes_left: bool) -> Option<Order> {
+        if let Some(want) = self.pages.pop_front() {
+            return Some(Order::Page(want));
+        }
+        if sizes_left {
+            return Some(Order::Sizes);
+        }
+        let (page, answer) = self.pictures.pop_front()?;
+        Some(Order::Picture(page, answer))
+    }
 }
 
 /// What the thread does next.
@@ -227,44 +285,76 @@ enum Order {
     Sizes,
     /// Draws a page for its words to be recognized.
     Picture(usize, Sender<Bitmap>),
+    /// Lets go of the file.
+    LetGo,
 }
 
 /// The queue between the view and the thread.
-#[derive(Default)]
 struct Orders {
+    /// The file that the thread reads.
+    path: PathBuf,
     queue: Mutex<Queue>,
     changed: Condvar,
 }
 
 impl Orders {
+    /// Those of a thread that is about to open the PDF at `path`.
+    fn new(path: PathBuf) -> Self {
+        let queue = Queue {
+            has_file: true,
+            ..Queue::default()
+        };
+        Self {
+            path,
+            queue: Mutex::new(queue),
+            changed: Condvar::new(),
+        }
+    }
+
     fn queue(&self) -> MutexGuard<'_, Queue> {
         self.queue.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn change(&self, change: impl FnOnce(&mut Queue)) {
         change(&mut self.queue());
-        self.changed.notify_one();
+        // The thread waits for orders, and core for the file.
+        self.changed.notify_all();
     }
 
-    /// The next order, waited for while there is none: what is on screen comes first, and the sizes, if some are left,
-    /// before a picture to recognize words in. None once the view has let go.
+    /// The next order, waited for while there is none. The file is let go of once there was none for [`IDLE`], and at
+    /// once when core needs it. None once the view has let go.
     fn next(&self, sizes_left: bool) -> Option<Order> {
+        let since = Instant::now();
         let mut queue = self.queue();
         loop {
             if queue.closed {
                 return None;
             }
-            if let Some(want) = queue.pages.pop_front() {
-                return Some(Order::Page(want));
+            let is_lent = queue.lent > 0;
+            if !is_lent && let Some(order) = queue.take(sizes_left) {
+                queue.has_file = true;
+                return Some(order);
             }
-            if sizes_left {
-                return Some(Order::Sizes);
-            }
-            if let Some((page, answer)) = queue.pictures.pop_front() {
-                return Some(Order::Picture(page, answer));
-            }
-            queue = self.changed.wait(queue).unwrap_or_else(PoisonError::into_inner);
+            queue = if queue.has_file {
+                let left = IDLE.saturating_sub(since.elapsed());
+                if is_lent || left.is_zero() {
+                    return Some(Order::LetGo);
+                }
+                let waited = self.changed.wait_timeout(queue, left);
+                waited.unwrap_or_else(PoisonError::into_inner).0
+            } else {
+                self.changed.wait(queue).unwrap_or_else(PoisonError::into_inner)
+            };
         }
+    }
+
+    /// Whether the thread doesn't have the file open, which is waited for until `until`.
+    fn has_let_go(&self, until: Instant) -> bool {
+        let left = until.saturating_duration_since(Instant::now());
+        let waited = self
+            .changed
+            .wait_timeout_while(self.queue(), left, |queue| queue.has_file);
+        !waited.unwrap_or_else(PoisonError::into_inner).0.has_file
     }
 }
 
@@ -292,12 +382,11 @@ pub(super) struct Session(Arc<Orders>);
 
 impl Drop for Session {
     fn drop(&mut self) {
-        // Whoever waits for a picture hears that none will come.
         self.0.change(|queue| {
-            *queue = Queue {
-                closed: true,
-                ..Queue::default()
-            };
+            queue.closed = true;
+            queue.pages.clear();
+            // Whoever waits for a picture hears that none will come.
+            queue.pictures.clear();
         });
     }
 }
@@ -308,15 +397,18 @@ impl Session {
         path: PathBuf,
         password: Option<Secret>,
     ) -> (Session, Receiver<Reply>) {
-        let orders = Arc::new(Orders::default());
+        let orders = Arc::new(Orders::new(path));
+        files::add(&orders);
         // Each drawn page is some megabytes, so the thread waits for the view to take them.
         let (reply, replies) = async_channel::bounded(2);
         let session = Session(orders.clone());
         // If the thread can't start, `replies` closes unanswered: the view says the PDF can't be read.
         let started = std::thread::Builder::new().name("glint-pdf".into()).spawn(move || {
-            work(engine.as_ref(), &path, password, &session, &reply);
+            work(engine.as_ref(), password, &session, &reply);
+            session.0.change(|queue| queue.has_file = false);
         });
         if let Err(error) = started {
+            orders.change(|queue| queue.has_file = false);
             glint_core::crash::note(format_args!("couldn't start the PDF reader's thread: {error}"));
         }
         (Session(orders), replies)
@@ -350,8 +442,8 @@ impl Pictures {
 
 /// The worker: opens the PDF, tells how many pages and how big, reads the other pages' sizes between orders, and draws
 /// what is wanted. Ends when the view lets go of its session.
-fn work(engine: &dyn PdfEngine, path: &Path, password: Option<Secret>, session: &Session, replies: &Sender<Reply>) {
-    let mut document = match open(engine, path, password) {
+fn work(engine: &dyn PdfEngine, password: Option<Secret>, session: &Session, replies: &Sender<Reply>) {
+    let mut document = match engine.open(&session.0.path, password) {
         Ok(document) => document,
         Err(e) => {
             // A view that let go of the session meanwhile has no one to tell.
@@ -400,22 +492,16 @@ fn work(engine: &dyn PdfEngine, path: &Path, password: Option<Secret>, session: 
                 }
                 continue;
             }
+            Order::LetGo => {
+                document.let_go();
+                session.0.change(|queue| queue.has_file = false);
+                continue;
+            }
         };
         if replies.send_blocking(reply).is_err() {
             return;
         }
     }
-}
-
-/// Opens the PDF at `path`. Its password is decrypted for no longer than that.
-///
-/// # Errors
-///
-/// As [`PdfEngine::open`], and when Windows can't decrypt the password.
-fn open(engine: &dyn PdfEngine, path: &Path, password: Option<Secret>) -> Result<Box<dyn Document>, OpenError> {
-    let password = password.map(|password| password.reveal()).transpose();
-    let password = password.map_err(|error| OpenError::Unreadable(windows::core::Error::from(error).into()))?;
-    engine.open(path, password.as_deref())
 }
 
 /// Page `page`'s size as it is laid out with, if it can be told.
