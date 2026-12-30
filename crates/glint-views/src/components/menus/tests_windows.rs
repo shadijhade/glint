@@ -6,9 +6,11 @@ use super::view::side::SAID_AFTER;
 use super::view::{GRACE, OPEN_AFTER};
 use super::windows::GIVE_UP;
 use super::*;
+use crate::explorer::fake::FakeDisk;
 use crate::testing;
 use glint_core::host::ipc::Channel;
-use glint_core::shellmenu::{Area, Choice, MenuKey, Place, Said};
+use glint_core::newmenu::NewKind;
+use glint_core::shellmenu::{Area, Choice, MenuKey, Place, Said, Subject};
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestQueryExt as _;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,10 +19,15 @@ use std::sync::{Arc, Mutex};
 const BETA: &str = "C:\\x\\beta.md";
 const MORE: &str = "Show more options";
 
+/// The menu of alpha.txt.
+fn of_alpha() -> Subject {
+    Subject::chosen([PathBuf::from(ALPHA)].into())
+}
+
 /// What Windows' menu was asked.
 #[derive(Clone, Debug, PartialEq)]
 enum Asked {
-    Read(Vec<String>),
+    Read(Subject),
     Show { enter: bool },
     Hide,
     Press(MenuKey),
@@ -106,22 +113,27 @@ struct Rig {
 
 /// The item menu of `paths` open at (100, 10), with Windows' menu played.
 fn rig(cx: &mut TestAppContext, paths: &[&str]) -> Rig {
-    let mut ui = open(cx, &disk(), "C:\\x");
+    let mut rig = rig_on(cx, &disk());
+    rig.open_on(paths);
+    rig
+}
+
+/// The window on `disk` with Windows' menu played, and no menu open.
+fn rig_on(cx: &mut TestAppContext, disk: &FakeDisk) -> Rig {
+    let mut ui = open(cx, disk, "C:\\x");
     let windows = Played::default();
     let played = windows.clone();
     let menus = ui.menus.clone();
     ui.visual.update(|_, cx| {
         menus.update(cx, |host, _| {
-            host.sources.windows_menu = Arc::new(move |paths, heard, _| {
-                played.note(Asked::Read(paths.into_iter().map(into_text).collect()));
+            host.sources.windows_menu = Arc::new(move |subject, heard, _| {
+                played.note(Asked::Read(subject));
                 *played.heard.lock().unwrap() = Some(heard);
                 Some(Box::new(Held(played.clone())))
             });
         });
     });
-    let mut rig = Rig { ui, windows };
-    rig.open_on(paths);
-    rig
+    Rig { ui, windows }
 }
 
 impl Rig {
@@ -217,7 +229,7 @@ fn the_pointer_resting_on_the_row_has_windows_menu_read_and_shown_beside_it(cx: 
     rig.wait(OPEN_AFTER / 5);
     assert_eq!(
         rig.windows.asked(),
-        [Asked::Read(vec![ALPHA.into()]), Asked::Show { enter: false }]
+        [Asked::Read(of_alpha()), Asked::Show { enter: false }]
     );
     assert_eq!(rig.expanded(), Some(true));
     let (menu, row, place) = (rig.row("Item menu"), rig.row(MORE), rig.windows.place());
@@ -332,7 +344,7 @@ fn the_arrow_and_enter_open_it_for_the_keyboard_whose_keys_are_handed_on(cx: &mu
     rig.ui.press("right");
     assert_eq!(
         rig.windows.asked(),
-        [Asked::Read(vec![ALPHA.into()]), Asked::Show { enter: true }]
+        [Asked::Read(of_alpha()), Asked::Show { enter: true }]
     );
     rig.says(Said::Read);
     let beside = rig.beside();
@@ -417,7 +429,7 @@ fn a_click_opens_it_at_once_and_another_leaves_it_open(cx: &mut TestAppContext) 
     rig.ui.frame();
     assert_eq!(
         rig.windows.asked(),
-        [Asked::Read(vec![ALPHA.into()]), Asked::Show { enter: false }]
+        [Asked::Read(of_alpha()), Asked::Show { enter: false }]
     );
     rig.ui.visual.simulate_click(row, Modifiers::default());
     rig.ui.frame();
@@ -436,7 +448,7 @@ fn what_is_chosen_there_closes_both_and_rename_and_delete_are_glints_own(cx: &mu
         (Choice::Delete, Some("Delete")),
     ] {
         rig.up();
-        rig.says(Said::Chose(choice));
+        rig.says(Said::Chose(choice.clone()));
         assert!(!rig.ui.is_open(), "{choice:?}");
         assert!(rig.ui.list_has_keyboard(), "{choice:?}");
         assert_eq!(rig.ui.log.borrow_mut().pop(), command, "{choice:?}");
@@ -447,6 +459,57 @@ fn what_is_chosen_there_closes_both_and_rename_and_delete_are_glints_own(cx: &mu
     rig.up();
     rig.says(Said::Chose(Choice::Rename));
     assert_eq!(rig.ui.logged(), ["BatchRename"], "several are renamed together");
+}
+
+#[gpui_kit::test]
+fn the_empty_space_of_the_folder_shown_has_it_and_what_is_new_there_is_glints_own(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let word = NewKind {
+        ext: ".docx".into(),
+        name: "Word Document".into(),
+        icon: None,
+        by_app: false,
+    };
+    let disk = disk();
+    disk.set_new_kinds(vec![word.clone()]);
+    let mut rig = rig_on(cx, &disk);
+    let space = Subject::space(PathBuf::from("C:\\x"));
+    for (choice, command, event) in [
+        (Choice::NewFolder, Some("NewFolder"), None),
+        (Choice::NewTextDocument, None, Some(MenuEvent::NewTextDocument)),
+        (Choice::Run, None, None),
+        (Choice::NewFile(word), None, None),
+    ] {
+        rig.windows.asked();
+        rig.ui.open_background(at(100., 10.));
+        rig.rest_on(MORE);
+        rig.wait(OPEN_AFTER);
+        assert_eq!(rig.windows.asked().first(), Some(&Asked::Read(space.clone())));
+        rig.says(Said::Chose(choice.clone()));
+        assert!(!rig.ui.is_open(), "{choice:?}");
+        assert_eq!(rig.ui.log.borrow_mut().pop(), command, "{choice:?}");
+        assert_eq!(rig.ui.events.borrow_mut().pop(), event, "{choice:?}");
+    }
+    let made = rig.ui.explorer.read_with(&rig.ui.visual, |e, _| {
+        let tab = e.pane_tab(0).expect("the pane has a tab");
+        tab.rows
+            .chosen(&tab.selection)
+            .iter()
+            .map(|e| e.name.clone())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        made,
+        ["New Word Document.docx"],
+        "it is selected as Glint's own New does"
+    );
+    // Any other folder is an item of the one it is in.
+    rig.windows.asked();
+    rig.ui.open_folder("C:\\x\\docs", at(100., 10.));
+    rig.rest_on(MORE);
+    rig.wait(OPEN_AFTER);
+    let docs = Subject::place(PathBuf::from("C:\\x\\docs"));
+    assert_eq!(rig.windows.asked().first(), Some(&Asked::Read(docs)));
 }
 
 #[gpui_kit::test]
@@ -466,7 +529,7 @@ fn a_menu_that_cant_be_read_is_said_to_whom_waits_for_it_and_read_afresh(cx: &mu
     rig.wait(OPEN_AFTER);
     assert_eq!(
         rig.windows.asked(),
-        [Asked::Read(vec![ALPHA.into()]), Asked::Show { enter: false }]
+        [Asked::Read(of_alpha()), Asked::Show { enter: false }]
     );
     // Nobody is told about one that nobody waits for any more.
     rig.rest_on("Properties");
@@ -515,7 +578,7 @@ fn typing_closes_it_and_the_row_found_shows_it_alone(cx: &mut TestAppContext) {
         .ui
         .menus
         .read_with(&rig.ui.visual, |host, _| host.shell_calls.borrow().clone());
-    assert_eq!(shown, [(vec![PathBuf::from(ALPHA)], at(100., 10.))]);
+    assert_eq!(shown, [(of_alpha(), at(100., 10.))]);
 }
 
 #[gpui_kit::test]

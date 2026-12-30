@@ -8,7 +8,7 @@
 
 use super::data::MenuData;
 use super::event::MenuEvent;
-use super::item::{closed_note, keeper_note, open_in_menu, read_only_note, why_archived};
+use super::item::{closed_note, keeper_note, open_in_menu, read_only_note, why_archived, windows_menu_row};
 use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use super::{NoCleanup, custom, plugins, quick, why_not_clean_up};
@@ -18,6 +18,7 @@ use crate::components::sidebar::pins::moves_to;
 use crate::explorer::{NoAccess, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
+use glint_core::shellmenu::Subject;
 use glint_model::custom::Menu;
 use glint_model::entries::{FoldersAt, InArchive, Sort, SortKey};
 use glint_model::format::plural_sentence;
@@ -223,6 +224,13 @@ impl<'a> Facts<'a> {
         !self.in_archive && !self.is_shut() && !self.place.is_on_device() && self.keeper.is_none()
     }
 
+    /// What Windows' own menu is for here: the empty space in the folder that is open, and any other as an item. None where
+    /// Windows can't read it.
+    fn windows_menu(&self) -> Option<Subject> {
+        let of = if self.current { Subject::space } else { Subject::place };
+        self.reads().then(|| of(self.folder_path()))
+    }
+
     /// Why nothing is put in the folder: the first cause that holds (inside an archive, a folder Windows keeps closed,
     /// a server's list of shares or a phone's of its storages, a search's results shown). None when it takes what is put in
     /// it.
@@ -258,6 +266,17 @@ fn why_shut() -> SharedString {
 /// Why what is about the folder waits while a search's results are shown in its place.
 pub(super) fn why_find() -> SharedString {
     t!("Not while a search's results are shown")
+}
+
+/// What Windows' own menu is for on the empty space of the folder that `tab` shows, where [`folder_menu`] has a row for it.
+pub(super) fn space_shown(tab: &Tab) -> Option<Subject> {
+    let view = FolderView {
+        archive: tab.archive().cloned(),
+        no_access: tab.no_access().copied(),
+        ..FolderView::default()
+    };
+    let (folder, ctx) = (tab.location.text(), FolderCtx::default());
+    Facts::new(&tab.location, &folder, true, &ctx, Some(&view)).windows_menu()
 }
 
 /// The menu of `folder`. `current` is the folder open in a pane (right-click on empty space) rather than a
@@ -761,8 +780,8 @@ impl Facts<'_> {
         )));
     }
 
-    /// The end of the menu: Properties, which Windows has none of for a server, and the notes on why things are greyed
-    /// out.
+    /// The end of the menu: Properties, which Windows has none of for a server, Windows' own menu, and the notes on why
+    /// things are greyed out.
     fn end_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
             current,
@@ -797,6 +816,7 @@ impl Facts<'_> {
             }
             .node()
         }));
+        m.push(self.windows_menu().map(windows_menu_row));
         let from_index = view.is_some_and(|v| v.from_index);
         if archive.is_some() || from_index || keeper.is_some() {
             m.push(Some(separator()));

@@ -9,12 +9,11 @@
 
 use super::{Level, MenuView, MenuViewEvent, OVERLAP, Stop};
 use crate::components::menus::spec::{Node, Run};
-use crate::components::menus::windows::{WindowsMenu, WindowsMenus, own_command};
+use crate::components::menus::windows::{WindowsMenu, WindowsMenus, own_run};
 use crate::i18n;
 use crate::kit::prelude::*;
-use glint_core::shellmenu::{Area, MenuKey, Place, Said};
+use glint_core::shellmenu::{Area, MenuKey, Place, Said, Subject};
 use glint_model::num::{nearest_f32, nearest_f64};
-use std::path::PathBuf;
 use std::time::Duration;
 
 /// How long it may take to be read before its row says that it is on its way.
@@ -24,8 +23,8 @@ const PAST_ITEMS: Pixels = px(4.);
 
 /// Windows' menu, for as long as this one is open.
 pub(super) struct Side {
-    /// The items it is for.
-    paths: Vec<PathBuf>,
+    /// What it is for.
+    subject: Subject,
     menu: Box<dyn WindowsMenu>,
     stage: Stage,
     /// Waits to say that it is on its way.
@@ -78,11 +77,11 @@ impl MenuView {
 
     /// Whether row `ix` of column `lv` is the one Windows' menu hangs from.
     pub(super) fn hangs_windows(&self, lv: usize, ix: usize) -> bool {
-        self.windows.is_some() && self.windows_paths(lv, ix).is_some()
+        self.windows.is_some() && self.windows_subject(lv, ix).is_some()
     }
 
-    /// The items that Windows' menu is for at row `ix` of column `lv`.
-    fn windows_paths(&self, lv: usize, ix: usize) -> Option<&[PathBuf]> {
+    /// What Windows' menu is for at row `ix` of column `lv`.
+    fn windows_subject(&self, lv: usize, ix: usize) -> Option<&Subject> {
         match self.levels.get(lv)?.nodes.get(ix)? {
             Node::Item(entry) if !entry.disabled => entry.windows_menu(),
             _ => None,
@@ -107,19 +106,16 @@ impl MenuView {
 
     /// Opens Windows' menu beside row `ix` of column `lv`. With `enter` its first item is selected, for the keyboard.
     pub(super) fn open_windows(&mut self, lv: usize, ix: usize, enter: bool, cx: &mut Context<Self>) {
-        let (Some(paths), Some(place)) = (
-            self.windows_paths(lv, ix).map(<[PathBuf]>::to_vec),
-            self.place_beside(lv, ix),
-        ) else {
+        let (Some(subject), Some(place)) = (self.windows_subject(lv, ix).cloned(), self.place_beside(lv, ix)) else {
             return;
         };
         self.close_beyond(lv + 1, cx);
-        if self.side.as_ref().is_none_or(|side| side.paths != paths) {
-            let Some(menu) = self.windows.clone().and_then(|menus| menus(paths.clone(), cx)) else {
+        if self.side.as_ref().is_none_or(|side| side.subject != subject) {
+            let Some(menu) = self.windows.clone().and_then(|menus| menus(subject.clone(), cx)) else {
                 return;
             };
             self.side = Some(Side {
-                paths,
+                subject,
                 menu,
                 stage: Stage::Reading,
                 sign: None,
@@ -197,9 +193,11 @@ impl MenuView {
             }
             Said::Closed => self.back_from_windows(cx),
             Said::Chose(choice) => {
-                let many = self.side.as_ref().is_some_and(|side| side.paths.len() > 1);
-                let run = own_command(*choice, many).map_or(Run::Nothing, Run::Command);
-                cx.emit(MenuViewEvent::Chose(run));
+                let own = self
+                    .side
+                    .as_ref()
+                    .and_then(|side| own_run(choice.clone(), &side.subject));
+                cx.emit(MenuViewEvent::Chose(own.unwrap_or(Run::Nothing)));
             }
             Said::Failed(_) => {}
         }

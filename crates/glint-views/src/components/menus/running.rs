@@ -154,23 +154,21 @@ impl MenuHost {
         });
     }
 
+    /// Does `act` to the explorer, once there is one.
+    fn explorer(cx: &mut App, act: impl FnOnce(&mut Explorer, &mut Context<Explorer>)) {
+        if let Some(explorer) = try_explorer(cx) {
+            explorer.update(cx, act);
+        }
+    }
+
     fn perform(&mut self, task: Task, _pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let explorer = try_explorer(cx);
         match task {
             Task::Navigate(path) | Task::OpenExtracted(path) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx));
-                }
+                Self::explorer(cx, |e, cx| e.navigate(path, NavOptions::default(), cx));
             }
-            Task::OpenInNewTabs(paths) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.open_in_tabs(paths, cx));
-                }
-            }
+            Task::OpenInNewTabs(paths) => Self::explorer(cx, |e, cx| e.open_in_tabs(paths, cx)),
             Task::OpenInOtherPane { path, from } => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.open_in_other_pane(path, Some(from), cx).detach());
-                }
+                Self::explorer(cx, |e, cx| e.open_in_other_pane(path, Some(from), cx).detach());
             }
             Task::OpenSideBySide { paths, from } => Self::open_side_by_side(paths, from, cx),
             Task::CopyText { text, paths } => {
@@ -197,26 +195,17 @@ impl MenuHost {
                 pins::put_in(&place, kind, section, None, window, cx);
             }
             Task::HideInSidebar(part) => crate::components::sidebar::hidden::hide(part, window, cx),
-            Task::RefreshDrives => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
-                }
-            }
+            Task::RefreshDrives => Self::explorer(cx, |e, cx| e.refresh_drives(cx).detach()),
             Task::Eject { drive, name } => this_pc::eject(&drive, name, window, cx),
-            Task::GetAccess(tab) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.get_access(tab, cx).detach());
-                }
-            }
-            Task::WindowsMenu { paths } => self.show_windows_menu(paths.to_vec(), at, window, cx),
+            Task::GetAccess(tab) => Self::explorer(cx, |e, cx| e.get_access(tab, cx).detach()),
+            Task::WindowsMenu(subject) => self.show_windows_menu(subject, at, window, cx),
+            Task::NewFile(kind) => Self::explorer(cx, |e, cx| e.new_of_kind(kind, cx).detach()),
             Task::OpenTerminal(folder) => {
                 let work = glint_core::shell::open_terminal(folder.to_path_buf());
                 report(t!("Couldn't open a terminal"), work, window, cx);
             }
             Task::OpenWith(path) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.open_on_disk(&path, &OpenHow::Picker, cx).detach());
-                }
+                Self::explorer(cx, |e, cx| e.open_on_disk(&path, &OpenHow::Picker, cx).detach());
             }
             Task::RunAsAdmin(path) => match main_window(cx) {
                 Some(main) => {
@@ -230,20 +219,12 @@ impl MenuHost {
                 let work = glint_core::openers::open_in(opener, path);
                 report(t!("Couldn't open it in {name}", name = name), work, window, cx);
             }
-            Task::SortBy(key) => Self::sort_by(explorer, key, cx),
-            Task::SortOrder { desc } => Self::sort_order(explorer, desc, cx),
-            Task::FoldersAt(at) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.set_folders_at(at, cx));
-                }
-            }
-            Task::GroupBy(by) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.set_group(by, cx));
-                }
-            }
+            Task::SortBy(key) => Self::explorer(cx, |e, cx| sort_by(e, key, cx)),
+            Task::SortOrder { desc } => Self::explorer(cx, |e, cx| sort_order(e, desc, cx)),
+            Task::FoldersAt(at) => Self::explorer(cx, |e, cx| e.set_folders_at(at, cx)),
+            Task::GroupBy(by) => Self::explorer(cx, |e, cx| e.set_group(by, cx)),
             Task::TileSize(size) => {
-                if explorer.is_some() {
+                if try_explorer(cx).is_some() {
                     crate::components::shown::choose_tiles(size, cx);
                 }
             }
@@ -254,36 +235,26 @@ impl MenuHost {
             }
         }
     }
+}
 
-    /// Sorts the open folder by `key`, in that key's usual order, unless it is sorted by it already.
-    fn sort_by(explorer: Option<Entity<Explorer>>, key: glint_model::entries::SortKey, cx: &mut App) {
-        let Some(explorer) = explorer else {
-            return;
-        };
-        explorer.update(cx, |e, cx| {
-            let Some(current) = e.active_tab().map(|tab| tab.sort) else {
-                return;
-            };
-            if current.key != key {
-                let desc = glint_model::columns::DESCENDING.contains(&key);
-                e.set_sort(glint_model::entries::Sort { key, desc }, cx);
-            }
-        });
+/// Sorts the open folder by `key`, in that key's usual order, unless it is sorted by it already.
+fn sort_by(e: &mut Explorer, key: glint_model::entries::SortKey, cx: &mut Context<Explorer>) {
+    let Some(current) = e.active_tab().map(|tab| tab.sort) else {
+        return;
+    };
+    if current.key != key {
+        let desc = glint_model::columns::DESCENDING.contains(&key);
+        e.set_sort(glint_model::entries::Sort { key, desc }, cx);
     }
+}
 
-    /// Sorts the open folder up or down, by the key it is sorted by.
-    fn sort_order(explorer: Option<Entity<Explorer>>, desc: bool, cx: &mut App) {
-        let Some(explorer) = explorer else {
-            return;
-        };
-        explorer.update(cx, |e, cx| {
-            let Some(current) = e.active_tab().map(|tab| tab.sort) else {
-                return;
-            };
-            if current.desc != desc {
-                e.set_sort(glint_model::entries::Sort { key: current.key, desc }, cx);
-            }
-        });
+/// Sorts the open folder up or down, by the key it is sorted by.
+fn sort_order(e: &mut Explorer, desc: bool, cx: &mut Context<Explorer>) {
+    let Some(current) = e.active_tab().map(|tab| tab.sort) else {
+        return;
+    };
+    if current.desc != desc {
+        e.set_sort(glint_model::entries::Sort { key: current.key, desc }, cx);
     }
 }
 

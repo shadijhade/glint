@@ -8,6 +8,7 @@
 
 mod manifest;
 
+use super::{Kind, Subject};
 use crate::threads::spawn_or_note;
 use glint_win::gdi::Pixels;
 use glint_win::icon::Icon;
@@ -20,7 +21,7 @@ use glint_win::{CallError, com};
 use manifest::{App, Item};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::path::{Component, Path, Prefix};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -206,12 +207,17 @@ struct Run {
 }
 
 impl Reading {
-    /// Begins to read the commands for the items at `paths`, with pictures of `size` pixels on a side. Never waits.
-    pub(super) fn begin(paths: Vec<PathBuf>, size: u16) -> Self {
+    /// Begins to read the commands for `subject`, with pictures of `size` pixels on a side. Never waits.
+    pub(super) fn begin(subject: Subject, size: u16) -> Self {
         let (tell, told) = channel();
         spawn_or_note("glint-commands", move || {
-            let kinds: Vec<Item> = paths.iter().map(|path| Item::at(path)).collect();
-            let wanted = wanted(&installed(), &blocked(), &kinds);
+            let Subject { paths, kind } = subject;
+            let items: Vec<Item> = match kind {
+                Kind::Chosen | Kind::Place => paths.iter().map(|path| Item::at(path)).collect(),
+                // Its commands are given the folder itself, as File Explorer gives it to them.
+                Kind::Space => vec![Item::Space],
+            };
+            let wanted = wanted(&installed(), &blocked(), &items);
             if wanted.is_empty() {
                 return;
             }
@@ -384,6 +390,7 @@ pub(super) mod tests {
     use super::*;
     use glint_win::shell::command_stage::Played;
     use glint_win::shell::{MenuItems, menu_stage};
+    use std::path::PathBuf;
     use std::sync::mpsc::RecvTimeoutError;
 
     /// How long a test waits for what has to come.
@@ -585,16 +592,17 @@ pub(super) mod tests {
     fn lists_this_pcs_commands() {
         let windows = windows();
         let drive = windows.ancestors().last().expect("its drive").to_owned();
-        for path in [
-            windows.join("win.ini"),
-            windows.join(r"Web\Screen\img100.jpg"),
-            windows.clone(),
-            drive,
+        for subject in [
+            Subject::place(windows.join("win.ini")),
+            Subject::place(windows.join(r"Web\Screen\img100.jpg")),
+            Subject::place(windows.clone()),
+            Subject::place(drive),
+            Subject::space(windows),
         ] {
             let begun = Instant::now();
-            let answered = Reading::begin(vec![path.clone()], 16).answered(COMES);
+            let answered = Reading::begin(subject.clone(), 16).answered(COMES);
             let (entries, _) = laid_out(answered);
-            println!("{} in {:?}: {:#?}", path.display(), begun.elapsed(), said(&entries));
+            println!("{subject:?} in {:?}: {:#?}", begun.elapsed(), said(&entries));
         }
     }
 }

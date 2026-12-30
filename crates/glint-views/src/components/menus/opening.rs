@@ -1,6 +1,6 @@
 //! How the host opens each kind of menu: for the items, a folder's background, a folder and the windows.
 
-use super::windows::own_command;
+use super::windows::own_run;
 use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry};
 use super::{Connection, FolderCtx, FolderView, ItemCtx, SidebarSeat, folder_menu, on_disk, shell_menu_fits};
 use super::{custom, folder};
@@ -10,10 +10,11 @@ use crate::core_bridge::{self, main_window};
 use crate::explorer::{drive_name, same_item, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, persistence, plugins, state, t};
+use glint_core::shellmenu::Subject;
 use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 impl MenuHost {
     /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.
@@ -32,7 +33,7 @@ impl MenuHost {
     /// `target` is the item pressed (selected already) or the one the keyboard is on; `at` is the pointer, or None
     /// for the keyboard. What is selected gets its menu (the item pressed alone when it isn't part of the
     /// selection); with nothing selected the folder's own menu shows. `shift` is Shift+right-click: Windows' own
-    /// menu at once, as in File Explorer, when it has these items.
+    /// menu at once, as in File Explorer, when it has these items or this folder.
     pub fn open_list_menu(
         &mut self,
         pane: usize,
@@ -45,12 +46,12 @@ impl MenuHost {
         let at = Self::anchor(at, window);
         let chosen = Self::chosen(pane, target, cx);
         if chosen.is_empty() {
-            return self.open_background_menu(pane, Some(at), window, cx);
+            return self.open_background_menu(pane, Some(at), shift, window, cx);
         }
         // Shift+right-click: Windows' own menu at once.
         if shift && shell_menu_fits(&chosen) {
-            let paths = chosen.iter().map(|e| e.path.clone()).collect();
-            return self.show_windows_menu(paths, at, window, cx);
+            let items = Subject::chosen(chosen.iter().map(|e| e.path.clone()).collect());
+            return self.show_windows_menu(items, at, window, cx);
         }
         // What the menu says from what is found out and isn't known yet is asked for at once ([`Self::look`]),
         // and the menu waits up to [`LOOK_FIRST`] for it. It opens the moment every item's answers are in, or when
@@ -225,13 +226,13 @@ impl MenuHost {
         cx: &mut Context<Self>,
     ) {
         if entries.is_empty() {
-            return self.open_background_menu(pane, Some(at), window, cx);
+            return self.open_background_menu(pane, Some(at), false, window, cx);
         }
         self.open_once_known(pane, Awaited::Items(entries), at, None, window, cx);
     }
 
     /// The folder's own menu: right-click on the empty part of the list, the grid, or a folder with nothing
-    /// selected for the keyboard.
+    /// selected for the keyboard. With `shift` it is Windows' own for the folder's empty space.
     ///
     /// For a real folder on a drive, its date is read off the UI thread first
     /// ([`crate::explorer::Explorer::folder_date`]): with it, the folder's own menu and its row in the parent's list
@@ -243,10 +244,15 @@ impl MenuHost {
         &mut self,
         pane: usize,
         at: Option<Point<Pixels>>,
+        shift: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let at = Self::anchor(at, window);
+        let space = || folder::space_shown(try_explorer(cx)?.read(cx).pane_tab(pane)?);
+        if let Some(space) = shift.then(space).flatten() {
+            return self.show_windows_menu(space, at, window, cx);
+        }
         let dates = aware::try_shared(cx)
             .zip(try_explorer(cx))
             .zip(Self::folder_shown(pane, cx));
@@ -434,19 +440,19 @@ impl MenuHost {
         );
     }
 
-    /// Windows' own menu alone for `paths` (all in one folder) at `at` in the window: File Explorer's "Show more
-    /// options", for Shift+right-click and for the row found by typing. The shell draws and runs it, on the UI thread's
-    /// message loop, outside every GPUI callback; Rename and Delete come back and run as Glint's own commands.
+    /// Windows' own menu alone for `subject` at `at` in the window: File Explorer's "Show more options", for
+    /// Shift+right-click and for the row found by typing. The shell draws and runs it, on the UI thread's message loop,
+    /// outside every GPUI callback; what is Glint's own of it (`own_run`) comes back and runs here.
     pub fn show_windows_menu(
         &mut self,
-        paths: Vec<PathBuf>,
+        subject: Subject,
         at: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.close(cx);
         #[cfg(any(test, feature = "test-support"))]
-        self.shell_calls.borrow_mut().push((paths.clone(), at));
+        self.shell_calls.borrow_mut().push((subject.clone(), at));
         // Headless tests can't show the shell's menu.
         if cfg!(any(test, feature = "test-support")) {
             return;
@@ -460,21 +466,21 @@ impl MenuHost {
         };
         let focus = window.focused(cx);
         let (x, y) = (f64::from(f32::from(at.x)), f64::from(f32::from(at.y)));
-        let many = paths.len() > 1;
+        let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
         let cover = Cover::new(cx);
-        cx.spawn_in(window, async move |_, cx| {
-            let chosen = core_bridge::call(glint_core::shellmenu::shell_menu(main, paths, x, y)).await;
+        cx.spawn_in(window, async move |this, cx| {
+            let chosen = core_bridge::call(glint_core::shellmenu::shell_menu(main, subject.clone(), x, y)).await;
             drop(cover);
             let ran = match chosen {
                 Ok(None) => return,
-                Ok(Some(chosen)) => match own_command(chosen.choice, many) {
+                Ok(Some(chosen)) => match own_run(chosen.choice.clone(), &subject) {
                     None => chosen.ran().await,
-                    Some(command) => {
-                        cx.update(|window, cx| {
+                    Some(own) => {
+                        this.update_in(cx, |this, window, cx| {
                             if let Some(focus) = &focus {
                                 focus.focus(window, cx);
                             }
-                            window.dispatch_action(command.action(), cx);
+                            this.run(own, pane, at, window, cx);
                         })
                         .ok();
                         return;

@@ -56,6 +56,12 @@ pub async fn new_kinds() -> Result<Vec<NewKind>, Error> {
     Ok(spawn_blocking(|| shell::in_sta(imp::kinds)).await??)
 }
 
+/// The kind with extension `ext`, without its icon, whether [`new_kinds`] lists it or not. None for one that [`new_file`]
+/// can't make.
+pub(crate) fn kind(ext: &str) -> Option<NewKind> {
+    imp::kind(ext)
+}
+
 /// Makes a file of the kind with extension `ext` in `folder`, named as File Explorer names it ("New
 /// Microsoft Word Document.docx", numbered when that's taken): its path. One its app makes is waited
 /// for a few seconds: None when it hasn't appeared by then.
@@ -264,19 +270,27 @@ mod imp {
         }))
     }
 
+    pub(super) fn kind(ext: &str) -> Option<NewKind> {
+        let Entry { name, how, .. } = entry(ext)?;
+        Some(NewKind {
+            ext: ext.to_owned(),
+            name,
+            icon: None,
+            by_app: matches!(how, How::Run(_)),
+        })
+    }
+
     pub(super) fn kinds() -> Vec<NewKind> {
         let mut names = HashSet::new();
         listed()
             .into_iter()
             .filter(|ext| ext.starts_with('.') && !ext.eq_ignore_ascii_case(".txt"))
             .filter_map(|ext| {
-                let entry = entry(&ext)?;
+                let kind = kind(&ext)?;
                 // Two types of one app's (Access's .accdb and .mdb) can share a name: the first is kept.
-                names.insert(entry.name.to_lowercase()).then(|| NewKind {
+                names.insert(kind.name.to_lowercase()).then(|| NewKind {
                     icon: icon(&ext),
-                    by_app: matches!(entry.how, How::Run(_)),
-                    ext,
-                    name: entry.name,
+                    ..kind
                 })
             })
             .collect()

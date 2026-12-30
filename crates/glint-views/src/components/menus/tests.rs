@@ -8,6 +8,7 @@ use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{self, NavOptions, NoAccess};
 use crate::t;
 use crate::{actions, testing};
+use glint_core::shellmenu::Subject;
 use glint_model::entries::{RawEntry, attr, with_details};
 use glint_model::location::Place;
 use glint_model::marks::{Marks, default_labels};
@@ -182,7 +183,8 @@ fn a_file_gets_its_items_in_order() {
     // This one opens beside the menu, as a submenu does: an arrow ends its row.
     let more = find(&menu, "Show more options").expect("the row");
     assert_eq!(more.hint, None);
-    assert_eq!(more.windows_menu(), Some(&[PathBuf::from("C:\\x\\alpha.txt")][..]));
+    let alpha = Subject::chosen([PathBuf::from("C:\\x\\alpha.txt")].into());
+    assert_eq!(more.windows_menu(), Some(&alpha));
     assert_eq!(find(&menu, "Delete").map(|e| e.danger), Some(true));
     assert_eq!(labels(submenu(&menu, "Inspect & check")), ["File X-Ray"]);
     assert_eq!(
@@ -1040,6 +1042,40 @@ fn shown_folder() -> FolderCtx {
 }
 
 #[test]
+fn windows_own_menu_is_offered_for_every_folder_that_windows_reads() {
+    let _guard = english();
+    let offered = |path: &str, current: bool, ctx: &FolderCtx| {
+        let menu = folder_menu(&Location::parse(path), current, ctx);
+        find(&menu, "Show more options").and_then(|e| e.windows_menu().cloned())
+    };
+    let docs = PathBuf::from("C:\\x\\docs");
+    assert_eq!(
+        offered("C:\\x\\docs", true, &shown_folder()),
+        Some(Subject::space(docs.clone())),
+        "the folder shown has it for its empty space"
+    );
+    let elsewhere = FolderCtx::default();
+    assert_eq!(
+        offered("C:\\x\\docs", false, &elsewhere),
+        Some(Subject::place(docs)),
+        "one in the sidebar is an item"
+    );
+    let drive = Some(Subject::place(PathBuf::from("C:\\")));
+    assert_eq!(offered("C:\\", false, &elsewhere), drive);
+    let closed = FolderCtx {
+        view: Some(FolderView {
+            no_access: Some(NoAccess::default()),
+            ..FolderView::default()
+        }),
+        ..FolderCtx::default()
+    };
+    assert_eq!(offered("C:\\x\\docs", true, &closed), None);
+    for place in ["\\\\nas", ON_PHONE, "shell:Recent", "C:\\x\\pack.zip\\inner"] {
+        assert_eq!(offered(place, true, &shown_folder()), None, "{place}");
+    }
+}
+
+#[test]
 fn paste_as_link_is_offered_only_while_files_are_on_the_clipboard() {
     let _guard = english();
     let without = folder_menu(&Location::from_path("C:\\x"), true, &shown_folder());
@@ -1097,6 +1133,7 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
             "More>",
             "-",
             "Properties",
+            "Show more options",
         ]
     );
     assert_eq!(
@@ -1797,9 +1834,14 @@ impl Ui {
     }
 
     pub(super) fn open_background(&mut self, at: Point<Pixels>) {
+        self.ask_on_background(at, false);
+    }
+
+    /// A right-click on the empty part of the folder shown, with Shift held or not.
+    fn ask_on_background(&mut self, at: Point<Pixels>, shift: bool) {
         let menus = self.menus.clone();
         self.visual.update(|window, cx| {
-            menus.update(cx, |m, cx| m.open_background_menu(0, Some(at), window, cx));
+            menus.update(cx, |m, cx| m.open_background_menu(0, Some(at), shift, window, cx));
         });
         // The folder's menu may wait a breath for what is being found out about the folder.
         self.visual.executor().advance_clock(Duration::from_millis(60));
@@ -2264,17 +2306,37 @@ fn the_folder_shown_dispatches_new_folder_and_select_all_and_tells_the_window_th
 #[gpui_kit::test]
 fn shift_right_click_shows_windows_own_menu_alone_at_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open(cx, &disk(), "C:\\x");
+    let disk = disk();
+    let mut ui = open(cx, &disk, "C:\\x");
     ui.select(&[ALPHA]);
     ui.open_menu(Some(ALPHA), Some(at(210., 40.)), true);
     assert!(!ui.is_open(), "no menu of ours");
-    let calls = ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.borrow().clone());
-    assert_eq!(calls, [(vec![PathBuf::from(ALPHA)], at(210., 40.))]);
+    let calls = |ui: &mut Ui| ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.take());
+    let alpha = Subject::chosen([PathBuf::from(ALPHA)].into());
+    assert_eq!(calls(&mut ui), [(alpha, at(210., 40.))]);
     // A zip on disk is an ordinary file for Windows.
     ui.select(&["C:\\x\\pack.zip"]);
     ui.open_menu(Some("C:\\x\\pack.zip"), Some(at(10., 10.)), true);
     assert!(!ui.is_open());
-    assert_eq!(ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.borrow().len()), 2);
+    assert_eq!(calls(&mut ui).len(), 1);
+    // On empty space it is the folder's own: the grid keeps what is chosen, and in the list nothing is.
+    let space = Subject::space(PathBuf::from("C:\\x"));
+    ui.ask_on_background(at(20., 30.), true);
+    assert!(!ui.is_open());
+    assert_eq!(calls(&mut ui), [(space.clone(), at(20., 30.))]);
+    ui.select(&[]);
+    ui.open_menu(None, Some(at(30., 30.)), true);
+    assert!(!ui.is_open());
+    assert_eq!(calls(&mut ui), [(space, at(30., 30.))]);
+    // In an archive Windows has none, and Glint's opens.
+    disk.archive_folder("C:\\x\\pack.zip", "C:\\x\\pack.zip", vec![]);
+    ui.explorer.clone().update(&mut ui.visual, |e, cx| {
+        e.navigate(Location::parse("C:\\x\\pack.zip"), NavOptions::default(), cx);
+    });
+    ui.frame();
+    ui.ask_on_background(at(20., 30.), true);
+    assert_eq!(calls(&mut ui), []);
+    assert!(ui.is_open());
 }
 
 #[gpui_kit::test]

@@ -92,9 +92,9 @@ const LOOK_FIRST: Duration = Duration::from_millis(40);
 /// How near the window's edge a menu comes: the transparent ring that keeps it from touching the edge.
 const EDGE: f32 = 8.;
 
-/// A call that would have shown Windows' own menu: the paths and the point (tests).
+/// A call that would have shown Windows' own menu: what it is for and the point (tests).
 #[cfg(any(test, feature = "test-support"))]
-pub(crate) type ShellCall = (Vec<PathBuf>, Point<Pixels>);
+pub(crate) type ShellCall = (glint_core::shellmenu::Subject, Point<Pixels>);
 
 /// A menu on screen: where it is, what it is made of, and what had the keyboard before it.
 struct Open {

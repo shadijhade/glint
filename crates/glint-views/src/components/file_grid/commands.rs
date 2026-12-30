@@ -142,7 +142,7 @@ impl FileGrid {
                 body.left() + rem * 1.5
             };
             let position = point(start, body.top() + rem * 0.5);
-            cx.emit(FileGridEvent::BackgroundContextMenu { position });
+            cx.emit(FileGridEvent::BackgroundContextMenu { position, shift: false });
             return;
         };
         let body = self.body.get();

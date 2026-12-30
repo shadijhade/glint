@@ -93,8 +93,9 @@ pub enum FileGridEvent {
         position: Point<Pixels>,
         shift: bool,
     },
-    /// A right-click on the empty part, or the menu key with no tile focused: the folder's own menu.
-    BackgroundContextMenu { position: Point<Pixels> },
+    /// A right-click on the empty part, or the menu key with no tile focused: the folder's own menu. `shift` was held for
+    /// the right-click: Windows' own at once.
+    BackgroundContextMenu { position: Point<Pixels>, shift: bool },
     /// A press on a tile moved far enough to be a drag: drag these out of the window (or into the other pane).
     /// `from_archive` says they are inside an archive and must be extracted first, and dragged as copies.
     DragStart { paths: Vec<PathBuf>, from_archive: bool },

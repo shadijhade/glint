@@ -1,7 +1,7 @@
-//! The shell's right-click menu of items: showing it, and running its verbs.
+//! The shell's right-click menu of items, or of the empty space in a folder: showing it, and running its verbs.
 
-use super::ShellItems;
 use super::open::pointer_to;
+use super::{ShellItem, ShellItems};
 use crate::error::{CallError, Named};
 use crate::menu::{Beside, Entry, Filler, Place, PopupMenu};
 use crate::message::Window;
@@ -9,14 +9,15 @@ use crate::window::{Hwnd, Point, Rect};
 use glint_num::size_u32;
 use std::ffi::CStr;
 use std::ops::BitOr;
+use std::path::Path;
 use std::rc::Rc;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::System::Ole::{IObjectWithSite, IOleWindow};
 use windows::Win32::UI::Shell::{
-    BHID_SFUIObject, CMF_CANRENAME, CMF_EXTENDEDVERBS, CMF_NORMAL, CMIC_MASK_CONTROL_DOWN, CMIC_MASK_PTINVOKE,
-    CMIC_MASK_SHIFT_DOWN, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, GCS_VERBW, IContextMenu, IContextMenu2,
-    IContextMenu3, SEE_MASK_NOASYNC,
+    BHID_SFUIObject, BHID_SFViewObject, CMF_CANRENAME, CMF_EXTENDEDVERBS, CMF_NORMAL, CMIC_MASK_CONTROL_DOWN,
+    CMIC_MASK_PTINVOKE, CMIC_MASK_SHIFT_DOWN, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, GCS_VERBW, IContextMenu,
+    IContextMenu2, IContextMenu3, SEE_MASK_NOASYNC,
 };
 use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWNORMAL, WM_INITMENUPOPUP, WM_MENUCHAR};
 use windows::core::{HSTRING, Interface, PCSTR, PCWSTR, PSTR};
@@ -33,11 +34,11 @@ const ADDED: u32 = LAST + 1;
 /// Strings in the command info are UTF-16 too (`SEE_MASK_UNICODE`; the crate doesn't name it for menus).
 const CMIC_MASK_UNICODE: u32 = 0x0000_4000;
 
-/// The shell's right-click menu of items.
+/// The shell's right-click menu of items, or of the empty space in a folder.
 #[derive(Clone, Debug)]
 pub struct ContextMenu {
     handler: IContextMenu,
-    /// The folder that the items are in, where what a command starts begins.
+    /// The folder that the items or the empty space are in, where what a command starts begins.
     folder: Option<HSTRING>,
 }
 
@@ -103,6 +104,23 @@ impl ContextMenu {
         Ok(Self {
             handler,
             folder: items.folder().cloned(),
+        })
+    }
+
+    /// The menu of the empty space in `folder`, as the shell makes it: what can be made there, and what programs do with the
+    /// folder. What a window of File Explorer adds for itself, such as Sort by and Paste, isn't in it.
+    ///
+    /// # Errors
+    ///
+    /// When the shell can't find the folder, or can't make the menu.
+    pub fn of_space(folder: &Path) -> Result<Self, CallError> {
+        let item = ShellItem::from_path(folder)?;
+        // SAFETY: a method of a live item, with no bind context and the id of a handler.
+        let handler = unsafe { item.get().BindToHandler(None::<&IBindCtx>, &BHID_SFViewObject) }
+            .named("IShellItem::BindToHandler")?;
+        Ok(Self {
+            handler,
+            folder: Some(HSTRING::from(folder)),
         })
     }
 
@@ -252,7 +270,7 @@ impl FilledMenu {
     }
 
     /// The chosen item's verb in lower case, the same in every language ("rename", "delete", "properties"…), when it
-    /// has one. An item that was added has none.
+    /// has one. What makes a file of a kind has that kind's extension (".txt"). An item that was added has none.
     #[must_use]
     #[expect(
         clippy::disallowed_methods,
@@ -370,6 +388,16 @@ mod tests {
             let given = (!given.is_null()).then(|| unsafe { given.to_hstring() });
             assert_eq!(given, folder);
         }
+    }
+
+    #[test]
+    fn the_empty_space_of_a_folder_has_a_menu_whose_commands_start_in_it() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        let menu = ContextMenu::of_space(&windows).expect("its menu");
+        assert_eq!(menu.folder, Some(HSTRING::from(windows.as_os_str())));
+        let error = ContextMenu::of_space(&windows.join("no-such-folder-here")).expect_err("nothing is there");
+        assert_eq!(error.call(), "SHCreateItemFromParsingName");
     }
 
     #[test]

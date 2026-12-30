@@ -59,6 +59,7 @@ impl FileGrid {
                         cx.listener(|_, event: &MouseUpEvent, _, cx| {
                             cx.emit(FileGridEvent::BackgroundContextMenu {
                                 position: event.position,
+                                shift: event.modifiers.shift,
                             });
                         }),
                     )

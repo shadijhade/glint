@@ -224,7 +224,7 @@ impl FileList {
                 cx.emit(FileListEvent::ContextMenu {
                     target: None,
                     at: Some(event.position),
-                    shift: false,
+                    shift: event.modifiers.shift,
                 });
             }
             MouseButton::Middle => self.middle_down(None, event.position, window, cx),

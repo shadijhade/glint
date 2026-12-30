@@ -5,14 +5,13 @@
 //! hears how it goes while it is there, and what went wrong is said in the window, also once the menu has closed.
 
 use super::view::MenuView;
-use super::{Command, MenuHost, Sources};
+use super::{Command, MenuEvent, MenuHost, Run, Sources, Task};
 use crate::core_bridge;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_core::host::ipc::Channel;
-use glint_core::shellmenu::{self, Choice, MenuKey, Place, Said, SideMenu};
+use glint_core::shellmenu::{self, Choice, MenuKey, Place, Said, SideMenu, Subject};
 use gpui_kit::FutureExt as _;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,7 +20,7 @@ use std::time::Duration;
 /// given up, and the next one is read afresh.
 pub(super) const GIVE_UP: Duration = Duration::from_secs(10);
 
-/// Windows' menu for some items, beside a menu of Glint's: the engine's, or a test's. It closes when it is dropped.
+/// Windows' menu beside a menu of Glint's: the engine's, or a test's. It closes when it is dropped.
 pub trait WindowsMenu {
     /// Shows it at `place` as soon as it has been read. With `enter` its first item is selected, for the keyboard.
     fn show(&self, place: Place, enter: bool);
@@ -51,34 +50,34 @@ impl WindowsMenu for SideMenu {
     }
 }
 
-/// Begins to read Windows' menu for some items, which says how it goes through the channel. None when there is no window
-/// of Windows' to show it for.
-pub type ReadMenu = Arc<dyn Fn(Vec<PathBuf>, Channel<Said>, &App) -> Option<Box<dyn WindowsMenu>> + Send + Sync>;
+/// Begins to read Windows' menu for what it is given, which says how it goes through the channel. None when there is no
+/// window of Windows' to show it for.
+pub type ReadMenu = Arc<dyn Fn(Subject, Channel<Said>, &App) -> Option<Box<dyn WindowsMenu>> + Send + Sync>;
 
 impl Sources {
     /// Windows' menu from glint-core. Tests without a fake of it get none: it would show on the screen.
     pub(super) fn core_menu() -> ReadMenu {
-        Arc::new(|paths, heard, cx| {
+        Arc::new(|subject, heard, cx| {
             if cfg!(any(test, feature = "test-support")) {
                 return None;
             }
-            let menu = SideMenu::read(core_bridge::main_window(cx)?, paths, heard);
+            let menu = SideMenu::read(core_bridge::main_window(cx)?, subject, heard);
             Some(Box::new(menu))
         })
     }
 }
 
-/// What a menu's view gets Windows' menus from: given the items, one that is being read.
-pub(super) type WindowsMenus = Rc<dyn Fn(Vec<PathBuf>, &mut App) -> Option<Box<dyn WindowsMenu>>>;
+/// What a menu's view gets Windows' menus from: given what one is for, one that is being read.
+pub(super) type WindowsMenus = Rc<dyn Fn(Subject, &mut App) -> Option<Box<dyn WindowsMenu>>>;
 
 impl MenuHost {
     /// Windows' menus for `view`, a menu in `window`, which hears how they go.
     pub(super) fn windows_menus(&self, view: &Entity<MenuView>, window: &Window) -> WindowsMenus {
         let read = self.sources.windows_menu.clone();
         let (view, window) = (view.downgrade(), window.window_handle());
-        Rc::new(move |paths, cx| {
+        Rc::new(move |subject, cx| {
             let (heard, says) = core_bridge::stream::<Said>();
-            let Some(menu) = read(paths, heard, cx) else {
+            let Some(menu) = read(subject, heard, cx) else {
                 // Said once the window is done with what it is doing now.
                 cx.defer(move |cx| couldnt_show(t!("Windows didn't answer"), window, cx));
                 return None;
@@ -138,12 +137,16 @@ fn couldnt_show(reason: SharedString, window: AnyWindowHandle, cx: &mut App) {
         .ok();
 }
 
-/// What Glint does itself of what was chosen in Windows' menu for one item, or for `many`: Rename and Delete, with Undo.
-pub(super) fn own_command(choice: Choice, many: bool) -> Option<Command> {
-    match (choice, many) {
-        (Choice::Rename, true) => Some(Command::BatchRename),
-        (Choice::Rename, false) => Some(Command::Rename),
-        (Choice::Delete, _) => Some(Command::Delete),
-        (Choice::Run, _) => None,
+/// What Glint does itself of what was chosen in Windows' menu for `subject`, with Undo: Rename, Delete, and what is new in a
+/// folder.
+pub(super) fn own_run(choice: Choice, subject: &Subject) -> Option<Run> {
+    match choice {
+        Choice::Rename if subject.is_several() => Some(Run::Command(Command::BatchRename)),
+        Choice::Rename => Some(Run::Command(Command::Rename)),
+        Choice::Delete => Some(Run::Command(Command::Delete)),
+        Choice::NewFolder => Some(Run::Command(Command::NewFolder)),
+        Choice::NewTextDocument => Some(Run::Ask(MenuEvent::NewTextDocument)),
+        Choice::NewFile(kind) => Some(Run::Do(Task::NewFile(kind))),
+        Choice::Run => None,
     }
 }

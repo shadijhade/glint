@@ -34,9 +34,11 @@ enum Kind {
     Folder,
     /// Drives.
     Drive,
+    /// The empty space in a folder.
+    Space,
 }
 
-/// An item that a menu is for, as the kinds tell them apart.
+/// What a menu is for, as the kinds tell it apart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Item {
     /// A file, with its extension in lower case and its dot when it has one.
@@ -45,22 +47,28 @@ pub(super) enum Item {
     Folder,
     /// A drive.
     Drive,
+    /// The empty space in a folder.
+    Space,
 }
 
 impl Kind {
-    /// The kind that a manifest names. `None` for the empty space of a folder or of the desktop, which is no item.
+    /// The kind that a manifest names. `None` for the empty space of the desktop.
     fn from_name(name: &str) -> Option<Self> {
         match name {
             "*" => Some(Self::AnyFile),
             "Directory" => Some(Self::Folder),
             "Drive" => Some(Self::Drive),
+            r"Directory\Background" => Some(Self::Space),
             _ => name.starts_with('.').then(|| Self::Extension(name.to_lowercase())),
         }
     }
 
     fn has(&self, item: &Item) -> bool {
         match (self, item) {
-            (Self::AnyFile, Item::File(_)) | (Self::Folder, Item::Folder) | (Self::Drive, Item::Drive) => true,
+            (Self::AnyFile, Item::File(_))
+            | (Self::Folder, Item::Folder)
+            | (Self::Drive, Item::Drive)
+            | (Self::Space, Item::Space) => true,
             (Self::Extension(extension), Item::File(Some(of))) => extension == of,
             _ => false,
         }
@@ -149,6 +157,9 @@ mod tests {
             <desktop5:ItemType Type="Directory\Background">
               <desktop5:Verb Id="3Settings" Clsid="97262D78-178C-4969-819D-464073C2E05D"/>
             </desktop5:ItemType>
+            <desktop5:ItemType Type="DesktopBackground">
+              <desktop5:Verb Id="4Wallpaper" Clsid="97262D78-178C-4969-819D-464073C2E05E"/>
+            </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>
       </Extensions>
@@ -171,8 +182,12 @@ mod tests {
         };
         assert_eq!(app.name.as_deref(), Some("An & Antivirus"));
         let ids: Vec<&str> = app.commands.iter().map(|command| command.id.as_str()).collect();
-        assert_eq!(ids, ["1Scan", "2FileInsight"], "the empty space of a folder is no item");
-        let scan = app.commands.first().expect("the scan");
+        assert_eq!(ids, ["1Scan", "2FileInsight", "3Settings"], "none of the desktop's");
+        let [scan, .., settings] = app.commands.as_slice() else {
+            panic!("several commands");
+        };
+        assert!(settings.is_for(&[Item::Space]) && !settings.is_for(&[Item::Folder]));
+        assert!(!scan.is_for(&[Item::Space]));
         assert_eq!(Some(scan.class), CommandClass::from_id(SCAN));
         assert!(scan.is_for(&[Item::Folder, file(".txt"), Item::File(None)]));
         assert!(!scan.is_for(&[Item::Folder, Item::Drive]), "not for every item");

@@ -14,6 +14,8 @@ use crate::components::file_grid::label_read;
 use crate::components::keyed::keys_of;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t};
+use glint_core::newmenu::NewKind;
+use glint_core::shellmenu::Subject;
 use glint_model::location::Location;
 use glint_model::mosaic::Arrangement;
 use std::any::Any;
@@ -357,12 +359,11 @@ impl Entry {
         self
     }
 
-    /// The items that Windows' own menu is for, when that is what this row opens: it hangs beside the row as a flyout
-    /// does.
+    /// What Windows' own menu is for, when that is what this row opens: it hangs beside the row as a flyout does.
     #[must_use]
-    pub fn windows_menu(&self) -> Option<&[PathBuf]> {
+    pub fn windows_menu(&self) -> Option<&Subject> {
         match &self.run {
-            Run::Do(Task::WindowsMenu { paths }) => Some(paths),
+            Run::Do(Task::WindowsMenu(subject)) => Some(subject),
             _ => None,
         }
     }
@@ -581,8 +582,10 @@ pub enum Task {
     Eject { drive: Location, name: SharedString },
     /// Windows' "Continue": asks for access to a folder that is closed.
     GetAccess(Option<crate::explorer::TabId>),
-    /// "Show more options": Windows' own menu for these paths, at the point the menu opened.
-    WindowsMenu { paths: Arc<[PathBuf]> },
+    /// "Show more options": Windows' own menu for this, at the point the menu opened.
+    WindowsMenu(Subject),
+    /// Makes a file of this kind in the folder shown, chosen in Windows' own menu.
+    NewFile(NewKind),
     /// A terminal in a folder.
     OpenTerminal(Location),
     /// Windows' "Open with" picker.

@@ -376,7 +376,7 @@ fn a_menu_waits_a_moment_for_what_lies_around_its_items(cx: &mut TestAppContext)
                 if target.is_some() {
                     menus.open_list_menu(0, target, at, false, window, cx);
                 } else {
-                    menus.open_background_menu(0, at, window, cx);
+                    menus.open_background_menu(0, at, false, window, cx);
                 }
             });
         });

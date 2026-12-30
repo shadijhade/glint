@@ -1237,7 +1237,9 @@ fn the_open_folders_menu_waits_for_its_size_and_says_it_in_its_head(cx: &mut Tes
     let mut rig = rig(cx, "C:\\x");
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
-        menus.update(cx, |m, cx| m.open_background_menu(0, Some(at(100., 10.)), window, cx));
+        menus.update(cx, |m, cx| {
+            m.open_background_menu(0, Some(at(100., 10.)), false, window, cx);
+        });
     });
     rig.ui.frame();
     assert!(
@@ -1276,7 +1278,9 @@ fn what_comes_in_after_the_folders_menu_is_open_goes_into_its_head(cx: &mut Test
     let mut rig = rig(cx, "C:\\x");
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
-        menus.update(cx, |m, cx| m.open_background_menu(0, Some(at(100., 10.)), window, cx));
+        menus.update(cx, |m, cx| {
+            m.open_background_menu(0, Some(at(100., 10.)), false, window, cx);
+        });
     });
     rig.ui
         .visual
@@ -1441,7 +1445,9 @@ fn go_to(rig: &mut Rig, path: &str) {
 fn right_click_background(rig: &mut Rig) {
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
-        menus.update(cx, |m, cx| m.open_background_menu(0, Some(at(100., 10.)), window, cx));
+        menus.update(cx, |m, cx| {
+            m.open_background_menu(0, Some(at(100., 10.)), false, window, cx);
+        });
     });
     rig.ui.frame();
 }

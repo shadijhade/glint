@@ -195,7 +195,7 @@ fn in_an_empty_folder_the_menu_key_asks_for_the_folders_menu(cx: &mut TestAppCon
         env.press("shift-f10");
         let body = env.grid.read_with(&env.visual, |grid, _| grid.body.get());
         let last = asked.borrow_mut().pop();
-        let Some(FileGridEvent::BackgroundContextMenu { position }) = last else {
+        let Some(FileGridEvent::BackgroundContextMenu { position, shift: false }) = last else {
             panic!("{last:?}");
         };
         assert!(body.contains(&position), "{position:?} in {body:?}");
@@ -207,6 +207,22 @@ fn in_an_empty_folder_the_menu_key_asks_for_the_folders_menu(cx: &mut TestAppCon
         assert!(from_start < px(40.), "{position:?} in {body:?}");
     }
     testing::set_rtl(false);
+    env.frame();
+    // A right-click there says whether Shift was held: Windows' own menu is for that.
+    let there = env.grid.read_with(&env.visual, |grid, _| grid.body.get()).center();
+    for held in [false, true] {
+        let modifiers = Modifiers {
+            shift: held,
+            ..Modifiers::default()
+        };
+        env.visual.simulate_mouse_down(there, MouseButton::Right, modifiers);
+        env.visual.simulate_mouse_up(there, MouseButton::Right, modifiers);
+        let last = asked.borrow_mut().pop();
+        assert!(
+            matches!(last, Some(FileGridEvent::BackgroundContextMenu { shift, .. }) if shift == held),
+            "{last:?}"
+        );
+    }
 }
 
 #[gpui_kit::test]
