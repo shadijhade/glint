@@ -2,6 +2,10 @@
 //! keys with memcmp instead of reading digit runs again on every comparison. The engine's listings
 //! (`glint-core`'s `fsx`) and the window's rows (`explorer/rows.rs`) sort with these, so both order names the
 //! same way, and exactly as [`crate::entries::natural_compare`] does.
+//!
+//! ASCII goes by its codes. Every other character goes where File Explorer has it in the user's region (`letters`).
+
+mod letters;
 
 use std::cmp::Ordering;
 
@@ -15,13 +19,18 @@ pub fn natural_key(lower: &str) -> Vec<u8> {
     key
 }
 
-/// [`natural_key`], added to the end of `key`: what's between digit runs lowercased in one go (a loop the compiler
-/// vectorizes), not a byte at a time.
-///
-/// A run's length is one byte up to 254 digits; a longer run is 255 and then how much longer it is as four bytes,
-/// so a run of any length is ordered as a number (the length used to stop at 255).
+/// [`natural_key`], added to the end of `key`.
 pub fn natural_key_into(lower: &str, key: &mut Vec<u8>) {
-    let bytes = lower.as_bytes();
+    if lower.is_ascii() {
+        ascii_key_into(lower.as_bytes(), key);
+    } else {
+        letters::of_the_region().key_into(lower, key);
+    }
+}
+
+/// The key of a name in ASCII, added to the end of `key`: what's between digit runs lowercased in one go (a loop the
+/// compiler vectorizes), not a byte at a time.
+fn ascii_key_into(bytes: &[u8], key: &mut Vec<u8>) {
     let mut i = 0;
     while i < bytes.len() {
         let run = bytes[i..]
@@ -35,19 +44,27 @@ pub fn natural_key_into(lower: &str, key: &mut Vec<u8>) {
             while i < bytes.len() && bytes[i].is_ascii_digit() {
                 i += 1;
             }
-            let digits = trim_zeros(&bytes[start..i]);
-            key.push(b'0');
-            match u8::try_from(digits.len()) {
-                Ok(len) if len < u8::MAX => key.push(len),
-                _ => {
-                    key.push(u8::MAX);
-                    let more = u32::try_from(digits.len() - usize::from(u8::MAX)).unwrap_or(u32::MAX);
-                    key.extend_from_slice(&more.to_be_bytes());
-                }
-            }
-            key.extend_from_slice(digits);
+            number_into(&bytes[start..i], key);
         }
     }
+}
+
+/// A run of digits as it is in a key, added to the end of `key`.
+///
+/// Its length is one byte up to 254 digits; a longer run is 255 and then how much longer it is as four bytes, so a run
+/// of any length is ordered as a number (the length used to stop at 255).
+fn number_into(digits: &[u8], key: &mut Vec<u8>) {
+    let digits = trim_zeros(digits);
+    key.push(b'0');
+    match u8::try_from(digits.len()) {
+        Ok(len) if len < u8::MAX => key.push(len),
+        _ => {
+            key.push(u8::MAX);
+            let more = u32::try_from(digits.len() - usize::from(u8::MAX)).unwrap_or(u32::MAX);
+            key.extend_from_slice(&more.to_be_bytes());
+        }
+    }
+    key.extend_from_slice(digits);
 }
 
 /// A key's first 32 bytes (zero-padded) as four numbers: comparing them settles nearly every comparison, even among

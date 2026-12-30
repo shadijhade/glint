@@ -12,13 +12,17 @@ use windows::Win32::Globalization::{
     GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_ICALENDARTYPE,
     LOCALE_SDECIMAL, LOCALE_SGROUPING, LOCALE_SLONGDATE, LOCALE_SNAME, LOCALE_STHOUSAND, LOCALE_STIMEFORMAT,
     MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NORM_FORM, NUMBERFMTW, NormalizationD,
-    NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
+    NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS, SORT_STRINGSORT, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
 /// Case and accents ignored, and digits read as numbers.
 const BASE_NUMERIC: COMPARE_STRING_FLAGS =
     COMPARE_STRING_FLAGS(LINGUISTIC_IGNORECASE.0 | LINGUISTIC_IGNOREDIACRITIC.0 | SORT_DIGITSASNUMBERS.0);
+
+/// Case and accents ignored, and hyphens and apostrophes read as any other sign, not passed over.
+const BASE_SIGNS: COMPARE_STRING_FLAGS =
+    COMPARE_STRING_FLAGS(LINGUISTIC_IGNORECASE.0 | LINGUISTIC_IGNOREDIACRITIC.0 | SORT_STRINGSORT.0);
 
 /// `LCMAP_SORTKEY`: the answer is the text's sort key, in bytes.
 const LCMAP_SORTKEY: u32 = 0x400;
@@ -289,40 +293,69 @@ impl Locale {
     /// know the locale.
     pub fn sort_key(&self, text: &str) -> Result<Vec<u8>, LocaleError> {
         let wide: Vec<u16> = text.encode_utf16().collect();
-        let length = i32::try_from(wide.len()).map_err(|_| LocaleError::TooLong)?;
-        if length == 0 {
+        if wide.is_empty() {
             return Ok(Vec::new());
         }
-        let flags = LCMAP_SORTKEY | BASE_NUMERIC.0;
-        let map = |key: &mut [u8]| {
-            // SAFETY: the source goes with its length and the destination with its own, null with 0 to ask for the
-            // size; the name is null or a string ending in a zero that `self` keeps alive, and the reserved
-            // parameters are null as documented.
-            unsafe {
-                LCMapStringEx(
-                    self.name().0,
-                    flags,
-                    wide.as_ptr(),
-                    length,
-                    if key.is_empty() {
-                        std::ptr::null_mut()
-                    } else {
-                        key.as_mut_ptr()
-                    },
-                    i32::try_from(key.len()).unwrap_or(0),
-                    std::ptr::null(),
-                    std::ptr::null(),
-                    0,
-                )
-            }
-        };
-        let mut key = vec![0u8; usize::try_from(map(&mut [])).unwrap_or(0)];
-        let written = usize::try_from(map(&mut key)).unwrap_or(0);
-        if written == 0 {
-            return Err(CallError::last("LCMapStringEx").into());
-        }
+        let mut key = vec![0u8; self.key_into(&wide, BASE_NUMERIC, &mut [])?];
+        let written = self.key_into(&wide, BASE_NUMERIC, &mut key)?;
         key.truncate(written);
         Ok(key)
+    }
+
+    /// Where `character` alone sorts: two characters' weights compare as plain bytes the way the characters do, with case,
+    /// accents and widths ignored, so that é weighs what e does. A sign weighs less than a digit, and a digit less
+    /// than a letter. Empty for a character that sorting passes over, such as a joiner.
+    ///
+    /// # Errors
+    ///
+    /// [`LocaleError::Call`] when Windows doesn't know the locale.
+    pub fn weight(&self, character: char) -> Result<Vec<u8>, LocaleError> {
+        // One character's key is about 20 bytes long at most.
+        let mut key = [0u8; 128];
+        let written = self.key_into(character.encode_utf16(&mut [0; 2]), BASE_SIGNS, &mut key)?;
+        // The weight ends at the first 1. What tells accents, case and widths apart comes after it.
+        Ok(key
+            .iter()
+            .take(written)
+            .copied()
+            .take_while(|&byte| byte != 1)
+            .collect())
+    }
+
+    /// Writes the sort key of `text` with `flags` into `key`, or with an empty `key` only asks for its size: how many
+    /// bytes that is.
+    ///
+    /// # Errors
+    ///
+    /// [`LocaleError::TooLong`] for text longer than Windows takes, and [`LocaleError::Call`] when Windows doesn't
+    /// know the locale, or `key` is too short.
+    fn key_into(&self, text: &[u16], flags: COMPARE_STRING_FLAGS, key: &mut [u8]) -> Result<usize, LocaleError> {
+        let length = i32::try_from(text.len()).map_err(|_| LocaleError::TooLong)?;
+        let room = i32::try_from(key.len()).map_err(|_| LocaleError::TooLong)?;
+        // SAFETY: the source goes with its length and the destination with its own, null with 0 to ask for the size;
+        // the name is null or a string ending in a zero that `self` keeps alive, and the reserved parameters are null
+        // as documented.
+        let written = unsafe {
+            LCMapStringEx(
+                self.name().0,
+                LCMAP_SORTKEY | flags.0,
+                text.as_ptr(),
+                length,
+                if key.is_empty() {
+                    std::ptr::null_mut()
+                } else {
+                    key.as_mut_ptr()
+                },
+                room,
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+            )
+        };
+        match usize::try_from(written) {
+            Ok(written @ 1..) => Ok(written),
+            _ => Err(CallError::last("LCMapStringEx").into()),
+        }
     }
 }
 
@@ -664,6 +697,26 @@ mod tests {
         let key = |text| Locale::default().sort_key(text).unwrap_or_default();
         assert!(key("Track 9") < key("Track 10"));
         assert_eq!(key(""), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn a_character_weighs_what_its_region_sorts_it_by() {
+        let weight = |locale: &str, character| Locale::new(Some(locale)).weight(character).expect("a known locale");
+        assert_eq!(weight("en-US", 'É'), weight("en-US", 'e'));
+        assert_eq!(weight("en-US", '１'), weight("en-US", '1'));
+        assert!(weight("en-US", '-') < weight("en-US", '0'));
+        assert!(weight("en-US", '9') < weight("en-US", 'a'));
+        assert_eq!(weight("en-US", '\u{200D}'), [], "a joiner is passed over");
+        // Polish has ą between a and b. Chinese goes by pinyin: 生 is sheng, 失 is shi and 问 is wen.
+        assert_eq!(weight("en-US", 'ą'), weight("en-US", 'a'));
+        assert!(weight("pl-PL", 'a') < weight("pl-PL", 'ą') && weight("pl-PL", 'ą') < weight("pl-PL", 'b'));
+        assert!(weight("zh-CN", '生') < weight("zh-CN", '失') && weight("zh-CN", '失') < weight("zh-CN", '问'));
+        assert!(
+            weight("en-US", '失') < weight("en-US", '生'),
+            "the order of their codes"
+        );
+        assert!(weight("en-US", '😀') > weight("en-US", 'z'));
+        assert!(Locale::new(Some("xx-NOPE-1")).weight('a').is_err());
     }
 
     #[test]

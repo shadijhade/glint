@@ -256,13 +256,13 @@ fn lists_a_zip_like_a_folder() {
     write_zip(&zip, files, zip::CompressionMethod::Deflated);
     let z = text(&zip);
     let top = listing(&z);
-    assert_eq!(names(&top), ["docs", "empty", "photos", "é\u{1F600}", "top.bin"]);
+    assert_eq!(names(&top), ["docs", "empty", "é\u{1F600}", "photos", "top.bin"]);
     assert_eq!(
         (top.path.as_str(), top.archive.as_str(), top.outer.as_str(), top.entries),
         (z.as_str(), z.as_str(), z.as_str(), 11)
     );
     // Folders carry their totals; everything is marked as being in an archive.
-    assert_eq!(top.items.iter().map(|i| i.2).collect::<Vec<_>>(), [5, 0, 500, 10, 7]);
+    assert_eq!(top.items.iter().map(|i| i.2).collect::<Vec<_>>(), [5, 0, 10, 500, 7]);
     assert!(top.items.iter().all(|i| i.3 & IN_ARCHIVE != 0));
     let summer = listing(&format!("{z}\\PHOTOS\\2024\\summer"));
     assert_eq!(names(&summer), ["beach9.jpg", "beach10.jpg"]);

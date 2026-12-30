@@ -92,7 +92,7 @@ pub fn sort_entries(entries: &mut Vec<Entry>) {
     entries.extend(items.iter().filter_map(|item| slots[item.index as usize].take()));
 }
 
-/// Compares strings with digit runs compared as numbers. Byte order elsewhere is code point order.
+/// Compares names in ASCII, with digit runs compared as numbers and the rest byte by byte.
 #[cfg(test)]
 pub(super) fn natural_cmp(a: &str, b: &str) -> Ordering {
     let (a, b) = (a.as_bytes(), b.as_bytes());
