@@ -17318,16 +17318,6 @@ msgid "Drag the sticker"
 msgstr "גרור את המדבקה"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close group"
-msgstr "סגור קבוצה"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close tab ({0})"
-msgstr "סגור כרטיסייה ({0})"
-
-#: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
 msgstr "סגור את {name}"
 
@@ -17395,6 +17385,10 @@ msgstr "כרטיסייה"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Pane"
 msgstr "חלונית"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
+msgstr "סגור קבוצה"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Duplicate group"
@@ -23741,6 +23735,9 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "Close tab ({0})"
+#~ msgstr "סגור כרטיסייה ({0})"
 
 #~ msgid "Windows doesn't keep recently opened items"
 #~ msgstr "Windows אינו שומר פריטים שנפתחו לאחרונה"

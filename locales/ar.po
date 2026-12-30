@@ -18388,16 +18388,6 @@ msgid "Drag the sticker"
 msgstr "سحب الملصق"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close group"
-msgstr "إغلاق المجموعة"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close tab ({0})"
-msgstr "إغلاق علامة التبويب ({0})"
-
-#: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
 msgstr "إغلاق {name}"
 
@@ -18465,6 +18455,10 @@ msgstr "علامة التبويب"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Pane"
 msgstr "الجزء"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
+msgstr "إغلاق المجموعة"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Duplicate group"
@@ -26360,6 +26354,9 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "Close tab ({0})"
+#~ msgstr "إغلاق علامة التبويب ({0})"
 
 #~ msgid "Windows doesn't keep recently opened items"
 #~ msgstr "لا يحتفظ Windows بالعناصر المفتوحة مؤخرًا"

@@ -17329,16 +17329,6 @@ msgid "Drag the sticker"
 msgstr "Arrastrar la pegatina"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close group"
-msgstr "Cerrar grupo"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close tab ({0})"
-msgstr "Cerrar pestaña ({0})"
-
-#: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
 msgstr "Cerrar {name}"
 
@@ -17408,6 +17398,10 @@ msgstr "Pestaña"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Pane"
 msgstr "Panel"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
+msgstr "Cerrar grupo"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Duplicate group"
@@ -23234,6 +23228,9 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "Close tab ({0})"
+#~ msgstr "Cerrar pestaña ({0})"
 
 #~ msgid "Windows doesn't keep recently opened items"
 #~ msgstr "Windows no guarda los elementos abiertos recientemente"

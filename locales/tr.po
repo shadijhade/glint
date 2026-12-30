@@ -17224,16 +17224,6 @@ msgid "Drag the sticker"
 msgstr "Çıkartmayı sürükle"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close group"
-msgstr "Grubu kapat"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close tab ({0})"
-msgstr "Sekmeyi kapat ({0})"
-
-#: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
 msgstr "Kapat: {name}"
 
@@ -17301,6 +17291,10 @@ msgstr "Sekme"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Pane"
 msgstr "Bölme"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
+msgstr "Grubu kapat"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Duplicate group"
@@ -23127,6 +23121,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Close tab ({0})"
+#~ msgstr "Sekmeyi kapat ({0})"
 
 #~ msgid "Windows doesn't keep recently opened items"
 #~ msgstr "Windows yakın zamanda açılan öğeleri tutmuyor"

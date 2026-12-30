@@ -17930,16 +17930,6 @@ msgid "Drag the sticker"
 msgstr "Перетащить наклейку"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close group"
-msgstr "Закрыть группу"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close tab ({0})"
-msgstr "Закрыть вкладку ({0})"
-
-#: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
 msgstr "Закрыть {name}"
 
@@ -18009,6 +17999,10 @@ msgstr "Вкладка"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Pane"
 msgstr "Панель"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
+msgstr "Закрыть группу"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Duplicate group"
@@ -24933,6 +24927,9 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "Close tab ({0})"
+#~ msgstr "Закрыть вкладку ({0})"
 
 #~ msgid "Windows doesn't keep recently opened items"
 #~ msgstr "Windows не запоминает недавно открытые элементы"

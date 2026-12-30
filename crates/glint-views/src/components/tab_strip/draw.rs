@@ -78,15 +78,10 @@ impl TabStrip {
         }
     }
 
-    /// The × of a tab, shown while the pointer is on the tab or the keyboard is on the ×.
+    /// The × of a tab, shown while the pointer is on the tab or the keyboard is on the ×. It has no tooltip of its own,
+    /// which would lie over the tab's, or over the card of its folder (#169).
     fn close_button(&self, d: &TabData, selected: bool, group: &SharedString, cx: &mut Context<Self>) -> Stateful<Div> {
         let id = d.id;
-        // A group's × closes all of it, where Ctrl+W closes one of its folders.
-        let tip = if d.picture.group.is_some() {
-            t!("Close group")
-        } else {
-            keyed("Close tab ({0})", &[&crate::actions::CloseTab])
-        };
         div()
             .id(SharedString::from(format!("tab-close-wrap-{}", id.0)))
             .flex_shrink_0()
@@ -105,7 +100,6 @@ impl TabStrip {
                     .xsmall()
                     .icon(IconName::X)
                     .accessibility_label(t!("Close {name}", name = d.name))
-                    .tooltip(tip)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.explorer.update(cx, |e, cx| e.close_tab(Some(id), cx));
                     })),

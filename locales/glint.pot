@@ -16483,16 +16483,6 @@ msgid "Drag the sticker"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close group"
-msgstr ""
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close tab ({0})"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
 msgstr ""
 
@@ -16559,6 +16549,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Pane"
+msgstr ""
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
