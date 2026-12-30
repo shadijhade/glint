@@ -1,5 +1,5 @@
-//! The icons that Windows has for types of files, as the programs that open them brought them, and those that folders were
-//! given there. Each is read once at a size, off the UI thread.
+//! The icons that Windows has for types of files, as the programs that open them brought them, those that folders were
+//! given there, and those of programs. Each is read once at a size, off the UI thread.
 
 use super::{BESIDE_FOLDER, Held, MadeCache, Named, SCALE, keep};
 use glint_core::thumbs::{self, FolderIcon};
@@ -10,6 +10,7 @@ use gpui_kit::{App, Pixels, RenderImage, Size, px, size};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::Path;
 use std::sync::Arc;
 
 /// The bytes of icons to keep.
@@ -49,7 +50,7 @@ pub fn read_folders_with(reader: FolderReader) {
 /// An icon as it is asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Asked {
-    /// Whose it is: the hash of the extension or of the folder's icon.
+    /// Whose it is: the hash of the extension, of the folder's icon or of the program's path.
     of: u64,
     /// How many device pixels its long side has at the most.
     size: u32,
@@ -73,7 +74,7 @@ impl Named for Asked {
     }
 }
 
-/// Windows' icon of a type of files or of a folder.
+/// Windows' icon of a type of files, of a folder or of a program.
 #[derive(Clone, Debug)]
 pub struct WindowsIcon {
     /// It, as its maker drew it.
@@ -124,6 +125,19 @@ pub fn of_folder(given: &FolderIcon, across: Pixels, room: Option<Pixels>, cx: &
         move || reader(&given, size)
     };
     icon(Asked::new(given, size), reading, cx)
+}
+
+/// The icon of the program at `program`, about `across` wide. `None` where it has none, and until it was read: the windows are
+/// drawn again then.
+#[must_use]
+pub fn of_program(program: &Path, across: Pixels, cx: &App) -> Option<WindowsIcon> {
+    let wide = saturating_u32((f32::from(across) * SCALE.with(Cell::get)).round());
+    let size = icon_size_near(wide);
+    let reading = || {
+        let program = program.to_owned();
+        move || thumbs::icon_of_program(&program, size)
+    };
+    icon(Asked::new(program, size), reading, cx)
 }
 
 /// The icon that is asked for by `now`, which what `reading` gives reads. Until it was read, the one of another size.
@@ -209,6 +223,23 @@ mod tests {
         assert_eq!(icon("xyz", 64., cx), None);
         assert_eq!(icon("docx", 64., cx), Some((48, px(48.))));
         cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn a_programs_icon_is_read_from_its_file(cx: &mut TestAppContext) {
+        let explorer =
+            Path::new(&std::env::var_os("SystemRoot").expect("Windows says where it is")).join("explorer.exe");
+        let wide = |program: &Path, cx: &TestAppContext| {
+            let icon = cx.read(|cx| of_program(program, px(16.), cx));
+            icon.map(|icon| icon.size.width)
+        };
+        assert_eq!(wide(&explorer, cx), None, "it is being read");
+        cx.run_until_parked();
+        assert_eq!(wide(&explorer, cx), Some(px(16.)));
+        let none = Path::new(r"C:\no such folder\program.exe");
+        assert_eq!(wide(none, cx), None);
+        cx.run_until_parked();
+        assert_eq!(wide(none, cx), None);
     }
 
     #[gpui_kit::test]

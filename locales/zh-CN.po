@@ -7624,6 +7624,7 @@ msgstr "已检查 {n} 个"
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/words.rs
 #: crates/glint-views/src/components/operations/mod.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/appearance.rs
@@ -12546,6 +12547,27 @@ msgstr "通过对话框“更多”菜单中的“始终使用 Windows 对话框
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Open and Save dialogs"
 msgstr "打开和保存对话框"
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint for other programs' copies and deletes"
+msgstr "在其他程序复制和删除时使用 Glint"
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+msgid ""
+"While Glint is running, its window shows how far copies, moves and deletes "
+"of other programs are, File Explorer's too, and Glint asks before they "
+"delete files for good. When a name is taken, a file is in use or an "
+"administrator has to agree, Windows' window comes instead. Programs that run "
+"as administrator keep Windows' windows."
+msgstr ""
+"Glint "
+"运行时，会在自己的窗口中显示其他程序（包括文件资源管理器）复制、移动和删除的进度，并在它们彻底删除文件之前询问。名称已被占用、文件正在使用或需要管理员同意时，会改为显示 "
+"Windows 的窗口。以管理员身份运行的程序仍使用 Windows 的窗口。"
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+msgid "Copies and deletes"
+msgstr "复制和删除操作"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Use Glint's dialog again"

@@ -361,6 +361,7 @@ impl SettingsView {
             "main-explorer" => self.main_explorer(&s, t, cx),
             "file-explorer" => self.file_explorer(t),
             "file-dialogs" => Self::file_dialogs(&s, t),
+            "others-operations" => Self::others_operations(&s, t),
             "context-menu" => self.custom_menu.clone().into_any_element(),
             "shortcuts" => self.keyboard.clone().into_any_element(),
             "plugins" => super::plugins::section(t, cx),

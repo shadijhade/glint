@@ -726,6 +726,18 @@ pub struct TransferSettings {
     pub fast: bool,
     /// A window of Glint's shows how far Windows is with what is left to it, in the place of Windows' own.
     pub own_progress: bool,
+    /// The same window shows what other programs have Windows copy, move and delete, and asks before a delete.
+    pub others_progress: bool,
+}
+
+impl Default for TransferSettings {
+    fn default() -> Self {
+        Self {
+            fast: true,
+            own_progress: true,
+            others_progress: false,
+        }
+    }
 }
 
 /// Copying and deleting.
@@ -952,10 +964,7 @@ impl Default for Settings {
             title_bar: TitleBarSettings::default(),
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
-            transfers: TransferSettings {
-                fast: true,
-                own_progress: true,
-            },
+            transfers: TransferSettings::default(),
             file_ops: FileOpSettings {
                 copy_queue: false,
                 verify_copies: true,
@@ -1062,6 +1071,7 @@ impl Settings {
             is_chosen(&self.shortcuts),
             !self.transfers.fast,
             !self.transfers.own_progress,
+            self.transfers.others_progress,
             !self.grid.folder_pictures,
             !self.grid.names,
             self.grid.wide_folders,
@@ -1117,6 +1127,7 @@ impl Settings {
         out.serialize_field("copyQueue", &self.file_ops.copy_queue)?;
         write_switched_off(out, "fastMoves", self.transfers.fast)?;
         write_switched_off(out, "ownProgress", self.transfers.own_progress)?;
+        write_chosen(out, "othersProgress", &self.transfers.others_progress)?;
         out.serialize_field("verifyCopies", &self.file_ops.verify_copies)
     }
 
@@ -1340,6 +1351,7 @@ lenient_deserialize!(Settings {
     "copyQueue" => file_ops.copy_queue,
     "fastMoves" => transfers.fast,
     "ownProgress" => transfers.own_progress,
+    "othersProgress" => transfers.others_progress,
     "verifyCopies" => file_ops.verify_copies,
     "listThumbnails" => preview.list_thumbnails,
     "view" => view,

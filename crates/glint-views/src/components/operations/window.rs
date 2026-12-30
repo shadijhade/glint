@@ -1,18 +1,20 @@
 //! The window itself: made when core first tells of an operation, and closed a moment after the last one has ended.
 //!
-//! It comes up without the keyboard, over the middle of the main window or where someone has moved it to, and behind the
-//! window of another program that is in front. Win32 calls that send messages never run inside a GPUI callback
-//! (docs/architecture/ui.md): they are posted with [`core_bridge::post_to_ui`].
+//! It comes up without the keyboard. For what Glint does, that is over the middle of the main window and behind the window of
+//! another program that is in front. For what another program does it is where Windows' window for that is, which it stands in
+//! for, and in front of the program. Once someone has moved it, it comes up there. Win32 calls that send messages never run
+//! inside a GPUI callback (docs/architecture/ui.md): they are posted with [`core_bridge::post_to_ui`].
 
-use super::{Command, Operations, WIDTH, words};
+use super::{Command, Operations, WIDTH, question, words};
 use crate::components::quick_search::window::{centered_on, size_at};
 use crate::frame::Frame;
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
 use crate::{core_bridge, interface_size, state};
 use glint_core::fsx::{Unreported, unreported};
-use glint_core::shell::progress::{Operation, Stage, show_in};
-use glint_win::window::{Hwnd, Rect};
+use glint_core::operation_window;
+use glint_core::shell::progress::{Operation, Stage, What, show_in};
+use glint_win::window::{Hwnd, Point, Rect};
 use std::cell::Cell;
 use std::ffi::OsStr;
 use std::time::Duration;
@@ -29,6 +31,17 @@ struct Made {
     placed: Option<(f32, f32)>,
     /// What its taskbar button was last told: the title, and the bar in steps of half a percent.
     told: Option<(SharedString, ProgressState, u64)>,
+    /// The number of the last operation of another program that it came to the top for.
+    raised_for: u64,
+}
+
+/// What a new window stands in for or belongs to.
+#[derive(Clone, Copy)]
+enum Over {
+    /// Windows' window, by its top left corner: its size says nothing before it was drawn.
+    Windows(Hwnd),
+    /// The main window, by its middle.
+    Main(Hwnd),
 }
 
 /// The window while there is one, and what outlives it.
@@ -48,39 +61,44 @@ thread_local! {
     static MOVED_TO: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
 }
 
-/// Shows the progress of what Windows does for Glint from now on, for as long as the setting says so. Call once, from
-/// start-up.
-pub fn init(cx: &mut App) {
+/// Shows the progress of what Windows does for Glint from now on, for as long as the setting says so, and with `others` that
+/// of other programs too, and asks before their deletes, where their setting says so. Call once, from start-up.
+pub fn init(others: bool, cx: &mut App) {
     let Some(core) = cx.try_global::<core_bridge::Core>() else {
         return;
     };
     let (app, events) = (core.app.clone(), core.events.clone());
     cx.set_global(OperationsWindow::default());
-    cx.subscribe(&events, |_, event: &core_bridge::CoreEvent, cx| {
-        if let core_bridge::CoreEvent::Operations(operations) = event {
-            show(operations, cx);
-        }
+    cx.subscribe(&events, |_, event: &core_bridge::CoreEvent, cx| match event {
+        core_bridge::CoreEvent::Operations(operations) => show(operations, cx),
+        core_bridge::CoreEvent::DeleteQuestions(questions) => question::show(questions, cx),
+        _ => {}
     })
     .detach();
-    let mut shows = state::settings(cx).transfers.own_progress;
-    show_in(&app, shows);
+    let wanted = move |cx: &App| {
+        let transfers = state::settings(cx).transfers;
+        (transfers.own_progress, others && transfers.others_progress)
+    };
+    let mut shows = wanted(cx);
+    show_in(&app, shows.0);
+    operation_window::set_on(&app, shows.1);
     cx.observe_global::<state::UiState>(move |cx| {
-        let wanted = state::settings(cx).transfers.own_progress;
-        if wanted != shows {
-            shows = wanted;
-            show_in(&app, shows);
+        let now = wanted(cx);
+        if now != shows {
+            shows = now;
+            show_in(&app, shows.0);
+            operation_window::set_on(&app, shows.1);
         }
     })
     .detach();
 }
 
-/// Whether `handle` is this window, so a "last window closed" check can leave it out.
+/// Whether `handle` is this window or that of a question, so a "last window closed" check can leave it out.
 #[must_use]
 pub fn is_operations_window(cx: &App, handle: AnyWindowHandle) -> bool {
     let window = cx.try_global::<OperationsWindow>();
-    window
-        .and_then(|window| window.made.as_ref())
-        .is_some_and(|made| made.handle == handle)
+    let made = window.and_then(|window| window.made.as_ref());
+    made.is_some_and(|made| made.handle == handle) || question::is_one(cx, handle)
 }
 
 /// Takes core's list of the operations that go on, and makes the window for the first or lets it go after the last.
@@ -90,7 +108,7 @@ fn show(operations: &[Operation], cx: &mut App) {
         if is_there {
             let leaving = cx.spawn(async move |cx| {
                 cx.background_executor().timer(STAYS_FOR).await;
-                cx.update(close);
+                cx.update(leave);
             });
             cx.global_mut::<OperationsWindow>().leaving = Some(leaving);
         }
@@ -110,27 +128,10 @@ fn view(cx: &App) -> Option<Entity<Operations>> {
     window.made.as_ref().map(|made| made.view.clone())
 }
 
-/// Opens the window, hidden. Where that fails, says why in the crash log, has Windows show the progress of what comes next,
-/// and answers false.
+/// Opens the window, hidden. Where that fails, says why in the crash log, has Windows show the progress of what comes next and
+/// of what other programs do, and answers false.
 fn make(operations: &[Operation], cx: &mut App) -> bool {
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-            None,
-            size(px(WIDTH * 4.), px(WIDTH)),
-            cx,
-        ))),
-        titlebar: Some(TitlebarOptions {
-            title: Some(words::window_title(operations)),
-            ..TitleBar::title_bar_options()
-        }),
-        // Placed and shown below, without the keyboard: whoever copies goes on with something else.
-        focus: false,
-        show: false,
-        is_resizable: false,
-        window_background: WindowBackgroundAppearance::Opaque,
-        ..Default::default()
-    };
-    let opened = open_window(options, cx, |window, cx| {
+    let opened = open_window(options(words::window_title(operations), cx), cx, |window, cx| {
         interface_size::apply(window, cx);
         cx.new(|cx| Operations::new(Command::send, cx))
     });
@@ -139,7 +140,7 @@ fn make(operations: &[Operation], cx: &mut App) -> bool {
         let hwnd = handle.update(cx, |_, window, cx| {
             window.on_window_should_close(cx, move |window, cx| {
                 if content.update(cx, |view, cx| view.closes(window, cx)) {
-                    cx.defer(close);
+                    cx.defer(leave);
                 }
                 false
             });
@@ -151,6 +152,7 @@ fn make(operations: &[Operation], cx: &mut App) -> bool {
             hwnd,
             placed: None,
             told: None,
+            raised_for: 0,
         }))
     });
     match made {
@@ -168,22 +170,49 @@ fn make(operations: &[Operation], cx: &mut App) -> bool {
             glint_core::crash::note(format_args!("couldn't make the window of the copies: {why}"));
             if let Some(core) = cx.try_global::<core_bridge::Core>() {
                 show_in(&core.app, false);
+                operation_window::set_on(&core.app, false);
             }
             false
         }
     }
 }
 
+/// How a window called `title` is opened: hidden, to be placed and shown later without the keyboard, as whoever copies goes on
+/// with something else.
+pub(super) fn options(title: SharedString, cx: &App) -> WindowOptions {
+    let bounds = Bounds::centered(None, size(px(WIDTH * 4.), px(WIDTH)), cx);
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        titlebar: Some(TitlebarOptions {
+            title: Some(title),
+            ..TitleBar::title_bar_options()
+        }),
+        focus: false,
+        show: false,
+        is_resizable: false,
+        window_background: WindowBackgroundAppearance::Opaque,
+        ..Default::default()
+    }
+}
+
 /// Has the window as large as what is in it, and its taskbar button say how far that is.
 fn follow(cx: &mut App) {
-    let over = core_bridge::main_window(cx).and_then(|main| Some(Hwnd::from_raw(main.hwnd().ok()?.0 as isize)));
+    let main = core_bridge::main_window(cx).and_then(|main| Some(Hwnd::from_raw(main.hwnd().ok()?.0 as isize)));
     let Some(view) = view(cx) else { return };
-    let (height, title, state, points) = view.read_with(cx, |view, _| {
+    let (height, title, state, points, theirs, over) = view.read_with(cx, |view, _| {
+        let theirs = view.all.iter().filter_map(|one| match &one.what {
+            What::Theirs(theirs) => Some((one.id, theirs.window)),
+            What::Own(_) => None,
+        });
+        let last = theirs.max_by_key(|(id, _)| *id);
         (
             view.height(),
             words::window_title(&view.all),
             bar_state(&view.all),
             words::points(&view.all),
+            last.map(|(id, _)| id),
+            last.map(|(_, window)| Over::Windows(window))
+                .or_else(|| main.map(Over::Main)),
         )
     });
     let Some(made) = cx.global_mut::<OperationsWindow>().made.as_mut() else {
@@ -196,6 +225,11 @@ fn follow(cx: &mut App) {
         let is_new = made.placed.is_none();
         made.placed = size;
         core_bridge::post_to_ui(move || place(hwnd, height * 4., is_new, over));
+    }
+    if let Some(id) = theirs.filter(|id| *id > made.raised_for) {
+        made.raised_for = id;
+        // The program that it is for is in front.
+        core_bridge::post_to_ui(move || hwnd.raise());
     }
     let steps = words::share(points).map_or(0, |share| glint_model::num::saturating_u64((share * 200.0).round()));
     let now = Some((title.clone(), state, steps));
@@ -228,8 +262,14 @@ fn bar_state(operations: &[Operation]) -> ProgressState {
     }
 }
 
-/// Closes the window, if it is there.
+/// Closes the window, if it is there, and those of the questions.
 pub fn close(cx: &mut App) {
+    question::close(cx);
+    leave(cx);
+}
+
+/// Closes the window, if it is there.
+fn leave(cx: &mut App) {
     if !cx.has_global::<OperationsWindow>() {
         return;
     }
@@ -247,44 +287,29 @@ pub fn close(cx: &mut App) {
 }
 
 /// Makes the window `height` logical pixels high, all of it on its monitor. A new one goes where the last was moved to, or
-/// over the middle of the window `over`, and is shown.
-fn place(hwnd: Hwnd, height: f32, is_new: bool, over: Option<Hwnd>) {
-    let over = over.filter(|over| over.is_visible() && !over.is_minimized());
+/// where `over` says, and is shown.
+fn place(hwnd: Hwnd, height: f32, is_new: bool, over: Option<Over>) {
+    // Windows' window is hidden, and in its place all the same. The main window can be in the tray.
+    let (corner, middle) = match over {
+        Some(Over::Windows(window)) => (window.rect().ok().map(|rect| (rect.left, rect.top)), None),
+        Some(Over::Main(main)) if main.is_visible() && !main.is_minimized() => (None, main.rect().ok()),
+        Some(Over::Main(_)) | None => (None, None),
+    };
+    let corner = MOVED_TO.get().or(corner);
     if is_new {
         // To its monitor first, whose scale it is then drawn at.
-        let at = MOVED_TO
-            .get()
-            .or_else(|| over?.rect().ok().map(|over| (over.left, over.top)));
-        if let Some((x, y)) = at {
-            unreported(
-                hwnd.move_corner_to(glint_win::window::Point { x, y }),
-                Unreported::Cosmetic,
-            );
+        if let Some((x, y)) = corner.or_else(|| middle.map(|over| (over.left, over.top))) {
+            unreported(hwnd.move_corner_to(Point { x, y }), Unreported::Cosmetic);
         }
     }
-    let (Ok(rect), Ok(content), Ok(free)) = (hwnd.rect(), hwnd.client_size(), hwnd.monitor_work_area()) else {
+    let (Ok(rect), Some((wanted, free))) = (hwnd.rect(), size_for(hwnd, height)) else {
         return;
     };
-    let size = |r: Rect| (r.right.saturating_sub(r.left), r.bottom.saturating_sub(r.top));
-    let whole = size(rect);
-    let border = (whole.0.saturating_sub(content.0), whole.1.saturating_sub(content.1));
-    let wanted = size_at(
-        (WIDTH * 4., height),
-        interface_size::scale_at(hwnd.dpi()),
-        border,
-        size(free),
-    );
-    let at = if is_new && MOVED_TO.get().is_none() {
-        let middle = over.and_then(|over| over.rect().ok()).unwrap_or(free);
-        centered_on(
-            (middle.left, middle.top, middle.right, middle.bottom),
-            wanted.0,
-            wanted.1,
-        )
+    let place = if is_new && corner.is_none() {
+        middle_of(middle.unwrap_or(free), wanted, free)
     } else {
-        (rect.left, rect.top)
+        within((rect.left, rect.top), wanted, free)
     };
-    let place = within(at, wanted, free);
     if is_new {
         PUT_AT.set(Some((place.left, place.top)));
         unreported(hwnd.show_in(place), Unreported::Cosmetic);
@@ -295,6 +320,35 @@ fn place(hwnd: Hwnd, height: f32, is_new: bool, over: Option<Hwnd>) {
         }
         unreported(hwnd.move_to(place), Unreported::Cosmetic);
     }
+}
+
+/// How large the window is with `height` logical pixels in it, and the room on its monitor.
+fn size_for(hwnd: Hwnd, height: f32) -> Option<((i32, i32), Rect)> {
+    let (whole, content, free) = (
+        hwnd.rect().ok()?,
+        hwnd.client_size().ok()?,
+        hwnd.monitor_work_area().ok()?,
+    );
+    let size = |r: Rect| (r.right.saturating_sub(r.left), r.bottom.saturating_sub(r.top));
+    let whole = size(whole);
+    let border = (whole.0.saturating_sub(content.0), whole.1.saturating_sub(content.1));
+    let scale = interface_size::scale_at(hwnd.dpi());
+    Some((size_at((WIDTH * 4., height), scale, border, size(free)), free))
+}
+
+/// The place of the window over the middle of `over`, `height` logical pixels high. It is on the monitor of that from now on.
+pub(super) fn over_the_middle(hwnd: Hwnd, height: f32, over: Rect) -> Option<Rect> {
+    // To its monitor first, whose scale it is then drawn at.
+    let (x, y) = (over.left, over.top);
+    unreported(hwnd.move_corner_to(Point { x, y }), Unreported::Cosmetic);
+    let (size, free) = size_for(hwnd, height)?;
+    Some(middle_of(over, size, free))
+}
+
+/// A window of `size` over the middle of `over`, or as near to that as all of the window is in `free`.
+fn middle_of(over: Rect, size: (i32, i32), free: Rect) -> Rect {
+    let at = centered_on((over.left, over.top, over.right, over.bottom), size.0, size.1);
+    within(at, size, free)
 }
 
 /// A window of `size` whose top left corner is at `at`, or as near to that as all of the window is in `free`.

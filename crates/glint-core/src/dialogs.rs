@@ -202,6 +202,11 @@ pub(crate) fn program_name(pid: u32) -> Option<OsString> {
     Some(image_path(pid)?.file_name()?.to_owned())
 }
 
+/// Whether process `pid` is a Glint.
+pub(crate) fn is_glint(pid: u32) -> bool {
+    program_name(pid).is_some_and(|name| name.eq_ignore_ascii_case(program()))
+}
+
 /// Puts `dialog` in `folder`, then gives its file name box back what it held.
 ///
 /// # Errors
@@ -252,15 +257,20 @@ pub fn quick_jump(folder: &str) -> Result<bool, Error> {
 /// file dialog is, when it's this Glint's turn (`Keys`); a press puts the dialog in the folder this Glint shows.
 /// When Windows won't say which window comes to the front, it holds Ctrl+Alt+G all along, and a press without a
 /// dialog in front does nothing. Another app may hold a key: then this Glint doesn't have it, and quick search still
-/// jumps dialogs. What it hears goes to [`crate::file_dialog`] too, for Glint's own dialog in place of Windows'.
+/// jumps dialogs. What it hears goes to [`crate::file_dialog`] and [`crate::operation_window`] too, for Glint's own windows
+/// in place of Windows'.
 pub fn listen() {
     crate::named_thread("dialog-hotkey", || {
         let hook = FrontHook::new(|front| {
             crate::file_dialog::noticed(front);
+            crate::operation_window::noticed(front);
             follow(Some(front));
         });
         match hook {
-            Some(_) => follow(window::foreground()),
+            Some(_) => {
+                crate::operation_window::listening();
+                follow(window::foreground());
+            }
             None => HELD.with(|held| {
                 held.borrow_mut().hold(Keys {
                     ctrl_alt_g: true,

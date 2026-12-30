@@ -518,7 +518,7 @@ fn import_settings_part(
 /// The options that reach past Glint's own window, by their names in a file, which a portable copy doesn't take. The file
 /// is mostly an installed Glint's, and with these on it would take from that one on its own PC, and stay running on
 /// another. So would the switch of Open and Save dialogs, an option with a list of programs beside it, which is taken.
-const OUTSIDE: [&str; 3] = ["quickShortcut", "keepInTray", "startWithWindows"];
+const OUTSIDE: [&str; 4] = ["quickShortcut", "keepInTray", "startWithWindows", "othersProgress"];
 
 /// Leaves [`OUTSIDE`] and the switch of the dialogs in `settings` as they are `here`, where replacing or the file has
 /// changed them.
@@ -527,6 +527,7 @@ fn keep_to_its_window(settings: &mut Settings, here: &Settings) {
     settings.file_dialogs.on = here.file_dialogs.on;
     settings.startup.keep_in_tray = here.startup.keep_in_tray;
     settings.startup.start_with_windows = here.startup.start_with_windows;
+    settings.transfers.others_progress = here.transfers.others_progress;
 }
 
 /// What taking the Settings part did.

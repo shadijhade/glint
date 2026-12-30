@@ -7984,6 +7984,7 @@ msgstr "{n} comprobados"
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/words.rs
 #: crates/glint-views/src/components/operations/mod.rs
+#: crates/glint-views/src/components/operations/words.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/appearance.rs
@@ -13099,6 +13100,30 @@ msgstr ""
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Open and Save dialogs"
 msgstr "Cuadros de diálogo Abrir y Guardar"
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint for other programs' copies and deletes"
+msgstr "Usar Glint cuando otros programas copian o eliminan"
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+msgid ""
+"While Glint is running, its window shows how far copies, moves and deletes "
+"of other programs are, File Explorer's too, and Glint asks before they "
+"delete files for good. When a name is taken, a file is in use or an "
+"administrator has to agree, Windows' window comes instead. Programs that run "
+"as administrator keep Windows' windows."
+msgstr ""
+"Mientras Glint se ejecuta, su ventana muestra cuánto llevan hecho otros "
+"programas al copiar, mover y eliminar, también el Explorador de archivos, y "
+"Glint pregunta antes de que eliminen archivos permanentemente. Cuando un "
+"nombre ya existe, un archivo está en uso o hace falta el permiso de un "
+"administrador, aparece en su lugar la ventana de Windows. Los programas que "
+"se ejecutan como administrador conservan las ventanas de Windows."
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+msgid "Copies and deletes"
+msgstr "Copias y eliminaciones"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Use Glint's dialog again"

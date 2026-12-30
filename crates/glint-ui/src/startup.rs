@@ -139,7 +139,7 @@ fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
     start_quick_search(cx);
     glint_core::startup::mark("quick search");
     start_explorer(cx);
-    crate::components::operations::init(cx);
+    crate::components::operations::init(main, cx);
     glint_core::startup::mark("explorer");
     // The disk usage maps, reading glint-core (after the explorer, whose tabs they follow).
     crate::components::disk_usage::init(cx);

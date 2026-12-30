@@ -680,6 +680,7 @@ fn a_portable_copy_takes_no_setting_from_a_file_that_reaches_past_its_window() {
     installed.settings.file_dialogs.left_to_windows = vec!["paint.exe".into()];
     installed.settings.startup.keep_in_tray = true;
     installed.settings.startup.start_with_windows = true;
+    installed.settings.transfers.others_progress = true;
     let file = file_of(&export_settings(&installed, &[Part::Settings], 0).expect("exports"));
     let imported = |replace| {
         let mut state = AppState {
@@ -699,18 +700,19 @@ fn a_portable_copy_takes_no_setting_from_a_file_that_reaches_past_its_window() {
             settings.file_dialogs.on,
             settings.startup.keep_in_tray,
             settings.startup.start_with_windows,
+            settings.transfers.others_progress,
         );
         (switches, took[0].count)
     };
-    let all_on = (Some("Ctrl+Shift+Space".to_owned()), true, true, true);
+    let all_on = (Some("Ctrl+Shift+Space".to_owned()), true, true, true, true);
     let (switches, count) = imported(true);
     assert_eq!(switches, all_on);
     assert_eq!(imported(false), (all_on, count));
     let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
-    let all_off = (None, false, false, false);
+    let all_off = (None, false, false, false, false);
     for replace in [true, false] {
         // The option of the dialogs is taken, but for its switch.
-        assert_eq!(imported(replace), (all_off.clone(), count - 3));
+        assert_eq!(imported(replace), (all_off.clone(), count - 4));
     }
 }
 

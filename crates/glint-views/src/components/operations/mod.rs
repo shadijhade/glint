@@ -1,9 +1,12 @@
-//! The window of the copies, moves and deletes that Windows does for Glint: how far each is, with buttons that pause and
-//! cancel it. It stands in for Windows' own progress window, and comes and goes by itself (`window.rs`).
+//! The window of the copies, moves and deletes that Windows does for Glint, and for other programs where Settings says so:
+//! how far each is, with buttons that pause and cancel it. It stands in for Windows' own progress window, and comes and goes
+//! by itself (`window.rs`).
 //!
 //! [`Operations`] is what is in it: a row that the window is moved by, and a card for each operation. Core tells them all
-//! at most every 150 ms ([`glint_core::shell::progress`]), and each time replaces the last.
+//! at most every 150 ms ([`glint_core::shell::progress`]), and each time replaces the last. What Windows asks before
+//! another program deletes files is asked in a window of its own (`question`).
 
+mod question;
 mod window;
 mod words;
 
@@ -16,10 +19,11 @@ use crate::components::sliding_bar::{Ids, Slide, sliding_bar};
 use crate::kit::prelude::*;
 use crate::t;
 use crate::theme::{self, Region};
-use glint_core::shell::progress::{self, Doing, Operation, Progress, Stage};
+use glint_core::shell::progress::{self, Doing, Operation, Own, Progress, Stage, What};
 use glint_model::num::nearest_f32;
 use gpui_kit::{FocusHandle, KeyDownEvent, WindowControlArea};
 use std::collections::HashMap;
+use std::path::Path;
 
 /// How wide the window is, and how high its rows are, in [`space`]'s units.
 const WIDTH: f32 = 110.;
@@ -85,6 +89,10 @@ impl Operations {
                     *done = *all;
                 }
                 (one.speed, one.left) = (0.0, None);
+                if let What::Theirs(theirs) = &mut one.what {
+                    theirs.time.clear();
+                    theirs.items.clear();
+                }
             }
         } else {
             self.all = operations.to_vec();
@@ -139,30 +147,9 @@ impl Operations {
         let percent = words::percent(&self.all);
         Region::Window.within(|| {
             let t = theme::tokens(cx);
-            let button = |id: &'static str, glyph, area, hovered: Hsla, on_hovered: Hsla| {
-                div()
-                    .id(id)
-                    .test_support()
-                    .window_control_area(area)
-                    .flex()
-                    .flex_none()
-                    .h_full()
-                    .w(space(11.))
-                    .items_center()
-                    .justify_center()
-                    .hover(move |button| button.bg(hovered).text_color(on_hovered))
-                    .child(icon(glyph).size_4())
-            };
-            row_start()
-                .id("operations-title")
+            first_row("operations-title", t)
                 .test_support()
                 .window_control_area(WindowControlArea::Drag)
-                .flex_none()
-                .h(space(TITLE))
-                .bg(t.chrome)
-                .text_color(t.foreground)
-                .border_b_1()
-                .border_color(t.stroke)
                 .child(
                     row_start()
                         .flex_1()
@@ -173,19 +160,17 @@ impl Operations {
                         .child(div().font_weight(FontWeight::MEDIUM).child("Glint"))
                         .children(percent.map(|n| div().text_color(t.muted_foreground).child(t!("{n}%", n = n)))),
                 )
-                .child(button(
+                .child(frame_button(
                     "operations-minimize",
                     IconName::Minus,
                     WindowControlArea::Min,
-                    t.accent,
-                    t.foreground,
+                    (t.accent, t.foreground),
                 ))
-                .child(button(
+                .child(frame_button(
                     "operations-close",
                     IconName::X,
                     WindowControlArea::Close,
-                    t.destructive,
-                    t.destructive_foreground,
+                    (t.destructive, t.destructive_foreground),
                 ))
         })
     }
@@ -193,7 +178,8 @@ impl Operations {
     /// Pause or resume, and cancel.
     fn buttons(&self, operation: &Operation, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (id, key) = (operation.id, key(operation.id));
-        let copies = matches!(operation.doing, Doing::Copying | Doing::Moving);
+        // What another program does isn't known but for Windows' words.
+        let copies = matches!(&operation.what, What::Own(own) if matches!(own.doing, Doing::Copying | Doing::Moving));
         // Windows' question is answered in Windows' window.
         let waits = self.over || matches!(operation.stage, Stage::Asking | Stage::Stopping);
         let toggle = if operation.stage == Stage::Paused {
@@ -228,22 +214,46 @@ impl Operations {
             .children([toggle, cancel].map(|button| button.ghost().small().disabled(waits)))
     }
 
+    /// What stands before an operation: a sign for what Glint does, and another program's icon for what that one does.
+    fn sign(what: &What, key: usize, rem: Pixels, cx: &App) -> AnyElement {
+        let t = theme::tokens(cx);
+        let place = || div().flex_none().size_4().mt(space(0.5));
+        let glyph = |name| place().child(icon(name).size_4().text_color(t.primary));
+        let theirs = match what {
+            What::Own(Own { doing, .. }) => {
+                let name = match doing {
+                    Doing::Copying => IconName::Copy,
+                    Doing::Moving => IconName::FolderInput,
+                    Doing::Recycling | Doing::Deleting => IconName::Trash,
+                    Doing::Restoring => IconName::Undo2,
+                };
+                return glyph(name).into_any_element();
+            }
+            What::Theirs(theirs) => theirs,
+        };
+        let sign = match program_icon(theirs.program.as_deref(), space(4.).to_pixels(rem), cx) {
+            Some(own) => place().child(own),
+            None => glyph(IconName::AppWindow),
+        };
+        let called = SharedString::from(theirs.called.clone());
+        sign.id(("operation-program", key))
+            .test_support()
+            .when(!called.is_empty(), |sign| {
+                sign.tooltip(move |window, cx| tooltip(called.clone(), window, cx))
+            })
+            .into_any_element()
+    }
+
     /// One operation: what it is and how far, its buttons, its bar, and the item it is at.
-    fn card(&self, operation: &Operation, last: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn card(&self, operation: &Operation, last: bool, rem: Pixels, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = theme::tokens(cx).clone();
         let key = key(operation.id);
         let title = words::title(operation);
         let status = SharedString::from(words::status(operation));
         let line = |high: f32| div().max_w_full().h(space(high)).truncate();
-        let glyph = match operation.doing {
-            Doing::Copying => IconName::Copy,
-            Doing::Moving => IconName::FolderInput,
-            Doing::Recycling | Doing::Deleting => IconName::Trash,
-            Doing::Restoring => IconName::Undo2,
-        };
         let head = align_row(2.)
             .items_start()
-            .child(icon(glyph).size_4().mt(space(0.5)).flex_none().text_color(t.primary))
+            .child(Self::sign(&operation.what, key, rem, cx))
             .child(
                 col()
                     .flex_1()
@@ -269,11 +279,15 @@ impl Operations {
         let current = line(4.)
             .text_size(theme::size::XXS)
             .text_color(t.muted_foreground)
-            .children(operation.current.clone().map(isolate));
+            .children(words::at(operation).map(isolate));
+        let said = match &operation.what {
+            What::Theirs(theirs) if !theirs.called.is_empty() => format!("{}: {title}. {status}", theirs.called),
+            What::Own(_) | What::Theirs(_) => format!("{title}. {status}"),
+        };
         col()
             .id(("operation", key))
             .role(Role::ListItem)
-            .aria_label(SharedString::from(format!("{title}. {status}")))
+            .aria_label(SharedString::from(said))
             .test_support()
             .flex_none()
             .h(space(CARD))
@@ -321,20 +335,65 @@ impl Operations {
     }
 }
 
+/// The first row of a window, under its `id`.
+fn first_row(id: &'static str, t: &theme::Tokens) -> Stateful<Div> {
+    row_start()
+        .id(id)
+        .flex_none()
+        .h(space(TITLE))
+        .bg(t.chrome)
+        .text_color(t.foreground)
+        .border_b_1()
+        .border_color(t.stroke)
+}
+
+/// A button at the end of a window's first row that Windows takes for its own one of that `area`. While the mouse is on it
+/// it has the first of the `hovered` colors, and its glyph the second.
+fn frame_button(id: &'static str, glyph: IconName, area: WindowControlArea, hovered: (Hsla, Hsla)) -> impl IntoElement {
+    div()
+        .id(id)
+        .test_support()
+        .window_control_area(area)
+        .flex()
+        .flex_none()
+        .h_full()
+        .w(space(11.))
+        .items_center()
+        .justify_center()
+        .hover(move |button| button.bg(hovered.0).text_color(hovered.1))
+        .child(icon(glyph).size_4())
+}
+
+/// The icon of `program` in a square `across` wide. None for one without, and until it was read.
+fn program_icon(program: Option<&Path>, across: Pixels, cx: &App) -> Option<Div> {
+    let own = crate::art::of_program(program?, across, cx)?;
+    let picture = img(own.picture).max_w(across).max_h(across);
+    Some(
+        div()
+            .flex()
+            .flex_none()
+            .size(across)
+            .items_center()
+            .justify_center()
+            .child(picture),
+    )
+}
+
 /// The ids of what belongs to an operation carry its number.
 fn key(id: u64) -> usize {
     usize::try_from(id).unwrap_or(usize::MAX)
 }
 
 impl Render for Operations {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
+        let rem = window.rem_size();
         let last = self.all.len().saturating_sub(1);
         let all = std::mem::take(&mut self.all);
         let cards: Vec<_> = all
             .iter()
             .enumerate()
-            .map(|(at, operation)| self.card(operation, at == last, cx).into_any_element())
+            .map(|(at, operation)| self.card(operation, at == last, rem, cx).into_any_element())
             .collect();
         self.all = all;
         col()

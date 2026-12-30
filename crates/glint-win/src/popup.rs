@@ -2,12 +2,14 @@
 //! program may draw in one.
 
 use crate::error::{CallError, Named};
+use crate::subclass::{self, Message, Next, Refused, Subclass};
 use crate::window::{Hwnd, OwnedWindow, Rect, register_class};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{CreateSolidBrush, FillRect, HDC};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, MA_NOACTIVATE, SetWindowLongPtrW,
-    WM_ERASEBKGND, WM_MOUSEACTIVATE, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, GWL_EXSTYLE, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, MA_NOACTIVATE,
+    PA_NOACTIVATE, SetWindowLongPtrW, WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_POINTERACTIVATE, WS_CLIPCHILDREN,
+    WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use windows::core::{HSTRING, Owned, PCWSTR};
 
@@ -67,6 +69,40 @@ impl Popup {
     pub fn handle(&self) -> Hwnd {
         self.window.handle()
     }
+}
+
+/// A window of another library's that leaves the activation where it was, whatever is pressed in it.
+struct Passive;
+
+impl Subclass for Passive {
+    fn message(_: Hwnd, message: &Message, next: Next<'_>) -> isize {
+        match message.id() {
+            WM_MOUSEACTIVATE => MA_NOACTIVATE.cast_signed() as isize,
+            // A finger or a pen.
+            WM_POINTERACTIVATE => PA_NOACTIVATE.cast_signed() as isize,
+            _ => next.pass(),
+        }
+    }
+
+    fn destroyed(_: Hwnd) {}
+}
+
+/// Has `window`, one of the calling thread's that isn't shown yet, be as a pop-up is: without a taskbar button, and the
+/// activation stays where it was when it is shown, pressed or uncovered.
+///
+/// # Errors
+///
+/// When the window isn't one of the calling thread's, or is gone.
+pub fn keep_passive(window: Hwnd) -> Result<(), Refused> {
+    subclass::add::<Passive>(window)?;
+    window.leave_taskbar();
+    window.set_tool(true);
+    let passive = isize::try_from(WS_EX_NOACTIVATE.0).unwrap_or_default();
+    // SAFETY: a window of this thread, and the index is a number.
+    let style = unsafe { GetWindowLongPtrW(window.get(), GWL_EXSTYLE) };
+    // SAFETY: as above.
+    unsafe { SetWindowLongPtrW(window.get(), GWL_EXSTYLE, style | passive) };
+    Ok(())
 }
 
 /// The procedure of every pop-up, which keeps the activation where it was and paints the background color.

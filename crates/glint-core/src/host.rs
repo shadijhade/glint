@@ -70,6 +70,9 @@ pub enum Event {
     CopyQueue(Vec<crate::queue::JobView>),
     /// What Windows' copy engine is at for longer than a moment, as it is now (`shell/progress.rs`).
     Operations(Vec<crate::shell::progress::Operation>),
+    /// What Windows asks before other programs delete files, where Glint's window does instead: all the questions that wait
+    /// for an answer now (`operation_window/question.rs`).
+    DeleteQuestions(Vec<crate::operation_window::Question>),
     /// The Gallery read the dates of more of its pictures (`gallery.rs`).
     GalleryDated,
     /// A Glint that stood in for another program's file dialog has something to remember (`file_dialog.rs`).

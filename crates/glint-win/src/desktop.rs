@@ -106,8 +106,7 @@ impl Unseen {
     /// # Panics
     ///
     /// When Windows can't say.
-    #[cfg(test)]
-    pub(crate) fn name(self) -> OsString {
+    fn name(self) -> OsString {
         use windows::Win32::Foundation::HANDLE;
         use windows::Win32::System::StationsAndDesktops::{GetUserObjectInformationW, UOI_NAME};
 
@@ -165,6 +164,96 @@ pub fn leave_the_screen() -> Unseen {
     let desktop = Unseen(desktop.0 as isize);
     desktop.join();
     desktop
+}
+
+/// Runs `test`, one of this program's tests that run only when asked for, in a process of its own that is started on
+/// a desktop that nobody sees: what it shows is there, whichever of its threads does, and so is what the processes show
+/// that it starts. For such a process Windows reads a window there as it reads one on the screen. For a thread that only
+/// moved there ([`leave_the_screen`]) it reads the tree in a dialog through an older interface, which says other things.
+///
+/// # Panics
+///
+/// When the process can't be started, takes too long, or its test fails: with what it printed.
+#[cfg(any(test, feature = "test-support"))]
+pub fn unseen(test: &str) {
+    use crate::job_objects::Job;
+    use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation, WAIT_OBJECT_0};
+    use windows::Win32::System::Threading::{
+        CREATE_NO_WINDOW, CreateProcessW, GetExitCodeProcess, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOW,
+        WaitForSingleObject,
+    };
+    use windows::core::{PCWSTR, PWSTR};
+
+    /// How long the process has, in milliseconds: its test shows a dozen dialogs or two.
+    const WITHIN: u32 = 120_000;
+    /// How many there were: tests run side by side.
+    static RUNS: AtomicUsize = AtomicUsize::new(0);
+    let mut desktop = wide(leave_the_screen().name());
+    let printed = std::env::temp_dir().join(format!(
+        "glint-unseen-printed-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, Ordering::Relaxed)
+    ));
+    let file = std::fs::File::create(&printed).expect("a file for what the process prints");
+    let prints = HANDLE(file.as_raw_handle());
+    // SAFETY: the handle of the file made above, which is open until the process has ended.
+    unsafe { SetHandleInformation(prints, HANDLE_FLAG_INHERIT.0, HANDLE_FLAG_INHERIT) }.expect("a handle to pass on");
+    let program = std::env::current_exe().expect("the tests' own program");
+    let mut line = wide(format!("\"{}\" --exact --ignored {test}", program.display()));
+    let startup = STARTUPINFOW {
+        cb: glint_num::size_u32::<STARTUPINFOW>(),
+        lpDesktop: PWSTR(desktop.as_mut_ptr()),
+        dwFlags: STARTF_USESTDHANDLES,
+        hStdOutput: prints,
+        hStdError: prints,
+        ..Default::default()
+    };
+    let mut started = PROCESS_INFORMATION::default();
+    // SAFETY: the command line and the desktop's name are buffers of their own that end in a zero, `startup` has its
+    // size set and `started` is a local that the call fills; all outlive the call. The process gets those handles of
+    // this one that can be passed on, which is how it prints into the file.
+    unsafe {
+        CreateProcessW(
+            PCWSTR::null(),
+            Some(PWSTR(line.as_mut_ptr())),
+            None,
+            None,
+            true,
+            CREATE_NO_WINDOW,
+            None,
+            PCWSTR::null(),
+            &raw const startup,
+            &raw mut started,
+        )
+    }
+    .expect("the process starts");
+    // SAFETY: the call above gave this caller both handles, which nothing else owns or closes.
+    let (_thread, process) = unsafe {
+        (
+            OwnedHandle::from_raw_handle(started.hThread.0),
+            OwnedHandle::from_raw_handle(started.hProcess.0),
+        )
+    };
+    // One that takes too long is ended with the processes it started, whose dialogs would keep them for good.
+    let job = Job::ending().expect("a job");
+    job.assign(&process).expect("the process is put in the job");
+    let running = HANDLE(process.as_raw_handle());
+    // SAFETY: the handle of the process started above, which is open.
+    let ended = unsafe { WaitForSingleObject(running, WITHIN) } == WAIT_OBJECT_0;
+    let mut code = u32::MAX;
+    // SAFETY: the same handle, and a number that the call fills. It stays as it is where Windows can't say, which is
+    // no zero either.
+    let _ = unsafe { GetExitCodeProcess(running, &raw mut code) };
+    drop(job);
+    drop(file);
+    let said = std::fs::read(&printed).unwrap_or_default();
+    // It fails only where the file was never made.
+    let _ = std::fs::remove_file(&printed);
+    let said = String::from_utf8_lossy(&said);
+    assert!(ended, "{test} takes too long in its process:\n{said}");
+    assert!(code == 0, "{test} failed in its process ({code}):\n{said}");
 }
 
 #[cfg(test)]

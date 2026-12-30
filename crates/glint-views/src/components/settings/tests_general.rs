@@ -553,6 +553,24 @@ fn the_file_dialogs_switch_and_the_programs_that_keep_windows_dialogs(cx: &mut T
     assert_eq!(settings(&mut visual).file_dialogs.left_to_windows, ["msedge.exe"]);
 }
 
+/// Other programs' copies and deletes are Windows' to show until the switch is turned on, which leaves Glint's own as they
+/// are.
+#[gpui_kit::test]
+fn the_switch_for_other_programs_copies_and_deletes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "others-operations");
+    let switch = testing::by_id(&mut visual, "settings-switch-others-progress");
+    let label = "Use Glint for other programs' copies and deletes";
+    assert_eq!((switch.role(), switch.label()), (Some(Role::Switch), Some(label)));
+    let before = settings(&mut visual).transfers;
+    assert!(!before.others_progress && before.own_progress);
+    click(&mut visual, "settings-switch-others-progress");
+    let after = settings(&mut visual).transfers;
+    assert!(after.others_progress && after.own_progress);
+    assert!(!settings(&mut visual).file_dialogs.on);
+}
+
 /// Bug: the error of a picker that failed was dropped, so a Browse button seemed to do nothing.
 #[gpui_kit::test]
 fn a_browse_whose_picker_fails_says_why_and_changes_nothing(cx: &mut TestAppContext) {

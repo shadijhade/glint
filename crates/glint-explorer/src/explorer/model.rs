@@ -1241,7 +1241,7 @@ impl Explorer {
             }
             CoreEvent::CopyQueue(jobs) => self.on_queue_event(jobs, cx),
             // Kept in the saved state (`platform::file_dialog`), and shown in a window of their own.
-            CoreEvent::FileDialog { .. } | CoreEvent::Operations(_) => {}
+            CoreEvent::FileDialog { .. } | CoreEvent::Operations(_) | CoreEvent::DeleteQuestions(_) => {}
         }
     }
 }

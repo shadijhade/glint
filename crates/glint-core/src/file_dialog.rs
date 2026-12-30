@@ -401,18 +401,11 @@ fn heal() {
     let mut forgotten = Vec::new();
     each_top_level(|window| {
         let by = window.mark(MARK).filter(|&by| by != LEFT);
-        if by.is_some_and(|by| !is_glint(by)) {
+        // Another program may have the id of one that has ended.
+        if by.is_some_and(|by| !u32::try_from(by).is_ok_and(dialogs::is_glint)) {
             forgotten.push(window);
         }
         ControlFlow::Continue(())
     });
     forgotten.into_iter().for_each(leave);
-}
-
-/// Whether the process with this id is a Glint. Another program may have the id of one that has ended.
-fn is_glint(process: usize) -> bool {
-    u32::try_from(process)
-        .ok()
-        .and_then(dialogs::program_name)
-        .is_some_and(|name| name.eq_ignore_ascii_case(dialogs::program()))
 }

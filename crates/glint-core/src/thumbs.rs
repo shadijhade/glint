@@ -965,7 +965,7 @@ mod own;
 mod reading;
 pub use icon::of_folder::FolderIcon;
 pub use icon::of_type::icon_of_type;
-pub use icon::pointer;
+pub use icon::{icon_of_program, pointer};
 pub(crate) use own::{decoded_png, postscript, smaller};
 pub(crate) mod win;
 

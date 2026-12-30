@@ -6,34 +6,27 @@
 //! listens in on, or put controls of its own in, has the look before it, and is told and answered in its own way
 //! ([`OldDialog`]), as is the folder dialog from before Vista, which is a tree of folders ([`TreeDialog`]).
 
+use crate::automation::{ANSWER, MOST_PARTS, Reader, id_of, name_of, window_of};
 use crate::dialogs::is_dialog_box;
 use crate::error::{CallError, Named};
 use crate::window::{Hwnd, each_top_level};
 use std::ffi::{OsStr, OsString};
 use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStringExt;
-use std::time::Duration;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::Registry::REG_DWORD;
-use windows::Win32::UI::Accessibility::{
-    CUIAutomation8, IUIAutomation2, IUIAutomationElement, IUIAutomationSelectionPattern, IUIAutomationTreeWalker,
-    UIA_SelectionPatternId,
-};
+use windows::Win32::UI::Accessibility::{IUIAutomationSelectionPattern, UIA_SelectionPatternId};
 use windows::Win32::UI::Controls::{EM_REPLACESEL, EM_SETLIMITTEXT, EM_SETSEL, TDM_CLICK_BUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_CLICK, BM_GETCHECK, CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL, CBN_SELCHANGE,
     CBN_SELENDOK, GWL_STYLE, GetWindowLongPtrW, IDCANCEL, IDNO, IDOK, IDYES, PostMessageW, WM_COMMAND,
 };
-use windows::core::{BSTR, create_instance};
+use windows::core::BSTR;
 
-/// How long a program has to answer a question about its dialog.
-const ANSWER: Duration = Duration::from_secs(1);
 /// The most lines read from one of a dialog's drop-down lists.
 const MOST_LINES: usize = 500;
 /// The most units of a line or a label read.
 const LONGEST_LINE: usize = 1024;
-/// The most things looked at in one part of a dialog.
-const MOST_PARTS: usize = 200;
 
 /// The class of the part of a dialog that holds its folder view, which no other dialog box has.
 const VIEW: &str = "DUIViewWndClassName";
@@ -705,83 +698,6 @@ fn line_of(list: Hwnd, line: usize) -> Result<OsString, CallError> {
             Err(error)
         }
     }
-}
-
-/// Reads what another program's windows say to assistive technology, where they have no windows for it.
-struct Reader {
-    automation: IUIAutomation2,
-    walker: IUIAutomationTreeWalker,
-}
-
-impl Reader {
-    /// # Errors
-    ///
-    /// When Windows can't start reading.
-    fn new() -> Result<Self, CallError> {
-        crate::com::mta();
-        let automation: IUIAutomation2 = create_instance(&CUIAutomation8).named("CoCreateInstance")?;
-        let answer = u32::try_from(ANSWER.as_millis()).unwrap_or(u32::MAX);
-        // SAFETY: methods of the reader made above, given numbers.
-        unsafe {
-            automation
-                .SetConnectionTimeout(answer)
-                .named("IUIAutomation2::SetConnectionTimeout")?;
-            automation
-                .SetTransactionTimeout(answer)
-                .named("IUIAutomation2::SetTransactionTimeout")?;
-        }
-        // SAFETY: as above.
-        let walker = unsafe { automation.RawViewWalker() }.named("IUIAutomation::RawViewWalker")?;
-        Ok(Self { automation, walker })
-    }
-
-    /// What `window` says.
-    ///
-    /// # Errors
-    ///
-    /// When the window has gone, or its program doesn't answer.
-    fn at(&self, window: Hwnd) -> Result<IUIAutomationElement, CallError> {
-        // SAFETY: a method of the reader this holds. Windows checks the handle.
-        unsafe { self.automation.ElementFromHandle(window.get()) }.named("IUIAutomation::ElementFromHandle")
-    }
-
-    /// The parts right below `of`, as many as answer.
-    fn children(&self, of: &IUIAutomationElement) -> Vec<IUIAutomationElement> {
-        // SAFETY: methods of the walker this holds, given the elements it and the reader gave. Past the last part they
-        // fail, as they give no element then.
-        let first = unsafe { self.walker.GetFirstChildElement(of) }.ok();
-        std::iter::successors(first, |part| {
-            // SAFETY: as above.
-            unsafe { self.walker.GetNextSiblingElement(part) }.ok()
-        })
-        .take(MOST_PARTS)
-        .collect()
-    }
-
-    /// The part right below `of` that the program calls `id`.
-    fn child(&self, of: &IUIAutomationElement, id: &str) -> Option<IUIAutomationElement> {
-        self.children(of).into_iter().find(|part| id_of(part) == id)
-    }
-}
-
-/// What the program calls `part`, for other programs to find it. Empty when the program doesn't answer.
-fn id_of(part: &IUIAutomationElement) -> BSTR {
-    // SAFETY: a method of an element the reader gave.
-    unsafe { part.CurrentAutomationId() }.unwrap_or_default()
-}
-
-/// What `part` is called for people. Empty when the program doesn't answer.
-fn name_of(part: &IUIAutomationElement) -> OsString {
-    // SAFETY: a method of an element the reader gave.
-    let name = unsafe { part.CurrentName() }.unwrap_or_default();
-    OsString::from_wide(&name)
-}
-
-/// The window of `part`, when it has one of its own.
-fn window_of(part: &IUIAutomationElement) -> Option<Hwnd> {
-    // SAFETY: a method of an element the reader gave.
-    let window = unsafe { part.CurrentNativeWindowHandle() }.ok()?;
-    (!window.0.is_null()).then(|| window.into())
 }
 
 mod old;

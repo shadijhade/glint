@@ -79,6 +79,14 @@ pub fn pointer(bytes: &[u8]) -> Option<Pixels> {
         .flatten()
 }
 
+/// The icon of the program at `program`, at most `size` pixels on its long side. `None` when it has none, or can't be read.
+/// Reading it takes a while: call it off the UI thread.
+#[must_use]
+pub fn icon_of_program(program: &Path, size: u32) -> Option<Pixels> {
+    let _quiet = NoDiskDialogs::on_this_thread();
+    of_file(program, Which::Place(0), size).ok().flatten()
+}
+
 /// What there is to show for a program or a shortcut.
 enum Found {
     Icon(Pixels),

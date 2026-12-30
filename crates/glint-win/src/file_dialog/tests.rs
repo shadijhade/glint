@@ -3,11 +3,13 @@
 use super::testing::{Browse, Folder, From, Got, Old, Staged, answered, shown_as, shown_by, used, wait};
 use super::tree::is_named_whole;
 use super::*;
+use crate::desktop::unseen;
 use crate::dialogs::{FileType, Pick};
 use crate::shell::ShellItem;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use windows::Win32::UI::Shell::{FileSaveDialog, IFileDialog, IFileDialogCustomize};
-use windows::core::{Interface as _, h};
+use windows::core::{Interface as _, create_instance, h};
 
 const TYPES: &[FileType<'static>] = &[
     FileType {
@@ -327,7 +329,7 @@ fn tree_dialogs_of_another_process() {
 
 #[test]
 fn another_programs_tree_dialog_is_read_as_on_the_screen() {
-    testing::unseen("file_dialog::tests::tree_dialogs_of_another_process");
+    unseen("file_dialog::tests::tree_dialogs_of_another_process");
 }
 
 #[test]

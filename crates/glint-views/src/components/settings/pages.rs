@@ -255,7 +255,7 @@ impl Page {
             Page::Find => &["find-files-by-name", "search-text-ripgrep", "text-search-skips"],
             Page::Quick => &["quick-search", "background"],
             Page::Tools => &["tools"],
-            Page::Windows => &["main-explorer", "file-explorer", "file-dialogs"],
+            Page::Windows => &["main-explorer", "file-explorer", "file-dialogs", "others-operations"],
             Page::About => &["about"],
         }
     }
@@ -1118,6 +1118,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Windows,
         glint_model::english!("Use Glint in Open and Save dialogs"),
         "file dialog save as open browse select folder picker download other programs replace windows",
+    ),
+    entry(
+        Page::Windows,
+        glint_model::english!("Use Glint for other programs' copies and deletes"),
+        "progress window copying moving deleting speed pause cancel confirm question shift+delete explorer replace windows",
     ),
     entry(
         Page::Files,

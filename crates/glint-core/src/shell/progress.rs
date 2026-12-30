@@ -1,16 +1,19 @@
 //! What Windows' copy engine does for Glint at the moment, for a window of Glint's own that shows how far each copy, move and
 //! delete is, holds it and stops it. The engine tells it in the place of Windows' progress window, once [`show_in`] has said
-//! that there is such a window.
+//! that there is such a window. What it does for other programs is read from their windows and joins the list
+//! ([`crate::operation_window`]).
 
 use super::file_op::{Back, Deleting, FileOp};
 use crate::host::async_runtime;
 use crate::host::{AppHandle, Event};
+use crate::operation_window::{self, Wish};
 use glint_model::num::nearest_f64;
 use glint_model::paths::{into_text, name_there};
 use glint_win::message;
 use glint_win::power::Awake;
 pub use glint_win::shell::copy_engine::Progress;
 use glint_win::shell::copy_engine::{Phase, Watch};
+use glint_win::window::Hwnd;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
@@ -55,11 +58,9 @@ pub enum Stage {
     Stopping,
 }
 
-/// An operation, as the window shows it.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Operation {
-    /// Its number, unique while Glint runs.
-    pub id: u64,
+/// What someone had Glint do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Own {
     /// What is done to the items.
     pub doing: Doing,
     /// How many items were asked for.
@@ -68,15 +69,50 @@ pub struct Operation {
     pub name: Option<String>,
     /// The folder they go into, as text. None when they go into several, or none.
     pub dest: Option<String>,
+}
+
+/// What someone had another program do, in the words of Windows' window for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Theirs {
+    /// The program. None when Windows doesn't say.
+    pub program: Option<PathBuf>,
+    /// What the program calls itself, such as "Google Chrome". Empty when that isn't known.
+    pub called: String,
+    /// What is done, such as "Copying 60 items from Pictures to Backup".
+    pub title: String,
+    /// How long the rest takes, such as "Time remaining: About 5 seconds". Empty when Windows doesn't say.
+    pub time: String,
+    /// How much is left, such as "Items remaining: 51 (9.72 MB)". Empty when Windows doesn't say.
+    pub items: String,
+    /// Windows' window, which is hidden while Glint's shows this.
+    pub window: Hwnd,
+}
+
+/// What an operation is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum What {
+    /// Glint does it.
+    Own(Own),
+    /// Another program does it.
+    Theirs(Theirs),
+}
+
+/// An operation, as the window shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Operation {
+    /// Its number, unique while Glint runs.
+    pub id: u64,
+    /// What it is.
+    pub what: What,
     /// Where it is.
     pub stage: Stage,
     /// How far the engine is.
     pub progress: Progress,
     /// The name of the item that it is at.
     pub current: Option<String>,
-    /// Bytes a second, lately. 0 until it is known, and for what copies no bytes.
+    /// Bytes a second, lately. 0 until it is known, for what copies no bytes, and for another program's.
     pub speed: f64,
-    /// How long the rest takes at the pace that it has lately. None until that is known.
+    /// How long the rest takes at the pace that it has lately. None until that is known, and for another program's.
     pub left: Option<Duration>,
 }
 
@@ -108,10 +144,12 @@ impl Operation {
         };
         Some(Operation {
             id: 0,
-            doing,
-            count,
-            name,
-            dest,
+            what: What::Own(Own {
+                doing,
+                count,
+                name,
+                dest,
+            }),
             stage: Stage::Counting,
             progress: Progress::default(),
             current: None,
@@ -189,7 +227,7 @@ impl State {
         pace.bytes = evened(pace.bytes, a_second(progress.bytes.0, pace.progress.bytes.0));
         (pace.at, pace.progress) = (now, progress);
         // What is deleted isn't read, so that its bytes go fast says nothing.
-        if matches!(self.seen.doing, Doing::Copying | Doing::Moving) {
+        if matches!(&self.seen.what, What::Own(own) if matches!(own.doing, Doing::Copying | Doing::Moving)) {
             self.seen.speed = pace.bytes;
         }
         let left = nearest_f64(progress.points.1.saturating_sub(progress.points.0)) / pace.points;
@@ -297,6 +335,8 @@ impl Watch for Listener {
 #[derive(Default)]
 struct Shown {
     running: Vec<Arc<Running>>,
+    /// Those of other programs, by Windows' window that each is in.
+    theirs: Vec<(Hwnd, Vec<Operation>)>,
     next: u64,
     app: Option<AppHandle>,
     /// Whether a window of the app's shows those that begin now.
@@ -330,10 +370,39 @@ fn tell(now: bool) {
 /// The operations that have taken longer than a moment and go on, in the order they began.
 #[must_use]
 pub fn operations() -> Vec<Operation> {
-    let running = lock(&SHOWN).running.clone();
+    let (running, theirs) = {
+        let shown = lock(&SHOWN);
+        let theirs: Vec<Operation> = shown.theirs.iter().flat_map(|(_, all)| all).cloned().collect();
+        (shown.running.clone(), theirs)
+    };
     let states = running.iter().map(|operation| lock(&operation.state));
     let is_long = |state: &MutexGuard<'_, State>| state.began.is_some_and(|began| began.elapsed() >= TOLD_AFTER);
-    states.filter(is_long).map(|state| state.told()).collect()
+    let own = states.filter(is_long).map(|state| state.told());
+    let mut all: Vec<Operation> = own.chain(theirs).collect();
+    all.sort_by_key(|operation| operation.id);
+    all
+}
+
+/// A number for an operation of another program.
+pub(crate) fn next_id() -> u64 {
+    let mut shown = lock(&SHOWN);
+    shown.next += 1;
+    shown.next
+}
+
+/// The operations in Windows' window `window` are `operations` now, which takes the place of what was said of them before.
+pub(crate) fn theirs_are(window: Hwnd, operations: Vec<Operation>) {
+    let mut shown = lock(&SHOWN);
+    let known = shown.theirs.iter().position(|(of, _)| *of == window);
+    match known.and_then(|at| shown.theirs.get_mut(at)) {
+        Some((_, before)) if *before == operations => return,
+        Some((_, before)) => *before = operations,
+        None if operations.is_empty() => return,
+        None => shown.theirs.push((window, operations)),
+    }
+    shown.theirs.retain(|(_, all)| !all.is_empty());
+    drop(shown);
+    tell(true);
 }
 
 /// Whether `app` shows the progress of the operations that begin from now on, and hears of them as
@@ -348,17 +417,20 @@ fn running(id: u64) -> Option<Arc<Running>> {
     lock(&SHOWN).running.iter().find(|one| one.id == id).cloned()
 }
 
-/// Pauses the operation `id`, in the middle of a file too, or lets it go on. One that has ended is left as it is.
+/// Pauses the operation `id`, in the middle of a file too, or lets it go on. One that has ended is left as it is. That of
+/// another program pauses once the file that it is at is done.
 pub fn pause(id: u64, paused: bool) {
-    if let Some(operation) = running(id) {
-        operation.tell_it(|state| state.paused = paused);
+    match running(id) {
+        Some(operation) => operation.tell_it(|state| state.paused = paused),
+        None => operation_window::ask(id, if paused { Wish::Pause } else { Wish::GoOn }),
     }
 }
 
 /// Stops the operation `id`. What it has done stays done. One that has ended is left as it is.
 pub fn cancel(id: u64) {
-    if let Some(operation) = running(id) {
-        operation.tell_it(|state| state.cancelled = true);
+    match running(id) {
+        Some(operation) => operation.tell_it(|state| state.cancelled = true),
+        None => operation_window::ask(id, Wish::Cancel),
     }
 }
 
@@ -463,9 +535,13 @@ mod tests {
                 None,
             ),
         ] {
-            let said = Operation::of(&op).expect("it is shown");
-            assert_eq!((said.doing, said.count), (doing, 2), "{op:?}");
-            assert_eq!((said.name.as_deref(), said.dest.as_deref()), (name, dest), "{op:?}");
+            let said = Own {
+                doing,
+                count: 2,
+                name: name.map(str::to_owned),
+                dest: dest.map(str::to_owned),
+            };
+            assert_eq!(Operation::of(&op).map(|one| one.what), Some(What::Own(said)), "{op:?}");
         }
         let rename = FileOp::Rename {
             path: r"C:\a".into(),
@@ -609,6 +685,44 @@ mod tests {
     }
 
     #[test]
+    fn the_operations_of_other_programs_are_in_the_list_until_they_are_said_to_be_over() {
+        let heard = hearing();
+        let theirs = |id: u64, title: &str| Operation {
+            id,
+            what: What::Theirs(Theirs {
+                program: None,
+                called: "A program".into(),
+                title: title.into(),
+                time: String::new(),
+                items: String::new(),
+                window: Hwnd::from_raw(0x1234),
+            }),
+            stage: Stage::Going,
+            progress: Progress::default(),
+            current: None,
+            speed: 0.0,
+            left: None,
+        };
+        let (first, second) = (next_id(), next_id());
+        assert!(first < second);
+        let (window, other) = (Hwnd::from_raw(0x1234), Hwnd::from_raw(0x5678));
+        theirs_are(other, vec![theirs(second, "Deleting 5 items")]);
+        theirs_are(window, vec![theirs(first, "Copying 2 items")]);
+        let ids = |all: Vec<Operation>| -> Vec<u64> { all.into_iter().map(|one| one.id).collect() };
+        let ours = |ids: Vec<u64>| -> Vec<u64> { ids.into_iter().filter(|id| [first, second].contains(id)).collect() };
+        assert_eq!(ours(ids(operations())), [first, second], "in the order they began");
+        theirs_are(window, vec![theirs(first, "Copying 3 items")]);
+        let last = last_of(first, heard).expect("it is told of").0;
+        assert_eq!(last, theirs(first, "Copying 3 items"));
+        theirs_are(window, Vec::new());
+        assert!(last_of(first, heard).is_some_and(|(_, gone)| gone));
+        assert_eq!(ours(ids(operations())), [second]);
+        theirs_are(other, Vec::new());
+        // Said of one that isn't there, which is nothing to tell.
+        theirs_are(other, Vec::new());
+    }
+
+    #[test]
     fn the_engine_is_held_and_stopped_where_it_is() {
         const FILES: usize = 300;
         hearing();
@@ -630,7 +744,7 @@ mod tests {
             let dest = into_text(&to);
             let id = loop {
                 let running = lock(&SHOWN).running.clone();
-                let here = |one: &&Arc<Running>| lock(&one.state).seen.dest.as_deref() == Some(dest.as_str());
+                let here = |one: &&Arc<Running>| matches!(&lock(&one.state).seen.what, What::Own(own) if own.dest.as_deref() == Some(dest.as_str()));
                 if let Some(running) = running.iter().find(here) {
                     break running.id;
                 }

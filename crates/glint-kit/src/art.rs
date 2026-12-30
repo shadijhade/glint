@@ -42,7 +42,7 @@ pub use stickers::{
 };
 pub use strokes::{Assets, path_for};
 pub use weather::{tints, weather};
-pub use windows_icon::{WindowsIcon, of_folder, of_type};
+pub use windows_icon::{WindowsIcon, of_folder, of_program, of_type};
 #[cfg(any(test, feature = "test-support"))]
 pub use windows_icon::{read_folders_with, read_types_with};
 

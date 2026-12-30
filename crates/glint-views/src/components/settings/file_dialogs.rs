@@ -1,5 +1,5 @@
-//! Settings → Windows → Open and Save dialogs: Glint in place of other programs' Open, Save As and folder dialogs, and the
-//! programs that keep Windows' own.
+//! Settings → Windows: Glint in place of the windows that Windows shows for other programs. Those are their Open, Save As
+//! and folder dialogs, with the programs that keep Windows' own, and the windows for their copies, moves and deletes.
 
 use super::SettingsView;
 use super::widgets::{self, setting_row};
@@ -38,6 +38,21 @@ impl SettingsView {
             );
         }
         widgets::section("file-dialogs", t!("Open and Save dialogs"), None, rows, t)
+    }
+
+    /// The switch for the progress of other programs' operations and the question before their deletes.
+    pub(super) fn others_operations(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let row = Self::flag(
+            "others-progress",
+            t!("Use Glint for other programs' copies and deletes"),
+            Some(t!(
+                "While Glint is running, its window shows how far copies, moves and deletes of other programs are, File Explorer's too, and Glint asks before they delete files for good. When a name is taken, a file is in use or an administrator has to agree, Windows' window comes instead. Programs that run as administrator keep Windows' windows."
+            )),
+            s.transfers.others_progress,
+            |s, on| s.transfers.others_progress = on,
+            t,
+        );
+        widgets::section("others-operations", t!("Copies and deletes"), None, vec![row], t)
     }
 
     /// A program that keeps Windows' dialogs, the `i`th one.

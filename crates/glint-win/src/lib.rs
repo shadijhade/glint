@@ -11,8 +11,10 @@
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 #![warn(missing_docs)]
 
+mod automation;
 pub mod clipboard;
 pub mod com;
+pub mod delete_question;
 pub mod desktop;
 pub mod dialogs;
 mod direct3d;
@@ -32,6 +34,7 @@ pub mod memory;
 pub mod menu;
 pub mod message;
 pub mod network;
+pub mod operation_window;
 pub mod pdf;
 pub mod pipes;
 pub mod popup;

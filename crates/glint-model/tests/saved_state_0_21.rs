@@ -249,6 +249,7 @@ fn expected() -> AppState {
             transfers: TransferSettings {
                 fast: true,
                 own_progress: true,
+                others_progress: false,
             },
             file_ops: FileOpSettings {
                 copy_queue: true,

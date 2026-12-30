@@ -281,9 +281,12 @@ fn fast_moves_and_glints_own_progress_stay_out_of_the_file_until_they_are_switch
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""fastMoves":false"#), "{json}");
     assert_eq!(load_persisted(&json), state);
+    // That of other programs is off until it is switched on.
+    assert!(!transfers.others_progress && !json.contains("othersProgress"), "{json}");
     state.settings.transfers.own_progress = false;
+    state.settings.transfers.others_progress = true;
     let json = persisted_json(&state).unwrap();
-    assert!(json.contains(r#""ownProgress":false"#), "{json}");
+    assert!(json.contains(r#""ownProgress":false,"othersProgress":true"#), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 
