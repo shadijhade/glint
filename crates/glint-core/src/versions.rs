@@ -533,6 +533,7 @@ pub fn copy_out<'a>(
     }
     Ok(shell::Performed {
         completed: true,
+        cancelled: false,
         items,
         uncarried: Vec::new(),
     })
@@ -574,6 +575,7 @@ fn copy_into_with(
                 Err(Swap::Kept) => {
                     return Ok(shell::Performed {
                         completed: false,
+                        cancelled: false,
                         items: done,
                         uncarried: Vec::new(),
                     });
@@ -596,6 +598,7 @@ fn copy_into_with(
     }
     Ok(shell::Performed {
         completed: true,
+        cancelled: false,
         items: done,
         uncarried: Vec::new(),
     })
@@ -951,6 +954,7 @@ mod tests {
             std::fs::rename(&target, &to).unwrap();
             Ok(shell::Performed {
                 completed: true,
+                cancelled: false,
                 items: vec![shell::Done {
                     from: target,
                     to: Some(to),
@@ -1054,6 +1058,7 @@ mod tests {
         let declined = restore(&from, &target, Restore::Replace, |_| {
             Ok(shell::Performed {
                 completed: false,
+                cancelled: false,
                 items: Vec::new(),
                 uncarried: Vec::new(),
             })
@@ -1097,6 +1102,7 @@ mod tests {
             std::fs::remove_file(&target).unwrap();
             Ok(shell::Performed {
                 completed: true,
+                cancelled: false,
                 items: vec![shell::Done { from: target, to: None }],
                 uncarried: Vec::new(),
             })
@@ -1203,6 +1209,7 @@ mod tests {
             asked += 1;
             Ok(shell::Performed {
                 completed: false,
+                cancelled: false,
                 items: Vec::new(),
                 uncarried: Vec::new(),
             })

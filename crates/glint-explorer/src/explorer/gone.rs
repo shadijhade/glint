@@ -558,6 +558,7 @@ mod tests {
             });
             let performed = Performed {
                 completed,
+                cancelled: false,
                 items: items.collect(),
                 uncarried: Vec::new(),
             };

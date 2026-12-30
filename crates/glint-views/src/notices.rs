@@ -175,7 +175,7 @@ fn other_pane(why: OtherPane) -> SharedString {
     }
 }
 
-/// What is said of a queued copy or move of `count` items that was stopped.
+/// What is said of a copy or move of `count` items that was stopped.
 fn stopped(kind: JobKind, count: usize, dest: &Path) -> SharedString {
     let (what, dest) = (items(count), name_of(dest));
     match kind {
@@ -218,7 +218,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             count,
             dest,
             undo,
-        } => undo_offer(stopped(*kind, *count, dest), *undo).with_type(NotificationType::Info),
+        } => done(stopped(*kind, *count, dest), *undo).with_type(NotificationType::Info),
         OpNotice::Partly { did, of, dest, undo } => {
             undo_offer(some_of(*did, *of, &name_of(dest)), *undo).with_type(NotificationType::Info)
         }

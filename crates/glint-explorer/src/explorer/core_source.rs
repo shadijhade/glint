@@ -241,6 +241,7 @@ impl Source for CoreSource {
             let done = running.await??;
             Ok(Performed {
                 completed: done.completed,
+                cancelled: done.cancelled,
                 items: done
                     .items
                     .into_iter()

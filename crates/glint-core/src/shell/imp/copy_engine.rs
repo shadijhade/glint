@@ -553,6 +553,7 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
     if !queue(&engine, op, &mut asked)? {
         let nothing = Performed {
             completed: true,
+            cancelled: false,
             items: Vec::new(),
             uncarried: Vec::new(),
         };
@@ -580,6 +581,7 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
     }
     let performed = Performed {
         completed: outcome.completed,
+        cancelled: outcome.cancelled,
         items,
         uncarried: Vec::new(),
     };

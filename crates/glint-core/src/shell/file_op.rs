@@ -158,6 +158,8 @@ fn text(path: &Path) -> String {
 pub struct Performed {
     /// False when the person cancelled in one of Windows' dialogs; what was done before stays done.
     pub completed: bool,
+    /// Whether they cancelled all of it, which leaves the rest of the items where they were. A skipped item doesn't.
+    pub cancelled: bool,
     /// What became of each item asked for, as Undo takes them back: of a folder that was copied, moved or restored into
     /// one of its name, it is what went in, one by one. What was there before stays there then.
     pub items: Vec<Done>,
@@ -309,6 +311,7 @@ fn rename_exact(path: PathBuf, to: PathBuf) -> Result<Performed, Error> {
     })?;
     Ok(Performed {
         completed: true,
+        cancelled: false,
         uncarried: carry(&[(text(&path), text(&to))], Transfer::Move),
         items: vec![Done {
             from: path,
@@ -362,6 +365,7 @@ fn move_back_in_turns(owner: isize, items: Vec<Back>, mover: Mover) -> Result<Pe
                 if !performed.completed {
                     return Ok(Performed {
                         completed: false,
+                        cancelled: performed.cancelled,
                         items: done,
                         uncarried,
                     });
@@ -380,6 +384,7 @@ fn move_back_in_turns(owner: isize, items: Vec<Back>, mover: Mover) -> Result<Pe
         Some(error) => Err(Error::incomplete(done, error)),
         None => Ok(Performed {
             completed: true,
+            cancelled: false,
             items: done,
             uncarried,
         }),
@@ -491,6 +496,7 @@ pub(super) fn do_rest(owner: isize, done: Vec<Done>, rest: Option<FileOp>) -> Re
     let Some(op) = rest else {
         return Ok(Performed {
             completed: true,
+            cancelled: false,
             items: done,
             uncarried: Vec::new(),
         });

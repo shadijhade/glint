@@ -203,6 +203,7 @@ fn an_original_that_wasnt_copied_isnt_taken_for_its_copy() {
     let [one, two, copy] = ["C:\\a\\one.txt", "C:\\a\\two.txt", "C:\\a\\one - Copy.txt"].map(PathBuf::from);
     let stopped = Performed {
         completed: false,
+        cancelled: false,
         items: vec![ItemResult {
             from: one.clone(),
             to: Some(copy.clone()),
@@ -220,6 +221,7 @@ fn an_original_that_wasnt_copied_isnt_taken_for_its_copy() {
     let (sub, deep) = (PathBuf::from("C:\\a\\sub"), PathBuf::from("C:\\a\\sub\\deep.txt"));
     let moved = Performed {
         completed: true,
+        cancelled: false,
         items: vec![ItemResult {
             from: sub.clone(),
             to: Some("C:\\b\\sub".into()),
@@ -3447,11 +3449,61 @@ fn a_copy_that_fails_partway_says_what_it_copied_and_offers_undo(cx: &mut TestAp
     assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Copy(1)));
 }
 
+/// Bug: "Copied 1 item to “b”" was said of a folder whose copy was cancelled half way.
+#[gpui_kit::test]
+fn a_copy_or_a_move_that_is_cancelled_says_that_it_stopped_and_offers_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let ended = |cancelled| Performed {
+        completed: false,
+        cancelled,
+        items: vec![ItemResult {
+            from: "C:\\a\\sub".into(),
+            to: Some("C:\\b\\sub".into()),
+        }],
+        uncarried: Vec::new(),
+    };
+    let sources: Vec<PathBuf> = vec!["C:\\a\\sub".into(), "C:\\a\\one.txt".into()];
+    let dest = PathBuf::from("C:\\b");
+    let copy = FileOp::Copy {
+        sources: sources.clone(),
+        dest: dest.clone(),
+    };
+    let moves = FileOp::Move { sources, dest };
+    for (op, kind, what) in [
+        (&copy, JobKind::Copy, UndoWhat::Copy(1)),
+        (&moves, JobKind::Move, UndoWhat::Move(1)),
+    ] {
+        h.run(cx, |e, cx| e.after_file_op(op, &ended(true), cx));
+        let said = h.said().last().cloned();
+        let Some(OpNotice::Stopped {
+            kind: stopped,
+            count: 2,
+            dest,
+            undo: Some(undo),
+        }) = said
+        else {
+            panic!("{said:?}");
+        };
+        assert_eq!((stopped, dest.as_path()), (kind, Path::new("C:\\b")));
+        assert_eq!(h.next_undo(cx), Some((undo, what)));
+        // One that went on after an item was skipped did what it could.
+        h.run(cx, |e, cx| e.after_file_op(op, &ended(false), cx));
+        let said = h.said().last().cloned();
+        let did = matches!(
+            said,
+            Some(OpNotice::Copied { count: 1, .. } | OpNotice::Moved { count: 1, .. })
+        );
+        assert!(did, "{said:?}");
+    }
+}
+
 /// What takes back an operation is told from what it did: an item that was skipped has nothing to go back.
 #[test]
 fn every_operation_that_left_its_items_somewhere_can_be_taken_back() {
     let ended = |items: &[(&str, Option<&str>)]| Performed {
         completed: true,
+        cancelled: false,
         items: items
             .iter()
             .map(|(from, to)| ItemResult {
@@ -3549,6 +3601,7 @@ fn marks_that_didnt_come_along_with_a_move_are_told_with_why(cx: &mut TestAppCon
     let told = |uncarried: Vec<Uncarried>, cx: &mut TestAppContext| {
         let performed = Performed {
             completed: true,
+            cancelled: false,
             items: Vec::new(),
             uncarried,
         };

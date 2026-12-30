@@ -87,6 +87,7 @@ impl World {
         if too_big.is_empty() {
             Ok(Performed {
                 completed: true,
+                cancelled: false,
                 items: done,
                 uncarried: Vec::new(),
             })

@@ -22,7 +22,7 @@ use super::ops_types::{
 use super::source::Resolved;
 use super::tab::Selection;
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
-use super::undo_types::{UndoAction, UndoWhat};
+use super::undo_types::{UndoAction, UndoId, UndoWhat};
 use glint_core::marks::carry::Uncarried;
 use glint_core::recycle::has_no_bin;
 use glint_model::entries::child_path;
@@ -282,6 +282,7 @@ pub(super) fn done_before(error: &FileOpError) -> Performed {
     };
     Performed {
         completed: false,
+        cancelled: false,
         items: done
             .iter()
             .map(|item| ItemResult {
@@ -346,6 +347,16 @@ fn restored_and_replaced<'a>(asked: &[MoveItem], went: &[Went<'a>]) -> (Vec<Went
     went.iter().partition(|(from, _)| asked.contains(from))
 }
 
+/// What is said of a copy or a move of `sources` to `dest` that was cancelled once some of it was done.
+fn stopped(kind: JobKind, sources: &[PathBuf], dest: &Path, undo: Option<UndoId>) -> OpNotice {
+    OpNotice::Stopped {
+        kind,
+        count: sources.len(),
+        dest: dest.to_path_buf(),
+        undo,
+    }
+}
+
 impl Explorer {
     /// Runs a copy, move, rename, delete, restore, purge or Sync through Windows' file engine (Settings can send copies
     /// and moves through the copy queue; Undo is offered for what was done). Resolves `Ok(false)` if the person
@@ -365,13 +376,16 @@ impl Explorer {
         let count = went.len();
         if let Some(&(first_from, first_to)) = went.first() {
             match (op, takes_back(op, performed)) {
-                (FileOp::Copy { dest, .. }, back) => {
+                (FileOp::Copy { sources, dest }, back) => {
                     let undo = back.map(|back| self.remember_undo(UndoWhat::Copy(count), back, cx));
-                    cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
-                        count,
-                        dest: dest.clone(),
-                        undo,
-                    }));
+                    // A folder is there as soon as the first item in it is, so one that was cancelled isn't said to be copied.
+                    let notice = if performed.cancelled {
+                        stopped(JobKind::Copy, sources, dest, undo)
+                    } else {
+                        let dest = dest.clone();
+                        OpNotice::Copied { count, dest, undo }
+                    };
+                    cx.emit(ExplorerEvent::Operation(notice));
                 }
                 // Sync's copies land in subfolders, out of sight: it says so.
                 (
@@ -392,11 +406,17 @@ impl Explorer {
                     let undo = back.map(|back| self.remember_undo(UndoWhat::Copy(count), back, cx));
                     cx.emit(ExplorerEvent::Operation(OpNotice::CopiedIntoEach { count, undo }));
                 }
-                (FileOp::Move { dest, .. }, back) => {
+                (FileOp::Move { sources, dest }, back) => {
                     if back.is_none() {
                         self.take_along(&went.iter().copied().collect(), cx);
                     }
-                    self.remember_moved(count, dest, back, cx);
+                    if performed.cancelled {
+                        let undo = back.map(|back| self.remember_undo(UndoWhat::Move(count), back, cx));
+                        let notice = stopped(JobKind::Move, sources, dest, undo);
+                        cx.emit(ExplorerEvent::Operation(notice));
+                    } else {
+                        self.remember_moved(count, dest, back, cx);
+                    }
                 }
                 (FileOp::Rename { .. }, _) => self.remember_renamed(first_from, first_to, cx),
                 (FileOp::Delete { .. }, Some(back)) => {

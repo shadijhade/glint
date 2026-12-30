@@ -123,6 +123,8 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
 struct Went {
     /// False when the person stopped it, or skipped an item.
     completed: bool,
+    /// Whether they stopped it.
+    cancelled: bool,
     /// Each item that has a copy now, with the copy: those asked for, and those in the folders among them.
     done: Vec<(PathBuf, PathBuf)>,
     /// The folders on this PC that a folder went into, by their [`key`].
@@ -147,6 +149,7 @@ impl Went {
         let done = self.done.iter().filter(|(from, to)| counts(from, to));
         Performed {
             completed: self.completed,
+            cancelled: self.cancelled,
             items: done
                 .map(|(from, to)| Done {
                     from: from.clone(),
@@ -172,7 +175,7 @@ fn copied(owner: isize, items: &[Going], flags: Flags) -> Result<Went, Error> {
         let back = by_way_of(&halfway, owner, &around, flags);
         extract::remove_tree(&halfway);
         let back = back?;
-        went.completed = back.completed;
+        (went.completed, went.cancelled) = (back.completed, back.cancelled);
         went.done.extend(back.done);
     }
     Ok(went)
@@ -198,6 +201,7 @@ fn by_way_of(halfway: &Path, owner: isize, items: &[&Going], flags: Flags) -> Re
     let here = copy(owner, &coming.iter().collect::<Vec<_>>(), Flags::NONE)?;
     let mut there = Went {
         completed: false,
+        cancelled: here.cancelled,
         done: Vec::new(),
         were_there: HashSet::new(),
     };
@@ -227,6 +231,7 @@ fn by_way_of(halfway: &Path, owner: isize, items: &[&Going], flags: Flags) -> Re
 fn copy(owner: isize, items: &[&Going], flags: Flags) -> Result<Went, Error> {
     let mut went = Went {
         completed: true,
+        cancelled: false,
         done: Vec::new(),
         were_there: HashSet::new(),
     };
@@ -258,7 +263,7 @@ fn copy(owner: isize, items: &[&Going], flags: Flags) -> Result<Went, Error> {
         .flat_map(|item| [item.from.as_path(), item.folder.as_path()]);
     let _turns = turns(paths, For::Copy);
     let outcome = in_front(engine)?;
-    went.completed = outcome.completed;
+    (went.completed, went.cancelled) = (outcome.completed, outcome.cancelled);
     for done in outcome.done {
         if let Some(to) = done.to {
             went.done.push((as_asked(&asked_as, done.from), to));
@@ -387,6 +392,7 @@ fn held_in(path: &Path) -> io::Result<Vec<PathBuf>> {
 fn deleted(owner: isize, paths: &[PathBuf], flags: Flags) -> Result<Performed, Error> {
     let mut performed = Performed {
         completed: true,
+        cancelled: false,
         items: Vec::new(),
         uncarried: Vec::new(),
     };
@@ -401,7 +407,7 @@ fn deleted(owner: isize, paths: &[PathBuf], flags: Flags) -> Result<Performed, E
     let outcome = in_front(engine)?;
     let asked: HashSet<OsString> = paths.iter().map(|path| key(path)).collect();
     let gone = outcome.done.into_iter().filter(|done| asked.contains(&key(&done.from)));
-    performed.completed = outcome.completed;
+    (performed.completed, performed.cancelled) = (outcome.completed, outcome.cancelled);
     performed.items = gone
         .map(|done| Done {
             from: done.from,
@@ -429,6 +435,7 @@ fn renamed(owner: isize, path: PathBuf, name: &OsStr) -> Result<Performed, Error
     let to = outcome.done.into_iter().find_map(|done| done.to);
     Ok(Performed {
         completed: outcome.completed,
+        cancelled: outcome.cancelled,
         items: vec![Done { from: path, to }],
         uncarried: Vec::new(),
     })

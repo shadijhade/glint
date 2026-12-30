@@ -352,6 +352,7 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
     let went = |path: &&Path| told(path) || entry_of(state, path).is_none();
     Ok(Performed {
         completed: for_good || op.asked().iter().all(went),
+        cancelled: false,
         items,
         uncarried: std::mem::take(&mut state.answers.uncarried),
     })

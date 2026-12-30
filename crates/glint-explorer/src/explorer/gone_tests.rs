@@ -397,6 +397,7 @@ fn what_a_skipped_file_kept_where_it_was_stays_among_the_results(cx: &mut TestAp
     };
     let moved = Performed {
         completed: false,
+        cancelled: false,
         items: vec![ItemResult {
             from: SUB.into(),
             to: Some("C:\\b\\sub".into()),

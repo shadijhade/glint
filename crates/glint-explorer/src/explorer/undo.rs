@@ -2778,6 +2778,7 @@ mod tests {
     fn an_item_went_when_windows_says_so_once_or_its_folder_went() {
         let ended = |items: &[(&str, bool)]| Performed {
             completed: true,
+            cancelled: false,
             items: items
                 .iter()
                 .map(|(name, went)| ItemResult {

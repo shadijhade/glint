@@ -192,6 +192,8 @@ pub struct Performed {
     /// False when the person cancelled in one of Windows' dialogs or skipped an item there, as one that is in use;
     /// what was done stays done.
     pub completed: bool,
+    /// Whether they cancelled all of it, which leaves the rest of the items where they were. A skipped item doesn't.
+    pub cancelled: bool,
     /// What became of each item asked for, and of what went to the Recycle Bin with one (the files of a web page) or
     /// for one (what had the name of an item restored). For a folder that was copied, moved or restored into one of its
     /// name, it is what went in, one by one: from where it was, or from the folder's path in the Recycle Bin. Windows
@@ -343,8 +345,8 @@ pub enum OpNotice {
         /// The step that takes the copies back. None on a phone, which has no Recycle Bin for them.
         undo: Option<UndoId>,
     },
-    /// The same of a queued copy or move that was stopped, `Stopped copying {what} to “{dest name}”`: Undo takes back what it
-    /// had made or moved.
+    /// The same of a copy or move that was stopped, `Stopped copying {what} to “{dest name}”`: Undo takes back what it had
+    /// made or moved.
     Stopped {
         /// What was stopped.
         kind: JobKind,
@@ -352,8 +354,8 @@ pub enum OpNotice {
         count: usize,
         /// The folder they were to go into.
         dest: PathBuf,
-        /// The step that takes back what went.
-        undo: UndoId,
+        /// The step that takes back what went. None on a phone, as for a copy.
+        undo: Option<UndoId>,
     },
     /// The same of a queued copy or move that didn't go for some of the items, `Copied {done} of {total} items to
     /// “{dest name}”`.

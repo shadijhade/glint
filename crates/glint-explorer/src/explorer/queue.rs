@@ -97,7 +97,7 @@ impl Explorer {
                     kind: job.kind,
                     count: total,
                     dest,
-                    undo,
+                    undo: Some(undo),
                 }),
                 (_, JobKind::Move) if done == total => Some(OpNotice::Moved {
                     count: done,

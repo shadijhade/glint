@@ -61,6 +61,8 @@ pub struct Outcome {
     /// False when the person cancelled in one of the engine's windows or skipped an item. What was done before stays
     /// done.
     pub completed: bool,
+    /// Whether the person cancelled, which leaves the rest of the items where they were. A skipped item doesn't.
+    pub cancelled: bool,
     /// What became of each item the engine reported on, which includes the items inside folders.
     pub done: Vec<Done>,
 }
@@ -198,14 +200,15 @@ impl CopyEngine {
     /// completed.
     pub fn perform(self) -> Result<Outcome, CallError> {
         // SAFETY: a method of the engine, without arguments.
-        let completed = match unsafe { self.engine.PerformOperations() } {
+        let (completed, cancelled) = match unsafe { self.engine.PerformOperations() } {
             // SAFETY: a method of the engine, without arguments.
-            Ok(()) => finished(unsafe { self.engine.GetAnyOperationsAborted() }),
-            Err(error) if cancelled(error.code()) => false,
+            Ok(()) => (finished(unsafe { self.engine.GetAnyOperationsAborted() }), false),
+            Err(error) if cancelled(error.code()) => (false, true),
             Err(error) => return Err(error).named("IFileOperation::PerformOperations"),
         };
         Ok(Outcome {
             completed,
+            cancelled,
             done: self.track.take_done(),
         })
     }
