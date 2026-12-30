@@ -952,6 +952,12 @@ impl Sidebar {
         (by > px(0.)).then_some(by)
     }
 
+    /// Where the rail had its lines when it was laid out last.
+    #[must_use]
+    pub fn list_bounds(&self) -> Bounds<Pixels> {
+        self.list.viewport_bounds()
+    }
+
     /// How much room the rail has under its last line, as it was laid out last: all of it with every place hidden. Below 0
     /// where some are out of sight, by as much as there is no room for. None before it is known which places there are.
     #[must_use]

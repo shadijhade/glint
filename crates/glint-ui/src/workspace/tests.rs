@@ -984,12 +984,11 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
     let (tabs, last) = (bounds_of(&mut visual, "tablist-0"), bounds_of(&mut visual, "tab-20"));
     assert_eq!(last.bottom(), tabs.bottom());
     // The places are cut off anyway in a low window: eight tabs, as they had there before.
-    visual.simulate_resize(size(px(1000.), px(500.)));
+    visual.simulate_resize(size(px(1000.), px(600.)));
     let (rows, left) = seen(&mut visual);
     assert_eq!(rows, 8.);
     assert!(left < 0., "{left}");
     // Who hides all the places has the whole sidebar for the tabs.
-    visual.simulate_resize(size(px(1000.), px(600.)));
     visual.update(|_, cx| {
         state::update(cx, |settings| {
             let sections = SidebarSection::ALL.map(SidebarPart::Section);
@@ -1025,6 +1024,63 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
     });
     assert_eq!(seen(&mut visual).0, 8.);
     assert_eq!(bounds_of(&mut visual, "preview-pane").size.height, many);
+}
+
+/// However low the window is, the foot of the sidebar is in it and nothing lies over that: the tabs scroll sooner, and
+/// some of the places are in sight under them.
+#[gpui_kit::test]
+fn a_low_window_has_tabs_places_and_the_foot_in_its_sidebar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    settle(&mut visual);
+    for pane in [0, 1] {
+        for _ in 0..9 {
+            visual.update(|_, cx| {
+                Workspace::explorer(cx, |e, cx| {
+                    e.focus_list(pane, cx);
+                    e.new_tab(Some(Location::from_path("C:\\Work\\src")), cx);
+                });
+            });
+            visual.run_until_parked();
+        }
+    }
+    // How tall the window is, and how many tabs each pane shows and rows of places there are at least. The last is as
+    // low as it goes.
+    for (high, most, places) in [
+        (1000., 8., 3.),
+        (780., 6., 3.),
+        (650., 4., 3.),
+        (500., 2., 3.),
+        (360., 1., 0.5),
+    ] {
+        visual.simulate_resize(size(px(1000.), px(high)));
+        for _ in 0..3 {
+            testing::frame_after(&mut visual, std::time::Duration::from_secs(1));
+        }
+        let (foot, settings) = (
+            bounds_of(&mut visual, "sidebar-plugins"),
+            bounds_of(&mut visual, "sidebar-settings"),
+        );
+        assert!(settings.bottom() <= px(high), "{settings:?} in {high}");
+        let head = bounds_of(&mut visual, "workspaces");
+        let list = visual.read(|cx| workspace.read(cx).sidebar.read(cx).list_bounds());
+        let row = bounds_of(&mut visual, "tab-1").size.height;
+        assert!(
+            head.bottom() <= list.top() && list.bottom() <= foot.top() + px(1.),
+            "{list:?} in {high}"
+        );
+        assert!(list.size.height >= row * places, "{list:?} in {high}");
+        for (pane, id) in ["tablist-0", "tablist-1"].into_iter().enumerate() {
+            let tabs = bounds_of(&mut visual, id);
+            assert_eq!((tabs.size.height / row).round(), most, "{id} in {high}");
+            // The tab that the pane shows is in sight.
+            let shown = visual.read(|cx| explorer::explorer(cx).read(cx).pane_tab(pane).map(|tab| tab.id));
+            let shown = SharedString::from(format!("tab-{}", shown.expect("the pane has a tab").0));
+            let shown = visual.update(|window, _| window.find(shown).bounds());
+            assert!(tabs.contains(&shown.center()), "{shown:?} in {tabs:?}, {high}");
+        }
+    }
 }
 
 /// A folded section's title stays under the pointer: the tabs come down over the room it left once the pointer has gone.
@@ -1233,6 +1289,60 @@ fn the_preview_in_the_sidebar_leaves_the_places_their_room() {
     // In a low window the places keep their share of it.
     assert_eq!(height(Some(900.), 500.), 350.);
     assert_eq!(height(None, 200.), 140.);
+    // Where they leave it too little, the pane isn't there.
+    assert!(preview::has_room_in_sidebar(160., 16.));
+    assert!(!preview::has_room_in_sidebar(159., 16.));
+}
+
+/// The preview pane at the foot of a low window's sidebar lies over nothing either, and goes where it has too little
+/// room.
+#[gpui_kit::test]
+fn a_low_window_has_the_preview_in_its_sidebar_while_there_is_room(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.update(|window, cx| {
+        explorer::explorer(cx).update(cx, Explorer::toggle_dual);
+        window.dispatch_action(actions::MovePreview.boxed_clone(), cx);
+    });
+    settle(&mut visual);
+    for _ in 0..19 {
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| {
+                e.new_tab(Some(Location::from_path("C:\\Work\\src")), cx);
+            });
+        });
+        visual.run_until_parked();
+    }
+    // Down to the least height of a window and up again: whether it is there goes by the height alone.
+    let heights = [(1000., true), (650., true), (520., true), (440., false), (360., false)];
+    let back = heights.into_iter().rev().skip(1);
+    for (high, is_there) in heights.into_iter().chain(back) {
+        visual.simulate_resize(size(px(1000.), px(high)));
+        for _ in 0..4 {
+            testing::frame_after(&mut visual, std::time::Duration::from_secs(1));
+        }
+        let foot = bounds_of(&mut visual, "sidebar-plugins");
+        assert!(
+            bounds_of(&mut visual, "sidebar-settings").bottom() <= px(high),
+            "{high}"
+        );
+        let head = bounds_of(&mut visual, "workspaces");
+        let list = visual.read(|cx| workspace.read(cx).sidebar.read(cx).list_bounds());
+        assert!(
+            head.bottom() <= list.top() && list.bottom() <= foot.top() + px(1.),
+            "{list:?} in {high}"
+        );
+        let shown = visual.update(|window, _| window.try_find("sidebar-preview").is_some());
+        assert_eq!(shown, is_there, "{high}");
+        if shown {
+            let card = bounds_of(&mut visual, "sidebar-preview");
+            assert!(card.size.height >= px(100.), "{card:?} in {high}");
+            assert!(
+                list.bottom() <= card.top() && card.bottom() <= foot.top(),
+                "{card:?} in {high}"
+            );
+        }
+    }
 }
 
 #[test]

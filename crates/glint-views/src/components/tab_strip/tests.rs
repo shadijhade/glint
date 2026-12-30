@@ -1434,6 +1434,31 @@ fn opens(cx: &mut VisualTestContext, strip: &Entity<TabStrip>, open: f32) {
     });
 }
 
+/// In a list that scrolls too, the × is in its tab and not under the scrollbar.
+#[gpui_kit::test]
+fn in_a_sidebar_open_on_hover_the_x_is_as_far_from_the_end_of_its_tab_in_any_list(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut cx, strip) = open(cx, rtl);
+        let from_end = |cx: &mut VisualTestContext, tab: &'static str, close: &'static str| {
+            let (tab, close) = (bounds(cx, tab), bounds(cx, close));
+            if rtl {
+                close.left() - tab.left()
+            } else {
+                tab.right() - close.right()
+            }
+        };
+        for _ in 0..7 {
+            act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+        }
+        opens(&mut cx, &strip, 1.);
+        let whole = from_end(&mut cx, "tab-8", "tab-close-8");
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+        assert_eq!(from_end(&mut cx, "tab-9", "tab-close-9"), whole);
+    }
+    testing::set_rtl(false);
+}
+
 /// The tabs are as wide as the sidebar is at that moment, and in the strip a tab is its icon: a click shows it, and the
 /// pointer has no × to press by mistake.
 #[gpui_kit::test]

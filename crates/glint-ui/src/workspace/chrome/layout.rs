@@ -746,21 +746,23 @@ impl Workspace {
             .child(probe(Part::Sidebar))
             .pb(under.max(RAIL_FOOT))
             .when(above > px(0.), |rail| rail.child(div().flex_none().h(above)))
-            // A window that answers a dialog has one tab, which its address names.
-            .when(tabbed, |rail| {
-                let tabs = div().relative().flex_none().px(space(2.));
-                let tabs = tabs.child(probe(Part::Tabs)).child(self.tabs.clone());
-                rail.child(match self.slim_now() {
-                    // As wide as the sidebar is: a tab is where it is seen, for what is dragged over it.
-                    Some(drawn) => row_start().flex_none().w_full().child(tabs.w(drawn.slim.now)),
-                    None => tabs,
-                })
-            })
             .child({
+                // The foot stays in the window however low that is, and what is over it ends there.
+                let over_foot = col().flex_1().min_h_0().overflow_y_hidden();
+                // A window that answers a dialog has one tab, which its address names.
+                let over_foot = over_foot.when(tabbed, |over_foot| {
+                    let tabs = div().relative().flex_none().px(space(2.));
+                    let tabs = tabs.child(probe(Part::Tabs)).child(self.tabs.clone());
+                    over_foot.child(match self.slim_now() {
+                        // As wide as the sidebar is: a tab is where it is seen, for what is dragged over it.
+                        Some(drawn) => row_start().flex_none().w_full().child(tabs.w(drawn.slim.now)),
+                        None => tabs,
+                    })
+                });
                 let room = div().relative().flex_1().min_h_0().child(places);
-                room.when(tabbed, |room| {
+                over_foot.child(room.when(tabbed, |room| {
                     room.child(TabStrip::grows_over(&self.tabs, &self.sidebar))
-                })
+                }))
             })
             // Glint's own window keeps Plugins, Themes and Settings.
             .when(self.dialog.is_none(), |rail| {
@@ -770,7 +772,7 @@ impl Workspace {
 
     /// The sidebar's `places` over the preview pane, a card on the chrome, fitted to the exact room between the tabs
     /// and the footer buttons. The line between them drags the card's height, which the settings keep. A card that the
-    /// person has just asked for comes up from the rail's foot.
+    /// person has just asked for comes up from the rail's foot. In a window that is too low for it, it isn't there.
     fn over_preview(&self, places: Div, preview: Entity<PreviewPane>, cx: &App) -> AnyElement {
         let card = region::on(Region::Preview, || {
             let t = theme::tokens(cx);
@@ -802,6 +804,11 @@ impl Workspace {
             // What the tabs take past their first few is the places' room, not the card's.
             let taken = f32::from(tabs.read(cx).taken(window));
             let left = f32::from(bounds.size.height).max(0.);
+            // The tabs give up all they can for the card, so it doesn't come and go with how many are shown.
+            let at_most = left + f32::from(tabs.read(cx).over_least(window));
+            if !preview::has_room_in_sidebar(at_most, f32::from(theme::rem_size(cx))) {
+                return places.into_any_element();
+            }
             let available = left + taken;
             let places_min = (0.3 * available).min(100.);
             let most = (available - places_min).min(0.7 * available).clamp(0., left);

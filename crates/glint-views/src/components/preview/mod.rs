@@ -210,9 +210,21 @@ pub fn pane_width(saved: Option<f64>, container: f32, rem: f32, medium: bool) ->
 /// The least height of the pane at the foot of the sidebar, in pixels: its name, a picture and the strip.
 pub const MIN_HEIGHT: f32 = 180.;
 
+/// How much of the sidebar the pane at its foot has at most. The places over it keep the rest.
+const OF_SIDEBAR: f32 = 0.7;
+
+/// The least height, in rems, in which the pane shows anything of use.
+const LEAST_HEIGHT: f32 = 7.;
+
+/// Whether there is room for the pane at the foot of a sidebar that is `sidebar` pixels tall.
+#[must_use]
+pub fn has_room_in_sidebar(sidebar: f32, rem: f32) -> bool {
+    OF_SIDEBAR * sidebar >= LEAST_HEIGHT * rem
+}
+
 /// The pane's height in pixels at the foot of a sidebar that is `sidebar` pixels tall: the saved height, else 42% of it
 /// up to 24 rem. The places over it keep at least 30% of the sidebar.
 pub fn pane_height(saved: Option<f64>, sidebar: f32, rem: f32) -> f32 {
     let wanted = saved.map_or_else(|| (0.42 * sidebar).min(24. * rem), glint_model::num::nearest_f32);
-    wanted.max(MIN_HEIGHT).min(0.7 * sidebar)
+    wanted.max(MIN_HEIGHT).min(OF_SIDEBAR * sidebar)
 }

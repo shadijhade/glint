@@ -10,7 +10,7 @@ use crate::components::keyed::keyed;
 use crate::components::mosaic::Carried;
 use crate::components::pane_head::SheetTop;
 use crate::components::peek_card;
-use crate::components::slim::{self, Along};
+use crate::components::slim::{self, Along, Slim};
 use crate::explorer::TabId;
 use crate::kit::joined::{TabRing, tab_line};
 use crate::kit::prelude::*;
@@ -205,7 +205,17 @@ impl TabStrip {
         let words = [name.into_any_element()]
             .into_iter()
             .chain(close.map(IntoElement::into_any_element));
-        let fill = along.lay(fill, self.slim.get(), glyph, words, cx);
+        // A list that scrolls has its tabs beside its scrollbar.
+        let bar = if seat.count > self.room.shown() {
+            Scrollbar::width()
+        } else {
+            px(0.)
+        };
+        let slim = self.slim.get().map(|slim| Slim {
+            whole: slim.whole - bar,
+            ..slim
+        });
+        let fill = along.lay(fill, slim, glyph, words, cx);
         // A tab that has just been made comes the last pixels into its place from the start edge.
         let away = if i18n::is_rtl() { 10. } else { -10. };
         arrives(
