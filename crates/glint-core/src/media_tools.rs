@@ -3,6 +3,12 @@
 //!
 //! The H.264 encoder: the PC's hardware one (NVIDIA's NVENC, Intel's Quick Sync, AMD's AMF) when FFmpeg has it and
 //! a test frame goes through, else x264. It's found once a session.
+//!
+//! A video that plays but for its sound needs no copy: FFmpeg decodes the sound while it plays ([`FfmpegSound`]).
+
+mod sound;
+
+pub use sound::FfmpegSound;
 
 use crate::actions::{self, ToolError};
 use crate::archive::extract;
@@ -93,6 +99,8 @@ pub struct Probe {
     pub video: String,
     /// The first sound stream's codec, "" for none.
     pub audio: String,
+    /// How many channels the first sound stream has. 0 for none.
+    pub channels: u32,
     /// The container, as ffprobe names it (mov,mp4,m4a…).
     pub container: String,
     /// Bits a second, all streams.
@@ -107,17 +115,26 @@ pub struct Probe {
 ///
 /// When ffprobe isn't installed or can't be started, or it fails (its message says why).
 pub fn probe(path: &Path) -> Result<Probe, Error> {
+    let said = ask_ffprobe(path, &["-show_format", "-show_streams"])?;
+    let ext = path
+        .extension()
+        .and_then(OsStr::to_str)
+        .map(str::to_lowercase)
+        .unwrap_or_default();
+    Ok(read_probe(&said, &ext))
+}
+
+/// What ffprobe says of the file at `path`, as JSON, when it is asked for `what`.
+///
+/// # Errors
+///
+/// When ffprobe isn't installed or can't be started, or it fails (its message says why).
+fn ask_ffprobe(path: &Path, what: &[&str]) -> Result<String, Error> {
     let mut command = ffprobe()?;
     command
-        .args([
-            "-v",
-            "error",
-            "-print_format",
-            "json",
-            "-show_format",
-            "-show_streams",
-            "--",
-        ])
+        .args(["-v", "error", "-print_format", "json"])
+        .args(what)
+        .arg("--")
         .arg(path);
     let done = command.output().map_err(Error::StartFfprobe)?;
     if !done.status.success() {
@@ -136,12 +153,7 @@ pub fn probe(path: &Path) -> Result<Probe, Error> {
             },
         ));
     }
-    let ext = path
-        .extension()
-        .and_then(OsStr::to_str)
-        .map(str::to_lowercase)
-        .unwrap_or_default();
-    Ok(read_probe(&String::from_utf8_lossy(&done.stdout), &ext))
+    Ok(String::from_utf8_lossy(&done.stdout).into_owned())
 }
 
 /// ffprobe's JSON, read; `ext` is the file's extension (what plays goes by the container too).
@@ -177,6 +189,7 @@ fn read_probe(json: &str, ext: &str) -> Probe {
     }
     if let Some(a) = of("audio") {
         probe.audio = a["codec_name"].as_str().unwrap_or_default().to_string();
+        probe.channels = u32::try_from(a["channels"].as_u64().unwrap_or(0)).unwrap_or(u32::MAX);
     }
     let container_ok = matches!(
         ext,
@@ -301,6 +314,17 @@ fn h264_args(encoder: &str) -> Vec<OsString> {
     args
 }
 
+/// The arguments for the sound of a copy: as it is in the file when that plays, else as AAC. Windows decodes no AAC of more
+/// than 6 channels (5.1).
+fn sound_args(info: &Probe) -> &'static [&'static str] {
+    let plays = info.audio.is_empty() || ["aac", "mp3", "opus", "flac"].contains(&info.audio.as_str());
+    match (plays, info.channels) {
+        (true, ..=6) => &["-c:a", "copy"],
+        (false, ..=6) => &["-c:a", "aac", "-b:a", "192k"],
+        _ => &["-c:a", "aac", "-b:a", "192k", "-ac", "6"],
+    }
+}
+
 /// A copy of the video at `path` that plays, made once (and kept while its source is unchanged):
 /// its streams remuxed into MP4 as they are when their codecs are among those taken to play, else
 /// converted (H.264 and AAC, 1080p at most, quickly). What it says on the way is how far along it
@@ -337,7 +361,6 @@ fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Resu
     prune(&dir);
     let partial = partial_path(&dir, &key, if audio_only { "m4a" } else { "mp4" });
     let video_copies = info.video.is_empty() || PLAYS_VIDEO.contains(&info.video.as_str());
-    let audio_copies = info.audio.is_empty() || ["aac", "mp3", "opus", "flac"].contains(&info.audio.as_str());
     let mut command = base()?;
     command.arg("-i").arg(path);
     if !audio_only {
@@ -352,11 +375,7 @@ fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Resu
             command.args(["-vf", "scale=-2:1080"]);
         }
     }
-    if audio_copies {
-        command.args(["-c:a", "copy"]);
-    } else {
-        command.args(["-c:a", "aac", "-b:a", "192k"]);
-    }
+    command.args(sound_args(&info));
     command.args(["-movflags", "+faststart"]).arg(&partial);
     if let Err(e) = run(command, info.duration, stop, part) {
         crate::fsx::tidy(fs::remove_file(&partial));
@@ -624,11 +643,11 @@ mod tests {
 
     #[test]
     fn reads_what_ffprobe_says() {
-        let json = r#"{"streams":[{"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"avg_frame_rate":"30000/1001"},{"codec_type":"audio","codec_name":"aac"},{"codec_type":"video","codec_name":"mjpeg","disposition":{"attached_pic":1}}],"format":{"duration":"62.5","format_name":"mov,mp4,m4a,3gp,3g2,mj2","bit_rate":"8000000"}}"#;
+        let json = r#"{"streams":[{"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"avg_frame_rate":"30000/1001"},{"codec_type":"audio","codec_name":"aac","channels":2},{"codec_type":"video","codec_name":"mjpeg","disposition":{"attached_pic":1}}],"format":{"duration":"62.5","format_name":"mov,mp4,m4a,3gp,3g2,mj2","bit_rate":"8000000"}}"#;
         let p = read_probe(json, "mp4");
         assert_eq!(
-            (p.width, p.height, p.video.as_str(), p.audio.as_str()),
-            (3840, 2160, "hevc", "aac")
+            (p.width, p.height, p.video.as_str(), p.audio.as_str(), p.channels),
+            (3840, 2160, "hevc", "aac", 2)
         );
         assert!((p.fps - 29.97).abs() < 0.01 && (p.duration - 62.5).abs() < 1e-9);
         // HEVC needs Windows' extension: not counted as playable.
@@ -657,6 +676,24 @@ mod tests {
         assert_eq!(line("h264_nvenc"), "-c:v h264_nvenc -rc vbr -cq 27 -b:v 0 -preset p5");
         assert_eq!(line("h264_qsv"), "-c:v h264_qsv -global_quality 27 -pix_fmt nv12");
         assert_eq!(line("h264_amf"), "-c:v h264_amf -rc cqp -qp_i 26 -qp_p 26");
+    }
+
+    #[test]
+    fn a_copy_has_a_sound_that_windows_decodes() {
+        let args = |audio: &str, channels| {
+            let info = Probe {
+                audio: audio.into(),
+                channels,
+                ..Probe::default()
+            };
+            sound_args(&info).join(" ")
+        };
+        assert_eq!(args("aac", 6), "-c:a copy");
+        assert_eq!(args("", 0), "-c:a copy");
+        assert_eq!(args("ac3", 2), "-c:a aac -b:a 192k");
+        for audio in ["aac", "truehd"] {
+            assert_eq!(args(audio, 8), "-c:a aac -b:a 192k -ac 6", "{audio}");
+        }
     }
 
     /// Why a video couldn't be read or made playable is said in the interface's language; what ffprobe printed goes

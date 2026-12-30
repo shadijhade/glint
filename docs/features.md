@@ -237,7 +237,7 @@ Disk images and installers open like folders too, with [7-Zip](https://www.7-zip
 
 ## Media
 
--   **Media.** A video Windows can't play (AVI, WMV, MKV and the like) gets a copy that plays, made by FFmpeg (installed with one click, [which tools](tools.md)) in seconds and kept for next time. In the grid, a video's tile runs through the video as the pointer moves across it. A recording of a broadcast (`.ts`, `.tp`) plays as well: a `.ts` file is told from TypeScript by its size and by what is in it.
+-   **Media.** A video Windows can't play (AVI, WMV, MKV and the like) gets a copy that plays, made by FFmpeg (installed with one click, [which tools](tools.md)) in seconds and kept for next time. When only the sound is what Windows can't play (AC-3, DTS and the like: from version 24H2 on, Windows 11 has no AC-3 decoder of its own), FFmpeg plays that along with the video, without a copy. In the grid, a video's tile runs through the video as the pointer moves across it. A recording of a broadcast (`.ts`, `.tp`) plays as well: a `.ts` file is told from TypeScript by its size and by what is in it.
 
 ## Tools
 

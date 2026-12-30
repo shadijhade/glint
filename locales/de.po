@@ -1258,6 +1258,15 @@ msgstr ""
 msgid "Place"
 msgstr "Ort"
 
+#. how long a video or song plays, under its preview: "3:07".
+#: crates/glint-core/src/media.rs
+msgid "Length"
+msgstr "Länge"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Dimensions"
+msgstr "Abmessungen"
+
 #: crates/glint-core/src/media.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -1297,15 +1306,6 @@ msgstr "Belichtung"
 #: crates/glint-core/src/media.rs
 msgid "Recorded"
 msgstr "Aufgezeichnet"
-
-#. how long a video or song plays, under its preview: "3:07".
-#: crates/glint-core/src/media.rs
-msgid "Length"
-msgstr "Länge"
-
-#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
-msgid "Dimensions"
-msgstr "Abmessungen"
 
 #. a lens's focal length and the one a full-frame camera needs for the same view, in a photo's Exposure row: "4 mm (26 mm full-frame)".
 #: crates/glint-core/src/media.rs
@@ -12148,14 +12148,6 @@ msgid "{time} of {total}"
 msgstr "{time} von {total}"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Unmute"
-msgstr "Stummschaltung aufheben"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Mute"
-msgstr "Stummschalten"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Playback speed: {speed}"
 msgstr "Wiedergabegeschwindigkeit: {speed}"
 
@@ -12166,6 +12158,14 @@ msgstr "Wiedergabegeschwindigkeit"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Player controls"
 msgstr "Wiedergabesteuerung"
+
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Unmute"
+msgstr "Stummschaltung aufheben"
+
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Mute"
+msgstr "Stummschalten"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Seek"
@@ -12199,6 +12199,18 @@ msgstr "Diese Aufnahme kann hier nicht abgespielt werden"
 #: crates/glint-views/src/components/preview/player/scrub.rs
 msgid "At {time}"
 msgstr "Bei {time}"
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "Windows has no device to play sound on right now."
+msgstr "Windows hat gerade kein Gerät für die Tonwiedergabe."
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "Windows can't play this video's sound. FFmpeg can."
+msgstr "Windows kann den Ton dieses Videos nicht abspielen. FFmpeg kann es."
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "This video's sound can't be played here."
+msgstr "Der Ton dieses Videos kann hier nicht abgespielt werden."
 
 #: crates/glint-views/src/components/preview/plugin.rs
 msgid "The plugin “{name}” shows this file once you allow it."

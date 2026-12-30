@@ -3,14 +3,12 @@
 
 use super::{KEPT, KeptPictures, PictureView};
 use crate::components::file_grid::thumbnail;
-use crate::components::settings::Backend;
-use crate::components::settings::tools::{Tools, needed};
+use crate::components::settings::tools::{Tools, installer, needed};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_core::postscript::TOOL;
 use glint_model::file_types::is_postscript;
-use std::sync::Arc;
 
 /// What the view of an EPS file has to do with stet.
 #[derive(Default)]
@@ -35,26 +33,6 @@ pub(crate) fn came(cx: &mut App) {
     cx.set_global(Came);
 }
 
-/// What installs stet, the same for every view: one shows how far an install is that was started in another, which may
-/// be gone by now.
-struct Installer(Entity<Tools>);
-
-impl Global for Installer {}
-
-impl Installer {
-    fn get(backend: Arc<dyn Backend>, cx: &mut App) -> Entity<Tools> {
-        if let Some(Self(tools)) = cx.try_global()
-            && tools.read(cx).tool(TOOL).is_some_and(|stet| stet.origin.is_none())
-        {
-            return tools.clone();
-        }
-        // There is none yet, or stet was installed by it and removed since.
-        let tools = cx.new(|_| Tools::without(TOOL, backend));
-        cx.set_global(Self(tools.clone()));
-        tools
-    }
-}
-
 impl PictureView {
     /// Reads an EPS file again each time stet is installed.
     pub(super) fn wait_for_stet(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -69,7 +47,7 @@ impl PictureView {
         let Some(backend) = self.sources.tools.clone() else {
             return;
         };
-        let tools = Installer::get(backend, cx);
+        let tools = installer(TOOL, backend, cx);
         self.stet.progress.hold(cx.observe(&tools, |_, _, cx| cx.notify()));
         self.stet.tools = Some(tools);
     }

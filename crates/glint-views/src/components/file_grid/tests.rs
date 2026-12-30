@@ -2258,6 +2258,7 @@ mod scrubbing {
                 asked.set(asked.get() + 1);
                 Box::pin(async { None })
             }),
+            tools: None,
         }
     }
 

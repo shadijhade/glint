@@ -63,7 +63,7 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 | `crates/glint-core/src/jq.rs`, `crates/glint-core/src/sheet.rs`, `crates/glint-core/src/data_lens.rs`, `crates/glint-core/src/media.rs` | Glint's own previews' engines: JSON, YAML and TOML as a tree with jq filters (jaq, in a process of its own), Excel and OpenDocument tables (and a sheet saved as CSV, `sheet/csv.rs`), CSV, TSV and JSON lines, and photo, video and music details |
 | `crates/glint-core/src/doctext.rs`, `crates/glint-core/src/ocr.rs` | The search inside files: documents (PDF, Office, OpenDocument, EPUB, read in worker processes) and text in pictures (Windows' OCR) |
 | `crates/glint-core/src/cleanup.rs`, `crates/glint-core/src/batch_rename.rs` | Clean up and batch rename |
-| `crates/glint-core/src/media_tools.rs` | A copy that plays of a video the preview can't play (FFmpeg) |
+| `crates/glint-core/src/media_tools.rs`, `crates/glint-core/src/media_tools/` | A copy that plays of a video the preview can't play, and the sound of one that Windows has no decoder for (FFmpeg) |
 | `crates/glint-core/src/postscript.rs`, `crates/glint-views/src/components/preview/picture/stet.rs` | EPS drawings: the small picture saved in one, and the drawing itself by stet, in a process of its own with limits; the offer to install it |
 | `crates/glint-core/src/avif.rs` | AVIF pictures, read here (heifer) before Windows' codecs are asked, and which of their thumbnails are left to Windows |
 | `crates/glint-core/src/xray.rs`, `crates/glint-core/src/sign.rs`, `crates/glint-core/src/locks.rs`, `crates/glint-core/src/timeline.rs` | The File X-Ray's checksums and the download mark, a program's signature, the programs holding a file open (Restart Manager) and recent changes |

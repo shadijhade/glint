@@ -5,14 +5,18 @@
 //! the engine commands and reads the slot. Dropping the handle stops the thread, and the engine pauses and shuts down
 //! first, so a closed preview never goes on playing.
 //!
+//! A video's sound that Windows can't decode is decoded by FFmpeg while the video plays.
+//!
 //! Nothing here is called from a GPUI callback with a GPUI window in hand.
 
-use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
+use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError, Sound};
 use crate::unheard::{Unheard, unheard};
+use glint_core::media_tools::{self, FfmpegSound};
 use glint_model::errors::WithSources;
-use glint_win::media::engine::{self as media_engine, Listener, Remote};
+use glint_win::media::engine::{self as media_engine, Decoder, Listener, Remote};
 use gpui_kit::RenderImage;
-use std::path::Path;
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -46,13 +50,15 @@ pub fn open(path: &Path, kind: Kind) -> Opened {
     let (events, heard) = async_channel::unbounded();
     let slot = Arc::new(Slot::default());
     let link = Link {
+        path: path.to_path_buf(),
         events: events.clone(),
         slot: slot.clone(),
+        needs_ffmpeg: Cell::new(false),
     };
-    let (path, kind) = (path.to_path_buf(), engine_kind(kind));
+    let kind = engine_kind(kind);
     let started = std::thread::Builder::new()
         .name("glint-player".into())
-        .spawn(move || inbox.play(&path, kind, &link));
+        .spawn(move || inbox.play(&link.path, kind, &link));
     if let Err(error) = started {
         // `heard` is still here, and the channel unbounded: the view hears it once it reads the events.
         unheard(events.try_send(Event::Failed(PlayError::Thread(error))), Unheard::Left);
@@ -63,10 +69,13 @@ pub fn open(path: &Path, kind: Kind) -> Opened {
     }
 }
 
-/// Where the thread puts what it has to say.
+/// Where the thread puts what it has to say, and gets the sound that Windows can't decode.
 struct Link {
+    path: PathBuf,
     events: async_channel::Sender<Event>,
     slot: Arc<Slot>,
+    /// Whether FFmpeg was wanted for the video's sound and isn't installed.
+    needs_ffmpeg: Cell<bool>,
 }
 
 impl Link {
@@ -94,7 +103,13 @@ impl Listener for Link {
             media_engine::Event::NoDevice(error) => {
                 glint_core::crash::note(format_args!("a video plays without pictures: {}", WithSources(&error)));
             }
-            media_engine::Event::Loaded(facts) => self.emit(Event::Loaded(facts_of(&facts))),
+            // And of this one, which says what there is to hear.
+            media_engine::Event::NoSound(error) => {
+                glint_core::crash::note(format_args!("a video plays without its sound: {}", WithSources(&error)));
+            }
+            media_engine::Event::Loaded(facts) => {
+                self.emit(Event::Loaded(facts_of(&facts, self.needs_ffmpeg.get())));
+            }
             media_engine::Event::Time(at) => self.emit(Event::Time(at.as_secs_f64())),
             media_engine::Event::Playing(playing) => self.emit(Event::Playing(playing)),
             media_engine::Event::Ended => self.emit(Event::Ended),
@@ -111,6 +126,22 @@ impl Listener for Link {
 
     fn is_closed(&self) -> bool {
         self.events.is_closed()
+    }
+
+    fn decoder(&self) -> Option<Box<dyn Decoder>> {
+        let sound = FfmpegSound::of(&self.path);
+        self.needs_ffmpeg.set(matches!(sound, Err(media_tools::Error::Tool(_))));
+        match sound {
+            Ok(sound) => Some(Box::new(sound)),
+            Err(media_tools::Error::Tool(_)) => None,
+            Err(error) => {
+                glint_core::crash::note(format_args!(
+                    "FFmpeg can't read a video's sound: {}",
+                    WithSources(&error)
+                ));
+                None
+            }
+        }
     }
 }
 
@@ -132,6 +163,7 @@ fn engine_command(command: &Command) -> media_engine::Command {
         Command::Muted(muted) => media_engine::Command::Muted(muted),
         Command::Rate(rate) => media_engine::Command::Rate(rate),
         Command::Frame { width, height } => media_engine::Command::Frame { width, height },
+        Command::TrySound => media_engine::Command::TrySound,
     }
 }
 
@@ -141,14 +173,21 @@ fn time_at(seconds: f64) -> Duration {
     Duration::try_from_secs_f64(seconds.max(0.)).unwrap_or(Duration::MAX)
 }
 
-/// What the engine learned about the file, as the view reads it.
-fn facts_of(facts: &media_engine::Facts) -> Facts {
+/// What the engine learned about the file, as the view reads it. `needs_ffmpeg` is whether FFmpeg wasn't there for a sound
+/// that Windows can't decode.
+fn facts_of(facts: &media_engine::Facts, needs_ffmpeg: bool) -> Facts {
     Facts {
         duration: facts.duration.map_or(0., |length| length.as_secs_f64()),
         width: facts.width,
         height: facts.height,
         has_video: facts.has_video,
-        has_audio: facts.has_audio,
+        sound: match facts.sound {
+            media_engine::Sound::None => Sound::None,
+            media_engine::Sound::Plays => Sound::Plays,
+            media_engine::Sound::Unplayable if needs_ffmpeg => Sound::NeedsFfmpeg,
+            media_engine::Sound::Unplayable => Sound::Unplayable,
+            media_engine::Sound::NoDevice => Sound::NoDevice,
+        },
     }
 }
 
@@ -183,11 +222,26 @@ mod tests {
     #[test]
     fn a_length_reads_in_seconds_and_an_unknown_one_as_0() {
         let stream = media_engine::Facts::default();
-        assert_eq!(facts_of(&stream).duration, 0.);
+        assert_eq!(facts_of(&stream, false).duration, 0.);
         let song = media_engine::Facts {
             duration: Some(Duration::from_millis(2500)),
             ..stream
         };
-        assert_eq!(facts_of(&song).duration, 2.5);
+        assert_eq!(facts_of(&song, false).duration, 2.5);
+    }
+
+    #[test]
+    fn a_sound_needs_ffmpeg_only_while_nothing_else_plays_it() {
+        let heard = |sound, needs_ffmpeg| {
+            let facts = media_engine::Facts {
+                sound,
+                ..Default::default()
+            };
+            facts_of(&facts, needs_ffmpeg).sound
+        };
+        assert_eq!(heard(media_engine::Sound::Unplayable, true), Sound::NeedsFfmpeg);
+        assert_eq!(heard(media_engine::Sound::Unplayable, false), Sound::Unplayable);
+        assert_eq!(heard(media_engine::Sound::Plays, true), Sound::Plays);
+        assert_eq!(heard(media_engine::Sound::NoDevice, true), Sound::NoDevice);
     }
 }

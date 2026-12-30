@@ -1140,6 +1140,15 @@ msgstr ""
 msgid "Place"
 msgstr ""
 
+#. how long a video or song plays, under its preview: "3:07".
+#: crates/glint-core/src/media.rs
+msgid "Length"
+msgstr ""
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Dimensions"
+msgstr ""
+
 #: crates/glint-core/src/media.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -1178,15 +1187,6 @@ msgstr ""
 #. when a video was recorded, under its preview.
 #: crates/glint-core/src/media.rs
 msgid "Recorded"
-msgstr ""
-
-#. how long a video or song plays, under its preview: "3:07".
-#: crates/glint-core/src/media.rs
-msgid "Length"
-msgstr ""
-
-#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
-msgid "Dimensions"
 msgstr ""
 
 #. a lens's focal length and the one a full-frame camera needs for the same view, in a photo's Exposure row: "4 mm (26 mm full-frame)".
@@ -11549,14 +11549,6 @@ msgid "{time} of {total}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Unmute"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Mute"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Playback speed: {speed}"
 msgstr ""
 
@@ -11566,6 +11558,14 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Player controls"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Unmute"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Mute"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/player/draw.rs
@@ -11599,6 +11599,18 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/player/scrub.rs
 msgid "At {time}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "Windows has no device to play sound on right now."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "Windows can't play this video's sound. FFmpeg can."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "This video's sound can't be played here."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/plugin.rs

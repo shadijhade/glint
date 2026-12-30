@@ -1143,6 +1143,15 @@ msgstr "无法读取保存它们的文件：{error}"
 msgid "Place"
 msgstr "地点"
 
+#. how long a video or song plays, under its preview: "3:07".
+#: crates/glint-core/src/media.rs
+msgid "Length"
+msgstr "时长"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Dimensions"
+msgstr "尺寸"
+
 #: crates/glint-core/src/media.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -1182,15 +1191,6 @@ msgstr "曝光"
 #: crates/glint-core/src/media.rs
 msgid "Recorded"
 msgstr "录制时间"
-
-#. how long a video or song plays, under its preview: "3:07".
-#: crates/glint-core/src/media.rs
-msgid "Length"
-msgstr "时长"
-
-#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
-msgid "Dimensions"
-msgstr "尺寸"
 
 #. a lens's focal length and the one a full-frame camera needs for the same view, in a photo's Exposure row: "4 mm (26 mm full-frame)".
 #: crates/glint-core/src/media.rs
@@ -11568,14 +11568,6 @@ msgid "{time} of {total}"
 msgstr "{total} 中的 {time}"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Unmute"
-msgstr "取消静音"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Mute"
-msgstr "静音"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Playback speed: {speed}"
 msgstr "播放速度：{speed}"
 
@@ -11586,6 +11578,14 @@ msgstr "播放速度"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Player controls"
 msgstr "播放器控件"
+
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Unmute"
+msgstr "取消静音"
+
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Mute"
+msgstr "静音"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Seek"
@@ -11619,6 +11619,18 @@ msgstr "此录音无法在此播放"
 #: crates/glint-views/src/components/preview/player/scrub.rs
 msgid "At {time}"
 msgstr "在 {time}"
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "Windows has no device to play sound on right now."
+msgstr "Windows 目前没有可播放声音的设备。"
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "Windows can't play this video's sound. FFmpeg can."
+msgstr "Windows 无法播放此视频的声音，但 FFmpeg 可以。"
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "This video's sound can't be played here."
+msgstr "此视频的声音无法在此播放。"
 
 #: crates/glint-views/src/components/preview/plugin.rs
 msgid "The plugin “{name}” shows this file once you allow it."

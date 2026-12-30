@@ -1277,6 +1277,15 @@ msgstr "Файл, в котором они хранятся, не удалось
 msgid "Place"
 msgstr "Место"
 
+#. how long a video or song plays, under its preview: "3:07".
+#: crates/glint-core/src/media.rs
+msgid "Length"
+msgstr "Длительность"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Dimensions"
+msgstr "Разрешение"
+
 #: crates/glint-core/src/media.rs
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -1316,15 +1325,6 @@ msgstr "Экспозиция"
 #: crates/glint-core/src/media.rs
 msgid "Recorded"
 msgstr "Записано"
-
-#. how long a video or song plays, under its preview: "3:07".
-#: crates/glint-core/src/media.rs
-msgid "Length"
-msgstr "Длительность"
-
-#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
-msgid "Dimensions"
-msgstr "Разрешение"
 
 #. a lens's focal length and the one a full-frame camera needs for the same view, in a photo's Exposure row: "4 mm (26 mm full-frame)".
 #: crates/glint-core/src/media.rs
@@ -12422,14 +12422,6 @@ msgid "{time} of {total}"
 msgstr "{time} из {total}"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Unmute"
-msgstr "Включить звук"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Mute"
-msgstr "Выключить звук"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Playback speed: {speed}"
 msgstr "Скорость воспроизведения: {speed}"
 
@@ -12440,6 +12432,14 @@ msgstr "Скорость воспроизведения"
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Player controls"
 msgstr "Управление проигрывателем"
+
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Unmute"
+msgstr "Включить звук"
+
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Mute"
+msgstr "Выключить звук"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Seek"
@@ -12473,6 +12473,18 @@ msgstr "Эту запись нельзя воспроизвести здесь"
 #: crates/glint-views/src/components/preview/player/scrub.rs
 msgid "At {time}"
 msgstr "На {time}"
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "Windows has no device to play sound on right now."
+msgstr "Сейчас в Windows нет устройства для воспроизведения звука."
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "Windows can't play this video's sound. FFmpeg can."
+msgstr "Windows не может воспроизвести звук этого видео. FFmpeg может."
+
+#: crates/glint-views/src/components/preview/player/silent.rs
+msgid "This video's sound can't be played here."
+msgstr "Звук этого видео нельзя воспроизвести здесь."
 
 #: crates/glint-views/src/components/preview/plugin.rs
 msgid "The plugin “{name}” shows this file once you allow it."

@@ -152,7 +152,7 @@ impl Fake {
     }
 }
 
-pub(super) fn tool(id: &str, name: &str, origin: Option<Origin>) -> ToolInfo {
+pub(crate) fn tool(id: &str, name: &str, origin: Option<Origin>) -> ToolInfo {
     ToolInfo {
         id: id.into(),
         name: name.into(),

@@ -255,11 +255,8 @@ impl Tools {
             let answer = asked.await;
             finished.set(true);
             // Those who wait for it hear of it even when what had it installed is gone by now.
-            if answer.is_ok() && id == postscript::TOOL {
-                AsyncApp::update(cx, stet::came);
-            }
-            if answer.is_ok() && id == ENGINE.id {
-                AsyncApp::update(cx, plugins::look_again);
+            if answer.is_ok() {
+                AsyncApp::update(cx, |cx| came(&id, this.entity_id(), cx));
             }
             this.update_in(cx, |this, window, cx| {
                 this.busy.remove(&id);
@@ -528,6 +525,43 @@ pub fn progress_bar(slot: &str, fetch: &Fetch, cx: &App) -> AnyElement {
                 .bg(theme::glint_fill(cx)),
         )
         .into_any_element()
+}
+
+/// The [`Tools`] that [`installer`] made, by the tool that each is for.
+#[derive(Default)]
+struct Installers(HashMap<&'static str, Entity<Tools>>);
+
+impl Global for Installers {}
+
+/// What installs the tool `id`, which a preview needs and which isn't there. It is the same for every view: one shows how
+/// far an install is that was started in another, which may be gone by now.
+pub(crate) fn installer(id: &'static str, backend: Arc<dyn Backend>, cx: &mut App) -> Entity<Tools> {
+    let made = cx.default_global::<Installers>().0.get(id).cloned();
+    if let Some(tools) = made
+        && tools.read(cx).tool(id).is_some_and(|tool| tool.origin.is_none())
+    {
+        return tools;
+    }
+    // There is none yet, or the tool was installed by it and removed since.
+    let tools = cx.new(|_| Tools::without(id, backend));
+    cx.default_global::<Installers>().0.insert(id, tools.clone());
+    tools
+}
+
+/// Tells those who wait for the tool `id` that it was installed. `by` is what had it installed, which knows.
+fn came(id: &str, by: EntityId, cx: &mut App) {
+    if id == postscript::TOOL {
+        stet::came(cx);
+    }
+    if id == ENGINE.id {
+        plugins::look_again(cx);
+    }
+    let shared = cx.default_global::<Installers>().0.get(id).cloned();
+    if let Some(tools) = shared
+        && tools.entity_id() != by
+    {
+        tools.update(cx, Tools::refresh);
+    }
 }
 
 impl Render for Tools {

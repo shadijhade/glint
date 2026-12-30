@@ -8,6 +8,7 @@
 //! to pack a Glint.exe that imports them (scripts/lib/windows-imports.mjs).
 
 pub mod engine;
+mod sources;
 
 use crate::error::{CallError, Named};
 use crate::text::wide;
@@ -17,8 +18,9 @@ use std::sync::{Arc, LazyLock, OnceLock};
 use windows::Win32::Foundation::{E_POINTER, ERROR_MOD_NOT_FOUND};
 use windows::Win32::Media::MediaFoundation::{
     IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType, IMFSample, IMFSourceReader, MF_FILE_ACCESSMODE,
-    MF_FILE_FLAGS, MF_FILE_OPENMODE, MF_PD_DURATION, MF_SOURCE_READER_MEDIASOURCE, MF_VERSION, MFSTARTUP_FULL,
-    MFSTARTUP_LITE,
+    MF_FILE_FLAGS, MF_FILE_OPENMODE, MF_MT_MAJOR_TYPE, MF_PD_DURATION, MF_SOURCE_READER_ALL_STREAMS,
+    MF_SOURCE_READER_ANY_STREAM, MF_SOURCE_READER_MEDIASOURCE, MF_VERSION, MFMediaType_Audio, MFMediaType_Video,
+    MFSTARTUP_FULL, MFSTARTUP_LITE,
 };
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
@@ -301,6 +303,16 @@ pub fn u64_of(attributes: &IMFAttributes, key: &GUID) -> Result<u64, CallError> 
     unsafe { attributes.GetUINT64(key) }.named("IMFAttributes::GetUINT64")
 }
 
+/// The GUID value of `key` in an attribute store, such as a media type.
+///
+/// # Errors
+///
+/// When the store has no such value.
+fn guid_of(attributes: &IMFAttributes, key: &GUID) -> Result<GUID, CallError> {
+    // SAFETY: the store is live, and `key` is a reference.
+    unsafe { attributes.GetGUID(key) }.named("IMFAttributes::GetGUID")
+}
+
 /// A source reader, which reads a file's streams and decodes them. It holds a Media Foundation start as long as
 /// it lives, so it can't outlive the platform.
 #[derive(Debug)]
@@ -390,21 +402,84 @@ impl SourceReader {
     ///
     /// When reading or decoding fails.
     pub fn read_sample(&self, stream: u32) -> Result<(u32, Option<Sample>), CallError> {
-        let (mut flags, mut sample) = (0u32, None);
-        // SAFETY: the reader is live, and the two out pointers are to locals.
+        self.read(stream).map(|(_, flags, sample)| (flags, sample))
+    }
+
+    /// The next read of `stream`, which may stand for any stream that is selected: the stream it was of, its flags, and its
+    /// sample when it gave one.
+    ///
+    /// # Errors
+    ///
+    /// When reading or decoding fails.
+    fn read(&self, stream: u32) -> Result<(u32, u32, Option<Sample>), CallError> {
+        let (mut actual, mut flags, mut sample) = (0u32, 0u32, None);
+        // SAFETY: the reader is live, and the three out pointers are to locals.
         unsafe {
-            self.reader
-                .ReadSample(stream, 0, None, Some(&raw mut flags), None, Some(&raw mut sample))
+            self.reader.ReadSample(
+                stream,
+                0,
+                Some(&raw mut actual),
+                Some(&raw mut flags),
+                None,
+                Some(&raw mut sample),
+            )
         }
         .named("IMFSourceReader::ReadSample")?;
-        Ok((
-            flags,
-            sample.map(|sample| Sample {
-                sample,
-                _running: self.running.clone(),
-            }),
-        ))
+        let sample = sample.map(|sample| Sample {
+            sample,
+            _running: self.running.clone(),
+        });
+        Ok((actual, flags, sample))
     }
+
+    /// When the file's sound and its pictures begin. It reads the file's first packets as they are, so it is for a reader
+    /// that decodes nothing.
+    ///
+    /// # Errors
+    ///
+    /// When they can't be read.
+    pub fn begins(&self) -> Result<Begins, CallError> {
+        /// How many packets are read of a file where one of its streams doesn't begin with the others.
+        const PACKETS: usize = 200;
+        // Those that are still to come, by their number.
+        let mut coming: Vec<_> = (0..)
+            .map_while(|stream| Some((stream, self.native_media_type(stream).ok()?)))
+            .filter_map(|(stream, kind)| Some((stream, guid_of(&kind, &MF_MT_MAJOR_TYPE).ok()?)))
+            .filter(|(_, kind)| [MFMediaType_Audio, MFMediaType_Video].contains(kind))
+            .collect();
+        self.select(MF_SOURCE_READER_ALL_STREAMS.0.cast_unsigned(), false)?;
+        for (stream, _) in &coming {
+            self.select(*stream, true)?;
+        }
+        let mut begins = Begins::default();
+        for _ in 0..PACKETS {
+            if coming.is_empty() {
+                break;
+            }
+            let (stream, _, sample) = self.read(MF_SOURCE_READER_ANY_STREAM.0.cast_unsigned())?;
+            let found = coming.iter().position(|(number, _)| *number == stream);
+            if let (Some(found), Some((at, _))) = (found, sample.and_then(|sample| sample.time())) {
+                let (_, kind) = coming.swap_remove(found);
+                let first = if kind == MFMediaType_Audio {
+                    &mut begins.sound
+                } else {
+                    &mut begins.picture
+                };
+                *first = Some(first.map_or(at, |before| before.min(at)));
+            }
+        }
+        Ok(begins)
+    }
+}
+
+/// When the first sound of a file and the first of its pictures begin, in 100-nanosecond units of the clock that Windows
+/// plays it by. `None` for what doesn't come at the file's beginning.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Begins {
+    /// The first of its sounds.
+    pub sound: Option<i64>,
+    /// The first of its videos.
+    pub picture: Option<i64>,
 }
 
 /// A sample that a [`SourceReader`] read. It holds a Media Foundation start as long as it lives.
@@ -455,7 +530,7 @@ impl Sample {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::Media::MediaFoundation::{MF_MT_AUDIO_NUM_CHANNELS, MF_MT_MAJOR_TYPE, MFMediaType_Video};
+    use windows::Win32::Media::MediaFoundation::MF_MT_AUDIO_NUM_CHANNELS;
 
     #[test]
     fn finds_media_foundation_and_makes_its_objects() {
@@ -496,7 +571,6 @@ mod tests {
     fn a_wav_of_windows_reads_as_pcm_samples() {
         use windows::Win32::Media::MediaFoundation::{
             MF_MT_SUBTYPE, MF_SOURCE_READER_FIRST_AUDIO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM, MFAudioFormat_PCM,
-            MFMediaType_Audio,
         };
         let Some(wav) = windows_wav() else {
             eprintln!("no WAV in Windows' Media folder: skipped");
@@ -512,6 +586,8 @@ mod tests {
         let current = reader.media_type(stream).unwrap();
         assert!(u32_of(&current, &MF_MT_AUDIO_NUM_CHANNELS).unwrap() >= 1);
         assert!(reader.duration().is_some_and(|length| length > 0));
+        let begins = SourceReader::open(&wav, None).unwrap().begins().unwrap();
+        assert_eq!((begins.sound, begins.picture), (Some(0), None));
         let mut bytes = 0;
         loop {
             let (flags, sample) = reader.read_sample(stream).unwrap();

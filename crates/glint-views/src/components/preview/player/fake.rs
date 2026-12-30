@@ -2,10 +2,11 @@
 //! says what the engine answers.
 
 use super::cover::Cover;
-use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
+use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError, Sound};
 use super::scrub::Frames;
 use super::sources::PlayerSources;
 use crate::components::preview::sources::{ArchiveError, Fut};
+use crate::components::settings::Backend;
 use glint_core::archive::Failure;
 use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::{App, RenderImage};
@@ -113,7 +114,7 @@ pub(super) fn song(duration: f64) -> Facts {
         width: 0,
         height: 0,
         has_video: false,
-        has_audio: true,
+        sound: Sound::Plays,
     }
 }
 
@@ -124,7 +125,7 @@ pub(super) fn film(duration: f64, width: u32, height: u32) -> Facts {
         width,
         height,
         has_video: true,
-        has_audio: true,
+        sound: Sound::Plays,
     }
 }
 
@@ -147,6 +148,8 @@ pub(super) struct Answers {
     pub extracted: RefCell<Option<Result<PathBuf, Failure>>>,
     /// The frames a tile's scrub reads.
     pub frames: RefCell<Option<Arc<Frames>>>,
+    /// What installs FFmpeg, for a player that is made after it is set.
+    pub tools: RefCell<Option<Arc<dyn Backend>>>,
 }
 
 /// Has every player from now on play with a fake engine, for the tests of what a player is in. A recording has a cover
@@ -206,5 +209,6 @@ pub(super) fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSou
             let read = frames.frames.borrow().clone();
             Box::pin(async move { read })
         }),
+        tools: answers.tools.borrow().clone(),
     }
 }

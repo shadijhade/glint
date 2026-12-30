@@ -2,8 +2,10 @@
 
 use crate::error::CallError;
 use windows::Win32::Media::MediaFoundation::{
-    MF_MEDIA_ENGINE_ERR, MF_MEDIA_ENGINE_ERR_ABORTED, MF_MEDIA_ENGINE_ERR_DECODE, MF_MEDIA_ENGINE_ERR_ENCRYPTED,
-    MF_MEDIA_ENGINE_ERR_NETWORK, MF_MEDIA_ENGINE_ERR_SRC_NOT_SUPPORTED,
+    MF_E_AUDIO_PLAYBACK_DEVICE_IN_USE, MF_E_AUDIO_PLAYBACK_DEVICE_INVALIDATED, MF_E_AUDIO_SERVICE_NOT_RUNNING,
+    MF_E_CANNOT_CREATE_SINK, MF_E_NO_AUDIO_PLAYBACK_DEVICE, MF_MEDIA_ENGINE_ERR, MF_MEDIA_ENGINE_ERR_ABORTED,
+    MF_MEDIA_ENGINE_ERR_DECODE, MF_MEDIA_ENGINE_ERR_ENCRYPTED, MF_MEDIA_ENGINE_ERR_NETWORK,
+    MF_MEDIA_ENGINE_ERR_SRC_NOT_SUPPORTED,
 };
 use windows::core::HRESULT;
 
@@ -22,6 +24,9 @@ pub enum EngineError {
         #[source]
         code: Option<windows::core::Error>,
     },
+    /// The [`Decoder`](super::Decoder) of a sound gave nothing.
+    #[error("the sound couldn't be decoded")]
+    Decoder(#[source] std::io::Error),
     /// The engine lost a resource it plays with (`MF_MEDIA_ENGINE_EVENT_RESOURCELOST`).
     #[error("the media engine lost a resource it plays with")]
     ResourceLost,
@@ -33,9 +38,46 @@ impl EngineError {
     pub(super) fn stopped(code: usize, hresult: u32) -> Self {
         Self::Stopped {
             error: MediaError::from_code(code),
-            code: (hresult != 0).then(|| windows::core::Error::from_hresult(HRESULT(hresult.cast_signed()))),
+            code: windows_error(hresult),
         }
     }
+
+    /// The error of a video whose pictures can't be decoded, which the engine would go on with as sound alone
+    /// (`MF_MEDIA_ENGINE_EVENT_STREAMRENDERINGERROR`).
+    pub(super) fn no_picture(hresult: u32) -> Self {
+        Self::Stopped {
+            error: MediaError::NotSupported,
+            code: windows_error(hresult),
+        }
+    }
+
+    /// Whether a file of sound alone couldn't be played for want of a device to play it on.
+    #[must_use]
+    pub fn is_no_device(&self) -> bool {
+        match self {
+            Self::Stopped { code: Some(code), .. } => is_no_device(code.code()),
+            _ => false,
+        }
+    }
+}
+
+/// Whether a sound failed with `code` for want of a device to play it on: there is none, another program has it for
+/// itself, or Windows' service for them doesn't run.
+pub(super) fn is_no_device(code: HRESULT) -> bool {
+    [
+        MF_E_NO_AUDIO_PLAYBACK_DEVICE,
+        MF_E_AUDIO_PLAYBACK_DEVICE_IN_USE,
+        MF_E_AUDIO_PLAYBACK_DEVICE_INVALIDATED,
+        MF_E_AUDIO_SERVICE_NOT_RUNNING,
+        // What the engine says of any of them when there is nothing but the sound.
+        MF_E_CANNOT_CREATE_SINK,
+    ]
+    .contains(&code)
+}
+
+/// Windows' error of an event's `HRESULT`, which is 0 when the engine gave none.
+fn windows_error(hresult: u32) -> Option<windows::core::Error> {
+    (hresult != 0).then(|| windows::core::Error::from_hresult(HRESULT(hresult.cast_signed())))
 }
 
 /// The error the media engine stopped with (`MF_MEDIA_ENGINE_ERR`, HTML's `MediaError`).
@@ -110,5 +152,13 @@ mod tests {
         };
         assert_eq!(error, MediaError::Decode);
         assert!(code.is_none(), "0 is no code");
+    }
+
+    #[test]
+    fn a_missing_sound_device_is_told_from_a_missing_codec() {
+        let stopped = |code: HRESULT| EngineError::stopped(4, code.0.cast_unsigned());
+        assert!(stopped(MF_E_CANNOT_CREATE_SINK).is_no_device());
+        assert!(!stopped(MF_E_UNSUPPORTED_BYTESTREAM_TYPE).is_no_device());
+        assert!(!EngineError::stopped(4, 0).is_no_device());
     }
 }

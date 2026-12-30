@@ -5,12 +5,18 @@
 //! `TransferVideoFrame` waits for the GPU. So the engine and every COM object around it live on the one thread that
 //! calls [`Inbox::play`], and the [`Remote`] from [`channel`] sends that thread commands from any other. Dropping the
 //! remote stops the engine, which pauses and shuts down first, so a closed preview never goes on playing.
+//!
+//! Windows has no decoder for the sound of many videos: none for DTS, and none for AC-3 on a new PC. The [`Listener`]
+//! can have a [`Decoder`] for it. The video is opened again then, with the sound that comes from there.
 
+mod decoded;
 mod error;
 mod gpu;
+mod joined;
 mod notify;
 mod session;
 
+pub use decoded::Decoder;
 pub use error::{EngineError, MediaError};
 
 use crate::error::CallError;
@@ -59,6 +65,23 @@ pub enum Command {
         /// Height in pixels.
         height: u32,
     },
+    /// Ask the listener for a [`Decoder`] once more, when it had none for the video's sound. The video goes on where it
+    /// is, with its sound if there is one now.
+    TrySound,
+}
+
+/// What there is to hear of a file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sound {
+    /// It has no sound.
+    #[default]
+    None,
+    /// Its sound plays.
+    Plays,
+    /// It has a sound that nothing here decodes. A video plays without it.
+    Unplayable,
+    /// Windows has no device to play a sound on. A video plays without it.
+    NoDevice,
 }
 
 /// What the engine learned about the file once it could read its start (`loadedmetadata`).
@@ -72,8 +95,8 @@ pub struct Facts {
     pub height: u32,
     /// There is a picture to show.
     pub has_video: bool,
-    /// There is sound.
-    pub has_audio: bool,
+    /// What there is to hear.
+    pub sound: Sound,
 }
 
 /// A picture of the video, scaled to the box asked for: `width` × `height` pixels of BGRA, row after row.
@@ -110,6 +133,9 @@ pub enum Event {
     /// No Direct3D device could be made for a video's pictures, so it plays as sound alone, and [`Event::Loaded`]
     /// says it has no video.
     NoDevice(CallError),
+    /// The sound that the listener's [`Decoder`] gives couldn't be played, so the video plays without, and
+    /// [`Event::Loaded`] says so.
+    NoSound(EngineError),
     /// The file is open: its length and shape (`loadedmetadata`, `durationchange`).
     Loaded(Facts),
     /// Where it is, from the start (`timeupdate`; sent about twenty times a second while it plays, and at once
@@ -134,6 +160,12 @@ pub trait Listener {
 
     /// Whether nothing listens anymore, which stops the engine.
     fn is_closed(&self) -> bool;
+
+    /// What decodes the video's sound, asked for once Windows couldn't. The video waits for the answer. Without one it
+    /// plays without sound.
+    fn decoder(&self) -> Option<Box<dyn Decoder>> {
+        None
+    }
 }
 
 /// What the engine's thread is sent: a command from the remote, or a callback from Media Foundation.
@@ -141,6 +173,8 @@ enum Msg {
     Command(Command),
     /// `IMFMediaEngineNotify::EventNotify`: the event and its two parameters (an error's code and `HRESULT`).
     Notify {
+        /// Which of the session's engines says it, from 0.
+        engine: u32,
         event: u32,
         param1: usize,
         param2: u32,
@@ -231,6 +265,9 @@ fn coalesce(batch: Vec<Msg>) -> Vec<Msg> {
 mod tests {
     use super::*;
     use std::collections::HashSet;
+    use std::io::{self, Read};
+    use std::path::PathBuf;
+    use std::sync::{Arc, Mutex};
     use std::thread::JoinHandle;
     use std::time::Instant;
     use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
@@ -271,6 +308,7 @@ mod tests {
     #[test]
     fn notifications_and_closing_are_never_dropped() {
         let notify = || Msg::Notify {
+            engine: 0,
             event: 1,
             param1: 0,
             param2: 0,
@@ -280,25 +318,109 @@ mod tests {
     }
 
     /// Hands what the engine says to the test's thread.
-    struct Heard(Sender<Event>);
+    struct Heard {
+        events: Sender<Event>,
+        decoder: Arc<Mutex<Option<Humming>>>,
+    }
 
     impl Listener for Heard {
         fn heard(&self, event: Event) {
-            let _ = self.0.send(event);
+            let _ = self.events.send(event);
         }
 
         fn is_closed(&self) -> bool {
             false
         }
+
+        fn decoder(&self) -> Option<Box<dyn Decoder>> {
+            let decoder = self.decoder.lock().expect("no test panics with it").clone()?;
+            Some(Box::new(decoder))
+        }
+    }
+
+    /// What a decoder in the tests gives.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Gives {
+        /// One and the same sound.
+        AHum,
+        Nothing,
+        /// A beginning, and an error after that.
+        AnError,
+    }
+
+    /// A decoder for a video of four seconds, which tells where it is asked to begin.
+    #[derive(Clone)]
+    struct Humming {
+        gives: Gives,
+        asked: Sender<Duration>,
+    }
+
+    impl Decoder for Humming {
+        fn length(&self) -> Duration {
+            Duration::from_secs(4)
+        }
+
+        fn decode(&self, at: Duration, _: u32) -> io::Result<Box<dyn Read + Send>> {
+            let _ = self.asked.send(at);
+            Ok(match self.gives {
+                Gives::AHum => Box::new(io::repeat(1)),
+                Gives::Nothing => Box::new(io::empty()),
+                Gives::AnError => Box::new(io::repeat(1).take(400).chain(Broken)),
+            })
+        }
+    }
+
+    struct Broken;
+
+    impl Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::other("it broke"))
+        }
     }
 
     /// Plays `path` on a thread of its own, as a caller does: the remote, what the engine says, and the thread.
     fn play(path: &Path, kind: Kind) -> (Remote, Receiver<Event>, JoinHandle<()>) {
+        play_with(path, kind, &Arc::default())
+    }
+
+    fn play_with(
+        path: &Path,
+        kind: Kind,
+        decoder: &Arc<Mutex<Option<Humming>>>,
+    ) -> (Remote, Receiver<Event>, JoinHandle<()>) {
         let (remote, inbox) = channel();
         let (events, heard) = mpsc::channel();
-        let path = path.to_path_buf();
-        let thread = std::thread::spawn(move || inbox.play(&path, kind, &Heard(events)));
+        let (path, decoder) = (path.to_path_buf(), decoder.clone());
+        let thread = std::thread::spawn(move || inbox.play(&path, kind, &Heard { events, decoder }));
         (remote, heard, thread)
+    }
+
+    /// A video of four seconds, made in a new folder `name`, whose two sounds Windows has no decoder for (DTS). `None`
+    /// without FFmpeg.
+    fn filmed_with_dts(name: &str) -> Option<(PathBuf, PathBuf)> {
+        let (picture, sound) = ("testsrc=duration=4:size=320x240:rate=30", "sine=duration=4");
+        let inputs = ["-f", "lavfi", "-i", picture, "-f", "lavfi", "-i", sound];
+        let codecs = ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "dca", "-strict", "-2"];
+        let args = [&inputs[..], &["-map", "0", "-map", "1", "-map", "1"], &codecs].concat();
+        filmed(name, "two DTS sounds.mkv", &args)
+    }
+
+    /// A video made by the user's FFmpeg from `args` in a new folder `name`. `None` without FFmpeg.
+    fn filmed(name: &str, file: &str, args: &[&str]) -> Option<(PathBuf, PathBuf)> {
+        let dir = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a temp folder");
+        let video = dir.join(file);
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-y", "-v", "error"])
+            .args(args)
+            .arg(&video)
+            .status();
+        if made.is_ok_and(|status| status.success()) {
+            return Some((dir, video));
+        }
+        eprintln!("no FFmpeg to make a test video: skipped");
+        let _ = std::fs::remove_dir_all(&dir);
+        None
     }
 
     /// Waits for an event that `pick` takes, up to `seconds`.
@@ -392,7 +514,7 @@ mod tests {
             _ => None,
         })
         .expect("the sound loads");
-        assert!(facts.has_audio && !facts.has_video, "{facts:?}");
+        assert!(facts.sound == Sound::Plays && !facts.has_video, "{facts:?}");
         assert!(wait_for(&events, 5, |e| matches!(e, Event::Playing(true)).then_some(())).is_some());
         assert!(plays(), "what plays is known of while it does");
         std::thread::sleep(Duration::from_millis(1000));
@@ -420,38 +542,13 @@ mod tests {
     #[test]
     #[ignore = "needs FFmpeg on the PATH to make a test video, and a GPU or WARP"]
     fn a_real_video_gives_pictures_of_the_size_asked_for() {
-        let dir = std::env::temp_dir().join(format!("glint-player-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a temp folder");
-        let video = dir.join("test clip.mp4");
-        let made = std::process::Command::new("ffmpeg")
-            .args([
-                "-y",
-                "-v",
-                "error",
-                "-f",
-                "lavfi",
-                "-i",
-                "testsrc=duration=2:size=320x240:rate=30",
-            ])
-            .args([
-                "-f",
-                "lavfi",
-                "-i",
-                "sine=duration=2",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:v",
-                "libx264",
-                "-c:a",
-                "aac",
-            ])
-            .arg(&video)
-            .status();
-        if !made.is_ok_and(|status| status.success()) {
-            eprintln!("no FFmpeg to make a test video: skipped");
-            let _ = std::fs::remove_dir_all(&dir);
+        let (picture, sound) = ("testsrc=duration=2:size=320x240:rate=30", "sine=duration=2");
+        let inputs = ["-f", "lavfi", "-i", picture, "-f", "lavfi", "-i", sound];
+        let codecs = ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac"];
+        let args = [&inputs[..], &codecs].concat();
+        let Some((dir, video)) = filmed("glint-player-test", "test clip.mp4", &args) else {
             return;
-        }
+        };
         let (remote, events, thread) = play(&video, Kind::Video);
         let facts = wait_for(&events, 10, |e| match e {
             Event::Loaded(facts) if facts.has_video => Some(*facts),
@@ -488,6 +585,148 @@ mod tests {
         remote.send(Command::Pause);
         drop(remote);
         assert!(ended(&thread), "the engine's thread ended with the remote");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A video whose two sounds Windows has no decoder for (DTS) plays with what the listener's decoder gives, and
+    /// without sound when that fails or there is none. It begins where it was told to before it was open.
+    #[test]
+    #[ignore = "needs FFmpeg on the PATH to make a test video, and a GPU or WARP"]
+    fn a_sound_that_windows_cannot_decode_comes_from_the_listeners_decoder() {
+        let Some((dir, video)) = filmed_with_dts("glint-player-dts-test") else {
+            return;
+        };
+        for gives in [Some(Gives::AHum), Some(Gives::Nothing), Some(Gives::AnError), None] {
+            let (asked, asks) = mpsc::channel();
+            let decoder = Arc::new(Mutex::new(gives.map(|gives| Humming { gives, asked })));
+            let (remote, events, thread) = play_with(&video, Kind::Video, &decoder);
+            drop(decoder);
+            remote.send(Command::Muted(true));
+            remote.send(Command::Rate(0.5));
+            remote.send(Command::Seek(Duration::from_secs(1)));
+            remote.send(Command::Play);
+            let mut is_told = false;
+            let facts = wait_for(&events, 10, |event| match event {
+                Event::Loaded(facts) if facts.duration.is_some() => Some(*facts),
+                Event::NoSound(_) => {
+                    is_told = true;
+                    None
+                }
+                Event::Failed(why) => panic!("the engine failed: {why:?}"),
+                _ => None,
+            })
+            .expect("the video loads");
+            let expected = if gives == Some(Gives::AHum) {
+                Sound::Plays
+            } else {
+                Sound::Unplayable
+            };
+            assert_eq!((facts.sound, facts.has_video), (expected, true), "{gives:?}");
+            let fails = matches!(gives, Some(Gives::Nothing | Gives::AnError));
+            assert_eq!(is_told, fails, "{gives:?}");
+            let from = wait_for(&events, 10, |event| match event {
+                Event::Time(at) if *at > Duration::from_millis(1200) => Some(*at),
+                _ => None,
+            });
+            assert!(
+                from.is_some_and(|at| at < Duration::from_millis(1400)),
+                "{gives:?} from {from:?}"
+            );
+            // The file is as free as any other that plays.
+            let moved = video.with_extension("moved.mkv");
+            std::fs::rename(&video, &moved).expect("it is renamed while it plays");
+            std::fs::rename(&moved, &video).expect("and back");
+            // It ends where any other does.
+            remote.send(Command::Rate(2.));
+            remote.send(Command::Seek(Duration::from_millis(3500)));
+            let mut last = Duration::ZERO;
+            let ends = wait_for(&events, 10, |event| {
+                if let Event::Time(at) = event {
+                    last = *at;
+                }
+                matches!(event, Event::Ended).then_some(())
+            });
+            assert!(ends.is_some(), "{gives:?} is at {last:?}");
+            assert!(
+                facts.duration.is_some_and(|length| last <= length),
+                "{gives:?}: {last:?}"
+            );
+            drop(remote);
+            assert!(ended(&thread), "the engine's thread ended with the remote");
+            // The engine lets go of the decoder, so nothing more can come.
+            let mut begins = Vec::new();
+            let end = loop {
+                match asks.recv_timeout(Duration::from_secs(HANGS)) {
+                    Ok(at) => begins.push(at),
+                    Err(end) => break end,
+                }
+            };
+            assert_eq!(end, mpsc::RecvTimeoutError::Disconnected, "the decoder is let go of");
+            // Windows reads a sound from its beginning before it goes anywhere in it.
+            assert_eq!(begins.first(), gives.map(|_| &Duration::ZERO), "{gives:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A video that plays in silence gets its sound once the listener has a decoder for it, and goes on where it is. One
+    /// that is paused, or has ended, doesn't play for that.
+    #[test]
+    #[ignore = "needs FFmpeg on the PATH to make a test video, and a GPU or WARP"]
+    fn a_silent_video_goes_on_with_its_sound_once_there_is_a_decoder() {
+        let Some((dir, video)) = filmed_with_dts("glint-player-later-test") else {
+            return;
+        };
+        let end = Duration::from_secs(4);
+        for (at, then, plays) in [
+            (Duration::from_secs(1), Command::Play, true),
+            (Duration::from_secs(2), Command::Pause, false),
+            (end, Command::Play, false),
+        ] {
+            let decoder = Arc::default();
+            let (remote, events, thread) = play_with(&video, Kind::Video, &decoder);
+            remote.send(Command::Muted(true));
+            remote.send(Command::Seek(at.min(Duration::from_millis(3700))));
+            remote.send(then);
+            let is_there = |event: &Event| match event {
+                Event::Loaded(facts) => assert_ne!(facts.sound, Sound::Plays, "it is silent"),
+                Event::Failed(why) => panic!("the engine failed: {why:?}"),
+                _ => {}
+            };
+            let was = wait_for(&events, 10, |event| {
+                is_there(event);
+                match event {
+                    Event::Time(now) if at < end && *now >= at => Some(*now),
+                    Event::Ended => Some(end),
+                    _ => None,
+                }
+            })
+            .expect("it is where it was told to go");
+            let (asked, _asks) = mpsc::channel();
+            *decoder.lock().expect("no test panics with it") = Some(Humming {
+                gives: Gives::AHum,
+                asked,
+            });
+            remote.send(Command::TrySound);
+            let sound = wait_for(&events, 10, |event| match event {
+                Event::Loaded(facts) => (facts.sound == Sound::Plays).then_some(()),
+                Event::Failed(why) => panic!("the engine failed: {why:?}"),
+                _ => None,
+            });
+            assert!(sound.is_some(), "it has its sound now");
+            let mut has_played = false;
+            let now = wait_for(&events, 2, |event| match event {
+                Event::Playing(true) => {
+                    has_played = true;
+                    None
+                }
+                Event::Time(now) if plays && has_played => Some(*now),
+                _ => None,
+            });
+            assert_eq!(has_played, plays, "at {at:?}");
+            assert!(!plays || now.is_some_and(|now| now >= was), "{now:?} after {was:?}");
+            drop(remote);
+            assert!(ended(&thread), "the engine's thread ended with the remote");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

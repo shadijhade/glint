@@ -41,6 +41,24 @@ pub enum Command {
         /// Height in device pixels.
         height: u32,
     },
+    /// Look for FFmpeg once more, which a video's sound needs ([`Sound::NeedsFfmpeg`]). The video goes on where it is.
+    TrySound,
+}
+
+/// What there is to hear of a file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sound {
+    /// It has no sound.
+    #[default]
+    None,
+    /// Its sound plays.
+    Plays,
+    /// Windows can't decode the video's sound, and FFmpeg, which may, isn't installed.
+    NeedsFfmpeg,
+    /// Neither can decode the video's sound.
+    Unplayable,
+    /// Windows has no device to play the video's sound on.
+    NoDevice,
 }
 
 /// What the engine learned about the file once it could read its start (`loadedmetadata`).
@@ -54,8 +72,8 @@ pub struct Facts {
     pub height: u32,
     /// There is a picture to show.
     pub has_video: bool,
-    /// There is sound.
-    pub has_audio: bool,
+    /// What there is to hear.
+    pub sound: Sound,
 }
 
 /// What the engine tells the view, in order.

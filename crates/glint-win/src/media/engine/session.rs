@@ -1,8 +1,11 @@
 //! One file being played: the media engine on it, the messages it is sent, and the pictures and times polled from it.
 
+use super::decoded::Wav;
+use super::error::is_no_device;
 use super::gpu::Gpu;
+use super::joined::{self, Joined};
 use super::notify::Notify;
-use super::{Command, EngineError, Event, Facts, Frame, Kind, Listener, Msg, coalesce};
+use super::{Command, EngineError, Event, Facts, Frame, Kind, Listener, Msg, Sound, coalesce};
 use crate::direct3d::Canvas;
 use crate::error::{CallError, Named};
 use crate::media;
@@ -15,21 +18,26 @@ use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Media::MediaFoundation::{
     CLSID_MFMediaEngineClassFactory, IMFMediaEngine, IMFMediaEngineClassFactory, IMFMediaEngineEx,
-    IMFMediaEngineNotify, MF_ACCESSMODE_READ, MF_FILEFLAGS_NONE, MF_MEDIA_ENGINE_AUDIOONLY, MF_MEDIA_ENGINE_CALLBACK,
-    MF_MEDIA_ENGINE_DXGI_MANAGER, MF_MEDIA_ENGINE_EVENT, MF_MEDIA_ENGINE_EVENT_CANPLAY,
-    MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE, MF_MEDIA_ENGINE_EVENT_ENDED, MF_MEDIA_ENGINE_EVENT_ERROR,
-    MF_MEDIA_ENGINE_EVENT_FIRSTFRAMEREADY, MF_MEDIA_ENGINE_EVENT_FORMATCHANGE, MF_MEDIA_ENGINE_EVENT_LOADEDDATA,
-    MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA, MF_MEDIA_ENGINE_EVENT_PAUSE, MF_MEDIA_ENGINE_EVENT_PLAYING,
-    MF_MEDIA_ENGINE_EVENT_RESOURCELOST, MF_MEDIA_ENGINE_EVENT_SEEKED, MF_MEDIA_ENGINE_EVENT_STALLED,
-    MF_MEDIA_ENGINE_EVENT_WAITING, MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
-    MF_OPENMODE_FAIL_IF_NOT_EXIST,
+    IMFMediaEngineExtension, IMFMediaEngineNotify, MF_ACCESSMODE_READ, MF_FILEFLAGS_NONE, MF_MEDIA_ENGINE_AUDIOONLY,
+    MF_MEDIA_ENGINE_CALLBACK, MF_MEDIA_ENGINE_CONTINUE_ON_CODEC_ERROR, MF_MEDIA_ENGINE_DXGI_MANAGER,
+    MF_MEDIA_ENGINE_EVENT, MF_MEDIA_ENGINE_EVENT_CANPLAY, MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE,
+    MF_MEDIA_ENGINE_EVENT_ENDED, MF_MEDIA_ENGINE_EVENT_ERROR, MF_MEDIA_ENGINE_EVENT_FIRSTFRAMEREADY,
+    MF_MEDIA_ENGINE_EVENT_FORMATCHANGE, MF_MEDIA_ENGINE_EVENT_LOADEDDATA, MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA,
+    MF_MEDIA_ENGINE_EVENT_PAUSE, MF_MEDIA_ENGINE_EVENT_PLAYING, MF_MEDIA_ENGINE_EVENT_RESOURCELOST,
+    MF_MEDIA_ENGINE_EVENT_SEEKED, MF_MEDIA_ENGINE_EVENT_STALLED, MF_MEDIA_ENGINE_EVENT_STREAMRENDERINGERROR,
+    MF_MEDIA_ENGINE_EVENT_WAITING, MF_MEDIA_ENGINE_EXTENSION, MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC,
+    MF_MEDIA_ENGINE_STREAMTYPE_FAILED, MF_MEDIA_ENGINE_STREAMTYPE_FAILED_AUDIO,
+    MF_MEDIA_ENGINE_STREAMTYPE_FAILED_VIDEO, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, MF_OPENMODE_FAIL_IF_NOT_EXIST,
 };
-use windows::core::{BSTR, Interface, create_instance};
+use windows::core::{BSTR, HRESULT, Interface, create_instance};
 
 /// How often the time is told while playing.
 const TIME_EVERY: Duration = Duration::from_millis(50);
 /// After a seek, a resize or the first frame, the engine is asked for a fresh picture for this long.
 const SETTLE: Duration = Duration::from_millis(1500);
+
+/// How long after its last picture a video is over that has played for its whole length ([`Session::is_over`]).
+const STILL: Duration = Duration::from_millis(250);
 
 /// How many sessions of this process play now ([`plays`]).
 static PLAYING: AtomicUsize = AtomicUsize::new(0);
@@ -39,18 +47,42 @@ pub(super) fn plays() -> bool {
     PLAYING.load(Ordering::Relaxed) > 0
 }
 
+/// What decodes the file's sound.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SoundBy {
+    Windows,
+    /// The listener's [`Decoder`](super::Decoder), as Windows can't.
+    Decoder,
+    /// Neither can.
+    Nothing,
+    /// Whatever could, there is no device to play it on.
+    NoDevice,
+}
+
 /// One file being played.
 pub(super) struct Session<'a> {
     engine: IMFMediaEngine,
+    path: &'a Path,
+    /// What the engine's callbacks are posted with.
+    callbacks: Sender<Msg>,
     listener: &'a dyn Listener,
     gpu: Option<Gpu>,
     video: bool,
+    /// How many engines had the file before this one, which are not listened to any more.
+    before: u32,
+    sound_by: SoundBy,
+    /// Where it was last, or was last told to go.
+    at: Duration,
+    /// How long it plays, once known.
+    length: Option<Duration>,
     /// The video's size in pixels, once known.
     native: (u32, u32),
     /// The box a picture is wanted in, in pixels.
     want: (u32, u32),
     playing: bool,
     last_time: Instant,
+    /// When the last new picture came.
+    last_picture: Instant,
     /// Until when fresh pictures are looked for even though nothing plays.
     settle_until: Option<Instant>,
     closing: bool,
@@ -66,79 +98,88 @@ impl<'a> Session<'a> {
     /// # Safety
     /// Media Foundation is started on this thread.
     pub(super) unsafe fn open(
-        path: &Path,
+        path: &'a Path,
         kind: Kind,
         callbacks: Sender<Msg>,
         listener: &'a dyn Listener,
     ) -> Result<Session<'a>, CallError> {
-        // SAFETY: Media Foundation is started on this thread (this function's contract); every interface is made here
-        // and used on this thread.
-        unsafe {
-            let video = kind == Kind::Video;
-            let gpu = if video {
-                match Gpu::new() {
-                    Ok(gpu) => Some(gpu),
-                    Err(error) => {
-                        listener.heard(Event::NoDevice(error));
-                        None
-                    }
+        let video = kind == Kind::Video;
+        let gpu = if video {
+            // SAFETY: Media Foundation is started on this thread (this function's contract).
+            match unsafe { Gpu::new() } {
+                Ok(gpu) => Some(gpu),
+                Err(error) => {
+                    listener.heard(Event::NoDevice(error));
+                    None
                 }
-            } else {
-                None
-            };
-            let notify: IMFMediaEngineNotify = Notify { inbox: callbacks }.into();
-            let attributes = media::create_attributes(3)?;
-            attributes
-                .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
-                .named("IMFAttributes::SetUnknown")?;
-            if let Some(gpu) = &gpu {
-                attributes
-                    .SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &gpu.manager)
-                    .named("IMFAttributes::SetUnknown")?;
-                attributes
-                    .SetUINT32(
-                        &MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
-                        DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32,
-                    )
-                    .named("IMFAttributes::SetUINT32")?;
             }
-            let factory: IMFMediaEngineClassFactory =
-                create_instance(&CLSID_MFMediaEngineClassFactory).named("CoCreateInstance")?;
-            let flags = if video { 0 } else { MF_MEDIA_ENGINE_AUDIOONLY.0 as u32 };
-            let engine = factory
-                .CreateInstance(flags, &attributes)
-                .named("IMFMediaEngineClassFactory::CreateInstance")?;
-            let extended: IMFMediaEngineEx = engine.cast().named("IUnknown::QueryInterface")?;
-            engine
-                .SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC)
-                .named("IMFMediaEngine::SetPreload")?;
-            // A byte stream rather than an address: any path opens, whatever it holds (spaces, Arabic, a share).
-            let stream = media::create_file(
-                MF_ACCESSMODE_READ,
-                MF_OPENMODE_FAIL_IF_NOT_EXIST,
-                MF_FILEFLAGS_NONE,
-                path,
-            )?;
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the stream is what is read, so the address that goes with it only names it"
-            )]
-            extended
-                .SetSourceFromByteStream(&stream, &BSTR::from(address(&path.to_string_lossy())))
-                .named("IMFMediaEngineEx::SetSourceFromByteStream")?;
-            Ok(Session {
-                engine,
-                listener,
-                gpu,
-                video,
-                native: (0, 0),
-                want: (0, 0),
-                playing: false,
-                last_time: Instant::now(),
-                settle_until: None,
-                closing: false,
-            })
+        } else {
+            None
+        };
+        let notify = Notify {
+            inbox: callbacks.clone(),
+            engine: 0,
+        };
+        // SAFETY: Media Foundation is started on this thread (this function's contract).
+        let engine = unsafe { engine_on(path, kind, gpu.as_ref(), notify, None) }?;
+        Ok(Session {
+            engine,
+            path,
+            callbacks,
+            listener,
+            gpu,
+            video,
+            before: 0,
+            sound_by: SoundBy::Windows,
+            at: Duration::ZERO,
+            length: None,
+            native: (0, 0),
+            want: (0, 0),
+            playing: false,
+            last_time: Instant::now(),
+            last_picture: Instant::now(),
+            settle_until: None,
+            closing: false,
+        })
+    }
+
+    /// Opens the video again in another engine, with `sound` or without any. It goes on where it was, as loud and as fast
+    /// as before.
+    fn open_again(&mut self, sound: Option<Wav>) {
+        if self.playing {
+            self.set_playing(false);
+            self.listener.heard(Event::Waiting(true));
         }
+        self.before += 1;
+        let notify = Notify {
+            inbox: self.callbacks.clone(),
+            engine: self.before,
+        };
+        // SAFETY: Media Foundation is started on this thread for as long as there is a session (`open`'s contract).
+        let opened = unsafe { engine_on(self.path, Kind::Video, self.gpu.as_ref(), notify, sound) };
+        let engine = match opened {
+            Ok(engine) => engine,
+            Err(error) => {
+                self.listener.heard(Event::Failed(error.into()));
+                return;
+            }
+        };
+        // SAFETY: both engines are alive and used on this thread alone.
+        unsafe {
+            let rate = self.engine.GetDefaultPlaybackRate();
+            let _ = engine.SetDefaultPlaybackRate(rate);
+            let _ = engine.SetPlaybackRate(rate);
+            let _ = engine.SetVolume(self.engine.GetVolume());
+            let _ = engine.SetMuted(self.engine.GetMuted().as_bool());
+            if !self.at.is_zero() {
+                let _ = engine.SetCurrentTime(self.at.as_secs_f64());
+            }
+            // One that ended isn't paused, and would begin anew.
+            if !self.engine.IsPaused().as_bool() && !self.engine.IsEnded().as_bool() {
+                let _ = engine.Play();
+            }
+        }
+        shut(&std::mem::replace(&mut self.engine, engine));
     }
 
     /// Serves messages until the remote lets go, polling for pictures and the time as it goes.
@@ -197,7 +238,16 @@ impl<'a> Session<'a> {
     fn handle(&mut self, msg: Msg) {
         match msg {
             Msg::Close => self.closing = true,
-            Msg::Notify { event, param1, param2 } => self.notified(event, param1, param2),
+            Msg::Notify {
+                engine,
+                event,
+                param1,
+                param2,
+            } => {
+                if engine == self.before {
+                    self.notified(event, param1, param2);
+                }
+            }
             Msg::Command(command) => self.command(&command),
         }
     }
@@ -214,6 +264,7 @@ impl<'a> Session<'a> {
                 }
                 Command::Seek(at) => {
                     let _ = self.engine.SetCurrentTime(at.as_secs_f64());
+                    self.at = at;
                     self.settle();
                 }
                 Command::Volume(volume) => {
@@ -230,6 +281,11 @@ impl<'a> Session<'a> {
                     if self.want != (width, height) {
                         self.want = (width, height);
                         self.retarget_and_show();
+                    }
+                }
+                Command::TrySound => {
+                    if self.sound_by == SoundBy::Nothing {
+                        self.decode_sound();
                     }
                 }
             }
@@ -270,9 +326,63 @@ impl<'a> Session<'a> {
                 self.listener.heard(Event::Ended);
             }
             MF_MEDIA_ENGINE_EVENT_WAITING | MF_MEDIA_ENGINE_EVENT_STALLED => self.listener.heard(Event::Waiting(true)),
-            MF_MEDIA_ENGINE_EVENT_ERROR => self.listener.heard(Event::Failed(EngineError::stopped(param1, param2))),
+            MF_MEDIA_ENGINE_EVENT_STREAMRENDERINGERROR => {
+                // An `HRESULT` as the parameter's lower half.
+                let hresult = u32::try_from(param1 & 0xffff_ffff).unwrap_or(0);
+                self.stream_failed(MF_MEDIA_ENGINE_STREAMTYPE_FAILED(param2.cast_signed()), hresult);
+            }
+            MF_MEDIA_ENGINE_EVENT_ERROR => {
+                let error = EngineError::stopped(param1, param2);
+                if self.sound_by == SoundBy::Decoder {
+                    // It may be that sound that failed. If it is the file, the next engine says so.
+                    self.sound_by = SoundBy::Nothing;
+                    self.listener.heard(Event::NoSound(error));
+                    self.open_again(None);
+                } else {
+                    self.listener.heard(Event::Failed(error));
+                }
+            }
             MF_MEDIA_ENGINE_EVENT_RESOURCELOST => self.listener.heard(Event::Failed(EngineError::ResourceLost)),
             _ => {}
+        }
+    }
+
+    /// The engine can't decode the video's pictures or its sound, and goes on without them.
+    fn stream_failed(&mut self, stream: MF_MEDIA_ENGINE_STREAMTYPE_FAILED, hresult: u32) {
+        match stream {
+            MF_MEDIA_ENGINE_STREAMTYPE_FAILED_VIDEO => {
+                self.listener.heard(Event::Failed(EngineError::no_picture(hresult)));
+            }
+            MF_MEDIA_ENGINE_STREAMTYPE_FAILED_AUDIO if is_no_device(HRESULT(hresult.cast_signed())) => {
+                self.go_silent(SoundBy::NoDevice);
+            }
+            MF_MEDIA_ENGINE_STREAMTYPE_FAILED_AUDIO if self.sound_by == SoundBy::Windows => self.decode_sound(),
+            MF_MEDIA_ENGINE_STREAMTYPE_FAILED_AUDIO => self.go_silent(SoundBy::Nothing),
+            _ => {}
+        }
+    }
+
+    /// Opens the video again with the sound that the listener's decoder gives. Without one it goes on in silence.
+    fn decode_sound(&mut self) {
+        if let Some(decoder) = self.listener.decoder() {
+            match Wav::new(decoder) {
+                Ok(sound) => {
+                    self.sound_by = SoundBy::Decoder;
+                    self.open_again(Some(sound));
+                    return;
+                }
+                Err(error) => self.listener.heard(Event::NoSound(EngineError::Decoder(error))),
+            }
+        }
+        self.go_silent(SoundBy::Nothing);
+    }
+
+    /// The video goes on without its sound, which the listener hears once the file is open.
+    fn go_silent(&mut self, sound_by: SoundBy) {
+        self.sound_by = sound_by;
+        // SAFETY: the engine is alive and used on this thread alone.
+        if unsafe { self.engine.GetReadyState() } != 0 {
+            self.loaded();
         }
     }
 
@@ -295,10 +405,16 @@ impl<'a> Session<'a> {
                 width,
                 height,
                 has_video,
-                has_audio: self.engine.HasAudio().as_bool(),
+                sound: match self.sound_by {
+                    SoundBy::Nothing => Sound::Unplayable,
+                    SoundBy::NoDevice => Sound::NoDevice,
+                    SoundBy::Windows | SoundBy::Decoder if self.engine.HasAudio().as_bool() => Sound::Plays,
+                    SoundBy::Windows | SoundBy::Decoder => Sound::None,
+                },
             }
         };
         self.native = (facts.width, facts.height);
+        self.length = facts.duration;
         self.listener.heard(Event::Loaded(facts));
         if facts.has_video && self.gpu.is_some() {
             self.retarget_and_show();
@@ -309,7 +425,14 @@ impl<'a> Session<'a> {
         // SAFETY: the engine is alive and used on this thread alone.
         let now = unsafe { self.engine.GetCurrentTime() };
         self.last_time = Instant::now();
-        self.listener.heard(Event::Time(as_duration(now).unwrap_or_default()));
+        self.at = as_duration(now).unwrap_or_default();
+        if let Some(length) = self.length
+            && self.sound_by != SoundBy::Windows
+        {
+            // This clock may run on after the end.
+            self.at = self.at.min(length);
+        }
+        self.listener.heard(Event::Time(self.at));
     }
 
     /// Once a poll: the time, the next picture.
@@ -320,6 +443,19 @@ impl<'a> Session<'a> {
         if self.video && (self.playing || self.settling()) {
             self.show(false);
         }
+        if self.playing && self.is_over() {
+            // SAFETY: the engine is alive and used on this thread alone.
+            let _ = unsafe { self.engine.Pause() };
+            self.set_playing(false);
+            self.listener.heard(Event::Playing(false));
+            self.listener.heard(Event::Ended);
+        }
+    }
+
+    /// Whether the video came to its end and the engine won't say so: it waits for the end of a sound that it can't play,
+    /// too. The length that a file gives can be too short, so its pictures have to have stopped as well.
+    fn is_over(&self) -> bool {
+        self.sound_by != SoundBy::Windows && self.length == Some(self.at) && self.last_picture.elapsed() >= STILL
     }
 
     /// Makes the texture the size a picture is wanted at, and shows the current frame in it.
@@ -358,6 +494,9 @@ impl<'a> Session<'a> {
         if !fresh && !force {
             return;
         }
+        if fresh {
+            self.last_picture = Instant::now();
+        }
         if let Some(frame) = self.read_frame(canvas) {
             if fresh {
                 self.settle_until = None;
@@ -389,11 +528,98 @@ impl<'a> Session<'a> {
 impl Drop for Session<'_> {
     fn drop(&mut self) {
         self.set_playing(false);
-        // SAFETY: the engine is alive; pausing and shutting it down stops the sound before it is released.
-        unsafe {
-            let _ = self.engine.Pause();
-            let _ = self.engine.Shutdown();
+        shut(&self.engine);
+    }
+}
+
+/// An engine that opens the file at `path` and shows its pictures through `gpu`. Its sound is the file's own, or `sound`
+/// in its place.
+///
+/// # Errors
+///
+/// When the engine, its attributes or its source can't be set up.
+///
+/// # Safety
+/// Media Foundation is started on this thread.
+unsafe fn engine_on(
+    path: &Path,
+    kind: Kind,
+    gpu: Option<&Gpu>,
+    notify: Notify,
+    sound: Option<Wav>,
+) -> Result<IMFMediaEngine, CallError> {
+    // SAFETY: Media Foundation is started on this thread (this function's contract); every interface is made here
+    // and used on this thread.
+    unsafe {
+        let notify: IMFMediaEngineNotify = notify.into();
+        let attributes = media::create_attributes(5)?;
+        attributes
+            .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
+            .named("IMFAttributes::SetUnknown")?;
+        if let Some(gpu) = gpu {
+            attributes
+                .SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &gpu.manager)
+                .named("IMFAttributes::SetUnknown")?;
+            attributes
+                .SetUINT32(
+                    &MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
+                    DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32,
+                )
+                .named("IMFAttributes::SetUINT32")?;
         }
+        let flags = match kind {
+            Kind::Audio => MF_MEDIA_ENGINE_AUDIOONLY.0 as u32,
+            Kind::Video => {
+                // The engine says then which stream it can't decode. By itself it refuses a video with one sound that it
+                // can't decode, and plays one with several in silence.
+                attributes
+                    .SetUINT32(&MF_MEDIA_ENGINE_CONTINUE_ON_CODEC_ERROR, 1)
+                    .named("IMFAttributes::SetUINT32")?;
+                0
+            }
+        };
+        let is_joined = sound.is_some();
+        if let Some(sound) = sound {
+            let joined: IMFMediaEngineExtension = Joined::new(path.to_path_buf(), sound).into();
+            attributes
+                .SetUnknown(&MF_MEDIA_ENGINE_EXTENSION, &joined)
+                .named("IMFAttributes::SetUnknown")?;
+        }
+        let factory: IMFMediaEngineClassFactory =
+            create_instance(&CLSID_MFMediaEngineClassFactory).named("CoCreateInstance")?;
+        let engine = factory
+            .CreateInstance(flags, &attributes)
+            .named("IMFMediaEngineClassFactory::CreateInstance")?;
+        engine
+            .SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC)
+            .named("IMFMediaEngine::SetPreload")?;
+        if is_joined {
+            engine
+                .SetSource(&BSTR::from(joined::ADDRESS))
+                .named("IMFMediaEngine::SetSource")?;
+        } else {
+            let extended: IMFMediaEngineEx = engine.cast().named("IUnknown::QueryInterface")?;
+            // A byte stream rather than an address: any path opens, whatever it holds (spaces, Arabic, a share).
+            let stream = media::create_file(
+                MF_ACCESSMODE_READ,
+                MF_OPENMODE_FAIL_IF_NOT_EXIST,
+                MF_FILEFLAGS_NONE,
+                path,
+            )?;
+            extended
+                .SetSourceFromByteStream(&stream, &BSTR::from(address(path)))
+                .named("IMFMediaEngineEx::SetSourceFromByteStream")?;
+        }
+        Ok(engine)
+    }
+}
+
+/// Stops `engine` and has it let go of what it plays.
+fn shut(engine: &IMFMediaEngine) {
+    // SAFETY: the engine is alive; pausing and shutting it down stops the sound before it is released.
+    unsafe {
+        let _ = engine.Pause();
+        let _ = engine.Shutdown();
     }
 }
 
@@ -422,8 +648,12 @@ fn as_duration(seconds: f64) -> Option<Duration> {
 
 /// The address that goes with the stream of the file at `path`, for the engine to tell its type by. Windows reads a
 /// broadcast's recording, and doesn't know every name that one has.
-fn address(path: &str) -> String {
-    let mut address = file_url(path);
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the stream is what is read, so the address that goes with it only names it"
+)]
+pub(super) fn address(path: &Path) -> String {
+    let mut address = file_url(&path.to_string_lossy());
     let is_recording = address
         .rsplit_once('.')
         .is_some_and(|(_, extension)| ["tp", "trp"].iter().any(|name| extension.eq_ignore_ascii_case(name)));
@@ -478,6 +708,7 @@ mod tests {
 
     #[test]
     fn a_recording_of_a_broadcast_has_a_name_that_windows_knows() {
+        let address = |path| address(Path::new(path));
         assert_eq!(address(r"D:\TV\news.tp"), "file:///D:/TV/news.tp.ts");
         assert_eq!(address(r"D:\TV\NEWS.TRP"), "file:///D:/TV/NEWS.TRP.ts");
         assert_eq!(address(r"D:\TV.tp\news.mp4"), "file:///D:/TV.tp/news.mp4");

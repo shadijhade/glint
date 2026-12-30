@@ -9,6 +9,9 @@
 //! APE…), makes the engine say [`Event::Failed`]. `media_tools::cant_play`'s card is shown then, which has FFmpeg make a
 //! copy that plays, and the player plays the copy. The engine's own error decides, not ffprobe's guess (`media_probe`'s
 //! `playable` goes by a list of codecs of its own, not by what Windows has).
+//!
+//! A video's sound that Windows lacks a codec for (AC-3 on a new Windows 11, DTS…) needs no copy: FFmpeg decodes it while
+//! the video plays (`mf`), and where there is no FFmpeg the player offers to install it (`silent`).
 
 mod cover;
 mod draw;
@@ -17,13 +20,14 @@ pub mod engine;
 pub(super) mod fake;
 pub mod mf;
 pub mod scrub;
+mod silent;
 pub mod sources;
 #[cfg(test)]
 mod tests;
 pub mod wave;
 
 pub use cover::Cover;
-pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
+pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError, Sound};
 pub use scrub::{Scrub, ShowingChanged};
 pub use sources::{PlayerSources, player_sources};
 
@@ -44,6 +48,7 @@ use glint_model::errors::WithSources;
 use glint_model::paths::into_text;
 use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::{KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Task, actions};
+use silent::Offer;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -198,6 +203,8 @@ pub struct PlayerView {
     /// The playable copy `CantPlay` made, when it did (`copy`).
     copy: Option<String>,
     facts: Facts,
+    /// To install FFmpeg, while the video's sound needs that.
+    offer: Option<Offer>,
     loaded: bool,
     position: f64,
     playback: Playback,
@@ -268,6 +275,7 @@ impl PlayerView {
             engine: None,
             copy: None,
             facts: Facts::default(),
+            offer: None,
             loaded: false,
             position: 0.,
             playback: Playback::Paused,
@@ -503,6 +511,7 @@ impl PlayerView {
         self.engine = None;
         self.retire_frame();
         self.facts = Facts::default();
+        self.offer = None;
         self.loaded = false;
         self.position = 0.;
         self.playback = Playback::Paused;
@@ -530,6 +539,7 @@ impl PlayerView {
             Event::Loaded(facts) => {
                 self.facts = facts;
                 self.loaded = true;
+                self.offer_ffmpeg(cx);
             }
             Event::Time(seconds) => {
                 if self.drag != Some(Drag::Seek) {
@@ -578,6 +588,7 @@ impl PlayerView {
                 error: MediaError::Encrypted,
                 ..
             }) => Trouble::new(t!("It's copy-protected.")),
+            PlayError::Engine(error) if error.is_no_device() => Trouble::new(silent::no_device()).passing(),
             PlayError::Engine(_) => {
                 if self.copy.is_none()
                     && let Some(file) = self.file.clone()
@@ -698,8 +709,12 @@ impl PlayerView {
         self.seek(now + delta, cx);
     }
 
-    /// Sets the volume, 0 to 1; raising it from nothing unmutes.
+    /// Sets the volume, 0 to 1; raising it from nothing unmutes. The next song or video begins as loud, so one whose sound
+    /// can't be played leaves it as it is.
     pub fn set_volume(&mut self, volume: f64, cx: &mut Context<Self>) {
+        if self.why_silent().is_some() {
+            return;
+        }
         let volume = volume.clamp(0., 1.);
         self.volume.level = volume;
         self.send(Command::Volume(volume));
@@ -713,6 +728,9 @@ impl PlayerView {
 
     /// The mute button and M.
     pub fn toggle_mute(&mut self, cx: &mut Context<Self>) {
+        if self.why_silent().is_some() {
+            return;
+        }
         self.volume.muted = !self.volume.muted;
         self.send(Command::Muted(self.volume.muted));
         cx.set_global(self.volume);

@@ -2,6 +2,7 @@
 //! without Windows' media engine. The Arabic UI and Arabic content are used where direction or text matters.
 
 mod cover;
+mod silent;
 
 use super::fake::{self, Answers, Opening};
 use super::scrub::{Scrub, ShowingChanged, frames_of};

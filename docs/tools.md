@@ -16,7 +16,7 @@ ripgrep and fd are the official Windows x64 releases, unmodified, installed next
 
 | Tool | In Glint | From (winget only when the release can't be downloaded) |
 | :--- | :--- | :--- |
-| [FFmpeg](https://ffmpeg.org/) | A video the preview can't play gets a copy that plays (with the PC's hardware encoder when it has one) | its release, 9.0.2 (with ffprobe); else winget `Gyan.FFmpeg.Essentials` |
+| [FFmpeg](https://ffmpeg.org/) | A video the preview can't play gets a copy that plays (with the PC's hardware encoder when it has one), and one whose sound Windows can't play is heard without a copy | its release, 9.0.2 (with ffprobe); else winget `Gyan.FFmpeg.Essentials` |
 | [Difftastic](https://github.com/Wilfred/difftastic) | Compare two files, and a changed file's **Changes**: code compared by its structure | its release, 0.72.0; else winget `Wilfred.difftastic` |
 | [jaq](https://github.com/01mf02/jaq) | jq filters over JSON, YAML and TOML in their preview | its GitHub release, v3.1.2 |
 | [7-Zip](https://7-zip.org) | Disk images, installers and packages opened like folders: ISO, IMG, VHD(X), VMDK, DMG, WIM, ext4/APFS images, NSIS installers, DEB, RPM | its release's installer, 26.06, whose 7z payload Glint unpacks itself (nothing in it runs); a 7-Zip installed in Program Files is used too |

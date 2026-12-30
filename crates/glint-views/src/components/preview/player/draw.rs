@@ -5,7 +5,7 @@ use super::engine::{Facts, Kind, clock, speed_label};
 use super::{
     CARD, CARD_COVER, CARD_PADDING, NARROW, Phase, Playback, PlayerView, SEEK_BIG, SEEK_SMALL, SeekBack10,
     SeekForward10, SeekLeft, SeekRight, ToEnd, ToStart, ToggleMute, TogglePlay, VOLUME_STEP, VolumeDown, VolumeLeft,
-    VolumeRight, VolumeUp, wave,
+    VolumeRight, VolumeUp, silent, wave,
 };
 use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::keyed::keyed;
@@ -124,6 +124,7 @@ impl Render for PlayerView {
             controls
         };
         let wave = (narrow && !little).then(|| self.wave_view(&t, window, cx)).flatten();
+        let offer = if little { None } else { self.offer_view(cx) };
         let padding = match (little, narrow) {
             _ if to_the_edge => 0.,
             (true, _) => 1.5,
@@ -134,7 +135,7 @@ impl Render for PlayerView {
         let parts = if on_card {
             vec![self.card(top, controls, wave)]
         } else {
-            [Some(top), Some(controls), wave].into_iter().flatten().collect()
+            [Some(top), Some(controls), wave, offer].into_iter().flatten().collect()
         };
         Room::around(col())
             .id("player")
@@ -484,17 +485,10 @@ impl PlayerView {
         }
     }
 
-    /// Play, the time, the seek bar, mute, volume and speed.
+    /// Play, the time, the seek bar, the sound and the speed.
     fn controls(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let small = |id: &'static str, glyph: IconName, label: SharedString| {
-            Button::new(id)
-                .ghost()
-                .compact()
-                .icon(glyph)
-                .accessibility_label(label.clone())
-                .tooltip(label)
-        };
-        let play = small(
+        let little = self.room.is_little(cx);
+        let play = small_button(
             "player-play",
             if self.waiting && self.playback == Playback::Playing {
                 IconName::LoaderCircle
@@ -510,19 +504,6 @@ impl PlayerView {
             },
         )
         .on_click(cx.listener(|this, _, window, cx| this.toggle_play(window, cx)));
-        let silent = self.volume.muted || self.volume.level <= 0.;
-        let mute = small(
-            "player-mute",
-            if silent {
-                IconName::VolumeX
-            } else if self.volume.level < 0.5 {
-                IconName::Volume1
-            } else {
-                IconName::Volume2
-            },
-            if silent { t!("Unmute") } else { t!("Mute") },
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.toggle_mute(cx)));
         let speed = Button::new("player-speed")
             .ghost()
             .compact()
@@ -558,12 +539,38 @@ impl PlayerView {
                     .child(play)
                     .child(timer)
                     .child(div().flex_1())
-                    .child(mute)
-                    .when(!self.room.is_little(cx), |row| {
-                        row.child(self.volume_view(t, window, cx)).child(speed)
-                    }),
+                    .children(self.sound_view(little, t, window, cx))
+                    .children((!little).then_some(speed)),
             )
             .into_any_element()
+    }
+
+    /// Mute and the volume, or why there is no sound.
+    fn sound_view(
+        &mut self,
+        little: bool,
+        t: &theme::Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        if let Some(why) = self.why_silent() {
+            return vec![silent::sign(why, !little && self.offer.is_some(), t)];
+        }
+        let muted = self.volume.muted || self.volume.level <= 0.;
+        let mute = small_button(
+            "player-mute",
+            if muted {
+                IconName::VolumeX
+            } else if self.volume.level < 0.5 {
+                IconName::Volume1
+            } else {
+                IconName::Volume2
+            },
+            if muted { t!("Unmute") } else { t!("Mute") },
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_mute(cx)));
+        let volume = (!little).then(|| self.volume_view(t, window, cx));
+        std::iter::once(mute.into_any_element()).chain(volume).collect()
     }
 
     /// The seek bar: a track, what has played, and a thumb.
@@ -623,6 +630,16 @@ impl PlayerView {
         )
         .into_any_element()
     }
+}
+
+/// One of the controls that is an icon, named by `label`.
+fn small_button(id: &'static str, glyph: IconName, label: SharedString) -> Button {
+    Button::new(id)
+        .ghost()
+        .compact()
+        .icon(glyph)
+        .accessibility_label(label.clone())
+        .tooltip(label)
 }
 
 /// How large a video's cover of `pixels` is by itself, on a screen with `density` of its own pixels to each of these.
