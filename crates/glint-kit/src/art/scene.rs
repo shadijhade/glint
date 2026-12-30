@@ -34,8 +34,8 @@ const HIGH: u16 = 1000;
 const STEP: u16 = 160;
 /// What is behind a head is made anew each time that gets this much wider: words are on a part of it.
 const HEAD_STEP: u16 = 32;
-/// And no wider than this, which is 16 MB.
-const WIDEST: u16 = 2560;
+/// And no wider than this, which is as wide as a large screen is, and 33 MB at the shape a scene has.
+const WIDEST: u16 = 3840;
 /// The most pixels of what is behind a head, across.
 const WIDEST_HEAD: u16 = 5120;
 /// The bytes to keep: the window's, and those Settings shows to choose from.

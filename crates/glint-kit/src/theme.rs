@@ -18,17 +18,20 @@
 use crate::unheard::{Unheard, unheard};
 use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
 use glint_model::style::{
-    AccentFrom, Address, Backcloth, Buttons, Color, Drawings, Drawn, Film, Glow, GlowShape, Head, HeadCover, Mirrors,
-    Motif, Names, Rows, SheetShape, Sky, StickOn, Stickers, Strokes, Style, Texture, Tiles, Tones,
+    AccentFrom, Address, Backcloth, BackdropFx, Buttons, Color, DayCycle, Drawings, Drawn, Emitters, Film, Glow,
+    GlowShape, Head, HeadCover, Mirrors, Motif, Names, PlaceKind, PostFx, Rows, SheetShape, Sky, StickOn, Stickers,
+    Strokes, Style, Texture, Tiles, Tones,
 };
 use glint_model::wallpaper::Percent;
 use gpui_kit::base::Root;
 use gpui_kit::component::{Theme, ThemeMode, WindowDots};
 use gpui_kit::{
-    Anchor, App, Global, Hsla, Pixels, SharedString, Styled, Window, WindowAppearance, WindowBackgroundAppearance,
-    hsla, px, rgb, transparent_black,
+    Anchor, App, Global, Hsla, Pixels, SharedString, Styled, Task, Window, WindowAppearance,
+    WindowBackgroundAppearance, hsla, px, rgb, transparent_black,
 };
+use std::borrow::Cow;
 use std::sync::LazyLock;
+use std::time::Duration;
 
 pub mod elevation;
 pub mod glass;
@@ -39,17 +42,19 @@ pub mod motion;
 mod outfit;
 mod palette;
 pub mod region;
+mod sculpt;
 pub mod size;
 mod turn;
 
-pub use ground::Ground;
+pub use ground::{Ground, Grounded};
 pub use inks::{Inks, ink, inks};
 pub use marks::{
-    Mark, fields_have_a_foot, here_mark, marks_are_solid, selected_mark, tab_mark, tabs_are_plain, tabs_are_solid,
+    Mark, Trim, fields_have_a_foot, here_mark, marks_are_solid, selected_mark, tab_mark, tabs_are_plain, tabs_are_solid,
 };
 pub use outfit::{Outfit, Wearing, wearing};
 pub use palette::{Dress, as_color, of_color};
 pub use region::Region;
+pub use sculpt::{Cornered, Sculpted, corner_shape, corner_shape_of, line, line_width, shape_window};
 use turn::Colors;
 
 /// Windows 11's UI font; Segoe UI before it.
@@ -504,6 +509,12 @@ impl From<&Settings> for Looks {
 /// What the theme is now: the looks that were chosen, and the facts the colors are made from with them.
 pub struct GlintTheme {
     looks: Looks,
+    /// The style of [`Looks::style`] as the window is drawn in it now ([`worn`]).
+    worn: Style,
+    /// The kind of place that is open, for a theme that is another in some ([`set_place`]).
+    place: Option<PlaceKind>,
+    /// The minute of the day that a theme which goes with the day is read at ([`at_minute`]).
+    minute: u16,
     backdrop: Option<WindowBackgroundAppearance>,
     windows_accent: Option<WindowsAccent>,
     /// Pixels in a rem: the text-size setting (14, 16 or 18).
@@ -517,12 +528,131 @@ impl GlintTheme {
     fn unapplied(looks: Looks) -> Self {
         Self {
             rem: pixels_of(looks.font_size),
+            worn: looks.style.clone(),
+            place: None,
+            minute: NOON,
             looks,
             backdrop: None,
             windows_accent: None,
             head_font: None,
         }
     }
+}
+
+/// The minute of the day that tests are at until they say another: noon.
+const NOON: u16 = 12 * 60;
+
+/// `style` as a window is drawn in it: in the `dark` or in the light, `minute` after midnight where it goes with the day,
+/// and in a place of the kind `place` where it is another there. What draws the window asks for none of the three again.
+fn worn(style: &Style, dark: bool, minute: u16, place: Option<PlaceKind>) -> Style {
+    let of_mode = style.resolved_for(dark);
+    let of_time = match &of_mode.cycle {
+        Some(cycle) => Cow::Owned(cycle.at(&of_mode, minute)),
+        None => of_mode,
+    };
+    let mut worn = match place {
+        Some(kind) => of_time.in_place(kind).into_owned(),
+        None => of_time.into_owned(),
+    };
+    // What is stuck on the window in the other mode alone isn't there in this one.
+    if worn.stickers.iter().any(|sticker| !sticker.is_in(dark)) {
+        let there = worn.stickers.iter().filter(|sticker| sticker.is_in(dark));
+        worn.stickers = there.cloned().collect();
+    }
+    worn
+}
+
+/// The minute of the day it is, for a theme that goes with the day. In a test it is the one that the test says
+/// ([`at_minute`]): what is drawn there is the same at every hour.
+fn minute_now(cx: &App) -> u16 {
+    if cfg!(any(test, feature = "test-support")) {
+        cx.try_global::<GlintTheme>().map_or(NOON, |theme| theme.minute)
+    } else {
+        DayCycle::minute_now()
+    }
+}
+
+/// Keeps a theme that goes with the day at the time it is. It is there only while such a theme is on.
+struct DayWatch {
+    _each_minute: Task<()>,
+}
+
+impl Global for DayWatch {}
+
+/// Whether one of the app's windows is seen: its frames are shown.
+fn a_window_is_seen(cx: &mut App) -> bool {
+    let seen = |window: gpui_kit::AnyWindowHandle, cx: &mut App| window.update(cx, |_, window, _| window.is_visible());
+    cx.windows().into_iter().any(|window| seen(window, cx).unwrap_or(false))
+}
+
+/// Starts to read the time once a minute where the theme that is on goes with the day, and stops where none does. Nothing
+/// is done between two of these, and nothing at all while no window is seen.
+fn watch_the_day(cx: &mut App) {
+    let goes = cx.global::<GlintTheme>().looks.style.cycle.is_some();
+    if !goes {
+        if cx.has_global::<DayWatch>() {
+            cx.remove_global::<DayWatch>();
+        }
+        return;
+    }
+    if cx.has_global::<DayWatch>() {
+        return;
+    }
+    let each_minute = cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor()
+                .timer(Duration::from_secs(DayCycle::STEP))
+                .await;
+            cx.update(|cx| {
+                if a_window_is_seen(cx) {
+                    at_minute(cx, minute_now(cx));
+                }
+            });
+        }
+    });
+    cx.set_global(DayWatch {
+        _each_minute: each_minute,
+    });
+}
+
+/// Has a theme that goes with the day be what it is `minute` after midnight. The colors go there over a moment.
+pub fn at_minute(cx: &mut App, minute: u16) {
+    let Some(theme) = cx.try_global::<GlintTheme>() else {
+        return;
+    };
+    if theme.minute == minute {
+        return;
+    }
+    let goes = theme.looks.style.cycle.is_some();
+    cx.global_mut::<GlintTheme>().minute = minute;
+    if goes {
+        apply_to(cx, true);
+    }
+}
+
+/// Says what kind of place is open in the window in front, or that it is none a theme knows. A theme that is another in
+/// such places turns to what it is there over a moment; with any other theme nothing is done.
+pub fn set_place(cx: &mut App, place: Option<PlaceKind>) {
+    let Some(theme) = cx.try_global::<GlintTheme>() else {
+        return;
+    };
+    if theme.place == place {
+        return;
+    }
+    let moods = &theme.looks.style.moods;
+    let changes = [theme.place, place]
+        .into_iter()
+        .flatten()
+        .any(|kind| moods.of(kind).is_some());
+    cx.global_mut::<GlintTheme>().place = place;
+    if changes {
+        apply_to(cx, true);
+    }
+}
+
+/// The kind of place that the theme is drawn for now ([`set_place`]).
+pub fn place(cx: &App) -> Option<PlaceKind> {
+    cx.try_global::<GlintTheme>().and_then(|theme| theme.place)
 }
 
 impl Global for GlintTheme {}
@@ -617,7 +747,11 @@ pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
     if theme.looks == looks {
         return false;
     }
-    cx.global_mut::<GlintTheme>().looks = looks;
+    // What asks for the style before [`apply`] has what was chosen now, as the window is going to wear it.
+    let worn = worn(&looks.style, is_dark_in(looks.theme, cx), minute_now(cx), theme.place);
+    let theme = cx.global_mut::<GlintTheme>();
+    theme.looks = looks;
+    theme.worn = worn;
     true
 }
 
@@ -957,40 +1091,37 @@ pub fn init(cx: &mut App) {
 /// Glint's colors in the `dark` or in the light, with the accent that is chosen: for a picture of the mode it isn't in.
 pub fn dress_in(dark: bool, cx: &App) -> Dress {
     let theme = cx.global::<GlintTheme>();
-    dress_of(
-        &theme.looks,
-        dark,
-        theme.windows_accent.as_ref(),
-        theme.backdrop.is_some(),
-    )
+    let style = worn(&theme.looks.style, dark, theme.minute, theme.place);
+    let (known, over_material) = (theme.windows_accent.as_ref(), theme.backdrop.is_some());
+    dress_of(&style, theme.looks.accent, dark, known, over_material)
 }
 
-/// The colors of `looks` in the `dark` or in the light, `over_material` of Windows' or not. Windows' accent color is `known`,
-/// or isn't yet.
-fn dress_of(looks: &Looks, dark: bool, known: Option<&WindowsAccent>, over_material: bool) -> Dress {
+/// The colors of `style`, which is one that a window is drawn in ([`worn`]), in the `dark` or in the light, with the accent
+/// from where `accent` says, `over_material` of Windows' or not. Windows' accent color is `known`, or isn't yet.
+fn dress_of(style: &Style, accent: Accent, dark: bool, known: Option<&WindowsAccent>, over_material: bool) -> Dress {
     let tokens = |accent| {
         let tokens = Tokens::new(dark, accent);
         if over_material { tokens.over_material() } else { tokens }
     };
-    let of_theme = looks.style.accent == AccentFrom::Windows;
-    match known.filter(|_| of_theme || looks.accent == Accent::Windows) {
-        Some(accent) => Dress::new(tokens(Some(accent)), &looks.style.in_windows()),
-        None => Dress::new(tokens(None), &looks.style),
+    let of_theme = style.accent == AccentFrom::Windows;
+    match known.filter(|_| of_theme || accent == Accent::Windows) {
+        Some(accent) => Dress::new(tokens(Some(accent)), &style.in_windows()),
+        None => Dress::new(tokens(None), style),
     }
 }
 
 /// Glint's colors in the `dark` or in the light, dressed as `style` says: for a picture of a theme that isn't on.
 #[must_use]
 pub fn dress_with(dark: bool, style: &Style) -> Dress {
-    Dress::new(Tokens::new(dark, None), style)
+    Dress::new(Tokens::new(dark, None), &style.resolved_for(dark))
 }
 
-/// What a style says that the theme is made from, as it was chosen. Where the window's parts stand is not in it.
+/// What a style says that the theme is made from, as the window is drawn in it now: in the mode that is on, at this time
+/// of day and in the place that is open. Where the window's parts stand is not in it.
 fn style(cx: &App) -> &Style {
     /// What Glint has until the theme is first applied.
     static USUAL: LazyLock<Style> = LazyLock::new(Style::default);
-    cx.try_global::<GlintTheme>()
-        .map_or(&*USUAL, |theme| &theme.looks.style)
+    cx.try_global::<GlintTheme>().map_or(&*USUAL, |theme| &theme.worn)
 }
 
 /// The light behind the window, as it was chosen.
@@ -1088,6 +1219,21 @@ pub fn emblem(cx: &App) -> Option<&Motif> {
 /// What is stuck on the window.
 pub fn stickers(cx: &App) -> &Stickers {
     &style(cx).stickers
+}
+
+/// What falls, rises or drifts over the window.
+pub fn emitters(cx: &App) -> &Emitters {
+    &style(cx).emitters
+}
+
+/// The picture behind the window that is worked out, where the theme has one.
+pub fn backdrop_fx(cx: &App) -> Option<&BackdropFx> {
+    style(cx).backdrop.as_ref()
+}
+
+/// What is done to the picture of the whole window once it is drawn.
+pub fn post_fx(cx: &App) -> &PostFx {
+    &style(cx).post
 }
 
 /// Whether the theme has anything under what is written on the sheet or on the part of the window that is being made: a scene,
@@ -1230,11 +1376,13 @@ const MATERIAL: Percent = Percent::new(50);
 fn apply_to(cx: &mut App, gently: bool) {
     #[cfg(any(test, feature = "test-support"))]
     cx.set_global(Applied(times_applied(cx) + 1));
-    let (looks, windows_accent) = {
+    let (looks, windows_accent, place) = {
         let theme = cx.global::<GlintTheme>();
-        (theme.looks.clone(), theme.windows_accent.clone())
+        (theme.looks.clone(), theme.windows_accent.clone(), theme.place)
     };
     let dark = is_dark_in(looks.theme, cx);
+    let minute = minute_now(cx);
+    let style = worn(&looks.style, dark, minute, place);
     // The menus that Windows draws for Glint go with it: the tray icon's, and Windows' own for files and folders.
     glint_win::menu::set_dark(dark);
     let backdrop = if looks.backdrop == Backdrop::Mica {
@@ -1242,16 +1390,15 @@ fn apply_to(cx: &mut App, gently: bool) {
     } else {
         None
     };
-    let mut dressed = dress_of(&looks, dark, windows_accent.as_ref(), backdrop.is_some());
+    let mut dressed = dress_of(&style, looks.accent, dark, windows_accent.as_ref(), backdrop.is_some());
     if let Some(cover) = looks.picture {
         dressed.sheet = dressed.sheet.over_picture(cover);
     }
     let text_system = cx.text_system();
     text_system.set_heavier(looks.text_weight.raise());
     text_system.set_locale(crate::i18n::language().text_locale());
-    size::Sizes::of(&looks.style).put();
-    motion::set(looks.style.motion);
-    let style = &looks.style;
+    size::Sizes::of(&style).put();
+    motion::set(style.motion);
     let has_own = style.palette(dark).window.is_some();
     let desktop = if has_own { style.glow.desktop } else { MATERIAL };
     let colors = Colors::new(dressed, backdrop.map(|_| desktop), looks.picture.is_some());
@@ -1259,9 +1406,14 @@ fn apply_to(cx: &mut App, gently: bool) {
         rem: pixels_of(looks.font_size),
         head_font: None,
         looks,
+        worn: style,
+        place,
+        minute,
         backdrop,
         windows_accent,
     });
+    watch_the_day(cx);
+    sculpt::shape_windows(cx);
     turn::show(colors, gently, cx);
     dress(cx);
 }
@@ -1315,7 +1467,8 @@ fn mode_of(tokens: &Tokens) -> ThemeMode {
 /// made to the theme before. It draws every window again.
 fn wear(cx: &mut App, colors: &Colors, edit: impl FnOnce(&mut Theme)) {
     let (sheet, bars, dim) = (&colors.dress.sheet, colors.bars, colors.dim);
-    let (glass, foot) = (floating_glass(style(cx), sheet), fields_have_a_foot(cx));
+    let glass = floating_glass(style(cx), sheet).map(|glass| glass::lit(glass, cx));
+    let foot = fields_have_a_foot(cx);
     Theme::update(cx, |theme| {
         edit(theme);
         theme.glass = glass;
@@ -1779,3 +1932,5 @@ pub fn mono_font(cx: &App) -> SharedString {
 mod tests;
 #[cfg(test)]
 mod tests_dress;
+#[cfg(test)]
+mod tests_worn;

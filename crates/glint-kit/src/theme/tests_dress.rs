@@ -433,29 +433,58 @@ fn what_is_selected_is_marked_as_was_chosen(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();
     cx.update(|cx| {
         gpui_kit::init(cx);
-        let mut mark = |marks| {
+        let mark = |marks, cx: &mut App| {
             let mut settings = Settings::default();
             settings.style.marks = marks;
             set_looks(cx, Looks::from(&settings));
             apply(cx);
             (selected_mark(false, cx), selected_mark(true, cx), tokens(cx).clone())
         };
-        let (fill, away, t) = mark(Marks::Fill);
+        let (fill, away, t) = mark(Marks::Fill, cx);
         assert_eq!(
             (fill.fill, fill.line, fill.text),
             (Ground::plain(t.selected), None, None)
         );
         assert_eq!(away.fill, Ground::plain(t.selected_inactive));
-        let (outline, away, t) = mark(Marks::Outline);
+        let (outline, away, t) = mark(Marks::Outline, cx);
         assert!(outline.fill.opacity(1.).from.a.abs() < f32::EPSILON);
         assert_eq!(outline.edge, t.primary);
         assert_ne!(away.edge, t.primary, "the pane the keyboard isn't in");
-        let (line, _, t) = mark(Marks::Line);
+        let (line, _, t) = mark(Marks::Line, cx);
         assert_eq!(line.line, Some(t.primary));
         assert!(line.fill.from.a < t.selected.a);
-        let (solid, away, t) = mark(Marks::Solid);
+        let (solid, away, t) = mark(Marks::Solid, cx);
         assert!(solid.text.is_some() && away.text.is_none());
         assert_eq!(as_color(solid.fill.from), as_color(t.primary));
+        assert!(
+            [fill, outline, line, solid]
+                .iter()
+                .all(|mark| mark.trim.is_none() && mark.trim(px(6.), cx).is_none())
+        );
+        // Ticks stand where an outline would, a light is under the fill, and both are in the color of what marks.
+        let (ticks, away, t) = mark(Marks::Brackets, cx);
+        assert_eq!(ticks.trim, Some(Trim::Brackets(t.primary)));
+        assert!(ticks.edge.a.abs() < f32::EPSILON && ticks.fill.from.a.abs() < f32::EPSILON);
+        assert!(matches!(away.trim, Some(Trim::Brackets(color)) if color != t.primary));
+        assert!(ticks.trim(px(6.), cx).is_some());
+        let (glow, _, t) = mark(Marks::Glow, cx);
+        assert_eq!(
+            (glow.trim, glow.fill),
+            (Some(Trim::Glow(t.primary)), Ground::plain(t.selected))
+        );
+        assert!(glow.trim(px(6.), cx).is_some());
+        // A theme without a frame of its own marks with an outline, and one that has it with that.
+        let (frame, _, t) = mark(Marks::Frame, cx);
+        assert_eq!((frame.trim, frame.edge), (None, t.primary));
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 30 30\"><path d=\"M0 0h30v30H0z\"/></svg>";
+        let mut settings = Settings::default();
+        settings.style.marks = Marks::Frame;
+        settings.style.drawings = Drawings::default().with(Drawings::FRAME_SELECTED, Drawing::read(svg).ok());
+        set_looks(cx, Looks::from(&settings));
+        apply(cx);
+        let (frame, shown) = (selected_mark(false, cx), here_mark(cx));
+        assert_eq!((frame.trim, shown.trim), (Some(Trim::Frame), Some(Trim::Frame)));
+        assert!(frame.edge.a.abs() < f32::EPSILON && frame.trim(px(6.), cx).is_some());
     });
 }
 
@@ -575,4 +604,24 @@ fn a_shadow_that_is_beside_a_thing_alone_is_as_deep_as_one_round_it(cx: &mut gpu
         let ink = tokens(cx).foreground;
         assert_eq!(hard, [(px(4.), ink.into())]);
     });
+}
+
+#[test]
+fn a_part_that_is_filled_with_many_colors_has_their_picture() {
+    let many = fill("conic(#1b1030, #402060, #1b1030)");
+    let style = Style {
+        dark: Palette {
+            window: Some(many),
+            sidebar: Some(many),
+            ..Palette::default()
+        },
+        ..Style::default()
+    };
+    let dress = dress_with(true, &style);
+    assert!(dress.window().is_rich() && dress.of(Region::Rail).ground.is_rich());
+    assert!(!dress.sheet.ground.is_rich(), "the sheet the files are on is one color");
+    assert!(
+        !dress_with(false, &style).window().is_rich(),
+        "and the other mode is as it was"
+    );
 }

@@ -167,6 +167,14 @@ impl DayCycle {
     /// How long the colors stay what they are before they are worked out again, in seconds: nobody sees a minute of
     /// an hour's way.
     pub const STEP: u64 = 60;
+
+    /// The minute of the day it is on this PC's clock: 0 at midnight.
+    #[must_use]
+    pub fn minute_now() -> u16 {
+        use chrono::Timelike as _;
+        let now = chrono::Local::now();
+        u16::try_from(now.hour() * 60 + now.minute()).unwrap_or_default() % DAY
+    }
 }
 
 impl Serialize for DayCycle {

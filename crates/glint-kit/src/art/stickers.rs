@@ -1,19 +1,20 @@
 //! What a person stuck on their window ([`Sticker`]): behind everything, on the sheet under the files, behind the folder's
 //! name and out over the top of that, or over all of it, where the pointer goes through them. Some of them move, by the clock
-//! that the weather has too.
+//! that the weather has too: they float, swing and breathe, show one drawing after another, and go a little of the way
+//! that the files and the pointer go.
 
 use super::own::{Asked, Pose};
 use super::page::{Line, Page, Script, Stretch};
 use super::{motif, own, small, weather};
 use crate::theme;
 use glint_model::num::saturating_u8;
-use glint_model::style::{self, Mirrors, Motif, Moves, Spot, StickOn, Sticker};
+use glint_model::style::{self, Drawing, Mirrors, Motif, Moves, Spot, StickOn, Sticker};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, AvailableSpace, Bounds, ContentMask, Corners, Pixels, Point, Size, Window, canvas, div, point, px,
-    size,
+    AnyElement, App, AvailableSpace, Bounds, ContentMask, Corners, DispatchPhase, MouseMoveEvent, Pixels, Point, Size,
+    Window, WindowId, canvas, div, point, px, radians, size,
 };
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -22,6 +23,51 @@ thread_local! {
     static ROOMS: Cell<[Option<Room>; StickOn::ALL.len()]> = const { Cell::new([None; StickOn::ALL.len()]) };
     /// Whether all of them are at their places, since the pointer has hold of one.
     static HELD: Cell<bool> = const { Cell::new(false) };
+    /// How far the files are scrolled in the windows that said so last, across and down, in pixels.
+    static SCROLLED: RefCell<Vec<(WindowId, (f32, f32))>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Of how many windows it is known how far their files are scrolled.
+const WINDOWS: usize = 16;
+
+/// Notes how far the files of `window` are scrolled, for what is stuck on it and goes a little of that way, and has it drawn
+/// again where something does. Said by whoever shows the files, each time they are somewhere else.
+pub fn files_scrolled(by: Point<Pixels>, window: &Window, cx: &mut App) {
+    let (id, by) = (window.window_handle().window_id(), (f32::from(by.x), f32::from(by.y)));
+    let is_elsewhere = SCROLLED.with_borrow_mut(|all| note_scrolled(all, id, by));
+    let goes_with = |sticker: &Sticker| sticker.parallax.scroll_x != 0 || sticker.parallax.scroll_y != 0;
+    let stuck = !cx.reduce_motion() && theme::stickers(cx).iter().any(goes_with);
+    if is_elsewhere && (stuck || super::backdrop::goes_with_files(cx)) {
+        // Once whatever goes on now is over: a window that is being drawn can't be asked to be drawn.
+        window.defer(cx, |window, _| window.refresh());
+    }
+}
+
+/// Notes in `all` that the files of the window `id` are scrolled `by` so much. Says whether that is news.
+fn note_scrolled(all: &mut Vec<(WindowId, (f32, f32))>, id: WindowId, by: (f32, f32)) -> bool {
+    let far = |(across, down): (f32, f32), (to_across, to_down): (f32, f32)| {
+        (across - to_across).abs().max((down - to_down).abs())
+    };
+    if let Some((_, kept)) = all.iter_mut().find(|(window, _)| *window == id) {
+        let is_elsewhere = far(*kept, by) > 0.01;
+        *kept = by;
+        return is_elsewhere;
+    }
+    if all.len() >= WINDOWS {
+        all.remove(0);
+    }
+    all.push((id, by));
+    far(by, (0., 0.)) > 0.01
+}
+
+/// How far the files of `window` are scrolled, as far as anyone said.
+pub(super) fn scrolled(window: &Window) -> (f32, f32) {
+    let id = window.window_handle().window_id();
+    SCROLLED.with_borrow(|all| {
+        all.iter()
+            .find(|(window, _)| *window == id)
+            .map_or((0., 0.), |(_, by)| *by)
+    })
 }
 
 /// Where the lines of a head are on it, in pixels of the window from its corner at the top and the left: the name of the
@@ -300,7 +346,30 @@ fn seen(sticker: &Sticker, cx: &App) -> Sticker {
     if sticker.mirrors && crate::i18n::is_rtl() && theme::mirrors(cx) == Mirrors::All {
         (sticker.flip, sticker.turn) = (!sticker.flip, -sticker.turn);
     }
+    if crate::i18n::is_rtl() {
+        // The point it hangs from is at the side it is on as the window is read.
+        let (along, down) = sticker.pivot.at();
+        sticker.pivot = Spot::of((2 - along.min(2), down));
+    }
     sticker
+}
+
+/// How long it is until `sticker` is drawn again: it moves, or it shows another drawing.
+fn step_of(sticker: &Sticker) -> Option<u64> {
+    sticker.moves.step().into_iter().chain(sticker.frame_step()).min()
+}
+
+/// Whether `sticker` goes with the pointer.
+const fn goes_with_pointer(sticker: &Sticker) -> bool {
+    sticker.parallax.pointer_x != 0 || sticker.parallax.pointer_y != 0
+}
+
+/// How far `sticker` is beside its place in the room `whole`, across and down, since the files of `window` are scrolled
+/// and its pointer is where it is.
+fn gone_with(sticker: &Sticker, whole: Bounds<Pixels>, window: &Window) -> (f32, f32) {
+    let pointer = window.mouse_position() - whole.center();
+    let pointer = (f32::from(pointer.x), f32::from(pointer.y));
+    sticker.parallax.shift(scrolled(window), pointer)
 }
 
 /// The stickers `all` that are on `layer`, over all of the box this is put in, whose corners are `round`. They let the pointer
@@ -335,10 +404,12 @@ fn stuck(
     let mut on = all.iter().filter(|sticker| sticker.is_on(layer)).peekable();
     on.peek()?;
     let steps = on.clone().filter_map(|sticker| {
-        let step = sticker.moves.step()?;
+        let step = step_of(sticker)?;
         Some((sticker.clone(), sides_of(sticker, cx).height.into(), step))
     });
     let steps: Vec<(Sticker, f32, u64)> = steps.collect();
+    // What goes with the pointer is drawn again wherever that goes: never in a picture of a window, which has none.
+    let with_pointer = small::clock().is_none() && !cx.reduce_motion() && on.clone().any(goes_with_pointer);
     let at = files.cloned();
     let note = move |whole: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
         let room = Room::of(whole, at.as_ref());
@@ -357,7 +428,16 @@ fn stuck(
             note_room(StickOn::Breakout, Some(room));
         }
     };
-    let noted = canvas(note, |_, (), _, _| ()).absolute().inset_0();
+    let follow = move |_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App| {
+        if with_pointer && !HELD.get() {
+            window.on_mouse_event(|_: &MouseMoveEvent, phase, window, _| {
+                if phase == DispatchPhase::Bubble {
+                    window.refresh();
+                }
+            });
+        }
+    };
+    let noted = canvas(note, follow).absolute().inset_0();
     let whole = div().absolute().inset_0().overflow_hidden().child(noted);
     let drawn = on.filter_map(|sticker| {
         // One that goes on over the top isn't cut at the corners there.
@@ -452,6 +532,16 @@ fn round_at(place: Bounds<Pixels>, room: Bounds<Pixels>, round: Corners<Pixels>)
     }
 }
 
+/// The first drawing of `sticker` where it shows one after another, as `ask` asks for a drawing of it: it stands in for one
+/// that isn't made yet. The others are asked for here, before their turn comes. `None` for a sticker that shows one alone.
+fn first_of(sticker: &Sticker, ask: &impl Fn(&Drawing) -> Asked, cx: &App) -> Option<(Asked, Drawing)> {
+    sticker.frame_step()?;
+    for next in sticker.frames.iter().filter_map(|frame| motif::drawing(frame, cx)) {
+        own::picture_soon(&next, ask(&next), cx);
+    }
+    motif::drawing(&sticker.draw, cx).map(|first| (ask(&first), first))
+}
+
 /// A `part` of `sticker` in its place in the box this is put in, over all of it, under the `files` or behind what is `written`
 /// there.
 fn one(
@@ -462,47 +552,69 @@ fn one(
     written: Option<Written>,
     cx: &App,
 ) -> Option<AnyElement> {
-    let time = if HELD.get() { 0. } else { weather::time() };
+    let held = HELD.get();
+    let time = if held { 0. } else { weather::time() };
     let sides = sides_of(sticker, cx);
     let (high, color) = (px(f32::from(sticker.size)), theme::ink(sticker.ink, cx));
-    let pale = sticker.moved(time, 0., 0., 0.).seen;
-    let layer = div().absolute().inset_0().opacity(sticker.strength.share() * pale);
+    // How plain it is, how far it is turned and how large it is by now, wherever it is.
+    let now = sticker.moved(time, 0., 0., 0.);
+    let layer = div().absolute().inset_0().opacity(sticker.strength.share() * now.seen);
+    // It goes with the files and the pointer while things move at all, and never in a picture of a window.
+    let follows = !held && !sticker.parallax.is_none() && small::clock().is_none() && !cx.reduce_motion();
     // Where it is at rest, and where its middle is by now. None where there is no room for it.
     let places = {
         let (sticker, files) = (sticker.clone(), files.cloned());
-        move |whole: Bounds<Pixels>| {
+        move |whole: Bounds<Pixels>, window: &Window| {
             let room = Room::of(whole, files.as_ref());
             let place = place_of(&sticker, room, sides);
             // One that goes by does that through all of it.
             let from_left = f32::from(place.left() - whole.left());
             let moved = sticker.moved(time, from_left, whole.size.width.into(), sides.width.into());
-            let middle = place.center() + point(px(moved.across), px(moved.down));
+            let with = if follows {
+                gone_with(&sticker, whole, window)
+            } else {
+                (0., 0.)
+            };
+            let middle = place.center() + point(px(moved.across + with.0), px(moved.down + with.1));
             room.has(&sticker, sides.height.into()).then_some((place, middle))
         }
     };
     let written = written.filter(|_| sticker.moves != Moves::Passes);
-    if let Some(drawing) = motif::drawing(&sticker.draw, cx) {
+    // What it shows by now, where it shows one drawing after another.
+    let shown = sticker.shown(time);
+    if let Some(drawing) = motif::drawing(shown, cx) {
         // Its colors are those of the part of the window that this is made for.
-        let asked = Asked::of(&drawing, (sides.width, sides.height), color, None, sticker.into(), cx);
+        let pose = Pose::from(sticker);
+        let ask = |drawing: &Drawing| Asked::of(drawing, (sides.width, sides.height), color, None, pose, cx);
+        let asked = ask(&drawing);
+        let first = first_of(sticker, &ask, cx);
         let seen = saturating_u8((sticker.strength.share() * 100.).round());
-        let moves = sticker.moves != Moves::Still;
+        let moves = sticker.moves != Moves::Still || follows;
+        let turns = matches!(sticker.moves, Moves::Swings | Moves::Bobs);
         let sticker = sticker.clone();
         let paint = move |room: Bounds<Pixels>, (): (), window: &mut Window, cx: &mut App| {
-            let Some((rests, middle)) = places(room) else {
+            let Some((rests, middle)) = places(room, window) else {
                 return;
             };
-            let script = written.and_then(|written| written.over(rests, room, asked.device(), seen));
-            let Some((picture, pose)) = own::picture_soon(&drawing, asked.under(script), cx) else {
+            let script = |asked: Asked| written.and_then(|written| written.over(rests, room, asked.device(), seen));
+            let made = own::picture_soon(&drawing, asked.under(script(asked)), cx).or_else(|| {
+                let (asked, first) = first.as_ref()?;
+                own::picture_soon(first, asked.under(script(*asked)), cx)
+            });
+            let Some((picture, pose)) = made else {
                 return;
             };
             // One that is still turned as it was goes about the same middle. What is over the edge of the room ends there, at
             // its round corners too.
-            let place = Bounds::centered_at(middle, sides_turned(&sticker, pose.turn, cx));
+            let own = sides_turned(&sticker, pose.turn, cx);
+            let place = Bounds::centered_at(middle, size(own.width * now.scale, own.height * now.scale));
             let (room, round) = match part {
                 Part::Within => (room, round),
                 Part::Over => (over(room), Corners::default()),
             };
-            let painted = if moves {
+            let painted = if turns {
+                window.paint_image_turned(room, place, round, radians(now.turn.to_radians()), &picture)
+            } else if moves {
                 window.paint_image_between_pixels(room, place, round, &picture)
             } else {
                 window.paint_image(room, place, round_at(place, room, round), picture, 0, false)
@@ -513,7 +625,7 @@ fn one(
         };
         return Some(layer.child(canvas(|_, _, _| (), paint).size_full()).into_any_element());
     }
-    let (drawn, _) = motif(&sticker.draw, high, Pose::from(sticker), color, cx)?;
+    let (drawn, _) = motif::moved(shown, high, Pose::from(sticker), (now.turn, now.scale), color, cx)?;
     // Words are never quite as wide as their letters: they end where their spot is at the end.
     let ends = match sticker.at.at().0 {
         1 => None,
@@ -532,7 +644,7 @@ fn one(
         0.25
     };
     let make = move |room: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
-        let (rests, middle) = places(room)?;
+        let (rests, middle) = places(room, window)?;
         let left = written.map_or(1., |written| written.leaves(rests, room));
         let place = Bounds::centered_at(middle, sides);
         let mut held = held.opacity(least + (1. - least) * left).into_any_element();
@@ -732,6 +844,108 @@ mod tests {
         hold_stickers(true);
         assert!(!drawn(Moves::Floats, 0, cx), "the pointer has hold of one");
         hold_stickers(false);
+    }
+
+    /// A candle flickers though it stays where it is, and what goes with the pointer is drawn again where that goes.
+    #[gpui_kit::test]
+    fn a_window_is_drawn_again_for_one_that_shows_another_drawing_or_goes_with_the_pointer(cx: &mut TestAppContext) {
+        struct Shows(Vec<Sticker>, usize);
+        impl Render for Shows {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                self.1 += 1;
+                div()
+                    .size_full()
+                    .children(stickers(&self.0, StickOn::Top, Corners::default(), cx))
+            }
+        }
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let cat = || Sticker {
+            on: StickOn::Top,
+            ..Sticker::new(Motif::parse("cat").expect("a sign"))
+        };
+        let flickers = Sticker {
+            frames: [Motif::parse("dog").expect("a sign")].into_iter().collect(),
+            fps: 8,
+            ..cat()
+        };
+        assert_eq!((step_of(&cat()), step_of(&flickers)), (None, Some(125)));
+        assert_eq!(flickers.shown(0.), &flickers.draw);
+        assert_eq!(Some(flickers.shown(0.13)), flickers.frames.first());
+        let with_pointer = Sticker {
+            parallax: style::Parallax {
+                pointer_x: 50,
+                ..style::Parallax::default()
+            },
+            ..cat()
+        };
+        let drawn = |sticker: Sticker, moves_pointer: bool, cx: &mut TestAppContext| {
+            let (view, window) = cx.add_window_view(|_, _| Shows(vec![sticker], 0));
+            window.run_until_parked();
+            window.update(|window, _| window.activate_window());
+            window.run_until_parked();
+            let before = view.read_with(window, |view, _| view.1);
+            if moves_pointer {
+                window.simulate_mouse_move(point(px(300.), px(200.)), None, gpui_kit::Modifiers::default());
+            }
+            window.executor().advance_clock(Duration::from_millis(200));
+            window.run_until_parked();
+            view.read_with(window, |view, _| view.1) > before
+        };
+        assert!(drawn(flickers, false, cx));
+        assert!(!drawn(cat(), true, cx), "it goes with nothing");
+        assert!(drawn(with_pointer.clone(), true, cx));
+        assert!(!drawn(with_pointer.clone(), false, cx), "the pointer is where it was");
+        cx.update(|cx| cx.set_reduce_motion(true));
+        assert!(!drawn(with_pointer, true, cx), "nothing moves where animations are off");
+        cx.update(|cx| cx.set_reduce_motion(false));
+    }
+
+    #[test]
+    fn how_far_the_files_are_scrolled_is_news_once_for_each_window() {
+        let id = |nth: u64| WindowId::from(nth);
+        let mut all = Vec::new();
+        assert!(!note_scrolled(&mut all, id(1), (0., 0.)), "they are where they begin");
+        assert!(note_scrolled(&mut all, id(1), (0., 40.)));
+        assert!(!note_scrolled(&mut all, id(1), (0., 40.)));
+        assert!(
+            note_scrolled(&mut all, id(2), (0., 40.)),
+            "another window's are its own"
+        );
+        assert!(note_scrolled(&mut all, id(1), (0., 0.)));
+        for nth in 3..40 {
+            note_scrolled(&mut all, id(nth), (0., 1.));
+        }
+        assert_eq!(all.len(), WINDOWS);
+        assert!(
+            all.iter().all(|(window, _)| *window != id(1)),
+            "the oldest are forgotten"
+        );
+    }
+
+    #[gpui_kit::test]
+    fn what_swings_hangs_from_the_side_it_is_on_as_the_window_is_read(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        cx.update(|cx| {
+            let hangs = Sticker {
+                pivot: Spot::TopStart,
+                moves: Moves::Swings,
+                ..Sticker::new(Motif::parse("cat").expect("a sign"))
+            };
+            assert_eq!(seen(&hangs, cx).pivot, Spot::TopStart);
+            testing::set_rtl(true);
+            assert_eq!(seen(&hangs, cx).pivot, Spot::TopEnd);
+            let middle = Sticker {
+                pivot: Spot::Top,
+                ..hangs.clone()
+            };
+            assert_eq!(seen(&middle, cx).pivot, Spot::Top);
+            testing::set_rtl(false);
+            // It is turned about that point: its middle goes the other way than its foot would.
+            let swung = hangs.moved(1., 0., 800., 120.);
+            assert!(swung.turn.abs() > 0.1 && (swung.scale - 1.).abs() < f32::EPSILON);
+        });
     }
 
     #[test]

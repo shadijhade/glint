@@ -12,7 +12,9 @@
 use super::{Key, Shape, glyph};
 use crate::kit::IconName;
 use crate::theme::{self, Inks, Tokens};
-use glint_model::style::{Color, Drawing, Drawings, Icons, Mirrors, Motif, Style};
+use glint_model::file_types::Icon as KindIcon;
+use glint_model::paths::KnownId;
+use glint_model::style::{BackdropFx, Color, Drawing, Drawings, Icons, Mirrors, Motif, Style};
 use gpui_kit::App;
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -65,6 +67,28 @@ pub(super) fn own(names: &[&str], cx: &App) -> Option<Drawing> {
     }
 }
 
+/// The theme's own drawing for a file whose name ends in `ending` and whose kind has the sign `kind`: the one for the
+/// ending, or else the one for the kind, or else the one for every file.
+pub(super) fn own_file(ending: &str, kind: KindIcon, cx: &App) -> Option<Drawing> {
+    match worn() {
+        Some(worn) => worn.style.drawings.of_file(ending, kind, worn.dark).cloned(),
+        None => theme::drawings(cx)
+            .of_file(ending, kind, theme::mode_is_dark(cx))
+            .cloned(),
+    }
+}
+
+/// The theme's own drawing of a half of an open folder: the one in `front` of what is in it, or the one behind it. It is
+/// that of the folder of `place`, or else that of every folder.
+pub(super) fn own_pocket(place: Option<KnownId>, front: bool, cx: &App) -> Option<Drawing> {
+    match worn() {
+        Some(worn) => worn.style.drawings.pocket(place, front, worn.dark).cloned(),
+        None => theme::drawings(cx)
+            .pocket(place, front, theme::mode_is_dark(cx))
+            .cloned(),
+    }
+}
+
 /// Which drawings the theme has for `name` in the light and in the dark, by their ids.
 pub(super) fn versions(name: &str, cx: &App) -> [Option<u64>; 2] {
     let ids = |drawings: &Drawings| [false, true].map(|dark| drawings.in_mode(name, dark).map(Drawing::id));
@@ -74,6 +98,14 @@ pub(super) fn versions(name: &str, cx: &App) -> [Option<u64>; 2] {
 /// What looks the other way where the window is mirrored.
 pub(super) fn mirrors(cx: &App) -> Mirrors {
     worn().map_or_else(|| theme::mirrors(cx), |worn| worn.style.mirrors)
+}
+
+/// The picture behind the window that is worked out, where the theme has one.
+pub(super) fn backdrop(cx: &App) -> Option<BackdropFx> {
+    match worn() {
+        Some(worn) => worn.style.backdrop.clone(),
+        None => theme::backdrop_fx(cx).cloned(),
+    }
 }
 
 /// The sign on folders that have none of their own.
@@ -322,6 +354,64 @@ mod tests {
                     }
                 });
             }
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_file_has_the_drawing_for_its_ending_and_a_folder_the_halves_of_its_place(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        cx.update(|cx| {
+            // Each is as wide as its number says, and all of it but the top half is filled.
+            let drawing = |wide: u16| {
+                let svg = format!(
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {wide} {wide}\"><path d=\"M0 {half}h{wide}v{half}H0z\"/></svg>",
+                    half = wide / 2
+                );
+                Some(Drawing::read(&svg).expect("it reads"))
+            };
+            let code = Drawings::of_kind(Icon::FileCode).expect("code has a drawing of its own");
+            let files = Drawings::default()
+                .with(Drawings::FILE, drawing(10))
+                .with(code, drawing(20))
+                .with("ext-rs", drawing(30));
+            let wears = |drawings: Drawings| Settings {
+                style: Style {
+                    drawings,
+                    ..Style::default()
+                },
+                ..Settings::default()
+            };
+            Outfit::new(&wears(files), true, cx).wear(cx, |cx| {
+                let wide = |ending: &str, kind| own_file(ending, kind, cx).map(|drawing| drawing.sides().0);
+                assert_eq!(wide("rs", Icon::FileCode), Some(30));
+                assert_eq!(wide(".RS", Icon::FileCode), Some(30), "as it is written at the end of a name");
+                assert_eq!(wide("py", Icon::FileCode), Some(20), "that of its kind");
+                assert_eq!(wide("txt", Icon::FileText), Some(10), "that of every file");
+                assert_eq!(wide("", Icon::FileCode), Some(20));
+                assert!(crate::art::folder_opens(None, cx), "Glint's own folder opens");
+            });
+            // A folder of the theme's own opens only where both of its halves are drawn.
+            let folder = Drawings::default().with(Drawings::FOLDER, drawing(40));
+            let halves = folder
+                .with(Drawings::FOLDER_BACK, drawing(50))
+                .with(Drawings::FOLDER_FRONT, drawing(60))
+                .with(Drawings::of_pocket(Some(KnownId::Pictures), true), drawing(70));
+            Outfit::new(&wears(folder), true, cx).wear(cx, |cx| {
+                assert!(!crate::art::folder_opens(None, cx));
+                assert!(own_pocket(None, true, cx).is_none());
+            });
+            Outfit::new(&wears(halves), true, cx).wear(cx, |cx| {
+                let wide = |place, front| own_pocket(place, front, cx).map(|drawing| drawing.sides().0);
+                assert_eq!((wide(None, false), wide(None, true)), (Some(50), Some(60)));
+                let pictures = Some(KnownId::Pictures);
+                assert_eq!((wide(pictures, false), wide(pictures, true)), (Some(50), Some(70)));
+                assert!(crate::art::folder_opens(None, cx) && crate::art::folder_opens(pictures, cx));
+                // Where the half in front begins is where its pocket does: half of the way down.
+                let front = own_pocket(None, true, cx).expect("it is there");
+                let top = super::super::own::margins(&front, cx).top;
+                assert!((top - 0.5).abs() < 0.03, "{top}");
+            });
         });
     }
 

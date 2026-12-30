@@ -3,7 +3,7 @@
 //! between two frames. On the way everything is drawn as at any other time, in the colors of that moment: no view
 //! knows of it.
 
-use super::ground::Ground;
+use super::ground::{Ground, Rich};
 use super::palette::Dress;
 use super::region::Region;
 use super::{Tokens, motion};
@@ -166,7 +166,7 @@ impl Colors {
             let t = &colors.dress.sheet;
             let grounds = (t.background, t.popover, t.foreground, t.folder);
             let fill = colors.fill.map(|color| Hsla { a: 1., ..color });
-            (t.dark, t.primary, fill, colors.bars, grounds)
+            (t.dark, t.primary, fill, colors.fill.pictured(), colors.bars, grounds)
         };
         of(self) != of(to) || self.dress.parts != to.dress.parts
     }
@@ -225,6 +225,7 @@ fn grounds_between(a: Ground, b: Ground, t: f32) -> Ground {
         from: between(a.from, b.from, t),
         to: between(a.to, b.to, t),
         angle,
+        rich: Rich::between(a.rich, b.rich, t),
     }
 }
 

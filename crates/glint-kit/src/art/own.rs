@@ -15,9 +15,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 /// The bytes of pictures to keep.
-const KEPT: usize = 48 << 20;
-/// The most pixels a picture has along a side.
-const LARGEST: f32 = 2048.;
+const KEPT: usize = 64 << 20;
+/// The most pixels a picture has along a side: as many as a large screen has across.
+const LARGEST: f32 = 3840.;
 /// The bytes of the largest picture that is made on the UI thread where one can come a little later: 256 pixels square.
 pub(super) const AT_ONCE: usize = 256 * 256 * 4;
 
@@ -29,11 +29,13 @@ thread_local! {
     static MARGINS: RefCell<HashMap<u64, Margins>> = RefCell::new(HashMap::new());
 }
 
-/// How much of the square a picture is in is empty at either side of it, and under it: 0 for nothing, 1 for all of it.
+/// How much of the square a picture is in is empty at either side of it, under it and over it: 0 for nothing, 1 for all of
+/// it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Margins {
     pub(super) side: f32,
     pub(super) foot: f32,
+    pub(super) top: f32,
 }
 
 /// The margins of `drawing` as it is [`fitted`]: they are looked for in a small picture of it, once.
@@ -59,12 +61,14 @@ pub(super) fn margins(drawing: &Drawing, cx: &App) -> Margins {
             pixels.get(at).is_some_and(|pixel| pixel[3] >= STANDS)
         };
         let last = (0..high).rev().find(|&y| (0..wide).any(|x| stands(x, y)))?;
+        let first = (0..=last).find(|&y| (0..wide).any(|x| stands(x, y)))?;
         let seen = |x: u16| (0..high).any(|y| stands(x, y));
         let (left, right) = ((0..wide).find(|&x| seen(x))?, (0..wide).rev().find(|&x| seen(x))?);
         let share = |pixels: u16| f32::from(pixels) / f32::from(ACROSS);
         Some(Margins {
             side: share((ACROSS - wide) / 2 + left.min(wide - 1 - right)),
             foot: share((ACROSS - high) / 2 + high - 1 - last),
+            top: share((ACROSS - high) / 2 + first),
         })
     });
     let found = found.unwrap_or_default();

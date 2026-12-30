@@ -119,6 +119,19 @@ pub fn motif_on_folders(motif: &Motif, high: Pixels, color: Hsla, cx: &App) -> O
 /// `motif`, `high` pixels high, set as `pose` says, in `color`, and the room it takes up. `None` where the theme or Glint has no
 /// such drawing.
 pub fn motif(motif: &Motif, high: Pixels, pose: Pose, color: Hsla, cx: &App) -> Option<(AnyElement, Size<Pixels>)> {
+    moved(motif, high, pose, (0., 1.), color, cx)
+}
+
+/// [`motif`] as it is while it moves: turned by so many degrees more, round the clock, and so many times as large, in the room
+/// it has at rest. A sign is turned and words are not: nobody reads those aslant.
+pub(super) fn moved(
+    motif: &Motif,
+    high: Pixels,
+    pose: Pose,
+    (turned, times): (f32, f32),
+    color: Hsla,
+    cx: &App,
+) -> Option<(AnyElement, Size<Pixels>)> {
     let across = wide(motif, high, cx);
     let pose = if turns(motif) { pose } else { Pose::UPRIGHT };
     let (w, h) = own::box_of((f32::from(across), f32::from(high)), pose.turn);
@@ -129,7 +142,8 @@ pub fn motif(motif: &Motif, high: Pixels, pose: Pose, color: Hsla, cx: &App) -> 
             let path = super::path_for(&sign.path(), cx).unwrap_or_else(|| sign.path());
             let sign = gpui_kit::svg().path(path).size(high).text_color(color);
             let over = if pose.flip { -1. } else { 1. };
-            let set = Transformation::scale(size(over, 1.)).with_rotation(radians(f32::from(pose.turn).to_radians()));
+            let turn = radians((f32::from(pose.turn) + turned).to_radians());
+            let set = Transformation::scale(size(over * times, times)).with_rotation(turn);
             let sign = sign.with_transformation(set);
             div().flex().items_center().justify_center().size_full().child(sign)
         }
@@ -138,12 +152,12 @@ pub fn motif(motif: &Motif, high: Pixels, pose: Pose, color: Hsla, cx: &App) -> 
             .items_center()
             .justify_center()
             .size_full()
-            .text_size(high * 0.78)
+            .text_size(high * 0.78 * times)
             .line_height(high)
             .child(SharedString::from(text.to_string())),
         Motif::Words(words) => div()
             .whitespace_nowrap()
-            .text_size(written(high))
+            .text_size(written(high) * times)
             .line_height(high)
             .text_color(color)
             .font_family(theme::head_font(cx))

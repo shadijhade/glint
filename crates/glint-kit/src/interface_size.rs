@@ -44,6 +44,8 @@ pub fn set(cx: &mut App, size: InterfaceSize) {
 /// Draws `window` at the size now, for a window being made: GPUI makes it at its display's scale.
 pub fn apply(window: &mut Window, cx: &mut App) {
     window.set_content_zoom(times(), cx);
+    // And cut as the theme cuts windows, which is as much a matter of every window that is made.
+    crate::theme::shape_window(window, cx);
 }
 
 #[cfg(test)]

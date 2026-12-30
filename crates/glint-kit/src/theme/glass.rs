@@ -1,11 +1,19 @@
 //! The glass that parts of the window are made of ([`glint_model::style::Glass`]): it shows what is behind it, bent at its
 //! edge, blurred and lit. What is behind it is what the window has painted there, so there has to be something to see: a
 //! scene, a pattern, a light, or files that go by under the toolbar.
+//!
+//! A theme can say what its glass is made of ([`MaterialSpec`]), for all of it and for a part of the window alone: how
+//! far it blurs and bends, what its edge is cut as, what its surface is, where its light comes from. What it makes of
+//! black and of white behind it stays what its kind has, whatever a theme says: that is what text is read on.
 
 use super::{Ground, Tokens, apply, elevation, style, tokens};
-use glint_model::style::{Depth, GlassKind, GlassOn, Style};
+use glint_model::style::{
+    BevelProfile, Depth, Finish, GlassKind, GlassOn, LightMode, MaterialSpec, Pane as Part, Style,
+};
+use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, GlassFinish, GlassLight, GlassMaterial, GlassProfile, Hsla, Pixels, Styled, px, transparent_black,
+    App, DispatchPhase, GlassFinish, GlassLight, GlassMaterial, GlassProfile, Hsla, MouseMoveEvent, Pixels, Styled,
+    canvas, px, transparent_black,
 };
 use std::cell::Cell;
 
@@ -17,6 +25,18 @@ thread_local! {
 /// Whether Windows has its transparency effects on. Tests don't ask it.
 fn effects() -> bool {
     cfg!(any(test, feature = "test-support")) || glint_win::desktop::transparency_effects()
+}
+
+/// Whether Windows has its transparency effects on, and no contrast theme, as far as it was asked: what a theme has
+/// for show alone (glass, a picture that is worked out, what is done to the window's picture) is there only then.
+pub(crate) fn effects_are_on() -> bool {
+    EFFECTS.get()
+}
+
+/// Says whether Windows has its transparency effects on, for a test: it is asked nothing there.
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_effects(on: bool) {
+    EFFECTS.set(on);
 }
 
 /// Asks Windows for the first time, before anything is drawn.
@@ -43,10 +63,16 @@ pub enum Pane {
     Bar,
     /// A field in the title bar.
     Field,
-    /// A card of the window: the sidebar, the preview.
+    /// A card of the window: the preview, and whatever else is beside the files.
     Panel,
     /// What the files are on.
     Sheet,
+    /// The sidebar: a card of the window, which a theme can make of a material of its own.
+    Sidebar,
+    /// A row or a tile that is a card, on the sheet. It is of what is under it until a theme says what cards are made of.
+    Card,
+    /// The head over the files, on the sheet too, and of that until a theme says what heads are made of.
+    Head,
 }
 
 impl Pane {
@@ -55,9 +81,33 @@ impl Pane {
         match on {
             GlassOn::None => false,
             GlassOn::Floats => matches!(self, Self::Floating | Self::Bar),
-            GlassOn::Panels => !matches!(self, Self::Sheet),
+            GlassOn::Panels => !matches!(self, Self::Sheet | Self::Card | Self::Head),
             GlassOn::All => true,
         }
+    }
+
+    /// Whether it is glass in a window of `style`.
+    fn is_in(self, style: &Style) -> bool {
+        let said = match self {
+            Self::Card => style.materials.cards.is_some(),
+            Self::Head => style.materials.head.is_some(),
+            _ => true,
+        };
+        said && self.is_of(style.glass.on)
+    }
+
+    /// The part of the window whose material it has. The cards beside the files are of what all glass is of.
+    const fn part(self) -> Option<Part> {
+        Some(match self {
+            Self::Floating => Part::Floating,
+            Self::Bar => Part::Toolbar,
+            Self::Field => Part::Fields,
+            Self::Sheet => Part::Sheet,
+            Self::Sidebar => Part::Sidebar,
+            Self::Card => Part::Cards,
+            Self::Head => Part::Head,
+            Self::Panel => return None,
+        })
     }
 }
 
@@ -200,8 +250,51 @@ const fn cast(pane: Pane) -> (f32, Pixels, Pixels) {
     match pane {
         Pane::Floating => (0.26, px(34.), px(14.)),
         Pane::Bar => (0.18, px(16.), px(6.)),
-        Pane::Field => (0.08, px(7.), px(2.)),
-        Pane::Panel | Pane::Sheet => (0.14, px(14.), px(4.)),
+        Pane::Field | Pane::Card | Pane::Head => (0.08, px(7.), px(2.)),
+        Pane::Panel | Pane::Sheet | Pane::Sidebar => (0.14, px(14.), px(4.)),
+    }
+}
+
+/// `material` where a theme says what it is made of: what `spec` says, and the rest as its kind of glass has it.
+fn made_of(material: GlassMaterial, spec: MaterialSpec) -> GlassMaterial {
+    if spec.is_empty() {
+        return material;
+    }
+    let profile = |cut| match cut {
+        BevelProfile::QuarterCircle => GlassProfile::QuarterCircle,
+        BevelProfile::Squircle => GlassProfile::Squircle,
+        BevelProfile::ChamferFlat => GlassProfile::Chamfer,
+        BevelProfile::DoubleRidge => GlassProfile::DoubleRidge,
+        BevelProfile::ConcaveLens => GlassProfile::Hollow,
+    };
+    let finish = |surface| match surface {
+        Finish::Smooth => GlassFinish::Smooth,
+        Finish::FrostedCrystal => GlassFinish::Frosted,
+        Finish::BrushedMetal => GlassFinish::Brushed,
+        Finish::PaperFiber => GlassFinish::Paper,
+        Finish::Linen => GlassFinish::Linen,
+        Finish::Iridescent => GlassFinish::Iridescent,
+    };
+    let light = |from| match from {
+        LightMode::Fixed => GlassLight::Fixed,
+        LightMode::Pointer => GlassLight::Pointer,
+    };
+    GlassMaterial {
+        blur: spec.blur.map_or(material.blur, |far| px(f32::from(far))),
+        refraction: spec.refraction.map_or(material.refraction, |far| px(f32::from(far))),
+        // An edge that is no pixel wide is none: the glass is flat then, and its cut is as narrow as can be.
+        depth: spec
+            .bevel_depth
+            .map_or(material.depth, |wide| px(f32::from(wide.max(1)))),
+        profile: spec.bevel_profile.map_or(material.profile, profile),
+        dispersion: spec.dispersion_share().unwrap_or(material.dispersion),
+        saturation: spec.saturation_times().unwrap_or(material.saturation),
+        rim: spec.rim_times().map_or(material.rim, |times| material.rim * times),
+        rim_width: spec.rim_px().map_or(material.rim_width, px),
+        caustic: spec.caustic_share().unwrap_or(material.caustic),
+        finish: spec.finish.map_or(material.finish, finish),
+        light: spec.light_mode.map_or(material.light, light),
+        ..material
     }
 }
 
@@ -219,13 +312,56 @@ const OVER_WORDS: Pixels = px(8.);
 
 /// The glass that a part of the window is made of, if it is, `own` being the color it would be filled with.
 pub fn glass(pane: Pane, own: Hsla, cx: &App) -> Option<GlassMaterial> {
-    glass_in(style(cx), pane, own, tokens(cx))
+    Some(lit(glass_in(style(cx), pane, own, tokens(cx))?, cx))
+}
+
+/// `glass` as it is lit: from where it always is, where nothing is to move.
+pub(super) fn lit(glass: GlassMaterial, cx: &App) -> GlassMaterial {
+    if cx.reduce_motion() {
+        GlassMaterial {
+            light: GlassLight::Fixed,
+            ..glass
+        }
+    } else {
+        glass
+    }
+}
+
+/// Whether some glass of the window is lit from where the pointer is: it is lit anew only when it is drawn.
+pub fn is_lit_from_pointer(cx: &App) -> bool {
+    let style = style(cx);
+    let from_pointer = |spec: &MaterialSpec| spec.light_mode == Some(LightMode::Pointer);
+    let own = &style.materials;
+    let parts = [
+        own.sheet,
+        own.sidebar,
+        own.toolbar,
+        own.floating,
+        own.cards,
+        own.fields,
+        own.head,
+    ];
+    let said = from_pointer(&style.material) || parts.iter().flatten().any(from_pointer);
+    said && EFFECTS.get() && style.glass.on != GlassOn::None && !cx.reduce_motion()
+}
+
+/// Has the window drawn again wherever the pointer goes, while some of its glass is lit from there
+/// ([`is_lit_from_pointer`]). It is put into a window once, anywhere. `None` where no glass is: then nothing listens.
+pub fn follows_pointer(cx: &App) -> Option<impl IntoElement + use<>> {
+    let listen = |_, (): (), window: &mut gpui_kit::Window, _: &mut App| {
+        window.on_mouse_event(|_: &MouseMoveEvent, phase, window, _| {
+            if phase == DispatchPhase::Bubble {
+                window.refresh();
+            }
+        });
+    };
+    is_lit_from_pointer(cx).then(|| canvas(|_, _, _| (), listen).absolute().size_0())
 }
 
 /// [`glass`] for a window in this `style` and with the colors `t`.
 pub(super) fn glass_in(style: &Style, pane: Pane, own: Hsla, t: &Tokens) -> Option<GlassMaterial> {
     let glass = style.glass;
-    if !pane.is_of(glass.on) || !EFFECTS.get() {
+    if !pane.is_in(style) || !EFFECTS.get() {
         return None;
     }
     let darkness = t.darkness;
@@ -233,6 +369,10 @@ pub(super) fn glass_in(style: &Style, pane: Pane, own: Hsla, t: &Tokens) -> Opti
     // tinted with the color that they have with it.
     let own = t.chrome.blend(own);
     let (material, range) = made(glass.kind);
+    let spec = pane
+        .part()
+        .map_or(style.material, |part| style.materials.of(part, style.material));
+    let material = made_of(material, spec);
     // What floats lies over words, which are not to be read through the ones on it.
     let blur = if pane == Pane::Floating {
         material.blur.max(OVER_WORDS)
@@ -260,7 +400,7 @@ pub(super) fn glass_in(style: &Style, pane: Pane, own: Hsla, t: &Tokens) -> Opti
 
 /// Whether a part of the window is made of glass.
 pub fn is_glass(pane: Pane, cx: &App) -> bool {
-    EFFECTS.get() && pane.is_of(style(cx).glass.on)
+    EFFECTS.get() && pane.is_in(style(cx))
 }
 
 /// What the side of a dialog is filled with: `own`, or less of it on glass, which is to be seen there too.
@@ -314,6 +454,7 @@ mod tests {
     use super::*;
     use glint_model::style::{Color, Glass};
     use glint_model::wallpaper::Percent;
+    use gpui_kit::GlassFinish;
     use gpui_kit::Rgba;
 
     const PANES: [Pane; 5] = [Pane::Floating, Pane::Bar, Pane::Field, Pane::Panel, Pane::Sheet];
@@ -386,6 +527,99 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Whatever a theme says its glass is made of, what is written on it is read.
+    #[test]
+    fn text_is_read_on_glass_of_any_material() {
+        let behind = (0..512_u16).map(|nth| {
+            let part = |shift: u16| u8::try_from(((nth >> shift) & 7) * 36).unwrap_or(u8::MAX);
+            Color([part(6), part(3), part(0)])
+        });
+        let behind: Vec<Color> = behind.collect();
+        let specs = [0, MaterialSpec::MOST_SATURATION].map(|saturation| MaterialSpec {
+            blur: Some(0),
+            refraction: Some(-MaterialSpec::MOST_REFRACTION),
+            saturation: Some(saturation),
+            rim_intensity: Some(MaterialSpec::MOST_RIM),
+            finish: Some(Finish::Iridescent),
+            ..MaterialSpec::default()
+        });
+        for spec in specs {
+            for &kind in GlassKind::ALL {
+                let least = if kind == GlassKind::Clear { 3.4 } else { 4.5 };
+                let style = Style {
+                    material: spec,
+                    ..style_with(GlassOn::All, kind, 30)
+                };
+                for t in [Tokens::light(), Tokens::dark()] {
+                    let glass = glass_in(&style, Pane::Sheet, t.sheet, &t).expect("glass");
+                    for &behind in &behind {
+                        let reads = as_color(t.foreground).contrast(seen(&glass, behind));
+                        assert!(
+                            reads >= least,
+                            "{kind:?} with {spec:?}: {} reads {reads:.1}",
+                            behind.hex()
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn glass_is_made_of_what_a_theme_says_for_the_part_and_else_for_all_of_it() {
+        let all = MaterialSpec {
+            blur: Some(30),
+            finish: Some(Finish::Linen),
+            ..MaterialSpec::default()
+        };
+        let toolbar = MaterialSpec {
+            blur: Some(2),
+            bevel_profile: Some(BevelProfile::DoubleRidge),
+            light_mode: Some(LightMode::Pointer),
+            ..MaterialSpec::default()
+        };
+        let mut style = style_with(GlassOn::All, GlassKind::Soft, 30);
+        let usual = |pane| {
+            glass_in(
+                &style_with(GlassOn::All, GlassKind::Soft, 30),
+                pane,
+                gpui_kit::white(),
+                &Tokens::light(),
+            )
+        };
+        style.material = all;
+        style.materials.toolbar = Some(toolbar);
+        let made = |pane| glass_in(&style, pane, gpui_kit::white(), &Tokens::light()).expect("glass");
+        let (sheet, bar) = (made(Pane::Sheet), made(Pane::Bar));
+        assert_eq!((sheet.blur, sheet.finish), (px(30.), GlassFinish::Linen));
+        assert_eq!(
+            (bar.blur, bar.finish),
+            (px(2.), GlassFinish::Linen),
+            "its own, and the rest as all of it"
+        );
+        assert_eq!(
+            (bar.profile, bar.light),
+            (GlassProfile::DoubleRidge, GlassLight::Pointer)
+        );
+        assert_eq!(sheet.profile, GlassProfile::QuarterCircle);
+        // What it makes of black and of white is what its kind has: text is read on that.
+        let soft = usual(Pane::Sheet).expect("glass");
+        assert_eq!((sheet.darkest, sheet.lightest), (soft.darkest, soft.lightest));
+        // A menu is over words, however clear a theme wants it.
+        style.materials.floating = Some(MaterialSpec {
+            blur: Some(0),
+            ..MaterialSpec::default()
+        });
+        let menu = glass_in(&style, Pane::Floating, gpui_kit::white(), &Tokens::light()).expect("glass");
+        assert_eq!(menu.blur, OVER_WORDS);
+        // A card and a head are of what is under them until a theme says what they are made of.
+        assert!(usual(Pane::Card).is_none() && usual(Pane::Head).is_none() && usual(Pane::Sidebar).is_some());
+        style.materials.cards = Some(toolbar);
+        let style = style;
+        assert!(glass_in(&style, Pane::Card, gpui_kit::white(), &Tokens::light()).is_some());
+        assert!(glass_in(&style, Pane::Head, gpui_kit::white(), &Tokens::light()).is_none());
     }
 
     #[test]

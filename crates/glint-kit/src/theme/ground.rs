@@ -1,8 +1,10 @@
-//! What a part of the window is filled with as it is drawn: one color, or one that goes to another.
+//! What a part of the window is filled with as it is drawn: one color, one that goes to another, or more than two that
+//! go into each other in a way of their own.
 
 use super::palette::{as_color, of_color};
 use glint_model::style::Fill;
-use gpui_kit::{Background, Hsla, linear_color_stop, linear_gradient};
+use gpui_kit::prelude::*;
+use gpui_kit::{Background, Corners, Div, Hsla, Pixels, Stateful, div, linear_color_stop, linear_gradient};
 
 /// A fill as it is drawn, on its way to another one too. [`Fill`] is one as it is chosen.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,7 +15,44 @@ pub struct Ground {
     pub to: Hsla,
     /// The way it goes there, in degrees round the clock: 0 is up and 90 to the right.
     pub angle: f32,
+    /// What it is, where two colors along a line don't say it. It is drawn as a picture over the two ([`Self::picture`]),
+    /// which are the nearest to it that every part of the window can be filled with.
+    pub(super) rich: Option<Rich>,
 }
+
+/// A fill that is drawn as a picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Rich {
+    /// The fill, with the colors it is drawn in.
+    pub(super) fill: Fill,
+    /// How much of its picture is there, 0 to 1: all of it, but on the way from one fill to another, and where what it
+    /// fills lets something through.
+    pub(super) seen: f32,
+}
+
+impl Rich {
+    /// The picture at `t` (0 to 1) of the way from `a` to `b`. One fill stays what it is; of two, the first goes in the
+    /// first half of the way and the other comes in the second, over the two colors that are on their way all along.
+    pub(super) fn between(a: Option<Self>, b: Option<Self>, t: f32) -> Option<Self> {
+        match (a, b) {
+            (Some(a), Some(b)) if a.fill == b.fill => Some(Self {
+                seen: a.seen + (b.seen - a.seen) * t,
+                ..a
+            }),
+            _ if t < 0.5 => a.map(|a| Self {
+                seen: a.seen * (1. - 2. * t),
+                ..a
+            }),
+            _ => b.map(|b| Self {
+                seen: b.seen * (2. * t - 1.),
+                ..b
+            }),
+        }
+    }
+}
+
+/// How wide a window is for its height, about: what a fill is asked at where what it fills isn't known.
+const WINDOW: f64 = 1.6;
 
 impl Ground {
     /// One color.
@@ -23,13 +62,30 @@ impl Ground {
             from: color,
             to: color,
             angle: 180.,
+            rich: None,
         }
     }
 
     /// Whether it is one color.
     #[must_use]
     pub fn is_plain(self) -> bool {
-        self.from == self.to
+        self.rich.is_none() && self.from == self.to
+    }
+
+    /// Whether it is more than two colors along a line, and so has a picture ([`Self::picture`]).
+    #[must_use]
+    pub const fn is_rich(self) -> bool {
+        self.rich.is_some()
+    }
+
+    /// The fill it is the picture of, with all of it there.
+    fn whole(self) -> Option<Fill> {
+        self.rich.filter(|rich| rich.seen >= 1.).map(|rich| rich.fill)
+    }
+
+    /// What it is the picture of, whatever is seen of it: two fills are told apart by it.
+    pub(super) fn pictured(self) -> Option<Fill> {
+        self.rich.map(|rich| rich.fill)
     }
 
     /// The color half way: what it is where it has to be one.
@@ -38,7 +94,11 @@ impl Ground {
         if self.is_plain() {
             return self.from;
         }
-        of_color(as_color(self.from).toward(as_color(self.to), 0.5)).opacity(f32::midpoint(self.from.a, self.to.a))
+        let alpha = f32::midpoint(self.from.a, self.to.a);
+        if let Some(fill) = self.whole() {
+            return of_color(fill.middle()).opacity(alpha);
+        }
+        of_color(as_color(self.from).toward(as_color(self.to), 0.5)).opacity(alpha)
     }
 
     /// The color in the middle of its upper edge, which what is joined to it there has.
@@ -48,8 +108,11 @@ impl Ground {
             return self.from;
         }
         let along = f32::midpoint(1., self.angle.to_radians().cos());
-        of_color(as_color(self.from).toward(as_color(self.to), f64::from(along)))
-            .opacity(self.from.a + (self.to.a - self.from.a) * along)
+        let alpha = self.from.a + (self.to.a - self.from.a) * along;
+        if let Some(fill) = self.whole() {
+            return of_color(fill.at(0.5, 0., WINDOW)).opacity(alpha);
+        }
+        of_color(as_color(self.from).toward(as_color(self.to), f64::from(along))).opacity(alpha)
     }
 
     /// This, so much of it (0 to 1) as `share` says.
@@ -58,18 +121,34 @@ impl Ground {
         Self {
             from: self.from.opacity(share),
             to: self.to.opacity(share),
+            rich: self.rich.map(|rich| Rich {
+                seen: rich.seen * share.clamp(0., 1.),
+                ..rich
+            }),
             ..self
         }
     }
 
-    /// Both its colors as `change` makes them.
+    /// Both its colors as `change` makes them. A picture is of the colors it was made in: what is another color is
+    /// the two along their line.
     #[must_use]
     pub fn map(self, change: impl Fn(Hsla) -> Hsla) -> Self {
         Self {
             from: change(self.from),
             to: change(self.to),
+            rich: None,
             ..self
         }
+    }
+
+    /// Its picture, over all of what it fills, whose corners are `round`: there for a fill of more than two colors, or
+    /// of colors that go another way than along a line, and for no other. It is the first thing in what it fills, over
+    /// [`Self::paint`] and under all else ([`Grounded::ground`] puts both there).
+    #[must_use]
+    pub fn picture(self, round: impl Into<Corners<Pixels>>) -> Option<Div> {
+        let rich = self.rich.filter(|rich| rich.seen > 0.)?;
+        let picture = crate::art::fill_over_all(rich.fill, round.into());
+        Some(div().absolute().inset_0().opacity(rich.seen).child(picture))
     }
 
     /// It to draw with. In a language read from the right it goes the other way across, as everything does there.
@@ -94,7 +173,28 @@ impl From<Fill> for Ground {
             from: of_color(from),
             to: of_color(to),
             angle: f32::from(fill.angle()),
+            rich: fill.is_rich().then_some(Rich { fill, seen: 1. }),
         }
+    }
+}
+
+/// Something that a [`Ground`] can fill.
+pub trait Grounded: Sized {
+    /// This filled with `ground`, its corners `round`: its colors, and its picture where it has one. Before anything is
+    /// put in it, which is over what it is filled with.
+    #[must_use]
+    fn ground(self, ground: Ground, round: impl Into<Corners<Pixels>>) -> Self;
+}
+
+impl Grounded for Div {
+    fn ground(self, ground: Ground, round: impl Into<Corners<Pixels>>) -> Self {
+        self.bg(ground.paint()).children(ground.picture(round))
+    }
+}
+
+impl Grounded for Stateful<Div> {
+    fn ground(self, ground: Ground, round: impl Into<Corners<Pixels>>) -> Self {
+        self.bg(ground.paint()).children(ground.picture(round))
     }
 }
 
@@ -132,5 +232,51 @@ mod tests {
             Color([255, 255, 255])
         );
         assert!((two.angle - 90.).abs() < 1e-6 && (two.opacity(0.5).to.a - 0.5).abs() < 1e-6);
+        assert!(plain.picture(Corners::default()).is_none() && two.picture(Corners::default()).is_none());
+        assert!(!plain.is_rich() && !two.is_rich());
+    }
+
+    #[test]
+    fn a_fill_of_many_colors_has_a_picture_over_the_two_that_are_nearest_to_it() {
+        let ground = |text: &str| Ground::from(Fill::parse(text).expect("a fill"));
+        let many = ground("linear(#000000, #ff0000 50%, #ffffff) at 90");
+        assert!(many.is_rich() && !many.is_plain());
+        assert!(many.picture(Corners::default()).is_some());
+        // Under the picture it is what an older Glint draws: from the first to the last.
+        assert_eq!(
+            (as_color(many.from), as_color(many.to)),
+            (Color([0, 0, 0]), Color([255, 255, 255]))
+        );
+        assert!(many.paint().as_solid().is_none());
+        // Its middle is the fill's, which is red, and not what is half way from black to white.
+        assert!(as_color(many.middle()).0[0] > 200 && as_color(many.middle()).0[1] < 60);
+        // One that ends as it begins is no plain color.
+        let round = ground("conic(#ff4d8d, #40c9ff, #ff4d8d)");
+        let round = Ground {
+            to: round.from,
+            ..round
+        };
+        assert!(!round.is_plain());
+        // Less of it is less of its picture, and in other colors it has none.
+        assert_eq!(many.opacity(0.5).rich.map(|rich| rich.seen), Some(0.5));
+        assert!(many.opacity(0.).picture(Corners::default()).is_none());
+        assert!(!many.map(|color| color.opacity(0.5)).is_rich());
+    }
+
+    #[test]
+    fn a_picture_goes_as_another_comes() {
+        let rich = |text: &str| Ground::from(Fill::parse(text).expect("a fill")).rich;
+        let (a, b) = (
+            rich("conic(#ff4d8d, #40c9ff, #ff4d8d)"),
+            rich("radial(#ff4d8d, #1b1030)"),
+        );
+        let seen = |a, b, t| Rich::between(a, b, t).map(|rich| (rich.fill, rich.seen));
+        assert_eq!(seen(a, a, 0.3), a.map(|a| (a.fill, 1.)));
+        assert_eq!(seen(a, b, 0.25), a.map(|a| (a.fill, 0.5)));
+        assert_eq!(seen(a, b, 0.75), b.map(|b| (b.fill, 0.5)));
+        assert_eq!(seen(a, None, 0.25), a.map(|a| (a.fill, 0.5)));
+        assert_eq!(seen(a, None, 0.75), None);
+        assert_eq!(seen(None, b, 0.25), None);
+        assert_eq!(seen(None, b, 1.), b.map(|b| (b.fill, 1.)));
     }
 }

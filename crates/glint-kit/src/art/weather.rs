@@ -25,7 +25,7 @@ const PETAL: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24
 /// A leaf on its stem.
 const LEAF: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1.5C17.8 6 19.6 12.4 15.2 18L12.6 19.4V23H11.4V19.4L8.8 18C4.4 12.4 6.2 6 12 1.5Z"/></svg>"#;
 /// A star with four points.
-const STAR: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1.5L13.7 10.3L22.5 12L13.7 13.7L12 22.5L10.3 13.7L1.5 12L10.3 10.3Z"/></svg>"#;
+pub(super) const STAR: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1.5L13.7 10.3L22.5 12L13.7 13.7L12 22.5L10.3 13.7L1.5 12L10.3 10.3Z"/></svg>"#;
 /// What falls as code.
 const LETTERS: &[char] = &[
     '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', '<', '>', '/', '{', '}', '=', '+',
@@ -197,7 +197,7 @@ struct Flake {
 }
 
 /// A number from 0 to 1 that belongs to the `of`th thing about flake `i`: always the same one.
-fn chance(i: u32, of: u32) -> f32 {
+pub(super) fn chance(i: u32, of: u32) -> f32 {
     let mut mixed = i.wrapping_mul(0x9E37_79B9) ^ of.wrapping_add(1).wrapping_mul(0x85EB_CA6B);
     mixed ^= mixed >> 16;
     mixed = mixed.wrapping_mul(0x7FEB_352D);
@@ -466,13 +466,13 @@ fn letter(pick: f32) -> SharedString {
 }
 
 /// The square `side` pixels wide round `at`.
-fn round(at: Point<f32>, side: f32) -> Bounds<Pixels> {
+pub(super) fn round(at: Point<f32>, side: f32) -> Bounds<Pixels> {
     let half = side / 2.;
     Bounds::new(point(px(at.x - half), px(at.y - half)), size(px(side), px(side)))
 }
 
 /// A disk `wide` pixels across.
-fn disk(at: Point<f32>, wide: f32, color: Hsla, window: &mut Window) {
+pub(super) fn disk(at: Point<f32>, wide: f32, color: Hsla, window: &mut Window) {
     window.paint_quad(fill(round(at, wide), color).corner_radii(px(wide / 2.)));
 }
 

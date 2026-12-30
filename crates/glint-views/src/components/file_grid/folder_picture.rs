@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 pub(crate) fn labeled_folder(label: Option<Hsla>, prints: &[Print], across: Pixels, cx: &App) -> Div {
     let color = label.unwrap_or_else(|| theme::folder_tone(cx));
     let folder = match prints {
-        [front, behind @ ..] => art::folder_holding(across, color, front, behind.first(), cx),
+        [front, behind @ ..] => art::folder_holding(None, across, color, front, behind.first(), cx),
         [] => art::folder(across, color, None, cx),
     };
     folder.when(label.is_some(), |folder| {

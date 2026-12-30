@@ -7,7 +7,8 @@
 use super::region::Region;
 use super::turn::{Colors, Shown};
 use super::{
-    Families, GlintTheme, Looks, dress_of, families, floating_glass, furnish, head_family, kit_themes, pixels_of, size,
+    Families, GlintTheme, Looks, dress_of, families, floating_glass, furnish, head_family, kit_themes, minute_now,
+    pixels_of, size,
 };
 use glint_model::store::{Backdrop, Settings, Theme as Mode};
 use glint_model::style::Style;
@@ -46,28 +47,35 @@ impl Outfit {
         let windows_accent = cx
             .try_global::<GlintTheme>()
             .and_then(|theme| theme.windows_accent.clone());
-        let dress = dress_of(&looks, dark, windows_accent.as_ref(), false);
+        // As it is in this mode and at this time of day, in no place of a kind: a picture of it is of the theme itself.
+        let minute = minute_now(cx);
+        let worn = super::worn(&looks.style, dark, minute, None);
+        let dress = dress_of(&worn, looks.accent, dark, windows_accent.as_ref(), false);
         let colors = Colors::new(dress, None, false);
         let Families { text, code } = families(&looks, cx);
         let rem = pixels_of(looks.font_size);
-        let sizes = size::Sizes::of(&looks.style);
+        let sizes = size::Sizes::of(&worn);
         let mut globals = Globals::default();
         // The kit's theme reads how round corners are.
-        let worn = sizes.put();
-        let glass = floating_glass(&looks.style, &colors.dress.sheet);
+        let on = sizes.put();
+        let glass = floating_glass(&worn, &colors.dress.sheet).map(|glass| super::glass::lit(glass, cx));
         let (theme, parts) = kit_themes(Theme::global(cx), &colors, |theme| {
             furnish(theme, &text, &code, rem);
             theme.glass = glass;
-            theme.field_foot = super::marks::foot_marks_fields(&looks.style);
+            theme.field_foot = super::marks::foot_marks_fields(&worn);
         });
-        worn.put();
+        on.put();
         theme.lend(parts, &mut globals);
-        let (style, raise) = (settings.style.clone(), looks.text_weight.raise());
+        let style = super::worn(&settings.style, dark, minute, None);
+        let raise = looks.text_weight.raise();
         globals.set(Shown::still(colors));
         globals.set(GlintTheme {
             rem,
             head_font: head_family(&looks, cx),
             looks,
+            worn,
+            place: None,
+            minute,
             backdrop: None,
             windows_accent,
         });
@@ -80,7 +88,7 @@ impl Outfit {
         })
     }
 
-    /// What the theme says, with the window's parts where it has them.
+    /// What the theme says in the mode it is drawn in, with the window's parts where it has them.
     #[must_use]
     pub const fn style(&self) -> &Style {
         &self.style
