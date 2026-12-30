@@ -1,6 +1,7 @@
 //! Tests of what a pane keeps for as long as its views live.
 
 use super::Workspace;
+use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
@@ -369,6 +370,36 @@ fn the_arrow_in_a_panes_head_goes_up_in_that_pane(cx: &mut TestAppContext) {
         visual.update(|window, _| window.find(("pane-up", 0usize)).disabled()),
         Some(true)
     );
+}
+
+/// A key shows the folder in a second pane, and from then on in the other one, and the keyboard stays in the files it was
+/// in ([#174](https://github.com/shadijhade/glint/issues/174)).
+#[gpui_kit::test]
+fn a_key_shows_the_folder_in_the_other_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx);
+    let after = |visual: &mut VisualTestContext, keys: &str| {
+        testing::press(visual, keys);
+        visual.run_until_parked();
+        visual.read(|cx| {
+            let e = explorer::explorer(cx).read(cx);
+            let shown = |pane: usize| e.pane_tab(pane).map(|tab| tab.location.text().into_owned());
+            (e.active_pane(), shown(0), shown(1))
+        })
+    };
+    let (work, disk) = (Some("C:\\Work".to_owned()), Some("C:\\".to_owned()));
+    assert_eq!(after(&mut visual, "ctrl-shift-o"), (0, work.clone(), work.clone()));
+    assert_eq!(after(&mut visual, "alt-up"), (0, disk.clone(), work.clone()));
+    // The files of the first pane still have the keyboard: Enter opens the folder that is selected there.
+    assert_eq!(after(&mut visual, "enter"), (0, work.clone(), work.clone()));
+    after(&mut visual, "alt-up");
+    assert_eq!(after(&mut visual, "ctrl-shift-o"), (0, disk.clone(), disk.clone()));
+
+    // The way back has no key of its own until it is given one.
+    after(&mut visual, "enter");
+    visual.dispatch_action(actions::OtherPaneHere);
+    visual.run_until_parked();
+    assert_eq!(after(&mut visual, "f6"), (1, disk.clone(), disk));
 }
 
 #[gpui_kit::test]

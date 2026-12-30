@@ -533,7 +533,7 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
     );
     push(
         in_folder && !inputs.listing.finding,
-        Command::change(
+        Command::action(
             "open-other",
             if inputs.panes.split {
                 t!("Show this folder in the other pane")
@@ -541,19 +541,18 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
                 t!("Show this folder side by side")
             },
             I::Columns2,
-            Change::SideBySide(inputs.path.clone()),
+            || Box::new(actions::ShowInOtherPane),
         ),
     );
-    push(
-        place.other.is_some(),
-        Command::new(
-            "open-here",
-            t!("Open the other pane's folder here"),
-            I::FolderInput,
-            Kind::Action,
-            Run::Navigate(place.other.clone().unwrap_or_default()),
-        ),
+    // A folder to go to, which Ctrl+Enter opens in a tab of its own.
+    let mut open_here = Command::go(
+        "open-here",
+        t!("Open the other pane's folder here"),
+        I::FolderInput,
+        place.other.clone().unwrap_or_default(),
     );
+    open_here.shortcut = keys_of(&actions::OtherPaneHere);
+    push(place.other.is_some(), open_here);
     layout_commands(inputs, push);
 }
 

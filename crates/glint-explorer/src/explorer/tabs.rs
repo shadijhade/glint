@@ -659,6 +659,26 @@ impl Explorer {
         self.navigate_task(location, NavOptions::in_tab(tab), cx)
     }
 
+    /// Ctrl+Shift+O: the place shown in the active pane, in the other one too ([`Explorer::open_in_other_pane`]).
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub fn show_in_other_pane(&mut self, cx: &mut Context<Self>) -> Task<bool> {
+        if self.keeps_to_one_tab(None, cx) {
+            return Task::ready(false);
+        }
+        self.open_in_other_pane(self.current_location().clone(), None, cx)
+    }
+
+    /// The place shown in the pane that is the other one for `pane`, in `pane` too, in the tab showing there. The keyboard
+    /// stays where it was. Nothing while there is one pane.
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub fn show_the_others_in(&mut self, pane: usize, cx: &mut Context<Self>) -> Task<bool> {
+        let other = self.other_pane(pane).and_then(|other| self.pane_tab(other));
+        let Some(location) = other.map(|tab| tab.location.clone()) else {
+            return Task::ready(false);
+        };
+        self.navigate_task(location, NavOptions::in_tab(self.pane_tab_id(pane)), cx)
+    }
+
     /// Ctrl+Shift+D: two panes side by side, or back to one. The right pane keeps its tabs while hidden.
     pub fn toggle_dual(&mut self, cx: &mut Context<Self>) {
         if self.keeps_to_one_tab(None, cx) {

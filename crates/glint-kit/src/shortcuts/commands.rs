@@ -436,6 +436,16 @@ pub static COMMANDS: &[Command] = &[
     command(Group::Panes, || Box::new(actions::SwapPanes), english!("Swap panes")),
     command(
         Group::Panes,
+        || Box::new(actions::ShowInOtherPane),
+        english!("Show this folder in the other pane"),
+    ),
+    command(
+        Group::Panes,
+        || Box::new(actions::OtherPaneHere),
+        english!("Open the other pane's folder here"),
+    ),
+    command(
+        Group::Panes,
         || Box::new(actions::MovePane { side: Side::Start }),
         english!("Move the pane to the left"),
     ),

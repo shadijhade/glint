@@ -83,6 +83,12 @@ impl Workspace {
                 }
             }))
             .on_action(cx.listener(|_, _: &actions::SwapPanes, _, cx| Self::explorer(cx, Explorer::swap_panes)))
+            .on_action(cx.listener(|_, _: &actions::ShowInOtherPane, _, cx| {
+                Self::explorer(cx, |e, cx| e.show_in_other_pane(cx).detach());
+            }))
+            .on_action(cx.listener(|_, _: &actions::OtherPaneHere, _, cx| {
+                Self::explorer(cx, |e, cx| e.show_the_others_in(e.active_pane(), cx).detach());
+            }))
             .on_action(cx.listener(|_, _: &actions::ArrangePanes, _, cx| Self::explorer(cx, Explorer::arrange_next)))
             .on_action(cx.listener(|_, _: &actions::ZoomPane, _, cx| {
                 Self::explorer(cx, |e, cx| e.zoom_pane(e.active_pane(), cx));

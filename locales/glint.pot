@@ -2899,6 +2899,12 @@ msgstr ""
 msgid "Swap the panes"
 msgstr ""
 
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Show this folder in the other pane"
+msgstr ""
+
 #: crates/glint-kit/src/actions.rs
 msgid "The pane on that side"
 msgstr ""
@@ -3245,6 +3251,12 @@ msgstr ""
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Swap panes"
+msgstr ""
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open the other pane's folder here"
 msgstr ""
 
 #: crates/glint-kit/src/shortcuts/commands.rs
@@ -10039,17 +10051,7 @@ msgid "Compare panes: highlight differences between both panes"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Show this folder in the other pane"
-msgstr ""
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show this folder side by side"
-msgstr ""
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open the other pane's folder here"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs

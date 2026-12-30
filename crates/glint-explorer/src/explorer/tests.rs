@@ -10,6 +10,7 @@ use glint_model::entries::{FoldersAt, Sort, SortKey, attr};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::location::{Location, Place};
+use glint_model::mosaic::{Side, Spot};
 use glint_model::store::{NewTabAt, Session, SessionPane, StartFolder};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
@@ -1052,6 +1053,64 @@ fn opening_in_the_other_pane_keeps_the_keyboard_where_it_was(cx: &mut TestAppCon
     open(&h, cx, "C:\\b");
     assert!(h.read(cx, Explorer::is_dual));
     assert_eq!(h.tab_paths(cx, 1), ["C:\\b"]);
+}
+
+/// Ctrl+Shift+O and its way back ([#174](https://github.com/shadijhade/glint/issues/174)).
+#[gpui_kit::test]
+fn the_folder_shown_goes_to_the_other_pane_and_the_other_ones_comes_here(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    let to_the_other = |h: &Harness, cx: &mut TestAppContext| {
+        let task = h.explorer.update(cx, Explorer::show_in_other_pane);
+        let done = cx.foreground_executor().block_test(task);
+        cx.run_until_parked();
+        done
+    };
+    let from_the_other = |h: &Harness, cx: &mut TestAppContext, pane: usize| {
+        let task = h.explorer.update(cx, |e, cx| e.show_the_others_in(pane, cx));
+        let done = cx.foreground_executor().block_test(task);
+        cx.run_until_parked();
+        done
+    };
+    let shown = |h: &Harness, cx: &TestAppContext| {
+        h.read(cx, |e| {
+            let place = |pane: usize| e.pane_tab(pane).map(|tab| tab.location.text().into_owned());
+            let mut panes = e.on_screen();
+            panes.sort_unstable();
+            panes.into_iter().filter_map(place).collect::<Vec<_>>()
+        })
+    };
+    assert!(!from_the_other(&h, cx, 0), "there is no other pane");
+    assert_eq!(shown(&h, cx), ["C:\\a"]);
+
+    // Beside the only pane there is; from then on in the other one.
+    assert!(to_the_other(&h, cx));
+    assert_eq!(shown(&h, cx), ["C:\\a", "C:\\a"]);
+    assert!(h.go(cx, "C:\\b"));
+    assert!(to_the_other(&h, cx));
+    assert_eq!(shown(&h, cx), ["C:\\b", "C:\\b"]);
+    // A place that is no folder goes there too.
+    h.run(cx, |e, cx| e.navigate(Location::default(), NavOptions::default(), cx));
+    assert!(to_the_other(&h, cx));
+    assert_eq!(shown(&h, cx), ["", ""]);
+    assert_eq!(h.read(cx, Explorer::active_pane), 0, "the keyboard stays");
+
+    // Of three panes the other one is where the keyboard was last.
+    h.run(cx, |e, cx| {
+        e.tile_folder(Location::from_path("C:\\c"), &Spot::Edge(Side::End), cx);
+        e.focus_pane(0, cx);
+    });
+    assert!(h.go(cx, "C:\\a"));
+    assert!(
+        from_the_other(&h, cx, 1),
+        "the pane in use is the other one for each of the others"
+    );
+    assert_eq!(shown(&h, cx), ["C:\\a", "C:\\a", "C:\\c"]);
+    assert!(from_the_other(&h, cx, 0));
+    assert_eq!(shown(&h, cx), ["C:\\c", "C:\\a", "C:\\c"]);
+    assert_eq!(h.read(cx, Explorer::active_pane), 0, "the keyboard stays");
 }
 
 #[gpui_kit::test]

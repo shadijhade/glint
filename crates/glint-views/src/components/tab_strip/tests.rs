@@ -391,6 +391,84 @@ fn the_keyboard_moves_between_tabs(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
+/// The rows of a menu with the keys they show, those without one left out.
+fn with_keys(nodes: &[Node]) -> Vec<(String, String)> {
+    let rows = nodes.iter().filter_map(|node| match node {
+        Node::Item(row) => Some((row.label.to_string(), row.hint.as_ref()?.to_string())),
+        _ => None,
+    });
+    rows.collect()
+}
+
+#[gpui_kit::test]
+fn a_menu_shows_the_keys_of_what_they_do_there_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    act(&mut cx, |e, cx| {
+        e.navigate(Location::parse("C:\\a"), NavOptions::default(), cx);
+    });
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    let keys = |cx: &mut VisualTestContext, rows: fn(&Explorer) -> Vec<Node>| {
+        let explorer = ex(cx);
+        with_keys(&cx.read(|cx| rows(explorer.read(cx))))
+    };
+    let key_of = |rows: &[(String, String)], label: &str| {
+        let row = rows.iter().find(|(name, _)| name == label);
+        row.map(|(_, key)| key.clone())
+    };
+    // The key is for the folder in front, so the menu of another tab doesn't show it.
+    let shown = Some("Ctrl+Shift+O".to_owned());
+    let front = keys(&mut cx, |e| tab_menu(e, TabId(2)));
+    assert_eq!(key_of(&front, "Open side by side"), shown);
+    let behind = keys(&mut cx, |e| tab_menu(e, TabId(1)));
+    assert_eq!(key_of(&behind, "Open side by side"), None);
+
+    // And for the pane the keyboard is in.
+    act(&mut cx, Explorer::toggle_dual);
+    let in_use = keys(&mut cx, |e| pane_menu(e, 1));
+    assert_eq!(key_of(&in_use, "Show this folder in the other pane"), shown);
+    assert_eq!(key_of(&in_use, "Swap panes").as_deref(), Some("Ctrl+Shift+U"));
+    let other = keys(&mut cx, |e| pane_menu(e, 0));
+    assert_eq!(key_of(&other, "Show this folder in the other pane"), None);
+    assert_eq!(key_of(&other, "Swap panes").as_deref(), Some("Ctrl+Shift+U"));
+    testing::set_rtl(false);
+}
+
+/// "Open the other pane's folder here" is about the pane whose menu it is in, with more panes than two as well.
+#[gpui_kit::test]
+fn the_other_panes_folder_opens_in_the_pane_whose_menu_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, strip) = open(cx, false);
+    act(&mut cx, |e, cx| {
+        e.navigate(Location::parse("C:\\a"), NavOptions::default(), cx);
+    });
+    act(&mut cx, |e, cx| {
+        e.tile_folder(Location::parse("C:\\b"), &Spot::Edge(Side::End), cx);
+    });
+    act(&mut cx, Explorer::toggle_dual);
+    let panes = cx.update(|_, cx| explorer::explorer(cx).read(cx).mosaic().panes());
+    let [first, second, last] = panes[..] else {
+        panic!("three panes: {panes:?}")
+    };
+    // The keyboard was in the last one, then in the second, and is in the first.
+    act(&mut cx, |e, cx| {
+        for pane in [last, second, first] {
+            e.focus_pane(pane, cx);
+        }
+        e.navigate(Location::parse("C:\\تقارير"), NavOptions::default(), cx);
+    });
+    cx.update(|_, cx| strip.update(cx, |strip, cx| strip.chose(TabAction::OtherHere(last), cx)));
+    cx.run_until_parked();
+    let shown = cx.update(|_, cx| {
+        let e = explorer::explorer(cx).read(cx);
+        [first, second, last].map(|pane| e.pane_tab(pane).map(|tab| tab.location.text().into_owned()))
+    });
+    let shown = shown.map(Option::unwrap_or_default);
+    assert_eq!((shown[0].as_str(), shown[2].as_str()), ("C:\\تقارير", "C:\\تقارير"));
+    assert_ne!(shown[1], "C:\\تقارير");
+    testing::set_rtl(false);
+}
+
 /// Opens tabs on `a` and `b` after the first, and gives the keyboard to the one with `id`.
 fn keyboard_on_tab(cx: &mut VisualTestContext, strip: &Entity<TabStrip>, id: TabId) -> FocusHandle {
     act(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));

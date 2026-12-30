@@ -65,8 +65,6 @@ pub enum Change {
     CloseOthers(TabId),
     /// A second tab of this folder.
     Duplicate(TabId),
-    /// Show the folder in the other pane, or tiled beside this one while there is one pane.
-    SideBySide(Location),
     /// Pin the folder to the sidebar, or take it off.
     TogglePin(Location),
     /// Group the list by this.

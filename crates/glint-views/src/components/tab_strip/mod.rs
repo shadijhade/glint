@@ -101,6 +101,8 @@ enum TabAction {
     Swap,
     /// Shows the folder of the pane with this index in the other pane.
     ShowInOther(usize),
+    /// Shows the other pane's folder in the pane with this index.
+    OtherHere(usize),
     /// Gives the panes the same width again.
     Even,
     /// Closes the pane with this index.
@@ -813,6 +815,7 @@ impl TabStrip {
                     e.open_in_other_pane(location, Some(of), cx).detach();
                 }
             }),
+            TabAction::OtherHere(pane) => explorer.update(cx, |e, cx| e.show_the_others_in(pane, cx).detach()),
             TabAction::Even => explorer.update(cx, Explorer::even_out),
             TabAction::ClosePane(pane) => {
                 explorer.update(cx, |e, cx| e.close_side(pane, cx));
@@ -1318,6 +1321,9 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
     } else {
         t!("Open side by side")
     };
+    let mut side = Entry::pick(side, IconName::Columns2, TabAction::Side(id));
+    // The key is for the folder in front.
+    side.hint = keys_of(&crate::actions::ShowInOtherPane).filter(|_| in_front);
     let close = if group.is_some() {
         t!("Close group")
     } else {
@@ -1349,9 +1355,7 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
             .map(Entry::node),
         group.is_some().then_some(Node::Separator),
         Some(Entry::pick(duplicate, IconName::Copy, TabAction::Duplicate(id)).node()),
-        beside
-            .then(|| Entry::pick(side, IconName::Columns2, TabAction::Side(id)))
-            .map(Entry::node),
+        beside.then(|| side.node()),
         // Moving to the other pane is for two lists (and one with another tab to keep).
         dual.then(|| {
             Entry::pick(
@@ -1378,28 +1382,28 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
 /// A pane's menu: swap, show this folder in the other pane, bring the other pane's folder here, even out the panes,
 /// close the pane.
 fn pane_menu(e: &Explorer, pane: usize) -> Vec<Node> {
-    let folder = |of: &usize| e.pane_tab(*of).is_some_and(|t| !t.location.is_page());
-    let other = e.other_pane(pane).filter(folder);
+    let is_folder = |of: usize| e.pane_tab(of).is_some_and(|t| !t.location.is_page());
+    let mut swap = Entry::pick(t!("Swap panes"), IconName::ArrowLeftRight, TabAction::Swap);
+    swap.hint = keys_of(&crate::actions::SwapPanes);
+    let mut show = Entry::pick(
+        t!("Show this folder in the other pane"),
+        IconName::Columns2,
+        TabAction::ShowInOther(pane),
+    );
+    let mut bring = Entry::pick(
+        t!("Open the other pane's folder here"),
+        IconName::FolderInput,
+        TabAction::OtherHere(pane),
+    );
+    // The keys are for the pane the keyboard is in.
+    if pane == e.active_pane() {
+        show.hint = keys_of(&crate::actions::ShowInOtherPane);
+        bring.hint = keys_of(&crate::actions::OtherPaneHere);
+    }
     vec![
-        Some(Entry::pick(t!("Swap panes"), IconName::ArrowLeftRight, TabAction::Swap).node()),
-        folder(&pane)
-            .then(|| {
-                Entry::pick(
-                    t!("Show this folder in the other pane"),
-                    IconName::Columns2,
-                    TabAction::ShowInOther(pane),
-                )
-            })
-            .map(Entry::node),
-        other
-            .map(|other| {
-                Entry::pick(
-                    t!("Open the other pane's folder here"),
-                    IconName::FolderInput,
-                    TabAction::ShowInOther(other),
-                )
-            })
-            .map(Entry::node),
+        Some(swap.node()),
+        is_folder(pane).then(|| show.node()),
+        e.other_pane(pane).is_some_and(is_folder).then(|| bring.node()),
         Some(Node::Separator),
         // Already even: nothing to do, so no row.
         e.is_uneven()

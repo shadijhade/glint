@@ -871,9 +871,6 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
         C::Duplicate(tab) => {
             explorer(cx).update(cx, |e, cx| e.duplicate_tab(tab, cx));
         }
-        C::SideBySide(path) => {
-            explorer(cx).update(cx, |e, cx| e.open_in_other_pane(path, None, cx).detach());
-        }
         C::TogglePin(place) => crate::components::sidebar::pins::toggle(&place, window, cx),
         C::Group(by) => {
             explorer(cx).update(cx, |e, cx| e.set_group(by, cx));

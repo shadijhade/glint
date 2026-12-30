@@ -268,6 +268,7 @@ fn everything_opens_in_the_one_tab(cx: &mut TestAppContext) {
         e.reopen_closed_tab(cx);
         e.tile_tab(tab, &Spot::Edge(Side::End), cx);
         e.toggle_dual(cx);
+        e.show_in_other_pane(cx).detach();
         e.toggle_compare_panes(cx);
         e.open_in_new_window(None, cx);
         // Columns list folders beside the one shown, with every file in them.

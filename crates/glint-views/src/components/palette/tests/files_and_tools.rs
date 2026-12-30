@@ -369,6 +369,9 @@ fn the_other_pane_gets_copies_and_moves_of_the_selection() {
         }
     );
     assert!(matches!(&find(&commands, "open-here").unwrap().run, Run::Navigate(p) if p.text() == "D:\\Elsewhere"));
+    let show = find(&commands, "open-other").unwrap();
+    assert!(matches!(&show.run, Run::Action(make) if make().name() == gpui_kit::Action::name(&keys::ShowInOtherPane)));
+    assert_eq!(show.shortcut.as_deref(), Some("Ctrl+Shift+O"));
     // Nothing is moved out of an archive or a closed folder.
     inputs.listing.in_archive = true;
     let commands = actions(&inputs);
