@@ -15032,6 +15032,23 @@ msgstr "Мгновенный поиск"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Windows' menu on a right-click"
+msgstr "Открывать меню Windows правой кнопкой мыши"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"In the list and the grid, with Glint's menu on Shift+right-click. Where "
+"Windows has no menu, as inside an archive, Glint's still opens"
+msgstr ""
+"В списке и сетке, а меню Glint — по Shift+щелчку правой кнопкой. Там, где у "
+"Windows нет меню, например внутри архива, по-прежнему открывается меню Glint"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Windows' menu"
+msgstr "Меню Windows"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Quick renames"
 msgstr "Быстрые переименования"

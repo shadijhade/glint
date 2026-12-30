@@ -14506,6 +14506,24 @@ msgstr "Anında arama"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Windows' menu on a right-click"
+msgstr "Sağ tıklamada Windows menüsünü aç"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"In the list and the grid, with Glint's menu on Shift+right-click. Where "
+"Windows has no menu, as inside an archive, Glint's still opens"
+msgstr ""
+"Listede ve ızgarada; Glint'in menüsü Shift+sağ tıklama ile açılır. Bir "
+"arşivin içi gibi Windows'un menüsünün olmadığı yerlerde yine Glint'inki "
+"açılır"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Windows' menu"
+msgstr "Windows menüsü"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Quick renames"
 msgstr "Hızlı yeniden adlandırma"

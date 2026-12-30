@@ -393,7 +393,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+F` · `Ctrl+G` in a preview | Find in what's previewed (in a table or a tree, filter its rows) · Go to a line of a text, a page of a PDF or an offset in hex |
 | `Shift+F10` / `Menu` | Open the right-click menu for the selection (or what's previewed) |
 | `Ctrl+K` / `Ctrl+P` | Command palette: folders you use, paths and every command |
-| `Shift`+right-click | Windows' own context menu (also **Show more options** in Glint's) |
+| `Shift`+right-click | Windows' own context menu (also **Show more options** in Glint's); the two change places in **Settings → Right-click menu** |
 | `Tab` in the search box | Put in the filters the plain words stand for (`pdfs over 5 mb` → `ext:pdf size:>5mb`) |
 | `Ctrl+T` / `Ctrl+W` | New tab on this folder / close the tab |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` · `Ctrl+1`…`Ctrl+9` | Next / previous tab · go to a tab (`Ctrl+9`: the last one) |

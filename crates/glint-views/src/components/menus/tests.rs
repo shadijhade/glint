@@ -2423,6 +2423,47 @@ fn shift_right_click_shows_windows_own_menu_alone_at_once(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn windows_menu_comes_first_once_that_was_chosen_and_shift_brings_glints(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.visual
+        .update(|_, cx| crate::state::update(cx, |s| s.right_click.windows_first = true));
+    let calls = |ui: &mut Ui| ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.take());
+    ui.select(&[ALPHA]);
+    ui.open_menu(Some(ALPHA), Some(at(210., 40.)), false);
+    assert!(!ui.is_open(), "no menu of ours");
+    let alpha = Subject::chosen([PathBuf::from(ALPHA)].into());
+    assert_eq!(calls(&mut ui), [(alpha, at(210., 40.))]);
+    // On empty space too, asked for by the grid and by the list.
+    let space = Subject::space(PathBuf::from("C:\\x"));
+    ui.ask_on_background(at(20., 30.), false);
+    assert_eq!(calls(&mut ui), [(space.clone(), at(20., 30.))]);
+    ui.select(&[]);
+    ui.open_menu(None, Some(at(30., 30.)), false);
+    assert!(!ui.is_open());
+    assert_eq!(calls(&mut ui), [(space, at(30., 30.))]);
+    // With Shift it is Glint's.
+    ui.open_menu(None, Some(at(30., 30.)), true);
+    assert!(ui.is_open());
+    ui.press("escape");
+    assert!(!ui.is_open());
+    ui.select(&[ALPHA]);
+    ui.open_menu(Some(ALPHA), Some(at(210., 40.)), true);
+    assert!(ui.is_open());
+    ui.press("escape");
+    // In an archive Windows has none, and Glint's opens.
+    disk.archive_folder("C:\\x\\pack.zip", "C:\\x\\pack.zip", vec![]);
+    ui.explorer.clone().update(&mut ui.visual, |e, cx| {
+        e.navigate(Location::parse("C:\\x\\pack.zip"), NavOptions::default(), cx);
+    });
+    ui.frame();
+    ui.ask_on_background(at(20., 30.), false);
+    assert!(ui.is_open());
+    assert_eq!(calls(&mut ui), []);
+}
+
+#[gpui_kit::test]
 fn a_menu_asks_the_window_for_what_it_cant_do_itself(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &disk(), "C:\\x");

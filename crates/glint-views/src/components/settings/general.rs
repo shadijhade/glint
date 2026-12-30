@@ -364,6 +364,7 @@ impl SettingsView {
             "file-dialogs" => Self::file_dialogs(&s, t),
             "others-operations" => Self::others_operations(&s, t),
             "context-menu" => self.custom_menu.clone().into_any_element(),
+            "windows-menu" => Self::windows_menu(&s, t),
             "shortcuts" => self.keyboard.clone().into_any_element(),
             "plugins" => super::plugins::section(t, cx),
             "labels" => labels::panels(cx).0.into_any_element(),
@@ -394,6 +395,21 @@ impl SettingsView {
     fn in_small(&self, cx: &mut App) -> Div {
         let small = self.themes.clone().update(cx, |themes, cx| themes.small(cx));
         row_start().w_full().justify_center().child(small)
+    }
+
+    /// Which menu a right-click opens, Glint's or Windows'.
+    fn windows_menu(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "windows-menu-first",
+            t!("Open Windows' menu on a right-click"),
+            Some(t!(
+                "In the list and the grid, with Glint's menu on Shift+right-click. Where Windows has no menu, as inside an archive, Glint's still opens"
+            )),
+            s.right_click.windows_first,
+            |s, v| s.right_click.windows_first = v,
+            t,
+        )];
+        widgets::section("windows-menu", t!("Windows' menu"), None, rows, t)
     }
 
     /// The patterns of the item menu's "Rename as" and the names of New's quick folders, each used in one press.
