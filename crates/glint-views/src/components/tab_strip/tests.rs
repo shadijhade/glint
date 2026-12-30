@@ -436,6 +436,104 @@ fn a_tabs_close_button_works_from_the_keyboard(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
+/// How far the name of tab `id` is from the end of its tab, and how far its × reaches from there.
+fn at_the_end(cx: &mut VisualTestContext, id: u32) -> (Pixels, Pixels) {
+    testing::frame_after(cx, Duration::ZERO);
+    let mut bounds = |part: &str| {
+        let id = SharedString::from(format!("tab-{part}{id}"));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.find(id).bounds()
+        })
+    };
+    let (tab, name, close) = (bounds(""), bounds("name-"), bounds("close-"));
+    if i18n::is_rtl() {
+        (name.left() - tab.left(), close.right() - tab.left())
+    } else {
+        (tab.right() - name.right(), tab.right() - close.left())
+    }
+}
+
+#[gpui_kit::test]
+fn a_name_has_the_room_of_its_x_until_that_is_in_sight(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut cx, strip) = open(cx, rtl);
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+        let whole = |cx: &mut VisualTestContext, id: u32| {
+            let (name, close) = at_the_end(cx, id);
+            assert!(name < close - px(1.) || name > close, "{name} beside {close}");
+            name < close
+        };
+        hover(&mut cx, "new-tab-0");
+        assert!(whole(&mut cx, 1) && whole(&mut cx, 2));
+        assert!(!whole(&mut cx, 3), "the tab shown has its × at any time");
+        // The pointer comes to a tab, and goes on to the next.
+        hover(&mut cx, "tab-2");
+        assert!(!whole(&mut cx, 2) && whole(&mut cx, 1));
+        hover(&mut cx, "tab-1");
+        assert!(!whole(&mut cx, 1) && whole(&mut cx, 2));
+        hover(&mut cx, "new-tab-0");
+        assert!(whole(&mut cx, 1) && whole(&mut cx, 2));
+        // And the keyboard to its ×.
+        let close = strip.read_with(&cx, |strip, _| strip.close_focus[&TabId(2)].clone());
+        cx.update(|window, cx| window.focus(&close, cx));
+        assert!(!whole(&mut cx, 2) && whole(&mut cx, 1));
+    }
+    testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn a_tab_that_comes_under_a_still_pointer_has_its_x_beside_its_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = open_scrolled(cx);
+    // The list goes back by two tabs under the pointer.
+    wheel(&mut cx, "tab-5", 3.);
+    let at = cx.update(|window, _| window.mouse_position());
+    let under = (1..10_u32).find(|id| {
+        let id = SharedString::from(format!("tab-{id}"));
+        cx.update(|window, _| window.find(id).bounds().contains(&at))
+    });
+    let under = under.expect("a tab is under the pointer");
+    assert_ne!(under, 5);
+    let ends = |cx: &mut VisualTestContext, id: u32| {
+        let (name, close) = at_the_end(cx, id);
+        name > close
+    };
+    // One frame for what is under the pointer, and one for the name.
+    testing::frames(&mut cx);
+    assert!(ends(&mut cx, under));
+    assert!(
+        !ends(&mut cx, 5),
+        "the tab that the pointer was on has all its room again"
+    );
+}
+
+/// A finger points at nothing before it is down.
+#[gpui_kit::test]
+fn a_finger_where_no_x_is_in_sight_yet_presses_the_tab(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, strip) = open(cx, false);
+    for folder in ["C:\\a", "C:\\b", "C:\\a", "C:\\b"] {
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse(folder)), cx));
+    }
+    let close = bounds(&mut cx, "tab-close-2").center();
+    strip.update(&mut cx, |strip, _| strip.by_hand = || true);
+    testing::press_at(&mut cx, close, 1);
+    assert_eq!(active(&mut cx), TabId(2));
+    assert_eq!(names(&mut cx, 0), ["This PC", "a", "b", "a", "b"]);
+    // Now the × is there.
+    cx.update(TestWindowExt::render_frame);
+    testing::press_at(&mut cx, close, 1);
+    assert_eq!(names(&mut cx, 0), ["This PC", "b", "a", "b"]);
+    // A screen reader's press comes without the pointer too, and is one on the ×.
+    strip.update(&mut cx, |strip, _| strip.by_hand = || false);
+    let close = bounds(&mut cx, "tab-close-4").center();
+    testing::press_at(&mut cx, close, 1);
+    assert_eq!(names(&mut cx, 0), ["This PC", "b", "b"]);
+}
+
 /// A strip with ten tabs, two more than its list shows: This PC, three on a, six on b. The last one is the tab shown,
 /// so the list is at its end and the first two are out of sight over its top edge.
 fn open_scrolled(cx: &mut TestAppContext) -> VisualTestContext {
@@ -493,7 +591,9 @@ fn the_tab_in_use_is_in_sight_when_the_window_opens(cx: &mut TestAppContext) {
 fn a_list_that_scrolls_keeps_its_tabs_beside_the_scrollbar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut cx = open_scrolled(cx);
-    let lane = base::Scrollbar::width();
+    // Half of the scrollbar is in the room at the sidebar's side.
+    let lane = cx.update(|_, cx| draw::beside_scrollbar(cx));
+    assert_eq!(lane, base::Scrollbar::width() / 2.);
     let (list, tab) = (bounds(&mut cx, "tablist-0"), bounds(&mut cx, "tab-10"));
     assert_eq!((tab.left(), tab.right()), (list.left(), list.right() - lane));
     // It is at the left in Arabic.

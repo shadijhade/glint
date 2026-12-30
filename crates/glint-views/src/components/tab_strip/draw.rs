@@ -26,6 +26,8 @@ use gpui_kit::base::Scrollbar;
 const OFF_THE_SHEET: Pixels = px(4.);
 /// How thick the line round a tab is.
 const EDGE: Pixels = px(1.);
+/// The room that a tab's × takes from the name, in units of [`space`].
+const CLOSE_ROOM: f32 = 5.5;
 
 /// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round that. Its
 /// `ring` is that line.
@@ -78,30 +80,72 @@ impl TabStrip {
         }
     }
 
+    /// Whether the tab `id` has its × in sight: the tab that is `selected` has it at any time, and another while the
+    /// pointer is on it or the keyboard is on the ×.
+    fn has_close(&self, id: TabId, selected: bool) -> bool {
+        selected || self.pointed.get() == Some(id) || self.on_close == Some(id)
+    }
+
+    /// Laid over the tab `id`: notes whether the pointer is on it. A hover style goes by what is under the pointer as it is
+    /// painted, and a name is laid out before that. So the strip is drawn once more where that has changed, also when the
+    /// tabs moved under a pointer that is still.
+    fn heeds_pointer(&self, id: TabId, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (pointed, strip) = (self.pointed.clone(), cx.entity_id());
+        let was = pointed.get() == Some(id);
+        canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |_, hitbox, window, cx| {
+                // As a hover style has it: not under a finger, and not in a drag.
+                let is = hitbox.is_hovered(window) && !window.last_input_was_touch() && !cx.has_active_drag();
+                if is == was {
+                    return;
+                }
+                if is {
+                    pointed.set(Some(id));
+                } else if pointed.get() == Some(id) {
+                    pointed.set(None);
+                }
+                // GPUI drops a redraw that is asked for during a draw.
+                window.on_next_frame(move |_, cx| cx.notify(strip));
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+
     /// The × of a tab, shown while the pointer is on the tab or the keyboard is on the ×. It has no tooltip of its own,
     /// which would lie over the tab's, or over the card of its folder (#169).
     fn close_button(&self, d: &TabData, selected: bool, group: &SharedString, cx: &mut Context<Self>) -> Stateful<Div> {
         let id = d.id;
+        let is_seen = self.has_close(id, selected);
         div()
             .id(SharedString::from(format!("tab-close-wrap-{}", id.0)))
-            .flex_shrink_0()
+            .flex_none()
             .track_focus(&self.close_focus[&id])
             .opacity(if selected { 1. } else { 0. })
             .group_hover(group.clone(), |s| s.opacity(1.))
             .in_focus(|s| s.opacity(1.))
             // Pressing × must not activate (and so re-read) the tab that is about to go.
-            .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                window.prevent_default();
-                cx.stop_propagation();
-            })
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    this.missed_close = !is_seen && (this.by_hand)();
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }),
+            )
             .child(
                 Button::new(SharedString::from(format!("tab-close-{}", id.0)))
                     .ghost()
                     .xsmall()
                     .icon(IconName::X)
                     .accessibility_label(t!("Close {name}", name = d.name))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.explorer.update(cx, |e, cx| e.close_tab(Some(id), cx));
+                    .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                        if std::mem::take(&mut this.missed_close) && !event.is_keyboard() {
+                            this.press(id, cx);
+                        } else {
+                            this.explorer.update(cx, |e, cx| e.close_tab(Some(id), cx));
+                        }
                     })),
             )
     }
@@ -138,6 +182,7 @@ impl TabStrip {
             ..
         } = *seat;
         let glyph = Self::tab_glyph(d, current, cx);
+        let has_close = seat.can_close && self.has_close(id, selected);
         let close = seat.can_close.then(|| self.close_button(d, selected, &group, cx));
         let (accent, pressed, primary) = (t.accent, t.pressed, t.primary);
         let here = theme::tab_mark(cx);
@@ -190,26 +235,34 @@ impl TabStrip {
             // Where a dragged tab would land: a line above this one, or below the last.
             .when_some(mark, move |d, edge| d.child(Self::drop_line(edge, across, primary)));
         let along = Along {
-            start: 2.5,
+            // In a list the icons are under the first letter of its head.
+            start: if across { 2.5 } else { 1.75 },
             icon: 4.5,
             gap: 1.5,
             end: 1.,
         };
-        let name = div().flex_1().min_w_0().truncate().child(d.shown.clone());
-        let words = [name.into_any_element()]
-            .into_iter()
-            .chain(close.map(IntoElement::into_any_element));
+        // The name has the room of a × that isn't in sight (#168).
+        let name = div()
+            .id(SharedString::from(format!("tab-name-{}", id.0)))
+            .test_support()
+            .flex_1()
+            .min_w_0()
+            .when(has_close, |name| name.me(CLOSE_ROOM))
+            .truncate()
+            .child(d.shown.clone());
+        let close = close.map(|close| slim::at_end(None, 0., cx).child(close));
+        let words = row_start().relative().flex_1().min_w_0().child(name).children(close);
         // A list that scrolls has its tabs beside its scrollbar.
-        let bar = if seat.count > self.room.shown() {
-            Scrollbar::width()
+        let beside = if seat.count > self.room.shown() {
+            beside_scrollbar(cx)
         } else {
             px(0.)
         };
         let slim = self.slim.get().map(|slim| Slim {
-            whole: slim.whole - bar,
+            whole: slim.whole - beside,
             ..slim
         });
-        let fill = along.lay(fill, slim, glyph, words, cx);
+        let fill = along.lay(fill, slim, glyph, [words.into_any_element()], cx);
         // A tab that has just been made comes the last pixels into its place from the start edge.
         let away = if i18n::is_rtl() { 10. } else { -10. };
         arrives(
@@ -301,6 +354,7 @@ impl TabStrip {
             // The tab above it closed, or one opened there: it glides the row to its place.
             .when(seat.off != px(0.), |tab| tab.paint_offset(px(0.), seat.off))
             .child(Self::uncovered(seat.under, fill))
+            .when(seat.can_close, |tab| tab.child(self.heeds_pointer(id, cx)))
             // Hop mode (Alt+J): a tab is a target, and a hint on it shows it, as a press does.
             .map(|tab| crate::components::hop::mark(tab, || self.hop_mark(list, d)))
             .track_focus(&self.focus[&id].clone().tab_index(order))
@@ -477,10 +531,11 @@ impl TabStrip {
                 .max_h(TAB_HEIGHT * glint_model::num::nearest_f32(most))
                 // Beside the scrollbar, not under it: it hid a tab's × and took its presses (#47).
                 .when(has_bar, |list| {
+                    let beside = beside_scrollbar(cx);
                     if i18n::is_rtl() {
-                        list.pl(Scrollbar::width())
+                        list.pl(beside)
                     } else {
-                        list.pr(Scrollbar::width())
+                        list.pr(beside)
                     }
                 })
                 // A tab closed: the room it had is given up as the tabs under it come up, and they are drawn
@@ -516,7 +571,13 @@ impl TabStrip {
                 )
             })
             .child(list)
-            .when(has_bar, |wrap| wrap.vertical_scrollbar(&scroll))
+            .when(has_bar, |wrap| {
+                // As far out as the sidebar is.
+                let out = -space(slim::SIDE);
+                let bar = div().absolute().inset_0();
+                let bar = if i18n::is_rtl() { bar.left(out) } else { bar.right(out) };
+                wrap.child(bar.vertical_scrollbar(&scroll))
+            })
     }
 
     /// A list of tabs in a row, and its buttons after the last of them. What is left of its room is the window's
@@ -833,6 +894,13 @@ impl TabStrip {
             // The second pane's tabs are parted from the first one's in the strip too.
             .children(slim.filter(|_| index > 0).map(|slim| slim.rule(t)))
     }
+}
+
+/// The room that the tabs of a list that scrolls leave its scrollbar. The rest of it is in the room that the sidebar has at
+/// its side anyway.
+pub(super) fn beside_scrollbar(cx: &App) -> Pixels {
+    let side = space(slim::SIDE).to_pixels(theme::rem_size(cx));
+    (Scrollbar::width() - side).max(px(0.))
 }
 
 /// Where a dragged tab's drop marker is drawn on tab `i` of the `count` tabs in list `index`: before the tab the slot

@@ -588,6 +588,14 @@ pub struct TabStrip {
     focus: HashMap<TabId, FocusHandle>,
     /// Around each tab's × button, so Tab focus keeps it visible.
     close_focus: HashMap<TabId, FocusHandle>,
+    /// The tab under the pointer, as the strip was painted last.
+    pointed: Rc<Cell<Option<TabId>>>,
+    /// The tab whose × has the keyboard.
+    on_close: Option<TabId>,
+    /// A finger came down last where a × wasn't in sight yet: it is the tab that was pressed, on the end of its name.
+    missed_close: bool,
+    /// Whether a pen or a finger makes the press that is being told. Tests have their own.
+    by_hand: fn() -> bool,
     /// The card a background tab shows when the pointer rests on it: what its folder holds.
     peek: Entity<PeekHost>,
     /// How tall the second pane's part was when last drawn, the room over it included: given up on the way
@@ -642,6 +650,10 @@ impl TabStrip {
             spring_timer: None,
             focus: HashMap::new(),
             close_focus: HashMap::new(),
+            pointed: Rc::default(),
+            on_close: None,
+            missed_close: false,
+            by_hand: glint_win::input::by_pen_or_finger,
             peek,
             beside: rems(0.),
             across: is_across(cx),
@@ -1200,6 +1212,9 @@ impl Render for TabStrip {
             // What was scrolled to is somewhere else now.
             self.scrolled_to.fill(None);
         }
+        let on_close = |tab: &&TabData| self.close_focus[&tab.id].contains_focused(window, cx);
+        let on_close = lists.iter().flat_map(|list| &list.tabs).find(on_close);
+        self.on_close = on_close.map(|tab| tab.id);
         let dual = lists.len() > 1;
         let dragging = cx.has_active_drag();
         let slot = self.slot.filter(|_| dragging);

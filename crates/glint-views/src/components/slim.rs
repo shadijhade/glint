@@ -16,7 +16,7 @@ use theme::Tokens;
 /// How wide the strip is: 48 px at the usual text size, as the strip of Windows' own apps.
 pub const STRIP: Rems = rems(3.);
 /// The room at each side of the sidebar's rows, in units of [`space`].
-const SIDE: f32 = 2.;
+pub const SIDE: f32 = 2.;
 /// The line round a row.
 const LINE: Pixels = px(1.);
 /// How far in the icon is of a row that has room for an arrow before it, in units of [`space`].
@@ -272,7 +272,7 @@ mod tests {
     /// A tab, a place, a folder under it, and a row that has no room for an arrow.
     const ROWS: [Along; 4] = [
         Along {
-            start: 2.5,
+            start: 1.75,
             icon: 4.5,
             gap: 1.5,
             end: 1.,
