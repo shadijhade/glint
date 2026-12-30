@@ -443,6 +443,7 @@ fn usage_requests_round_trip() {
             depth: 4,
             max_items: 20_000,
             since: None,
+            on_disk: false,
         },
         wtf8: false,
     };
@@ -461,6 +462,7 @@ fn usage_requests_round_trip() {
             depth: 4,
             max_items: 9,
             since: Some(1_700_000_000_000),
+            on_disk: false,
         },
         wtf8: false,
     };
@@ -531,6 +533,7 @@ fn usage_maps_round_trip() {
         limited: true,
         elapsed: 2.5,
         growth: Some(growth),
+        on_disk: None,
     };
     let previous = [2 << 40, NEW, 1 << 34, WRITTEN];
     let mut wire = Vec::new();
@@ -646,6 +649,7 @@ fn sizes_are_counted_only_when_asked_and_understood_across_versions() {
     let plain = Request::Sizes {
         path: r"C:\Users".into(),
         count: false,
+        on_disk: false,
         wide: None,
     };
     assert_eq!(
@@ -656,6 +660,7 @@ fn sizes_are_counted_only_when_asked_and_understood_across_versions() {
     let counted = Request::Sizes {
         path: r"C:\Users".into(),
         count: true,
+        on_disk: false,
         wide: None,
     };
     let mut wire = Vec::new();
@@ -677,6 +682,7 @@ fn sizes_are_counted_only_when_asked_and_understood_across_versions() {
         Message::Sizes(Sizes {
             files: None,
             folders: None,
+            on_disk: None,
             total: 5,
             ..
         })
@@ -688,10 +694,98 @@ fn sizes_are_counted_only_when_asked_and_understood_across_versions() {
         elapsed: 0.1,
         files: Some(3),
         folders: Some(1),
+        on_disk: None,
     };
     let json = serde_json::to_string(&Message::Sizes(answer.clone())).unwrap();
     assert!(json.contains(r#""files":3,"folders":1"#), "{json}");
     assert_eq!(serde_json::from_str::<Message>(&json).unwrap(), Message::Sizes(answer));
+}
+
+/// Sizes on disk, asked of a service that knows them, one that is still reading them, and one from before.
+#[test]
+fn sizes_on_disk_are_sent_only_when_asked_for_and_known() {
+    #[derive(Deserialize, Debug, PartialEq)]
+    #[serde(tag = "op", rename_all = "camelCase")]
+    enum Before {
+        Sizes {
+            path: String,
+        },
+        #[serde(rename_all = "camelCase")]
+        Usage {
+            path: String,
+            max_items: u32,
+        },
+    }
+    let path = || r"C:\Users".to_string();
+    let sizes = Request::Sizes {
+        path: path(),
+        count: false,
+        on_disk: true,
+        wide: None,
+    };
+    let map = Request::Usage {
+        usage: UsageRequest {
+            path: path(),
+            depth: 2,
+            max_items: 9,
+            since: None,
+            on_disk: true,
+        },
+        wtf8: false,
+    };
+    let before = Before::Usage {
+        path: path(),
+        max_items: 9,
+    };
+    for (request, before) in [(sizes, Before::Sizes { path: path() }), (map, before)] {
+        let json = serde_json::to_string(&request).unwrap();
+        assert!(json.contains(r#""onDisk":true"#), "{json}");
+        assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), request);
+        assert_eq!(serde_json::from_str::<Before>(&json).unwrap(), before);
+    }
+
+    let answer = |on_disk| Sizes {
+        path: path(),
+        total: 5000,
+        sizes: vec![("me".into(), 5000)],
+        elapsed: 0.1,
+        files: None,
+        folders: None,
+        on_disk,
+    };
+    let known = SizesOnDisk::Known {
+        total: 8192,
+        sizes: vec![8192],
+    };
+    for (on_disk, sent) in [
+        (None, r#""elapsed":0.1}"#),
+        (Some(SizesOnDisk::Reading), r#""onDisk":"reading"}"#),
+        (Some(known), r#""onDisk":{"known":{"total":8192,"sizes":[8192]}}}"#),
+    ] {
+        let message = Message::Sizes(answer(on_disk));
+        let json = serde_json::to_string(&message).unwrap();
+        assert!(json.ends_with(sent), "{json}");
+        assert_eq!(serde_json::from_str::<Message>(&json).unwrap(), message);
+    }
+    let summary = |on_disk| UsageSummary {
+        path: path(),
+        total: 0,
+        items: 0,
+        limited: false,
+        elapsed: 0.1,
+        growth: None,
+        on_disk,
+    };
+    for (on_disk, sent) in [
+        (None, r#""elapsed":0.1}"#),
+        (Some(OnDisk::Reading), r#""onDisk":"reading"}"#),
+        (Some(OnDisk::Known), r#""onDisk":"known"}"#),
+    ] {
+        let message = Message::Usage(summary(on_disk));
+        let json = serde_json::to_string(&message).unwrap();
+        assert!(json.ends_with(sent), "{json}");
+        assert_eq!(serde_json::from_str::<Message>(&json).unwrap(), message);
+    }
 }
 
 #[test]
@@ -744,6 +838,7 @@ fn names_as_the_disk_has_them_are_asked_for_only_by_a_newer_app() {
         depth: 2,
         max_items: 9,
         since: None,
+        on_disk: false,
     };
     // "C:\Users\a" and an unpaired surrogate.
     let units: Vec<u16> = r"C:\Users\a".encode_utf16().chain([0xD800]).collect();
@@ -767,6 +862,7 @@ fn names_as_the_disk_has_them_are_asked_for_only_by_a_newer_app() {
             Request::Sizes {
                 path: lossy.clone(),
                 count: false,
+                on_disk: false,
                 wide: Some(units.clone()),
             },
             Before::Sizes { path: lossy.clone() },

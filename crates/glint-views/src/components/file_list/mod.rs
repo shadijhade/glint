@@ -58,7 +58,7 @@ use crate::components::whereabouts::Thumb;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, NotSearched, Rows, Selection,
-    TabId,
+    TabId, TakenUp,
 };
 use crate::i18n;
 use crate::kit::prelude::*;
@@ -305,6 +305,10 @@ pub(crate) struct Sizes {
     pub by_name: Arc<HashMap<String, u64>>,
     /// Still being measured: a folder with none yet says "…".
     pub measuring: bool,
+    /// Subfolder name to what it takes up on the disk, once that is known.
+    pub on_disk: Option<Arc<HashMap<String, u64>>>,
+    /// That is still being read: a folder without it says "…".
+    pub reads_the_disk: bool,
 }
 
 /// How the items differ from the other pane's.
@@ -925,6 +929,11 @@ impl FileList {
             sizes: sizes.map(|run| Sizes {
                 by_name: run.sizes.clone(),
                 measuring: run.running,
+                on_disk: match &run.on_disk {
+                    TakenUp::Known { sizes, .. } => Some(sizes.clone()),
+                    TakenUp::Unknown | TakenUp::Reading => None,
+                },
+                reads_the_disk: run.reads_the_disk(),
             }),
             diffs: explorer
                 .comparison_of(tab.id)

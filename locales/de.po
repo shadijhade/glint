@@ -3657,6 +3657,7 @@ msgid "Type"
 msgstr "Typ"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
@@ -3667,6 +3668,20 @@ msgstr "Typ"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
 msgstr "Größe"
+
+#. how much of the disk a file or a folder takes up, beside "Size". Windows calls it the same in a file's properties.
+#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
+#: crates/glint-model/src/columns.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Size on disk"
+msgstr "Größe auf Datenträger"
 
 #: crates/glint-model/src/columns.rs
 msgid "Duration"
@@ -8318,8 +8333,8 @@ msgid "Frozen (>1y)"
 msgstr "Eingefroren (>1 Jahr)"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
-msgid "pdu · measuring…"
-msgstr "pdu · wird gemessen…"
+msgid "{engine} · measuring…"
+msgstr "{engine} · wird gemessen…"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
 msgid "{engine} · mapping…"
@@ -8395,6 +8410,25 @@ msgstr ""
 "Sofortsuche-Index (T)"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Tiles as big as the space their files take up on the disk"
+msgstr ""
+"Kacheln so groß wie der Platz, den ihre Dateien auf dem Datenträger belegen"
+
+#. what the tiles of the disk map are sized by: "Size" or "On disk".
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Map by"
+msgstr "Karte nach"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Tiles as big as their files"
+msgstr "Kacheln so groß wie ihre Dateien"
+
+#. short for "Size on disk", beside "Size".
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "On disk"
+msgstr "Auf Datenträger"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "tiles"
 msgstr "Kacheln"
 
@@ -8434,6 +8468,10 @@ msgid "Measuring “{title}” with pdu…"
 msgstr "„{title}“ wird mit pdu gemessen…"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Measuring “{title}”…"
+msgstr "„{title}“ wird gemessen…"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Mapping “{title}”…"
 msgstr "„{title}“ wird abgebildet…"
 
@@ -8445,6 +8483,20 @@ msgstr ""
 "Große Ordner brauchen etwas Zeit. Bei eingeschalteter Sofortsuche (in den "
 "Einstellungen) werden Ordner auf indizierten Laufwerken in Millisekunden "
 "abgebildet."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"What these files take up is still being read from the disk. The first time, "
+"that can take a while."
+msgstr ""
+"Was diese Dateien belegen, wird noch vom Datenträger gelesen. Beim ersten "
+"Mal kann das eine Weile dauern."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "What grew is known by size, not by what is taken up on the disk."
+msgstr ""
+"Der Zuwachs ist nach Größe bekannt, nicht nach belegtem Platz auf dem "
+"Datenträger."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid ""
@@ -8537,8 +8589,34 @@ msgid "Nothing in this folder is big enough to show."
 msgstr "Nichts in diesem Ordner ist groß genug, um angezeigt zu werden."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Nothing in this folder takes up space on the disk."
+msgstr "Nichts in diesem Ordner belegt Platz auf dem Datenträger."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"pdu measured this map: the instant search service running is a version from "
+"before maps. Updated (Windows asks for administrator approval), it maps "
+"folders on indexed drives in milliseconds."
+msgstr ""
+"pdu hat diese Karte gemessen: Der laufende Sofortsuche-Dienst ist eine "
+"Version von vor den Karten. Aktualisiert (Windows fragt nach der "
+"Administratorgenehmigung), bildet er Ordner auf indizierten Laufwerken in "
+"Millisekunden ab."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"Glint measured this map itself: the instant search service running is a "
+"version from before sizes on disk. Updated (Windows asks for administrator "
+"approval), it maps folders on indexed drives in milliseconds."
+msgstr ""
+"Glint hat diese Karte selbst gemessen: Der laufende Sofortsuche-Dienst ist "
+"eine Version von vor den Größen auf dem Datenträger. Aktualisiert (Windows "
+"fragt nach der Administratorgenehmigung), bildet er Ordner auf indizierten "
+"Laufwerken in Millisekunden ab."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8554,17 +8632,6 @@ msgstr ""
 "Aufräumen: Build-Ausgaben und Paket-Caches unter diesem Ordner, die die "
 "Tools ihrer Projekte neu erzeugen"
 
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid ""
-"pdu measured this map: the instant search service running is a version from "
-"before maps. Updated (Windows asks for administrator approval), it maps "
-"folders on indexed drives in milliseconds."
-msgstr ""
-"pdu hat diese Karte gemessen: Der laufende Sofortsuche-Dienst ist eine "
-"Version von vor den Karten. Aktualisiert (Windows fragt nach der "
-"Administratorgenehmigung), bildet er Ordner auf indizierten Laufwerken in "
-"Millisekunden ab."
-
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "0%"
 msgstr "0 %"
@@ -8572,6 +8639,13 @@ msgstr "0 %"
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "<{n}%"
 msgstr "<{n} %"
+
+#: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells.rs
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "{size} on disk"
+msgstr "{size} auf dem Datenträger"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "on {when}"
@@ -12747,11 +12821,6 @@ msgstr "Verschiedene Ordner"
 msgid "{size} so far…"
 msgstr "{size} bisher…"
 
-#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
-#: crates/glint-views/src/components/properties/rows.rs
-msgid "Size on disk"
-msgstr "Größe auf Datenträger"
-
 #. a row of a folder's properties, as "Contains: 4,178 files and 480 folders".
 #: crates/glint-views/src/components/properties/rows.rs
 msgid "Contains"
@@ -13536,6 +13605,19 @@ msgstr "Neben den Dateien, in der Liste und im Raster. {0} tut dasselbe"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "A folder's README above the list"
+msgstr "README eines Ordners über der Liste"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Its README.md, folded to its title until you open it"
+msgstr "Seine README.md, auf den Titel eingeklappt, bis Sie sie öffnen"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "The list"
+msgstr "Die Liste"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Thumbnails in the list"
 msgstr "Miniaturansichten in der Liste"
 
@@ -13560,17 +13642,14 @@ msgid "A light shade on every other row"
 msgstr "Jede zweite Zeile ist leicht getönt"
 
 #: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "A folder's README above the list"
-msgstr "README eines Ordners über der Liste"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Its README.md, folded to its title until you open it"
-msgstr "Seine README.md, auf den Titel eingeklappt, bis Sie sie öffnen"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "The list"
-msgstr "Die Liste"
+msgid ""
+"What files and folders really take up, beside their size: a column, a sort "
+"and a choice in the Disk usage map. Compressed files and files in the cloud "
+"can take up less"
+msgstr ""
+"Was Dateien und Ordner wirklich belegen, neben ihrer Größe: eine Spalte, "
+"eine Sortierung und eine Auswahl in der Karte der Speicherbelegung. "
+"Komprimierte Dateien und Dateien in der Cloud können weniger belegen"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
@@ -23739,6 +23818,9 @@ msgstr "Zulassen…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Das Plugin „{name}“ braucht {engine}, das seinen Code ausführt."
+
+#~ msgid "pdu · measuring…"
+#~ msgstr "pdu · wird gemessen…"
 
 #~ msgid ""
 #~ "While Glint is running, its window shows how far copies, moves and "

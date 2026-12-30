@@ -185,6 +185,7 @@ pub fn listing(started: Instant) -> fsx::Listing {
     let unread = with_records(|records| when_taken(&mut entries, records, &mut rewritten));
     drop(rewritten);
     entries.sort_by_key(|e| std::cmp::Reverse(e.modified));
+    fsx::add_sizes_on_disk(&mut entries);
     if !unread.is_empty() && !DATING.swap(true, Ordering::SeqCst) {
         let dating = Dating;
         crate::named_thread("gallery-dates", move || {
@@ -328,7 +329,7 @@ mod tests {
             dir: false,
             size,
             modified,
-            attrs: 0,
+            ..Entry::default()
         }
     }
 
@@ -399,7 +400,7 @@ mod tests {
             dir: false,
             size: 10,
             modified: 7_000,
-            attrs: 0,
+            ..Entry::default()
         };
         let mut rewritten = Rewritten::new();
         let mut entries = [entry()];

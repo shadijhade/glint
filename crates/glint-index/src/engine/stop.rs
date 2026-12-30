@@ -7,8 +7,9 @@ use std::time::Duration;
 #[derive(Debug, Default)]
 struct StopState {
     stopped: bool,
-    /// One bit for each drive letter (`poke_bit`), set by that drive's watcher.
-    pokes: u32,
+    /// One bit for each drive letter (`poke_bit`), set by that drive's watcher, one more for each (`disk_bit`), and
+    /// `TRIM_POKE`.
+    pokes: u64,
 }
 
 /// The part of `Stop` shared with threads that wake a sleeper, such as a drive's journal watcher.
@@ -22,15 +23,21 @@ pub struct StopShared {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Woken {
     Stopped,
-    Poked,
+    /// Which of the bits waited for were poked.
+    Poked(u64),
     TimedOut,
 }
 
 /// The bit poked when work that used the heap has ended (trim.rs). The drive letters take the 26 bits below it.
-pub(super) const TRIM_POKE: u32 = 1 << 26;
+pub(super) const TRIM_POKE: u64 = 1 << 26;
+
+/// The bit poked when an app asks what the files of a drive take up and the index doesn't have it yet (disk.rs).
+pub(super) fn disk_bit(letter: char) -> u64 {
+    poke_bit(letter) << 32
+}
 
 /// The bit a drive's watcher pokes. It is 0 for a non-letter, which has no watcher.
-pub(super) fn poke_bit(letter: char) -> u32 {
+pub(super) fn poke_bit(letter: char) -> u64 {
     let letter = letter.to_ascii_uppercase();
     if letter.is_ascii_uppercase() {
         1 << (letter as u8 - b'A')
@@ -69,29 +76,30 @@ impl StopShared {
     }
 
     /// Sets `bit` and wakes any waiter. A poke made before the wait begins is kept.
-    pub(super) fn poke(&self, bit: u32) {
+    pub(super) fn poke(&self, bit: u64) {
         self.state.lock().unwrap_or_else(PoisonError::into_inner).pokes |= bit;
         self.wake.notify_all();
     }
 
-    pub(super) fn clear_poke(&self, bit: u32) {
+    pub(super) fn clear_poke(&self, bit: u64) {
         self.state.lock().unwrap_or_else(PoisonError::into_inner).pokes &= !bit;
     }
 
-    /// Sleeps until the signal is set, `bit` is poked (and cleared), or `time` has passed.
+    /// Sleeps until the signal is set, one of `bits` is poked (and cleared), or `time` has passed.
     /// Another drive's poke doesn't end the wait.
-    pub(super) fn wait_poke(&self, bit: u32, time: Duration) -> Woken {
+    pub(super) fn wait_poke(&self, bits: u64, time: Duration) -> Woken {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let mut state = self
             .wake
-            .wait_timeout_while(state, time, |s| !s.stopped && s.pokes & bit == 0)
+            .wait_timeout_while(state, time, |s| !s.stopped && s.pokes & bits == 0)
             .unwrap_or_else(PoisonError::into_inner)
             .0;
+        let poked = state.pokes & bits;
         if state.stopped {
             Woken::Stopped
-        } else if state.pokes & bit != 0 {
-            state.pokes &= !bit;
-            Woken::Poked
+        } else if poked != 0 {
+            state.pokes &= !bits;
+            Woken::Poked(poked)
         } else {
             Woken::TimedOut
         }

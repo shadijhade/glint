@@ -2,7 +2,7 @@
 //! growth strip, the map itself on a canvas, what it says while it works or when it can't, and the hover tooltip.
 
 use super::colors::ColorMode;
-use super::model::Run;
+use super::model::{Pace, Run, Usage};
 use super::plan::{self, FOLDERS, Overlay};
 use super::words::{self, Style};
 use super::{DiskUsage, DiskUsageEvent, Drawn, Hover};
@@ -17,7 +17,7 @@ use crate::{i18n, state, t, theme};
 use glint_core::index::can_change;
 use glint_model::format::{format_size, plural};
 use glint_model::num::{saturating_u64, usize_from_u64};
-use glint_model::usage::{UsageEngine, UsageMap, growth_leaders};
+use glint_model::usage::{SizedBy, UsageEngine, UsageMap, growth_leaders};
 use gpui_kit::{Anchor, Hsla, anchored, canvas, deferred, rems};
 use std::time::Duration;
 
@@ -43,6 +43,11 @@ const NARROW: Rems = rems(28.);
 
 /// Up to how wide a room it leaves out the folder's name and size, which would be cut to a sign or two.
 const TIGHT: Rems = rems(20.);
+
+/// How much more room it takes with the choice between the size and the size on disk: as a picker, which is left out where
+/// it would push the rest away, and as the button that is there instead.
+const PICKER: Rems = rems(10.);
+const SWITCH: Rems = rems(2.);
 
 /// Whether Free up space is offered for what the map shows: the map's folder is a folder on a disk. An archive's
 /// map is not: Clean up opens only on a folder on a disk, and refuses a place or an archive.
@@ -70,7 +75,7 @@ fn growth_row(t: &theme::Tokens) -> impl ParentElement + Styled + IntoElement {
 }
 
 impl DiskUsage {
-    /// Redraws every half second while pdu measures, so "Measuring … 12 s" counts (`Elapsed`).
+    /// Redraws every half second while a map takes its time, so "Measuring … 12 s" counts (`Elapsed`).
     fn ensure_ticker(&mut self, running: bool, cx: &mut Context<Self>) {
         if !running {
             self.ticker = None;
@@ -108,6 +113,41 @@ impl DiskUsage {
             move |mode, _, cx| {
                 this.update(cx, |this, cx| this.set_mode(mode, cx)).ok();
             },
+            cx,
+        )
+    }
+
+    /// The choice of the sizes the tiles go by: a picker, or a button to press down where there is only `little` room.
+    fn size_picker(&self, run: &Run, little: bool, cx: &mut Context<Self>) -> AnyElement {
+        let usage = self.usage.clone();
+        let taken_up = t!("Tiles as big as the space their files take up on the disk");
+        if little {
+            let on = run.sized_by == SizedBy::Disk;
+            let other = if on { SizedBy::Length } else { SizedBy::Disk };
+            return Button::new("disk-usage-on-disk")
+                .ghost()
+                .xsmall()
+                .icon(IconName::HardDrive)
+                .selected(on)
+                .toggled(on)
+                .accessibility_label(t!("Size on disk"))
+                .tooltip(taken_up)
+                .on_click(move |_, _, cx| usage.update(cx, |usage, cx| usage.choose(other, cx)))
+                .into_any_element();
+        }
+        segmented_small(
+            "disk-usage-sizes",
+            // For translators: what the tiles of the disk map are sized by: "Size" or "On disk".
+            t!("Map by"),
+            &run.sized_by,
+            vec![
+                Segment::new(SizedBy::Length, t!("Size")).hinted(t!("Tiles as big as their files")),
+                // For translators: short for "Size on disk", beside "Size".
+                Segment::new(SizedBy::Disk, t!("On disk"))
+                    .titled(t!("Size on disk"))
+                    .hinted(taken_up),
+            ],
+            move |sizes, _, cx| usage.update(cx, |usage, cx| usage.choose(sizes, cx)),
             cx,
         )
     }
@@ -321,42 +361,49 @@ impl DiskUsage {
         )
     }
 
-    /// What the body says while the map is being made: a spinner, and with pdu the seconds and a way to stop.
+    /// What the body says while the map is being made: a spinner, and where it takes its time the seconds and a way to
+    /// stop.
     fn working_body(&self, run: &Run, title: &str, t: &theme::Tokens, cx: &App) -> AnyElement {
         let tab = self.tab(cx);
         let usage = self.usage.clone();
-        let title_text = isolate(title.to_string());
+        let at_work = |title: SharedString| match run.engine {
+            UsageEngine::Pdu => t!("Measuring “{title}” with pdu…", title = title),
+            UsageEngine::Glint => t!("Measuring “{title}”…", title = title),
+            UsageEngine::Index | UsageEngine::Archive(_) => t!("Mapping “{title}”…", title = title),
+        };
+        let shown = at_work(isolate(title.to_string()));
         let busy = centered(t, "disk-usage-working")
             .role(Role::Status)
-            .aria_label(if run.engine == UsageEngine::Pdu {
-                t!("Measuring “{title}” with pdu…", title = title)
-            } else {
-                t!("Mapping “{title}”…", title = title)
-            })
+            .aria_label(at_work(title.to_string().into()))
             .test_support()
             .child(Spinner::new().color(t.primary));
-        let busy = if run.engine == UsageEngine::Pdu {
+        let busy = if run.pace == Pace::Slow {
             let seconds = run.started.elapsed().as_secs();
-            busy.child(
-                    row_start()
-                        .gap(space(1.))
-                        .text_color(t.foreground)
-                        .child(t!("Measuring “{title}” with pdu…", title = title_text))
-                        .child(div().child(t!("{n} s", n = seconds))),
-                )
-                .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(t!(
+            let why = if run.engine.reads_the_disk() {
+                t!(
                     "Big folders take a while. With instant search on (in Settings), folders on indexed drives are mapped in milliseconds."
-                )))
-                .child(
-                    Button::new("disk-usage-stop")
-                        .outline()
-                        .small()
-                        .icon(IconName::Square)
-                        .label(t!("Stop"))
-                        .on_click(move |_, _, cx| usage.update(cx, |usage, cx| usage.stop(tab, cx))),
                 )
+            } else {
+                t!("What these files take up is still being read from the disk. The first time, that can take a while.")
+            };
+            busy.child(
+                row_start()
+                    .gap(space(1.))
+                    .text_color(t.foreground)
+                    .child(shown)
+                    .child(div().child(t!("{n} s", n = seconds))),
+            )
+            .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(why))
+            .child(
+                Button::new("disk-usage-stop")
+                    .outline()
+                    .small()
+                    .icon(IconName::Square)
+                    .label(t!("Stop"))
+                    .on_click(move |_, _, cx| usage.update(cx, |usage, cx| usage.stop(tab, cx))),
+            )
         } else {
-            busy.child(div().child(t!("Mapping “{title}”…", title = title_text)))
+            busy.child(div().child(shown))
         };
         busy.into_any_element()
     }
@@ -365,15 +412,19 @@ impl DiskUsage {
     fn no_growth(&self, map: &UsageMap, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let index_on = self.explorer.read(cx).search_index().is_some_and(|i| i.on);
         let (why, action): (SharedString, Option<SharedString>) = match map.engine {
+            _ if map.sized_by == SizedBy::Disk => (
+                t!("What grew is known by size, not by what is taken up on the disk."),
+                None,
+            ),
             UsageEngine::Index => (
                 t!("The instant search service running is too old to keep daily marks of what grew."),
                 Some(t!("Update instant search")),
             ),
-            UsageEngine::Pdu if index_on => (
+            UsageEngine::Pdu | UsageEngine::Glint if index_on => (
                 t!("What grew comes from instant search, which doesn't cover this drive."),
                 None,
             ),
-            UsageEngine::Pdu => (
+            UsageEngine::Pdu | UsageEngine::Glint => (
                 t!("What grew comes from instant search's daily marks."),
                 Some(t!("Turn on instant search")),
             ),
@@ -423,7 +474,7 @@ impl DiskUsage {
         let tab = self.tab(cx);
         let usage = self.usage.clone();
         let title_text = isolate(title.to_string());
-        if current.is_none() && run.running && (run.engine == UsageEngine::Pdu || run.shown.is_none()) {
+        if current.is_none() && run.running && (run.pace == Pace::Slow || run.shown.is_none()) {
             return Some(self.working_body(run, title, t, cx));
         }
         if current.is_none() && !run.error.is_empty() {
@@ -475,6 +526,8 @@ impl DiskUsage {
         if let Some(shown) = current.filter(|s| s.map.count <= 1) {
             let text = if shown.map.size.first().copied().unwrap_or(0.) > 0. {
                 t!("Nothing in this folder is big enough to show.")
+            } else if shown.map.sized_by == SizedBy::Disk {
+                t!("Nothing in this folder takes up space on the disk.")
             } else {
                 t!("This folder is empty.")
             };
@@ -511,14 +564,42 @@ impl DiskUsage {
                     .flex_none()
                     .font_weight(FontWeight::NORMAL)
                     .text_color(t.muted_foreground)
-                    .child(format_size(saturating_u64(
+                    .child(words::size_on(
+                        &shown.map,
                         shown.map.size.first().copied().unwrap_or(0.),
-                    )))
+                    ))
             }))
             .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary)))
     }
 
-    /// The top bar: the folder's name and size, the color modes, Free up space, and the legend.
+    /// Offers to update the instant search service, where the one running is too old to have made the map.
+    fn update_button(map: &UsageMap, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<Button> {
+        let why = match map.sized_by {
+            SizedBy::Length => t!(
+                "pdu measured this map: the instant search service running is a version from before maps. Updated (Windows asks for administrator approval), it maps folders on indexed drives in milliseconds."
+            ),
+            SizedBy::Disk => t!(
+                "Glint measured this map itself: the instant search service running is a version from before sizes on disk. Updated (Windows asks for administrator approval), it maps folders on indexed drives in milliseconds."
+            ),
+        };
+        (can_change() && map.service_too_old).then(|| {
+            Button::new("disk-usage-update-service")
+                .custom(
+                    ButtonCustomVariant::new(cx)
+                        .color(t.primary.opacity(0.1))
+                        .foreground(t.primary)
+                        .hover(t.primary.opacity(0.15))
+                        .active(t.primary.opacity(0.2)),
+                )
+                .compact()
+                .icon(IconName::Sparkles)
+                .label(t!("Update instant search"))
+                .tooltip(why)
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(DiskUsageEvent::EnableInstantSearch)))
+        })
+    }
+
+    /// The top bar: the folder's name and size, the color modes, what the tiles go by, Free up space, and the legend.
     fn top_bar(
         &self,
         run: &Run,
@@ -530,8 +611,15 @@ impl DiskUsage {
         let current = run.current();
         // The map's own room is as wide, and known once it has been drawn.
         let wide = self.body.get().size.width;
-        let under = |most: Rems| wide > px(0.) && wide < most.to_pixels(theme::rem_size(cx));
-        let (narrow, tight) = (under(NARROW), under(TIGHT));
+        let rem = theme::rem_size(cx);
+        let under = |most: Rems| wide > px(0.) && wide < most.to_pixels(rem);
+        let (has_choice, little) = (Usage::has_choice(self.tab(cx), cx), under(TIGHT + PICKER));
+        let more = match (has_choice, little) {
+            (false, _) => rems(0.),
+            (true, true) => SWITCH,
+            (true, false) => PICKER,
+        };
+        let (narrow, tight) = (under(NARROW + more), under(TIGHT + more));
         let apart = space(if tight { 1.5 } else { 3. });
         let mut bar = row_start()
             .id("disk-usage-bar")
@@ -548,7 +636,8 @@ impl DiskUsage {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .children((!tight).then(|| Self::title(run, title, t)))
-            .child(div().flex_none().child(self.mode_picker(cx)));
+            .child(div().flex_none().child(self.mode_picker(cx)))
+            .children(has_choice.then(|| div().flex_none().child(self.size_picker(run, little, cx))));
         if offers_clean_up(run) {
             // Clean up takes its folder as text.
             let folder = run.folder.text().into_owned();
@@ -572,24 +661,8 @@ impl DiskUsage {
                     })),
             );
         }
-        if can_change() && current.is_some_and(|s| s.map.service_too_old) {
-            bar = bar.child(
-                Button::new("disk-usage-update-service")
-                    .custom(
-                        ButtonCustomVariant::new(cx)
-                            .color(t.primary.opacity(0.1))
-                            .foreground(t.primary)
-                            .hover(t.primary.opacity(0.15))
-                            .active(t.primary.opacity(0.2)),
-                    )
-                    .compact()
-                    .icon(IconName::Sparkles)
-                    .label(t!("Update instant search"))
-                    .tooltip(t!("pdu measured this map: the instant search service running is a version from before maps. Updated (Windows asks for administrator approval), it maps folders on indexed drives in milliseconds."))
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DiskUsageEvent::EnableInstantSearch))),
-            );
-        }
-        bar.child(self.legend(self.drawn.as_ref().filter(|_| live || run.shown.is_some()), t, cx))
+        bar.children(current.and_then(|shown| Self::update_button(&shown.map, t, cx)))
+            .child(self.legend(self.drawn.as_ref().filter(|_| live || run.shown.is_some()), t, cx))
     }
 
     /// The canvas the map is painted on, and whose size the layout follows. `show` is false while something else
@@ -778,7 +851,7 @@ impl Render for DiskUsage {
             self.drawn = None;
             self.building = None;
         }
-        self.ensure_ticker(run.running && run.engine == UsageEngine::Pdu, cx);
+        self.ensure_ticker(run.running && run.pace == Pace::Slow, cx);
 
         let current = run.current().cloned();
         let state = self.state_body(&run, &title, &t, cx);

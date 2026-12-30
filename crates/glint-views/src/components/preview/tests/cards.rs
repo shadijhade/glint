@@ -58,6 +58,7 @@ fn a_folder_that_was_measured_to_be_another_size_is_counted_again(cx: &mut TestA
         sizes: vec![("sub".to_string(), sub)],
         elapsed: 3.0,
         engine: "pdu".to_string(),
+        on_disk: None,
     };
     env.disk.set_measured(&env.folder.clone(), measured(4096));
     let asked = env.fake.count("count ");
@@ -346,6 +347,7 @@ fn a_folder_offers_to_calculate_folder_sizes_and_shows_its_size_once_measured(cx
             sizes: vec![("sub".to_string(), 4096)],
             elapsed: 3.0,
             engine: "pdu".to_string(),
+            on_disk: None,
         },
     );
     env.select("sub");
@@ -370,6 +372,38 @@ fn a_folder_offers_to_calculate_folder_sizes_and_shows_its_size_once_measured(cx
             crate::i18n::Separator::Dot,
         )
     });
+}
+
+#[gpui_kit::test]
+fn a_folder_says_what_it_takes_up_on_the_disk_where_settings_has_it_said(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.disk.set_measured(
+        &env.folder.clone(),
+        Measured {
+            total: 8192,
+            sizes: vec![("sub".to_string(), 4096)],
+            elapsed: 3.0,
+            engine: "index".to_string(),
+            on_disk: Some(glint_core::sizes::SizesOnDisk::Known {
+                total: 2048,
+                sizes: vec![1024],
+            }),
+        },
+    );
+    let say = |env: &mut Env, on| {
+        env.visual
+            .update(|_, cx| crate::state::update(cx, |settings| settings.say_on_disk(on)));
+        env.settle();
+    };
+    say(&mut env, true);
+    env.select("sub");
+    env.explorer.update(&mut env.visual, Explorer::calc_sizes);
+    env.until("the size arrives", |env| env.has("4.0 KB in total"));
+    assert!(env.has("1.0 KB on disk"));
+    say(&mut env, false);
+    env.until("switched off", |env| !env.has("1.0 KB on disk"));
+    assert!(env.has("4.0 KB in total"));
 }
 
 #[gpui_kit::test]

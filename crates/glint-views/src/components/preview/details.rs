@@ -68,8 +68,8 @@ pub(in crate::components) fn size_and_bytes(size: u64) -> SharedString {
 }
 
 /// The rows under the preview: what the file says of itself, then Type, Size (not for a folder, except in the
-/// Recycle Bin), Modified (Deleted there) and Location (Deleted from there). What isn't known has no row, but for the
-/// date, which says so. `in_gallery` is for an item the Gallery lists: its date may be the day it was taken, so it is
+/// Recycle Bin), Size on disk, Modified (Deleted there) and Location (Deleted from there). What isn't known has no row, but
+/// for the date, which says so. `in_gallery` is for an item the Gallery lists: its date may be the day it was taken, so it is
 /// not called the day it was modified.
 pub fn rows(entry: &FileEntry, media: Option<&Media>, in_gallery: bool) -> Vec<Row> {
     let recycled = is_recycled(entry);
@@ -80,6 +80,13 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>, in_gallery: bool) -> Vec<R
     rows.push(Row::new(english!("Type"), type_label(entry), None));
     if !entry.dir || recycled {
         rows.push(Row::new(english!("Size"), size_and_bytes(entry.size).to_string(), None));
+    }
+    if let Some(on_disk) = entry.on_disk.bytes().filter(|_| !entry.dir) {
+        rows.push(Row::new(
+            english!("Size on disk"),
+            size_and_bytes(on_disk).to_string(),
+            None,
+        ));
     }
     let date = if entry.modified == 0 {
         t!("Unknown").to_string()
@@ -201,6 +208,24 @@ mod tests {
         assert_eq!(rows[3].value, "C:\\Users\\a");
         let links: Vec<_> = rows.iter().map(|row| row.link.clone()).collect();
         assert_eq!(links, [None, None, None, Some(Link::Folder)]);
+    }
+
+    #[test]
+    fn what_a_file_takes_up_on_the_disk_follows_its_size_where_it_is_known() {
+        let mut entry = file("C:\\x", "a.txt", 1536, 0);
+        entry.on_disk = glint_model::entries::OnDisk::of(4096);
+        let said = rows(&entry, None, false);
+        assert_eq!((said[1].key, said[2].key), ("Size", "Size on disk"));
+        assert_eq!(said[2].value, "4.0 KB (4,096 bytes)");
+        entry.on_disk = glint_model::entries::OnDisk::of(0);
+        assert_eq!(
+            rows(&entry, None, false)[2].value,
+            "0 B (0 bytes)",
+            "a file in the cloud"
+        );
+        let mut sub = folder("C:\\x", "sub");
+        sub.on_disk = glint_model::entries::OnDisk::of(0);
+        assert!(rows(&sub, None, false).iter().all(|row| row.key != "Size on disk"));
     }
 
     #[test]

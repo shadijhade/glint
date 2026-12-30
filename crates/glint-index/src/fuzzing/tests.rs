@@ -394,6 +394,7 @@ fn requests() -> Vec<Vec<u8>> {
         depth: 2,
         max_items: 100,
         since: Some(1_700_000_000_000),
+        on_disk: true,
     };
     let history = HistoryRequest {
         query: "report".into(),
@@ -407,6 +408,7 @@ fn requests() -> Vec<Vec<u8>> {
         Request::Sizes {
             path: folder.into(),
             count: true,
+            on_disk: true,
             wide: Some(folder.encode_utf16().collect()),
         },
         Request::Usage { usage, wtf8: false },

@@ -67,6 +67,7 @@ pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, Failure
                     size: node.size,
                     modified: node.modified,
                     attrs: node.attrs,
+                    ..fsx::Entry::default()
                 }
             })
             .collect();

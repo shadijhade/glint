@@ -30,7 +30,7 @@ impl Engine {
         loop {
             match self.stop.wait_poke(TRIM_POKE, if asked { quiet } else { IDLE }) {
                 Woken::Stopped => return,
-                Woken::Poked => asked = true,
+                Woken::Poked(_) => asked = true,
                 Woken::TimedOut if asked && self.active_requests.load(Ordering::Relaxed) == 0 => {
                     trim();
                     asked = false;

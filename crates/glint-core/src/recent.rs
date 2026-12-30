@@ -181,7 +181,8 @@ pub fn link_target(shortcut: &Path) -> Option<PathBuf> {
 pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     let own = own::Record::own().filter(|_| KEEPS.load(Ordering::Relaxed));
     let own = own.map(|record| record.read()).unwrap_or_default();
-    let entries = items_of(own, shortcuts())?;
+    let mut entries = items_of(own, shortcuts())?;
+    fsx::add_sizes_on_disk(&mut entries);
     Ok(fsx::Listing::Items {
         location: PLACE.into(),
         entries,
@@ -332,6 +333,7 @@ mod imp {
                 size: found.size,
                 modified: *opened,
                 attrs: found.attrs,
+                ..Entry::default()
             });
         }
         items

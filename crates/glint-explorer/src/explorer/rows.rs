@@ -44,6 +44,31 @@ pub struct RowSizes {
     pub version: u64,
     /// Subfolder name to bytes.
     pub sizes: Arc<HashMap<String, u64>>,
+    /// Subfolder name to the bytes it takes up on the disk, once that is known, for a sort by it.
+    pub on_disk: Option<Arc<HashMap<String, u64>>>,
+}
+
+impl RowSizes {
+    /// What `entry` goes by in a sort by size: a folder by its measured size. Every size is one more than it is, so that a
+    /// folder without one (0) sorts before an empty one.
+    fn size_of(&self, entry: &FileEntry) -> u64 {
+        let size = if entry.dir {
+            self.sizes.get(&entry.name).copied()
+        } else {
+            Some(entry.size)
+        };
+        size.map_or(0, |size| size.saturating_add(1))
+    }
+
+    /// What `entry` goes by in a sort by size on disk, in the same way.
+    fn on_disk_of(&self, entry: &FileEntry) -> u64 {
+        let on_disk = if entry.dir {
+            self.on_disk.as_ref().and_then(|sizes| sizes.get(&entry.name).copied())
+        } else {
+            entry.on_disk.bytes()
+        };
+        on_disk.map_or(0, |bytes| bytes.saturating_add(1))
+    }
 }
 
 impl PartialEq for RowSizes {
@@ -660,25 +685,12 @@ pub(super) fn build_rows_while(
         );
     }
 
-    // A folder sorts by its measured size, one it has none for before every other: every size is one more than it is,
-    // so "none" is 0 and still sorts below an empty folder.
-    let measured = spec.sizes.as_ref().map(|s| {
-        let sizes = s.sizes.clone();
-        move |e: &FileEntry| -> u64 {
-            if e.dir {
-                sizes.get(&e.name).map_or(0, |size| size.saturating_add(1))
-            } else {
-                e.size.saturating_add(1)
-            }
-        }
-    });
     if !as_listed {
         if !wanted() {
             return Rows::identity(entries.clone());
         }
         if let Some(order) = order.as_mut() {
-            let size_of = measured.as_ref().map(|f| -> &SizeOf { f });
-            sort_order(entries, order, spec, size_of, mark_reads);
+            sort_order(entries, order, spec, mark_reads);
         }
     }
 
@@ -817,13 +829,7 @@ fn kept_positions(
 /// A sort that compares names (by name, or any sort whose ties go by name) makes every name's natural-order key
 /// once and compares those: reading each name's digit runs again at every comparison cost most of the time of
 /// sorting a big folder.
-fn sort_order<'s>(
-    entries: &[FileEntry],
-    order: &mut Vec<u32>,
-    spec: &'s RowSpec,
-    size_of: Option<&SizeOf>,
-    marks: Option<MarkReads<'_, 's>>,
-) {
+fn sort_order<'s>(entries: &[FileEntry], order: &mut Vec<u32>, spec: &'s RowSpec, marks: Option<MarkReads<'_, 's>>) {
     /// A row on its way into place: its entry, where it is in `entries`, and where it started in the sort.
     struct Slot<'e> {
         entry: &'e FileEntry,
@@ -855,8 +861,11 @@ fn sort_order<'s>(
     let taken_of = said.map(|said| move |e: &FileEntry| said.get(&e.path).and_then(|f| f.taken).filter(|&ms| ms != 0));
     let cells = spec.cells.as_ref().map(|cells| &*cells.values);
     let cell_of = cells.map(|cells| move |e: &FileEntry| cells.get(&e.path));
+    let size_of = spec.sizes.as_ref().map(|sizes| |e: &FileEntry| sizes.size_of(e));
+    let on_disk_of = spec.sizes.as_ref().map(|sizes| |e: &FileEntry| sizes.on_disk_of(e));
     let reads = Reads {
-        size_of,
+        size_of: size_of.as_ref().map(|f| -> &SizeOf { f }),
+        on_disk_of: on_disk_of.as_ref().map(|f| -> &SizeOf { f }),
         taken_of: taken_of.as_ref().map(|f| -> &TakenOf { f }),
         facts_of: facts_of.as_ref().map(|f| -> &FactsOf { f }),
         marks,

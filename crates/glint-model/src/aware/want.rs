@@ -115,7 +115,7 @@ mod tests {
             attrs: 0,
             lower,
             ext_at,
-            origin: None,
+            ..FileEntry::default()
         }
     }
 

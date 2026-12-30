@@ -8,6 +8,7 @@ use glint_win::job_objects::Job;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// What a [`Slot`] holds, under one lock so that a close and a start can't pass each other.
@@ -21,11 +22,25 @@ struct Held {
 /// Holds one running sidecar (the text search, or a tab's file search or folder sizing):
 /// starting a new run stops the previous one.
 #[derive(Clone, Debug, Default)]
-pub struct Slot(Arc<Mutex<Held>>);
+pub struct Slot {
+    held: Arc<Mutex<Held>>,
+    /// How many runs [began](Slot::begin) in it.
+    begun: Arc<AtomicU64>,
+}
 
 impl Slot {
     fn lock(&self) -> MutexGuard<'_, Held> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Begins a run that may have to wait, or to look elsewhere, before it starts a process, if it starts one at all. It is
+    /// over once a newer one begins. What an older one started runs on until this one [takes its place](Turn::takes_over).
+    #[must_use]
+    pub(crate) fn begin(&self) -> Turn {
+        Turn {
+            slot: self.clone(),
+            number: self.begun.fetch_add(1, Ordering::SeqCst) + 1,
+        }
     }
 
     /// Stops whatever is running and tracks `child` instead; returns its pid. A slot its lane closed
@@ -103,6 +118,41 @@ impl Slot {
     }
 }
 
+/// A run in a [`Slot`], which is over once a newer one begins there or the slot's lane closes it.
+#[derive(Clone, Debug)]
+pub struct Turn {
+    slot: Slot,
+    number: u64,
+}
+
+impl Turn {
+    fn is_newest(&self) -> bool {
+        self.slot.begun.load(Ordering::SeqCst) == self.number
+    }
+
+    /// Whether nobody waits for it any more.
+    pub(crate) fn is_over(&self) -> bool {
+        !self.is_newest() || self.slot.lock().closed
+    }
+
+    /// Stops what an older run started, unless this one is over, which it says.
+    pub(crate) fn takes_over(&self) -> bool {
+        self.slot.kill_while(|| self.is_newest());
+        !self.is_over()
+    }
+
+    /// Tracks `child` instead of what an older run started. Its pid, or None when this run is over, which stops `child`.
+    pub(crate) fn tracks(&self, child: Child) -> Option<u32> {
+        self.slot.replace_if(child, || self.is_newest())
+    }
+
+    /// Reaps `pid` after it ended on its own ([`Slot::finish`]).
+    #[must_use]
+    pub(crate) fn finish(&self, pid: u32) -> Option<std::process::ExitStatus> {
+        self.slot.finish(pid)
+    }
+}
+
 /// A [`Slot`] per lane, for work each tab runs on its own (folder sizes): a new run stops only the
 /// previous one in the same lane.
 #[derive(Clone, Debug, Default)]
@@ -122,10 +172,16 @@ impl Lanes {
     /// Stops what runs in the lane and forgets it (a later run makes it again). A run that starts
     /// after this, holding the old slot, is stopped at once.
     pub fn close(&self, lane: &str) {
-        let slot = self.lock().remove(lane);
-        if let Some(slot) = slot {
+        if let Some(slot) = self.take(lane) {
             slot.close();
         }
+    }
+
+    /// Forgets the lane, for whoever [closes](Slot::close) its slot on a thread that can wait for that. What is begun in the
+    /// lane after this has a slot of its own.
+    #[must_use]
+    pub(crate) fn take(&self, lane: &str) -> Option<Slot> {
+        self.lock().remove(lane)
     }
 
     /// Stops every lane's work and forgets the lanes.
@@ -399,6 +455,55 @@ mod tests {
         let gone = wait_until_gone(pid);
         let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/F"]).output();
         assert!(gone, "a worker started after its lane closed kept running");
+    }
+
+    /// A program that runs until it is stopped, or for half a minute.
+    fn waits() -> Child {
+        Command::new("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+
+    #[test]
+    fn what_begins_in_a_lane_that_was_taken_is_not_stopped_with_it() {
+        let lanes = Lanes::default();
+        let stopped = lanes.slot("tab").begin();
+        let first = stopped.tracks(waits()).expect("it is the newest");
+        let taken = lanes.take("tab").expect("something runs in it");
+        let begun = lanes.slot("tab").begin();
+        let second = begun.tracks(waits()).expect("it is the newest");
+        // Stop is carried out only now, on another thread.
+        taken.close();
+        assert!(stopped.is_over() && wait_until_gone(first));
+        assert!(!begun.is_over() && running(second));
+        assert!(lanes.take("other").is_none());
+        lanes.close("tab");
+        assert!(wait_until_gone(second));
+    }
+
+    #[test]
+    fn an_older_run_stops_nothing_of_a_newer_one() {
+        let lanes = Lanes::default();
+        let older = lanes.slot("tab").begin();
+        assert!(older.takes_over() && !older.is_over());
+        let first = older.tracks(waits()).expect("it is the newest");
+        // The newer one lets it run until it has something better.
+        let newer = lanes.slot("tab").begin();
+        assert!(older.is_over() && !older.takes_over());
+        assert!(running(first));
+        let second = newer.tracks(waits()).expect("it is the newest");
+        assert!(wait_until_gone(first), "the older run's process kept running");
+        // What the older one still has to say changes nothing.
+        assert!(!older.takes_over());
+        assert_eq!(older.tracks(waits()), None);
+        assert!(running(second));
+        // Another tab's run isn't told from here.
+        let other = lanes.slot("other").begin();
+        lanes.close("tab");
+        assert!(newer.is_over() && !newer.takes_over() && !other.is_over());
+        assert!(wait_until_gone(second), "the closed lane's process kept running");
     }
 
     #[test]

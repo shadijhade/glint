@@ -318,12 +318,13 @@ impl MapColors {
 mod tests {
     use super::*;
     use glint_model::num::saturating_i64;
-    use glint_model::usage::{UsageEngine, UsageGrowth};
+    use glint_model::usage::{SizedBy, UsageEngine, UsageGrowth};
 
     fn map_with(previous: Vec<f64>, size: Vec<f64>) -> UsageMap {
         UsageMap {
             path: "C:\\x".into(),
             engine: UsageEngine::Index,
+            sized_by: SizedBy::Length,
             elapsed: 1.0,
             limited: false,
             service_too_old: false,

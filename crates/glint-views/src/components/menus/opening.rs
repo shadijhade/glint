@@ -335,6 +335,7 @@ impl MenuHost {
                 group: tab.group,
                 hidden: settings.show_hidden,
                 preview: settings.preview.show_preview_pane,
+                on_disk: tab.says_on_disk(settings),
                 tile: tab.tile_size(settings),
             };
             let folder = tab.location.clone();

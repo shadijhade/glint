@@ -278,6 +278,8 @@ pub struct View {
     pub can_flat: bool,
     /// The view the tab shows it in.
     pub mode: ViewMode,
+    /// The sorts by size that it has: by what is taken up on the disk too, where that is said.
+    pub size_sorts: &'static [SortKey],
     /// The sorts by what its pictures and videos say of themselves, where it has some.
     pub media_sorts: &'static [SortKey],
     /// Where its folders are among its files. None where there are never any.
@@ -293,6 +295,7 @@ impl Default for View {
         Self {
             can_flat: false,
             mode: ViewMode::List,
+            size_sorts: &[SortKey::Size],
             media_sorts: &[],
             folders_at: None,
             mapped: false,

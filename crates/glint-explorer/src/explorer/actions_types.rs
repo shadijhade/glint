@@ -13,6 +13,7 @@
 
 use super::types::TabId;
 use glint_core::plugins::Shows;
+use glint_core::sizes::SizesOnDisk;
 use glint_model::custom::Target;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -34,10 +35,29 @@ pub struct Measured {
     pub total: u64,
     /// Subfolder name to bytes.
     pub sizes: Vec<(String, u64)>,
+    /// What it and each of `sizes`, in their order, take up on the disk, where that was wanted and could be said.
+    pub on_disk: Option<SizesOnDisk>,
     /// Milliseconds it took.
     pub elapsed: f64,
-    /// "index" or "pdu", or the archive's format ("zip", "7z") for a folder in one.
+    /// "index", "pdu" or "Glint", or the archive's format ("zip", "7z") for a folder in one.
     pub engine: String,
+}
+
+/// What the subfolders of a folder take up on the disk.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum TakenUp {
+    /// Nobody said: Settings doesn't want it, or who measured the folder can't tell.
+    #[default]
+    Unknown,
+    /// The index still reads it. It is asked again until it knows.
+    Reading,
+    /// All of it.
+    Known {
+        /// The folder itself, files included, in bytes.
+        total: u64,
+        /// Subfolder name (as the listing spells it) to bytes. Shared, never copied.
+        sizes: Arc<HashMap<String, u64>>,
+    },
 }
 
 /// Subfolder sizes for one folder, from the index or pdu (`SizeRun`). The list's Size column, the grid, the
@@ -49,15 +69,17 @@ pub struct SizeRun {
     pub sizes: Arc<HashMap<String, u64>>,
     /// Everything in the folder, files included, in bytes.
     pub total: u64,
+    /// What they take up on the disk.
+    pub on_disk: TakenUp,
     /// Milliseconds the measuring took.
     pub elapsed: f64,
     /// Being measured now (the list shows "…" for a folder with no size yet; the button says Stop).
     pub running: bool,
-    /// The index or pdu, or the archive's format for a folder in one (its sizes come with its listing).
+    /// The index, pdu or Glint, or the archive's format for a folder in one (its sizes come with its listing).
     pub engine: String,
     /// The tab measuring it, so Stop stops the right run.
     pub lane: TabId,
-    /// Changes whenever `sizes` does (not when only `running` does): rows are rebuilt for a new one.
+    /// Changes whenever `sizes` or `on_disk` do (not when only `running` does): rows are rebuilt for a new one.
     pub version: u64,
     /// The newest run that touched this entry, to tell a stale answer from the current one.
     pub(super) run: u64,
@@ -71,6 +93,7 @@ impl SizeRun {
         SizeRun {
             total: sizes.values().sum(),
             sizes: Arc::new(sizes),
+            on_disk: TakenUp::Unknown,
             elapsed: 1.,
             running: false,
             engine: "index".into(),
@@ -84,6 +107,21 @@ impl SizeRun {
     #[must_use]
     pub fn size_of(&self, name: &str) -> Option<u64> {
         self.sizes.get(name).copied()
+    }
+
+    /// What a subfolder takes up on the disk by its name, if that is known.
+    #[must_use]
+    pub fn on_disk_of(&self, name: &str) -> Option<u64> {
+        match &self.on_disk {
+            TakenUp::Known { sizes, .. } => sizes.get(name).copied(),
+            TakenUp::Unknown | TakenUp::Reading => None,
+        }
+    }
+
+    /// Whether what a subfolder without one takes up on the disk is still to come.
+    #[must_use]
+    pub fn reads_the_disk(&self) -> bool {
+        self.on_disk == TakenUp::Reading || (self.running && self.on_disk == TakenUp::Unknown)
     }
 
     /// What the status bar says once measured (`sizes && !sizes.running`).
@@ -232,6 +270,7 @@ mod tests {
         let mut run = SizeRun {
             sizes: Arc::new(HashMap::from([("src".to_string(), 7)])),
             total: 10,
+            on_disk: TakenUp::Unknown,
             elapsed: 2.0,
             running: true,
             engine: "pdu".into(),

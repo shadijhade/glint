@@ -128,6 +128,26 @@ fn turns_nodes_into_entries() {
 }
 
 #[test]
+fn a_map_by_the_size_on_disk_says_that_of_its_items_and_so_do_its_parts() {
+    let sizes = |entry: &FileEntry| (entry.size, entry.on_disk.bytes());
+    assert_eq!(sizes(&usage_entries(&usage())[7]), (300, None));
+    let by_disk = UsageMap {
+        sized_by: SizedBy::Disk,
+        ..usage()
+    };
+    assert_eq!(sizes(&usage_entries(&by_disk)[7]), (0, Some(300)));
+    let part = sub_usage(&by_disk, 1).unwrap();
+    let gone = HashSet::from(["C:\\Users".to_string()]);
+    assert_eq!(
+        (part.sized_by, prune_usage(&by_disk, &gone).sized_by),
+        (SizedBy::Disk, SizedBy::Disk)
+    );
+    // Without an index only Glint's own walk says what is taken up on the disk.
+    let engines = [SizedBy::Length, SizedBy::Disk].map(UsageEngine::without_index);
+    assert_eq!(engines, [UsageEngine::Pdu, UsageEngine::Glint]);
+}
+
+#[test]
 fn an_item_whose_folder_comes_after_it_makes_no_map() {
     let mut nodes = sample();
     nodes[1].parent = 5;

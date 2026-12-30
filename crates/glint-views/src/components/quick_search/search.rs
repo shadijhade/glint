@@ -239,6 +239,7 @@ pub fn folder_entry(folder: &Location) -> FileEntry {
         size: 0,
         modified: 0,
         attrs: 0,
+        on_disk: glint_model::entries::OnDisk::UNKNOWN,
         lower: folder.text().to_lowercase(),
         ext_at: glint_model::entries::NO_EXT,
         origin: None,

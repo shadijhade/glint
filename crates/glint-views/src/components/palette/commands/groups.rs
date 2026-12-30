@@ -176,10 +176,11 @@ fn sort_rows(inputs: &Inputs, shape: Shape, push: &mut impl FnMut(bool, Command)
         ("sort-modified", t!("Date modified"), SortKey::Modified),
         ("sort-type", t!("Type"), SortKey::Type),
         ("sort-size", t!("Size"), SortKey::Size),
+        ("sort-ondisk", t!("Size on disk"), SortKey::OnDisk),
         ("sort-taken", t!("Date taken"), SortKey::Taken),
     ] {
         push(
-            shape != Shape::ListOnly,
+            shape != Shape::ListOnly && (key != SortKey::OnDisk || inputs.view.size_sorts.contains(&key)),
             Command::change(
                 id,
                 t!("Sort by {name}", name = label),

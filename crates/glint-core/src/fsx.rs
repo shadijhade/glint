@@ -10,6 +10,7 @@ mod listing;
 mod lock;
 mod lossy;
 mod network;
+mod on_disk;
 mod paths;
 mod sort;
 mod text_preview;
@@ -27,6 +28,7 @@ pub use drives::{Drive, DriveKind, Late, are_awake, is_awake, list_drives};
 pub use far::look_far;
 pub use folders::{DirCounts, Subfolder, count_dir, folder_modified, folder_stamp, list_subfolders};
 use glint_model::english;
+use glint_model::entries::OnDisk;
 pub(crate) use glint_model::natural::natural_key;
 use glint_model::paths::{server_alone, share_root};
 pub(crate) use listing::link_target;
@@ -36,6 +38,8 @@ pub(crate) use lossy::all_real_paths;
 pub use lossy::real_paths;
 pub use network::on_other_computer;
 pub(crate) use network::shares_at;
+pub use on_disk::want_on_disk;
+pub(crate) use on_disk::{add_to as add_sizes_on_disk, read_shown, wants_on_disk};
 pub use paths::{Resolved, as_there, gone, normalize, normalize_exact, peek_path, resolve_path};
 pub(crate) use paths::{expand_vars, expand_vars_os, lowercase, outermost, trim_end_separators};
 pub use sort::sort_entries;
@@ -53,7 +57,7 @@ pub(crate) use write::{Transient, once_let_go, patiently, replace_with, swap_in,
 pub use write::{replace_contents, write_whole};
 
 /// A file or folder in a listing or a search result.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Entry {
     /// The name as Windows has it. It may hold an unpaired surrogate, which a `String` can't.
     pub name: OsString,
@@ -67,6 +71,8 @@ pub struct Entry {
     pub modified: i64,
     /// Windows `FILE_ATTRIBUTE_*` bits: hidden, system, read-only, online-only…
     pub attrs: u32,
+    /// What a file takes up on the disk, in a listing for the window while Settings wants it ([`want_on_disk`]).
+    pub on_disk: OnDisk,
 }
 
 /// Why an operation in this module failed. The window shows the text, Glint's words in the interface's language and
@@ -241,13 +247,9 @@ pub(crate) fn describe(e: &io::Error) -> String {
 /// Builds a search result from a path, with metadata when it can still be read.
 #[must_use]
 pub fn entry_for_path(path: &Path, dir_hint: bool) -> Entry {
-    let mut entry = stat(path).unwrap_or(Entry {
-        name: OsString::new(),
-        path: None,
+    let mut entry = stat(path).unwrap_or_else(|| Entry {
         dir: dir_hint,
-        size: 0,
-        modified: 0,
-        attrs: 0,
+        ..Entry::default()
     });
     entry.name = path.file_name().unwrap_or(path.as_os_str()).to_os_string();
     entry.path = Some(path.to_path_buf());

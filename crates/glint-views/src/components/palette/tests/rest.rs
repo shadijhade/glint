@@ -400,6 +400,10 @@ fn the_columns_view_and_the_sorts_are_offered_where_a_list_is() {
     assert!(!listed(&inputs, "sort-width"));
     inputs.view.media_sorts = &[SortKey::Dimensions, SortKey::Width, SortKey::Height];
     assert!(matches!(change(&inputs, "sort-width"), Change::Sort(SortKey::Width)));
+    // What they take up on the disk, where Settings has it said.
+    assert!(!listed(&inputs, "sort-ondisk"));
+    inputs.view.size_sorts = &[SortKey::Size, SortKey::OnDisk];
+    assert!(matches!(change(&inputs, "sort-ondisk"), Change::Sort(SortKey::OnDisk)));
     assert!(matches!(change(&inputs, "sort-ascending"), Change::SortOrder(false)));
     assert!(matches!(change(&inputs, "sort-descending"), Change::SortOrder(true)));
     // Typing "sort" finds the order as well as the keys.

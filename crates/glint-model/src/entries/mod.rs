@@ -5,6 +5,7 @@ use crate::location::Location;
 use crate::paths::into_text;
 use serde::{Deserialize, Serialize};
 use std::ffi::{OsStr, OsString};
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 
 mod filter;
@@ -123,6 +124,40 @@ pub struct FileEntry {
     pub ext_at: u16,
     /// In the Recycle Bin: the folder it was deleted from (`modified` is when).
     pub origin: Option<PathBuf>,
+    /// What a file takes up on its disk, once the listing was asked for it.
+    pub on_disk: OnDisk,
+}
+
+/// What a file takes up on its disk, where that is known. It is kept in the room of a number, as every row of a list has
+/// one.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub struct OnDisk(Option<NonZeroU64>);
+
+impl OnDisk {
+    /// Nobody asked, or the place doesn't say: an archive, a phone.
+    pub const UNKNOWN: Self = Self(None);
+
+    /// So many bytes.
+    #[must_use]
+    pub const fn of(bytes: u64) -> Self {
+        // One more than it is: a file may take up nothing.
+        Self(NonZeroU64::new(bytes.saturating_add(1)))
+    }
+
+    /// The bytes, `None` where they aren't known.
+    #[must_use]
+    pub const fn bytes(self) -> Option<u64> {
+        match self.0 {
+            Some(kept) => Some(kept.get() - 1),
+            None => None,
+        }
+    }
+}
+
+impl std::fmt::Debug for OnDisk {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("OnDisk").field(&self.bytes()).finish()
+    }
 }
 
 impl FileEntry {
@@ -143,6 +178,7 @@ impl FileEntry {
             modified: self.modified,
             attrs: self.attrs,
             origin: self.origin.clone(),
+            on_disk: self.on_disk,
         };
         // The path is given, so no folder is joined to the name.
         with_details(raw, "")
@@ -172,6 +208,8 @@ pub struct RawEntry {
     pub attrs: u32,
     /// In the Recycle Bin, the folder the item was deleted from.
     pub origin: Option<PathBuf>,
+    /// What a file takes up on its disk.
+    pub on_disk: OnDisk,
 }
 
 /// Fills in path, lower and ext; an entry without a path is in `dir`. The raw entry's name and paths move into the
@@ -193,6 +231,7 @@ pub fn with_details(raw: RawEntry, dir: impl AsRef<Path>) -> FileEntry {
         lower,
         ext_at,
         origin: raw.origin,
+        on_disk: raw.on_disk,
     }
 }
 

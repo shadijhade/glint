@@ -296,6 +296,7 @@ mod tests {
             size: 10,
             modified: 0,
             attrs: 0,
+            on_disk: glint_model::entries::OnDisk::UNKNOWN,
         };
         let collector = Mutex::new(Collector::new("note"));
         let Found::Results(results) = found_from(FindEvent::Found(vec![entry(r"C:\z\my-note.txt")]), &collector) else {

@@ -1,6 +1,6 @@
 //! A thread that waits in a drive's change journal and signals the index's thread when it has news.
 
-use super::stop::{StopShared, Woken, poke_bit};
+use super::stop::{StopShared, Woken, disk_bit, poke_bit};
 use crate::volume;
 use std::io;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -53,6 +53,8 @@ pub(super) enum Idle {
     Stopped,
     /// The journal has news, or something is wrong with it. Reading it reports which.
     Changed,
+    /// An app wants to know what the drive's files take up (disk.rs).
+    Asked,
     TimedOut,
     /// The watcher can't go on: poll instead.
     Failed,
@@ -63,7 +65,9 @@ pub(super) enum Idle {
 pub(super) struct Watch {
     inner: Arc<WatchInner>,
     stop: Arc<StopShared>,
-    bit: u32,
+    /// The bit this watcher pokes, and the one an app's question does.
+    bit: u64,
+    asked: u64,
     /// The thread is waiting, or about to, from the position it was given.
     armed: bool,
     thread: Option<JoinHandle<()>>,
@@ -113,22 +117,26 @@ impl Watch {
             inner,
             stop,
             bit,
+            asked: disk_bit(letter),
             armed: false,
             thread: Some(thread),
         })
     }
 
-    /// Waits until the journal has a record past `cursor`, the service stops, or `time` passes.
+    /// Waits until the journal has a record past `cursor`, an app asks for what the drive's files take up, the service
+    /// stops, or `time` passes.
     pub(super) fn wait(&mut self, cursor: i64, journal: u64, time: Duration) -> Idle {
         if !self.armed {
             self.inner.state.lock().unwrap_or_else(PoisonError::into_inner).arm = Some((cursor, journal));
             self.inner.cv.notify_all();
             self.armed = true;
         }
-        match self.stop.wait_poke(self.bit, time) {
+        match self.stop.wait_poke(self.bit | self.asked, time) {
             Woken::Stopped => Idle::Stopped,
             Woken::TimedOut => Idle::TimedOut,
-            Woken::Poked => {
+            // The thread still waits in the journal.
+            Woken::Poked(bits) if bits & self.bit == 0 => Idle::Asked,
+            Woken::Poked(_) => {
                 self.armed = false;
                 if self.inner.state.lock().unwrap_or_else(PoisonError::into_inner).failed {
                     Idle::Failed

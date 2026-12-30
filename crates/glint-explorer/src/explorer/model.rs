@@ -25,8 +25,8 @@ use crate::core_bridge::{self, CoreEvent};
 use crate::i18n::{self, Spoken};
 use crate::state::UiState;
 use glint_core::shell::Mover;
-use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
-use glint_model::entries::{FileEntry, FoldersAt, Sort, ready_query};
+use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, with_on_disk};
+use glint_model::entries::{FileEntry, FoldersAt, Sort, SortKey, ready_query};
 use glint_model::format::now_ms;
 use glint_model::grid::{GridRoom, TileSize};
 use glint_model::groups::GroupBy;
@@ -145,6 +145,8 @@ pub(super) struct ListPrefs {
     pub per_folder_views: bool,
     pub group_by: GroupBy,
     pub sort: Sort,
+    /// Lists can say what is taken up on the disk.
+    pub on_disk: bool,
 }
 
 /// How searches by name go about it.
@@ -185,6 +187,7 @@ impl Prefs {
                 per_folder_views: settings.folder.per_folder_views,
                 group_by: settings.group_by,
                 sort: settings.sort,
+                on_disk: settings.list.on_disk,
             },
             list_columns: settings.list_columns.clone(),
             restore_tabs: settings.startup.restore_tabs,
@@ -290,6 +293,8 @@ pub struct Explorer {
     pub(super) gallery_sent: Option<Vec<String>>,
     /// Whether the source was last told to note what is opened for Recent ([`Explorer::follow_recent_setting`]).
     pub(super) recent_kept: Option<bool>,
+    /// Whether the source was last told to say what is taken up on the disk ([`Explorer::follow_on_disk_setting`]).
+    pub(super) on_disk_wanted: Option<bool>,
     /// Settings' tile size, as the tabs follow it ([`Explorer::follow_tile_setting`]).
     pub(super) tile_setting: TileSize,
     /// The room each pane's grid has, as it last said.
@@ -311,7 +316,7 @@ pub struct Explorer {
     pub(super) watching: String,
     /// While nobody sees the window: the folders that changed meanwhile ([`Explorer::set_seen`]).
     unseen: Option<HashSet<String>>,
-    pub(super) hinted: String,
+    pub(super) hinted: (String, Option<bool>),
     pub(super) hint_task: Option<Task<()>>,
     pub(super) reported_folder: String,
     pub(super) prefetched: HashMap<String, super::nav::PrefetchEntry>,
@@ -386,6 +391,7 @@ impl Explorer {
             known_reading: None,
             gallery_sent: None,
             recent_kept: None,
+            on_disk_wanted: None,
             tile_setting: Prefs::one(cx, |settings| settings.tile_size),
             grid_rooms: HashMap::new(),
             view_setting,
@@ -400,7 +406,7 @@ impl Explorer {
             memory: Memory::new(),
             watching: String::new(),
             unseen: None,
-            hinted: String::new(),
+            hinted: (String::new(), None),
             hint_task: None,
             reported_folder: String::new(),
             prefetched: HashMap::new(),
@@ -421,6 +427,7 @@ impl Explorer {
             _subscriptions: subscriptions,
         };
         explorer.follow_recent_setting(cx);
+        explorer.follow_on_disk_setting(cx);
         explorer
     }
 
@@ -811,6 +818,7 @@ impl Explorer {
     pub(super) fn on_settings_changed(&mut self, cx: &mut Context<Self>) {
         self.push_gallery_folders(cx);
         self.follow_recent_setting(cx);
+        self.follow_on_disk_setting(cx);
         self.follow_tile_setting(cx);
         self.follow_view_setting(cx);
         self.refresh_views(cx);
@@ -830,6 +838,28 @@ impl Explorer {
         self.source.keep_recent(keeps);
         if before.is_some() {
             self.reload_recents(cx);
+        }
+    }
+
+    /// Tells the source whether lists say what is taken up on the disk, at start and when Settings changes it. What is on
+    /// screen is read again then, as a tab that comes on screen is.
+    fn follow_on_disk_setting(&mut self, cx: &mut Context<Self>) {
+        let wanted = Prefs::one(cx, |settings| settings.list.on_disk);
+        let before = self.on_disk_wanted.replace(wanted);
+        if before == Some(wanted) {
+            return;
+        }
+        self.source.want_on_disk(wanted);
+        if before.is_some() {
+            // What was read ahead doesn't say it.
+            self.prefetched.clear();
+            self.prefetch_gen = self.prefetch_gen.wrapping_add(1);
+            for tab in self.visible_tabs() {
+                if self.tabs.get(&tab).is_some_and(|tab| tab.find.is_none()) {
+                    self.reload(Some(tab), cx).detach();
+                }
+            }
+            self.hint_startup(cx);
         }
     }
 
@@ -892,19 +922,27 @@ impl Explorer {
         // The folder's own columns and order (and list or grid), or, until it has its own, its kind's.
         let own = kept.filter(|_| !find);
         let bin = tab.location.is_recycle_bin() && !find;
+        let on_disk = prefs.list.on_disk && tab.knows_on_disk();
         let columns = if find || bin {
             vec![ColumnId::Modified, ColumnId::Size]
         } else {
-            in_order(match own.and_then(|v| v.columns.as_ref()) {
-                Some(own) => own,
-                None if per_folder => tab.kind.def().columns,
-                None => &prefs.list_columns,
-            })
+            match own.and_then(|v| v.columns.as_ref()) {
+                Some(own) => with_on_disk(own, false, on_disk),
+                None if per_folder => with_on_disk(tab.kind.def().columns, true, on_disk),
+                None => with_on_disk(&prefs.list_columns, false, on_disk),
+            }
         };
         let sort = (!find && per_folder)
             .then(|| own.and_then(|v| v.sort).or_else(|| tab.kind.def().sort))
             .flatten()
             .unwrap_or(prefs.list.sort);
+        let sort = match sort.key {
+            SortKey::OnDisk if !on_disk => Sort {
+                key: SortKey::Size,
+                ..sort
+            },
+            _ => sort,
+        };
         let folders_at = own.and_then(|v| v.folders_at).unwrap_or(prefs.list.folders_at);
         // A search's results are grouped as the folder is, until a grouping is chosen for them.
         let group = tab
@@ -967,7 +1005,7 @@ impl Explorer {
         };
         let sort = if self.held(tab) {
             Sort {
-                key: glint_model::entries::SortKey::Name,
+                key: SortKey::Name,
                 desc: false,
             }
         } else {
@@ -1042,8 +1080,7 @@ impl Explorer {
     pub fn wants_row_media(&self, id: TabId) -> bool {
         self.tabs.get(&id).is_some_and(|tab| {
             let (sort, _) = self.rows_order(tab);
-            let dated =
-                sort.key == glint_model::entries::SortKey::Taken && tab.location.is_gallery() && tab.find.is_none();
+            let dated = sort.key == SortKey::Taken && tab.location.is_gallery() && tab.find.is_none();
             super::rows::reads_media(sort) && !dated
         })
     }

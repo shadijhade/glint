@@ -254,6 +254,8 @@ pub trait Source {
     /// Says whether Glint keeps its own list of recent files, as Settings has it: what is opened is noted in it, and
     /// Recent lists it.
     fn keep_recent(&self, on: bool);
+    /// Says whether listings and folder sizes tell what is taken up on the disk too, as Settings has it.
+    fn want_on_disk(&self, on: bool);
     /// How many files Glint's own list of recent files has.
     fn count_recent(&self) -> Fut<usize>;
     /// Takes Glint's own list of recent files along with what was renamed or moved.

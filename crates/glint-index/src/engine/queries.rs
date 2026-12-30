@@ -9,8 +9,8 @@ use crate::growth::RecordHasher;
 use crate::history;
 use crate::proto::{
     self, FRAME_GROWTH, FRAME_HEAD, FRAME_HITS, FRAME_USAGE, GrowthSummary, HistoryAnswer, HistoryEvent,
-    HistoryRequest, Message, NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNodeOf, UsageRequest, UsageSummary,
-    WRITTEN, unix_ms,
+    HistoryRequest, Message, NEW, NO_PARENT, OnDisk, SearchRequest, Sizes, Status, UsageNodeOf, UsageRequest,
+    UsageSummary, WRITTEN, unix_ms,
 };
 use crate::query::{Excludes, NameMatcher};
 use crate::tree::{self, Counting, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
@@ -293,13 +293,14 @@ impl Engine {
     }
 
     /// Folder sizes: the folder's total and that of each folder in it. With `count`, also the number of files
-    /// and folders below it, an O(1) lookup. The `path` is WTF-8.
+    /// and folders below it, an O(1) lookup. With `on_disk`, also what they take up on the disk, which is read from the
+    /// first time an app asks for it. The `path` is WTF-8.
     ///
     /// # Errors
     ///
     /// `NotLocal` when `path` isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, `NotThere` when
     /// it doesn't exist, and `NotAFolder` when it isn't a folder.
-    pub(crate) fn sizes(&self, path: &[u8], count: bool) -> Result<Sizes, FolderError> {
+    pub(crate) fn sizes(&self, path: &[u8], count: bool, on_disk: bool) -> Result<Sizes, FolderError> {
         let _req = self.begin_request();
         let started = Instant::now();
         let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
@@ -314,6 +315,7 @@ impl Engine {
             path: wtf8::lossy(path).into_owned(),
             total,
             sizes: tree.child_dirs(dir),
+            on_disk: on_disk.then(|| self.sizes_on_disk(&slot, &tree, dir)),
             elapsed: ms(started),
             files: counted(files),
             folders: counted(folders),
@@ -411,8 +413,28 @@ impl Engine {
             .ok_or(FolderError::DriveNotIndexed)?;
         let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
         let depth = request.depth.clamp(1, MAX_USAGE_DEPTH);
-        let (items, mut limited) = tree.usage(dir, depth, (request.max_items as usize).min(MAX_USAGE_ITEMS));
-        let mark = request.since.and_then(|since| tree.growth.closest(since));
+        let most = (request.max_items as usize).min(MAX_USAGE_ITEMS);
+        let (items, mut limited) = if request.on_disk {
+            let Some(map) = tree.usage_on_disk(dir, depth, most) else {
+                self.want_disk(&slot);
+                let summary = UsageSummary {
+                    path: request.path.clone(),
+                    total: 0,
+                    items: 0,
+                    limited: false,
+                    elapsed: ms(started),
+                    growth: None,
+                    on_disk: Some(OnDisk::Reading),
+                };
+                return Ok((Vec::new(), None, summary));
+            };
+            map
+        } else {
+            tree.usage(dir, depth, most)
+        };
+        // The marks hold the files' own sizes, which say nothing about what they took up.
+        let since = request.since.filter(|_| !request.on_disk);
+        let mark = since.and_then(|since| tree.growth.closest(since));
         let mut payload = Vec::with_capacity(items.len() * 48);
         let mut previous = Vec::with_capacity(if mark.is_some() { items.len() } else { 0 });
         let mut sent: u64 = 0;
@@ -475,6 +497,7 @@ impl Engine {
             limited,
             elapsed: ms(started),
             growth,
+            on_disk: request.on_disk.then_some(OnDisk::Known),
         };
         Ok((payload, mark.map(|_| proto::encode_growth(&previous)), summary))
     }
@@ -1263,6 +1286,7 @@ mod tests {
             depth: 1,
             max_items: 100,
             since: None,
+            on_disk: false,
         };
         let (payload, growth, summary) = engine.map_capped(&request, false, 70).unwrap();
         assert!(payload.len() <= 70, "{} bytes", payload.len());
@@ -1329,6 +1353,7 @@ mod tests {
             depth: 1,
             max_items: 100,
             since: Some(1_000),
+            on_disk: false,
         };
         let (payload, growth, summary) = engine.map_capped(&request, false, 70).unwrap();
         let nodes = proto::decode_usage(&payload).unwrap();

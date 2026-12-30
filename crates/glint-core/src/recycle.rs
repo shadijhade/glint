@@ -116,6 +116,7 @@ fn item(recycled: &Path) -> Option<(Entry, PathBuf)> {
         size: if found.dir { size } else { found.size },
         modified: deleted,
         attrs: found.attrs | RECYCLED,
+        ..Entry::default()
     };
     Some((entry, original.parent()?.to_path_buf()))
 }

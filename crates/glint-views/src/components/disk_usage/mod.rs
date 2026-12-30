@@ -23,10 +23,9 @@ use crate::platform::dragdrop::{Answer, Under};
 use crate::{actions, drops, i18n, shortcuts, t};
 use colors::{ColorMode, MapColors};
 use glint_model::entries::FileEntry;
-use glint_model::format::{format_duration, format_size};
+use glint_model::format::format_duration;
 use glint_model::location::Location;
-use glint_model::num::saturating_u64;
-use glint_model::usage::UsageEngine;
+use glint_model::usage::{SizedBy, UsageEngine};
 use model::{Shown, Usage};
 use plan::{LabelCache, Plan, Want};
 use std::cell::{Cell, RefCell};
@@ -64,8 +63,8 @@ pub fn toggle(cx: &mut App, tab: TabId) {
 pub struct StatusLine {
     /// The work is under way: a spinner rather than the bolt.
     pub busy: bool,
-    /// "pdu · measuring…", "index · mapped 12 GB in 3.2 ms · shown in 41 ms", or "index · 12 GB" where Settings leave out
-    /// the times.
+    /// "pdu · measuring…", "index · mapped 12 GB in 3.2 ms · shown in 41 ms" ("12 GB on disk" where the map goes by that), or
+    /// "index · 12 GB" where Settings leave out the times.
     pub text: SharedString,
     /// The same in a word or two, for where there is little room: "mapped in 3.2 ms".
     pub brief: Option<SharedString>,
@@ -119,8 +118,8 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     let run = usage.run(tab)?;
     let current = run.current();
     if run.running && (run.preview || current.is_none()) {
-        let text = if run.engine == UsageEngine::Pdu {
-            t!("pdu · measuring…")
+        let text = if run.engine.reads_the_disk() {
+            t!("{engine} · measuring…", engine = run.engine)
         } else {
             t!("{engine} · mapping…", engine = run.engine)
         };
@@ -133,7 +132,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     }
     let shown = current?;
     let map = &shown.map;
-    let size = format_size(saturating_u64(map.size.first().copied().unwrap_or(0.)));
+    let size = words::size_on(map, map.size.first().copied().unwrap_or(0.));
     if crate::state::settings(cx).status.hide_times {
         return Some(StatusLine {
             busy: false,
@@ -162,7 +161,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     };
     let who = match map.engine {
         UsageEngine::Index => t!("The instant search index"),
-        UsageEngine::Pdu => SharedString::from("pdu"),
+        UsageEngine::Pdu | UsageEngine::Glint => map.engine.to_string().into(),
         UsageEngine::Archive(_) => t!("The archive's own list of entries"),
     };
     // Said once the map is on screen.
@@ -317,12 +316,12 @@ impl DiskUsage {
         visible(cx, self.tab(cx))
     }
 
-    /// The map on screen, when it is the folder mapped now (not an earlier one shown meanwhile).
+    /// The map on screen, when it is the one wanted now (not an earlier one shown meanwhile).
     fn live(&self, cx: &App) -> Option<&Drawn> {
         let drawn = self.drawn.as_ref()?;
         let usage = self.usage.read(cx);
         let run = usage.run(self.tab(cx))?;
-        drawn.shown.folder.same(&run.folder).then_some(drawn)
+        run.is_of(&drawn.shown).then_some(drawn)
     }
 
     /// What is under `position` (window pixels), if the map on screen is live.
@@ -375,6 +374,29 @@ impl DiskUsage {
         };
         let nodes = tab.selection.iter().filter_map(|path| shown.node_of(path));
         nodes.filter_map(|node| shown.entry(node).cloned()).collect()
+    }
+
+    /// Asks for the menu of `entries`, items of `shown`, at `position`. A map by what is taken up on the disk doesn't have
+    /// their own sizes, which the menu tells and goes by: they are read first.
+    fn ask_for_menu(&self, shown: &Shown, entries: Vec<FileEntry>, position: Point<Pixels>, cx: &mut Context<Self>) {
+        if shown.map.sized_by == SizedBy::Length {
+            cx.emit(DiskUsageEvent::ItemMenu { entries, position });
+            return;
+        }
+        let paths = entries.into_iter().map(|entry| entry.path).collect();
+        let reading = self.explorer.read(cx).rows_of(paths);
+        let folder = shown.folder.clone();
+        cx.spawn(async move |this, cx| {
+            let entries = reading.await;
+            this.update(cx, |this, cx| {
+                // Not once another folder is on screen.
+                if this.live(cx).is_some_and(|drawn| drawn.shown.folder.same(&folder)) {
+                    cx.emit(DiskUsageEvent::ItemMenu { entries, position });
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Enter: opens what is selected, as Enter in the list does.
@@ -481,10 +503,8 @@ impl DiskUsage {
             // The bottom start corner of the item.
             let corner_x = if drawn.plan.rtl { x + w } else { x };
             let position = body.origin + point(px(corner_x), px(y + h));
-            cx.emit(DiskUsageEvent::ItemMenu {
-                entries: selected.into_iter().map(|(_, e)| e).collect(),
-                position,
-            });
+            let entries = selected.into_iter().map(|(_, e)| e).collect();
+            self.ask_for_menu(&drawn.shown.clone(), entries, position, cx);
         } else {
             cx.emit(DiskUsageEvent::FolderMenu {
                 folder: drawn.shown.folder.clone(),
@@ -563,7 +583,7 @@ impl DiskUsage {
                 .update(cx, |e, cx| e.select_only(Some(Path::new(&path)), cx));
         }
         let entries = self.selected_in(&shown, cx);
-        cx.emit(DiskUsageEvent::ItemMenu { entries, position });
+        self.ask_for_menu(&shown, entries, position, cx);
     }
 
     /// The pointer moved over the map.

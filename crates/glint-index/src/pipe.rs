@@ -879,8 +879,13 @@ fn answer_connection(
                 let gone = ClientGone::new(&pipe);
                 engine.search_until(&search, wtf8, &mut io, &|| gone.check())
             }
-            Request::Sizes { path, count, wide } => {
-                let answer = match engine.sizes(folder_named(path, wide).as_bytes(), count) {
+            Request::Sizes {
+                path,
+                count,
+                on_disk,
+                wide,
+            } => {
+                let answer = match engine.sizes(folder_named(path, wide).as_bytes(), count, on_disk) {
                     Ok(sizes) => Message::Sizes(sizes),
                     Err(why) => Message::error(&why),
                 };
@@ -1470,6 +1475,7 @@ mod tests {
             depth: 2,
             max_items: 100,
             since: None,
+            on_disk: false,
         };
         let names: Vec<OsString> = client::usage_names_on(connect(), &usage)
             .unwrap()
@@ -1497,6 +1503,7 @@ mod tests {
                     depth,
                     max_items: 100,
                     since,
+                    on_disk: false,
                 },
             )
         };
@@ -1531,6 +1538,17 @@ mod tests {
                 .map(|g| (g.since, g.oldest, g.drive_then, g.drive_now)),
             Some((1_000, 1_000, 1024, 1024))
         );
+        // What is taken up on the disk isn't read here: the app is told to ask again.
+        let by_disk = UsageRequest {
+            path: r"t:\users".into(),
+            depth: 2,
+            max_items: 100,
+            since: Some(0),
+            on_disk: true,
+        };
+        let reading = client::usage_on(client::connect_to(&name, &trust).unwrap(), &by_disk).unwrap();
+        assert_eq!(reading.summary.on_disk, Some(proto::OnDisk::Reading));
+        assert!(reading.nodes.is_empty() && reading.summary.growth.is_none());
         assert_eq!(
             map(r"T:\", 1, None)
                 .unwrap()

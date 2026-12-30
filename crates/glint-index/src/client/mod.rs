@@ -315,6 +315,23 @@ pub fn sizes_of(folder: &Path, count: bool) -> Result<Sizes, Error> {
     call_pooled(|pipe| sizes_of_ref(pipe, folder, count))
 }
 
+/// `sizes_of`, with what the folder and each folder in it take up on the disk (`Sizes::on_disk`). An older service
+/// answers without it.
+///
+/// # Errors
+///
+/// As `sizes`.
+pub fn sizes_and_disk_of(folder: &Path) -> Result<Sizes, Error> {
+    let (path, wide) = folder_named(folder);
+    let request = Request::Sizes {
+        path,
+        count: false,
+        on_disk: true,
+        wide,
+    };
+    call_pooled(|pipe| ask_sizes(pipe, &request))
+}
+
 /// `sizes` (or `sizes_counted`), asked on the pipe given.
 ///
 /// # Errors
@@ -327,6 +344,7 @@ pub(crate) fn sizes_ref(pipe: &Handle, path: &str, count: bool) -> Result<Sizes,
         &Request::Sizes {
             path: path.to_string(),
             count,
+            on_disk: false,
             wide: None,
         },
     )
@@ -339,7 +357,13 @@ pub(crate) fn sizes_ref(pipe: &Handle, path: &str, count: bool) -> Result<Sizes,
 /// As `sizes_ref`.
 pub(crate) fn sizes_of_ref(pipe: &Handle, folder: &Path, count: bool) -> Result<Sizes, Error> {
     let (path, wide) = folder_named(folder);
-    ask_sizes(pipe, &Request::Sizes { path, count, wide })
+    let request = Request::Sizes {
+        path,
+        count,
+        on_disk: false,
+        wide,
+    };
+    ask_sizes(pipe, &request)
 }
 
 /// Sends a `Sizes` request and reads its answer.

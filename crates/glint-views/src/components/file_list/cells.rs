@@ -3,7 +3,7 @@
 
 use super::layout::Dates;
 use super::name_line::name_line;
-use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
+use super::{Added, FileList, Frame, InsideInfo, NameClick, Sizes, Track};
 use crate::components::dragged_mark;
 use crate::components::file_grid::labeled_folder;
 use crate::components::file_grid::thumbnail::{Face, thumbnail_square};
@@ -79,6 +79,16 @@ pub(super) fn size_of(entry: &FileEntry, located: bool, sizes: Option<&HashMap<S
         }
     } else {
         Some(entry.size)
+    }
+}
+
+/// What a file or folder takes up on the disk, where that is known: a file's comes with its folder's listing, a folder's with
+/// the `sizes` measured here.
+pub(super) fn on_disk_of(entry: &FileEntry, sizes: Option<&Sizes>) -> Option<u64> {
+    if entry.dir {
+        sizes.and_then(|sizes| sizes.on_disk.as_ref()?.get(&entry.name).copied())
+    } else {
+        entry.on_disk.bytes()
     }
 }
 
@@ -399,11 +409,6 @@ impl FileList {
         let selected = frame.selected.contains(&entry.path);
         let focused = frame.focus_path.as_deref() == Some(entry.path.as_path());
         let flashed = frame.flashed.contains(&entry.path);
-        let size = size_of(
-            entry,
-            frame.source.located(),
-            frame.sizes.as_ref().map(|sizes| &*sizes.by_name),
-        );
         let dropping = frame.drop_row.as_deref() == Some(entry.path.as_path());
         // A row selected just now eases its fill in (`calm::Eased`); one that was already selected, or dropped on,
         // doesn't.
@@ -425,22 +430,7 @@ impl FileList {
             focused,
             fill,
         };
-        // The date is the cache's own text, shared (the frame read the clock once); its full form, a tooltip's,
-        // is made when the tooltip is shown.
-        let dated = match frame.dates {
-            Dates::Short => format_day_shared,
-            Dates::Whole => format_date_shared,
-        };
-        let date_text: SharedString = dated(entry.modified, frame.now, i18n::language()).into();
-        let size_text = size_words(entry, size, frame.sizes.as_ref().is_some_and(|sizes| sizes.measuring));
-        let text = RowText {
-            percent: size_percent(size, frame.max_size),
-            hot: !frame.source.recycled()
-                && entry.modified > 0
-                && (0..HOT_FOR_MS).contains(&(frame.now - entry.modified)),
-            date_text,
-            size_text,
-        };
+        let text = RowText::of(frame, entry);
         let mut read = self.read_row(&row, cx);
         let name_cell = self.name_cell(&row, &mut read, cx);
 
@@ -843,10 +833,39 @@ struct RowText {
     /// The date, as the cache words it.
     date_text: SharedString,
     size_text: String,
+    /// What it takes up on the disk, where that has a column.
+    on_disk_text: String,
     /// The size as a share of the biggest, for the bar.
     percent: u32,
     /// Modified just now.
     hot: bool,
+}
+
+impl RowText {
+    fn of(frame: &Frame, entry: &FileEntry) -> Self {
+        let sizes = frame.sizes.as_ref();
+        let size = size_of(entry, frame.source.located(), sizes.map(|sizes| &*sizes.by_name));
+        // The date is the cache's own text, shared (the frame read the clock once); its full form, a tooltip's,
+        // is made when the tooltip is shown.
+        let dated = match frame.dates {
+            Dates::Short => format_day_shared,
+            Dates::Whole => format_date_shared,
+        };
+        let has_on_disk = |track: &Track| matches!(track, Track::Column { id, .. } if *id == ColumnId::OnDisk);
+        let on_disk = frame.tracks.iter().any(has_on_disk).then(|| {
+            let reads = sizes.is_some_and(|sizes| sizes.reads_the_disk);
+            size_words(entry, on_disk_of(entry, sizes), reads)
+        });
+        RowText {
+            date_text: dated(entry.modified, frame.now, i18n::language()).into(),
+            size_text: size_words(entry, size, sizes.is_some_and(|sizes| sizes.measuring)),
+            on_disk_text: on_disk.unwrap_or_default(),
+            percent: size_percent(size, frame.max_size),
+            hot: !frame.source.recycled()
+                && entry.modified > 0
+                && (0..HOT_FOR_MS).contains(&(frame.now - entry.modified)),
+        }
+    }
 }
 
 /// What follows an item's name when it says more: a cloud state, why it can't be read, or that it is a link.
@@ -882,7 +901,13 @@ fn status_marks(name_cell: Stateful<Div>, row: &RowCtx) -> Stateful<Div> {
 fn described(row: &RowCtx, read: &RowRead, text: &RowText) -> SharedString {
     let RowCtx { frame, entry, .. } = *row;
     let date = format_date_shared(entry.modified, frame.now, i18n::language());
-    let own = describe_marked(entry, &text.size_text, &date, &read.media, read.marked.as_ref());
+    let on_disk = on_disk_of(entry, frame.sizes.as_ref()).filter(|_| !text.on_disk_text.is_empty());
+    let on_disk = on_disk.map(|_| t!("{size} on disk", size = text.on_disk_text));
+    let size = match on_disk {
+        Some(on_disk) => i18n::join(&[text.size_text.as_str(), &on_disk], i18n::Separator::Comma),
+        None => text.size_text.clone(),
+    };
+    let own = describe_marked(entry, &size, &date, &read.media, read.marked.as_ref());
     let signs = frame.signs.on(&entry.name);
     if frame.added.is_empty() && signs.is_empty() {
         return own;
@@ -957,6 +982,7 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                 ColumnId::Artist => said_cell(("file-list-artist", i), width, media.artist.clone(), t),
                 ColumnId::Album => said_cell(("file-list-album", i), width, media.album.clone(), t),
                 ColumnId::Size => size_cell(width, text.size_text.clone(), text.percent, t),
+                ColumnId::OnDisk => size_cell(width, text.on_disk_text.clone(), 0, t),
                 // The marks', drawn only for an item whose marks are read and not empty.
                 ColumnId::Label => label_cell(i, width, marked, t, cx),
                 // `box_px` is 1.25 rem: the text size's rem, for the chips' estimated widths.

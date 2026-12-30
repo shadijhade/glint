@@ -122,6 +122,26 @@ fn an_idle_journal_wakes_nobody_and_a_change_shows_at_once() {
     );
 }
 
+/// An app that asks what a drive's files take up wakes the index's thread, while the watcher's stays in the one read that
+/// waits for a change.
+#[test]
+fn an_apps_question_wakes_the_index_and_a_change_still_does_after_it() {
+    let (journal, stop) = (Arc::new(FakeJournal::default()), Stop::default());
+    let mut watch = watched(&journal, &stop);
+    stop.poke(disk_bit('D'));
+    assert_eq!(
+        watch.wait(0, 1, Duration::from_millis(20)),
+        Idle::TimedOut,
+        "another drive's"
+    );
+    stop.poke(disk_bit('C'));
+    assert_eq!(watch.wait(0, 1, UNWOKEN), Idle::Asked);
+    journal.reads_begun(1);
+    journal.append();
+    assert_eq!(watch.wait(0, 1, UNWOKEN), Idle::Changed);
+    assert_eq!(journal.waits.load(Ordering::SeqCst), 1, "one blocking read all along");
+}
+
 #[test]
 fn a_watch_ends_when_stopped_and_when_dropped_mid_wait() {
     let (journal, stop) = (Arc::new(FakeJournal::default()), Stop::default());
@@ -166,7 +186,10 @@ fn another_drives_poke_does_not_end_a_wait() {
         shared.poke(poke_bit('c'));
     });
     let started = Instant::now();
-    assert_eq!(stop.wait_poke(poke_bit('C'), Duration::from_secs(10)), Woken::Poked);
+    assert_eq!(
+        stop.wait_poke(poke_bit('C'), Duration::from_secs(10)),
+        Woken::Poked(poke_bit('C'))
+    );
     assert!(started.elapsed() >= Duration::from_millis(35), "D's poke didn't count");
     assert_eq!(
         stop.wait_poke(poke_bit('C'), Duration::from_millis(10)),

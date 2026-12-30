@@ -12,9 +12,10 @@ use crate::explorer::{self, ExplorerEvent, Notice, Request};
 use crate::platform::dragdrop::DropEffect;
 use crate::testing;
 use glint_model::entries::attr;
+use glint_model::format::format_size;
 use glint_model::location::{Location, Place};
 use glint_model::paths::join_path;
-use glint_model::usage::{NO_PARENT, UsageEngine, UsageGrowth, UsageMap, WAS_NOT_THERE};
+use glint_model::usage::{NO_PARENT, SizedBy, UsageEngine, UsageGrowth, UsageMap, WAS_NOT_THERE};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
@@ -53,6 +54,7 @@ fn build_map(path: &str, engine: UsageEngine, nodes: &[Node]) -> UsageMap {
     UsageMap {
         path: path.to_string(),
         engine,
+        sized_by: SizedBy::Length,
         elapsed: 1.5,
         limited: false,
         service_too_old: false,
@@ -103,9 +105,22 @@ fn photos_map(engine: UsageEngine) -> UsageMap {
     )
 }
 
+/// `map` by what its items take up on the disk: half of their sizes.
+fn on_disk(map: UsageMap) -> UsageMap {
+    UsageMap {
+        engine: match map.engine {
+            UsageEngine::Pdu => UsageEngine::Glint,
+            engine => engine,
+        },
+        sized_by: SizedBy::Disk,
+        size: map.size.iter().map(|size| size / 2.).collect(),
+        ..map
+    }
+}
+
 #[derive(Default)]
 struct FakeState {
-    maps: HashMap<String, UsageMap>,
+    maps: HashMap<(String, SizedBy), UsageMap>,
     asked: Vec<Ask>,
     cancelled: Vec<String>,
     held: HashSet<String>,
@@ -128,7 +143,8 @@ impl Fake {
     fn with(maps: Vec<UsageMap>) -> Self {
         let fake = Fake::default();
         for map in maps {
-            fake.inner.lock().unwrap().maps.insert(key(&map.path), map);
+            let of = (key(&map.path), map.sized_by);
+            fake.inner.lock().unwrap().maps.insert(of, map);
         }
         fake
     }
@@ -185,7 +201,7 @@ impl Source for Fake {
             Some(reason) => Err(CallError::Failed(reason.clone())),
             None => state
                 .maps
-                .get(&wanted)
+                .get(&(wanted.clone(), ask.sized_by))
                 .cloned()
                 .ok_or_else(|| CallError::Failed(format!("no map for {}", ask.folder.text()))),
         };
@@ -1384,9 +1400,11 @@ fn run_of(map: UsageMap, folder: &str) -> model::Run {
     model::Run {
         id: 1,
         folder,
+        sized_by: SizedBy::Length,
         shown: Some(Arc::new(shown)),
         running: false,
         engine: UsageEngine::Pdu,
+        pace: model::Pace::Slow,
         error: String::new(),
         started: std::time::Instant::now(),
         shown_in: None,
@@ -1687,6 +1705,7 @@ fn the_icons_the_map_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext) 
         IconName::Flame,
         IconName::TrendingUp,
         IconName::BrushCleaning,
+        IconName::HardDrive,
         IconName::Sparkles,
         IconName::Square,
         IconName::TriangleAlert,
@@ -1719,6 +1738,8 @@ fn the_pdu_maps_kept_to_show_again_are_the_last_four_one_per_folder(cx: &mut Tes
     // f0 and f1 were pushed out; f3 came again (any case) and moved to the end.
     assert_eq!(kept, ["C:\\f2", "C:\\f4", "C:\\f5", "C:\\F3"]);
 }
+
+mod sizes;
 
 #[gpui_kit::test]
 fn the_explorer_s_events_reach_the_model_once_a_listing_changes_folder(cx: &mut TestAppContext) {

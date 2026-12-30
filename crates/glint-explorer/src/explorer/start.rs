@@ -349,7 +349,7 @@ impl Explorer {
                 Location::Archive { .. } | Location::Device(_) | Location::Place(_) => None,
             })
             .collect();
-        let key = paths.join("\n");
+        let key = (paths.join("\n"), self.on_disk_wanted);
         if key == self.hinted {
             return;
         }

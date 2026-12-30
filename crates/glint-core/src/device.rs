@@ -60,6 +60,7 @@ fn entry(item: DeviceItem) -> Entry {
         size: item.size,
         modified: item.modified.unwrap_or_default(),
         attrs: item.attributes & kept.0 | dir | attr::ON_DEVICE,
+        ..Entry::default()
     }
 }
 

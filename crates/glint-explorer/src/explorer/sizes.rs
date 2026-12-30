@@ -8,6 +8,8 @@
 //!   each refresh, quietly: from the index alone, and nothing happens when it can't answer.
 //! - A folder in an archive has every size in its listing, so its run is made from the listing itself.
 //! - A closed tab stops what it was measuring, and a folder is measured only as long as a tab shows it.
+//! - While Settings wants to know what is taken up on the disk, every answer says that too ([`TakenUp`]). The index has to
+//!   read it first, which takes a while on a big drive: it is asked again until it knows.
 //!
 //! [`Explorer::size_run`] (by the folder's path) gives the [`SizeRun`]; the file list's Size
 //! column and the grid's tiles ask [`Explorer::folder_size`] for a folder's size (and show "…" while the run is
@@ -15,21 +17,25 @@
 //! grouped by it when the sort or the grouping is by size (rows are rebuilt when a run ends). Anyone who shows
 //! sizes redraws on [`ExplorerEvent::SizesChanged`] (or on any change of the explorer).
 
-use super::actions_types::{ActionFailure, ActionNotice, Measured, SizeRun};
+use super::actions_types::{ActionFailure, ActionNotice, Measured, SizeRun, TakenUp};
 use super::errors::SizesError;
 use super::model::Explorer;
 use super::rows::RowSizes;
 use super::tab::Tab;
 use super::types::{ExplorerEvent, TabId, ViewMode};
+use glint_core::sizes::SizesOnDisk;
 use glint_model::entries::SortKey;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use gpui_kit::Context;
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// How many folders' sizes are kept.
 const KEPT_MOST: usize = 256;
+/// How long after the index said that it still reads what is taken up on the disk it is asked again.
+const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(1);
 
 /// What a run began with, for its end.
 struct Began {
@@ -38,7 +44,18 @@ struct Began {
     /// What the folder had before a manual run replaced it with "running", to put back if the run fails.
     previous: Option<SizeRun>,
     run: u64,
-    auto: bool,
+    asks: Asks,
+}
+
+/// Why a folder is measured.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asks {
+    /// The person wants its sizes.
+    Person,
+    /// It was listed, and the index has its drive.
+    Listing,
+    /// The index still read what is taken up on the disk when it was asked last.
+    Again,
 }
 
 impl Explorer {
@@ -55,6 +72,12 @@ impl Explorer {
         self.size_run(folder)?.size_of(name)
     }
 
+    /// What one subfolder takes up on the disk, if that is known, as [`Explorer::folder_size`] says its size.
+    #[must_use]
+    pub fn folder_on_disk(&self, folder: &Location, name: &str) -> Option<u64> {
+        self.size_run(folder)?.on_disk_of(name)
+    }
+
     /// The open folder is being measured now: the command bar says "Stop calculating folder sizes" and shows a
     /// spinner (`!!s.sizes[path]?.running`).
     #[must_use]
@@ -66,7 +89,7 @@ impl Explorer {
     /// or a server's list of shares. A failure says `Couldn't calculate folder sizes`.
     pub fn calc_sizes(&mut self, cx: &mut Context<Self>) {
         let tab = self.active_tab_id();
-        self.size_folder(tab, false, cx);
+        self.size_folder(tab, Asks::Person, cx);
     }
 
     /// Stops measuring the open folder, whichever tab started it.
@@ -103,7 +126,8 @@ impl Explorer {
     /// The sizes the rows of `tab` are ordered or grouped by: only while the sort or the grouping is by size,
     /// and not for search results.
     pub(super) fn row_sizes(&self, tab: &Tab) -> Option<RowSizes> {
-        let by_size = tab.sort.key == SortKey::Size || (tab.view == ViewMode::List && tab.group == GroupBy::Size);
+        let by_size = matches!(tab.sort.key, SortKey::Size | SortKey::OnDisk)
+            || (tab.view == ViewMode::List && tab.group == GroupBy::Size);
         if tab.find.is_some() || !by_size {
             return None;
         }
@@ -111,6 +135,10 @@ impl Explorer {
         Some(RowSizes {
             version: run.version,
             sizes: run.sizes.clone(),
+            on_disk: match &run.on_disk {
+                TakenUp::Known { sizes, .. } => Some(sizes.clone()),
+                TakenUp::Unknown | TakenUp::Reading => None,
+            },
         })
     }
 
@@ -141,6 +169,7 @@ impl Explorer {
                 Some(SizeRun {
                     sizes: Arc::new(sizes),
                     total,
+                    on_disk: TakenUp::Unknown,
                     elapsed: 0.0,
                     running: false,
                     engine: format,
@@ -151,7 +180,7 @@ impl Explorer {
                 cx,
             );
         } else if self.indexed_location(&shown.location) {
-            self.size_folder(tab, true, cx);
+            self.size_folder(tab, Asks::Listing, cx);
         }
     }
 
@@ -171,14 +200,14 @@ impl Explorer {
         for (tab, location, was) in before {
             let still_there = self.tabs.get(&tab).is_some_and(|t| t.location.same(&location));
             if !was && still_there && self.indexed_location(&location) {
-                self.size_folder(tab, true, cx);
+                self.size_folder(tab, Asks::Listing, cx);
             }
         }
     }
 
-    /// Measures `tab`'s folder. `auto` asks the index alone, shows nothing while it waits and says nothing if it can't
-    /// answer; a manual run shows as running and says why it failed.
-    fn size_folder(&mut self, tab: TabId, auto: bool, cx: &mut Context<Self>) {
+    /// Measures `tab`'s folder. Only for a person does it show as running and say why it failed: else the index alone is
+    /// asked, and nothing is said if it can't answer.
+    fn size_folder(&mut self, tab: TabId, asks: Asks, cx: &mut Context<Self>) {
         let Some(location) = self
             .tabs
             .get(&tab)
@@ -190,7 +219,8 @@ impl Explorer {
         let previous = self.size_run(&location).cloned();
         self.actions.run_seq += 1;
         let run = self.actions.run_seq;
-        if !auto {
+        let index_only = asks != Asks::Person;
+        if !index_only {
             // The index answers in a millisecond or two: no "calculating…" flash for it.
             let started = match &previous {
                 Some(before) => SizeRun {
@@ -202,6 +232,7 @@ impl Explorer {
                 None => SizeRun {
                     sizes: Arc::new(HashMap::new()),
                     total: 0,
+                    on_disk: TakenUp::Unknown,
                     elapsed: 0.0,
                     running: true,
                     engine: "pdu".to_string(),
@@ -213,13 +244,13 @@ impl Explorer {
             self.save_sizes(&location, Some(started), cx);
         }
         // glint-core measures a folder given as text.
-        let asking = self.source.folder_sizes(&location.text(), &tab.to_string(), auto);
+        let asking = self.source.folder_sizes(&location.text(), &tab.to_string(), index_only);
         let began = Began {
             tab,
             location,
             previous,
             run,
-            auto,
+            asks,
         };
         cx.spawn(async move |this, cx| {
             let result = asking.await;
@@ -235,15 +266,24 @@ impl Explorer {
             location,
             previous,
             run,
-            auto,
+            asks,
         } = began;
         match result {
             Ok(measured) => {
                 // Only the newest run's answer is shown: an older one must not put its engine or sizes over a
                 // run started since (a manual run replaced by an archive's listing, say).
-                if self.size_run(&location).is_some_and(|current| current.run > run) {
+                let before = self.size_run(&location);
+                if before.is_some_and(|current| current.run > run) {
                     return;
                 }
+                if measured.on_disk == Some(SizesOnDisk::Reading) {
+                    Self::ask_again(tab, location.clone(), run, cx);
+                    if asks == Asks::Again {
+                        // There is nothing new to show.
+                        return;
+                    }
+                }
+                let on_disk = taken_up(&measured, before.map(|before| &before.on_disk));
                 self.actions.run_seq += 1;
                 let version = self.actions.run_seq;
                 self.save_sizes(
@@ -251,6 +291,7 @@ impl Explorer {
                     Some(SizeRun {
                         sizes: Arc::new(measured.sizes.into_iter().collect()),
                         total: measured.total,
+                        on_disk,
                         elapsed: measured.elapsed,
                         running: false,
                         engine: measured.engine,
@@ -261,7 +302,7 @@ impl Explorer {
                     cx,
                 );
             }
-            Err(_) if auto => {}
+            Err(_) if asks != Asks::Person => {}
             Err(error) => {
                 // Only the newest run puts back what was there before it (an older, stopped run must not undo a
                 // newer one's "running").
@@ -280,6 +321,23 @@ impl Explorer {
                 }
             }
         }
+    }
+
+    /// Asks the index again in a moment what the folders in `location` take up on the disk, unless `tab` shows another
+    /// folder then or this one was measured since `run`.
+    fn ask_again(tab: TabId, location: Location, run: u64, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(ASKED_AGAIN_AFTER).await;
+            this.update(cx, |this, cx| {
+                let is_shown = this.tabs.get(&tab).is_some_and(|tab| tab.location.same(&location));
+                let is_newer = this.size_run(&location).is_some_and(|current| current.run > run);
+                if is_shown && !is_newer {
+                    this.size_folder(tab, Asks::Again, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Files (or takes away) the folder's run, tells everyone, and orders the rows again where they depend on it.
@@ -321,5 +379,22 @@ impl Explorer {
         // Two folders of one name differ when their measured sizes do (compare panes).
         self.refresh_comparison(cx);
         cx.notify();
+    }
+}
+
+/// What `measured` says of the disk, by the folders' names. Until the index has read it, and where it can't say it, what
+/// was known `before` stays.
+fn taken_up(measured: &Measured, before: Option<&TakenUp>) -> TakenUp {
+    let known = before.filter(|before| matches!(before, TakenUp::Known { .. }));
+    match &measured.on_disk {
+        Some(SizesOnDisk::Known { total, sizes }) => {
+            let names = measured.sizes.iter().map(|(name, _)| name.clone());
+            TakenUp::Known {
+                total: *total,
+                sizes: Arc::new(names.zip(sizes.iter().copied()).collect()),
+            }
+        }
+        Some(SizesOnDisk::Reading) => known.cloned().unwrap_or(TakenUp::Reading),
+        None => known.cloned().unwrap_or_default(),
     }
 }

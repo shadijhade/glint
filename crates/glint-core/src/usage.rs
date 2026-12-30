@@ -1,21 +1,45 @@
 //! Disk usage: a map of what fills a folder, its biggest files and folders a few levels down, like
 //! WizTree or WinDirStat draw. From the instant search index when it has the folder (one request,
-//! milliseconds), otherwise measured with the bundled pdu (parallel-disk-usage).
+//! milliseconds), otherwise measured with the bundled pdu (parallel-disk-usage), or by Glint itself when the
+//! map is of what is taken up on the disk.
 
 use crate::AppState;
 use crate::fsx::{ms_since, stat_sized};
 use crate::host::State;
 use crate::host::async_runtime::spawn_blocking;
-use crate::sizes::{self, Node};
+use crate::proc::Turn;
+use crate::sizes::{self, Node, Wanted};
 pub use glint_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use glint_model::num::{nearest_f32, saturating_i64};
 use glint_model::paths::into_text;
-use glint_model::usage::UsageEngine;
+use glint_model::usage::{SizedBy, UsageEngine};
 use std::collections::VecDeque;
 use std::io::Read;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// How long after the index said that it still reads what files take up on the disk it is asked again.
+const ASKED_AGAIN_AFTER: Duration = Duration::from_millis(200);
+
+/// What is asked for a map of a folder.
+#[derive(Clone, Copy, Debug)]
+pub struct Asked {
+    /// How many levels down it goes.
+    pub depth: u32,
+    /// The most items it has, the biggest.
+    pub max_items: u32,
+    /// What each item held at the index's daily mark closest to this (Unix ms) comes along. Not known of sizes on the disk.
+    pub since: Option<f64>,
+    /// What the items are sized by. An archive's always have their own sizes.
+    pub sized_by: SizedBy,
+}
+
+impl Asked {
+    fn on_disk(self) -> bool {
+        self.sized_by == SizedBy::Disk
+    }
+}
 
 /// A folder mapped: its biggest items a few levels down, who measured them, and how.
 #[derive(Debug)]
@@ -31,13 +55,15 @@ pub struct Measured {
     /// Whether the map was cut short, by smaller items left out or by a frame's size; they still count in their
     /// folders' sizes.
     pub limited: bool,
-    /// pdu measured it because the index service runs, but is a version from before maps.
+    /// It was measured because the index service runs, but is a version from before such maps.
     pub service_too_old: bool,
     /// What grew was asked for, but the index service running is too old to say.
     pub growth_too_old: bool,
     /// What each item held at the index's daily mark closest to the time asked (`NEW`: it wasn't there;
     /// `WRITTEN`: a file written since), and the mark.
     pub growth: Option<(Vec<u64>, GrowthSummary)>,
+    /// What the items are sized by.
+    pub sized_by: SizedBy,
 }
 
 /// What the index said to a map request.
@@ -45,7 +71,10 @@ enum Indexed {
     /// The map, whether it was cut short, and what its items held at a mark (when asked
     /// and known).
     Map(Vec<UsageNode>, bool, Option<(Vec<u64>, GrowthSummary)>),
-    /// The service runs, but is a version from before maps: it drops a request it doesn't know.
+    /// It still reads what the files of the drive take up on the disk.
+    Reading,
+    /// The service runs, but is a version from before maps, which drops a request it doesn't know, or from before maps by
+    /// what is taken up on the disk, which answers with the files' own sizes.
     TooOld,
     /// It doesn't run, isn't allowed, or doesn't have the folder.
     No,
@@ -53,50 +82,72 @@ enum Indexed {
 
 /// Asks the index for its map of `path`. Junctions and links are resolved first: the index knows each
 /// folder by its real path.
-fn index_usage(path: &Path, depth: u32, max_items: u32, since: Option<i64>) -> Indexed {
+fn index_usage(path: &Path, asked: Asked) -> Indexed {
     use glint_index::client::{Error, usage};
-    use glint_index::proto::UsageRequest;
+    use glint_index::proto::{OnDisk, UsageRequest};
     let Ok(real) = std::fs::canonicalize(path) else {
         return Indexed::No;
     };
     match usage(&UsageRequest {
         // The service's requests are text.
         path: into_text(real),
-        depth,
-        max_items,
-        since,
+        depth: asked.depth,
+        max_items: asked.max_items,
+        since: asked.since.map(saturating_i64),
+        on_disk: asked.on_disk(),
     }) {
+        Ok(map) if asked.on_disk() && map.summary.on_disk == Some(OnDisk::Reading) => Indexed::Reading,
+        Ok(map) if asked.on_disk() && map.summary.on_disk.is_none() => Indexed::TooOld,
         Ok(map) => Indexed::Map(map.nodes, map.summary.limited, map.previous.zip(map.summary.growth)),
         Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Indexed::TooOld,
         Err(_) => Indexed::No,
     }
 }
 
-/// Maps `path` down to `depth` levels with at most `max_items` items (the biggest); with `since` (Unix ms), what
-/// each item held at the index's daily mark closest to then comes along. Each tab maps in its own `lane`, so one
-/// pane's pdu run doesn't stop the other's. Fails with [`sizes::Error::Cancelled`] when a newer map in the lane, or
-/// Stop, ended its pdu run.
+/// What the index says to a map request once it knows, asked by `index`: one that still reads the disk is asked again.
+///
+/// # Errors
+///
+/// [`sizes::Error::Cancelled`] when the `run` is over first.
+async fn once_read(run: &Turn, index: impl Fn() -> Indexed + Clone + Send + 'static) -> Result<Indexed, sizes::Error> {
+    loop {
+        let found = spawn_blocking(index.clone()).await?;
+        if run.is_over() {
+            return Err(sizes::Error::Cancelled);
+        }
+        if !matches!(found, Indexed::Reading) {
+            return Ok(found);
+        }
+        tokio::time::sleep(ASKED_AGAIN_AFTER).await;
+    }
+}
+
+/// Begins a map in a tab's `lane`, for [`disk_usage`]: each tab maps on its own, so measuring one pane's folder doesn't
+/// stop the other's. Of two in one lane the one begun last is wanted.
+#[must_use]
+pub fn begin(state: &State<'_, AppState>, lane: &str) -> Turn {
+    state.usage.slot(lane).begin()
+}
+
+/// Maps `path` as `asked`, in the `run` that was [begun](begin) for it.
 ///
 /// # Errors
 ///
 /// [`sizes::Error::Cancelled`] when a newer map in the tab or Stop ends it; otherwise when the worker can't be
 /// started or its tree can't be read.
-pub async fn disk_usage(
-    state: State<'_, AppState>,
-    path: PathBuf,
-    depth: u32,
-    max_items: u32,
-    lane: String,
-    since: Option<f64>,
-) -> Result<Measured, sizes::Error> {
+pub async fn disk_usage(run: Turn, path: PathBuf, asked: Asked) -> Result<Measured, sizes::Error> {
     let started = Instant::now();
-    let (depth, max_items) = (depth.clamp(1, 32), max_items.clamp(1, 500_000));
-    let since = since.map(saturating_i64);
-    let slot = state.usage.slot(&lane);
+    let asked = Asked {
+        depth: asked.depth.clamp(1, 32),
+        max_items: asked.max_items.clamp(1, 500_000),
+        ..asked
+    };
     // A folder in an archive is named by text, as archives name what they hold.
-    let asked = into_text(&path);
-    if let Some(found) = spawn_blocking(move || crate::archive::usage(&asked, depth, max_items)).await? {
-        slot.kill();
+    let named = into_text(&path);
+    if let Some(found) = spawn_blocking(move || crate::archive::usage(&named, asked.depth, asked.max_items)).await? {
+        if !run.takes_over() {
+            return Err(sizes::Error::Cancelled);
+        }
         let (nodes, limited, format) = found?;
         let elapsed = ms_since(started);
         return Ok(Measured {
@@ -108,14 +159,17 @@ pub async fn disk_usage(
             service_too_old: false,
             growth_too_old: false,
             growth: None,
+            sized_by: SizedBy::Length,
         });
     }
-    let asked = path.clone();
-    let too_old = match spawn_blocking(move || index_usage(&asked, depth, max_items, since)).await? {
+    let folder = path.clone();
+    let service_too_old = match once_read(&run, move || index_usage(&folder, asked)).await? {
         Indexed::Map(nodes, limited, growth) => {
-            // A pdu run still going in this tab is for a map no longer wanted.
-            slot.kill();
-            let growth_too_old = since.is_some() && growth.is_none();
+            // A run still going in this tab is for a map no longer wanted.
+            if !run.takes_over() {
+                return Err(sizes::Error::Cancelled);
+            }
+            let growth_too_old = asked.since.is_some() && !asked.on_disk() && growth.is_none();
             let elapsed = ms_since(started);
             return Ok(Measured {
                 path,
@@ -126,58 +180,81 @@ pub async fn disk_usage(
                 service_too_old: false,
                 growth_too_old,
                 growth,
+                sized_by: asked.sized_by,
             });
         }
-        Indexed::TooOld => true,
-        Indexed::No => false,
-    };
-    // Files and folders, `depth` levels below, apparent sizes in bytes; what's under a fifth of
-    // `max_items`' share of the whole is left out by the worker, the rest cut to the biggest `max_items` here.
-    let ratio = if max_items == 0 {
-        0.0
-    } else {
-        1.0 / (nearest_f32(max_items) * 5.0)
+        found => matches!(found, Indexed::TooOld),
     };
     // Started on a blocking thread too: Windows takes its time to start a program, and the runtime has few threads.
     spawn_blocking(move || {
-        let (child, mut stdout) = sizes::start_worker(depth + 1, ratio, &[&path])?;
-        let pid = slot.replace(child);
-        let mut json = String::new();
-        // What couldn't be read leaves the JSON incomplete, and parsing it reports that.
-        crate::fsx::unreported(
-            stdout.read_to_string(&mut json),
-            crate::fsx::Unreported::NextStepReports,
-        );
-        if slot.finish(pid).is_none() {
-            return Err(sizes::Error::Cancelled);
-        }
-        let (nodes, limited) = pdu_map(sizes::parse_tree(&json)?, &path, depth, max_items);
-        let elapsed = ms_since(started);
+        let (nodes, limited) = worker_map(&path, asked, &run)?;
         Ok(Measured {
             path,
             nodes,
-            elapsed,
-            engine: UsageEngine::Pdu,
+            elapsed: ms_since(started),
+            engine: UsageEngine::without_index(asked.sized_by),
             limited,
-            service_too_old: too_old,
+            service_too_old,
             growth_too_old: false,
             growth: None,
+            sized_by: asked.sized_by,
         })
     })
     .await?
 }
 
-/// The map of the folder `top` from pdu's `tree` of it, `depth` levels down, with at most `max_items` items, and
-/// whether smaller items were left out.
-fn pdu_map(tree: Node, top: &Path, depth: u32, max_items: u32) -> (Vec<UsageNode>, bool) {
-    let mut nodes = biggest(pdu_nodes(tree, top), max_items as usize);
-    let own = fill_in(&mut nodes);
-    without_folder_entries(nodes.into_iter().map(|(node, _)| node).collect(), &own, depth)
+/// The map of the folder at `path` as the sizing worker measures it, and whether smaller items were left out.
+///
+/// # Errors
+///
+/// [`sizes::Error::Cancelled`] when a newer run in the tab or Stop ends this `run`; otherwise when the worker can't be
+/// started or its tree can't be read.
+fn worker_map(path: &Path, asked: Asked, run: &Turn) -> Result<(Vec<UsageNode>, bool), sizes::Error> {
+    // Files and folders, `depth` levels below; what's under a fifth of `max_items`' share of the whole is left out by the
+    // worker, the rest cut to the biggest `max_items` here.
+    let min_ratio = 1.0 / (nearest_f32(asked.max_items) * 5.0);
+    let (child, mut stdout) = if asked.on_disk() {
+        let depth = asked.depth;
+        sizes::start_disk_worker(Wanted::Map { depth, min_ratio }, path)?
+    } else {
+        sizes::start_worker(asked.depth + 1, min_ratio, &[path])?
+    };
+    let Some(pid) = run.tracks(child) else {
+        return Err(sizes::Error::Cancelled);
+    };
+    let mut json = String::new();
+    // What couldn't be read leaves the JSON incomplete, and parsing it reports that.
+    crate::fsx::unreported(
+        stdout.read_to_string(&mut json),
+        crate::fsx::Unreported::NextStepReports,
+    );
+    if run.finish(pid).is_none() {
+        return Err(sizes::Error::Cancelled);
+    }
+    Ok(map_of(sizes::parse_tree(&json)?, path, asked))
 }
 
-/// Stops the tab's pdu run (Stop, the map closed, or the tab closed).
-pub fn cancel_disk_usage(state: &State<'_, AppState>, lane: &str) {
-    state.usage.close(lane);
+/// The map of the folder `top` from the worker's `tree` of it, as `asked`, and whether smaller items were left out.
+fn map_of(tree: Node, top: &Path, asked: Asked) -> (Vec<UsageNode>, bool) {
+    let mut nodes = biggest(pdu_nodes(tree, top), asked.max_items as usize);
+    let mut own = fill_in(&mut nodes);
+    if asked.on_disk() {
+        // Glint's own walk leaves the folders' entries out.
+        own.fill(0);
+    }
+    without_folder_entries(nodes.into_iter().map(|(node, _)| node).collect(), &own, asked.depth)
+}
+
+/// Takes the tab's map out of its `lane` (Stop, the map closed, or the tab closed): a map begun after this is not stopped
+/// with it. What this gives stops it, on a thread that can wait for a process to end.
+#[must_use = "the map is measured on until this is called"]
+pub fn cancel_disk_usage(state: &State<'_, AppState>, lane: &str) -> impl FnOnce() + Send + use<> {
+    let slot = state.usage.take(lane);
+    move || {
+        if let Some(slot) = slot {
+            slot.close();
+        }
+    }
 }
 
 /// pdu's tree in the index's order: the folder first, then breadth first, each folder's items
@@ -324,6 +401,59 @@ fn fill_in(nodes: &mut [(UsageNode, PathBuf)]) -> Vec<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host::async_runtime::block_on;
+    use crate::proc::Lanes;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    #[test]
+    fn an_index_that_reads_the_disk_is_asked_until_it_knows_or_nobody_waits() {
+        /// An index that reads the disk the first `reading` times it is asked, and does `then` each time.
+        fn index(reading: u32, then: impl Fn(u32) + Clone + Send + 'static) -> impl Fn() -> Indexed + Clone + Send {
+            let asked = Arc::new(AtomicU32::new(0));
+            move || {
+                let time = asked.fetch_add(1, Ordering::SeqCst) + 1;
+                then(time);
+                if time <= reading {
+                    Indexed::Reading
+                } else {
+                    Indexed::Map(Vec::new(), false, None)
+                }
+            }
+        }
+        let lanes = Lanes::default();
+        let run = lanes.slot("tab").begin();
+        let times = Arc::new(AtomicU32::new(0));
+        let count = times.clone();
+        let found = block_on(once_read(
+            &run,
+            index(2, move |time| count.store(time, Ordering::SeqCst)),
+        ));
+        assert!(matches!(found, Ok(Indexed::Map(..))));
+        assert_eq!(times.load(Ordering::SeqCst), 3);
+        // Another map begins in the tab while the index still reads.
+        let slot = lanes.slot("tab");
+        let found = block_on(once_read(
+            &run,
+            index(u32::MAX, move |time| {
+                if time == 2 {
+                    drop(slot.begin());
+                }
+            }),
+        ));
+        assert!(matches!(found, Err(sizes::Error::Cancelled)));
+        // Stop.
+        let run = lanes.slot("tab").begin();
+        let found = block_on(once_read(
+            &run,
+            index(u32::MAX, move |time| {
+                if time == 2 {
+                    lanes.close("tab");
+                }
+            }),
+        ));
+        assert!(matches!(found, Err(sizes::Error::Cancelled)));
+    }
 
     #[test]
     fn orders_pdu_trees_like_the_index() {
@@ -426,7 +556,13 @@ mod tests {
         // The tree a depth of 1 gives: sub, at the limit, without what's in it.
         let json =
             r#"{"unit":"bytes","tree":{"name":"top","size":5,"children":[{"name":"sub","size":5,"children":[]}]}}"#;
-        let (nodes, _) = pdu_map(sizes::parse_tree(json).unwrap(), &top, 1, 100);
+        let asked = Asked {
+            depth: 1,
+            max_items: 100,
+            since: None,
+            sized_by: SizedBy::Length,
+        };
+        let (nodes, _) = map_of(sizes::parse_tree(json).unwrap(), &top, asked);
         let shape: Vec<_> = nodes.iter().map(|n| (n.name.as_str(), n.dir, n.modified > 0)).collect();
         assert_eq!(shape, [("", true, true), ("sub", true, true)]);
         std::fs::remove_dir_all(&dir).unwrap();

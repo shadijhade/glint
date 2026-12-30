@@ -88,9 +88,7 @@ fn share(name: &str) -> Entry {
         name: name.into(),
         path: Some(Path::new(r"\\nas").join(name)),
         dir: true,
-        size: 0,
-        modified: 0,
-        attrs: 0,
+        ..Entry::default()
     }
 }
 
@@ -454,10 +452,8 @@ fn four_checkers_that_panic_stop_the_search_and_leave_nothing_waiting() {
                     out.push(Entry {
                         name: "b.txt".into(),
                         path: Some(r"C:\a\b.txt".into()),
-                        dir: false,
                         size: 1,
-                        modified: 0,
-                        attrs: 0,
+                        ..Entry::default()
                     });
                 }
             });

@@ -3396,6 +3396,7 @@ msgid "Type"
 msgstr "类型"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
@@ -3406,6 +3407,20 @@ msgstr "类型"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
 msgstr "大小"
+
+#. how much of the disk a file or a folder takes up, beside "Size". Windows calls it the same in a file's properties.
+#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
+#: crates/glint-model/src/columns.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Size on disk"
+msgstr "占用空间"
 
 #: crates/glint-model/src/columns.rs
 msgid "Duration"
@@ -7899,8 +7914,8 @@ msgid "Frozen (>1y)"
 msgstr "冰封（>1 年）"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
-msgid "pdu · measuring…"
-msgstr "pdu · 正在测量…"
+msgid "{engine} · measuring…"
+msgstr "{engine} · 正在测量…"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
 msgid "{engine} · mapping…"
@@ -7969,6 +7984,24 @@ msgid ""
 msgstr "按最近一天、一周或一个月的增长给磁贴着色，来自即时搜索索引的每日记录（T）"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Tiles as big as the space their files take up on the disk"
+msgstr "方块大小对应文件在磁盘上占用的空间"
+
+#. what the tiles of the disk map are sized by: "Size" or "On disk".
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Map by"
+msgstr "绘图依据"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Tiles as big as their files"
+msgstr "方块大小对应文件大小"
+
+#. short for "Size on disk", beside "Size".
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "On disk"
+msgstr "占用空间"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "tiles"
 msgstr "磁贴"
 
@@ -8004,6 +8037,10 @@ msgid "Measuring “{title}” with pdu…"
 msgstr "正在用 pdu 测量“{title}”…"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Measuring “{title}”…"
+msgstr "正在测量“{title}”…"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Mapping “{title}”…"
 msgstr "正在绘制“{title}”…"
 
@@ -8012,6 +8049,16 @@ msgid ""
 "Big folders take a while. With instant search on (in Settings), folders on "
 "indexed drives are mapped in milliseconds."
 msgstr "大文件夹需要一些时间。开启即时搜索（在设置中）后，已索引驱动器上的文件夹可在毫秒级绘制。"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"What these files take up is still being read from the disk. The first time, "
+"that can take a while."
+msgstr "仍在从磁盘读取这些文件占用的空间。第一次可能需要一些时间。"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "What grew is known by size, not by what is taken up on the disk."
+msgstr "增长内容按大小记录，而不是按在磁盘上占用的空间。"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid ""
@@ -8101,8 +8148,29 @@ msgid "Nothing in this folder is big enough to show."
 msgstr "此文件夹中没有足够大而值得显示的内容。"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Nothing in this folder takes up space on the disk."
+msgstr "此文件夹中没有占用磁盘空间的内容。"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "This folder is empty."
 msgstr "此文件夹为空。"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"pdu measured this map: the instant search service running is a version from "
+"before maps. Updated (Windows asks for administrator approval), it maps "
+"folders on indexed drives in milliseconds."
+msgstr ""
+"pdu 测量了此图：正在运行的即时搜索服务版本早于地图功能。更新后（Windows 会请求管理员批准），它可在毫秒级绘制已索引驱动器上的文件夹。"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"Glint measured this map itself: the instant search service running is a "
+"version from before sizes on disk. Updated (Windows asks for administrator "
+"approval), it maps folders on indexed drives in milliseconds."
+msgstr ""
+"Glint 自行测量了此图：正在运行的即时搜索服务版本早于占用空间功能。更新后（Windows "
+"会请求管理员批准），它可在毫秒级绘制已索引驱动器上的文件夹。"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8116,14 +8184,6 @@ msgid ""
 "projects' tools make again"
 msgstr "清理：此文件夹下方由项目工具重新生成的构建输出和包缓存"
 
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid ""
-"pdu measured this map: the instant search service running is a version from "
-"before maps. Updated (Windows asks for administrator approval), it maps "
-"folders on indexed drives in milliseconds."
-msgstr ""
-"pdu 测量了此图：正在运行的即时搜索服务版本早于地图功能。更新后（Windows 会请求管理员批准），它可在毫秒级绘制已索引驱动器上的文件夹。"
-
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "0%"
 msgstr "0%"
@@ -8131,6 +8191,13 @@ msgstr "0%"
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "<{n}%"
 msgstr "<{n}%"
+
+#: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells.rs
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "{size} on disk"
+msgstr "占用 {size}"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "on {when}"
@@ -12158,11 +12225,6 @@ msgstr "不同的文件夹"
 msgid "{size} so far…"
 msgstr "目前 {size}…"
 
-#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
-#: crates/glint-views/src/components/properties/rows.rs
-msgid "Size on disk"
-msgstr "占用空间"
-
 #. a row of a folder's properties, as "Contains: 4,178 files and 480 folders".
 #: crates/glint-views/src/components/properties/rows.rs
 msgid "Contains"
@@ -12891,6 +12953,19 @@ msgstr "在列表和网格中文件旁边的空白处。{0} 的作用相同"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "A folder's README above the list"
+msgstr "文件夹的 README 显示在列表上方"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Its README.md, folded to its title until you open it"
+msgstr "其 README.md，折叠为标题，直到你打开"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "The list"
+msgstr "列表"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Thumbnails in the list"
 msgstr "列表中的缩略图"
 
@@ -12912,17 +12987,11 @@ msgid "A light shade on every other row"
 msgstr "每隔一行显示浅色底纹"
 
 #: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "A folder's README above the list"
-msgstr "文件夹的 README 显示在列表上方"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Its README.md, folded to its title until you open it"
-msgstr "其 README.md，折叠为标题，直到你打开"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "The list"
-msgstr "列表"
+msgid ""
+"What files and folders really take up, beside their size: a column, a sort "
+"and a choice in the Disk usage map. Compressed files and files in the cloud "
+"can take up less"
+msgstr "在大小旁显示文件和文件夹实际占用的空间：一列、一种排序方式，以及磁盘使用情况图中的一个选项。压缩文件和云端文件占用的空间可能更小"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
@@ -22597,6 +22666,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "pdu · measuring…"
+#~ msgstr "pdu · 正在测量…"
 
 #~ msgid ""
 #~ "While Glint is running, its window shows how far copies, moves and "

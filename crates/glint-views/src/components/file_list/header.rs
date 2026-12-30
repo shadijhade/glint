@@ -383,6 +383,10 @@ impl FileList {
             group: view.group,
             // A search's or the Recycle Bin's columns are fixed; so is Group by in the grid.
             fixed: view.find.is_some() || view.source.recycled(),
+            on_disk: {
+                let tab = self.explorer.read(cx).pane_tab(self.pane);
+                tab.is_some_and(|tab| tab.says_on_disk(state::settings(cx)))
+            },
             like_others: view.own_view.then(|| like_others(view.kind)),
         }
     }
@@ -572,6 +576,8 @@ struct HeaderMenu {
     folders_at: Option<FoldersAt>,
     group: GroupBy,
     fixed: bool,
+    /// What is taken up on the disk is said here.
+    on_disk: bool,
     like_others: Option<SharedString>,
 }
 
@@ -600,9 +606,11 @@ impl HeaderMenu {
         };
         let shown = |id: ColumnId| self.columns.contains(&id);
         let added = || self.added.iter().flat_map(|of_one| &of_one.columns);
+        let own = COLUMN_ORDER.into_iter();
+        let own = own.filter(|id| *id != ColumnId::OnDisk || self.on_disk);
         if !self.fixed {
             nodes.push(Node::Heading(t!("Columns")));
-            for id in COLUMN_ORDER {
+            for id in own.clone() {
                 row(
                     &mut nodes,
                     i18n::translate(id.def().label),
@@ -642,7 +650,7 @@ impl HeaderMenu {
         }
         let mut sorting = Vec::new();
         let mut keys: Vec<(SortKey, SharedString, Option<ColumnId>)> = vec![(SortKey::Name, t!("Name"), None)];
-        for id in COLUMN_ORDER.into_iter().filter(|&id| !self.fixed || shown(id)) {
+        for id in own.filter(|&id| !self.fixed || shown(id)) {
             keys.push((id.def().sort, i18n::translate(id.def().label), Some(id)));
             // Each side by itself, which the column of both shows.
             if id == ColumnId::Dimensions {
@@ -707,6 +715,7 @@ mod tests {
             folders_at: None,
             group: GroupBy::None,
             fixed: false,
+            on_disk: false,
             like_others: None,
         };
         let nodes = menu.nodes();

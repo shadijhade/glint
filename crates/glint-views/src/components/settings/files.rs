@@ -54,7 +54,7 @@ impl SettingsView {
 
     /// What a folder lists, and how.
     pub(super) fn listing(s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
-        let rows = vec![
+        let mut rows = vec![
             Self::flag(
                 "show-hidden",
                 t!("Show hidden items"),
@@ -123,6 +123,22 @@ impl SettingsView {
                 |s, v| s.list.double_click_up = v,
                 t,
             ),
+        ];
+        rows.extend(Self::rows_of_the_list(s, t));
+        rows.push(Self::flag(
+            "show-readme",
+            t!("A folder's README above the list"),
+            Some(t!("Its README.md, folded to its title until you open it")),
+            s.folder.show_readme,
+            |s, v| s.folder.show_readme = v,
+            t,
+        ));
+        widgets::section("listing", t!("The list"), None, rows, t)
+    }
+
+    /// What the list's rows show besides the names.
+    fn rows_of_the_list(s: &Settings, t: &theme::Tokens) -> [AnyElement; 3] {
+        [
             Self::flag(
                 "list-thumbnails",
                 t!("Thumbnails in the list"),
@@ -143,15 +159,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
-                "show-readme",
-                t!("A folder's README above the list"),
-                Some(t!("Its README.md, folded to its title until you open it")),
-                s.folder.show_readme,
-                |s, v| s.folder.show_readme = v,
+                "size-on-disk",
+                t!("Size on disk"),
+                Some(t!(
+                    "What files and folders really take up, beside their size: a column, a sort and a choice in the Disk usage map. Compressed files and files in the cloud can take up less"
+                )),
+                s.list.on_disk,
+                Settings::say_on_disk,
                 t,
             ),
-        ];
-        widgets::section("listing", t!("The list"), None, rows, t)
+        ]
     }
 
     /// The grid's tiles.

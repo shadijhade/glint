@@ -103,6 +103,17 @@ fn keeps_the_biggest_items_and_their_folders() {
 /// What `usage` must return, the slow way: every item down to `depth`, cut to the biggest `max`
 /// (ancestors winning ties) plus their folders, then in map order.
 fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String, u64, bool, String)>, bool) {
+    let size = |rec: u32| tree.recs[rec as usize].size();
+    map_by_hand(tree, (dir, depth, max), &size, &|id| size(tree.link(id).unwrap().rec))
+}
+
+/// [`usage_by_hand`] with the size of each folder by its record, and of each file by its name's place.
+pub(super) fn map_by_hand(
+    tree: &Tree,
+    (dir, depth, max): (u32, u32, usize),
+    folder_size: &dyn Fn(u32) -> u64,
+    file_size: &dyn Fn(u32) -> u64,
+) -> (Vec<(String, u64, bool, String)>, bool) {
     let mut cache = HashMap::new();
     // (link, size, folder, level): folders level by level, then files, as discovery order.
     let mut found: Vec<(u32, u64, bool)> = Vec::new();
@@ -114,23 +125,22 @@ fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String,
             open.push(folder);
             for &id in tree.kids.of(folder) {
                 let rec = tree.link(id).unwrap().rec;
-                if tree.recs[rec as usize].size() > 0 {
-                    found.push((id, tree.recs[rec as usize].size(), true));
+                if folder_size(rec) > 0 {
+                    found.push((id, folder_size(rec), true));
                     next.push(rec);
                 }
             }
         }
         level = next;
     }
-    for (id, link) in tree.links.iter().enumerate() {
-        let rec = tree.recs[link.rec as usize];
+    for (id, link) in (0..).zip(&tree.links) {
         if link.flags & LINK_USED != 0
             && open.contains(&link.parent)
-            && !rec.dir()
-            && rec.size() > 0
+            && !tree.recs[link.rec as usize].dir()
             && link.rec >= FIRST_USER_RECORD
+            && file_size(id) > 0
         {
-            found.push((u32::try_from(id).unwrap(), rec.size(), false));
+            found.push((id, file_size(id), false));
         }
     }
     let mut order: Vec<usize> = (0..found.len()).collect();
@@ -150,11 +160,12 @@ fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String,
     let mut items: Vec<(String, u64, bool, String)> = kept
         .iter()
         .map(|&id| {
-            let rec = tree.recs[tree.link(id).unwrap().rec as usize];
+            let rec = tree.link(id).unwrap().rec;
+            let dir = tree.recs[rec as usize].dir();
             (
                 tree.name(id).to_string(),
-                rec.size(),
-                rec.dir(),
+                if dir { folder_size(rec) } else { file_size(id) },
+                dir,
                 text(
                     tree.dir_path(tree.link(id).unwrap().parent, &mut cache)
                         .map(<[u8]>::to_vec),
@@ -164,6 +175,25 @@ fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String,
         .collect();
     items.sort();
     (items, found.len() > max)
+}
+
+/// A map's items below the folder mapped, as [`usage_by_hand`] tells them.
+pub(super) fn told(tree: &Tree, items: &[UsageItem]) -> Vec<(String, u64, bool, String)> {
+    let mut cache = HashMap::new();
+    let mut told: Vec<(String, u64, bool, String)> = items[1..]
+        .iter()
+        .map(|i| {
+            let folder = tree.dir_path(tree.link(i.link).unwrap().parent, &mut cache);
+            (
+                tree.name(i.link).to_string(),
+                i.size,
+                i.dir,
+                text(folder.map(<[u8]>::to_vec)),
+            )
+        })
+        .collect();
+    told.sort();
+    told
 }
 
 #[test]
@@ -202,24 +232,8 @@ fn deep_maps_skip_only_what_cant_make_the_map() {
         for depth in [1, 2, 3, 5, 9] {
             for max in [0, 1, 3, 7, 15, 40, 100] {
                 let (items, limited) = tree.usage(ROOT, depth, max);
-                let mut cache = HashMap::new();
-                let mut got: Vec<(String, u64, bool, String)> = items[1..]
-                    .iter()
-                    .map(|i| {
-                        (
-                            tree.name(i.link).to_string(),
-                            i.size,
-                            i.dir,
-                            text(
-                                tree.dir_path(tree.link(i.link).unwrap().parent, &mut cache)
-                                    .map(<[u8]>::to_vec),
-                            ),
-                        )
-                    })
-                    .collect();
-                got.sort();
                 assert_eq!(
-                    (got, limited),
+                    (told(&tree, &items), limited),
                     usage_by_hand(&tree, ROOT, depth, max),
                     "round {round}, depth {depth}, max {max}"
                 );

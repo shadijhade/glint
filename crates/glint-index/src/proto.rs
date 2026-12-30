@@ -55,15 +55,18 @@ pub enum Request {
         wtf8: bool,
     },
     /// Folder sizes: the folder's total and that of each folder in it. With `count`, also the number of files
-    /// and folders below it. An older service ignores `count` and sends no counts. `wide` is the path in UTF-16
-    /// units, which names a folder whose name isn't valid Unicode as it is. An older service ignores it and goes by
-    /// `path`.
+    /// and folders below it, and with `on_disk`, also what they take up on the disk. An older service ignores both and
+    /// sends neither. `wide` is the path in UTF-16 units, which names a folder whose name isn't valid Unicode as it is. An
+    /// older service ignores it and goes by `path`.
     Sizes {
         /// The folder's path as text.
         path: String,
         /// Whether to count the files and folders below it too.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         count: bool,
+        /// Whether to say what they take up on the disk too ([`Sizes::on_disk`]).
+        #[serde(default, rename = "onDisk", skip_serializing_if = "std::ops::Not::not")]
+        on_disk: bool,
         /// The folder's path in UTF-16 units. `None` goes by `path`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wide: Option<Vec<u16>>,
@@ -260,6 +263,10 @@ pub struct UsageRequest {
     /// (`FRAME_GROWTH`). A service older than marks omits it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<i64>,
+    /// Size everything by what it takes up on the disk, without growth. An older service ignores this, which its
+    /// summary shows ([`UsageSummary::on_disk`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_disk: bool,
 }
 
 /// One JSON payload of an answer.
@@ -433,6 +440,31 @@ pub struct VolumeStatus {
     pub error: Option<String>,
 }
 
+/// Whether the service knows what the files of a drive take up on it.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum OnDisk {
+    /// It is reading that, from the first time an app asks for it. An app asks again a little later.
+    Reading,
+    /// It does, and the answer goes by it.
+    Known,
+}
+
+/// What a folder and the folders directly inside it take up on the disk.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SizesOnDisk {
+    /// Not known yet, as for [`OnDisk::Reading`].
+    Reading,
+    /// A file with several names in a folder is counted there once.
+    Known {
+        /// Everything below the folder, in bytes.
+        total: u64,
+        /// Everything below each folder right inside it, in the order of [`Sizes::sizes`].
+        sizes: Vec<u64>,
+    },
+}
+
 /// A folder's total size and the size of each folder directly inside it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -452,6 +484,9 @@ pub struct Sizes {
     /// The folders below it, all the way down, when asked with `count`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folders: Option<u64>,
+    /// What they take up on the disk, when asked with `on_disk`; a service from before leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_disk: Option<SizesOnDisk>,
 }
 
 /// The totals that follow a disk-usage map's frame.
@@ -472,6 +507,10 @@ pub struct UsageSummary {
     /// For a map asked with `since`: the mark its items' earlier sizes are from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub growth: Option<GrowthSummary>,
+    /// For a map asked with `on_disk`: whether it goes by that, or is empty because the service is still reading it. A
+    /// service from before leaves it out and answers with the files' own sizes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_disk: Option<OnDisk>,
 }
 
 /// The mark that a disk-usage map's earlier sizes are from.

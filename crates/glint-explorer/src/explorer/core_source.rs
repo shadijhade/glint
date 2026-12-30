@@ -654,7 +654,7 @@ impl Source for CoreSource {
                             size: entry.size,
                             modified: entry.modified,
                             attrs: entry.attrs,
-                            origin: None,
+                            ..Default::default()
                         },
                         "",
                     )
@@ -754,6 +754,10 @@ impl Source for CoreSource {
         glint_core::recent::keep(on);
     }
 
+    fn want_on_disk(&self, on: bool) {
+        glint_core::fsx::want_on_disk(on);
+    }
+
     fn count_recent(&self) -> Fut<usize> {
         let running = async_runtime::spawn_blocking(glint_core::recent::count);
         Box::pin(async move { running.await.unwrap_or_default() })
@@ -802,6 +806,7 @@ impl Source for CoreSource {
             Ok(Measured {
                 total: found.total,
                 sizes: found.sizes,
+                on_disk: found.on_disk,
                 elapsed: found.elapsed,
                 engine: found.engine.to_string(),
             })
@@ -957,16 +962,17 @@ fn known_folder(id: KnownId, path: &Path) -> Option<KnownFolder> {
 mod tests {
     use super::*;
     use glint_core::fsx::{Entry, InArchive, Listing};
+    use glint_model::entries::OnDisk;
     use glint_model::location::Place;
 
     fn entry(name: &str, dir: bool, size: u64, attrs: u32) -> Entry {
         Entry {
             name: name.into(),
-            path: None,
             dir,
             size,
             modified: 1_700_000_000_000,
             attrs,
+            ..Entry::default()
         }
     }
 
@@ -1005,9 +1011,13 @@ mod tests {
     /// directory bit made beside them, whatever the names hold.
     #[test]
     fn a_folders_entries_become_rows() {
+        let taken_up = Entry {
+            on_disk: OnDisk::of(8_192),
+            ..entry("Report.PDF", false, 5_000, 0x20)
+        };
         let entries = vec![
             entry("Sub Folder", true, 0, 0),
-            entry("Report.PDF", false, 5_000, 0x20),
+            taken_up,
             entry(".gitignore", false, 12, 0x2),
             entry("تقرير \u{1F600}.TXT", false, 7, 0),
             entry("no extension", false, 1, 0),
@@ -1042,6 +1052,9 @@ mod tests {
             (5_000, 0x20, 1_700_000_000_000)
         );
         assert_eq!(shaped.entries[2].attrs, 0x2);
+        // What is taken up on the disk, where the listing says it.
+        assert_eq!(shaped.entries[1].on_disk.bytes(), Some(8_192));
+        assert_eq!(shaped.entries[3].on_disk, OnDisk::UNKNOWN);
     }
 
     #[test]

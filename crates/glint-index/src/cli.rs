@@ -3,7 +3,7 @@
 use crate::client::{self, Event};
 use crate::engine::{self, Stop};
 use crate::install::TurnedOnBy;
-use crate::proto::{SearchAnswer, SearchMatching, SearchRequest, UsageRequest};
+use crate::proto::{OnDisk, SearchAnswer, SearchMatching, SearchRequest, SizesOnDisk, UsageRequest};
 use crate::query::{Excludes, NameMatcher};
 use crate::tree::{ROOT, Rec, Search, Tree};
 use crate::volume::Volume;
@@ -30,11 +30,13 @@ glint-index: instant file name search and folder sizes for Glint
   run [--volume C:]...        run in this console instead of as a service (administrator)
   status                      what the running service has indexed
   search QUERY [--in PATH]... [--max N] [--hidden] [--fuzzy] [--repeat N] [--print | --long]
-  sizes PATH [--count]        folder sizes from the running service; --count: with how many files
-                              and folders are below it
-  usage PATH [--depth N] [--max N] [--repeat N] [--grew DAYS]
+  sizes PATH [--count] [--disk]
+                              folder sizes from the running service; --count: with how many files
+                              and folders are below it; --disk: with what they take up on the disk
+  usage PATH [--depth N] [--max N] [--repeat N] [--grew DAYS] [--disk]
                               a disk-usage map from the running service, timed end to end;
-                              --grew: what grew since the mark closest to DAYS ago
+                              --grew: what grew since the mark closest to DAYS ago; --disk: by
+                              what the files take up on the disk
   history [QUERY] [--days N] [--max N]
                               what was renamed, moved and deleted, newest first (30 days, 100)
   bench [C:]...               read drives directly and time indexing and queries (administrator)
@@ -146,30 +148,7 @@ pub fn main() -> i32 {
             }
         },
         Some("search") if rest.first().is_some_and(|q| !q.starts_with("--")) => search(rest),
-        Some("sizes") if !rest.is_empty() => match if rest.iter().any(|a| a == "--count") {
-            client::sizes_counted(&rest[0])
-        } else {
-            client::sizes(&rest[0])
-        } {
-            Ok(mut sizes) => {
-                sizes.sizes.sort_by_key(|s| std::cmp::Reverse(s.1));
-                println!(
-                    "{} bytes in {} ({:.2} ms in the service)",
-                    sizes.total, sizes.path, sizes.elapsed
-                );
-                if let (Some(files), Some(folders)) = (sizes.files, sizes.folders) {
-                    println!("{files} files and {folders} folders below it");
-                }
-                for (name, size) in sizes.sizes.iter().take(20) {
-                    println!("{size:>16}  {name}");
-                }
-                0
-            }
-            Err(e) => {
-                eprintln!("{e}");
-                1
-            }
-        },
+        Some("sizes") if !rest.is_empty() => sizes(rest),
         Some("usage") if rest.first().is_some_and(|p| !p.starts_with("--")) => usage(rest),
         Some("history") => history(rest),
         Some("bench") => bench(rest),
@@ -461,6 +440,80 @@ fn search(args: &[String]) -> i32 {
     0
 }
 
+/// What `ask` answers once the service isn't still reading what the files of a drive take up, which it starts to at the
+/// first question.
+///
+/// # Errors
+///
+/// As `ask`.
+fn once_read<T>(ask: impl Fn() -> Result<T, client::Error>, reading: impl Fn(&T) -> bool) -> Result<T, client::Error> {
+    let started = Instant::now();
+    let mut waited = false;
+    loop {
+        let answer = ask()?;
+        if !reading(&answer) {
+            if waited {
+                eprintln!("the service read what the files take up in {:.0} ms", ms(started));
+            }
+            return Ok(answer);
+        }
+        waited = true;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Folder sizes from the running service, the biggest first.
+fn sizes(args: &[String]) -> i32 {
+    let has = |flag: &str| args.iter().any(|a| a == flag);
+    let answer = if has("--disk") {
+        once_read(
+            || client::sizes_and_disk_of(Path::new(&args[0])),
+            |sizes| sizes.on_disk == Some(SizesOnDisk::Reading),
+        )
+    } else if has("--count") {
+        client::sizes_counted(&args[0])
+    } else {
+        client::sizes(&args[0])
+    };
+    let sizes = match answer {
+        Ok(sizes) => sizes,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    println!(
+        "{} bytes in {} ({:.2} ms in the service)",
+        sizes.total, sizes.path, sizes.elapsed
+    );
+    if let (Some(files), Some(folders)) = (sizes.files, sizes.folders) {
+        println!("{files} files and {folders} folders below it");
+    }
+    let mut taken = Vec::new();
+    match sizes.on_disk {
+        Some(SizesOnDisk::Known { total, sizes }) => {
+            println!("{total} bytes on the disk");
+            taken = sizes;
+        }
+        _ if has("--disk") => println!("this service doesn't say what files take up on the disk"),
+        _ => {}
+    }
+    let mut folders: Vec<(u64, String, Option<u64>)> = sizes
+        .sizes
+        .into_iter()
+        .enumerate()
+        .map(|(i, (name, size))| (size, name, taken.get(i).copied()))
+        .collect();
+    folders.sort_by_key(|folder| std::cmp::Reverse(folder.0));
+    for (size, name, taken) in folders.iter().take(20) {
+        match taken {
+            Some(taken) => println!("{size:>16}  {taken:>16}  {name}"),
+            None => println!("{size:>16}  {name}"),
+        }
+    }
+    0
+}
+
 /// A disk-usage map through the running service, timed end to end. Prints the biggest items at the top.
 fn usage(args: &[String]) -> i32 {
     let number = |flag: &str, default: u32| {
@@ -483,12 +536,17 @@ fn usage(args: &[String]) -> i32 {
         depth: number("--depth", 4),
         max_items: number("--max", 20_000),
         since,
+        on_disk: args.iter().any(|a| a == "--disk"),
     };
     let repeat = number("--repeat", 1).max(1);
     let mut times = Vec::new();
     for round in 0..repeat {
         let started = Instant::now();
-        let map = match client::usage(&request) {
+        let map = once_read(
+            || client::usage(&request),
+            |map| map.summary.on_disk == Some(OnDisk::Reading),
+        );
+        let map = match map {
             Ok(map) => map,
             Err(e) => {
                 eprintln!("{e}");

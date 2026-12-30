@@ -63,6 +63,8 @@ pub struct Look {
     pub group: GroupBy,
     pub hidden: bool,
     pub preview: bool,
+    /// What is taken up on the disk is said.
+    pub on_disk: bool,
     pub tile: TileSize,
 }
 
@@ -79,6 +81,7 @@ impl Default for Look {
             group: GroupBy::None,
             hidden: false,
             preview: true,
+            on_disk: false,
             tile: TileSize::Medium,
         }
     }
@@ -926,8 +929,11 @@ fn sort_menu(look: &Look) -> Node {
         (SortKey::Modified, t!("Date modified")),
         (SortKey::Type, t!("Type")),
         (SortKey::Size, t!("Size")),
-        (SortKey::Taken, t!("Date taken")),
     ];
+    if look.on_disk {
+        keys.push((SortKey::OnDisk, t!("Size on disk")));
+    }
+    keys.push((SortKey::Taken, t!("Date taken")));
     keys.extend(media_sorts_named(look.media_sorts, sort.key, &keys));
     for (key, label) in keys {
         items.push(choice(label, Task::SortBy(key), sort.key == key));

@@ -5,6 +5,8 @@
 //! `npm run bench -- --start` measures it: with `GLINT_BENCH_START` naming a file, the window reports its first
 //! folder painted, and Glint writes the time since it started there and quits.
 
+use glint_model::entries::OnDisk;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -26,6 +28,19 @@ const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(60);
 /// it is rewritten or grows, so an older listing can hold sizes and dates that are no longer true.
 const FRESH_FOR: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// What the hint says of the next start.
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(untagged)]
+enum Hint {
+    /// The folders to read.
+    Folders(Vec<String>),
+    /// The folders to read with what their files take up on the disk, as Settings wants it.
+    OnDisk {
+        /// The folders.
+        on_disk: Vec<String>,
+    },
+}
+
 fn hint_file() -> Option<PathBuf> {
     crate::tools::local_data_dir().map(|d| d.join("startup.json"))
 }
@@ -36,8 +51,14 @@ pub fn begin() {
     let Some(file) = hint_file() else { return };
     crate::named_thread("warm-folders", move || {
         let Ok(bytes) = std::fs::read(file) else { return };
-        let Ok(paths) = serde_json::from_slice::<Vec<String>>(&bytes) else {
-            return;
+        let paths = match serde_json::from_slice(&bytes) {
+            Ok(Hint::Folders(paths)) => paths,
+            Ok(Hint::OnDisk { on_disk }) => {
+                // Settings says it too, once it is read.
+                crate::fsx::want_on_disk(true);
+                on_disk
+            }
+            Err(_) => return,
         };
         for path in paths.into_iter().take(MOST) {
             if let Some(warm) = read(&path) {
@@ -60,7 +81,7 @@ fn read(path: &str) -> Option<Warm> {
     }
     let stamp = crate::fsx::folder_modified(path).ok()?;
     let started = Instant::now();
-    let mut entries = crate::fsx::read_dir(Path::new(path)).ok()?;
+    let mut entries = crate::fsx::read_shown(Path::new(path)).ok()?;
     crate::fsx::sort_entries(&mut entries);
     let elapsed = crate::fsx::ms_since(started);
     Some((
@@ -82,11 +103,19 @@ pub fn take(path: &str) -> Option<crate::fsx::Listing> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(&path.to_lowercase())?;
-    if read_at.elapsed() >= FRESH_FOR {
+    if read_at.elapsed() >= FRESH_FOR || (crate::fsx::wants_on_disk() && !says_on_disk(&listing)) {
         return None;
     }
     let now = crate::fsx::folder_modified(path).ok()?;
     (now == stamp).then_some(listing)
+}
+
+/// Whether `listing` says of each file what it takes up on the disk. One read before Settings wanted it doesn't.
+fn says_on_disk(listing: &crate::fsx::Listing) -> bool {
+    let (crate::fsx::Listing::Folder { entries, .. } | crate::fsx::Listing::Items { entries, .. }) = listing;
+    entries
+        .iter()
+        .all(|entry| entry.dir || entry.on_disk != OnDisk::UNKNOWN)
 }
 
 /// The folders shown now (the panes' tabs), for the next start to read ahead.
@@ -96,9 +125,14 @@ pub fn startup_hint(paths: Vec<String>) {
     }
     let Some(file) = hint_file() else { return };
     let paths: Vec<String> = paths.into_iter().filter(|p| !p.is_empty()).take(MOST).collect();
+    let hint = if crate::fsx::wants_on_disk() {
+        Hint::OnDisk { on_disk: paths }
+    } else {
+        Hint::Folders(paths)
+    };
     let saved = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| {
         // It is a cache: a write cut short would only cost the next start's warm-up, but it is cheap to avoid.
-        crate::fsx::write_whole(&file, &serde_json::to_vec(&paths).unwrap_or_default())
+        crate::fsx::write_whole(&file, &serde_json::to_vec(&hint).unwrap_or_default())
     });
     if let Err(error) = saved {
         crate::crash::note(format_args!(
@@ -199,6 +233,39 @@ mod tests {
         );
         assert!(take(&path).is_none(), "an old one may be out of date");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_hint_from_before_sizes_on_disk_is_read_and_written_as_it_was() {
+        let folders = || vec![r"C:\a".to_string(), r"D:\".to_string()];
+        for (hint, text) in [
+            (Hint::Folders(folders()), r#"["C:\\a","D:\\"]"#),
+            (Hint::OnDisk { on_disk: folders() }, r#"{"on_disk":["C:\\a","D:\\"]}"#),
+        ] {
+            assert_eq!(serde_json::to_string(&hint).unwrap(), text);
+            assert_eq!(serde_json::from_str::<Hint>(text).unwrap(), hint);
+        }
+    }
+
+    #[test]
+    fn a_listing_says_what_files_take_up_or_is_read_again() {
+        let listing = |on_disk: &[(bool, OnDisk)]| crate::fsx::Listing::Folder {
+            path: r"C:\a".into(),
+            entries: on_disk
+                .iter()
+                .map(|&(dir, on_disk)| crate::fsx::Entry {
+                    dir,
+                    on_disk,
+                    ..Default::default()
+                })
+                .collect(),
+            elapsed: 0.0,
+            from_index: false,
+            archive: None,
+        };
+        let (folder, file) = ((true, OnDisk::UNKNOWN), (false, OnDisk::of(4096)));
+        assert!(says_on_disk(&listing(&[])) && says_on_disk(&listing(&[folder, file])));
+        assert!(!says_on_disk(&listing(&[file, (false, OnDisk::UNKNOWN)])));
     }
 
     #[test]

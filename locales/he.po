@@ -3534,6 +3534,7 @@ msgid "Type"
 msgstr "סוג"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
@@ -3544,6 +3545,20 @@ msgstr "סוג"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
 msgstr "גודל"
+
+#. how much of the disk a file or a folder takes up, beside "Size". Windows calls it the same in a file's properties.
+#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
+#: crates/glint-model/src/columns.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Size on disk"
+msgstr "גודל בדיסק"
 
 #: crates/glint-model/src/columns.rs
 msgid "Duration"
@@ -8133,8 +8148,8 @@ msgid "Frozen (>1y)"
 msgstr "קפוא (>1y)"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
-msgid "pdu · measuring…"
-msgstr "מודד… · pdu"
+msgid "{engine} · measuring…"
+msgstr "מודד… · {engine}"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
 msgid "{engine} · mapping…"
@@ -8207,6 +8222,24 @@ msgstr ""
 "אינדקס החיפוש המיידי (T)"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Tiles as big as the space their files take up on the disk"
+msgstr "אריחים בגודל המקום שהקבצים שלהם תופסים בדיסק"
+
+#. what the tiles of the disk map are sized by: "Size" or "On disk".
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Map by"
+msgstr "מפה לפי"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Tiles as big as their files"
+msgstr "אריחים בגודל הקבצים שלהם"
+
+#. short for "Size on disk", beside "Size".
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "On disk"
+msgstr "בדיסק"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "tiles"
 msgstr "אריחים"
 
@@ -8243,6 +8276,10 @@ msgid "Measuring “{title}” with pdu…"
 msgstr "מודד את \"{title}\" באמצעות pdu…"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Measuring “{title}”…"
+msgstr "מודד את \"{title}\"…"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Mapping “{title}”…"
 msgstr "ממפה את \"{title}\"…"
 
@@ -8253,6 +8290,18 @@ msgid ""
 msgstr ""
 "תיקיות גדולות לוקחות זמן. כשחיפוש מיידי מופעל (בהגדרות), תיקיות בכוננים "
 "מאונדקסים ממופות בתוך אלפיות השנייה."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"What these files take up is still being read from the disk. The first time, "
+"that can take a while."
+msgstr ""
+"המקום שהקבצים האלה תופסים עדיין נקרא מהדיסק. בפעם הראשונה זה עשוי להימשך זמן "
+"מה."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "What grew is known by size, not by what is taken up on the disk."
+msgstr "מה שגדל ידוע לפי גודל, לא לפי המקום שנתפס בדיסק."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid ""
@@ -8348,8 +8397,32 @@ msgid "Nothing in this folder is big enough to show."
 msgstr "שום פריט בתיקייה זו אינו גדול מספיק להצגה."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Nothing in this folder takes up space on the disk."
+msgstr "שום פריט בתיקייה זו אינו תופס מקום בדיסק."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "This folder is empty."
 msgstr "תיקייה זו ריקה."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"pdu measured this map: the instant search service running is a version from "
+"before maps. Updated (Windows asks for administrator approval), it maps "
+"folders on indexed drives in milliseconds."
+msgstr ""
+"pdu מדד מפה זו: שירות החיפוש המיידי הפועל הוא מגרסה שקדמה למפות. לאחר עדכון "
+"(Windows מבקש אישור מנהל מערכת), הוא ממפה תיקיות בכוננים מאונדקסים בתוך "
+"אלפיות השנייה."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"Glint measured this map itself: the instant search service running is a "
+"version from before sizes on disk. Updated (Windows asks for administrator "
+"approval), it maps folders on indexed drives in milliseconds."
+msgstr ""
+"Glint מדד מפה זו בעצמו: שירות החיפוש המיידי הפועל הוא מגרסה שקדמה לגדלים "
+"בדיסק. לאחר עדכון (Windows מבקש אישור מנהל מערכת), הוא ממפה תיקיות בכוננים "
+"מאונדקסים בתוך אלפיות השנייה."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8364,16 +8437,6 @@ msgid ""
 msgstr ""
 "ניקוי: תוצרי בנייה ומטמוני חבילות מתחת לתיקייה זו שכלי הפרויקטים יוצרים מחדש"
 
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid ""
-"pdu measured this map: the instant search service running is a version from "
-"before maps. Updated (Windows asks for administrator approval), it maps "
-"folders on indexed drives in milliseconds."
-msgstr ""
-"pdu מדד מפה זו: שירות החיפוש המיידי הפועל הוא מגרסה שקדמה למפות. לאחר עדכון "
-"(Windows מבקש אישור מנהל מערכת), הוא ממפה תיקיות בכוננים מאונדקסים בתוך "
-"אלפיות השנייה."
-
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "0%"
 msgstr "0%"
@@ -8381,6 +8444,13 @@ msgstr "0%"
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "<{n}%"
 msgstr "פחות מ-{n}%"
+
+#: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells.rs
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "{size} on disk"
+msgstr "{size} בדיסק"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "on {when}"
@@ -12685,11 +12755,6 @@ msgstr "תיקיות שונות"
 msgid "{size} so far…"
 msgstr "{size} בינתיים…"
 
-#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
-#: crates/glint-views/src/components/properties/rows.rs
-msgid "Size on disk"
-msgstr "גודל בדיסק"
-
 #. a row of a folder's properties, as "Contains: 4,178 files and 480 folders".
 #: crates/glint-views/src/components/properties/rows.rs
 msgid "Contains"
@@ -13449,6 +13514,19 @@ msgstr "ליד הקבצים, ברשימה וברשת. {0} עושה אותו דב
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "A folder's README above the list"
+msgstr "ה-README של תיקייה מעל הרשימה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Its README.md, folded to its title until you open it"
+msgstr "קובץ README.md שלה, מקופל לכותרת שלו עד שתפתח אותו"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "The list"
+msgstr "הרשימה"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Thumbnails in the list"
 msgstr "תמונות ממוזערות ברשימה"
 
@@ -13473,17 +13551,13 @@ msgid "A light shade on every other row"
 msgstr "הצללה קלה על כל שורה שנייה"
 
 #: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "A folder's README above the list"
-msgstr "ה-README של תיקייה מעל הרשימה"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Its README.md, folded to its title until you open it"
-msgstr "קובץ README.md שלה, מקופל לכותרת שלו עד שתפתח אותו"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "The list"
-msgstr "הרשימה"
+msgid ""
+"What files and folders really take up, beside their size: a column, a sort "
+"and a choice in the Disk usage map. Compressed files and files in the cloud "
+"can take up less"
+msgstr ""
+"המקום שקבצים ותיקיות תופסים בפועל, לצד גודלם: עמודה, מיון ובחירה במפת השימוש "
+"בדיסק. קבצים דחוסים וקבצים בענן עשויים לתפוס פחות"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
@@ -24099,6 +24173,9 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "pdu · measuring…"
+#~ msgstr "מודד… · pdu"
 
 #~ msgid ""
 #~ "While Glint is running, its window shows how far copies, moves and "

@@ -28,7 +28,8 @@ use std::sync::{Condvar, Mutex, PoisonError, mpsc};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES};
 use windows::Win32::Storage::FileSystem::{
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
-    FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, SYNCHRONIZE,
+    FILE_STANDARD_INFO, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, FileStandardInfo,
+    SYNCHRONIZE,
 };
 use windows::Win32::System::Ioctl::READ_FILE_USN_DATA;
 
@@ -734,9 +735,18 @@ fn state_with(
         attrs,
         modified: i64::try_from(metadata.last_write_time()).unwrap_or(i64::MAX),
         size: if dir { 0 } else { metadata.file_size() },
+        on_disk: if dir { None } else { on_disk(&file) },
         names: place.map(|place| vec![place]).unwrap_or_default(),
         ..Default::default()
     }))
+}
+
+/// What an open file takes up on the volume. None when Windows doesn't say.
+fn on_disk(file: &Handle) -> Option<u64> {
+    let mut info = AlignedBuf::new(size_of::<FILE_STANDARD_INFO>());
+    win::file_information(file, FileStandardInfo, &mut info).ok()?;
+    // The first field of `FILE_STANDARD_INFO`.
+    le::i64_at(&info, 0).map(|taken| taken.max(0).cast_unsigned())
 }
 
 /// Whether `name` in the folder `parent` refers to is the file with id `id`: the folder is opened by its id and the

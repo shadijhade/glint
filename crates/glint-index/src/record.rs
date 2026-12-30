@@ -27,6 +27,10 @@ pub const ATTR_FILE_NAME: u32 = 0x30;
 pub const ATTR_DATA: u32 = 0x80;
 const ATTR_END: u32 = 0xFFFF_FFFF;
 
+/// Flags of a non-resident attribute whose value is compressed, or has parts that no clusters hold. Its header says in a
+/// field of its own what the value takes of the volume.
+const COMPRESSED_OR_SPARSE: u16 = 0x0001 | 0x8000;
+
 const RECORD_IN_USE: u16 = 0x1;
 const RECORD_IS_DIRECTORY: u16 = 0x2;
 
@@ -207,6 +211,13 @@ fn is_stream(name: &[u8], stream: &str) -> bool {
             .all(|(&[low, high], s)| high == 0 && low.eq_ignore_ascii_case(&s))
 }
 
+/// The stream that holds what is in a file Windows compressed itself (`compact /exe`, Compact OS). The file's own
+/// stream then has no clusters.
+const PACKED_STREAM: &str = "WofCompressedData";
+
+/// How long the clusters of nearly every NTFS volume are, in bytes.
+const USUAL_CLUSTER: u64 = 4096;
+
 /// Whether an attribute's name is one of the marks' streams.
 fn is_mark_stream(name: &[u8]) -> bool {
     [TAGS_STREAM, LABEL_STREAM, COMMENT_STREAM]
@@ -264,6 +275,8 @@ pub enum Body<'a> {
         lowest_vcn: u64,
         /// The value's real size in bytes.
         data_size: u64,
+        /// The bytes its clusters take of the volume. Like the size, only the first extent says it.
+        allocated: u64,
         /// The mapping pairs that locate the clusters, not yet decoded (`parse_runs`).
         runs: &'a [u8],
     },
@@ -280,6 +293,15 @@ pub struct Header {
     pub base: u64,
     attrs_offset: usize,
     used: usize,
+}
+
+/// `held` with `more` bytes, for what the parts of a file's data take up.
+#[must_use]
+pub fn and_more(held: Option<u64>, more: Option<u64>) -> Option<u64> {
+    match (held, more) {
+        (Some(held), Some(more)) => Some(held.saturating_add(more)),
+        (held, more) => held.or(more),
+    }
 }
 
 impl Header {
@@ -332,9 +354,11 @@ pub fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item =
             Body::Resident(attr.get(offset..offset.checked_add(size)?)?)
         } else {
             let runs = usize::from(u16_at(attr, 0x20)?);
+            let in_part = u16_at(attr, 0x0C)? & COMPRESSED_OR_SPARSE != 0;
             Body::NonResident {
                 lowest_vcn: u64_at(attr, 0x10)?,
                 data_size: u64_at(attr, 0x30)?,
+                allocated: u64_at(attr, if in_part { 0x40 } else { 0x28 }).unwrap_or(0),
                 runs: attr.get(runs..)?,
             }
         };
@@ -416,6 +440,9 @@ pub struct Parsed {
     pub names: Vec<FileName>,
     /// Size of the unnamed data stream, from its first extent.
     pub size: Option<u64>,
+    /// What the file's data takes up on the volume: its unnamed stream, and the one a file has beside it that Windows
+    /// compressed itself. None when the record has neither's first extent.
+    pub on_disk: Option<u64>,
     /// Where the attribute list is, for a record that has one.
     pub attribute_list: Option<AttributeList>,
     /// Glint's tags, from a resident `glint.tags` stream (one per line).
@@ -457,14 +484,34 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
                 }
             }
             (ATTR_DATA, body) if attr.name_len == 0 => match body {
-                Body::Resident(value) => parsed.size = Some(value.len() as u64),
+                Body::Resident(value) => {
+                    parsed.size = Some(value.len() as u64);
+                    // A value in the record takes up nothing beside the table of files, as Windows' own window says too.
+                    parsed.on_disk = and_more(parsed.on_disk, Some(0));
+                }
                 Body::NonResident {
                     lowest_vcn: 0,
                     data_size,
+                    allocated,
                     ..
-                } => parsed.size = Some(data_size),
+                } => {
+                    parsed.size = Some(data_size);
+                    parsed.on_disk = and_more(parsed.on_disk, Some(allocated));
+                }
                 Body::NonResident { .. } => {}
             },
+            (
+                ATTR_DATA,
+                Body::NonResident {
+                    lowest_vcn: 0,
+                    allocated,
+                    ..
+                },
+            ) if is_stream(attr.name, PACKED_STREAM) => parsed.on_disk = and_more(parsed.on_disk, Some(allocated)),
+            // Windows counts a cluster for one that fits in the record.
+            (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, PACKED_STREAM) && !value.is_empty() => {
+                parsed.on_disk = and_more(parsed.on_disk, Some(USUAL_CLUSTER));
+            }
             // The streams of a file just copied are zeros in its record. Windows writes what they hold there later,
             // and the journal says nothing of it. No mark has a zero in it.
             (ATTR_DATA, Body::Resident(value)) if is_mark_stream(attr.name) && value.contains(&0) => parsed.far = true,
@@ -525,6 +572,7 @@ pub fn data_extents(record: &[u8]) -> Vec<(u64, Option<u64>, Vec<Run>)> {
                 lowest_vcn,
                 data_size,
                 runs,
+                ..
             } => Some((
                 lowest_vcn,
                 (lowest_vcn == 0).then_some(data_size),
@@ -543,6 +591,10 @@ pub(crate) mod tests {
     pub(crate) struct RecordBuilder {
         bytes: Vec<u8>,
         at: usize,
+        /// Where the attribute added last starts.
+        last: usize,
+        /// How long the header of an attribute in clusters is: a compressed or sparse one's has a field more.
+        header: usize,
     }
 
     impl RecordBuilder {
@@ -558,7 +610,12 @@ pub(crate) mod tests {
             bytes[0x20..0x28].copy_from_slice(&base.to_le_bytes());
             let attrs = (0x30 + 2 * count + 7) & !7;
             bytes[0x14..0x16].copy_from_slice(&u16::try_from(attrs).unwrap().to_le_bytes());
-            RecordBuilder { bytes, at: attrs }
+            RecordBuilder {
+                bytes,
+                at: attrs,
+                last: attrs,
+                header: 0x40,
+            }
         }
 
         fn attribute(
@@ -568,7 +625,7 @@ pub(crate) mod tests {
             resident: Option<&[u8]>,
             non_resident: Option<(u64, u64, &[u8])>,
         ) -> &mut Self {
-            let header = if resident.is_some() { 0x18 } else { 0x40 };
+            let header = if resident.is_some() { 0x18 } else { self.header };
             let name_at = header;
             let value_at = (name_at + 2 * name.len() + 7) & !7;
             let body_len = resident.map_or_else(|| non_resident.unwrap().2.len(), <[u8]>::len);
@@ -596,6 +653,7 @@ pub(crate) mod tests {
                 }
                 _ => unreachable!(),
             }
+            self.last = self.at;
             self.at += len;
             self
         }
@@ -642,6 +700,24 @@ pub(crate) mod tests {
         pub(crate) fn data_runs(&mut self, stream: &str, lowest_vcn: u64, size: u64, runs: &[u8]) -> &mut Self {
             let name: Vec<u16> = stream.encode_utf16().collect();
             self.attribute(ATTR_DATA, &name, None, Some((lowest_vcn, size, runs)))
+        }
+
+        /// What the attribute added last takes of the volume.
+        pub(crate) fn takes(&mut self, allocated: u64) -> &mut Self {
+            let at = self.last + 0x28;
+            self.bytes[at..at + 8].copy_from_slice(&allocated.to_le_bytes());
+            self
+        }
+
+        /// The unnamed data stream of a compressed or sparse file, whose clusters are there for `real` bytes.
+        pub(crate) fn data_in_part(&mut self, size: u64, allocated: u64, real: u64) -> &mut Self {
+            self.header = 0x48;
+            self.data_runs("", 0, size, &[0]).takes(allocated);
+            self.header = 0x40;
+            let at = self.last;
+            self.bytes[at + 0x0C..at + 0x0E].copy_from_slice(&0x8001u16.to_le_bytes());
+            self.bytes[at + 0x40..at + 0x48].copy_from_slice(&real.to_le_bytes());
+            self
         }
 
         pub(crate) fn attribute_list(&mut self, entries: &[(u32, u64)]) -> &mut Self {
@@ -872,6 +948,58 @@ pub(crate) mod tests {
             (parsed.base, parsed.size, parsed.modified),
             (0x4d | (1 << 48), None, None)
         );
+    }
+
+    /// The sizes on disk that Windows gave for files made so: in the record, in clusters, compressed or sparse, and
+    /// compressed by Windows itself.
+    #[test]
+    fn what_a_file_takes_up_is_what_its_header_says() {
+        let taken = |build: &dyn Fn(&mut RecordBuilder)| {
+            let mut b = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0);
+            b.std_info(1, 0x20).file_name(5, NAMESPACE_WIN32_AND_DOS, "a.bin");
+            build(&mut b);
+            let parsed = parse(&mut b.build(), true).unwrap();
+            (parsed.size, parsed.on_disk)
+        };
+        let runs = [0x21, 0x10, 0x00, 0x01, 0x00];
+        let in_record = taken(&|b| {
+            b.data(&[1; 100]);
+        });
+        assert_eq!(in_record, (Some(100), Some(0)));
+        let empty = taken(&|b| {
+            b.data(b"");
+        });
+        assert_eq!(empty, (Some(0), Some(0)));
+        let plain = taken(&|b| {
+            b.data_runs("", 0, 100_000, &runs).takes(102_400);
+        });
+        assert_eq!(plain, (Some(100_000), Some(102_400)));
+        let compressed = taken(&|b| {
+            b.data_in_part(620_000, 655_360, 77_824);
+        });
+        assert_eq!(compressed, (Some(620_000), Some(77_824)));
+        let by_windows = taken(&|b| {
+            b.data_in_part(620_000, 655_360, 0)
+                .data_runs("WofCompressedData", 0, 43_000, &runs)
+                .takes(45_056);
+        });
+        assert_eq!(by_windows, (Some(620_000), Some(45_056)));
+        let small_by_windows = taken(&|b| {
+            b.data_in_part(5000, 65_536, 0).stream("WofCompressedData", &[1; 309]);
+        });
+        assert_eq!(small_by_windows, (Some(5000), Some(4096)));
+        // Other streams aren't the file's own, as Windows leaves them out too.
+        let beside = taken(&|b| {
+            b.data(b"hello").data_runs("extra", 0, 200_000, &runs).takes(204_800);
+        });
+        assert_eq!(beside, (Some(5), Some(0)));
+        // A later extent says nothing of it, and a record without data has none.
+        let later = taken(&|b| {
+            b.data_runs("", 16, 0, &runs).takes(4096);
+        });
+        assert_eq!((later, taken(&|_| {})), ((None, None), (None, None)));
+        assert_eq!(and_more(None, Some(8)), Some(8));
+        assert_eq!(and_more(Some(u64::MAX), Some(8)), Some(u64::MAX));
     }
 
     #[test]

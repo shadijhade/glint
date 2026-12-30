@@ -3,7 +3,7 @@
 use super::follow::{Restart, set_aside};
 use super::marks::{put_marks, remove_stale_tags, save_marks, write_marks};
 use super::queries::split_drive;
-use super::stop::{Woken, poke_bit};
+use super::stop::{Woken, disk_bit, poke_bit};
 use super::watch::{Idle, JournalWait, Watch};
 use super::*;
 use crate::proto::{
@@ -18,6 +18,7 @@ use std::io;
 use std::path::Path;
 use std::sync::{Barrier, Condvar, PoisonError};
 
+mod disk;
 mod trim;
 mod watch;
 
@@ -104,6 +105,7 @@ fn maps_what_grew_since_a_mark() {
                     depth: 3,
                     max_items: 100,
                     since,
+                    on_disk: false,
                 },
                 false,
             )
@@ -631,11 +633,11 @@ fn marks_in_lists_the_marked_children_with_no_comment_text() {
     );
     assert_eq!(
         engine.marks_in(r"T:\docs\nope").unwrap_err(),
-        engine.sizes(br"T:\docs\nope", false).unwrap_err()
+        engine.sizes(br"T:\docs\nope", false, false).unwrap_err()
     );
     assert_eq!(
         engine.marks_in(r"Q:\docs").unwrap_err(),
-        engine.sizes(br"Q:\docs", false).unwrap_err()
+        engine.sizes(br"Q:\docs", false, true).unwrap_err()
     );
 }
 
@@ -1121,7 +1123,7 @@ fn names_that_arent_valid_unicode_are_sent_as_they_are_only_when_asked_for() {
             below_t(&[sibling.as_bytes(), b"two.txt"])
         ]
     );
-    let sizes = engine.sizes(&in_sibling, true).unwrap();
+    let sizes = engine.sizes(&in_sibling, true, false).unwrap();
     assert_eq!(
         (sizes.path.as_str(), sizes.total, sizes.files),
         ("T:\\Fo\u{FFFD}lder", 5, Some(2))
@@ -1133,6 +1135,7 @@ fn names_that_arent_valid_unicode_are_sent_as_they_are_only_when_asked_for() {
             depth: 1,
             max_items: 100,
             since: None,
+            on_disk: false,
         };
         let (payload, _, _) = engine.map(&request, wtf8).unwrap();
         let (mut names, mut nodes) = (Vec::new(), &payload[..]);

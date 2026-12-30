@@ -8,7 +8,7 @@ use glint_model::file_types::type_label;
 use glint_model::format::{format_date, format_decimal, format_size, plural};
 use glint_model::i18n::translate;
 use glint_model::num::{saturating_i64, saturating_u64, saturating_usize};
-use glint_model::usage::{UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, is_folder};
+use glint_model::usage::{SizedBy, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, is_folder};
 use gpui_kit::SharedString;
 
 /// An item's share of the whole, as people read it: "42%", "3.1%", "<0.1%" (`share`).
@@ -24,6 +24,15 @@ pub(super) fn share(bytes: f64, total: f64) -> String {
         t!("{n}%", n = format_decimal(pct, 1)).to_string()
     } else {
         t!("<{n}%", n = format_decimal(0.1, 1)).to_string()
+    }
+}
+
+/// A size on `map` in words: "1.2 GB", or "1.2 GB on disk" where the map goes by what is taken up there.
+pub(super) fn size_on(map: &UsageMap, bytes: f64) -> String {
+    let size = format_size(saturating_u64(bytes));
+    match map.sized_by {
+        SizedBy::Length => size,
+        SizedBy::Disk => t!("{size} on disk", size = size).to_string(),
     }
 }
 
@@ -149,10 +158,7 @@ pub(super) fn tooltip_lines(
             line(Style::Muted, t!("in {path}", path = path)),
             line(
                 Style::Plain,
-                i18n::join(
-                    &[format_size(saturating_u64(bytes)), share(bytes, total)],
-                    i18n::Separator::Dot,
-                ),
+                i18n::join(&[size_on(map, bytes), share(bytes, total)], i18n::Separator::Dot),
             ),
         ];
         if node != 0 {
@@ -173,7 +179,7 @@ pub(super) fn tooltip_lines(
         entry.map(type_label).unwrap_or_default()
     };
     // Its size, its share of the map, its type and, from a kilobyte up, its size in bytes.
-    let mut facts = vec![format_size(saturating_u64(size)), share(size, total), kind];
+    let mut facts = vec![size_on(map, size), share(size, total), kind];
     if size >= 1024. {
         facts.push(plural(saturating_usize(size), "byte"));
     }

@@ -1,5 +1,5 @@
 use super::*;
-use glint_model::entries::{RawEntry, attr, with_details};
+use glint_model::entries::{OnDisk, RawEntry, attr, with_details};
 
 #[test]
 fn a_path_is_found_where_it_is_whichever_row_was_found_last() {
@@ -210,6 +210,7 @@ fn folders_sort_by_their_measured_size_and_one_with_none_comes_before_an_empty_o
             ("small".to_string(), 5),
             ("empty".to_string(), 0),
         ])),
+        on_disk: None,
     };
     let spec = RowSpec {
         sort: Sort {
@@ -244,6 +245,56 @@ fn folders_sort_by_their_measured_size_and_one_with_none_comes_before_an_empty_o
 }
 
 #[test]
+fn a_sort_by_size_on_disk_goes_by_what_is_taken_up_and_not_by_the_size() {
+    let packed = |name: &str, size, on_disk| FileEntry {
+        on_disk: OnDisk::of(on_disk),
+        ..file(name, size, 1)
+    };
+    let entries: Arc<[FileEntry]> = Arc::from(vec![
+        folder("big"),
+        folder("packed"),
+        folder("unread"),
+        packed("a.bin", 10, 4096),
+        packed("online.bin", 9000, 0),
+        packed("packed.bin", 5000, 512),
+        file("unread.bin", 7000, 1),
+    ]);
+    let sizes = [("big".to_string(), 100), ("packed".to_string(), 9000)];
+    let on_disk = [("big".to_string(), 8192), ("packed".to_string(), 64)];
+    let spec = |key, on_disk| RowSpec {
+        sort: Sort { key, desc: true },
+        show_hidden: true,
+        sizes: Some(RowSizes {
+            version: 1,
+            sizes: Arc::new(HashMap::from(sizes.clone())),
+            on_disk,
+        }),
+        ..Default::default()
+    };
+    let known = spec(SortKey::OnDisk, Some(Arc::new(HashMap::from(on_disk))));
+    assert_eq!(
+        names(&build_rows(&entries, &known, 0)),
+        [
+            "big",
+            "packed",
+            "unread",
+            "a.bin",
+            "packed.bin",
+            "online.bin",
+            "unread.bin"
+        ]
+    );
+    // While the index still reads it, the folders are alike.
+    let reading = spec(SortKey::OnDisk, None);
+    assert_eq!(
+        names(&build_rows(&entries, &reading, 0))[..3],
+        ["big", "packed", "unread"]
+    );
+    let by_size = names(&build_rows(&entries, &spec(SortKey::Size, None), 0));
+    assert_eq!(by_size[..4], ["packed", "big", "unread", "online.bin"]);
+}
+
+#[test]
 fn grouping_by_size_puts_a_measured_folder_in_its_size_group() {
     let entries: Arc<[FileEntry]> = Arc::from(vec![folder("big"), folder("unmeasured"), file("a.txt", 20, 1)]);
     let spec = RowSpec {
@@ -252,6 +303,7 @@ fn grouping_by_size_puts_a_measured_folder_in_its_size_group() {
         sizes: Some(RowSizes {
             version: 1,
             sizes: Arc::new(HashMap::from([("big".to_string(), 200 << 20)])),
+            on_disk: None,
         }),
         ..Default::default()
     };

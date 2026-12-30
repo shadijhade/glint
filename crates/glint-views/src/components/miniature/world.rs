@@ -149,8 +149,7 @@ fn entry(&(name, size, written): &(&str, Option<u64>, i64)) -> FileEntry {
         dir: size.is_none(),
         size: size.unwrap_or_default(),
         modified: NEW_YEAR + written * MINUTE,
-        attrs: 0,
-        origin: None,
+        ..RawEntry::default()
     };
     with_details(raw, Path::new(r"D:\"))
 }

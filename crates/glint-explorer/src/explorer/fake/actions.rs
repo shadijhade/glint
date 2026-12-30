@@ -57,6 +57,12 @@ impl FakeDisk {
         self.state.borrow().act.recent_kept.clone()
     }
 
+    /// Each time it was told whether listings and folder sizes say what is taken up on the disk.
+    #[must_use]
+    pub fn on_disk_wanted(&self) -> Vec<bool> {
+        self.state.borrow().act.on_disk_wanted.clone()
+    }
+
     /// What Glint's own list of recent files was to follow, each time.
     #[must_use]
     pub fn recent_followed(&self) -> Vec<glint_model::location::Moves> {

@@ -183,9 +183,13 @@ fn size_text(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, u6
     format_size(entry.size)
 }
 
-/// A file's kind and size on one line of its tooltip, set apart by the language's separator: "Text document · 2.0 KB".
+/// A file's kind and size on one line of its tooltip, set apart by the language's separator: "Text document · 2.0 KB", and
+/// what it takes up on the disk where that is known.
 fn kind_and_size(entry: &FileEntry) -> String {
-    i18n::join(&[type_label(entry), format_size(entry.size)], i18n::Separator::Dot)
+    let on_disk = entry.on_disk.bytes();
+    let on_disk = on_disk.map(|bytes| t!("{size} on disk", size = format_size(bytes)).to_string());
+    let facts = [type_label(entry), format_size(entry.size)].into_iter().chain(on_disk);
+    i18n::join(&facts.collect::<Vec<_>>(), i18n::Separator::Dot)
 }
 
 /// The text of a tile's tooltip, built when it is asked for. It has the words of the marks on the picture's corner too.
@@ -1408,6 +1412,15 @@ mod tests {
             i18n::join(&[type_label(&entry), "2.0 KB".to_string()], i18n::Separator::Dot)
         });
         assert_eq!(said(Language::Pseudo), apart);
+    }
+
+    #[test]
+    fn a_tooltip_says_what_a_file_takes_up_on_the_disk_where_that_is_known() {
+        use glint_model::i18n::{Language, speaking};
+        let mut entry = file("C:\\x", "a.txt", 2048, 1);
+        entry.on_disk = glint_model::entries::OnDisk::of(4096);
+        let said = speaking(Language::En, || kind_and_size(&entry));
+        assert_eq!(said, format!("{} · 2.0 KB · 4.0 KB on disk", type_label(&entry)));
     }
 
     #[test]

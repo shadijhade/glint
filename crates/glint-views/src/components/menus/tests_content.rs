@@ -638,6 +638,7 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
     assert_eq!(find(sort, "Name").and_then(|e| e.check), Some(true));
     assert_eq!(find(sort, "Ascending").and_then(|e| e.check), Some(true));
     assert!(find(sort, "Width").is_none(), "there are no pictures");
+    assert!(find(sort, "Size on disk").is_none(), "Settings doesn't have it said");
     let places = [
         ("Folders first", FoldersAt::First),
         ("Files first", FoldersAt::Last),
@@ -659,6 +660,7 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
         v.look.view = glint_model::store::ViewMode::Grid;
         v.look.media_sorts = &[SortKey::Dimensions, SortKey::Width, SortKey::Height];
         v.look.sort.key = SortKey::Height;
+        v.look.on_disk = true;
     }
     let menu = folder_menu(&Location::from_path("C:\\x"), true, &grid);
     let view = submenu(&menu, "View");
@@ -669,6 +671,7 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
     );
     let sort = submenu(&menu, "Sort by");
     assert_eq!(run(sort, "Width"), Some(Run::Do(Task::SortBy(SortKey::Width))));
+    assert_eq!(run(sort, "Size on disk"), Some(Run::Do(Task::SortBy(SortKey::OnDisk))));
     let ticked = ["Dimensions", "Width", "Height"].map(|label| find(sort, label).and_then(|e| e.check));
     assert_eq!(ticked, [Some(false), Some(false), Some(true)]);
     // The Gallery has no folders.

@@ -192,6 +192,18 @@ impl Volume {
         u64::from(self.geometry.bytes_per_cluster)
     }
 
+    /// How long a cluster is and how long the record of a file, in bytes. The record is 0 on ReFS, where a file's data is
+    /// always in clusters.
+    pub(crate) fn units(&self) -> (u32, u32) {
+        if self.is_refs() {
+            let cluster = win::cluster_size(&format!(r"{}:\", self.letter));
+            // What ReFS formats a volume with unless told otherwise.
+            (cluster.unwrap_or(4096), 0)
+        } else {
+            (self.geometry.bytes_per_cluster, self.geometry.record_size)
+        }
+    }
+
     /// Reads `buf.len()` bytes at any `offset`. Unbuffered reads must be aligned, so this reads whole units, a
     /// cluster or 4 KB if that is larger, and copies the requested bytes out of them.
     ///
@@ -473,6 +485,7 @@ impl Volume {
             attrs: parsed.attrs,
             modified: parsed.modified.unwrap_or(0),
             size: parsed.size.unwrap_or(0),
+            on_disk: parsed.on_disk,
             names: parsed.names.into_iter().map(|n| (n.parent, n.name)).collect(),
             tags: parsed.tags,
             label: parsed.label,
@@ -501,6 +514,7 @@ impl Volume {
             }
             state.names.extend(parsed.names.into_iter().map(|n| (n.parent, n.name)));
             size = size.or(parsed.size);
+            state.on_disk = record::and_more(state.on_disk, parsed.on_disk);
             state.tags = state.tags.take().or(parsed.tags);
             state.label = state.label.take().or(parsed.label);
             state.comment = state.comment.take().or(parsed.comment);

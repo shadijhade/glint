@@ -21,6 +21,8 @@ pub enum ColumnId {
     Type,
     /// The size in bytes, shown in the unit that fits.
     Size,
+    /// What of the disk it takes up, in the unit that fits.
+    OnDisk,
     /// The pixel size of pictures and videos.
     Dimensions,
     /// The length of audio and video.
@@ -51,6 +53,7 @@ impl ColumnId {
             ColumnId::Taken => "taken",
             ColumnId::Type => "type",
             ColumnId::Size => "size",
+            ColumnId::OnDisk => "ondisk",
             ColumnId::Dimensions => "dimensions",
             ColumnId::Duration => "duration",
             ColumnId::FrameRate => "framerate",
@@ -84,6 +87,12 @@ impl ColumnId {
             ColumnId::Size => {
                 let label = crate::english!("Size");
                 (label, Column::Size, SortKey::Size, None, false, true)
+            }
+            ColumnId::OnDisk => {
+                // For translators: how much of the disk a file or a folder takes up, beside "Size". Windows calls it the
+                // same in a file's properties.
+                let label = crate::english!("Size on disk");
+                (label, Column::OnDisk, SortKey::OnDisk, Some(Room), false, true)
             }
             ColumnId::Dimensions => {
                 let label = crate::english!("Dimensions");
@@ -222,10 +231,11 @@ pub fn media_sorts_of<'a>(entries: impl IntoIterator<Item = &'a FileEntry>) -> &
 }
 
 /// Sorts whose first click puts the biggest, longest or newest first.
-pub const DESCENDING: [SortKey; 8] = [
+pub const DESCENDING: [SortKey; 9] = [
     SortKey::Modified,
     SortKey::Taken,
     SortKey::Size,
+    SortKey::OnDisk,
     SortKey::Dimensions,
     SortKey::Width,
     SortKey::Height,
@@ -235,7 +245,7 @@ pub const DESCENDING: [SortKey; 8] = [
 
 /// The order Glint's own columns show in, whichever are chosen. The marks' three stand before the size, and so do those
 /// of plugins ([`in_order`]).
-pub const COLUMN_ORDER: [ColumnId; 12] = [
+pub const COLUMN_ORDER: [ColumnId; 13] = [
     ColumnId::Modified,
     ColumnId::Taken,
     ColumnId::Type,
@@ -248,9 +258,10 @@ pub const COLUMN_ORDER: [ColumnId; 12] = [
     ColumnId::Tags,
     ColumnId::Comment,
     ColumnId::Size,
+    ColumnId::OnDisk,
 ];
 
-/// The chosen `columns` in the order they show in: Glint's own in theirs, and before the size those of plugins as they were
+/// The chosen `columns` in the order they show in: Glint's own in theirs, and before the sizes those of plugins as they were
 /// chosen.
 #[must_use]
 pub fn in_order(columns: &[ColumnId]) -> Vec<ColumnId> {
@@ -261,10 +272,25 @@ pub fn in_order(columns: &[ColumnId]) -> Vec<ColumnId> {
         }
     }
     let own = COLUMN_ORDER.iter().copied().filter(|id| columns.contains(id));
-    let (last, mut all): (Vec<ColumnId>, Vec<ColumnId>) = own.partition(|id| *id == ColumnId::Size);
+    let (last, mut all): (Vec<ColumnId>, Vec<ColumnId>) =
+        own.partition(|id| matches!(id, ColumnId::Size | ColumnId::OnDisk));
     all.extend(plugins);
     all.extend(last);
     all
+}
+
+/// The `columns` of a folder that hasn't been given its own, or [the ones that were chosen](in_order) for it, as they show
+/// while Settings has the sizes on disk `on` or off. A folder's `default` ones have it beside the size once it is on, and off
+/// it is in none, whatever was chosen.
+#[must_use]
+pub fn with_on_disk(columns: &[ColumnId], default: bool, on: bool) -> Vec<ColumnId> {
+    let mut columns = columns.to_vec();
+    if !on {
+        columns.retain(|id| *id != ColumnId::OnDisk);
+    } else if default && columns.contains(&ColumnId::Size) && !columns.contains(&ColumnId::OnDisk) {
+        columns.push(ColumnId::OnDisk);
+    }
+    in_order(&columns)
 }
 
 /// Kinds of folder, each with the columns (and sort) it opens with until it's given its own.
@@ -655,6 +681,28 @@ mod tests {
             [Modified, commit, by, Size]
         );
         assert_eq!(in_order(&[commit]), [commit]);
+        // What it takes up on the disk stands beside its size, at the end.
+        assert_eq!(
+            in_order(&[ColumnId::OnDisk, commit, Size, Modified]),
+            [Modified, commit, Size, ColumnId::OnDisk]
+        );
+    }
+
+    #[test]
+    fn the_size_on_disk_stands_beside_the_size_only_while_it_is_on() {
+        use ColumnId::{Modified, OnDisk, Size, Type};
+        let default = [Modified, Type, Size];
+        assert_eq!(with_on_disk(&default, true, true), [Modified, Type, Size, OnDisk]);
+        assert_eq!(with_on_disk(&default, true, false), default);
+        // A folder's own columns are the ones that were chosen, and a list without sizes has neither.
+        assert_eq!(with_on_disk(&default, false, true), default);
+        assert_eq!(with_on_disk(&[OnDisk, Modified], false, true), [Modified, OnDisk]);
+        assert_eq!(with_on_disk(&[OnDisk, Modified], false, false), [Modified]);
+        assert_eq!(with_on_disk(&[Modified], true, true), [Modified]);
+        // Every kind of folder shows sizes, so it is in the list of each.
+        for (kind, def) in &KINDS {
+            assert_eq!(with_on_disk(def.columns, true, true).last(), Some(&OnDisk), "{kind:?}");
+        }
     }
 
     /// An older Glint, and one without the plugin, reads what it knows.

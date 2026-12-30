@@ -3125,6 +3125,7 @@ mod into_archive;
 mod marks;
 mod name_click;
 mod name_line;
+mod on_disk;
 mod open_in;
 mod rename_ideas;
 mod rest;

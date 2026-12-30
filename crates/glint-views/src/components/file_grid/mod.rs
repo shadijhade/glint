@@ -222,6 +222,8 @@ struct SortScope {
     in_search: bool,
     /// The folder is inside an archive.
     in_archive: bool,
+    /// What is taken up on the disk is said here.
+    on_disk: bool,
 }
 
 /// The special place a tab is on, if it is one.

@@ -234,6 +234,8 @@ struct ActionFake {
     forgotten: Vec<Vec<String>>,
     /// Each time it was told whether what is opened is noted for Recent.
     recent_kept: Vec<bool>,
+    /// Each time it was told whether listings and folder sizes say what is taken up on the disk.
+    on_disk_wanted: Vec<bool>,
     /// What Glint's own list of recent files was to follow.
     recent_followed: Vec<glint_model::location::Moves>,
     /// What that list holds, as far as clearing it and putting it back go.

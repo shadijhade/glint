@@ -768,6 +768,22 @@ fn a_switch_and_its_label_change_the_settings(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_size_on_disk_is_off_and_brings_its_column_when_it_is_switched_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "files");
+    let before = settings(&mut visual);
+    assert!(!before.list.on_disk);
+    click(&mut visual, "settings-switch-size-on-disk");
+    let after = settings(&mut visual);
+    assert!(after.list.on_disk);
+    assert_eq!(after.list_columns.last(), Some(&glint_model::columns::ColumnId::OnDisk));
+    click(&mut visual, "settings-switch-size-on-disk");
+    assert_eq!(settings(&mut visual).list_columns, before.list_columns);
+}
+
+#[gpui_kit::test]
 fn a_segmented_choice_marks_the_chosen_option_and_writes_the_setting(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

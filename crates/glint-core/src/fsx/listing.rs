@@ -4,8 +4,8 @@
 use super::network::{on_other_computer, shares};
 use super::paths::{normalize_exact, normalize_path};
 use super::sort::sort_entries;
-use super::win::{read_dir, stat};
-use super::{Entry, describe, ms_since};
+use super::win::stat;
+use super::{Entry, describe, ms_since, read_shown};
 use crate::remote::smb::{Refusal, Trouble};
 use crate::{archive, said};
 use glint_model::english;
@@ -203,12 +203,12 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
         });
     }
     let mut from_index = false;
-    let (path, mut entries) = match read_dir(Path::new(&path)) {
+    let (path, mut entries) = match read_shown(Path::new(&path)) {
         Ok(entries) => (path, entries),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
             let remote = on_other_computer(&path);
             if let Some((entries, target)) =
-                link_target(Path::new(&path)).and_then(|target| Some((read_dir(&target).ok()?, target)))
+                link_target(Path::new(&path)).and_then(|target| Some((read_shown(&target).ok()?, target)))
             {
                 (glint_model::paths::into_text(target), entries)
             } else if let Some(entries) = (!remote).then(|| crate::index::listing(Path::new(&path))).flatten() {

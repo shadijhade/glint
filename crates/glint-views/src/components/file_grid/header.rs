@@ -48,6 +48,9 @@ impl FileGrid {
             ]);
         }
         columns.push((SortKey::Size, t!("Size")));
+        if scope.on_disk {
+            columns.push((SortKey::OnDisk, t!("Size on disk")));
+        }
         columns
     }
 

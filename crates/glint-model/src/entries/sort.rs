@@ -26,6 +26,8 @@ pub enum SortKey {
     Type,
     /// By size, with folders by their calculated size when known.
     Size,
+    /// By what files take up on the disk, with folders by what was calculated for them when known.
+    OnDisk,
     /// By pixel area of pictures and videos.
     Dimensions,
     /// By how many pixels pictures and videos are wide, as they show.
@@ -258,6 +260,8 @@ pub(super) fn entry_itself(entry: &FileEntry) -> &FileEntry {
 pub struct Reads<'a, 'f> {
     /// Reads a folder's calculated size, for sorting folders by size.
     pub size_of: Option<&'a SizeOf<'a>>,
+    /// The same of what an entry takes up on the disk; without it a file goes by its own, and a folder before every file.
+    pub on_disk_of: Option<&'a SizeOf<'a>>,
     /// For a sort by date taken; without it, and for a row it says nothing of, the date modified counts.
     pub taken_of: Option<&'a TakenOf<'a>>,
     /// For a sort by dimensions, duration, artist or album; without it every row sorts as one that says nothing,
@@ -456,6 +460,7 @@ where
 {
     let Reads {
         size_of,
+        on_disk_of,
         taken_of,
         facts_of,
         marks,
@@ -470,8 +475,13 @@ where
     // A row's size and taken time are asked of its closures once, like the facts and the marks: a sort
     // compares a row many times, and each ask is a hash lookup by path in the app.
     let sizes = PerRow::<u64>::new();
+    let on_disks = PerRow::<u64>::new();
     let takens = PerRow::<i64>::new();
     let size = move |e: &FileEntry| size_of.map_or(e.size, |f| *sizes.get(e, || Rc::new(f(e))));
+    let on_disk = move |e: &FileEntry| match on_disk_of {
+        Some(f) => Some(*on_disks.get(e, || Rc::new(f(e)))),
+        None => e.on_disk.bytes(),
+    };
     let taken =
         move |e: &FileEntry| taken_of.map_or(e.modified, |f| *takens.get(e, || Rc::new(f(e).unwrap_or(e.modified))));
     move |item_a, item_b| {
@@ -486,6 +496,8 @@ where
                     // When a photo or video was taken, else when the file was modified.
                     SortKey::Taken => taken(a).cmp(&taken(b)),
                     SortKey::Size => size(a).cmp(&size(b)),
+                    // One that isn't known stands before every other.
+                    SortKey::OnDisk => on_disk(a).cmp(&on_disk(b)),
                     // Folders first, then by extension. (Extensions compare by code point.)
                     SortKey::Type => b.dir.cmp(&a.dir).then_with(|| a.ext().cmp(b.ext())),
                     SortKey::Dimensions => facts.pixels(a).cmp(&facts.pixels(b)),

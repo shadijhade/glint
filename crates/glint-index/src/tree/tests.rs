@@ -17,6 +17,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod costs;
+mod disk;
 mod marks;
 mod memory;
 mod usage;

@@ -14,6 +14,7 @@ use std::hash::BuildHasherDefault;
 
 mod arena;
 mod builder;
+mod disk;
 mod marks;
 mod search;
 #[cfg(test)]
@@ -22,6 +23,7 @@ mod usage;
 
 use arena::{Kids, make_room};
 pub use builder::{Builder, parents_first};
+pub use disk::{Disk, Taken, ToRead, settles_later};
 pub use marks::Counting;
 pub(crate) use marks::counted_names;
 
@@ -188,6 +190,8 @@ pub struct RecordState {
     pub modified: i64,
     /// The unnamed data stream's size. Ignored for folders, whose size is the total below them.
     pub size: u64,
+    /// What the file takes up on the volume, when that was read.
+    pub on_disk: Option<u64>,
     /// Every name as (parent's file reference, name): one per hard link, DOS 8.3 aliases left out.
     pub names: Vec<(u64, Wtf8Buf)>,
     /// Glint's tags (one per line), from the file's `glint.tags` stream.
@@ -235,6 +239,8 @@ pub struct Tree {
     folders: u64,
     /// Folder sizes at daily marks, recorded as they change.
     pub growth: Growth,
+    /// What files take up on the volume, once an app has asked for it. Not saved with the snapshot.
+    disk: Option<Disk>,
     /// The marks of marked records. Unmarked records take no space here.
     pub marks: HashMap<u32, Marked>,
     /// Records whose marks aren't in the record itself, because a stream or an attribute list is stored
@@ -630,6 +636,9 @@ impl Tree {
                     0
                 };
             self.recs[n as usize].set_size(size);
+            if let Some(disk) = &mut self.disk {
+                disk.put(n, size, state.on_disk);
+            }
             if used && delta != 0 {
                 let parents: Vec<u32> = self.links_of(n).map(|id| self.links[id as usize].parent).collect();
                 for parent in parents {
@@ -715,6 +724,9 @@ impl Tree {
         self.desc_counts.remove(&n);
         self.marks.remove(&n);
         self.far.remove(&n);
+        if let Some(disk) = &mut self.disk {
+            disk.forget(n);
+        }
     }
 
     /// Recounts every folder's total and descendant counts from scratch, after a full scan and
@@ -860,7 +872,8 @@ impl Tree {
                 + self.free.capacity() * 4
                 + self.next_names.capacity() * 10
                 + self.kids.memory()
-                + self.desc_counts.capacity() * 13) as u64
+                + self.desc_counts.capacity() * 13
+                + self.disk.as_ref().map_or(0, Disk::memory)) as u64
                 + self.growth.memory(),
         }
     }

@@ -888,6 +888,10 @@ impl Source for FakeDisk {
         self.state.borrow_mut().act.recent_kept.push(on);
     }
 
+    fn want_on_disk(&self, on: bool) {
+        self.state.borrow_mut().act.on_disk_wanted.push(on);
+    }
+
     fn count_recent(&self) -> Fut<usize> {
         let state = self.state.borrow();
         let lines = state.act.recent_held.split(|byte| *byte == b'\n');
@@ -999,6 +1003,7 @@ impl Source for FakeDisk {
             Ok(Measured {
                 total: tree_size(&state, &path),
                 sizes,
+                on_disk: None,
                 elapsed: 1.5,
                 engine: if indexed { "index" } else { "pdu" }.to_string(),
             })

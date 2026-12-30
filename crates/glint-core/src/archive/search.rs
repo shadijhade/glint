@@ -73,6 +73,7 @@ pub fn search(
                         size: c.size,
                         modified: c.modified,
                         attrs: c.attrs,
+                        ..Entry::default()
                     });
                 }
                 if c.dir {

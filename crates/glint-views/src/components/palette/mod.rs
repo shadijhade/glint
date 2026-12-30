@@ -1060,6 +1060,14 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
         view: View {
             can_flat: e.can_flatten(tab.id),
             mode: tab.view,
+            size_sorts: if tab.says_on_disk(state::settings(cx)) {
+                &[
+                    glint_model::entries::SortKey::Size,
+                    glint_model::entries::SortKey::OnDisk,
+                ]
+            } else {
+                View::default().size_sorts
+            },
             media_sorts: tab.rows.media_sorts(),
             folders_at: tab.place_of_folders(),
             mapped: disk_usage::shows(cx, tab.id),

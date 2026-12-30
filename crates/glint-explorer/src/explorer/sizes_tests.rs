@@ -6,6 +6,8 @@ use super::actions_tests::{Harness, harness};
 use super::fake::*;
 use super::*;
 use crate::testing;
+use glint_core::sizes::SizesOnDisk;
+use glint_model::columns::ColumnId;
 use glint_model::entries::{Sort, SortKey};
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
@@ -254,6 +256,7 @@ fn grouping_by_size_puts_a_measured_folder_in_its_size_group(cx: &mut TestAppCon
         Measured {
             total: 200 << 20,
             sizes: vec![("big".into(), 200 << 20), ("sub".into(), 10), ("تقارير".into(), 0)],
+            on_disk: None,
             elapsed: 3.0,
             engine: "pdu".into(),
         },
@@ -351,4 +354,171 @@ fn a_run_that_was_replaced_by_a_newer_one_does_not_undo_it(cx: &mut TestAppConte
     cx.run_until_parked();
     h.read(cx, |e| assert!(!e.is_sizing()));
     assert_eq!(h.said(), []);
+}
+
+/// What measuring `C:\a` gives while Settings wants to know what is taken up on the disk.
+fn measured_on_disk(engine: &str, on_disk: SizesOnDisk) -> Measured {
+    Measured {
+        total: 300,
+        sizes: vec![("big".into(), 200), ("sub".into(), 90), ("تقارير".into(), 10)],
+        on_disk: Some(on_disk),
+        elapsed: 1.0,
+        engine: engine.into(),
+    }
+}
+
+/// As the core says it: in the order of the sizes.
+fn known_on_disk() -> SizesOnDisk {
+    SizesOnDisk::Known {
+        total: 9000,
+        sizes: vec![16, 8192, 512],
+    }
+}
+
+fn want_on_disk(cx: &mut TestAppContext, on: bool) {
+    cx.update(|cx| crate::state::update(cx, |settings| settings.list.on_disk = on));
+    cx.run_until_parked();
+}
+
+const LARGEST_ON_DISK: Sort = Sort {
+    key: SortKey::OnDisk,
+    desc: true,
+};
+
+#[gpui_kit::test]
+fn folders_sort_by_what_they_take_up_on_the_disk_once_that_is_measured(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    want_on_disk(cx, true);
+    let here = Location::parse("C:\\a");
+    assert!(h.go(cx, "C:\\a"));
+    h.disk.set_measured("C:\\a", measured_on_disk("Glint", known_on_disk()));
+    h.run(cx, |e, cx| e.set_sort(LARGEST_ON_DISK, cx));
+    assert_eq!(
+        h.names(cx)[..3],
+        ["big", "sub", "تقارير"],
+        "the engine's order until then"
+    );
+    h.run(cx, Explorer::calc_sizes);
+    assert_eq!(h.names(cx)[..3], ["sub", "تقارير", "big"]);
+    h.read(cx, |e| {
+        let on_disk = |name| e.folder_on_disk(&here, name);
+        assert_eq!(
+            (on_disk("big"), on_disk("sub"), on_disk("one.txt")),
+            (Some(16), Some(8192), None)
+        );
+        assert_eq!(e.folder_size(&here, "big"), Some(200));
+    });
+    // An index service from before it says the sizes alone: what was measured of the disk stays.
+    h.disk.set_measured(
+        "C:\\a",
+        Measured {
+            on_disk: None,
+            ..measured_on_disk("index", SizesOnDisk::Reading)
+        },
+    );
+    h.run(cx, Explorer::calc_sizes);
+    h.read(cx, |e| assert_eq!(e.folder_on_disk(&here, "sub"), Some(8192)));
+}
+
+#[gpui_kit::test]
+fn the_index_is_asked_again_until_it_knows_what_is_taken_up_on_the_disk(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    want_on_disk(cx, true);
+    let here = Location::parse("C:\\a");
+    for indexed in ["C:\\a", "C:\\b"] {
+        h.disk.set_indexed(indexed);
+    }
+    h.disk
+        .set_measured("C:\\a", measured_on_disk("index", SizesOnDisk::Reading));
+    h.run(cx, |e, cx| {
+        let ready = SearchIndex {
+            on: true,
+            ready: vec!["C:".into()],
+            ..Default::default()
+        };
+        e.set_search_index(Some(ready), cx);
+    });
+    assert!(h.go(cx, "C:\\a"));
+    let later = |cx: &mut TestAppContext| {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+    };
+    let state = |h: &Harness, cx: &TestAppContext| {
+        h.read(cx, |e| {
+            let run = e.size_run(&here).expect("the sizes are there at once");
+            (run.version, run.reads_the_disk(), run.on_disk_of("sub"))
+        })
+    };
+    let (first, reads, on_disk) = state(&h, cx);
+    assert_eq!((h.disk.size_calls().len(), reads, on_disk), (1, true, None));
+    later(cx);
+    assert_eq!(h.disk.size_calls().len(), 2);
+    assert_eq!(state(&h, cx), (first, true, None), "nothing new to draw");
+    h.disk.set_measured("C:\\a", measured_on_disk("index", known_on_disk()));
+    later(cx);
+    let (known, reads, on_disk) = state(&h, cx);
+    assert!(known > first && !reads);
+    assert_eq!(on_disk, Some(8192));
+    later(cx);
+    assert_eq!(h.disk.size_calls().len(), 3, "it knows");
+    assert!(h.disk.size_calls().iter().all(|call| call.index_only));
+
+    // The service began anew: what was known stays until it knows again, and nobody asks for a folder that was left.
+    h.disk
+        .set_measured("C:\\a", measured_on_disk("index", SizesOnDisk::Reading));
+    h.task(cx, |e, cx| e.reload(None, cx));
+    let (_, reads, on_disk) = state(&h, cx);
+    assert_eq!((reads, on_disk), (false, Some(8192)));
+    assert!(h.go(cx, "C:\\b"));
+    let asked = h.disk.size_calls().len();
+    later(cx);
+    assert_eq!(h.disk.size_calls().len(), asked);
+}
+
+#[gpui_kit::test]
+fn the_size_on_disk_is_a_column_and_a_sort_only_while_settings_wants_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    assert_eq!(h.disk.on_disk_wanted(), [false], "told at the start");
+    let shown = |h: &Harness, cx: &TestAppContext| {
+        h.read(cx, |e| {
+            let tab = e.active_tab().expect("a tab");
+            (tab.columns.contains(&ColumnId::OnDisk), tab.sort.key)
+        })
+    };
+    assert_eq!(shown(&h, cx), (false, SortKey::Name));
+    let before = h.listed("C:\\a");
+    want_on_disk(cx, true);
+    assert_eq!(h.disk.on_disk_wanted(), [false, true]);
+    assert_eq!(h.listed("C:\\a"), before + 1, "the folder is read again, with it");
+    h.run(cx, |e, cx| e.set_sort(LARGEST_ON_DISK, cx));
+    assert_eq!(shown(&h, cx), (true, SortKey::OnDisk));
+    // Another folder has it beside its size as well, and the Recycle Bin, whose items say nothing of it, doesn't.
+    assert!(h.go(cx, "C:\\b"));
+    assert_eq!(shown(&h, cx), (true, SortKey::Name));
+    assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
+    assert!(!shown(&h, cx).0);
+    // It can be left out of one folder.
+    assert!(h.go(cx, "C:\\b"));
+    h.run(cx, |e, cx| e.set_columns(vec![ColumnId::Modified, ColumnId::Size], cx));
+    assert!(!shown(&h, cx).0);
+    assert!(h.go(cx, "C:\\a"));
+    want_on_disk(cx, false);
+    assert_eq!(h.disk.on_disk_wanted(), [false, true, false]);
+    assert_eq!(
+        shown(&h, cx),
+        (false, SortKey::Size),
+        "its order stays as near as it can"
+    );
+    want_on_disk(cx, true);
+    assert_eq!(shown(&h, cx), (true, SortKey::OnDisk));
+    // One set of columns for every folder has it only where it was chosen, which the switch in Settings does.
+    cx.update(|cx| crate::state::update(cx, |settings| settings.folder.per_folder_views = false));
+    cx.run_until_parked();
+    assert!(!shown(&h, cx).0);
+    h.run(cx, |e, cx| e.set_columns(vec![ColumnId::Size, ColumnId::OnDisk], cx));
+    assert!(shown(&h, cx).0);
 }

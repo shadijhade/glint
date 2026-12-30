@@ -18,8 +18,9 @@ pub(super) fn default_rems(width: Column) -> f32 {
         Column::Date | Column::Taken => 9.5,
         Column::Type => 8.,
         Column::Size => 5.5,
-        // The marks' columns are a label's pill, a few tags' chips and a comment's first line.
-        Column::Dimensions | Column::Label => 7.,
+        // The marks' columns are a label's pill, a few tags' chips and a comment's first line. The size on the disk is as
+        // short as the size, its name isn't.
+        Column::Dimensions | Column::Label | Column::OnDisk => 7.,
         Column::Duration => 4.5,
         // Its values are short, its name isn't in most languages.
         Column::FrameRate => 6.,
@@ -48,6 +49,7 @@ pub(super) fn saved_width(widths: &ColumnWidths, width: Column) -> Option<f64> {
         Column::Date => widths.date,
         Column::Type => widths.r#type,
         Column::Size => widths.size,
+        Column::OnDisk => widths.on_disk,
         Column::Taken => widths.taken,
         Column::Dimensions => widths.dimensions,
         Column::Duration => widths.duration,
@@ -67,6 +69,7 @@ pub(super) fn set_saved_width(widths: &mut ColumnWidths, width: Column, value: O
         Column::Date => &mut widths.date,
         Column::Type => &mut widths.r#type,
         Column::Size => &mut widths.size,
+        Column::OnDisk => &mut widths.on_disk,
         Column::Taken => &mut widths.taken,
         Column::Dimensions => &mut widths.dimensions,
         Column::Duration => &mut widths.duration,
@@ -255,6 +258,8 @@ mod tests {
         assert_eq!(saved_width(&widths, Column::Type), Some(90.));
         set_saved_width(&mut widths, Column::Size, None);
         assert_eq!(saved_width(&widths, Column::Size), None);
+        set_saved_width(&mut widths, Column::OnDisk, Some(100.));
+        assert_eq!(saved_width(&widths, Column::OnDisk), Some(100.));
         assert_eq!(saved_width(&widths, Column::Date), None);
         let of = |label| Column::Plugin(OfPlugin::new("git", label).expect("neither is empty"));
         set_saved_width(&mut widths, of("Commits"), Some(70.));

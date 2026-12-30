@@ -20,6 +20,7 @@ pub fn whereabouts(here: &FileEntry, there: Option<&FileEntry>, by: SortKey, now
         SortKey::Modified => format_day_shared(here.modified, now, i18n::current()).to_string(),
         SortKey::Type => type_label(here),
         SortKey::Size if !here.dir => format_size(here.size),
+        SortKey::OnDisk if !here.dir => format_size(here.on_disk.bytes()?),
         _ => return None,
     };
     (!said.is_empty()).then_some(said)
@@ -43,7 +44,7 @@ fn told_apart(name: &str, other: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entries::{RawEntry, with_details};
+    use crate::entries::{OnDisk, RawEntry, with_details};
 
     const DAY: i64 = 86_400_000;
     const NOW: i64 = 20_000 * DAY;
@@ -88,7 +89,14 @@ mod tests {
         // A length or an artist isn't known here, and a file can lack its date.
         assert_eq!(said(SortKey::Duration), None);
         assert_eq!(whereabouts(&entry("a", 0, 0), None, SortKey::Modified, NOW), None);
+        // What it takes up on the disk is said once it is known.
+        assert_eq!(said(SortKey::OnDisk), None);
+        let on_disk = OnDisk::of(4096);
+        let here = FileEntry { on_disk, ..here };
+        assert_eq!(whereabouts(&here, None, SortKey::OnDisk, NOW), Some(format_size(4096)));
         let folder = FileEntry { dir: true, ..here };
-        assert_eq!(whereabouts(&folder, None, SortKey::Size, NOW), None);
+        for by in [SortKey::Size, SortKey::OnDisk] {
+            assert_eq!(whereabouts(&folder, None, by, NOW), None);
+        }
     }
 }

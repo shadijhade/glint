@@ -408,6 +408,7 @@ pub fn file_entry(
             modified: entry.modified,
             attrs,
             origin,
+            on_disk: entry.on_disk,
         },
         folder,
     )

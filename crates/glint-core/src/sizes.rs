@@ -1,19 +1,24 @@
 //! Folder sizes, which Explorer never shows: from the instant search index when it has the folder
 //! (instant, and kept current), otherwise measured with pdu's engine (the parallel-disk-usage crate) in a
-//! worker copy of Glint: [`worker`].
+//! worker copy of Glint: [`worker`]. While Settings wants to know what folders take up on the disk too, the worker reads
+//! both by itself (`on_disk`).
+
+mod on_disk;
 
 use crate::AppState;
 use crate::archive::Failure;
-use crate::fsx::ms_since;
+use crate::fsx::{ms_since, wants_on_disk};
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::said;
+pub use glint_index::proto::SizesOnDisk;
 use glint_model::english;
 use glint_model::num::nearest_f32;
+pub(crate) use on_disk::Wanted;
 use serde::{Deserialize, Serialize};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Read};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::Instant;
 
@@ -58,9 +63,12 @@ pub struct FolderSizes {
     pub total: u64,
     /// Subfolder name → bytes.
     pub sizes: Vec<(String, u64)>,
+    /// What it and each of `sizes`, in their order, take up on the disk. `None` where nobody said, as when Settings doesn't
+    /// want it, or the index service is one from before it.
+    pub on_disk: Option<SizesOnDisk>,
     /// How long the measuring took, in milliseconds.
     pub elapsed: f64,
-    /// "index" or "pdu", or the archive's format ("zip", "7z") for a folder in one.
+    /// "index", "pdu" or "Glint", or the archive's format ("zip", "7z") for a folder in one.
     pub engine: &'static str,
 }
 
@@ -73,6 +81,9 @@ pub(crate) struct Node {
     pub name: String,
     #[serde(default)]
     pub children: Vec<Node>,
+    /// What it takes up on the disk, beside its size ([`Wanted::Folders`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_disk: Option<u64>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -94,6 +105,7 @@ pub(crate) fn parse_tree(json: &str) -> Result<Node, Error> {
 }
 
 const WORKER_ARG: &str = "--sizes-worker";
+const DISK_WORKER_ARG: &str = "--disk-worker";
 
 /// Glint started as the sizing worker, `Glint.exe --sizes-worker <max depth> <min ratio> -- <path>…`:
 /// measures each path with pdu's own engine, apparent sizes (what Explorer's Properties calls "Size"), and
@@ -102,17 +114,27 @@ const WORKER_ARG: &str = "--sizes-worker";
 /// way, and a process can: a run no longer wanted (another folder, Stop, a closed tab) ends with it
 /// (`proc::Slot`), however big the drive, and all of them end with Glint (`proc::spawn_tool`). Its author's suggestion
 /// (KSXGitHub/parallel-disk-usage#461).
+///
+/// `Glint.exe --disk-worker folders -- <path>` and `--disk-worker map <depth> <min ratio> -- <path>` say what a folder
+/// takes up on the disk (`Wanted`), in a tree like that.
 #[must_use]
 pub fn worker() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
-    if args.next().as_deref() != Some(OsStr::new(WORKER_ARG)) {
+    let mode = args.next()?;
+    let tree = if mode == WORKER_ARG {
+        worker_args(args).map(|(max_depth, min_ratio, paths)| measure_tree(paths, max_depth, min_ratio))
+    } else if mode == DISK_WORKER_ARG {
+        disk_worker_args(args).map(|(wanted, path)| on_disk::measure(&path, wanted))
+    } else {
         return None;
-    }
-    let Some((max_depth, min_ratio, paths)) = worker_args(args) else {
-        eprint!("usage: Glint.exe {WORKER_ARG} <max depth> <min ratio> -- <path>...");
+    };
+    let Some(tree) = tree else {
+        eprint!(
+            "usage: Glint.exe {WORKER_ARG} <max depth> <min ratio> -- <path>...\n       \
+             Glint.exe {DISK_WORKER_ARG} folders|map <depth> <min ratio> -- <path>"
+        );
         return Some(2);
     };
-    let tree = measure_tree(paths, max_depth, min_ratio);
     let mut out = io::BufWriter::new(io::stdout().lock());
     let output = Output {
         unit: "bytes".into(),
@@ -124,19 +146,32 @@ pub fn worker() -> Option<i32> {
 
 /// The worker's command line after `--sizes-worker`: pdu's `--max-depth` (a whole number, 1 or more) and
 /// `--min-ratio` (0 to under 1), then `--` and the paths.
-fn worker_args(mut args: impl Iterator<Item = std::ffi::OsString>) -> Option<(u64, f32, Vec<PathBuf>)> {
+fn worker_args(mut args: impl Iterator<Item = OsString>) -> Option<(u64, f32, Vec<PathBuf>)> {
     let max_depth = args.next()?.to_str()?.parse::<u64>().ok().filter(|&d| d >= 1)?;
-    let min_ratio = args
-        .next()?
-        .to_str()?
-        .parse::<f32>()
-        .ok()
-        .filter(|r| (0.0..1.0).contains(r))?;
+    let min_ratio = ratio(&args.next()?)?;
     if args.next().as_deref() != Some(OsStr::new("--")) {
         return None;
     }
     let paths: Vec<PathBuf> = args.map(PathBuf::from).collect();
     (!paths.is_empty()).then_some((max_depth, min_ratio, paths))
+}
+
+/// The part of the whole that `text` says, 0 to under 1.
+fn ratio(text: &OsStr) -> Option<f32> {
+    text.to_str()?
+        .parse::<f32>()
+        .ok()
+        .filter(|ratio| (0.0..1.0).contains(ratio))
+}
+
+/// The worker's command line after `--disk-worker`: what is wanted, then `--` and the folder.
+fn disk_worker_args(mut args: impl Iterator<Item = OsString>) -> Option<(Wanted, PathBuf)> {
+    let wanted = Wanted::of_args(&mut args)?;
+    if args.next()? != "--" {
+        return None;
+    }
+    let path = args.next()?;
+    args.next().is_none().then(|| (wanted, path.into()))
 }
 
 /// What pdu's command line does with these options, as its `app/sub.rs` does it: each path's tree built in
@@ -159,6 +194,7 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
             size: tree.size().into(),
             name: tree.name().to_string(),
             children: tree.children().iter().map(node).collect(),
+            on_disk: None,
         }
     }
     let reporter = ErrorOnlyReporter::new(ErrorReport::SILENT);
@@ -206,19 +242,40 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
 ///
 /// When this program can't be found ([`Error::NoProgram`]).
 fn worker_command<P: AsRef<OsStr>>(max_depth: u32, min_ratio: f32, paths: &[P]) -> Result<Command, Error> {
-    let exe = std::env::current_exe().map_err(Error::NoProgram)?;
-    let mut command = Command::new(exe);
-    crate::proc::no_window(&mut command);
+    let mut command = own_command(WORKER_ARG)?;
     command
-        .arg(WORKER_ARG)
         .arg(max_depth.max(1).to_string())
         .arg(min_ratio.clamp(0.0, 0.99).to_string())
         .arg("--")
-        .args(paths)
+        .args(paths);
+    Ok(command)
+}
+
+/// Glint itself in the worker's `mode`, without a window, its answer on stdout.
+///
+/// # Errors
+///
+/// When this program can't be found ([`Error::NoProgram`]).
+fn own_command(mode: &str) -> Result<Command, Error> {
+    let mut command = Command::new(std::env::current_exe().map_err(Error::NoProgram)?);
+    crate::proc::no_window(&mut command);
+    command
+        .arg(mode)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     Ok(command)
+}
+
+/// Starts the worker that says what the folder at `path` takes up on the disk. It ends with Glint, and its tree comes on
+/// the pipe.
+///
+/// # Errors
+///
+/// When the worker can't be started or its output can't be taken.
+pub(crate) fn start_disk_worker(wanted: Wanted, path: &Path) -> Result<(Child, ChildStdout), Error> {
+    let mut command = own_command(DISK_WORKER_ARG)?;
+    start(command.args(wanted.args()).arg("--").arg(path))
 }
 
 /// Starts the sizing worker ([`worker_command`]), which ends with Glint. Its tree comes on the pipe.
@@ -245,23 +302,48 @@ fn start(command: &mut Command) -> Result<(Child, ChildStdout), Error> {
     Ok((child, stdout))
 }
 
-/// The total and the sizes of the first level of a tree pdu's worker wrote.
+/// What was found of a folder: its own size and that of each folder in it, and what they take up on the disk.
+#[derive(Debug, PartialEq)]
+struct Found {
+    total: u64,
+    sizes: Vec<(String, u64)>,
+    on_disk: Option<SizesOnDisk>,
+}
+
+/// The total and the sizes of the first level of a tree the worker wrote.
 ///
 /// # Errors
 ///
-/// When `json` isn't the tree pdu's worker writes.
-fn parse(json: &str) -> Result<(u64, Vec<(String, u64)>), Error> {
+/// When `json` isn't the tree the worker writes.
+fn parse(json: &str) -> Result<Found, Error> {
     let root = parse_tree(json)?;
-    let sizes = root.children.iter().map(|c| (c.name.clone(), c.size)).collect();
-    Ok((root.size, sizes))
+    let sizes_on_disk: Option<Vec<u64>> = root.children.iter().map(|c| c.on_disk).collect();
+    Ok(Found {
+        total: root.size,
+        on_disk: root
+            .on_disk
+            .zip(sizes_on_disk)
+            .map(|(total, sizes)| SizesOnDisk::Known { total, sizes }),
+        sizes: root.children.into_iter().map(|c| (c.name, c.size)).collect(),
+    })
 }
 
-/// The index's answer for `path`, if its service runs and has the folder. Junctions and links are
-/// resolved first: the index knows each folder by its real path.
-fn index_sizes(path: &str) -> Option<(u64, Vec<(String, u64)>)> {
+/// The index's answer for `path`, if its service runs and has the folder, with what the folders take up on the disk when
+/// that is `on_disk`. Junctions and links are resolved first: the index knows each folder by its real path.
+fn index_sizes(path: &str, on_disk: bool) -> Option<Found> {
+    use glint_index::client::{sizes_and_disk_of, sizes_of};
     let real = std::fs::canonicalize(path).ok()?;
-    let sizes = glint_index::client::sizes_of(&real, false).ok()?;
-    Some((sizes.total, sizes.sizes))
+    let found = if on_disk {
+        sizes_and_disk_of(&real)
+    } else {
+        sizes_of(&real, false)
+    };
+    let found = found.ok()?;
+    Some(Found {
+        total: found.total,
+        sizes: found.sizes,
+        on_disk: found.on_disk,
+    })
 }
 
 /// The worker measuring what's in `path`, one level deep (files come too: the list takes folders' sizes
@@ -274,7 +356,8 @@ fn pdu_sizes(path: &str) -> Result<(Child, ChildStdout), Error> {
     start_worker(2, 0.0, &[path])
 }
 
-/// Sizes of every subfolder of `path`. With `index_only`, fails instead of running pdu when the
+/// Sizes of every subfolder of `path`, and what they take up on the disk while Settings wants it
+/// ([`crate::fsx::want_on_disk`]). With `index_only`, fails instead of running pdu when the
 /// index can't answer (for sizing every folder as it opens, which only makes sense when it's instant).
 /// Each tab asks in its own `lane`, so sizing a folder in one pane doesn't stop the other's.
 ///
@@ -299,18 +382,24 @@ pub async fn folder_sizes(
             path,
             total,
             sizes,
+            on_disk: None,
             elapsed: ms_since(started),
             engine,
         });
     }
     let asked = path.clone();
-    if let Some((total, sizes)) = spawn_blocking(move || index_sizes(&asked)).await? {
-        // A pdu run still going in this tab is for a folder no longer wanted.
+    let on_disk = wants_on_disk();
+    let indexed = spawn_blocking(move || index_sizes(&asked, on_disk)).await?;
+    // A service from before sizes on the disk leaves them to the worker, once it isn't the index alone that is asked.
+    let is_enough = |found: &Found| !on_disk || found.on_disk.is_some() || index_only == Some(true);
+    if let Some(Found { total, sizes, on_disk }) = indexed.filter(is_enough) {
+        // A run still going in this tab is for a folder no longer wanted.
         slot.kill();
         return Ok(FolderSizes {
             path,
             total,
             sizes,
+            on_disk,
             elapsed: ms_since(started),
             engine: "index",
         });
@@ -320,7 +409,11 @@ pub async fn folder_sizes(
     }
     // Started on a blocking thread too: Windows takes its time to start a program, and the runtime has few threads.
     spawn_blocking(move || {
-        let (child, mut stdout) = pdu_sizes(&path)?;
+        let (child, mut stdout) = if on_disk {
+            start_disk_worker(Wanted::Folders, Path::new(&path))?
+        } else {
+            pdu_sizes(&path)?
+        };
         let pid = slot.replace(child);
         let mut json = String::new();
         // What couldn't be read leaves the JSON incomplete, and parsing it reports that.
@@ -331,13 +424,14 @@ pub async fn folder_sizes(
         if slot.finish(pid).is_none() {
             return Err(Error::Cancelled);
         }
-        let (total, sizes) = parse(&json)?;
+        let found = parse(&json)?;
         Ok(FolderSizes {
             path,
-            total,
-            sizes,
+            total: found.total,
+            sizes: found.sizes,
+            on_disk: found.on_disk,
             elapsed: ms_since(started),
-            engine: "pdu",
+            engine: if on_disk { "Glint" } else { "pdu" },
         })
     })
     .await?
@@ -356,9 +450,12 @@ mod tests {
     #[test]
     fn parses_pdu_json() {
         let json = r#" {"schema-version":"2026-04-02","pdu":"0.24.0","unit":"bytes","tree":{"name":"C:\\repo","size":12076482,"children":[{"name":".git","size":5778575,"children":[]},{"name":"src","size":92090,"children":[]}]}}"#;
-        let (total, sizes) = parse(json).unwrap();
-        assert_eq!(total, 12_076_482);
-        assert_eq!(sizes, [(".git".to_string(), 5_778_575), ("src".to_string(), 92_090)]);
+        let found = parse(json).unwrap();
+        assert_eq!((found.total, found.on_disk), (12_076_482, None));
+        assert_eq!(
+            found.sizes,
+            [(".git".to_string(), 5_778_575), ("src".to_string(), 92_090)]
+        );
         assert!(matches!(parse(""), Err(Error::Unexpected(_))));
     }
 
@@ -447,10 +544,10 @@ mod tests {
             json.starts_with(r#"{"unit":"bytes","tree":{"size":3610,"name":"#),
             "{json}"
         );
-        let (total, sizes) = parse(&json).unwrap();
-        assert_eq!(total, 3610);
+        let found = parse(&json).unwrap();
+        assert_eq!((found.total, found.on_disk), (3610, None));
         assert_eq!(
-            sizes,
+            found.sizes,
             [
                 ("big".to_string(), 3500),
                 ("top.txt".to_string(), 100),
@@ -465,7 +562,7 @@ mod tests {
 
     #[test]
     fn the_workers_command_line_is_checked() {
-        let args = |list: &[&str]| worker_args(list.iter().map(std::ffi::OsString::from));
+        let args = |list: &[&str]| worker_args(list.iter().map(OsString::from));
         assert_eq!(
             args(&["2", "0", "--", r"C:\a", r"C:\b c"]),
             Some((2, 0.0, vec![PathBuf::from(r"C:\a"), PathBuf::from(r"C:\b c")]))
@@ -483,6 +580,29 @@ mod tests {
         let command = worker_command(2, 0.0, &[r"C:\a b"]).unwrap();
         let given: Vec<String> = command.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert_eq!(given, [WORKER_ARG, "2", "0", "--", r"C:\a b"]);
+    }
+
+    #[test]
+    fn the_worker_is_asked_for_sizes_on_the_disk_as_it_understands_them() {
+        let map = Wanted::Map {
+            depth: 6,
+            min_ratio: 0.000_01,
+        };
+        for wanted in [Wanted::Folders, map] {
+            let args = wanted.args().into_iter().chain(["--".into(), r"C:\a b".into()]);
+            let read = disk_worker_args(args.map(OsString::from));
+            assert_eq!(read, Some((wanted, PathBuf::from(r"C:\a b"))));
+        }
+        for bad in [
+            &["folders", r"C:\a"] as &[&str],
+            &["folders", "--"],
+            &["folders", "--", r"C:\a", r"C:\b"],
+            &["map", "6", "--", r"C:\a"],
+            &["map", "6", "1", "--", r"C:\a"],
+            &["files", "--", r"C:\a"],
+        ] {
+            assert_eq!(disk_worker_args(bad.iter().map(OsString::from)), None, "{bad:?}");
+        }
     }
 
     /// Why folder sizes couldn't be measured is said in the interface's language; Windows' words go in as Windows

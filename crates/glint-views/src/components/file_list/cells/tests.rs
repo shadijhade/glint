@@ -3,8 +3,10 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Hit};
 use crate::testing;
+use glint_model::entries::OnDisk;
 use glint_model::i18n::{Language, speaking};
 use gpui_kit::TestAppContext;
+use std::sync::Arc;
 
 #[test]
 fn a_place_in_a_document_is_said_in_the_interfaces_language() {
@@ -65,6 +67,25 @@ fn a_folder_being_measured_says_so_until_it_has_a_size() {
     );
     let a_file = file("C:\\x", "a.txt", 10, 0);
     assert_eq!(size_words(&a_file, Some(10), true), "10 B");
+}
+
+#[test]
+fn a_file_brings_what_it_takes_up_on_the_disk_and_a_folder_has_it_once_measured() {
+    let mut a_file = file("C:\\x", "a.txt", 10, 0);
+    assert_eq!(on_disk_of(&a_file, None), None);
+    a_file.on_disk = OnDisk::of(4096);
+    let docs = folder("C:\\x", "docs");
+    let mut sizes = Sizes {
+        by_name: Arc::new(HashMap::from([("docs".to_string(), 7_000)])),
+        measuring: false,
+        on_disk: None,
+        reads_the_disk: true,
+    };
+    assert_eq!(on_disk_of(&a_file, Some(&sizes)), Some(4096));
+    assert_eq!(on_disk_of(&docs, Some(&sizes)), None, "it is still being read");
+    sizes.on_disk = Some(Arc::new(HashMap::from([("docs".to_string(), 0)])));
+    assert_eq!(on_disk_of(&docs, Some(&sizes)), Some(0));
+    assert_eq!(on_disk_of(&folder("C:\\x", "other"), Some(&sizes)), None);
 }
 
 #[gpui_kit::test]

@@ -1,6 +1,7 @@
 use super::{DirCounts, Entry};
+use glint_model::entries::OnDisk;
 use glint_model::entries::attr::{CLOUD, CLOUD_PENDING, DIRECTORY, HIDDEN, LINK, OFFLINE, REPARSE_POINT, SYSTEM};
-use glint_win::files::{self, ExposedPlaceholders, Found, Scan, Wanted};
+use glint_win::files::{self, ExposedPlaceholders, Found, Scan, SizedScan, Wanted};
 use std::ffi::OsString;
 use std::io;
 use std::path::Path;
@@ -15,6 +16,7 @@ fn entry(name: OsString, attrs: u32, size: u64, modified: u64) -> Entry {
         size: if dir { 0 } else { size },
         modified: glint_win::time::unix_ms(modified).unwrap_or(0),
         attrs,
+        on_disk: OnDisk::UNKNOWN,
     }
 }
 
@@ -97,6 +99,44 @@ pub fn read_some(dir: &Path, most: usize) -> io::Result<Vec<Entry>> {
         }
     }
     drop(scan);
+    drop(exposed);
+    mark_pending(&mut entries);
+    Ok(entries)
+}
+
+/// [`read_dir`], with what each file takes up on the disk where Windows says it, which takes as long.
+///
+/// # Errors
+///
+/// As [`read_dir`].
+pub(super) fn read_dir_sized(dir: &Path) -> io::Result<Vec<Entry>> {
+    // Whatever keeps this listing from it, the other one lists the folder, or says why nothing does.
+    sized(dir).or_else(|_| read_dir(dir))
+}
+
+/// The items of `dir` with what they take up on the disk.
+///
+/// # Errors
+///
+/// When Windows can't list `dir` this way.
+fn sized(dir: &Path) -> io::Result<Vec<Entry>> {
+    let exposed = ExposedPlaceholders::on_this_thread();
+    let mut scan = SizedScan::open(dir)?;
+    let mut entries = Vec::new();
+    while let Some(found) = scan.next_entry() {
+        let found = found?;
+        if !found.is_dot() {
+            let attrs = shown(found.attributes(), found.reparse_tag());
+            entries.push(Entry {
+                on_disk: if found.is_folder() {
+                    OnDisk::UNKNOWN
+                } else {
+                    OnDisk::of(found.on_disk())
+                },
+                ..entry(found.name(), attrs, found.size(), found.modified())
+            });
+        }
+    }
     drop(exposed);
     mark_pending(&mut entries);
     Ok(entries)

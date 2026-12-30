@@ -346,6 +346,58 @@ fn sorting_by_every_key() {
 }
 
 #[test]
+fn sorting_by_what_files_take_up_on_the_disk() {
+    let mut list = the_listing();
+    // The biggest one is compressed, and of one it isn't known. The folder has none of its own.
+    for (name, on_disk) in [("a.txt", 4), ("B.txt", 20)] {
+        let entry = list.iter_mut().find(|entry| entry.name == name).expect("it is listed");
+        entry.on_disk = OnDisk::of(on_disk);
+    }
+    let by = |desc, on_disk_of: Option<&SizeOf>| {
+        let sort = Sort {
+            key: SortKey::OnDisk,
+            desc,
+        };
+        let reads = Reads {
+            on_disk_of,
+            ..Reads::default()
+        };
+        let mut sorted = list.clone();
+        sorted.sort_by(entry_order_by(
+            sort,
+            FoldersAt::Among,
+            false,
+            reads,
+            entry_itself,
+            by_name,
+        ));
+        names(&sorted)
+    };
+    assert_eq!(by(false, None), "b,c.md,a.txt,B.txt");
+    assert_eq!(by(true, None), "B.txt,a.txt,b,c.md");
+    let measured = |e: &FileEntry| if e.dir { 10 } else { e.on_disk.bytes().unwrap_or(0) };
+    assert_eq!(by(false, Some(&measured)), "c.md,a.txt,b,B.txt");
+}
+
+#[test]
+fn what_a_file_takes_up_is_kept_in_the_room_of_a_number() {
+    assert_eq!(size_of::<OnDisk>(), size_of::<u64>());
+    assert_eq!(OnDisk::default(), OnDisk::UNKNOWN);
+    assert_eq!(OnDisk::UNKNOWN.bytes(), None);
+    // A file may take up nothing: an empty one, one that is only online.
+    for bytes in [0, 1, 4096, u64::MAX - 1] {
+        assert_eq!(OnDisk::of(bytes).bytes(), Some(bytes));
+    }
+    assert_eq!(format!("{:?}", OnDisk::of(4096)), "OnDisk(Some(4096))");
+    // It stays with a file that is renamed.
+    let named = FileEntry {
+        on_disk: OnDisk::of(8192),
+        ..entry("a.txt")
+    };
+    assert_eq!(named.at("C:\\x\\b.txt".into()).on_disk, named.on_disk);
+}
+
+#[test]
 fn folders_come_before_the_files_after_them_or_among_them_whatever_the_sort() {
     let mut list = the_listing();
     list.push(entry("d/"));
@@ -480,7 +532,7 @@ fn sorting_by_dimensions_and_missing_facts() {
 
 /// Every sort key. (The match makes a key added to `SortKey` fail to build here until it is listed, so that the test
 /// of which sorts go by what files say asks it too.)
-fn every_sort_key() -> [SortKey; 16] {
+fn every_sort_key() -> [SortKey; 17] {
     use SortKey as K;
     let commit = OfPlugin::new("git", "Last commit").expect("neither is empty");
     let listed = |key: K| match key {
@@ -489,6 +541,7 @@ fn every_sort_key() -> [SortKey; 16] {
         | K::Taken
         | K::Type
         | K::Size
+        | K::OnDisk
         | K::Dimensions
         | K::Width
         | K::Height
@@ -507,6 +560,7 @@ fn every_sort_key() -> [SortKey; 16] {
         K::Taken,
         K::Type,
         K::Size,
+        K::OnDisk,
         K::Dimensions,
         K::Width,
         K::Height,

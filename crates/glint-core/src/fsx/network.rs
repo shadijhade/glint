@@ -31,11 +31,9 @@ pub(super) fn shares(server: &str) -> io::Result<Vec<Entry>> {
         .into_iter()
         .map(|share| Entry {
             name: share.name,
-            path: None,
             dir: true,
-            size: 0,
-            modified: 0,
             attrs: if share.hidden { HIDDEN } else { 0 },
+            ..Entry::default()
         })
         .collect())
 }

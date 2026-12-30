@@ -19,7 +19,7 @@ use windows::Win32::Storage::FileSystem::{
     ExtendedFileIdType, FILE_ACCESS_RIGHTS, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_FLAGS_AND_ATTRIBUTES, FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_INFO_BY_HANDLE_CLASS,
     FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileTimeToLocalFileTime,
-    FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetDriveTypeW, GetFileAttributesW,
+    FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetDiskFreeSpaceW, GetDriveTypeW, GetFileAttributesW,
     GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW, GetVolumePathNamesForVolumeNameW,
     INVALID_FILE_ATTRIBUTES, OpenFileById, QueryDosDeviceW, SYNCHRONIZE,
 };
@@ -258,6 +258,28 @@ pub(crate) fn volume_information(root: &str) -> io::Result<(u32, String)> {
     Ok((serial, String::from_utf16_lossy(name)))
 }
 
+/// The length of a cluster of the volume whose root folder is `root`, in bytes.
+///
+/// # Errors
+///
+/// Any error from Windows for the volume `root`.
+pub(crate) fn cluster_size(root: &str) -> io::Result<u32> {
+    let root = wide(root);
+    let (mut sectors, mut bytes) = (0, 0);
+    // SAFETY: `root` ends in a NUL and outlives the call. `sectors` and `bytes` are locals.
+    unsafe {
+        GetDiskFreeSpaceW(
+            PCWSTR(root.as_ptr()),
+            Some(&raw mut sectors),
+            Some(&raw mut bytes),
+            None,
+            None,
+        )
+    }
+    .map_err(os_error)?;
+    Ok(sectors.saturating_mul(bytes))
+}
+
 /// Every volume's name (\\?\Volume{…}\).
 #[expect(
     clippy::disallowed_methods,
@@ -469,6 +491,15 @@ mod tests {
         found.unwrap();
         assert_eq!(missing.unwrap_err().code(), STATUS_OBJECT_NAME_NOT_FOUND.to_hresult());
         assert_eq!(too_long.unwrap_err().code(), STATUS_NAME_TOO_LONG.to_hresult());
+    }
+
+    #[test]
+    fn reads_how_long_a_volumes_clusters_are() {
+        let temp = std::env::temp_dir();
+        let root = temp.ancestors().last().and_then(Path::to_str).unwrap();
+        let length = cluster_size(root).unwrap();
+        assert!(length.is_power_of_two() && length >= 512, "{length}");
+        cluster_size(r"\\?\Volume{00000000-0000-0000-0000-000000000000}\").unwrap_err();
     }
 
     #[test]

@@ -36,6 +36,7 @@ impl FileGrid {
             },
             in_search: search,
             in_archive: tab.archive().is_some(),
+            on_disk: tab.says_on_disk(state::settings(cx)),
         };
         // The sizes "Folder sizes" measured for this folder (a search's results come from many folders).
         let run = explorer.size_run(&tab.location).filter(|_| !search);

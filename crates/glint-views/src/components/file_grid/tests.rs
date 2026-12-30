@@ -306,6 +306,30 @@ fn tiles_are_options_of_a_named_list_with_the_files_names(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn the_header_sorts_by_the_size_on_disk_where_settings_has_it_said(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.frame();
+    let has = |env: &mut Env| {
+        env.visual
+            .update(|window, _| window.try_find_by_label("Size on disk").is_some())
+    };
+    assert!(!has(&mut env));
+    env.visual
+        .update(|_, cx| state::update(cx, |settings| settings.say_on_disk(true)));
+    env.visual.run_until_parked();
+    env.frame();
+    assert!(has(&mut env));
+    env.visual
+        .update(|window, cx| window.click(("file-grid-sort", 8usize), cx));
+    let sort = env
+        .explorer
+        .read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| t.sort));
+    let key = SortKey::OnDisk;
+    assert_eq!(sort, Some(Sort { key, desc: true }));
+}
+
+#[gpui_kit::test]
 fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());

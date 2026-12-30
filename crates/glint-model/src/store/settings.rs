@@ -174,6 +174,8 @@ pub enum Column {
     Type,
     /// The file size.
     Size,
+    /// What a file takes up on the disk.
+    OnDisk,
     /// The date a photo was taken.
     Taken,
     /// The pixel size of pictures and videos.
@@ -209,6 +211,9 @@ pub struct ColumnWidths {
     /// The size column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<f64>,
+    /// The width of the column of the size on disk.
+    #[serde(rename = "ondisk", skip_serializing_if = "Option::is_none")]
+    pub on_disk: Option<f64>,
     /// The taken-date column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub taken: Option<f64>,
@@ -509,13 +514,16 @@ impl Default for GridSettings {
     }
 }
 
-/// How the list's rows look, and what a double-click beside them and beside the grid's cells does.
+/// How the list's rows look and what they say, and what a double-click beside them and beside the grid's cells does.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ListSettings {
     /// Whether every other row has a light ground, off by default.
     pub stripes: bool,
     /// Whether a double-click on the empty part beside the files goes up a folder, off by default.
     pub double_click_up: bool,
+    /// Whether files and folders also say what they take up on the disk, off by default: in a column beside the size, as a
+    /// sort, and in the Disk usage map.
+    pub on_disk: bool,
 }
 
 /// When the box for an item's name opens without a command for it.
@@ -1048,6 +1056,16 @@ impl Settings {
         Head { size, ..head }
     }
 
+    /// Has files and folders say what they take up on the disk too, or no longer. The columns that folders without their own
+    /// show get the one for it, or lose it.
+    pub fn say_on_disk(&mut self, on: bool) {
+        self.list.on_disk = on;
+        self.list_columns.retain(|column| *column != ColumnId::OnDisk);
+        if on {
+            self.list_columns.push(ColumnId::OnDisk);
+        }
+    }
+
     /// Where the toolbar is, or `None` while it is hidden.
     #[must_use]
     pub const fn bar_at(&self) -> Option<BarAt> {
@@ -1110,6 +1128,7 @@ impl Settings {
             !self.recent.keeps,
             !self.for_good.confirm,
             self.list.double_click_up,
+            self.list.on_disk,
             !self.naming.new_archives,
             !self.naming.slow_click,
             self.archives.deletes_originals,
@@ -1167,6 +1186,7 @@ impl Settings {
         S: serde::ser::SerializeStruct,
     {
         write_chosen(out, "doubleClickUp", &self.list.double_click_up)?;
+        write_chosen(out, "sizeOnDisk", &self.list.on_disk)?;
         write_switched_off(out, "nameNewArchives", self.naming.new_archives)?;
         write_switched_off(out, "slowClickRenames", self.naming.slow_click)?;
         write_chosen(out, "archivesDeleteOriginals", &self.archives.deletes_originals)?;
@@ -1283,6 +1303,7 @@ lenient_deserialize!(ColumnWidths {
     "date" => date,
     "type" => r#type,
     "size" => size,
+    "ondisk" => on_disk,
     "taken" => taken,
     "dimensions" => dimensions,
     "duration" => duration,
@@ -1423,6 +1444,7 @@ lenient_deserialize!(Settings {
     "showReadme" => folder.show_readme,
     "readmeOpen" => folder.readme_open,
     "doubleClickUp" => list.double_click_up,
+    "sizeOnDisk" => list.on_disk,
     "nameNewArchives" => naming.new_archives,
     "slowClickRenames" => naming.slow_click,
     "archivesDeleteOriginals" => archives.deletes_originals,

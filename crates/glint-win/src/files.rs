@@ -1,6 +1,6 @@
-//! Files and folders: a folder's entries, what Windows knows of a file without opening it, where an open one really is,
-//! its NTFS streams, cloud files' placeholders, copies, moves and replacements by Windows' own calls, many small reads at
-//! once through an I/O ring, and Windows' notice that a folder's files changed.
+//! Files and folders: a folder's entries, what its files take up on the disk, what Windows knows of a file without opening
+//! it, where an open one really is, its NTFS streams, cloud files' placeholders, copies, moves and replacements by Windows'
+//! own calls, many small reads at once through an I/O ring, and Windows' notice that a folder's files changed.
 //!
 //! A call on a file fails with an `io::Error`, as std's own do, so callers match its kind and Windows' code.
 
@@ -8,7 +8,7 @@ mod attributes;
 mod copy;
 mod final_path;
 mod junction;
-mod listing;
+mod on_disk;
 mod placeholders;
 pub mod ring;
 mod scan;
@@ -21,7 +21,7 @@ pub use attributes::{
 pub use copy::{copy, copy_new, copy_reporting, move_no_replace, move_replacing, replace};
 pub use final_path::final_path;
 pub use junction::make_junction;
-pub use listing::{Listed, each_entry, size_on_disk};
+pub use on_disk::{SizedEntry, SizedScan, on_disk};
 pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state, unregister_sync_root};
 pub use scan::{Found, Scan, Wanted};
 pub use streams::{Stream, each_stream_name, streams};

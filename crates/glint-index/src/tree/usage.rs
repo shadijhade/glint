@@ -1,5 +1,6 @@
 //! Paths of records, listing a folder, counting below it, and the disk usage of a folder.
 
+use super::disk::Sizing;
 use super::{
     FILE_ATTRIBUTE_REPARSE_POINT, FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, ROOT, Rec, Tree, UsageItem,
 };
@@ -244,20 +245,26 @@ impl Tree {
     /// first, and every folder comes before what's in it.
     #[must_use]
     pub fn usage(&self, dir: u32, depth: u32, max: usize) -> (Vec<UsageItem>, bool) {
-        let Some(top) = self.rec(dir).filter(|r| r.used() && r.dir()) else {
+        self.usage_by(&Sizing::Length, dir, depth, max)
+    }
+
+    /// [`Tree::usage`] made with `sizes`.
+    pub(super) fn usage_by(&self, sizes: &Sizing<'_>, dir: u32, depth: u32, max: usize) -> (Vec<UsageItem>, bool) {
+        if !self.rec(dir).is_some_and(|r| r.used() && r.dir()) {
             return (Vec::new(), false);
-        };
+        }
+        let total = sizes.folder(self, dir);
         let mut items = vec![UsageItem {
             link: NONE,
             parent: NONE,
-            size: top.size(),
+            size: total,
             dir: true,
         }];
         if max == 0 {
-            return (items, top.size() != 0);
+            return (items, total != 0);
         }
-        let mut walk = self.usage_folders(dir, top.size(), depth, max, &mut items);
-        walk.left_out |= self.usage_files(&walk, &mut items);
+        let mut walk = self.usage_folders(sizes, dir, (depth, max), &mut items);
+        walk.left_out |= self.usage_files(sizes, &walk, &mut items);
         let limited = walk.left_out || items.len() - 1 > max;
         let keep = biggest_items(&items, max);
         (self.usage_by_folder(&items, &keep), limited)
@@ -267,14 +274,20 @@ impl Tree {
     /// known, anything smaller than the smallest of the biggest `max` so far (`floor`) can't make the map,
     /// and neither can anything inside it: neither is looked at, so deep maps cost little more than
     /// shallow ones.
-    fn usage_folders(&self, dir: u32, size: u64, depth: u32, max: usize, items: &mut Vec<UsageItem>) -> UsageWalk {
+    fn usage_folders(
+        &self,
+        sizes: &Sizing<'_>,
+        dir: u32,
+        (depth, max): (u32, usize),
+        items: &mut Vec<UsageItem>,
+    ) -> UsageWalk {
         let mut biggest: BinaryHeap<Reverse<u64>> = BinaryHeap::with_capacity(max + 1);
         let mut walk = UsageWalk {
             open: HashMap::default(),
             floor: 0,
             left_out: false,
         };
-        let mut frontier = BinaryHeap::from([(size, dir, 0u32, 0u32)]);
+        let mut frontier = BinaryHeap::from([(sizes.folder(self, dir), dir, 0u32, 0u32)]);
         while let Some((size, folder, at, level)) = frontier.pop() {
             if size < walk.floor {
                 walk.left_out = true;
@@ -286,7 +299,7 @@ impl Tree {
             }
             for &id in self.kids.of(folder) {
                 let rec = self.links[id as usize].rec;
-                let size = self.recs[rec as usize].size();
+                let size = sizes.folder(self, rec);
                 if size == 0 {
                     continue;
                 }
@@ -318,13 +331,13 @@ impl Tree {
     /// Adds the files in the folders `walk` opened to `items`, and says whether any were left out for being
     /// smaller than `walk.floor`. Files aren't listed by folder: one pass over every name finds them (never
     /// skipped on the counts, which can be off until the next recount).
-    fn usage_files(&self, walk: &UsageWalk, items: &mut Vec<UsageItem>) -> bool {
+    fn usage_files(&self, sizes: &Sizing<'_>, walk: &UsageWalk, items: &mut Vec<UsageItem>) -> bool {
         const CHUNK: usize = 1 << 14;
         let mut wanted = vec![0u64; self.recs.len().div_ceil(64)];
         for &folder in walk.open.keys() {
             wanted[folder as usize / 64] |= 1 << (folder % 64);
         }
-        let files: Vec<(Vec<u32>, bool)> = self
+        let files: Vec<(Vec<(u32, u64)>, bool)> = self
             .links
             .par_chunks(CHUNK)
             .enumerate()
@@ -338,14 +351,18 @@ impl Tree {
                     {
                         continue;
                     }
-                    let rec = &self.recs[link.rec as usize];
-                    if link.rec < FIRST_USER_RECORD || rec.dir() || rec.size() == 0 {
+                    if link.rec < FIRST_USER_RECORD || self.recs[link.rec as usize].dir() {
                         continue;
                     }
-                    if rec.size() < walk.floor {
+                    let id = num::index_u32(chunk * CHUNK + i);
+                    let size = sizes.file(self, id, link);
+                    if size == 0 {
+                        continue;
+                    }
+                    if size < walk.floor {
                         smaller = true;
                     } else {
-                        found.push(num::index_u32(chunk * CHUNK + i));
+                        found.push((id, size));
                     }
                 }
                 (found, smaller)
@@ -354,12 +371,11 @@ impl Tree {
         let mut left_out = false;
         for (found, smaller) in files {
             left_out |= smaller;
-            for id in found {
-                let link = &self.links[id as usize];
+            for (id, size) in found {
                 items.push(UsageItem {
                     link: id,
-                    parent: walk.open[&link.parent],
-                    size: self.recs[link.rec as usize].size(),
+                    parent: walk.open[&self.links[id as usize].parent],
+                    size,
                     dir: false,
                 });
             }

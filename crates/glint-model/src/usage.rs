@@ -11,7 +11,7 @@ use std::hash::BuildHasher;
 use std::ops::Range;
 use std::path::PathBuf;
 
-use crate::entries::{FileEntry, RawEntry, attr, with_details};
+use crate::entries::{FileEntry, OnDisk, RawEntry, attr, with_details};
 use crate::num::{nearest_f32, nearest_f64};
 use crate::paths::join_path;
 
@@ -25,19 +25,49 @@ pub enum UsageEngine {
     Index,
     /// pdu, reading the disk.
     Pdu,
+    /// Glint's own walk, reading the disk: it says what is taken up there, which pdu doesn't on Windows.
+    Glint,
     /// A folder in an archive: the archive's own list of entries, by its format ("zip", "7z"…).
     Archive(&'static str),
 }
 
-/// Its name as a status line writes it: "index", "pdu" or the archive's format, never translated.
+impl UsageEngine {
+    /// Whether it reads the folders one by one, which takes its time and can be stopped, and says how it was then.
+    #[must_use]
+    pub const fn reads_the_disk(self) -> bool {
+        matches!(self, UsageEngine::Pdu | UsageEngine::Glint)
+    }
+
+    /// Who measures a folder for a map by these sizes where the index can't tell them.
+    #[must_use]
+    pub const fn without_index(sized_by: SizedBy) -> Self {
+        match sized_by {
+            SizedBy::Length => UsageEngine::Pdu,
+            SizedBy::Disk => UsageEngine::Glint,
+        }
+    }
+}
+
+/// Its name as a status line writes it: "index", "pdu", "Glint" or the archive's format, never translated.
 impl fmt::Display for UsageEngine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             UsageEngine::Index => "index",
             UsageEngine::Pdu => "pdu",
+            UsageEngine::Glint => "Glint",
             UsageEngine::Archive(format) => format,
         })
     }
+}
+
+/// What the items of a map are sized by.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SizedBy {
+    /// Their own sizes.
+    #[default]
+    Length,
+    /// What they take up on the disk, a file with several names once.
+    Disk,
 }
 
 /// One item of a map as it was measured.
@@ -47,7 +77,7 @@ pub struct UsageItem {
     pub parent: u32,
     /// The item's name, without its folder.
     pub name: String,
-    /// Files: their size. Folders: everything below them.
+    /// Files: their size, or what they take up on the disk. Folders: everything below them.
     pub size: u64,
     /// Last write time, Unix ms (0 when unknown).
     pub modified: i64,
@@ -61,8 +91,10 @@ pub struct UsageItem {
 pub struct UsageMap {
     /// The path of the folder mapped.
     pub path: String,
-    /// The index, pdu, or (a folder in an archive) the archive's own list of entries.
+    /// The index, pdu, Glint's own walk, or (a folder in an archive) the archive's own list of entries.
     pub engine: UsageEngine,
+    /// What `size` is.
+    pub sized_by: SizedBy,
     /// Milliseconds Rust spent: the index's answer, or pdu's whole run.
     pub elapsed: f64,
     /// Smaller items were left out; they still count in their folders' sizes.
@@ -75,7 +107,7 @@ pub struct UsageMap {
     pub growth: Option<UsageGrowth>,
     /// The number of nodes, the folder mapped included.
     pub count: usize,
-    /// Each node's size in bytes.
+    /// Each node's size in bytes, or what it takes up on the disk (`sized_by`).
     pub size: Vec<f64>,
     /// Each node's last write time, in milliseconds since the Unix epoch.
     pub modified: Vec<f64>,
@@ -128,8 +160,8 @@ fn node_number(i: usize) -> u32 {
 
 impl UsageMap {
     /// The map of `path` made of its items as measured: the folder first, each item after the folder it's in.
-    /// Who drew it and how (`engine`, `elapsed`, the flags, `growth`) are the caller's to set: it's drawn by pdu,
-    /// at once, until then. An item whose parent doesn't come before it makes no map.
+    /// Who drew it and how (`engine`, `sized_by`, `elapsed`, the flags, `growth`) are the caller's to set: it's drawn by
+    /// pdu, at once, until then. An item whose parent doesn't come before it makes no map.
     ///
     /// # Errors
     ///
@@ -165,6 +197,7 @@ impl UsageMap {
         Ok(UsageMap {
             path,
             engine: UsageEngine::Pdu,
+            sized_by: SizedBy::Length,
             elapsed: 0.0,
             limited: false,
             service_too_old: false,
@@ -279,20 +312,27 @@ pub fn growth_leaders(map: &UsageMap, max: usize) -> Vec<usize> {
     leaders
 }
 
-/// Every node as a file-list entry (the folder mapped first), for selection, menus and Quick Look.
+/// Every node as a file-list entry (the folder mapped first), for selection, menus and Quick Look. A map by what is
+/// taken up on the disk doesn't know the items' own sizes: they are 0 there.
 #[must_use]
 pub fn usage_entries(map: &UsageMap) -> Vec<FileEntry> {
     (0..map.count)
         .map(|i| {
+            let bytes = crate::num::saturating_u64(size_at(map, i));
+            let (size, on_disk) = match map.sized_by {
+                SizedBy::Length => (bytes, OnDisk::UNKNOWN),
+                SizedBy::Disk => (0, OnDisk::of(bytes)),
+            };
             with_details(
                 RawEntry {
                     name: map.names.get(i).cloned().unwrap_or_default().into(),
                     path: map.paths.get(i).cloned().map(PathBuf::from),
                     dir: is_folder(map, i),
-                    size: crate::num::saturating_u64(size_at(map, i)),
+                    size,
+                    on_disk,
                     modified: crate::num::saturating_i64(map.modified.get(i).copied().unwrap_or(0.0)),
                     attrs: map.attrs.get(i).copied().unwrap_or(0),
-                    origin: None,
+                    ..RawEntry::default()
                 },
                 "",
             )

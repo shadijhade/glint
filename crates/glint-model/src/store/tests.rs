@@ -319,6 +319,35 @@ fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
+fn sizes_on_disk_are_off_and_kept_with_their_column_once_they_were_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.list.on_disk);
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("sizeOnDisk") && !json.contains("ondisk"), "{json}");
+    // Turned on twice it is there once, and turned off nothing is left of it.
+    state.settings.say_on_disk(true);
+    state.settings.say_on_disk(false);
+    assert_eq!(state, AppState::default());
+    state.settings.say_on_disk(true);
+    state.settings.say_on_disk(true);
+    state.settings.columns.on_disk = Some(120.0);
+    state.settings.sort = Sort {
+        key: SortKey::OnDisk,
+        desc: true,
+    };
+    let json = persisted_json(&state).unwrap();
+    for part in [
+        r#""sizeOnDisk":true"#,
+        r#""listColumns":["modified","type","size","ondisk"]"#,
+        r#""columns":{"ondisk":120.0}"#,
+        r#""sort":{"key":"ondisk","desc":true}"#,
+    ] {
+        assert!(json.contains(part), "{part} in {json}");
+    }
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn a_name_that_opens_by_itself_is_on_and_kept_once_it_was_switched_off() {
     let mut state = AppState::default();
     let naming = state.settings.naming;

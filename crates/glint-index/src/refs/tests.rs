@@ -254,6 +254,7 @@ fn lists_a_folder_and_reads_its_items_by_id() {
     assert!(sub.dir && sub.size == 0 && sub.names[0].1 == "sub");
     assert!(!state.dir && state.size == 5 && state.names[0].1 == "ünï.txt");
     assert_eq!((state.modified, state.attrs), (found[1].modified, found[1].attrs));
+    assert!(state.on_disk.is_some() && sub.on_disk.is_none(), "{:?}", state.on_disk);
     assert_eq!((sub.modified, sub.attrs), (found[0].modified, found[0].attrs));
     assert_eq!(state.names[0].0, sub.names[0].0, "both are in the same folder");
     assert_eq!(state.names[0].0, make_ref(ids.number(root), 1), "the folder listed");

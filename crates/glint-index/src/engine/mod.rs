@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod disk;
 mod follow;
 mod log;
 mod marks;
@@ -135,6 +136,8 @@ struct Slot {
     /// True while `Engine::save` holds `tree.read()`, so `far_round` doesn't take `tree.write()`
     /// and starve concurrent queries on the `SRWLock`.
     saving: AtomicBool,
+    /// An app has asked what the drive's files take up on it, so that is read and kept (disk.rs).
+    disk_wanted: AtomicBool,
     /// When an unreadable record was last logged. At most one is logged per [`UNREADABLE_EVERY`],
     /// because an unreadable record can be named again with every change.
     unreadable_logged: Mutex<Option<Instant>>,
@@ -158,6 +161,7 @@ impl Slot {
             history_loaded: AtomicBool::new(false),
             counted: Mutex::new(None),
             saving: AtomicBool::new(false),
+            disk_wanted: AtomicBool::new(false),
             unreadable_logged: Mutex::new(None),
         }
     }

@@ -7,10 +7,10 @@ use crate::said;
 use crate::shell::{Error, in_sta, reached};
 use crate::xray::list_streams;
 use glint_model::english;
-use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
+use glint_model::entries::{FileEntry, OnDisk, RawEntry, attr, with_details};
 use glint_model::file_types::{TypeGroup, group_of_name};
 use glint_model::paths::into_text;
-use glint_win::files::{self, each_entry, size_on_disk};
+use glint_win::files::{self, SizedScan};
 use glint_win::shell::{Detail, DetailGroup, Properties, PropertyKey};
 use glint_win::time::unix_ms_saturating;
 use std::cmp::Reverse;
@@ -50,6 +50,8 @@ impl Item {
             modified: unix_ms_saturating(found.modified),
             attrs: found.attributes,
             origin: None,
+            // The item says it itself.
+            on_disk: OnDisk::UNKNOWN,
         };
         Ok(Self {
             // The path is given, so no folder is joined to the name.
@@ -59,7 +61,7 @@ impl Item {
             on_disk: if dir {
                 0
             } else {
-                size_on_disk(path).unwrap_or(found.size)
+                files::on_disk(path).unwrap_or(found.size)
             },
         })
     }
@@ -242,15 +244,19 @@ impl Counting<'_> {
 /// What is in `folder` itself, and the folders in it that are to be read as well.
 fn read(folder: &Path) -> (Contents, Vec<PathBuf>) {
     let (mut found, mut below) = (Contents::default(), Vec::new());
-    let read = each_entry(folder, |entry| {
-        if entry.is_folder() {
-            found.folders += 1;
-            if !entry.is_link() {
-                below.push(folder.join(entry.name()));
+    let read = SizedScan::open(folder).and_then(|mut entries| {
+        while let Some(entry) = entries.next_entry() {
+            let entry = entry?;
+            if !entry.is_folder() {
+                found.add_file(&into_text(entry.name()), entry.size(), entry.on_disk());
+            } else if !entry.is_dot() {
+                found.folders += 1;
+                if !entry.is_link() {
+                    below.push(folder.join(entry.name()));
+                }
             }
-        } else {
-            found.add_file(&into_text(entry.name()), entry.size, entry.on_disk);
         }
+        Ok(())
     });
     found.unread = u64::from(read.is_err());
     (found, below)

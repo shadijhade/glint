@@ -3576,6 +3576,7 @@ msgid "Type"
 msgstr "Tipo"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
@@ -3586,6 +3587,20 @@ msgstr "Tipo"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
 msgstr "Tamanho"
+
+#. how much of the disk a file or a folder takes up, beside "Size". Windows calls it the same in a file's properties.
+#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
+#: crates/glint-model/src/columns.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/components/properties/rows.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Size on disk"
+msgstr "Tamanho em disco"
 
 #: crates/glint-model/src/columns.rs
 msgid "Duration"
@@ -8206,8 +8221,8 @@ msgid "Frozen (>1y)"
 msgstr "Gelado (>1 ano)"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
-msgid "pdu · measuring…"
-msgstr "pdu · calculando…"
+msgid "{engine} · measuring…"
+msgstr "{engine} · calculando…"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
 msgid "{engine} · mapping…"
@@ -8281,6 +8296,24 @@ msgstr ""
 "nos registros diários do índice (T)"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Tiles as big as the space their files take up on the disk"
+msgstr "Blocos do tamanho do espaço que os arquivos ocupam no disco"
+
+#. what the tiles of the disk map are sized by: "Size" or "On disk".
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Map by"
+msgstr "Mapa por"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Tiles as big as their files"
+msgstr "Blocos do tamanho dos arquivos"
+
+#. short for "Size on disk", beside "Size".
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "On disk"
+msgstr "Em disco"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "tiles"
 msgstr "blocos"
 
@@ -8320,6 +8353,10 @@ msgid "Measuring “{title}” with pdu…"
 msgstr "Calculando o tamanho de “{title}” com o pdu…"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Measuring “{title}”…"
+msgstr "Calculando o tamanho de “{title}”…"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Mapping “{title}”…"
 msgstr "Mapeando “{title}”…"
 
@@ -8330,6 +8367,19 @@ msgid ""
 msgstr ""
 "Pastas grandes podem demorar. Ative a pesquisa instantânea nas Configurações "
 "para mapear pastas de unidades indexadas em milissegundos."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"What these files take up is still being read from the disk. The first time, "
+"that can take a while."
+msgstr ""
+"O espaço que estes arquivos ocupam ainda está sendo lido do disco. Na "
+"primeira vez, isso pode demorar um pouco."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "What grew is known by size, not by what is taken up on the disk."
+msgstr ""
+"O que cresceu é conhecido pelo tamanho, não pelo espaço ocupado no disco."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid ""
@@ -8424,8 +8474,33 @@ msgid "Nothing in this folder is big enough to show."
 msgstr "Não há itens grandes o suficiente para exibir nesta pasta."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Nothing in this folder takes up space on the disk."
+msgstr "Nada nesta pasta ocupa espaço no disco."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "This folder is empty."
 msgstr "Esta pasta está vazia."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"pdu measured this map: the instant search service running is a version from "
+"before maps. Updated (Windows asks for administrator approval), it maps "
+"folders on indexed drives in milliseconds."
+msgstr ""
+"O pdu calculou este mapa. Atualize o serviço de pesquisa instantânea para "
+"mapear pastas indexadas em milissegundos. O Windows pedirá autorização de "
+"administrador."
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid ""
+"Glint measured this map itself: the instant search service running is a "
+"version from before sizes on disk. Updated (Windows asks for administrator "
+"approval), it maps folders on indexed drives in milliseconds."
+msgstr ""
+"O próprio Glint calculou este mapa: o serviço de pesquisa instantânea em "
+"execução é de uma versão anterior aos tamanhos em disco. Atualizado (o "
+"Windows pedirá autorização de administrador), ele mapeia pastas em unidades "
+"indexadas em milissegundos."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8441,16 +8516,6 @@ msgstr ""
 "Limpeza: remover resultados de compilação e caches de pacotes que as "
 "ferramentas dos projetos podem recriar"
 
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid ""
-"pdu measured this map: the instant search service running is a version from "
-"before maps. Updated (Windows asks for administrator approval), it maps "
-"folders on indexed drives in milliseconds."
-msgstr ""
-"O pdu calculou este mapa. Atualize o serviço de pesquisa instantânea para "
-"mapear pastas indexadas em milissegundos. O Windows pedirá autorização de "
-"administrador."
-
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "0%"
 msgstr "0%"
@@ -8458,6 +8523,13 @@ msgstr "0%"
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "<{n}%"
 msgstr "<{n}%"
+
+#: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/file_grid/tile.rs
+#: crates/glint-views/src/components/file_list/cells.rs
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "{size} on disk"
+msgstr "{size} em disco"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "on {when}"
@@ -12611,11 +12683,6 @@ msgstr "Pastas diferentes"
 msgid "{size} so far…"
 msgstr "{size} até agora…"
 
-#. a row of a file's properties: how much of the drive it takes, which can be more or less than its size.
-#: crates/glint-views/src/components/properties/rows.rs
-msgid "Size on disk"
-msgstr "Tamanho em disco"
-
 #. a row of a folder's properties, as "Contains: 4,178 files and 480 folders".
 #: crates/glint-views/src/components/properties/rows.rs
 msgid "Contains"
@@ -13391,6 +13458,19 @@ msgstr "Ao lado dos arquivos, na lista e na grade. {0} faz o mesmo"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "A folder's README above the list"
+msgstr "README da pasta acima da lista"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Its README.md, folded to its title until you open it"
+msgstr "Mostra apenas o título do README.md até você expandi-lo"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "The list"
+msgstr "Lista"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Thumbnails in the list"
 msgstr "Miniaturas na lista"
 
@@ -13414,17 +13494,14 @@ msgid "A light shade on every other row"
 msgstr "Aplica um tom suave a cada duas linhas"
 
 #: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "A folder's README above the list"
-msgstr "README da pasta acima da lista"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Its README.md, folded to its title until you open it"
-msgstr "Mostra apenas o título do README.md até você expandi-lo"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "The list"
-msgstr "Lista"
+msgid ""
+"What files and folders really take up, beside their size: a column, a sort "
+"and a choice in the Disk usage map. Compressed files and files in the cloud "
+"can take up less"
+msgstr ""
+"O espaço que arquivos e pastas realmente ocupam, ao lado do tamanho: uma "
+"coluna, uma ordenação e uma opção no mapa de uso do disco. Arquivos "
+"compactados e arquivos na nuvem podem ocupar menos"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
@@ -23493,6 +23570,9 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid "pdu · measuring…"
+#~ msgstr "pdu · calculando…"
 
 #~ msgid ""
 #~ "While Glint is running, its window shows how far copies, moves and "

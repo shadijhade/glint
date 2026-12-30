@@ -946,6 +946,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Size on disk"),
+        "allocated allocation space taken compressed sparse cluster column sort real actual onedrive",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Names in the grid"),
         "hide file names tiles thumbnails pictures icons labels",
     ),

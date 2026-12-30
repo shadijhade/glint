@@ -17,7 +17,8 @@ use glint_model::format::now_ms;
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::usage::{
-    UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, prune_usage, sub_usage, usage_entries,
+    SizedBy, UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, prune_usage, sub_usage,
+    usage_entries,
 };
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription, Task};
 use std::collections::{HashMap, HashSet};
@@ -36,8 +37,10 @@ pub const ITEMS: u32 = 20_000;
 /// How long after a folder is read again its index map is made again: the index reads the change journal every
 /// 250 ms, so a second is when it has the change.
 pub const REMAP_AFTER: Duration = Duration::from_secs(1);
-/// How many pdu maps are kept to show again (a 20,000-node map with its entries is about 10 MB, so 4 keeps the worst
-/// case near 40 MB).
+/// How long the index has for a map before it is said to take its time.
+pub const PATIENCE: Duration = Duration::from_secs(1);
+/// How many measured maps are kept to show again (a 20,000-node map with its entries is about 10 MB, so 4 keeps the
+/// worst case near 40 MB).
 const KEEP_MEASURED: usize = 4;
 
 /// A boxed future core's work runs as.
@@ -52,8 +55,10 @@ pub struct Ask {
     pub items: u32,
     /// The tab's lane: each tab maps on its own, so one pane's pdu run doesn't stop the other's.
     pub lane: String,
-    /// Unix ms: what each item held at the index's daily mark closest to this comes along (index maps only).
+    /// Unix ms: what each item held at the index's daily mark closest to this comes along (index maps by size only).
     pub since: Option<f64>,
+    /// The sizes the map goes by.
+    pub sized_by: SizedBy,
 }
 
 /// Where maps come from: glint-core in the app, a fake in tests.
@@ -91,6 +96,7 @@ fn map_of(measured: glint_core::usage::Measured) -> Result<UsageMap, CallError> 
         UsageMap::of_items(into_text(&measured.path), items).map_err(|error| CallError::Failed(error.to_string()))?;
     Ok(UsageMap {
         engine: measured.engine,
+        sized_by: measured.sized_by,
         elapsed: measured.elapsed,
         limited: measured.limited,
         service_too_old: measured.service_too_old,
@@ -128,30 +134,33 @@ impl CoreUsage {
 impl Source for CoreUsage {
     fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, CallError>> {
         use glint_core::host::Manager as _;
-        let app = self.app.clone();
+        use glint_core::usage::Asked;
+        // Begun here and not on core's threads, which may take up two maps of a tab in the other order: the one asked for
+        // last is the one wanted.
+        let state = self.app.try_state::<glint_core::AppState>();
+        let run = state.map(|state| glint_core::usage::begin(&state, &ask.lane));
         // The folder's own path, so one whose name a `String` can't hold is measured too.
         let path = ask.folder.to_path_buf();
         core_bridge::call(async move {
-            let state = app
-                .try_state::<glint_core::AppState>()
-                .ok_or_else(|| CallError::Failed(t!("Glint's engine isn't ready yet").to_string()))?;
-            let measured = glint_core::usage::disk_usage(state, path, ask.depth, ask.items, ask.lane, ask.since)
-                .await
-                .map_err(CallError::new)?;
-            map_of(measured)
+            let run = run.ok_or_else(|| CallError::Failed(t!("Glint's engine isn't ready yet").to_string()))?;
+            let asked = Asked {
+                depth: ask.depth,
+                max_items: ask.items,
+                since: ask.since,
+                sized_by: ask.sized_by,
+            };
+            let measured = glint_core::usage::disk_usage(run, path, asked).await;
+            map_of(measured.map_err(CallError::new)?)
         })
     }
 
     fn cancel(&self, lane: &str) {
         use glint_core::host::Manager as _;
-        let app = self.app.clone();
-        let lane = lane.to_string();
-        // Ending the run kills pdu's process: not on the UI thread.
-        glint_core::host::async_runtime::spawn_blocking(move || {
-            if let Some(state) = app.try_state::<glint_core::AppState>() {
-                glint_core::usage::cancel_disk_usage(&state, &lane);
-            }
-        });
+        if let Some(state) = self.app.try_state::<glint_core::AppState>() {
+            // Ending the run kills pdu's process: not on the UI thread.
+            let stop = glint_core::usage::cancel_disk_usage(&state, lane);
+            glint_core::host::async_runtime::spawn_blocking(stop);
+        }
     }
 
     fn missing(&self, paths: Vec<String>) -> Fut<Vec<String>> {
@@ -236,35 +245,65 @@ impl Shown {
     }
 }
 
-/// A tab's disk-usage map, from the index or pdu.
+/// How soon a map is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pace {
+    /// In a moment: the index or an archive's list answers.
+    Quick,
+    /// It takes its time: the disk is measured, or the index still reads what the drive's files take up.
+    Slow,
+}
+
+impl Pace {
+    /// How soon `engine` is expected to have a map.
+    const fn of(engine: UsageEngine) -> Self {
+        if engine.reads_the_disk() {
+            Pace::Slow
+        } else {
+            Pace::Quick
+        }
+    }
+}
+
+/// A tab's disk-usage map, from the index or measured on the disk.
 #[derive(Clone)]
 pub struct Run {
     /// Which request this is: an answer for an older one is dropped.
     pub id: u64,
     /// The folder being mapped.
     pub folder: Location,
+    /// The sizes its map goes by.
+    pub sized_by: SizedBy,
     /// The latest map: this folder's once it arrives, until then the one shown before, if any.
     pub shown: Option<Arc<Shown>>,
     pub running: bool,
     /// Who answers (while running, who's expected to).
     pub engine: UsageEngine,
+    /// While running: whether it is said to take its time, with a way to stop it.
+    pub pace: Pace,
     /// Why the last map failed ("" for none, and for Stop).
     pub error: String,
     /// When the click or key that asked for it happened.
     pub started: Instant,
     /// From that click to the map on screen; None until it's drawn.
     pub shown_in: Option<Duration>,
-    /// The map shown is this folder's part of an earlier map, while pdu measures it.
+    /// The map shown is this folder's part of an earlier map, while the folder is measured.
     pub preview: bool,
     /// The person pressed Stop: a change in the folder doesn't measure it again.
     pub stopped: bool,
 }
 
 impl Run {
-    /// The map when it's this run's folder's own (not an earlier one shown meanwhile).
+    /// The map when it's this run's own (not an earlier one shown meanwhile).
     #[must_use]
     pub fn current(&self) -> Option<&Arc<Shown>> {
-        self.shown.as_ref().filter(|s| s.folder.same(&self.folder))
+        self.shown.as_ref().filter(|shown| self.is_of(shown))
+    }
+
+    /// Whether `shown` is a map of this run's folder, by the sizes this run's map goes by.
+    #[must_use]
+    pub fn is_of(&self, shown: &Shown) -> bool {
+        shown.folder.same(&self.folder) && shown.map.sized_by == self.sized_by
     }
 }
 
@@ -279,11 +318,14 @@ pub enum UsageEvent {
 pub struct Usage {
     source: Rc<dyn Source>,
     runs: HashMap<TabId, Run>,
-    /// The last pdu maps, oldest first: going back to one shows it again instead of measuring it again (F5
+    /// The last maps measured on the disk, oldest first: going back to one shows it again instead of measuring it again (F5
     /// does). Index maps are always asked for afresh; they take milliseconds.
     measured: Vec<Arc<Shown>>,
-    /// The index service answered as a version from before maps: expect pdu until one comes from the index.
-    service_too_old: bool,
+    /// The sizes chosen for the maps, which count where what is taken up on the disk is said ([`Usage::wanted`]).
+    chosen: SizedBy,
+    /// The maps that the index service running is too old for, as it answered: they are expected to be measured until one
+    /// comes from the index.
+    too_old_for: HashSet<SizedBy>,
     seq: u64,
     /// The one-second waits before an index map is made again.
     timers: HashMap<TabId, Task<()>>,
@@ -305,7 +347,10 @@ impl Usage {
         let subscription = cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| match event {
             ExplorerEvent::ListingChanged { tab, .. } => this.listing_changed(*tab, cx),
             ExplorerEvent::TabClosed { tab, .. } => this.forget(*tab, cx),
-            ExplorerEvent::TabsChanged => this.forget_closed(cx),
+            ExplorerEvent::TabsChanged => {
+                this.forget_closed(cx);
+                this.follow_choice(cx);
+            }
             ExplorerEvent::SelectionChanged(tab) => this.note_selection(*tab, cx),
             ExplorerEvent::TabChanged(tab) => this.hand_rename_to_list(*tab, cx),
             _ => {}
@@ -314,7 +359,8 @@ impl Usage {
             source,
             runs: HashMap::new(),
             measured: Vec::new(),
-            service_too_old: false,
+            chosen: SizedBy::default(),
+            too_old_for: HashSet::new(),
             seq: 0,
             timers: HashMap::new(),
             last_selected: HashMap::new(),
@@ -341,11 +387,48 @@ impl Usage {
         self.runs.contains_key(&tab)
     }
 
-    /// The pdu maps kept to show again, oldest first.
+    /// The measured maps kept to show again, oldest first.
     #[cfg(test)]
     #[must_use]
     pub fn measured(&self) -> &[Arc<Shown>] {
         &self.measured
+    }
+
+    /// Whether a tab's map can go by what is taken up on the disk: Settings has that said, and it can be told there.
+    #[must_use]
+    pub fn has_choice(tab: TabId, cx: &App) -> bool {
+        let settings = state::settings(cx);
+        let explorer = explorer(cx);
+        explorer.read(cx).tab(tab).is_some_and(|tab| tab.says_on_disk(settings))
+    }
+
+    /// The sizes a tab's map is to go by: the ones chosen, where there is a choice.
+    fn wanted(&self, tab: TabId, cx: &App) -> SizedBy {
+        if Self::has_choice(tab, cx) {
+            self.chosen
+        } else {
+            SizedBy::Length
+        }
+    }
+
+    /// Has the maps go by `sizes`: those on screen now, the others once their tab is.
+    pub fn choose(&mut self, sizes: SizedBy, cx: &mut Context<Self>) {
+        self.chosen = sizes;
+        self.follow_choice(cx);
+    }
+
+    /// Maps the folders on screen again whose maps go by other sizes than they are to.
+    fn follow_choice(&mut self, cx: &mut Context<Self>) {
+        let tabs = explorer(cx).read(cx).visible_tabs();
+        for tab in tabs {
+            let Some(run) = self.runs.get(&tab) else { continue };
+            let folder = run.folder.clone();
+            let is_open = |tab: &crate::explorer::Tab| tab.location.same(&folder);
+            // A folder on its way is mapped once it is listed.
+            if run.sized_by != self.wanted(tab, cx) && explorer(cx).read(cx).tab(tab).is_some_and(is_open) {
+                self.map_folder(tab, &folder, false, cx);
+            }
+        }
     }
 
     /// Shows a tab's folder as a disk-usage map (`on`), or as a list again.
@@ -370,9 +453,11 @@ impl Usage {
             Run {
                 id: 0,
                 folder: folder.clone(),
+                sized_by: self.wanted(tab, cx),
                 shown: None,
                 running: false,
                 engine: UsageEngine::Pdu,
+                pace: Pace::Quick,
                 error: String::new(),
                 started: Instant::now(),
                 shown_in: None,
@@ -425,8 +510,8 @@ impl Usage {
         }
     }
 
-    /// Maps `folder` in a tab that shows its map: from the index when it has the folder, else with
-    /// pdu. `again` measures a folder pdu measured before instead of showing that map.
+    /// Maps `folder` in a tab that shows its map: from the index when it has the folder, else as measured on the disk.
+    /// `again` measures a folder that was measured before instead of showing that map.
     pub fn map_folder(&mut self, tab: TabId, folder: &Location, again: bool, cx: &mut Context<Self>) {
         self.timers.remove(&tab);
         let Some(before) = self.runs.get(&tab).cloned() else {
@@ -439,22 +524,25 @@ impl Usage {
         }
         self.seq += 1;
         let id = self.seq;
+        let sized_by = self.wanted(tab, cx);
         // A folder in an archive is mapped from the archive's own list of entries, at once.
-        let engine = self.expected_engine(tab, folder, cx);
+        let engine = self.expected_engine(tab, folder, sized_by, cx);
         let mut run = Run {
             id,
             folder: folder.clone(),
+            sized_by,
             shown: before.shown.clone(),
             running: true,
             engine,
+            pace: Pace::of(engine),
             error: String::new(),
             started: Instant::now(),
             shown_in: None,
             preview: false,
             stopped: false,
         };
-        if engine == UsageEngine::Pdu {
-            let known = (!again).then(|| self.known_map(folder)).flatten();
+        if engine.reads_the_disk() {
+            let known = (!again).then(|| self.known_map(folder, sized_by)).flatten();
             if let Some(known) = known {
                 // Nothing is measured in place of the folder left, so that one is stopped here.
                 self.leave_for(tab, folder);
@@ -464,19 +552,23 @@ impl Usage {
                 cx.notify();
                 return;
             }
-            self.show_part_of_known_map(tab, id, folder, before.shown, cx);
+            self.show_part_of_known_map(tab, id, folder, sized_by, cx);
+        } else if sized_by == SizedBy::Disk {
+            Self::say_when_slow(tab, id, cx);
         }
         self.runs.insert(tab, run);
         cx.notify();
 
-        // The index tells what grew too, for the Growth colors (it costs it a millisecond or two).
+        // The index tells what grew too, for the Growth colors (it costs it a millisecond or two). Its marks are by size.
         let growth_days = f64::from(state::settings(cx).growth_days);
+        let by_size = sized_by == SizedBy::Length;
         let ask = Ask {
             folder: folder.clone(),
             depth: DEPTH,
             items: ITEMS,
             lane: tab.to_string(),
-            since: Some(glint_model::num::nearest_f64(now_ms()) - growth_days * 86_400_000.0),
+            since: by_size.then(|| glint_model::num::nearest_f64(now_ms()) - growth_days * 86_400_000.0),
+            sized_by,
         };
         let measuring = self.source.measure(ask);
         let folder = folder.clone();
@@ -494,37 +586,56 @@ impl Usage {
         .detach();
     }
 
-    /// Who is expected to answer for a map of `folder` in `tab`.
-    fn expected_engine(&self, tab: TabId, folder: &Location, cx: &App) -> UsageEngine {
+    /// Says of the map `id` that it takes its time, if it isn't there in a moment: the index answers in milliseconds, unless it
+    /// still has to read what the drive's files take up.
+    fn say_when_slow(tab: TabId, id: u64, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(PATIENCE).await;
+            this.update(cx, |this, cx| {
+                if let Some(run) = this.runs.get_mut(&tab).filter(|run| run.id == id && run.running) {
+                    run.pace = Pace::Slow;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Who is expected to answer for a map of `folder` in `tab`, by the sizes it is to go by.
+    fn expected_engine(&self, tab: TabId, folder: &Location, sized_by: SizedBy, cx: &App) -> UsageEngine {
         let explorer = explorer(cx);
         let explorer = explorer.read(cx);
         if let Some(archive) = explorer.tab(tab).and_then(|t| t.archive()) {
             return UsageEngine::Archive(archive.format);
         }
         let indexed = explorer.indexed_location(folder);
-        if indexed && !self.service_too_old {
+        if indexed && !self.too_old_for.contains(&sized_by) {
             UsageEngine::Index
         } else {
-            UsageEngine::Pdu
+            UsageEngine::without_index(sized_by)
         }
     }
 
-    /// The pdu map kept for `folder`, if there is one.
-    fn known_map(&self, folder: &Location) -> Option<Arc<Shown>> {
-        self.measured.iter().rev().find(|s| s.folder.same(folder)).cloned()
+    /// The measured map kept for `folder` by these sizes, if there is one.
+    fn known_map(&self, folder: &Location, sized_by: SizedBy) -> Option<Arc<Shown>> {
+        let is_it = |shown: &&Arc<Shown>| shown.folder.same(folder) && shown.map.sized_by == sized_by;
+        self.measured.iter().rev().find(is_it).cloned()
     }
 
-    /// Shows `folder`'s part of a map on hand while pdu measures it: the map shown, or one of the last measured.
-    /// The cutting happens on a background thread.
+    /// Shows `folder`'s part of a map on hand while the folder is measured: the map the tab shows, or one of the last
+    /// measured. The cutting happens on a background thread.
     fn show_part_of_known_map(
         &self,
         tab: TabId,
         id: u64,
         folder: &Location,
-        current: Option<Arc<Shown>>,
+        sized_by: SizedBy,
         cx: &mut Context<Self>,
     ) {
-        let candidates: Vec<Arc<Shown>> = current.into_iter().chain(self.measured.iter().rev().cloned()).collect();
+        let current = self.runs.get(&tab).and_then(|run| run.shown.clone());
+        let candidates = current.into_iter().chain(self.measured.iter().rev().cloned());
+        let candidates: Vec<Arc<Shown>> = candidates.filter(|shown| shown.map.sized_by == sized_by).collect();
         if candidates.is_empty() {
             return;
         }
@@ -567,12 +678,18 @@ impl Usage {
         match built {
             Ok(shown) => {
                 let shown = Arc::new(shown);
-                self.service_too_old = shown.map.service_too_old;
-                if shown.map.engine == UsageEngine::Pdu {
+                let sized_by = shown.map.sized_by;
+                if shown.map.service_too_old {
+                    self.too_old_for.insert(sized_by);
+                } else {
+                    self.too_old_for.remove(&sized_by);
+                }
+                if shown.map.engine.reads_the_disk() {
                     self.remember(shown.clone());
                 }
                 if let Some(run) = self.runs.get_mut(&tab) {
                     run.engine = shown.map.engine;
+                    run.sized_by = sized_by;
                     run.shown = Some(shown);
                     run.running = false;
                     run.preview = false;
@@ -593,16 +710,18 @@ impl Usage {
         cx.notify();
     }
 
-    /// Keeps a pdu map to show again (`remember`): the four most recent, one per folder.
+    /// Keeps a measured map to show again (`remember`): the four most recent, one per folder and the sizes it goes by.
     pub(super) fn remember(&mut self, shown: Arc<Shown>) {
-        self.measured.retain(|s| !s.folder.same(&shown.folder));
+        let sized_by = shown.map.sized_by;
+        self.measured
+            .retain(|kept| kept.map.sized_by != sized_by || !kept.folder.same(&shown.folder));
         self.measured.push(shown);
         if self.measured.len() > KEEP_MEASURED {
             self.measured.remove(0);
         }
     }
 
-    /// F5 on a map: reads the folder again and maps it again (measures it again when pdu drew it).
+    /// F5 on a map: reads the folder again and maps it again (measures it again when it was measured).
     pub fn refresh(tab: TabId, cx: &mut Context<Self>) {
         let explorer = explorer(cx);
         let reload = explorer.update(cx, |e, cx| e.reload(Some(tab), cx));
@@ -619,7 +738,7 @@ impl Usage {
         .detach();
     }
 
-    /// Stops a tab's map that pdu is still measuring, until the person asks for it again or goes to another folder.
+    /// Stops a tab's map that is still being made, until the person asks for it again or goes to another folder.
     pub fn stop(&mut self, tab: TabId, _cx: &mut Context<Self>) {
         self.timers.remove(&tab);
         if let Some(run) = self.runs.get_mut(&tab).filter(|run| run.running) {
@@ -673,7 +792,8 @@ impl Usage {
             self.leave_for(tab, &folder);
             return;
         }
-        if !folder.same(&run.folder) || (run.shown.is_none() && !run.running && !run.stopped) {
+        let is_new = !folder.same(&run.folder) || run.sized_by != self.wanted(tab, cx);
+        if is_new || (run.shown.is_none() && !run.running && !run.stopped) {
             self.map_folder(tab, &folder, false, cx);
         } else {
             self.drop_gone(tab, cx);
@@ -682,7 +802,7 @@ impl Usage {
     }
 
     /// After the tab's folder was read again (it changed, or files were pasted or deleted), maps it again from
-    /// the index once the index has the change. A pdu map stays as measured until F5.
+    /// the index once the index has the change. A measured map stays as it is until F5.
     fn remap_soon(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let after = self.remap_after;
         let timer = cx.spawn(async move |this, cx| {
@@ -691,8 +811,8 @@ impl Usage {
                 this.timers.remove(&tab);
                 let Some(run) = this.runs.get(&tab) else { return };
                 let folder = explorer(cx).read(cx).tab(tab).map(|t| t.location.clone());
-                let from_index = run.shown.as_ref().is_some_and(|s| s.map.engine != UsageEngine::Pdu);
-                if let Some(folder) = folder.filter(|f| !run.running && from_index && run.folder.same(f)) {
+                let is_quick = run.shown.as_ref().is_some_and(|s| !s.map.engine.reads_the_disk());
+                if let Some(folder) = folder.filter(|f| !run.running && is_quick && run.folder.same(f)) {
                     this.map_folder(tab, &folder, false, cx);
                 }
             })
@@ -844,6 +964,7 @@ mod tests {
             items: 10,
             lane: "0".into(),
             since: None,
+            sized_by: SizedBy::Length,
         };
         let failed = speaking(Language::Pseudo, || {
             glint_core::host::async_runtime::block_on(NoCore.measure(ask))

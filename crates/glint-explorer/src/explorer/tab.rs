@@ -575,6 +575,17 @@ impl Tab {
         self.find.is_none() && self.location.is_folder_path() && self.keeper().is_none()
     }
 
+    /// Whether it can be told what the files and folders in it take up on the disk: not of what is in an archive or on a phone.
+    pub fn knows_on_disk(&self) -> bool {
+        self.shows_a_folder() && self.archive().is_none() && !self.location.is_on_device()
+    }
+
+    /// Whether it says what they take up: that can be told, and Settings has it on.
+    #[must_use]
+    pub fn says_on_disk(&self, settings: &Settings) -> bool {
+        settings.list.on_disk && self.knows_on_disk()
+    }
+
     /// Whether it shows `folder` with all that is in it, or will once it has read it: not a search's results, nor what the
     /// words in the search box leave, and it isn't on its way to another folder.
     pub(super) fn shows_all_of(&self, folder: &Location) -> bool {

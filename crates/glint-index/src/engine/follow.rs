@@ -1,6 +1,7 @@
 //! Builds a drive's index from its snapshot or by reading the disk, and keeps it current from the change
 //! journal. Covers the replay, periodic snapshots, and restarts after a failure.
 
+use super::disk::Unsettled;
 use super::marks::{encode_marks, put_marks, remove_stale_tags, write_marks};
 use super::watch::{Idle, Watch};
 use super::{Engine, RETRY_AFTER_PANIC, Slot, UNREADABLE_EVERY, local_day, ms, now_ms};
@@ -95,6 +96,10 @@ struct Upkeep {
     saved_at: Instant,
     counted_at: Instant,
     today: i64,
+    /// When reading what the files take up began, while that goes on (disk.rs).
+    disk_began: Option<Instant>,
+    /// The files whose space on the drive is to be looked at again (disk.rs).
+    unsettled: Unsettled,
 }
 
 impl Upkeep {
@@ -117,6 +122,9 @@ impl Upkeep {
         if self.dirty {
             due = due.min(SAVE_EVERY.saturating_sub(self.saved_at.elapsed()));
         }
+        if let Some(look) = self.unsettled.next_due(Instant::now()) {
+            due = due.min(look);
+        }
         due
     }
 }
@@ -128,6 +136,8 @@ struct Applied {
     records: usize,
     /// The cursor before a page the read couldn't move past, which was skipped to the journal's end.
     skipped: Option<i64>,
+    /// The files that changed and may take up more or less soon ([`tree::settles_later`]).
+    unsettled: Vec<u32>,
 }
 
 /// Where a save may go: the cursor, or before a skipped page, so a restart reads again what the skip left
@@ -314,6 +324,8 @@ impl Engine {
             self.save_after_scan(slot, &volume, &journal, &path, cursor, &replayed);
         }
         // A snapshot that needed journal catch-up is saved again soon.
+        let mut unsettled = Unsettled::default();
+        unsettled.changed(&replayed.unsettled, Instant::now());
         let upkeep = Upkeep {
             cursor,
             skipped: replayed.skipped,
@@ -322,6 +334,8 @@ impl Engine {
             saved_at: Instant::now(),
             counted_at: Instant::now(),
             today: local_day(now_ms()),
+            disk_began: None,
+            unsettled,
         };
         self.keep_current(slot, &volume, &journal, &path, upkeep, &mut page)
     }
@@ -503,6 +517,7 @@ impl Engine {
             }
             replayed.records += read.records;
             replayed.skipped = replayed.skipped.or(read.skipped);
+            replayed.unsettled.extend(read.unsettled);
             if self.stop.is_set() {
                 return Ok(None);
             }
@@ -593,6 +608,7 @@ impl Engine {
             if read.records > 0 {
                 up.dirty = true;
                 up.recount_needed = true;
+                up.unsettled.changed(&read.unsettled, Instant::now());
                 if read.records < SMALL_BATCH {
                     self.stop.sleep(SETTLE);
                 }
@@ -609,6 +625,10 @@ impl Engine {
             if up.recount_needed && up.counted_at.elapsed() > RECOUNT_EVERY {
                 self.recount_if_idle(slot, &mut up);
             }
+            if self.read_disk(slot, volume, &mut up.disk_began) {
+                continue;
+            }
+            Self::look_again(slot, volume, &mut up.unsettled);
             let Some(watching) = watch.as_mut() else {
                 self.stop.sleep(POLL);
                 continue;
@@ -619,7 +639,7 @@ impl Engine {
                     self.stop.sleep(SETTLE);
                 }
                 Idle::Failed => watch = None,
-                Idle::Stopped | Idle::TimedOut => {}
+                Idle::Asked | Idle::Stopped | Idle::TimedOut => {}
             }
         }
     }
@@ -974,6 +994,9 @@ impl Engine {
                 volume.record_label(number)
             ));
         }
+        let is_unsettled =
+            |state: &&(u32, Option<tree::RecordState>)| state.1.as_ref().is_some_and(tree::settles_later);
+        let unsettled = states.iter().filter(is_unsettled).map(|&(n, _)| n).collect();
         if !states.is_empty() {
             let mut tree = slot.tree.write().unwrap_or_else(PoisonError::into_inner);
             for (number, state) in &states {
@@ -999,12 +1022,14 @@ impl Engine {
             return Ok(Applied {
                 records: taken.records,
                 skipped: Some(before),
+                unsettled,
             });
         }
         *taking.cursor = taken.next.max(*taking.cursor);
         Ok(Applied {
             records: taken.records,
             skipped: None,
+            unsettled,
         })
     }
 
@@ -1673,6 +1698,63 @@ mod tests {
                 next_usn: self.next_usn,
             }))
         }
+    }
+
+    /// Sparse and compressed files may take up more or less later without another record in the journal.
+    #[test]
+    fn a_batch_says_which_of_its_files_settle_later() {
+        let disk = test_disk("settle");
+        let volume = Volume::for_test(&disk);
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        slot.history.lock().unwrap().journal = 7;
+        let root = tree::make_ref(ROOT, tree::ROOT_SEQ);
+        let files = [(41, 0x820), (42, 0x20), (43, 0x220), (44, 0x810), (45, 0x820)];
+        let pages = files.map(|(n, _)| {
+            let usn = i64::from(n) * 100;
+            page_with(
+                usn + 100,
+                usn,
+                tree::make_ref(n, 1),
+                root,
+                usn::REASON_CLOSE,
+                &format!("{n}"),
+            )
+        });
+        let mut cursor = 0;
+        let mut buf = vec![0u8; 1 << 20];
+        let applied = engine
+            .apply_reading(
+                &ListedPages {
+                    pages: &pages,
+                    end: 4600,
+                    read: std::cell::Cell::new(0),
+                },
+                |number| {
+                    let attrs = files.iter().find(|file| file.0 == number).unwrap().1;
+                    let state = tree::RecordState {
+                        seq: 1,
+                        dir: attrs & 0x10 != 0,
+                        attrs,
+                        names: vec![(root, format!("{number}").into())],
+                        ..tree::RecordState::default()
+                    };
+                    // The last one is gone by now.
+                    Ok((number != 45).then_some(state))
+                },
+                &volume,
+                &slot,
+                &mut Taking {
+                    cursor: &mut cursor,
+                    since: None,
+                    page: &mut buf,
+                },
+            )
+            .unwrap();
+        let mut unsettled = applied.unsettled;
+        unsettled.sort_unstable();
+        assert_eq!(unsettled, [41, 43], "not the plain file, nor the compressed folder");
+        crate::remove_test_files(disk.parent().unwrap());
     }
 
     /// A page that doesn't move on is skipped to the journal's end, but the snapshot saved after it keeps

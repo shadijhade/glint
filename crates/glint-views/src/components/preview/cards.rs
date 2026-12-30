@@ -12,7 +12,7 @@ use crate::dialogs::password::PasswordForm;
 use crate::explorer::{self, Explorer, ExplorerEvent, NoAccess};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{state, t, theme};
 use glint_model::entries::{FileEntry, attr, is_on_device};
 use glint_model::format::format_size;
 use glint_model::location::Location;
@@ -397,6 +397,14 @@ impl FolderCard {
             explorer.is_sizing(),
         )
     }
+
+    /// What it takes up on the disk, where Settings has that said and it was measured with the folder's size.
+    fn on_disk(&self, cx: &App) -> Option<u64> {
+        let is_said = state::settings(cx).list.on_disk;
+        let explorer = explorer::try_explorer(cx).filter(|_| is_said)?.read(cx);
+        let parent = Location::from_path(self.entry.path.clone()).parent();
+        explorer.folder_on_disk(&parent, &self.entry.name)
+    }
 }
 
 impl Previewer for FolderCard {
@@ -507,7 +515,13 @@ impl FolderCard {
                 .text_color(t.foreground)
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(total);
-            said.push(total.into_any_element());
+            let on_disk = self.on_disk(cx).map(|size| {
+                let taken = t!("{size} on disk", size = format_size(size));
+                div()
+                    .text_size(theme::size::XS)
+                    .child(line("preview-folder-on-disk", taken))
+            });
+            said.push(col().gap(space(0.5)).child(total).children(on_disk).into_any_element());
         } else if can_calculate {
             // Sized by the index or pdu, for every folder here at once; while it runs the button waits.
             said.push(
