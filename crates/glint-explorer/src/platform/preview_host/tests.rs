@@ -322,7 +322,8 @@ fn a_file_that_core_takes_back_is_let_go_of_after_whichever_call_the_handler_is_
         scene.stage.during_nth(call, move || drop(held::take_back(&paths)));
         let (_, events) = scene.show(&path);
         assert_eq!(popup(), None, "{call:?}");
-        assert_eq!(scene.stage.alive(), SPARE, "{call:?}");
+        // The view hears of it from within the call. In the first one another thread has yet to count the spare handler.
+        assert!(pump_until(|| scene.stage.alive() == SPARE), "{call:?}");
         assert_eq!(events.try_recv(), Ok(Event::Released), "{call:?}");
         assert_eq!(events.try_recv(), Err(TryRecvError::Closed), "{call:?}");
     }
@@ -348,7 +349,7 @@ fn a_window_that_closes_takes_its_preview_along_even_one_that_opens() {
         let (_, events) = scene.show(&file("closes-early.docx"));
         assert!(!owner.is_window(), "{call:?}");
         assert_eq!(popup(), None, "{call:?}");
-        assert_eq!(scene.stage.alive(), SPARE, "{call:?}");
+        assert!(pump_until(|| scene.stage.alive() == SPARE), "{call:?}");
         assert_eq!(events.try_recv(), Err(TryRecvError::Closed), "{call:?}");
     }
 }

@@ -210,7 +210,10 @@ fn the_places_follow_the_language(cx: &mut TestAppContext) {
                 cx.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::clear_find));
                 settle(cx, workspace, "the folder again", |cx| testing::has(cx, "src"));
                 cx.dispatch_action(actions::DiskUsage);
-                settle(cx, workspace, "the disk map shown", shows(Shown::DiskUsage));
+                // Another program measures, or can't here. It takes its time, and then other words are shown.
+                settle(cx, workspace, "the folder measured", |cx| {
+                    shows(Shown::DiskUsage)(cx) && !testing::has_id(cx, "disk-usage-working")
+                });
             }),
             ("Time Machine", |cx, workspace, _| {
                 cx.dispatch_action(actions::ToggleTimeMachine);
