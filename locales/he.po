@@ -6867,6 +6867,7 @@ msgstr "עוד"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -6912,6 +6913,7 @@ msgid "Keep both"
 msgstr "שמור את שניהם"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Replace"
@@ -7020,6 +7022,7 @@ msgstr "פתח כאן תיקייה תחילה: תכולת סל האיסוף תע
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -8296,6 +8299,7 @@ msgstr "לא ניתן למפות את \"{title}\""
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/plugin.rs
@@ -10310,6 +10314,16 @@ msgstr "הוצג תוך {time}"
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
 msgstr "שינוי גודל החלוניות"
+
+#. a button that leaves out a file whose name is taken, or that another program has open.
+#: crates/glint-views/src/components/operations/asked.rs
+msgid "Skip"
+msgstr "דלג"
+
+#. a box to tick beside the answers to a question about a file, such as Skip.
+#: crates/glint-views/src/components/operations/asked.rs
+msgid "Do this for all"
+msgstr "בצע זאת עבור כולם"
 
 #. asked when someone closes the window that shows several copies, moves and deletes.
 #: crates/glint-views/src/components/operations/mod.rs
@@ -13101,15 +13115,17 @@ msgstr "השתמש ב-Glint כשתוכניות אחרות מעתיקות ומו�
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid ""
 "While Glint is running, its window shows how far copies, moves and deletes "
-"of other programs are, File Explorer's too, and Glint asks before they "
-"delete files for good. When a name is taken, a file is in use or an "
-"administrator has to agree, Windows' window comes instead. Programs that run "
-"as administrator keep Windows' windows."
+"of other programs are, File Explorer's too, and asks what to do when a name "
+"is taken or a file is in use. Glint also asks before they delete files for "
+"good. For any other question, such as when an administrator has to agree, "
+"Windows' window comes instead. Programs that run as administrator keep "
+"Windows' windows."
 msgstr ""
 "בזמן ש-Glint פועל, החלון שלו מראה כמה כבר נעשה בהעתקה, בהעברה ובמחיקה "
-"בתוכניות אחרות, גם בסייר הקבצים, ו-Glint שואל לפני שהן מוחקות קבצים לצמיתות. "
-"כששם כבר תפוס, קובץ נמצא בשימוש או נדרש אישור של מנהל מערכת, מופיע במקום זאת "
-"החלון של Windows. תוכניות שפועלות כמנהל מערכת ממשיכות עם החלונות של Windows."
+"בתוכניות אחרות, גם בסייר הקבצים, ושואל מה לעשות כששם כבר תפוס או כשקובץ נמצא "
+"בשימוש. Glint שואל גם לפני שהן מוחקות קבצים לצמיתות. בכל שאלה אחרת, למשל "
+"כשנדרש אישור של מנהל מערכת, מופיע במקום זאת החלון של Windows. תוכניות "
+"שפועלות כמנהל מערכת ממשיכות עם החלונות של Windows."
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Copies and deletes"
@@ -23825,6 +23841,19 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid ""
+#~ "While Glint is running, its window shows how far copies, moves and "
+#~ "deletes of other programs are, File Explorer's too, and Glint asks before "
+#~ "they delete files for good. When a name is taken, a file is in use or an "
+#~ "administrator has to agree, Windows' window comes instead. Programs that "
+#~ "run as administrator keep Windows' windows."
+#~ msgstr ""
+#~ "בזמן ש-Glint פועל, החלון שלו מראה כמה כבר נעשה בהעתקה, בהעברה ובמחיקה "
+#~ "בתוכניות אחרות, גם בסייר הקבצים, ו-Glint שואל לפני שהן מוחקות קבצים "
+#~ "לצמיתות. כששם כבר תפוס, קובץ נמצא בשימוש או נדרש אישור של מנהל מערכת, "
+#~ "מופיע במקום זאת החלון של Windows. תוכניות שפועלות כמנהל מערכת ממשיכות עם "
+#~ "החלונות של Windows."
 
 #~ msgid "Close tab ({0})"
 #~ msgstr "סגור כרטיסייה ({0})"

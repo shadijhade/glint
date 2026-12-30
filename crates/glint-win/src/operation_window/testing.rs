@@ -6,16 +6,20 @@
 )]
 
 use crate::com::sta;
+use crate::file_dialog::testing::wait;
 use crate::shell::ShellItem;
 use crate::window::{Hwnd, each_top_level};
+use std::fs::File;
 use std::ops::ControlFlow;
+use std::os::windows::ffi::OsStrExt as _;
+use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use windows::Win32::System::Com::CLSCTX_ALL;
 use windows::Win32::System::Com::CoCreateInstance;
 use windows::Win32::UI::Shell::{
-    FILEOPERATION_FLAGS, FOF_NOCONFIRMATION, FileOperation, IFileOperation, IFileOperationProgressSink,
-    IFileOperationProgressSink_Impl, IShellItem,
+    FILEOPERATION_FLAGS, FO_COPY, FO_DELETE, FOF_NOCONFIRMATION, FileOperation, IFileOperation,
+    IFileOperationProgressSink, IFileOperationProgressSink_Impl, IShellItem, SHFILEOPSTRUCTW, SHFileOperationW,
 };
 use windows::core::{HRESULT, PCWSTR, Ref, implement};
 
@@ -27,10 +31,79 @@ pub enum Work {
     /// Copies them into a folder that has one of the same name as the last. Windows asks about it once it has copied the
     /// others.
     CopyWithOneTaken,
+    /// Copies them, of which the last has gone by the time that Windows comes to it. It asks about that.
+    CopyWithOneGone,
     /// Deletes them for good, and asks first.
     Delete,
     /// Deletes them for good without a question.
     DeleteAtOnce,
+    /// The same while the program has the last one open, which it has until [`let_go`]. Windows asks about that.
+    DeleteWithOneInUse,
+}
+
+impl Work {
+    pub(super) fn copies(self) -> bool {
+        matches!(self, Self::Copy | Self::CopyWithOneTaken | Self::CopyWithOneGone)
+    }
+
+    fn flags(self) -> FILEOPERATION_FLAGS {
+        match self {
+            Self::DeleteAtOnce | Self::DeleteWithOneInUse => FOF_NOCONFIRMATION,
+            Self::Copy | Self::CopyWithOneTaken | Self::CopyWithOneGone | Self::Delete => FILEOPERATION_FLAGS(0),
+        }
+    }
+}
+
+/// Makes `count` new files in `folder`, and what else `work` needs to be there.
+///
+/// # Panics
+///
+/// When they can't be made.
+fn files_for(work: Work, folder: &Path, count: usize) -> Vec<PathBuf> {
+    let (from, to) = from_and_to(folder);
+    std::fs::create_dir_all(&from).expect("a folder of the test's");
+    std::fs::create_dir_all(&to).expect("a folder of the test's");
+    let files: Vec<PathBuf> = (0..count)
+        .map(|number| from.join(format!("file {number:03}.txt")))
+        .collect();
+    for file in &files {
+        std::fs::write(file, vec![b'g'; 20_000]).expect("a file of the test's");
+    }
+    let last = files.last().expect("a test has files");
+    match work {
+        Work::CopyWithOneTaken => {
+            let taken = to.join(last.file_name().expect("its name"));
+            std::fs::write(taken, "another").expect("a file of the test's");
+        }
+        Work::DeleteWithOneInUse => {
+            let open = File::options().read(true).share_mode(0).open(last);
+            let open = open.expect("a file of the test's");
+            let let_go = folder.join(LET_GO);
+            std::thread::spawn(move || {
+                while !let_go.exists() {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                drop(open);
+                let _ = std::fs::remove_file(let_go);
+            });
+        }
+        Work::Copy | Work::CopyWithOneGone | Work::Delete | Work::DeleteAtOnce => {}
+    }
+    files
+}
+
+/// The file in a test's folder that says that the program is to close what it has open. The program deletes it once it has.
+const LET_GO: &str = "let go";
+
+/// Has the program that does [`Work::DeleteWithOneInUse`] in `folder` close the file that it has open.
+///
+/// # Panics
+///
+/// When it doesn't.
+pub fn let_go(folder: &Path) {
+    let told = folder.join(LET_GO);
+    std::fs::write(&told, "").expect("a file of the test's");
+    wait("the end of the file's use", || (!told.exists()).then_some(()));
 }
 
 /// Waits before each item.
@@ -161,23 +234,10 @@ pub fn from_and_to(folder: &Path) -> (PathBuf, PathBuf) {
 /// When the files can't be made, or Windows refuses the work.
 #[must_use]
 pub fn done(work: Work, folder: &Path, files: usize, each: Duration) -> bool {
-    let (from, to) = from_and_to(folder);
-    std::fs::create_dir_all(&from).expect("a folder of the test's");
-    std::fs::create_dir_all(&to).expect("a folder of the test's");
-    let files: Vec<PathBuf> = (0..files)
-        .map(|number| from.join(format!("file {number:03}.txt")))
-        .collect();
-    for file in &files {
-        std::fs::write(file, vec![b'g'; 20_000]).expect("a file of the test's");
-    }
-    if work == Work::CopyWithOneTaken
-        && let Some(last) = files.last()
-    {
-        std::fs::write(to.join(last.file_name().expect("its name")), "another").expect("a file of the test's");
-    }
+    let files = files_for(work, folder, files);
     sta();
     let item = |path: &Path| ShellItem::from_path(path).expect("a shell item");
-    let into = item(&to);
+    let into = item(&from_and_to(folder).1);
     // SAFETY: an engine of this thread's own, which is in an apartment, given items, a sink and flags. The sink lives as
     // long as the engine needs it.
     unsafe {
@@ -185,23 +245,57 @@ pub fn done(work: Work, folder: &Path, files: usize, each: Duration) -> bool {
         engine
             .Advise(&IFileOperationProgressSink::from(Slow(each)))
             .expect("the engine takes the sink");
-        let flags = match work {
-            Work::DeleteAtOnce => FOF_NOCONFIRMATION,
-            Work::Copy | Work::CopyWithOneTaken | Work::Delete => FILEOPERATION_FLAGS(0),
-        };
-        engine.SetOperationFlags(flags).expect("the flags");
+        engine.SetOperationFlags(work.flags()).expect("the flags");
         for file in &files {
             let file = item(file);
-            match work {
-                Work::Copy | Work::CopyWithOneTaken => engine.CopyItem(file.get(), into.get(), None, None),
-                Work::Delete | Work::DeleteAtOnce => engine.DeleteItem(file.get(), None),
+            if work.copies() {
+                engine.CopyItem(file.get(), into.get(), None, None)
+            } else {
+                engine.DeleteItem(file.get(), None)
             }
             .expect("the engine takes the file");
+        }
+        if let (Work::CopyWithOneGone, Some(last)) = (work, files.last()) {
+            std::fs::remove_file(last).expect("a file of the test's");
         }
         let performed = engine.PerformOperations();
         let aborted = engine.GetAnyOperationsAborted().expect("the engine says how it went");
         performed.is_ok() && !aborted.as_bool()
     }
+}
+
+/// The same as [`done`] by the call that programs had for it before `IFileOperation`, and that many still use. It doesn't
+/// wait before the files.
+///
+/// # Panics
+///
+/// When the files can't be made.
+#[must_use]
+pub fn done_as_before(work: Work, folder: &Path, files: usize) -> bool {
+    let files = files_for(work, folder, files);
+    if let (Work::CopyWithOneGone, Some(last)) = (work, files.last()) {
+        std::fs::remove_file(last).expect("a file of the test's");
+    }
+    // Each path ends with a zero, and the last one with two.
+    let list = |paths: &[PathBuf]| -> Vec<u16> {
+        let each = paths.iter().flat_map(|path| path.as_os_str().encode_wide().chain([0]));
+        each.chain([0]).collect()
+    };
+    let (from, to) = (list(&files), list(&[from_and_to(folder).1]));
+    let flags = u16::try_from(work.flags().0).expect("the flags of the older call");
+    let mut asked = SHFILEOPSTRUCTW {
+        wFunc: if work.copies() { FO_COPY } else { FO_DELETE },
+        pFrom: PCWSTR(from.as_ptr()),
+        pTo: PCWSTR(to.as_ptr()),
+        fFlags: flags,
+        ..Default::default()
+    };
+    sta();
+    // SAFETY: `asked` is a local that the call reads and writes, and both lists live until it returns.
+    let failed = unsafe { SHFileOperationW(&raw mut asked) };
+    // The structure is packed.
+    let aborted = asked.fAnyOperationsAborted;
+    failed == 0 && !aborted.as_bool()
 }
 
 /// The top-level window, seen or not, of which `is` says so.

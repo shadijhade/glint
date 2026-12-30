@@ -37,14 +37,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GA_PARENT, GW_HWNDNEXT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GWLP_HWNDPARENT, GetAncestor, GetClassNameW,
     GetClientRect, GetDlgCtrlID, GetDlgItem, GetForegroundWindow, GetLastActivePopup, GetPropW, GetShellWindow,
     GetWindow, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-    HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LWA_ALPHA, LoadCursorW,
-    MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, RemovePropW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD,
-    SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNA, SW_SHOWNORMAL,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW,
-    SendMessageW, SetForegroundWindow, SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPlacement,
-    SetWindowPos, ShowWindow, ShowWindowAsync, WINDOW_EX_STYLE, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT,
-    WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_VISIBLE,
+    HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, LWA_ALPHA,
+    LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, RemovePropW, SET_WINDOW_POS_FLAGS,
+    SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNA,
+    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+    SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow, SetLayeredWindowAttributes, SetPropW,
+    SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, ShowWindowAsync, WINDOW_EX_STYLE, WINDOWPLACEMENT,
+    WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC,
+    WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_VISIBLE,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -98,6 +99,14 @@ impl Hwnd {
     pub fn is_visible(self) -> bool {
         // SAFETY: Windows checks the handle, the only argument.
         unsafe { IsWindowVisible(self.get()) }.as_bool()
+    }
+
+    /// Whether the window's program hasn't looked for a message for five seconds, which Windows calls "Not Responding".
+    /// False for a handle with no window.
+    #[must_use]
+    pub fn is_hung(self) -> bool {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { IsHungAppWindow(self.get()) }.as_bool()
     }
 
     /// Whether the window takes the mouse and the keyboard, which one waiting for its dialog doesn't. False for a handle
@@ -634,6 +643,15 @@ impl Hwnd {
         let _ = unsafe { SetWindowPos(self.get(), Some(after), 0, 0, 0, 0, keep) };
     }
 
+    /// Puts the window right under `other`, without activating it.
+    pub fn put_under(self, other: Hwnd) {
+        let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        // It fails only for a window that has gone.
+        // SAFETY: Windows checks both handles; the rest are numbers, and with these flags the place and the size aren't
+        // read.
+        let _ = unsafe { SetWindowPos(self.get(), Some(other.get()), 0, 0, 0, 0, keep) };
+    }
+
     /// Takes away the button of its own that the window has in the taskbar when its style asks for one, also while
     /// another window owns it. For a window that isn't shown yet, as the taskbar looks at one when it comes.
     pub fn leave_taskbar(self) {
@@ -1017,6 +1035,9 @@ pub enum Show {
     Restored,
     /// Shown as it was, behind the window in front, which keeps the keyboard (`SW_SHOWNA`).
     Behind,
+    /// Shown as it was before it was minimized, behind the window in front, which keeps the keyboard
+    /// (`SW_SHOWNOACTIVATE`).
+    RestoredBehind,
 }
 
 impl Show {
@@ -1028,6 +1049,7 @@ impl Show {
             Self::Maximized => SW_SHOWMAXIMIZED,
             Self::Restored => SW_RESTORE,
             Self::Behind => SW_SHOWNA,
+            Self::RestoredBehind => SW_SHOWNOACTIVATE,
         }
     }
 }
@@ -1433,7 +1455,7 @@ mod tests {
     #[test]
     fn the_order_of_windows_on_a_desktop_of_their_own() {
         for test in [
-            "a_window_is_next_to_the_one_that_it_is_put_above",
+            "a_window_is_next_to_the_one_that_it_is_put_above_or_under",
             "a_window_stands_right_above_the_owner_it_is_given",
         ] {
             crate::desktop::unseen(&format!("window::tests::{test}"));
@@ -1442,11 +1464,18 @@ mod tests {
 
     #[test]
     #[ignore = "a test above runs it in a process on a desktop that nobody sees"]
-    fn a_window_is_next_to_the_one_that_it_is_put_above() {
+    fn a_window_is_next_to_the_one_that_it_is_put_above_or_under() {
         let (window, other) = (Hidden::new(), Hidden::new());
-        window.0.put_above(other.0);
-        assert!(window.0.is_next_to(other.0) && other.0.is_next_to(window.0));
-        assert!(!window.0.is_next_to(Hwnd::from_raw(0x7FFF_0000)));
+        // SAFETY: the window is this test's, and the relation is a number.
+        let is_above = || unsafe { GetWindow(other.0.get(), GW_HWNDPREV) }.is_ok_and(|above| above == window.0.get());
+        for _ in 0..2 {
+            window.0.put_above(other.0);
+            assert!(window.0.is_next_to(other.0) && other.0.is_next_to(window.0) && is_above());
+            window.0.put_under(other.0);
+            assert!(window.0.is_next_to(other.0) && other.0.is_next_to(window.0) && !is_above());
+        }
+        window.0.put_under(Hwnd::from_raw(0x7FFF_0000));
+        assert!(window.0.is_next_to(other.0) && !window.0.is_next_to(Hwnd::from_raw(0x7FFF_0000)));
     }
 
     #[test]

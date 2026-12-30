@@ -10,6 +10,7 @@ use crate::operation_window::{self, Wish};
 use glint_model::num::nearest_f64;
 use glint_model::paths::{into_text, name_there};
 use glint_win::message;
+pub use glint_win::operation_window::Answer;
 use glint_win::power::Awake;
 pub use glint_win::shell::copy_engine::Progress;
 use glint_win::shell::copy_engine::{Phase, Watch};
@@ -52,7 +53,7 @@ pub enum Stage {
     Going,
     /// Someone paused it.
     Paused,
-    /// Windows asks something about it, in a window of its own.
+    /// Windows asks something about it, in a window of its own or through Glint's ([`Theirs::question`]).
     Asking,
     /// Someone cancelled it, and it stops as soon as the engine asks.
     Stopping,
@@ -84,8 +85,31 @@ pub struct Theirs {
     pub time: String,
     /// How much is left, such as "Items remaining: 51 (9.72 MB)". Empty when Windows doesn't say.
     pub items: String,
+    /// What Windows asks about it, for Glint's window to ask. Once the operation isn't at [`Stage::Asking`] this has had its
+    /// answer, and stays until the operation goes on or asks the next. None as well while Windows' window asks something
+    /// itself.
+    pub question: Option<Asked>,
     /// Windows' window, which is hidden while Glint's shows this.
     pub window: Hwnd,
+}
+
+/// What Windows asks about another program's operation, in its own words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// Its number, unique while Glint runs. What is asked once more has another.
+    pub id: u64,
+    /// Such as "The destination has 3 files with the same names".
+    pub text: String,
+    /// What the item is called that it is about. Empty when the text says it.
+    pub item: String,
+    /// What Windows knows of that item, such as "Size: 195 KB".
+    pub details: Vec<String>,
+    /// Whether that item is a folder.
+    pub is_folder: bool,
+    /// The answers that there are, in the order of Windows' buttons.
+    pub answers: Vec<Answer>,
+    /// Whether one answer can be given for everything that the same will be asked about.
+    pub for_all: bool,
 }
 
 /// What an operation is.
@@ -434,6 +458,12 @@ pub fn cancel(id: u64) {
     }
 }
 
+/// Gives `answer` to what is asked about another program's operation `id` under the number `question`, and with `for_all` to
+/// everything that the same will be asked about. A question that has had its answer is left as it is.
+pub fn answer(id: u64, question: u64, answer: Answer, for_all: bool) {
+    operation_window::ask(id, Wish::Answer(question, answer, for_all));
+}
+
 /// An operation that the window hears of for as long as this is kept.
 pub(super) struct Told(Arc<Running>);
 
@@ -695,6 +725,7 @@ mod tests {
                 title: title.into(),
                 time: String::new(),
                 items: String::new(),
+                question: None,
                 window: Hwnd::from_raw(0x1234),
             }),
             stage: Stage::Going,

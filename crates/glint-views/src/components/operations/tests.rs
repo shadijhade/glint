@@ -2,8 +2,8 @@
 //! operation tells of.
 
 use super::*;
-use crate::testing::{self, click_label, has, role_of};
-use glint_core::shell::progress::Theirs;
+use crate::testing::{self, by_id, click, click_label, has, has_id, role_of};
+use glint_core::shell::progress::{Asked, Theirs};
 use glint_win::window::Hwnd;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -31,6 +31,7 @@ fn another_programs(id: u64) -> Operation {
             title: "Copying 60 items from Pictures to Backup".into(),
             time: "Time remaining: About 5 seconds".into(),
             items: "Items remaining: 51 (9.72 MB)".into(),
+            question: None,
             window: Hwnd::from_raw(0x1234),
         }),
         stage: Stage::Going,
@@ -41,6 +42,47 @@ fn another_programs(id: u64) -> Operation {
         current: Some("IMG_2041.jpg".into()),
         speed: 0.0,
         left: None,
+    }
+}
+
+/// What a browser does, while Windows asks this about it.
+fn asking(id: u64, asked: Asked) -> Operation {
+    let mut operation = another_programs(id);
+    operation.stage = Stage::Asking;
+    if let What::Theirs(theirs) = &mut operation.what {
+        theirs.question = Some(asked);
+    }
+    operation
+}
+
+/// What Windows asks when names are taken.
+fn about_names(id: u64) -> Asked {
+    Asked {
+        id,
+        text: "The destination has 3 files with the same names".into(),
+        item: String::new(),
+        details: Vec::new(),
+        is_folder: false,
+        answers: vec![Answer::Replace, Answer::Skip, Answer::Compare],
+        for_all: false,
+    }
+}
+
+/// What Windows asks when a program has a file open.
+fn about_a_file(id: u64) -> Asked {
+    let text = "The action can't be completed because the file is open in Microsoft Word";
+    Asked {
+        id,
+        text: format!("{text}\r\n\r\nClose the file and try again."),
+        item: "budget.docx".into(),
+        details: vec![
+            "Type: Microsoft Word Document".into(),
+            "Size: 195 KB".into(),
+            "Date modified: 12/30/2026 3:53 PM".into(),
+        ],
+        is_folder: false,
+        answers: vec![Answer::TryAgain, Answer::Skip, Answer::Cancel],
+        for_all: true,
     }
 }
 
@@ -252,6 +294,188 @@ fn the_card_of_another_program_names_it_and_its_buttons_tell_core(cx: &mut TestA
     // Over, it says nothing of what is left.
     tell(&mut visual, &view, &[]);
     assert!(has(&mut visual, &format!("Google Chrome: {title}. 100%")));
+}
+
+#[gpui_kit::test]
+fn what_windows_asks_is_asked_in_the_card_and_answered_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, sent) = open(cx);
+    let answer = |question, answer| Command::Answer {
+        id: 7,
+        question,
+        answer,
+        for_all: false,
+    };
+    tell(&mut visual, &view, &[asking(7, about_names(1))]);
+    assert_eq!(role_of(&mut visual, &about_names(1).text), Some(Role::Alert));
+    assert!(
+        !has_id(&mut visual, ("operation-for-all", 7_usize)),
+        "Windows has none for these"
+    );
+    let title = "Copying 60 items from Pictures to Backup";
+    let said = format!("Google Chrome: {title}. Waiting for your answer · 43%");
+    assert_eq!(role_of(&mut visual, &said), Some(Role::ListItem));
+    for label in ["Replace", "Skip", "Compare"] {
+        assert_eq!(role_of(&mut visual, label), Some(Role::Button), "{label}");
+    }
+    click_label(&mut visual, "Pause");
+    assert!(sent.borrow().is_empty(), "it stands still");
+    click_label(&mut visual, "Skip");
+    // Windows takes a moment to take it.
+    click_label(&mut visual, "Replace");
+    click_label(&mut visual, "Skip");
+    assert_eq!(sent.take(), [answer(1, Answer::Skip)]);
+    // It is there until the operation goes on or asks the next, so that nothing jumps.
+    let answered = Operation {
+        stage: Stage::Going,
+        ..asking(7, about_names(1))
+    };
+    tell(&mut visual, &view, &[answered]);
+    click_label(&mut visual, "Replace");
+    assert!(sent.borrow().is_empty(), "it has its answer");
+
+    // The same is asked once more.
+    tell(&mut visual, &view, &[asking(7, about_names(2))]);
+    click_label(&mut visual, "Compare");
+    assert_eq!(sent.take(), [answer(2, Answer::Compare)]);
+
+    // Windows' window asks from here on.
+    let there = Operation {
+        stage: Stage::Asking,
+        ..another_programs(7)
+    };
+    tell(&mut visual, &view, &[there]);
+    assert!(!has(&mut visual, "Replace"));
+    click_label(&mut visual, "Cancel");
+    assert!(sent.borrow().is_empty(), "it is cancelled there");
+}
+
+#[gpui_kit::test]
+fn an_answer_is_for_all_once_the_box_beside_it_has_its_tick(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, sent) = open(cx);
+    let answer = |question, answer, for_all| Command::Answer {
+        id: 7,
+        question,
+        answer,
+        for_all,
+    };
+    tell(&mut visual, &view, &[asking(7, about_a_file(1))]);
+    let said = format!("{}\nbudget.docx", about_a_file(1).text);
+    assert_eq!(role_of(&mut visual, &said), Some(Role::Alert));
+    let all = "Do this for all";
+    assert_eq!(role_of(&mut visual, all), Some(Role::CheckBox));
+    click_label(&mut visual, all);
+    // What else goes on in the meantime changes nothing about it.
+    tell(&mut visual, &view, &[asking(7, about_a_file(1)), copying(8)]);
+    click(&mut visual, ("operation-try-again", 7_usize));
+    assert_eq!(sent.take(), [answer(1, Answer::TryAgain, true)]);
+    // Another question is another choice.
+    tell(&mut visual, &view, &[asking(7, about_a_file(2)), copying(8)]);
+    click(&mut visual, ("operation-answer-cancel", 7_usize));
+    assert_eq!(sent.take(), [answer(2, Answer::Cancel, false)]);
+
+    // One that is asked about can be cancelled as any other, too.
+    tell(&mut visual, &view, &[asking(7, about_names(3))]);
+    click(&mut visual, ("operation-cancel", 7_usize));
+    assert_eq!(sent.take(), [Command::Cancel(7)]);
+}
+
+/// Core tells of a question at the very start once, and of nothing more until it has an answer.
+#[gpui_kit::test]
+fn what_is_in_a_new_window_is_told_to_who_places_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let heard = Rc::new(RefCell::new(0));
+    let counts = heard.clone();
+    let _view = cx.update(|cx| {
+        let asks = [asking(7, about_names(1))];
+        let view = cx.new(|cx| {
+            let mut view = Operations::new(|_| (), cx);
+            view.take(&asks, cx);
+            view
+        });
+        cx.observe(&view, move |_, _| *counts.borrow_mut() += 1).detach();
+        view.update(cx, |view, cx| view.apply(&asks, cx));
+        view
+    });
+    assert_eq!(heard.take(), 1);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_is_a_tab_away_from_the_answers(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, sent) = open(cx);
+    let turn_to = |visual: &mut VisualTestContext, question| {
+        visual.update(|window, cx| view.update(cx, |view, cx| view.turns_to(question, window, cx)));
+    };
+    tell(&mut visual, &view, &[asking(7, about_names(1))]);
+    turn_to(&mut visual, 1);
+    assert!(testing::heard(&mut visual).starts_with(&about_names(1).text));
+    testing::press(&mut visual, "enter");
+    testing::press(&mut visual, "space");
+    assert!(sent.borrow().is_empty(), "nobody has chosen an answer");
+    for answer in ["Replace", "Skip"] {
+        testing::press(&mut visual, "tab");
+        assert!(testing::heard(&mut visual).starts_with(answer), "{answer}");
+    }
+    // Another one doesn't take the keyboard from where someone has put it.
+    tell(
+        &mut visual,
+        &view,
+        &[asking(7, about_names(1)), asking(8, about_names(2))],
+    );
+    turn_to(&mut visual, 2);
+    testing::press(&mut visual, "enter");
+    let skipped = Command::Answer {
+        id: 7,
+        question: 1,
+        answer: Answer::Skip,
+        for_all: false,
+    };
+    assert_eq!(sent.take(), [skipped]);
+}
+
+#[gpui_kit::test]
+fn the_window_has_room_for_all_that_is_asked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, _) = open(cx);
+    visual.simulate_resize(size(px(WIDTH * 4.), px(900.)));
+    let folder = Asked {
+        item: format!("{}.docx", "a_name_without_a_space_".repeat(5)),
+        is_folder: true,
+        ..about_a_file(3)
+    };
+    let mut room = |operations: &[Operation], last| {
+        tell(&mut visual, &view, operations);
+        let end = f32::from(by_id(&mut visual, (last, 7_usize)).bounds().bottom());
+        view.read_with(&visual, |view, _| view.height()) * 4. - end
+    };
+    // Under the box there is as much room as there is above the title.
+    for asked in [about_names(1), about_a_file(2), folder] {
+        let room = room(&[copying(1), asking(7, asked)], "operation-question");
+        assert!((room - 10.).abs() < 1., "{room}");
+    }
+    let plain = room(&[copying(1), another_programs(7)], "operation");
+    assert!(plain.abs() < 1., "{plain}");
+    // What is asked again has the same room before it is drawn.
+    tell(&mut visual, &view, &[asking(7, about_a_file(5))]);
+    let drawn = view.read_with(&visual, |view, _| view.height());
+    let again = visual.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.take(&[asking(7, about_a_file(6))], cx);
+            view.height()
+        })
+    });
+    assert!(drawn > TITLE + CARD && (again - drawn).abs() < f32::EPSILON);
+
+    // With more than there is room for, nobody has to scroll to a question.
+    let mut many: Vec<Operation> = (8..18).map(copying).collect();
+    many.push(asking(7, about_names(4)));
+    tell(&mut visual, &view, &many);
+    let question = by_id(&mut visual, ("operation-question", 7_usize)).bounds();
+    let height = view.read_with(&visual, |view, _| view.height()) * 4.;
+    assert!(f32::from(question.bottom()) < height, "{question:?} in {height}");
 }
 
 #[gpui_kit::test]

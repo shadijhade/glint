@@ -7043,6 +7043,7 @@ msgstr "Mehr"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -7090,6 +7091,7 @@ msgid "Keep both"
 msgstr "Beide behalten"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Replace"
@@ -7199,6 +7201,7 @@ msgstr "Öffnen Sie zuerst einen Ordner: Er nimmt auf, was der Korb enthält"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -8485,6 +8488,7 @@ msgstr "„{title}“ konnte nicht abgebildet werden"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/plugin.rs
@@ -10432,6 +10436,16 @@ msgstr "angezeigt nach {time}"
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
 msgstr "Größe der Bereiche ändern"
+
+#. a button that leaves out a file whose name is taken, or that another program has open.
+#: crates/glint-views/src/components/operations/asked.rs
+msgid "Skip"
+msgstr "Überspringen"
+
+#. a box to tick beside the answers to a question about a file, such as Skip.
+#: crates/glint-views/src/components/operations/asked.rs
+msgid "Do this for all"
+msgstr "Für alle übernehmen"
 
 #. asked when someone closes the window that shows several copies, moves and deletes.
 #: crates/glint-views/src/components/operations/mod.rs
@@ -13183,16 +13197,18 @@ msgstr "Glint beim Kopieren und Löschen in anderen Programmen verwenden"
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid ""
 "While Glint is running, its window shows how far copies, moves and deletes "
-"of other programs are, File Explorer's too, and Glint asks before they "
-"delete files for good. When a name is taken, a file is in use or an "
-"administrator has to agree, Windows' window comes instead. Programs that run "
-"as administrator keep Windows' windows."
+"of other programs are, File Explorer's too, and asks what to do when a name "
+"is taken or a file is in use. Glint also asks before they delete files for "
+"good. For any other question, such as when an administrator has to agree, "
+"Windows' window comes instead. Programs that run as administrator keep "
+"Windows' windows."
 msgstr ""
 "Solange Glint läuft, zeigt sein Fenster, wie weit das Kopieren, Verschieben "
-"und Löschen in anderen Programmen ist, auch im Datei-Explorer, und Glint "
-"fragt, bevor sie Dateien endgültig löschen. Ist ein Name schon vergeben, "
-"eine Datei in Verwendung oder die Zustimmung eines Administrators nötig, "
-"erscheint stattdessen das Fenster von Windows. Programme, die als "
+"und Löschen in anderen Programmen ist, auch im Datei-Explorer, und fragt, "
+"was geschehen soll, wenn ein Name schon vergeben oder eine Datei in "
+"Verwendung ist. Glint fragt auch, bevor diese Programme Dateien endgültig "
+"löschen. Bei jeder anderen Frage, etwa wenn ein Administrator zustimmen "
+"muss, erscheint stattdessen das Fenster von Windows. Programme, die als "
 "Administrator laufen, behalten die Windows-Fenster."
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
@@ -23465,6 +23481,21 @@ msgstr "Zulassen…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Das Plugin „{name}“ braucht {engine}, das seinen Code ausführt."
+
+#~ msgid ""
+#~ "While Glint is running, its window shows how far copies, moves and "
+#~ "deletes of other programs are, File Explorer's too, and Glint asks before "
+#~ "they delete files for good. When a name is taken, a file is in use or an "
+#~ "administrator has to agree, Windows' window comes instead. Programs that "
+#~ "run as administrator keep Windows' windows."
+#~ msgstr ""
+#~ "Solange Glint läuft, zeigt sein Fenster, wie weit das Kopieren, "
+#~ "Verschieben und Löschen in anderen Programmen ist, auch im "
+#~ "Datei-Explorer, und Glint fragt, bevor sie Dateien endgültig löschen. Ist "
+#~ "ein Name schon vergeben, eine Datei in Verwendung oder die Zustimmung "
+#~ "eines Administrators nötig, erscheint stattdessen das Fenster von "
+#~ "Windows. Programme, die als Administrator laufen, behalten die "
+#~ "Windows-Fenster."
 
 #~ msgid "Close tab ({0})"
 #~ msgstr "Registerkarte schließen ({0})"

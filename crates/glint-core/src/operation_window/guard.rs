@@ -2,7 +2,7 @@
 //! while there is such a window. Glint writes down in its input which windows it holds. That input ends with Glint, whether
 //! someone closes it, it crashes or it is stopped from outside, and the process then gives back what is left.
 
-use super::{MARK, give_back};
+use super::{MARK, give_back, see_to};
 use crate::crash;
 use glint_win::window::{Hwnd, Show};
 use std::io::{self, BufRead, Write as _};
@@ -108,12 +108,10 @@ pub(crate) fn worker() -> Option<i32> {
 
 /// Reads from `input` which windows Glint holds, until it ends, and gives back those that are left.
 pub(super) fn watch_over(input: impl BufRead) {
-    for window in left_in(input) {
-        // Without the mark it has gone, or was given back, and another window may have its handle.
-        if window.mark(MARK).is_some() {
-            give_back(window, Show::Behind);
-        }
-    }
+    // Without the mark it has gone, or was given back, and another window may have its handle.
+    let held = left_in(input).into_iter().filter(|window| window.mark(MARK).is_some());
+    let given: Vec<Hwnd> = held.inspect(|window| give_back(*window, Show::Behind)).collect();
+    see_to(&given);
 }
 
 /// The windows that are held at the end of `input`.

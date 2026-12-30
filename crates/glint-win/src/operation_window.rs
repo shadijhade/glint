@@ -4,7 +4,7 @@
 //! began. It has a tile for each operation. How far one is says a bar, which is a window of its own ([`bars`]). The rest is
 //! drawn, and read and pressed as assistive technology does that ([`Tiles`]), which works while the window is hidden too.
 //! A question, such as what to do with a file whose name is taken, is asked in the operation's tile, in the place of its
-//! bar.
+//! bar. Those about taken names and about something in use are read and answered here ([`Question`]).
 
 use crate::automation::{ANSWER, Part, Reader};
 use crate::error::CallError;
@@ -13,6 +13,10 @@ use std::ffi::{OsStr, OsString};
 use std::ops::ControlFlow;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Controls::{PBM_GETPOS, PBM_GETRANGE, PBM_GETSTATE, PBST_PAUSED};
+
+mod question;
+
+pub use question::{Answer, Question, Titled, titled};
 
 /// The class of the window.
 const CLASS: &str = "OperationStatusWindow";
@@ -114,6 +118,17 @@ pub struct Tile {
     pub items: OsString,
 }
 
+/// What a tile has in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    /// How far the operation is.
+    Goes(Tile),
+    /// A question that is known here.
+    Asks(Question),
+    /// Anything else, such as another question.
+    Other,
+}
+
 /// A button in the tile of an operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Press {
@@ -140,15 +155,14 @@ impl Tiles {
         Reader::new().map(Self)
     }
 
-    /// What each tile of `window` says, from the top down. `None` for one that has something else than how far an
-    /// operation is, such as a question.
+    /// What each tile of `window` says, from the top down.
     ///
     /// # Errors
     ///
     /// When the window has gone, or its program doesn't answer.
-    pub fn read(&self, window: Hwnd) -> Result<Vec<Option<Tile>>, CallError> {
+    pub fn read(&self, window: Hwnd) -> Result<Vec<Said>, CallError> {
         let parts = self.parts(window)?;
-        Ok(tiles(&parts).into_iter().map(said).collect())
+        Ok(tiles(&parts).into_iter().map(|tile| said(&seen(tile))).collect())
     }
 
     /// Presses `button` in tile `at` of `window`, counted from zero. False when there is no such button, or it does nothing
@@ -165,6 +179,43 @@ impl Tiles {
         };
         let tile = tiles(&parts).into_iter().nth(at).unwrap_or_default();
         let button = tile.iter().find(|part| part.id() == id && part.is_enabled());
+        button.map_or(Ok(false), |button| button.press().map(|()| true))
+    }
+
+    /// Gives `answer` to `question` in the tile of the operation that has `bar` in `window`, and with `for_all` to
+    /// everything that the same will be asked about. False when that isn't what is asked there at the moment, and when the
+    /// box for all doesn't do what it is told: nothing is answered then.
+    ///
+    /// # Errors
+    ///
+    /// When the window has gone, or its program doesn't answer.
+    pub fn answer(
+        &self,
+        window: Hwnd,
+        bar: Hwnd,
+        question: &Question,
+        (answer, for_all): (Answer, bool),
+    ) -> Result<bool, CallError> {
+        // The tiles are in the order of the bars, and one above can go meanwhile.
+        let place = || bars(window).iter().position(|one| one.window == bar);
+        let before = place();
+        let parts = self.parts(window)?;
+        let Some(at) = before.filter(|_| place() == before) else {
+            return Ok(false);
+        };
+        let tile = tiles(&parts).into_iter().nth(at).unwrap_or_default();
+        if said(&seen(tile)) != Said::Asks(question.clone()) {
+            return Ok(false);
+        }
+        if let Some(all) = tile.iter().find(|part| part.id() == question::FOR_ALL)
+            && all.is_ticked()? != for_all
+        {
+            all.press()?;
+            if all.is_ticked()? != for_all {
+                return Ok(false);
+            }
+        }
+        let button = tile.iter().find(|part| question::answer_of(&part.id()) == Some(answer));
         button.map_or(Ok(false), |button| button.press().map(|()| true))
     }
 
@@ -199,21 +250,41 @@ fn is_tile(id: &str) -> bool {
         .is_some_and(|number| !number.is_empty() && number.bytes().all(|digit| digit.is_ascii_digit()))
 }
 
-/// What the tile made of these `parts` says of its operation. `None` for one without a title and a button that cancels it,
-/// and for one that asks something.
-fn said(parts: &[Part]) -> Option<Tile> {
-    let parts: Vec<(String, OsString)> = parts.iter().map(|part| (part.id(), part.name())).collect();
-    let is_there = |id: &str| parts.iter().any(|(part, _)| part == id);
+/// A part of a tile: what its program calls it, what it says, and whether it can be used.
+struct Seen {
+    id: String,
+    name: OsString,
+    is_enabled: bool,
+}
+
+/// The parts in a tile, without the tile itself, whose name says all of it in one.
+fn seen(tile: &[Part]) -> Vec<Seen> {
+    let parts = tile.iter().skip(1).map(|part| Seen {
+        id: part.id(),
+        name: part.name(),
+        is_enabled: part.is_enabled(),
+    });
+    parts.collect()
+}
+
+/// What the tile that has these `parts` in it says.
+fn said(parts: &[Seen]) -> Said {
     let asks = |id: &str| id.contains("Interrupt") || id.starts_with("IdTile");
-    if !is_there(CANCEL) || parts.iter().any(|(id, _)| asks(id)) {
-        return None;
+    if parts.iter().any(|part| asks(&part.id)) {
+        question::asked(parts).map_or(Said::Other, Said::Asks)
+    } else {
+        goes(parts).map_or(Said::Other, Said::Goes)
     }
+}
+
+/// How far the operation is whose tile has these `parts` in it. `None` for one without a title and a button that cancels
+/// it.
+fn goes(parts: &[Seen]) -> Option<Tile> {
     let text = |id: &str| {
-        parts
-            .iter()
-            .find(|(part, _)| part == id)
-            .map(|(_, text)| text.as_os_str())
+        let part = parts.iter().find(|part| part.id == id);
+        part.map(|part| part.name.as_os_str())
     };
+    text(CANCEL)?;
     let title: OsString = TITLE.iter().filter_map(|id| text(id)).collect();
     if title.is_empty() {
         return None;

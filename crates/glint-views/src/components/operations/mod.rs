@@ -3,9 +3,11 @@
 //! by itself (`window.rs`).
 //!
 //! [`Operations`] is what is in it: a row that the window is moved by, and a card for each operation. Core tells them all
-//! at most every 150 ms ([`glint_core::shell::progress`]), and each time replaces the last. What Windows asks before
-//! another program deletes files is asked in a window of its own (`question`).
+//! at most every 150 ms ([`glint_core::shell::progress`]), and each time replaces the last. What Windows asks about another
+//! program's operation is asked in the card (`asked`), and what it asks before one deletes files in a window of its own
+//! (`question`).
 
+mod asked;
 mod question;
 mod window;
 mod words;
@@ -19,7 +21,8 @@ use crate::components::sliding_bar::{Ids, Slide, sliding_bar};
 use crate::kit::prelude::*;
 use crate::t;
 use crate::theme::{self, Region};
-use glint_core::shell::progress::{self, Doing, Operation, Own, Progress, Stage, What};
+use asked::{Questions, question_of};
+use glint_core::shell::progress::{self, Answer, Doing, Operation, Own, Progress, Stage, What};
 use glint_model::num::nearest_f32;
 use gpui_kit::{FocusHandle, KeyDownEvent, WindowControlArea};
 use std::collections::HashMap;
@@ -30,7 +33,8 @@ const WIDTH: f32 = 110.;
 const TITLE: f32 = 9.;
 const CARD: f32 = 24.;
 const QUESTION: f32 = 12.;
-/// The most cards that the window has room for at once. More are scrolled to.
+/// The most cards that the window has room for at once. More are scrolled to. Those with a question are higher, and come
+/// first then.
 const MOST_CARDS: usize = 5;
 
 /// What a button asks of an operation.
@@ -39,6 +43,13 @@ enum Command {
     Pause(u64),
     Resume(u64),
     Cancel(u64),
+    /// This answer to a question about it, and with `for_all` to everything that the same will be asked about.
+    Answer {
+        id: u64,
+        question: u64,
+        answer: Answer,
+        for_all: bool,
+    },
 }
 
 impl Command {
@@ -48,6 +59,12 @@ impl Command {
             Command::Pause(id) => progress::pause(id, true),
             Command::Resume(id) => progress::pause(id, false),
             Command::Cancel(id) => progress::cancel(id),
+            Command::Answer {
+                id,
+                question,
+                answer,
+                for_all,
+            } => progress::answer(id, question, answer, for_all),
         }
     }
 }
@@ -57,6 +74,8 @@ pub struct Operations {
     all: Vec<Operation>,
     /// How far each one's bar is.
     slides: HashMap<u64, Slide>,
+    /// What is asked about them.
+    questions: Questions,
     /// Whether they have all ended. The window shows them for a moment more.
     over: bool,
     /// Whether it asks if all of them are to be cancelled.
@@ -71,6 +90,7 @@ impl Operations {
         Self {
             all: Vec::new(),
             slides: HashMap::new(),
+            questions: Questions::default(),
             over: false,
             asks: false,
             send: Box::new(send),
@@ -78,9 +98,15 @@ impl Operations {
         }
     }
 
-    /// Takes core's list of the operations that go on. With none, the last ones stay as they were, all of them done that
-    /// nobody stopped.
+    /// Has the window show core's list of the operations that go on ([`take`](Self::take)).
     fn apply(&mut self, operations: &[Operation], cx: &mut Context<Self>) {
+        self.take(operations, cx);
+        cx.notify();
+    }
+
+    /// Takes core's list of the operations that go on, which nobody hears of. With none, the last ones stay as they were,
+    /// all of them done that nobody stopped.
+    fn take(&mut self, operations: &[Operation], cx: &App) {
         self.over = operations.is_empty();
         if self.over {
             for one in self.all.iter_mut().filter(|one| one.stage == Stage::Going) {
@@ -96,7 +122,12 @@ impl Operations {
             }
         } else {
             self.all = operations.to_vec();
+            if operations.len() > MOST_CARDS {
+                // Nobody scrolls to a question that isn't known of.
+                self.all.sort_by_key(|one| question_of(one).is_none());
+            }
             self.slides.retain(|id, _| operations.iter().any(|one| one.id == *id));
+            self.questions.are_about(operations, cx);
         }
         for operation in &self.all {
             let share = nearest_f32(words::share(operation.progress.points).unwrap_or(0.0));
@@ -104,7 +135,6 @@ impl Operations {
             slide.go_to(share);
         }
         self.asks &= operations.len() > 1;
-        cx.notify();
     }
 
     /// Someone closes the window: the operation in it is cancelled, as Windows does. Of several it asks first. Says whether
@@ -138,8 +168,13 @@ impl Operations {
 
     /// How high what is in it is, in [`space`]'s units.
     fn height(&self) -> f32 {
-        let cards = nearest_f32(self.all.len().clamp(1, MOST_CARDS));
-        TITLE + cards * CARD + if self.asks { QUESTION } else { 0. }
+        let cards: f32 = self
+            .all
+            .iter()
+            .take(MOST_CARDS)
+            .map(|one| self.questions.card_height(one))
+            .sum();
+        TITLE + cards.max(CARD) + if self.asks { QUESTION } else { 0. }
     }
 
     /// The row that the window is moved by, and its two buttons.
@@ -180,8 +215,10 @@ impl Operations {
         let (id, key) = (operation.id, key(operation.id));
         // What another program does isn't known but for Windows' words.
         let copies = matches!(&operation.what, What::Own(own) if matches!(own.doing, Doing::Copying | Doing::Moving));
-        // Windows' question is answered in Windows' window.
         let waits = self.over || matches!(operation.stage, Stage::Asking | Stage::Stopping);
+        // A question that Windows' window asks is answered there.
+        let is_asked = operation.stage == Stage::Asking && question_of(operation).is_some();
+        let has_cancel = !waits || is_asked && !self.over;
         let toggle = if operation.stage == Stage::Paused {
             Button::new(("operation-resume", key))
                 .icon(IconName::Play)
@@ -211,7 +248,7 @@ impl Operations {
         row_start()
             .flex_none()
             .gap(space(0.5))
-            .children([toggle, cancel].map(|button| button.ghost().small().disabled(waits)))
+            .children([(toggle, !waits), (cancel, has_cancel)].map(|(button, on)| button.ghost().small().disabled(!on)))
     }
 
     /// What stands before an operation: a sign for what Glint does, and another program's icon for what that one does.
@@ -275,11 +312,16 @@ impl Operations {
         };
         let ids = Ids("operation-progress", "operation-fill", "operation-slide");
         let percent = f64::from(slide.to) * 100.0;
+        let question = question_of(operation).cloned();
+        let question = question.map(|asked| (self.asked(operation, &asked, rem, cx), asked.id));
+        let measured = question.as_ref().map(|(_, id)| self.questions.measures(*id, rem, cx));
         // Its line is there before it is at an item, so that nothing moves.
-        let current = line(4.)
-            .text_size(theme::size::XXS)
-            .text_color(t.muted_foreground)
-            .children(words::at(operation).map(isolate));
+        let current = question.is_none().then(|| {
+            line(4.)
+                .text_size(theme::size::XXS)
+                .text_color(t.muted_foreground)
+                .children(words::at(operation).map(isolate))
+        });
         let said = match &operation.what {
             What::Theirs(theirs) if !theirs.called.is_empty() => format!("{}: {title}. {status}", theirs.called),
             What::Own(_) | What::Theirs(_) => format!("{title}. {status}"),
@@ -289,15 +331,23 @@ impl Operations {
             .role(Role::ListItem)
             .aria_label(SharedString::from(said))
             .test_support()
+            .relative()
             .flex_none()
-            .h(space(CARD))
-            .justify_center()
+            .map(|card| {
+                if question.is_some() {
+                    card.py(space(2.5))
+                } else {
+                    card.h(space(CARD)).justify_center()
+                }
+            })
             .gap(space(1.5))
             .px(space(3.))
             .when(!last, |card| card.border_b_1().border_color(t.border))
             .child(head)
             .child(sliding_bar(&ids, key, &title, percent, slide, fill, cx))
-            .child(current)
+            .children(current)
+            .children(question.map(|(asked, _)| asked))
+            .children(measured.flatten())
     }
 
     /// Whether all of them are to be cancelled, asked when someone closes the window with several in it.

@@ -8,8 +8,8 @@ use std::os::windows::ffi::OsStringExt;
 use std::time::Duration;
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation2, IUIAutomationElement, IUIAutomationLegacyIAccessiblePattern,
-    IUIAutomationTreeWalker, TreeScope_Subtree, UIA_AutomationIdPropertyId, UIA_IsEnabledPropertyId,
-    UIA_LegacyIAccessiblePatternId, UIA_NamePropertyId,
+    IUIAutomationTogglePattern, IUIAutomationTreeWalker, ToggleState_On, TreeScope_Subtree, UIA_AutomationIdPropertyId,
+    UIA_IsEnabledPropertyId, UIA_LegacyIAccessiblePatternId, UIA_NamePropertyId, UIA_TogglePatternId,
 };
 use windows::core::{BOOL, BSTR, create_instance};
 
@@ -160,6 +160,25 @@ impl Part {
                 .DoDefaultAction()
                 .named("IUIAutomationLegacyIAccessiblePattern::DoDefaultAction")
         }
+    }
+
+    /// Whether the box has its tick at this moment.
+    ///
+    /// # Errors
+    ///
+    /// When it has gone, it is nothing to tick, or the program doesn't answer.
+    pub(crate) fn is_ticked(&self) -> Result<bool, CallError> {
+        // SAFETY: methods of an element the reader gave, and of what that gives.
+        let state = unsafe {
+            let element: IUIAutomationTogglePattern = self
+                .0
+                .GetCurrentPatternAs(UIA_TogglePatternId)
+                .named("IUIAutomationElement::GetCurrentPatternAs")?;
+            element
+                .CurrentToggleState()
+                .named("IUIAutomationTogglePattern::CurrentToggleState")?
+        };
+        Ok(state == ToggleState_On)
     }
 }
 

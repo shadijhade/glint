@@ -730,6 +730,7 @@
             "GetWindowThreadProcessId",
             "InsertMenuItemW",
             "IsClipboardFormatAvailable",
+            "IsHungAppWindow",
             "IsIconic",
             "IsWindow",
             "IsWindowEnabled",

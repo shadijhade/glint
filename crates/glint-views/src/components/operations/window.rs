@@ -5,7 +5,7 @@
 //! for, and in front of the program. Once someone has moved it, it comes up there. Win32 calls that send messages never run
 //! inside a GPUI callback (docs/architecture/ui.md): they are posted with [`core_bridge::post_to_ui`].
 
-use super::{Command, Operations, WIDTH, question, words};
+use super::{Command, Operations, WIDTH, question, question_of, words};
 use crate::components::quick_search::window::{centered_on, size_at};
 use crate::frame::Frame;
 use crate::kit::prelude::*;
@@ -14,7 +14,7 @@ use crate::{core_bridge, interface_size, state};
 use glint_core::fsx::{Unreported, unreported};
 use glint_core::operation_window;
 use glint_core::shell::progress::{Operation, Stage, What, show_in};
-use glint_win::window::{Hwnd, Point, Rect};
+use glint_win::window::{Hwnd, Point, Rect, Show};
 use std::cell::Cell;
 use std::ffi::OsStr;
 use std::time::Duration;
@@ -33,6 +33,10 @@ struct Made {
     told: Option<(SharedString, ProgressState, u64)>,
     /// The number of the last operation of another program that it came to the top for.
     raised_for: u64,
+    /// The number of the last question that it came to the top for.
+    asked_for: u64,
+    /// The operations about which Windows' window asks something by itself, which this one doesn't cover.
+    gives_way: Vec<u64>,
 }
 
 /// What a new window stands in for or belongs to.
@@ -133,7 +137,13 @@ fn view(cx: &App) -> Option<Entity<Operations>> {
 fn make(operations: &[Operation], cx: &mut App) -> bool {
     let opened = open_window(options(words::window_title(operations), cx), cx, |window, cx| {
         interface_size::apply(window, cx);
-        cx.new(|cx| Operations::new(Command::send, cx))
+        cx.new(|cx| {
+            let mut view = Operations::new(Command::send, cx);
+            // The first frame is drawn before the window is placed, and says how high a question is. This isn't told of:
+            // `follow` doesn't listen yet, and of several changes in one update GPUI tells only once.
+            view.take(operations, cx);
+            view
+        })
     });
     let made = opened.and_then(|(handle, view)| {
         let content = view.clone();
@@ -153,6 +163,8 @@ fn make(operations: &[Operation], cx: &mut App) -> bool {
             placed: None,
             told: None,
             raised_for: 0,
+            asked_for: 0,
+            gives_way: Vec::new(),
         }))
     });
     match made {
@@ -195,58 +207,110 @@ pub(super) fn options(title: SharedString, cx: &App) -> WindowOptions {
     }
 }
 
-/// Has the window as large as what is in it, and its taskbar button say how far that is.
+/// Has the window as large as what is in it and where it is seen, and its taskbar button say how far that is.
 fn follow(cx: &mut App) {
     let main = core_bridge::main_window(cx).and_then(|main| Some(Hwnd::from_raw(main.hwnd().ok()?.0 as isize)));
     let Some(view) = view(cx) else { return };
-    let (height, title, state, points, theirs, over) = view.read_with(cx, |view, _| {
-        let theirs = view.all.iter().filter_map(|one| match &one.what {
-            What::Theirs(theirs) => Some((one.id, theirs.window)),
-            What::Own(_) => None,
-        });
-        let last = theirs.max_by_key(|(id, _)| *id);
-        (
-            view.height(),
-            words::window_title(&view.all),
-            bar_state(&view.all),
-            words::points(&view.all),
-            last.map(|(id, _)| id),
-            last.map(|(_, window)| Over::Windows(window))
-                .or_else(|| main.map(Over::Main)),
-        )
-    });
+    let (height, all) = view.read_with(cx, |view, _| (view.height(), view.all.clone()));
     let Some(made) = cx.global_mut::<OperationsWindow>().made.as_mut() else {
         return;
     };
     let (hwnd, handle) = (made.hwnd, made.handle);
     let size = Some((height, interface_size::scale_at(hwnd.dpi())));
+    let asked = made.not_asked_yet(&all);
+    let first = asked.first().copied();
+    let mut is_minimized = hwnd.is_minimized();
+    if is_minimized && first.is_some() {
+        core_bridge::post_to_ui(move || hwnd.show(Show::RestoredBehind));
+        is_minimized = false;
+    }
     // A minimized one is placed once it is back.
-    if made.placed != size && !hwnd.is_minimized() {
+    if made.placed != size && !is_minimized {
         let is_new = made.placed.is_none();
         made.placed = size;
+        let last = theirs(&all).last().map(|(_, window)| Over::Windows(*window));
+        let over = last.or_else(|| main.map(Over::Main));
         core_bridge::post_to_ui(move || place(hwnd, height * 4., is_new, over));
     }
-    if let Some(id) = theirs.filter(|id| *id > made.raised_for) {
-        made.raised_for = id;
-        // The program that it is for is in front.
-        core_bridge::post_to_ui(move || hwnd.raise());
-    }
+    made.comes_up(&all, asked);
+    let (title, state, points) = (words::window_title(&all), bar_state(&all), words::points(&all));
     let steps = words::share(points).map_or(0, |share| glint_model::num::saturating_u64((share * 200.0).round()));
     let now = Some((title.clone(), state, steps));
-    if made.told == now {
+    let is_news = made.told != now;
+    made.told = now;
+    if is_news {
+        core_bridge::post_to_ui(move || hwnd.set_text(OsStr::new(title.as_ref())));
+    }
+    if !is_news && first.is_none() {
         return;
     }
-    made.told = now;
-    core_bridge::post_to_ui(move || hwnd.set_text(OsStr::new(title.as_ref())));
     // In a task, so it runs between updates, with the window free (this may be inside one).
     cx.spawn(async move |cx| {
         let (done, all) = points;
-        cx.update_window(handle, |_, window, _| {
-            window_state::taskbar_share(window, state, Some(done), Some(all));
+        cx.update_window(handle, |_, window, cx| {
+            if is_news {
+                window_state::taskbar_share(window, state, Some(done), Some(all));
+            }
+            if let Some(question) = first {
+                window_state::ask_for_attention(window);
+                view.update(cx, |view, cx| view.turns_to(question, window, cx));
+            }
         })
         .ok();
     })
     .detach();
+}
+
+/// The operations of other programs among `all`, the last to begin last, each with Windows' window for it.
+fn theirs(all: &[Operation]) -> Vec<(&Operation, Hwnd)> {
+    let theirs = all.iter().filter_map(|one| match &one.what {
+        What::Theirs(theirs) => Some((one, theirs.window)),
+        What::Own(_) => None,
+    });
+    let mut theirs: Vec<_> = theirs.collect();
+    theirs.sort_by_key(|(one, _)| one.id);
+    theirs
+}
+
+impl Made {
+    /// The questions about `all` that the window hasn't come to the top for.
+    fn not_asked_yet(&self, all: &[Operation]) -> Vec<u64> {
+        let asked = all.iter().filter_map(question_of).map(|asked| asked.id);
+        asked.filter(|id| *id > self.asked_for).collect()
+    }
+
+    /// Has the window come to the top for an operation of another program that is new, and for the questions `asked`, which
+    /// core then hears are asked in it. It goes under Windows' window where that asks something by itself, as the two are in
+    /// the same place.
+    fn comes_up(&mut self, all: &[Operation], asked: Vec<u64>) {
+        let theirs = theirs(all);
+        let last = theirs.last().map_or(0, |(one, _)| one.id);
+        // The program that it is for is in front.
+        let rises = last > self.raised_for || !asked.is_empty();
+        self.raised_for = self.raised_for.max(last);
+        self.asked_for = asked.iter().copied().fold(self.asked_for, u64::max);
+        let by_windows = theirs
+            .iter()
+            .filter(|(one, _)| one.stage == Stage::Asking && question_of(one).is_none());
+        let (gives_way, above): (Vec<u64>, Vec<Hwnd>) = by_windows.map(|(one, window)| (one.id, *window)).unzip();
+        let moves = rises || gives_way.iter().any(|id| !self.gives_way.contains(id));
+        self.gives_way = gives_way;
+        if !moves {
+            return;
+        }
+        let hwnd = self.hwnd;
+        core_bridge::post_to_ui(move || {
+            if rises {
+                hwnd.raise();
+            }
+            // The last has come to the top last.
+            above.into_iter().rev().for_each(|window| hwnd.put_under(window));
+            // Core has Windows' window ask when it isn't told so.
+            for question in asked.into_iter().filter(|_| hwnd.is_visible()) {
+                operation_window::is_asked_in(question, hwnd);
+            }
+        });
+    }
 }
 
 /// How the bar on the taskbar button looks: yellow when one of the operations asks something or all of them are paused, green

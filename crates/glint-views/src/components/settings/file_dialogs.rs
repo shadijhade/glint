@@ -40,13 +40,13 @@ impl SettingsView {
         widgets::section("file-dialogs", t!("Open and Save dialogs"), None, rows, t)
     }
 
-    /// The switch for the progress of other programs' operations and the question before their deletes.
+    /// The switch for the progress of other programs' operations and what Windows asks about them.
     pub(super) fn others_operations(s: &Settings, t: &theme::Tokens) -> AnyElement {
         let row = Self::flag(
             "others-progress",
             t!("Use Glint for other programs' copies and deletes"),
             Some(t!(
-                "While Glint is running, its window shows how far copies, moves and deletes of other programs are, File Explorer's too, and Glint asks before they delete files for good. When a name is taken, a file is in use or an administrator has to agree, Windows' window comes instead. Programs that run as administrator keep Windows' windows."
+                "While Glint is running, its window shows how far copies, moves and deletes of other programs are, File Explorer's too, and asks what to do when a name is taken or a file is in use. Glint also asks before they delete files for good. For any other question, such as when an administrator has to agree, Windows' window comes instead. Programs that run as administrator keep Windows' windows."
             )),
             s.transfers.others_progress,
             |s, on| s.transfers.others_progress = on,

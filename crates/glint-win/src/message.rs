@@ -513,6 +513,16 @@ pub fn post_enter(window: Hwnd) -> Result<(), CallError> {
     unsafe { PostMessageW(Some(window.get()), WM_KEYUP, enter, LPARAM(0xC000_0001)) }.named("PostMessageW")
 }
 
+/// Posts to `window` what a press of its close button does.
+///
+/// # Errors
+///
+/// When the handle has no window, or the window's queue is full.
+pub fn post_close(window: Hwnd) -> Result<(), CallError> {
+    // SAFETY: Windows checks the handle, and the message carries no pointers.
+    unsafe { PostMessageW(Some(window.get()), WM_CLOSE, WPARAM(0), LPARAM(0)) }.named("PostMessageW")
+}
+
 /// Sends `window` what a press of its close button does, and waits until it has handled that.
 #[cfg(any(test, feature = "test-support"))]
 pub fn send_close(window: Hwnd) {

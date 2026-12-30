@@ -6920,6 +6920,7 @@ msgstr "Daha fazla"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/operations/mod.rs
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -6966,6 +6967,7 @@ msgid "Keep both"
 msgstr "İkisini de sakla"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Replace"
@@ -7074,6 +7076,7 @@ msgstr "Önce burada bir klasör açın: sepettekiler oraya aktarılır"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -8352,6 +8355,7 @@ msgstr "“{title}” eşlenemedi"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/plugin.rs
@@ -10288,6 +10292,16 @@ msgstr "{time} içinde gösterildi"
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
 msgstr "Bölmeleri yeniden boyutlandır"
+
+#. a button that leaves out a file whose name is taken, or that another program has open.
+#: crates/glint-views/src/components/operations/asked.rs
+msgid "Skip"
+msgstr "Atla"
+
+#. a box to tick beside the answers to a question about a file, such as Skip.
+#: crates/glint-views/src/components/operations/asked.rs
+msgid "Do this for all"
+msgstr "Bunu tümü için yap"
 
 #. asked when someone closes the window that shows several copies, moves and deletes.
 #: crates/glint-views/src/components/operations/mod.rs
@@ -13024,17 +13038,19 @@ msgstr "Diğer programların kopyalama ve silme işlemlerinde Glint'i kullan"
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid ""
 "While Glint is running, its window shows how far copies, moves and deletes "
-"of other programs are, File Explorer's too, and Glint asks before they "
-"delete files for good. When a name is taken, a file is in use or an "
-"administrator has to agree, Windows' window comes instead. Programs that run "
-"as administrator keep Windows' windows."
+"of other programs are, File Explorer's too, and asks what to do when a name "
+"is taken or a file is in use. Glint also asks before they delete files for "
+"good. For any other question, such as when an administrator has to agree, "
+"Windows' window comes instead. Programs that run as administrator keep "
+"Windows' windows."
 msgstr ""
 "Glint çalışırken kendi penceresi, Dosya Gezgini dahil diğer programların "
 "kopyalama, taşıma ve silme işlemlerinin ne kadarının bittiğini gösterir ve "
-"Glint, bu programlar dosyaları kalıcı olarak silmeden önce sorar. Bir ad "
-"zaten kullanılıyorsa, bir dosya kullanımdaysa veya bir yöneticinin onayı "
-"gerekiyorsa onun yerine Windows'un penceresi açılır. Yönetici olarak çalışan "
-"programlar Windows pencerelerini kullanmaya devam eder."
+"bir ad zaten kullanılıyorsa ya da bir dosya kullanımdaysa ne yapılacağını "
+"sorar. Glint ayrıca bu programlar dosyaları kalıcı olarak silmeden önce "
+"sorar. Bir yöneticinin onayının gerekmesi gibi başka her soruda onun yerine "
+"Windows'un penceresi açılır. Yönetici olarak çalışan programlar Windows "
+"pencerelerini kullanmaya devam eder."
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Copies and deletes"
@@ -23214,6 +23230,20 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid ""
+#~ "While Glint is running, its window shows how far copies, moves and "
+#~ "deletes of other programs are, File Explorer's too, and Glint asks before "
+#~ "they delete files for good. When a name is taken, a file is in use or an "
+#~ "administrator has to agree, Windows' window comes instead. Programs that "
+#~ "run as administrator keep Windows' windows."
+#~ msgstr ""
+#~ "Glint çalışırken kendi penceresi, Dosya Gezgini dahil diğer programların "
+#~ "kopyalama, taşıma ve silme işlemlerinin ne kadarının bittiğini gösterir "
+#~ "ve Glint, bu programlar dosyaları kalıcı olarak silmeden önce sorar. Bir "
+#~ "ad zaten kullanılıyorsa, bir dosya kullanımdaysa veya bir yöneticinin "
+#~ "onayı gerekiyorsa onun yerine Windows'un penceresi açılır. Yönetici "
+#~ "olarak çalışan programlar Windows pencerelerini kullanmaya devam eder."
 
 #~ msgid "Close tab ({0})"
 #~ msgstr "Sekmeyi kapat ({0})"
