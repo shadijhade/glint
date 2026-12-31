@@ -295,6 +295,21 @@ pub fn with_column(columns: &[ColumnId], id: ColumnId) -> Vec<ColumnId> {
     all
 }
 
+/// The `columns` with `id`, which was `chosen` and is hidden for now, where it stood among those: after the nearest one
+/// before it that is still there, and first without one.
+#[must_use]
+pub fn with_hidden(columns: &[ColumnId], chosen: &[ColumnId], id: ColumnId) -> Vec<ColumnId> {
+    let mut all = columns.to_vec();
+    if let Some(stood) = chosen.iter().position(|one| *one == id)
+        && !all.contains(&id)
+    {
+        let place = |before: &ColumnId| columns.iter().position(|one| one == before);
+        let after = chosen[..stood].iter().rev().find_map(place);
+        all.insert(after.map_or(0, |at| at + 1), id);
+    }
+    all
+}
+
 /// The `columns` with `id` where `target` stands, which makes room: `id` comes to stand after it when it was before it, and
 /// before it when it was after it. As they are, where either isn't among them.
 #[must_use]
@@ -734,6 +749,33 @@ mod tests {
         assert_eq!(with_column(&moved, OnDisk), [Size, OnDisk, Type, Modified]);
         assert_eq!(with_column(&moved, Type), moved);
         assert_eq!(with_column(&[], Type), [Type]);
+    }
+
+    #[test]
+    fn a_hidden_column_keeps_the_place_it_was_put_in() {
+        use ColumnId::{Modified, OnDisk, Size, Type};
+        // Not beside the size, where it would come as a new one.
+        let chosen = [OnDisk, Modified, Type, Size];
+        assert_eq!(
+            with_hidden(&[Size, Modified, Type], &chosen, OnDisk),
+            [OnDisk, Size, Modified, Type]
+        );
+        let chosen = [Modified, OnDisk, Type, Size];
+        assert_eq!(
+            with_hidden(&[Size, Type, Modified], &chosen, OnDisk),
+            [Size, Type, Modified, OnDisk]
+        );
+        // The one before it was taken out: after the one before that, or first.
+        let chosen = [Modified, Type, OnDisk, Size];
+        assert_eq!(
+            with_hidden(&[Modified, Size], &chosen, OnDisk),
+            [Modified, OnDisk, Size]
+        );
+        assert_eq!(with_hidden(&[Size], &chosen, OnDisk), [OnDisk, Size]);
+        assert_eq!(with_hidden(&[], &chosen, OnDisk), [OnDisk]);
+        // It is there, or was never chosen.
+        assert_eq!(with_hidden(&[OnDisk, Size], &chosen, OnDisk), [OnDisk, Size]);
+        assert_eq!(with_hidden(&[Size], &[Modified, Size], OnDisk), [Size]);
     }
 
     #[test]

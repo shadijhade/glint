@@ -18,6 +18,7 @@ mod layout;
 pub(crate) mod lego;
 pub(crate) mod name_click;
 pub(crate) mod name_line;
+mod order;
 pub(crate) mod pointer;
 mod press;
 mod rename;
@@ -536,6 +537,10 @@ pub struct FileList {
     header_menu: Option<header::HeaderOpen>,
     /// When a press on the header closed that menu.
     header_dismissed: Option<Instant>,
+    /// The right button being handled went down on the head of this column.
+    on_head: Option<ColumnId>,
+    /// Where the column being dragged by its head would land.
+    lands: Option<order::Lands>,
     rename: Option<RenameBox>,
     typeahead: Entity<TypeAhead>,
     press: Option<Press>,
@@ -638,6 +643,8 @@ impl FileList {
             eased: calm::Eased::default(),
             header_menu: None,
             header_dismissed: None,
+            on_head: None,
+            lands: None,
             rename: None,
             typeahead: cx.new(|_| TypeAhead::new(glint_win::input::keyboards)),
             press: None,
@@ -1661,7 +1668,8 @@ impl FileList {
             .size_full()
             .min_h_0()
             .relative()
-            .key_context("FileList");
+            // The header's menu is in it, and has the keys while it is open: Enter chooses there, and opens no file.
+            .when(self.header_menu.is_none(), |root| root.key_context("FileList"));
         let reading = crate::perf::span("list read tab");
         let Some(view) = self.read_tab(cx) else {
             let root = root.aria_label(t!("Files")).track_focus(&self.focus);

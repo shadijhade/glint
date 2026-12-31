@@ -534,6 +534,15 @@ fn the_size_on_disk_is_a_column_and_a_sort_only_while_settings_wants_it(cx: &mut
     });
     assert!(!shown(&h, cx).0);
     want_on_disk(cx, true);
-    let columns = h.read(cx, |e| e.active_tab().expect("a tab").columns.clone());
-    assert_eq!(columns, [ColumnId::Size, ColumnId::OnDisk, ColumnId::Modified]);
+    let columns = |cx: &TestAppContext| h.read(cx, |e| e.active_tab().expect("a tab").columns.clone());
+    assert_eq!(columns(cx), [ColumnId::Size, ColumnId::OnDisk, ColumnId::Modified]);
+    // It comes back where it was put, which needn't be beside the size.
+    let moved = [ColumnId::OnDisk, ColumnId::Modified, ColumnId::Size];
+    h.run(cx, |e, cx| e.set_columns(moved.to_vec(), cx));
+    want_on_disk(cx, false);
+    h.run(cx, |e, cx| {
+        e.set_columns(vec![ColumnId::Size, ColumnId::Modified], cx);
+    });
+    want_on_disk(cx, true);
+    assert_eq!(columns(cx), [ColumnId::OnDisk, ColumnId::Size, ColumnId::Modified]);
 }

@@ -1737,6 +1737,16 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
+    /// Glint: the drag of [`Self::on_drag`] begins once the pointer is farther than `distance` from where the button went
+    /// down, in place of 2 pixels. Until then it is a click, though the hand slipped.
+    fn drag_after(mut self, distance: Pixels) -> Self
+    where
+        Self: Sized,
+    {
+        self.interactivity().drag_after = Some(distance);
+        self
+    }
+
     /// Registers a callback resolving a payload to offer the platform if a drag started by this
     /// element leaves the window. It is invoked at most once per drag gesture, when the pointer
     /// exits the viewport. Must be called after [`Self::on_drag`], with the same dragged value
@@ -2309,6 +2319,8 @@ pub struct Interactivity {
     pub(crate) click_listeners: Vec<ClickListener>,
     pub(crate) aux_click_listeners: Vec<ClickListener>,
     pub(crate) drag_listener: Option<DragListener>,
+    /// Glint: how far the pointer goes with the button down before the element is dragged (see `drag_after`).
+    pub(crate) drag_after: Option<Pixels>,
     pub(crate) hover_listener: Option<Box<dyn Fn(&bool, &mut Window, &mut App)>>,
     pub(crate) hover_listener_mode: HoverListenerMode,
     pub(crate) tooltip_builder: Option<TooltipBuilder>,
@@ -3087,6 +3099,8 @@ impl Interactivity {
         let drag_cursor_style = self.base_style.as_ref().mouse_cursor;
 
         let mut drag_listener = mem::take(&mut self.drag_listener);
+        // Glint: how far it goes before that.
+        let drag_after = self.drag_after.map_or(DRAG_THRESHOLD, f64::from);
         let drop_listeners = mem::take(&mut self.drop_listeners);
         let click_listeners = mem::take(&mut self.click_listeners);
         let aux_click_listeners = mem::take(&mut self.aux_click_listeners);
@@ -3171,7 +3185,7 @@ impl Interactivity {
                         let mut pending_mouse_down = pending_mouse_down.borrow_mut();
                         if let Some(mouse_down) = pending_mouse_down.clone()
                             && !cx.has_active_drag()
-                            && (event.position - mouse_down.position).magnitude() > DRAG_THRESHOLD
+                            && (event.position - mouse_down.position).magnitude() > drag_after
                             && let Some(listener) = drag_listener.take()
                             && mouse_down.button == MouseButton::Left
                         {

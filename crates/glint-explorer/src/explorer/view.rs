@@ -7,7 +7,7 @@ use super::model::{Explorer, Prefs};
 use super::tab::{PathSet, Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
 use super::view_mode::views_per_folder;
-use glint_model::columns::{ColumnId, with_column};
+use glint_model::columns::{ColumnId, with_hidden};
 use glint_model::entries::FoldersAt;
 use glint_model::format::now_ms;
 use glint_model::groups::GroupBy;
@@ -78,11 +78,8 @@ impl Explorer {
 
     /// Chooses the columns the active tab's list shows (the header menu's Columns): a folder keeps its own
     /// (with Settings → "Each folder keeps its own view"), otherwise every folder shows these.
-    /// A size on disk that was chosen and can't show now is kept.
-    pub fn set_columns(&mut self, mut columns: Vec<ColumnId>, cx: &mut Context<Self>) {
-        if self.hides_chosen_on_disk(cx) {
-            columns = with_column(&columns, ColumnId::OnDisk);
-        }
+    pub fn set_columns(&mut self, columns: Vec<ColumnId>, cx: &mut Context<Self>) {
+        let columns = self.with_hidden_on_disk(columns, cx);
         let own = FolderViewPatch {
             columns: Some(columns.clone()),
             ..Default::default()
@@ -95,18 +92,18 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Whether the size on disk is among the columns chosen for the active tab's folder, and its list leaves it out: Settings
-    /// has it off, or nothing is known of it there, as in an archive.
-    fn hides_chosen_on_disk(&self, cx: &App) -> bool {
-        let Some(tab) = self.tabs.get(&self.active_tab_id()) else {
-            return false;
+    /// The `columns` chosen for the active tab's list, and the size on disk in its place where that was chosen before and the
+    /// list leaves it out: Settings has it off, or nothing is known of it there, as in an archive.
+    fn with_hidden_on_disk(&self, columns: Vec<ColumnId>, cx: &App) -> Vec<ColumnId> {
+        let tab = self.tabs.get(&self.active_tab_id());
+        let Some(tab) = tab.filter(|tab| !tab.columns.contains(&ColumnId::OnDisk)) else {
+            return columns;
         };
-        let own = views_per_folder(cx)
-            .then(|| self.memory.folder_view(&tab.location))
-            .flatten()
-            .and_then(|view| view.columns.as_ref());
-        let chosen = own.unwrap_or(&crate::state::settings(cx).list_columns);
-        chosen.contains(&ColumnId::OnDisk) && !tab.columns.contains(&ColumnId::OnDisk)
+        let own = self.memory.folder_view(&tab.location).filter(|_| views_per_folder(cx));
+        let chosen = own
+            .and_then(|own| own.columns.as_ref())
+            .unwrap_or_else(|| &crate::state::settings(cx).list_columns);
+        with_hidden(&columns, chosen, ColumnId::OnDisk)
     }
 
     /// Groups the active tab's list by `group` (Group by in the header's menu, the folder's and the palette): a folder

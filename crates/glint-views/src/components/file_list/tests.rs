@@ -1595,47 +1595,6 @@ fn the_edge_between_two_columns_moves_no_other(cx: &mut TestAppContext) {
     );
 }
 
-/// Drags the head of the column `from` onto that of `to`.
-fn drag_head(ui: &mut Ui, from: &str, to: &str) {
-    ui.visual.update(|window, cx| {
-        let [from, to] = [from, to].map(|key| window.find(format!("file-list-sort-{key}")).bounds().center());
-        window.drag(from, to, cx);
-    });
-    ui.frame();
-}
-
-/// The heads in the order they stand in, from the left.
-fn heads(ui: &mut Ui) -> Vec<&'static str> {
-    let mut heads: Vec<_> = ["Name", "Modified", "Type", "Size"]
-        .into_iter()
-        .zip(header_cells(ui))
-        .collect();
-    heads.sort_by(|(_, one), (_, other)| one.0.total_cmp(&other.0));
-    heads.into_iter().map(|(key, _)| key).collect()
-}
-
-#[gpui_kit::test]
-fn a_column_dragged_onto_another_takes_its_place_and_does_not_sort(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut ui = open(cx, &small_disk(), "C:\\x");
-    let sort = |ui: &mut Ui| {
-        let list = ui.list.clone();
-        ui.visual
-            .update(|_, cx| list.read(cx).read_tab(cx).map(|view| view.sort))
-    };
-    let sorted = sort(&mut ui);
-    assert_eq!(heads(&mut ui), ["Name", "Modified", "Type", "Size"]);
-    drag_head(&mut ui, "Size", "Modified");
-    assert_eq!(heads(&mut ui), ["Name", "Size", "Modified", "Type"]);
-    drag_head(&mut ui, "Modified", "Type");
-    assert_eq!(heads(&mut ui), ["Name", "Size", "Type", "Modified"]);
-    // The names are first and stay there.
-    drag_head(&mut ui, "Type", "Name");
-    drag_head(&mut ui, "Name", "Type");
-    assert_eq!(heads(&mut ui), ["Name", "Size", "Type", "Modified"]);
-    assert_eq!(sort(&mut ui), sorted, "a drag is no click");
-}
-
 /// The same in the Arabic interface, where the columns run the other way.
 #[gpui_kit::test]
 fn the_edge_between_two_columns_follows_the_pointer_from_right_to_left(cx: &mut TestAppContext) {
@@ -2016,6 +1975,11 @@ impl Ui {
             window.right_click("file-list-header", cx);
         });
         self.frame();
+        self.choose_in_header_menu(path);
+    }
+
+    /// Chooses the row named by `path` of the header's menu, which is open.
+    fn choose_in_header_menu(&mut self, path: &[&str]) {
         // The menu is capped and scrolls, so a row far down isn't on screen to click: choose it as a click would.
         let menu = self
             .list
@@ -3193,6 +3157,7 @@ mod name_click;
 mod name_line;
 mod on_disk;
 mod open_in;
+mod order;
 mod rename_ideas;
 mod rest;
 mod shown_name;
