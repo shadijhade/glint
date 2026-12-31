@@ -243,8 +243,8 @@ pub const DESCENDING: [SortKey; 9] = [
     SortKey::FrameRate,
 ];
 
-/// The order Glint's own columns show in, whichever are chosen. The marks' three stand before the size, and so do those
-/// of plugins ([`in_order`]).
+/// The usual order of Glint's own columns, which they show in until one is moved ([`moved_to`]). The marks' three stand
+/// before the size, and so do those of plugins.
 pub const COLUMN_ORDER: [ColumnId; 13] = [
     ColumnId::Modified,
     ColumnId::Taken,
@@ -261,10 +261,9 @@ pub const COLUMN_ORDER: [ColumnId; 13] = [
     ColumnId::OnDisk,
 ];
 
-/// The chosen `columns` in the order they show in: Glint's own in theirs, and before the sizes those of plugins as they were
+/// The chosen `columns` in their usual order: Glint's own in theirs, and before the sizes those of plugins as they were
 /// chosen.
-#[must_use]
-pub fn in_order(columns: &[ColumnId]) -> Vec<ColumnId> {
+fn in_order(columns: &[ColumnId]) -> Vec<ColumnId> {
     let mut plugins: Vec<ColumnId> = Vec::new();
     for id in columns.iter().filter(|id| matches!(id, ColumnId::Plugin(_))) {
         if !plugins.contains(id) {
@@ -279,18 +278,54 @@ pub fn in_order(columns: &[ColumnId]) -> Vec<ColumnId> {
     all
 }
 
-/// The `columns` of a folder that hasn't been given its own, or [the ones that were chosen](in_order) for it, as they show
-/// while Settings has the sizes on disk `on` or off. A folder's `default` ones have it beside the size once it is on, and off
-/// it is in none, whatever was chosen.
+/// The `columns` with `id` shown too: after the one it usually follows, wherever that was moved to. The others stay in the
+/// order they are in.
+#[must_use]
+pub fn with_column(columns: &[ColumnId], id: ColumnId) -> Vec<ColumnId> {
+    let mut all = columns.to_vec();
+    if all.contains(&id) {
+        return all;
+    }
+    all.push(id);
+    let usual = in_order(&all);
+    all.pop();
+    let before = usual.iter().take_while(|one| **one != id).last();
+    let after = before.and_then(|before| all.iter().position(|one| one == before));
+    all.insert(after.map_or(0, |at| at + 1), id);
+    all
+}
+
+/// The `columns` with `id` where `target` stands, which makes room: `id` comes to stand after it when it was before it, and
+/// before it when it was after it. As they are, where either isn't among them.
+#[must_use]
+pub fn moved_to(columns: &[ColumnId], id: ColumnId, target: ColumnId) -> Vec<ColumnId> {
+    let mut all = columns.to_vec();
+    let place = |id: ColumnId| columns.iter().position(|one| *one == id);
+    if let (Some(from), Some(to)) = (place(id), place(target)) {
+        let moved = all.remove(from);
+        all.insert(to, moved);
+    }
+    all
+}
+
+/// The `columns` of a folder that hasn't been given its own, or the ones that were chosen for it in the order they were put
+/// in, as they show while Settings has the sizes on disk `on` or off. A folder's `default` ones have it beside the size once
+/// it is on, and off it is in none, whatever was chosen.
 #[must_use]
 pub fn with_on_disk(columns: &[ColumnId], default: bool, on: bool) -> Vec<ColumnId> {
-    let mut columns = columns.to_vec();
-    if !on {
-        columns.retain(|id| *id != ColumnId::OnDisk);
-    } else if default && columns.contains(&ColumnId::Size) && !columns.contains(&ColumnId::OnDisk) {
-        columns.push(ColumnId::OnDisk);
+    let mut shown: Vec<ColumnId> = if default { in_order(columns) } else { Vec::new() };
+    for id in columns {
+        // A settings file that somebody wrote by hand can name one twice.
+        if !shown.contains(id) {
+            shown.push(*id);
+        }
     }
-    in_order(&columns)
+    if !on {
+        shown.retain(|id| *id != ColumnId::OnDisk);
+    } else if default && shown.contains(&ColumnId::Size) {
+        shown = with_column(&shown, ColumnId::OnDisk);
+    }
+    shown
 }
 
 /// Kinds of folder, each with the columns (and sort) it opens with until it's given its own.
@@ -689,6 +724,30 @@ mod tests {
     }
 
     #[test]
+    fn a_column_that_is_added_leaves_the_others_in_the_order_they_were_put_in() {
+        use ColumnId::{Modified, OnDisk, Size, Taken, Type};
+        // Nothing was moved: the usual order.
+        assert_eq!(with_column(&[Modified, Size], Type), [Modified, Type, Size]);
+        assert_eq!(with_column(&[Type, Size], Modified), [Modified, Type, Size]);
+        let moved = [Size, Type, Modified];
+        assert_eq!(with_column(&moved, Taken), [Size, Type, Modified, Taken]);
+        assert_eq!(with_column(&moved, OnDisk), [Size, OnDisk, Type, Modified]);
+        assert_eq!(with_column(&moved, Type), moved);
+        assert_eq!(with_column(&[], Type), [Type]);
+    }
+
+    #[test]
+    fn a_column_takes_the_place_of_the_one_it_is_moved_to() {
+        use ColumnId::{Artist, Modified, Size, Type};
+        let usual = [Modified, Type, Size];
+        assert_eq!(moved_to(&usual, Size, Modified), [Size, Modified, Type]);
+        assert_eq!(moved_to(&usual, Modified, Size), [Type, Size, Modified]);
+        assert_eq!(moved_to(&usual, Type, Type), usual);
+        assert_eq!(moved_to(&usual, Artist, Size), usual);
+        assert_eq!(moved_to(&usual, Size, Artist), usual);
+    }
+
+    #[test]
     fn the_size_on_disk_stands_beside_the_size_only_while_it_is_on() {
         use ColumnId::{Modified, OnDisk, Size, Type};
         let default = [Modified, Type, Size];
@@ -696,12 +755,22 @@ mod tests {
         assert_eq!(with_on_disk(&default, true, false), default);
         // A folder's own columns are the ones that were chosen, and a list without sizes has neither.
         assert_eq!(with_on_disk(&default, false, true), default);
-        assert_eq!(with_on_disk(&[OnDisk, Modified], false, true), [Modified, OnDisk]);
+        // They show in the order they were put in, each once.
+        assert_eq!(with_on_disk(&[OnDisk, Modified], false, true), [OnDisk, Modified]);
+        assert_eq!(
+            with_on_disk(&[Size, Type, Size, Modified], false, false),
+            [Size, Type, Modified]
+        );
         assert_eq!(with_on_disk(&[OnDisk, Modified], false, false), [Modified]);
         assert_eq!(with_on_disk(&[Modified], true, true), [Modified]);
         // Every kind of folder shows sizes, so it is in the list of each.
         for (kind, def) in &KINDS {
             assert_eq!(with_on_disk(def.columns, true, true).last(), Some(&OnDisk), "{kind:?}");
+            assert_eq!(
+                with_on_disk(def.columns, true, false),
+                in_order(def.columns),
+                "{kind:?}"
+            );
         }
     }
 

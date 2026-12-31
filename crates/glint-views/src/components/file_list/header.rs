@@ -3,15 +3,16 @@
 
 use super::{Added, FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
 use crate::components::menus::{Entry, Glyph, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
+use crate::components::sidebar::chip;
 use crate::dialogs::plugin::allow;
-use crate::explorer::Explorer;
+use crate::explorer::{Explorer, TabId};
 use crate::kit::prelude::*;
 use crate::plugins::Stands;
 use crate::plugins::draw::is_at_its_end;
 use crate::plugins::showing::waits_for_engine;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
-use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING, FolderKind, media_sort_label};
+use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING, FolderKind, media_sort_label, moved_to, with_column};
 use glint_model::entries::{FoldersAt, Sort, SortKey};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::num::nearest_f32;
@@ -29,6 +30,37 @@ const EDGE_OUTSET: f32 = 2.5;
 
 /// How far from the column the middle is where there is twice that room ([`Track::Column`]'s `apart`).
 const EDGE_OUTSET_APART: f32 = 4.;
+
+/// A column being dragged by its head (GPUI's drag payload).
+struct DraggedColumn {
+    id: ColumnId,
+    name: SharedString,
+    /// The list it is a column of: another pane's columns are that pane's own.
+    list: EntityId,
+    /// The tab that the list showed then.
+    tab: TabId,
+}
+
+impl DraggedColumn {
+    /// Whether it can take the place of the column `target` of `list`.
+    fn goes_to(&self, target: ColumnId, list: EntityId) -> bool {
+        self.list == list && self.id != target
+    }
+}
+
+/// What follows the pointer while a column is dragged.
+struct ColumnChip(SharedString);
+
+impl Render for ColumnChip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        chip(None, self.0.clone(), cx)
+    }
+}
+
+/// Whether the columns of `view` are always the same ones: a search's and the Recycle Bin's are.
+fn is_fixed(view: &TabView) -> bool {
+    view.find.is_some() || view.source.recycled()
+}
 
 impl FileList {
     /// The header row: the Name button, where each item is (in a list of items from many folders), and a
@@ -90,6 +122,18 @@ impl FileList {
                         Some(added) => self.added_cell(frame, added, sort, t, cx),
                         None => Self::sort_cell(def.sort, &label, sort, t, cx),
                     };
+                    let cell = if is_fixed(view) {
+                        cell
+                    } else {
+                        let (list, tab) = (cx.entity_id(), view.id);
+                        let dragged = DraggedColumn {
+                            id,
+                            name: label,
+                            list,
+                            tab,
+                        };
+                        Self::movable(cell, dragged, t, cx)
+                    };
                     cells.push(
                         cell.w(width)
                             .flex_none()
@@ -128,6 +172,38 @@ impl FileList {
                 }),
             )
             .into_any_element()
+    }
+
+    /// Has `cell`, the head of the column `own`, be what that column is dragged by, and take another column that is dropped on
+    /// it. It is lit while one is held over it. A click still sorts.
+    fn movable(cell: Stateful<Div>, own: DraggedColumn, t: &Tokens, cx: &mut Context<Self>) -> Stateful<Div> {
+        let (id, list) = (own.id, own.list);
+        let lit = t.primary.opacity(0.15);
+        cell.on_drag(own, |dragged, _, _, cx| cx.new(|_| ColumnChip(dragged.name.clone())))
+            .drag_over::<DraggedColumn>(move |style, dragged, _, _| {
+                if dragged.goes_to(id, list) {
+                    style.bg(lit)
+                } else {
+                    style
+                }
+            })
+            .on_drop(cx.listener(move |this, dragged: &DraggedColumn, _, cx| this.move_column(dragged, id, cx)))
+    }
+
+    /// The column `dragged` was dropped on the head of `target`, whose place it takes.
+    fn move_column(&self, dragged: &DraggedColumn, target: ColumnId, cx: &mut Context<Self>) {
+        if !dragged.goes_to(target, cx.entity_id()) {
+            return;
+        }
+        // Another tab may have come to the front meanwhile, or a search.
+        let is_same = |view: &TabView| view.id == dragged.tab && !is_fixed(view);
+        let Some(view) = self.read_tab(cx).filter(is_same) else {
+            return;
+        };
+        let columns = moved_to(&view.columns, dragged.id, target);
+        if columns != view.columns {
+            self.arrange(cx, |explorer, cx| explorer.set_columns(columns, cx));
+        }
     }
 
     /// A header cell: a button that sorts by `key`, with the arrow when it is the sort.
@@ -382,7 +458,7 @@ impl FileList {
             folders_at: view.folders_at,
             group: view.group,
             // A search's or the Recycle Bin's columns are fixed; so is Group by in the grid.
-            fixed: view.find.is_some() || view.source.recycled(),
+            fixed: is_fixed(view),
             on_disk: {
                 let tab = self.explorer.read(cx).pane_tab(self.pane);
                 tab.is_some_and(|tab| tab.says_on_disk(state::settings(cx)))
@@ -460,7 +536,7 @@ impl FileList {
                 let next = if is_shown {
                     data.columns.iter().copied().filter(|&c| c != id).collect()
                 } else {
-                    data.with_column(id)
+                    with_column(&data.columns, id)
                 };
                 cx.emit(FileListEvent::SetColumns { columns: next });
                 // Nothing is in it before the person has agreed to the plugin.
@@ -484,7 +560,7 @@ impl FileList {
                 // Sorted by a column that isn't shown: it shows.
                 if let Some(id) = column.filter(|id| !data.fixed && !data.columns.contains(id)) {
                     cx.emit(FileListEvent::SetColumns {
-                        columns: data.with_column(id),
+                        columns: with_column(&data.columns, id),
                     });
                 }
             }
@@ -582,13 +658,6 @@ struct HeaderMenu {
 }
 
 impl HeaderMenu {
-    /// The columns shown with `id` added, in their usual order.
-    fn with_column(&self, id: ColumnId) -> Vec<ColumnId> {
-        let mut all = self.columns.clone();
-        all.push(id);
-        glint_model::columns::in_order(&all)
-    }
-
     /// The rows, each carrying what choosing it does.
     fn nodes(&self) -> Vec<Node> {
         let mut nodes = Vec::new();

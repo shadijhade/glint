@@ -145,10 +145,7 @@ fn a_folder_is_sorted_by_a_plugins_column_once_that_is_handed_in(cx: &mut TestAp
     rig.run(cx, |e, cx| e.set_columns(shown.to_vec(), cx));
     let tab = rig.read(cx, Explorer::active_tab_id);
     let columns = rig.read(cx, |e| e.tab(tab).map(|tab| tab.columns.clone()));
-    assert_eq!(
-        columns,
-        Some(vec![ColumnId::Modified, ColumnId::Plugin(commit), ColumnId::Size])
-    );
+    assert_eq!(columns, Some(shown.to_vec()), "in the order they were put in");
 
     let wants = |rig: &Rig, cx: &TestAppContext| rig.read(cx, |e| e.wants_row_cells(tab));
     assert_eq!(wants(&rig, cx), None);

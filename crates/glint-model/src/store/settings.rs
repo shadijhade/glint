@@ -2,7 +2,7 @@
 
 use super::saved_paths::PathOut;
 use super::{PathsOut, ViewMode, read_paths};
-use crate::columns::ColumnId;
+use crate::columns::{ColumnId, with_column};
 use crate::custom::{CustomCommand, read_commands};
 use crate::entries::{FoldersAt, Sort, SortKey};
 use crate::file_dialog::FileDialogSettings;
@@ -1096,7 +1096,7 @@ impl Settings {
         self.list.on_disk = on;
         self.list_columns.retain(|column| *column != ColumnId::OnDisk);
         if on {
-            self.list_columns.push(ColumnId::OnDisk);
+            self.list_columns = with_column(&self.list_columns, ColumnId::OnDisk);
         }
     }
 
