@@ -3329,6 +3329,7 @@ msgid "Themes"
 msgstr ""
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/pages.rs

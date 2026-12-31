@@ -1,0 +1,22 @@
+[package]
+name = "glint-studio"
+description = "The Theme Studio: a plugin of Glint's own makers whose code is this program, which makes themes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`): Glint starts it once it has checked that
+# Glint's makers signed it, and talks to it over its standard input and output.
+[[bin]]
+name = "glint-theme-studio"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order"] }
+# What a theme is, the messages that Glint and a plugin's code say to each other, and the words in ten languages.
+glint-model = { path = "../glint-model" }

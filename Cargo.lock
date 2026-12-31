@@ -2762,6 +2762,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "glint-studio"
+version = "1.2.0"
+dependencies = [
+ "glint-model",
+ "serde_json",
+]
+
+[[package]]
 name = "glint-ui"
 version = "1.2.0"
 dependencies = [
