@@ -49,6 +49,7 @@ pub mod mosaic;
 pub mod natural;
 pub mod num;
 pub mod page_text;
+pub mod parts;
 pub mod path_json;
 pub mod paths;
 pub mod plain;

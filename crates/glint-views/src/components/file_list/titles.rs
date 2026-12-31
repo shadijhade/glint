@@ -1,14 +1,12 @@
-//! A grouped list's titles. A press on one selects its group, and the title of the group whose rows are at the top of the
-//! list stays there while they scroll by.
+//! A grouped list's titles ([`group_titles`]). The title of the group whose rows are at the top of the list stays there
+//! while they scroll by, and what is in view stays where it is while groups are folded.
 
-use super::cells::header_count;
 use super::pointer::layout_rows;
-use super::{FileList, ROW_HEIGHT};
-use crate::components::menus::tooltip_under;
-use crate::explorer::Rows;
+use super::{FileList, Frame, ROW_HEIGHT, TabView};
+use crate::components::group_titles::{self, TitleState};
+use crate::explorer::{Line, Rows};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
-use crate::{t, theme};
 use glint_model::groups::GroupHeader;
 use glint_model::num::{nearest_f32, saturating_usize};
 use gpui_kit::{ContentMask, UniformList, canvas};
@@ -17,18 +15,58 @@ use gpui_kit::{ContentMask, UniformList, canvas};
 /// line shows, as the title of the next group pushes it out. None where each title is in its own place: at the very top,
 /// and in a list that isn't grouped.
 fn on_top(rows: &Rows, scrolled: f32, line: f32) -> Option<(usize, f32)> {
-    let headers = &rows.groups().filter(|_| rows.is_grouped())?.headers;
+    let headers = rows.headers();
     if scrolled <= 0. || line <= 0. {
         return None;
     }
-    // A title is on the line above its group's first row.
-    let at = |header: &GroupHeader| (nearest_f32(layout_rows::line_of_row(rows, header.first)) - 1.) * line;
+    let at = |header: &GroupHeader| nearest_f32(header.line) * line;
     let next = headers.partition_point(|header| at(header) <= scrolled);
     let room = headers.get(next).map_or(line, |header| at(header) - scrolled);
     Some((next.checked_sub(1)?, room.min(line)))
 }
 
+/// How many lines at the top of the list are over the row `at` once it is scrolled to: the title that stays there, but not
+/// over a title.
+pub(super) fn over(rows: &Rows, at: usize) -> usize {
+    usize::from(rows.is_grouped() && rows.folded_at(at).is_none())
+}
+
+/// Where a list goes that is scrolled down by `scrolled`, with lines `line` high, when the groups of `old` are folded as
+/// in `new`, the same rows: what is at its top stays there, or the title of its group.
+fn as_folded(old: &Rows, new: &Rows, scrolled: f32, line: f32) -> f32 {
+    let top = (scrolled / line).floor();
+    let into = scrolled - top * line;
+    let there = |at: usize| nearest_f32(at) * line;
+    match old.line(saturating_usize(top)) {
+        Line::Header(group, _) => new
+            .headers()
+            .get(group)
+            .map_or(scrolled, |header| there(header.line) + into),
+        Line::Row(row) if new.folded_at(row).is_some() => there(layout_rows::line_of_row(new, row)),
+        Line::Row(row) => there(layout_rows::line_of_row(new, row)) + into,
+        Line::Hit(_) | Line::Blank => scrolled,
+    }
+}
+
 impl FileList {
+    /// Groups were folded or unfolded since the last frame: what was at the top of the view stays there. An item that a key
+    /// unfolded the group of is brought into view.
+    pub(super) fn stay_as_folded(&mut self, view: &TabView, window: &Window) {
+        let old = &self.frame.rows;
+        if self.frame.tab != view.id || !old.same_lists(&view.rows) || old.layout() == view.rows.layout() {
+            return;
+        }
+        let line = f32::from(ROW_HEIGHT.to_pixels(window.rem_size())).max(1.);
+        let scrolled = self.scroll_top();
+        let top = as_folded(old, &view.rows, scrolled, line);
+        if (top - scrolled).abs() > f32::EPSILON {
+            self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
+        }
+        if view.selection.len() == 1 {
+            self.shown.scrolled_to = None;
+        }
+    }
+
     /// The row of `rows` at `at`, in window pixels. None beside the rows, and on a title, also on the one that stays at
     /// the top, over a row.
     pub(super) fn row_at(&self, rows: &Rows, at: Point<Pixels>, window: &Window) -> Option<usize> {
@@ -95,7 +133,7 @@ impl FileList {
             .on_mouse_down(left.0, left.1)
             .on_mouse_down(right.0, right.1)
             .on_mouse_down(middle.0, middle.1)
-            .child(Self::group_title(header, group, &self.frame.tokens, cx))
+            .child(Self::group_title(&self.frame, header, group, &self.frame.tokens, cx))
             .test_support()
             .into_any_element();
         let at = place.origin + point(px(0.), shown - line);
@@ -103,58 +141,15 @@ impl FileList {
         Some((title, shown))
     }
 
-    /// A group's title line: its name, how many items it has and their size. A press on these selects the group; the
-    /// rest of the line is the empty part of the list.
-    pub(super) fn group_title(header: &GroupHeader, index: usize, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let counted = header_count(header.count, (header.size > 0).then_some(header.size));
-        let (first, over) = (header.first, t.accent);
-        let words = row_start()
-            .id(("file-group-title", index))
-            .role(Role::Button)
-            .aria_label(t!("Select the whole group"))
-            .aria_description(header.label.clone())
-            .ms(-1.5)
-            .px(space(1.5))
-            .gap(space(2.))
-            .rounded(theme::size::RADIUS_SM)
-            .hover(move |style| style.bg(over))
-            .tooltip(|window, cx| tooltip_under(t!("Select the whole group"), window, cx))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    cx.stop_propagation();
-                    this.take_focus(window, cx);
-                    let rows = this.frame.rows.clone();
-                    let add = event.modifiers.control || event.modifiers.platform;
-                    this.explorer
-                        .update(cx, |explorer, cx| explorer.select_group(&rows, first, add, cx));
-                }),
-            )
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(t.foreground)
-                    .child(isolate(header.label.clone())),
-            )
-            .child(div().text_color(t.muted_foreground).child(counted.clone()))
-            .test_support();
-        // Named groups, so a screen reader hears which kind the rows after one belong to.
-        row_start()
-            .id(("file-group", index))
-            .role(Role::Group)
-            .aria_label(header.label.clone())
-            .aria_description(counted)
-            .w_full()
-            .h(ROW_HEIGHT)
-            .flex_none()
-            .items_end()
-            .px(space(3.))
-            .pb(space(1.))
-            .border_b_1()
-            .border_color(t.border.opacity(0.7))
-            .text_size(theme::size::XS)
-            .child(words)
-            .test_support()
-            .into_any_element()
+    /// A group's title line. What is beside its words is the empty part of the list.
+    pub(super) fn group_title(
+        frame: &Frame,
+        header: &GroupHeader,
+        index: usize,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let state = TitleState::of(&frame.rows, header, (&frame.selected, frame.focus_at), frame.inactive);
+        group_titles::title(header, index, state, space(3.), t, cx)
     }
 }

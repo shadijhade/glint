@@ -3515,6 +3515,23 @@ msgstr ""
 "меняются, или отсортировать его снова"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse or expand this group"
+msgstr "Свернуть или развернуть эту группу"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse all groups"
+msgstr "Свернуть все группы"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand all groups"
+msgstr "Развернуть все группы"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -12640,11 +12657,6 @@ msgstr "Во всех папках, пока вы снова не выключи
 msgid "what .gitignore files list"
 msgstr "то, что перечислено в файлах .gitignore"
 
-#: crates/glint-views/src/components/file_list/titles.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Select the whole group"
-msgstr "Выделить всю группу"
-
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
 msgstr "Частые папки"
@@ -12704,6 +12716,19 @@ msgstr "{month} {year}"
 #: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "Месяцы"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Expand group"
+msgstr "Развернуть группу"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Collapse group"
+msgstr "Свернуть группу"
+
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "Выделить всю группу"
 
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "tab"
@@ -16615,6 +16640,19 @@ msgstr ""
 "размеры и дату съёмки). Если выключено, все папки отсортированы одинаково, а "
 "вкладка показывает их все в том виде, который вы в ней выбрали. Столбцы "
 "выбираются правым кликом по заголовку списка"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group Downloads by date"
+msgstr "Группировать «Загрузки» по дате"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a "
+"folder's right-click menu, does it for any folder"
+msgstr ""
+"Сегодня, Вчера, Ранее на этой неделе, как в Проводнике. «Группировка» в "
+"контекстном меню папки делает это для любой папки"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

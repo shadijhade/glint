@@ -5,7 +5,8 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use chrono::{Datelike, Days, Local, NaiveDate, TimeZone};
 
@@ -313,17 +314,50 @@ pub fn group_of(entry: &FileEntry, by: GroupBy, now: i64, size_of: Option<&SizeO
     group_in(entry, by, FoldersAt::First, bounds.as_ref(), size_of, None)
 }
 
-/// A header: its label, how many items it has and their size, and where its first row is.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A header: its label, how many items it has and their size, where its first row is, and its own place in the list.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GroupHeader {
     /// The header text, in the interface's language.
     pub label: String,
+    /// The header text in English, or as the files have it: what the group is told from the others by, whatever the
+    /// interface speaks. Empty for a group without a name, which doesn't fold.
+    pub key: String,
     /// The number of items in the group.
     pub count: usize,
     /// Their total size in bytes.
     pub size: u64,
     /// Index into `Grouped::rows` of the group's first row.
     pub first: usize,
+    /// The header's own line in the list.
+    pub line: usize,
+    /// The group's rows aren't shown, only its header.
+    pub folded: bool,
+}
+
+/// The groups that are folded, by [`GroupHeader::key`].
+pub type Folds = Arc<BTreeSet<String>>;
+
+/// Folds the groups in `folds` and unfolds the others, and lays the list out again: its lines, and each row's line, by
+/// its place, as in [`GroupedOrder`]. The rows of a folded group stay where they are among the rows and have no line of
+/// their own: theirs is the header's. `headers` follow one another and have `row_count` rows together.
+pub fn lay_lines(headers: &mut [GroupHeader], folds: &BTreeSet<String>, row_count: usize) -> (Vec<i32>, Vec<i32>) {
+    let mut lines: Vec<i32> = Vec::with_capacity(row_count + headers.len());
+    let mut line_of: Vec<i32> = Vec::with_capacity(row_count);
+    for (at, header) in headers.iter_mut().enumerate() {
+        header.line = lines.len();
+        header.folded = !header.key.is_empty() && folds.contains(&header.key);
+        lines.push(-1 - line_number(at));
+        let rows = header.first..header.first + header.count;
+        if header.folded {
+            line_of.resize(line_of.len() + header.count, line_number(header.line));
+        } else {
+            for row in rows {
+                line_of.push(line_number(lines.len()));
+                lines.push(line_number(row));
+            }
+        }
+    }
+    (lines, line_of)
 }
 
 /// Rows grouped: the rows, ordered group by group (each group keeping its order), and the headers.
@@ -411,29 +445,23 @@ fn ungrouped_order<E: std::borrow::Borrow<FileEntry>>(rows: &[E], size_of: Optio
         };
     }
     let mut total_size = 0u64;
-    let mut order = Vec::with_capacity(rows.len());
-    let mut lines = Vec::with_capacity(rows.len() + 1);
-    let mut line_of = Vec::with_capacity(rows.len());
-    lines.push(-1);
-    for (i, entry) in rows.iter().enumerate() {
+    for entry in rows {
         let entry = entry.borrow();
         total_size += if entry.dir {
             size_of.and_then(|f| f(entry)).unwrap_or(0)
         } else {
             entry.size
         };
-        line_of.push(line_number(lines.len()));
-        lines.push(line_number(i));
-        order.push(i);
     }
+    let mut headers = vec![GroupHeader {
+        count: rows.len(),
+        size: total_size,
+        ..GroupHeader::default()
+    }];
+    let (lines, line_of) = lay_lines(&mut headers, &BTreeSet::new(), rows.len());
     GroupedOrder {
-        order,
-        headers: vec![GroupHeader {
-            label: String::new(),
-            count: rows.len(),
-            size: total_size,
-            first: 0,
-        }],
+        order: (0..rows.len()).collect(),
+        headers,
         lines,
         line_of,
     }
@@ -513,35 +541,23 @@ fn order_buckets(mut buckets: Vec<Bucket>, row_count: usize) -> GroupedOrder {
 
     let mut order: Vec<usize> = Vec::with_capacity(row_count);
     let mut headers: Vec<GroupHeader> = Vec::with_capacity(buckets.len());
-    let mut lines: Vec<i32> = Vec::with_capacity(row_count + buckets.len());
-    let mut line_of: Vec<i32> = vec![0; row_count];
-    let mut current: Option<String> = None;
 
     for bucket in buckets {
-        if current.as_deref() != Some(bucket.group.label.as_ref()) {
-            let said = bucket.group.said();
-            current = Some(bucket.group.label.into_owned());
+        if headers.last().is_none_or(|header| header.key != bucket.group.label) {
             headers.push(GroupHeader {
-                label: said,
-                count: 0,
-                size: 0,
+                label: bucket.group.said(),
+                key: bucket.group.label.into_owned(),
                 first: order.len(),
+                ..GroupHeader::default()
             });
-            lines.push(-line_number(headers.len()));
         }
         if let Some(header) = headers.last_mut() {
             header.count += bucket.indices.len();
             header.size += bucket.size;
         }
-        for i in bucket.indices {
-            let pos = order.len();
-            if let Some(slot) = line_of.get_mut(pos) {
-                *slot = line_number(lines.len());
-            }
-            lines.push(line_number(pos));
-            order.push(i);
-        }
+        order.extend(bucket.indices);
     }
+    let (lines, line_of) = lay_lines(&mut headers, &BTreeSet::new(), order.len());
     GroupedOrder {
         order,
         headers,

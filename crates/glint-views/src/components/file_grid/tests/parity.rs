@@ -164,7 +164,9 @@ fn with_everything_selected_the_menu_key_asks_for_the_menu_of_that(cx: &mut Test
         e.select_all(&rows, cx);
     });
     assert_eq!(env.focus(), None);
-    env.grid.update(&mut env.visual, FileGrid::keyboard_menu);
+    let grid = env.grid.clone();
+    env.visual
+        .update(|window, cx| grid.update(cx, |grid, cx| grid.keyboard_menu(window, cx)));
     let asked = asked.borrow();
     assert!(
         matches!(asked.last(), Some(FileGridEvent::ContextMenu { .. })),

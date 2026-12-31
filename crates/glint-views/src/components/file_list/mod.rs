@@ -30,7 +30,7 @@ mod tests;
 mod thumbs;
 mod titles;
 
-pub(crate) use cells::{FLASH, flash_strength, link_words};
+pub(crate) use cells::{FLASH, flash_strength, header_count, link_words};
 pub use cells::{ROW_HEIGHT, drop_path};
 pub(crate) use press::{goes_up, open_pressed};
 pub use rename::{
@@ -48,6 +48,7 @@ use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};
 use crate::components::dragged_mark::{self, Onto};
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
+use crate::components::group_titles::{Grouped, TitleMenu};
 use crate::components::held_files::HeldFiles;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
@@ -328,6 +329,8 @@ pub(crate) struct Frame {
     pub rows: Rows,
     pub selected: Selection,
     pub focus_path: Option<PathBuf>,
+    /// The row that it is on.
+    pub focus_at: Option<usize>,
     pub renaming: Option<PathBuf>,
     pub tracks: Vec<Track>,
     /// Those of them that are plugins' columns.
@@ -537,6 +540,8 @@ pub struct FileList {
     header_menu: Option<header::HeaderOpen>,
     /// When a press on the header closed that menu.
     header_dismissed: Option<Instant>,
+    /// The menu of a group's title, while it is open.
+    title_menu: Option<TitleMenu>,
     /// The right button being handled went down on the head of this column.
     on_head: Option<ColumnId>,
     /// Where the column being dragged by its head would land.
@@ -642,6 +647,7 @@ impl FileList {
             resizing: None,
             eased: calm::Eased::default(),
             header_menu: None,
+            title_menu: None,
             header_dismissed: None,
             on_head: None,
             lands: None,
@@ -1004,9 +1010,7 @@ impl FileList {
         if let Some(path) = self.to_top.take()
             && let Some(index) = view.rows.position_of(&path)
         {
-            // Not under the title that stays at the top.
-            let title = usize::from(view.rows.is_grouped());
-            let line = layout_rows::line_of_row(&view.rows, index).saturating_sub(title);
+            let line = layout_rows::line_of_row(&view.rows, index).saturating_sub(titles::over(&view.rows, index));
             let top = nearest_f32(line) * f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
             self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
         }
@@ -1099,10 +1103,8 @@ impl FileList {
         if self.shown.scrolled_to != focus_index {
             if !restoring && let Some(index) = focus_index {
                 let line = layout_rows::line_of_row(&view.rows, index);
-                // Not under the title that stays at the top.
-                let title = usize::from(view.rows.is_grouped());
                 self.scroll
-                    .scroll_to_item_with_offset(line, ScrollStrategy::Nearest, title);
+                    .scroll_to_item_with_offset(line, ScrollStrategy::Nearest, titles::over(&view.rows, index));
             }
             self.shown.scrolled_to = focus_index;
         }
@@ -1282,6 +1284,7 @@ impl Frame {
             rows: Rows::empty(),
             selected: Selection::default(),
             focus_path: None,
+            focus_at: None,
             renaming: None,
             tracks: Vec::new(),
             added: Vec::new(),
@@ -1334,6 +1337,24 @@ impl Frame {
     }
 }
 
+impl Grouped for FileList {
+    fn pane(&self) -> usize {
+        self.pane
+    }
+
+    fn explorer(&self) -> Entity<Explorer> {
+        self.explorer.clone()
+    }
+
+    fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.take_focus(window, cx);
+    }
+
+    fn title_menu(&mut self) -> &mut Option<TitleMenu> {
+        &mut self.title_menu
+    }
+}
+
 impl Focusable for FileList {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
@@ -1346,6 +1367,10 @@ impl FileList {
     fn settle_rows(&mut self, view: &TabView, window: &Window, cx: &App) {
         let old = self.frame.clone();
         if old.rows.same_lists(&view.rows) {
+            // Folded or unfolded, all under a title moves by as much as it may have: it is shown where it is.
+            if old.rows.layout() != view.rows.layout() {
+                self.settle = None;
+            }
             return;
         }
         let same_list =
@@ -1423,6 +1448,7 @@ impl FileList {
             rows: view.rows.clone(),
             selected: view.selection.clone(),
             focus_path: view.selection.focus().map(Path::to_path_buf),
+            focus_at: self.shown.focus.as_ref().and_then(|(_, at)| *at),
             renaming: view.renaming.clone(),
             media: if tracks
                 .iter()
@@ -1668,8 +1694,11 @@ impl FileList {
             .size_full()
             .min_h_0()
             .relative()
-            // The header's menu is in it, and has the keys while it is open: Enter chooses there, and opens no file.
-            .when(self.header_menu.is_none(), |root| root.key_context("FileList"));
+            // The menus of the header and of a group are in it, and have the keys while they are open: Enter chooses there,
+            // and opens no file.
+            .when(self.header_menu.is_none() && self.title_menu.is_none(), |root| {
+                root.key_context("FileList")
+            });
         let reading = crate::perf::span("list read tab");
         let Some(view) = self.read_tab(cx) else {
             let root = root.aria_label(t!("Files")).track_focus(&self.focus);
@@ -1677,6 +1706,7 @@ impl FileList {
         };
         drop(reading);
         let syncing = crate::perf::span("list sync");
+        self.stay_as_folded(&view, window);
         self.sync(&view, window, cx);
         self.settle_rows(&view, window, cx);
         drop(syncing);
@@ -1730,6 +1760,7 @@ impl FileList {
             .children(header)
             .child(area)
             .children(self.header_menu_layer())
+            .children(self.title_menu.as_ref().map(TitleMenu::layer))
             // The folder shown takes the files: a dashed outline round the list.
             .when(folder_drop, |this| {
                 this.child(

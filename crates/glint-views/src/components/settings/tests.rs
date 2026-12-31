@@ -754,6 +754,10 @@ fn a_switch_and_its_label_change_the_settings(cx: &mut TestAppContext) {
     assert!(settings(&mut visual).folder.per_folder_views);
     click(&mut visual, "settings-switch-per-folder-views");
     assert!(!settings(&mut visual).folder.per_folder_views);
+    // Downloads in groups by date is off by default.
+    assert!(!settings(&mut visual).list.group_downloads);
+    click(&mut visual, "settings-switch-group-downloads");
+    assert!(settings(&mut visual).list.group_downloads);
     // The folders have three places.
     for (i, at) in FoldersAt::ALL.into_iter().enumerate().rev() {
         click(&mut visual, &format!("settings-choice-folders-at-{i}"));

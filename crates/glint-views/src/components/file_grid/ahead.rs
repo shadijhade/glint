@@ -12,9 +12,8 @@ use super::thumbnail::{Thumbnails, Want, is_eligible};
 use crate::explorer::Rows;
 use crate::kit::prelude::*;
 use glint_model::grid::GridRoom;
-use glint_model::tiling::Tiling;
+use glint_model::tiling::{Items, Tiling};
 use std::hash::{Hash, Hasher};
-use std::ops::Range;
 
 /// The most thumbnails asked for ahead at once: a screenful of the biggest windows, not a whole folder.
 const MAX_AHEAD: usize = 160;
@@ -52,7 +51,7 @@ pub(super) struct ScrollAhead {
     /// A fingerprint of what the grid shows (folder, number of items, tile size, scale): another one starts over.
     context: u64,
     /// The items last asked for ahead and the direction, so the same ones are not asked again.
-    asked: Option<(Range<usize>, i8)>,
+    asked: Option<(Items, i8)>,
     /// The tab the prefetches were asked in.
     lane: String,
 }
@@ -107,14 +106,14 @@ impl ScrollAhead {
         }
         self.asked = Some((ahead.clone(), dir));
         // Nothing on screen has a thumbnail (folders, plain documents): the folder is not one to prefetch for.
-        let mut on_screen = tiling.items_in(lines);
-        if ahead.is_empty() || !on_screen.any(|i| rows.get(i).is_some_and(is_eligible)) {
+        let on_screen = tiling.items_in(lines);
+        if ahead.is_empty() || !on_screen.iter().any(|i| rows.get(i).is_some_and(is_eligible)) {
             return;
         }
         let nearest_first: Box<dyn Iterator<Item = usize>> = if dir > 0 {
-            Box::new(ahead)
+            Box::new(ahead.iter())
         } else {
-            Box::new(ahead.rev())
+            Box::new(ahead.iter().rev())
         };
         let wants: Vec<Want> = nearest_first
             .filter_map(|i| Some((i, rows.get(i)?)))

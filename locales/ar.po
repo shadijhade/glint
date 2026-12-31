@@ -3551,6 +3551,23 @@ msgstr ""
 "مجددًا"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse or expand this group"
+msgstr "طي هذه المجموعة أو توسيعها"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse all groups"
+msgstr "طي كل المجموعات"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand all groups"
+msgstr "توسيع كل المجموعات"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -12754,11 +12771,6 @@ msgstr "في كل المجلدات، إلى أن توقف ذلك مجددًا ({
 msgid "what .gitignore files list"
 msgstr "ما تدرجه ملفات .gitignore"
 
-#: crates/glint-views/src/components/file_list/titles.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Select the whole group"
-msgstr "تحديد المجموعة كلها"
-
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
 msgstr "المجلدات المتكررة"
@@ -12818,6 +12830,19 @@ msgstr "{month} {year}"
 #: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "الأشهر"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Expand group"
+msgstr "توسيع المجموعة"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Collapse group"
+msgstr "طي المجموعة"
+
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "تحديد المجموعة كلها"
 
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "tab"
@@ -16943,6 +16968,19 @@ msgstr ""
 "يناسب نوعه (يعرض مجلد الصور الأبعاد وتاريخ التقاط كل صورة). وعند إيقافه "
 "تُفرز المجلدات كلها بالطريقة نفسها، وتعرضها علامة التبويب كلها بطريقة العرض "
 "التي تختارها فيها. انقر بزر الماوس الأيمن فوق رأس القائمة لاختيار الأعمدة"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group Downloads by date"
+msgstr "تجميع التنزيلات حسب التاريخ"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a "
+"folder's right-click menu, does it for any folder"
+msgstr ""
+"اليوم وأمس وفي وقت سابق من هذا الأسبوع، كما يفعل مستكشف الملفات. يفعل «تجميع "
+"حسب» في القائمة المختصرة للمجلد ذلك لأي مجلد"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

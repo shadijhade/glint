@@ -501,6 +501,8 @@ pub struct Tab {
     /// What was selected before two or more items of it were dropped at once, until the tab shows another folder or
     /// search ([`Explorer::reselect`](super::Explorer::reselect)).
     pub(super) lost: Option<Selection>,
+    /// Items to be seen, whose groups unfold once the rows have them ([`Explorer::unfold_to`](super::Explorer::unfold_to)).
+    pub(super) to_see: Vec<PathBuf>,
     /// What [`Explorer::select_newest`](super::Explorer::select_newest) selected last.
     pub(super) newest: Option<PathBuf>,
     /// The files that changed since the folder was last open, as it was opened, until they are pointed at
@@ -617,6 +619,7 @@ impl Tab {
                 focus: None,
             },
             lost: None,
+            to_see: Vec::new(),
             newest: None,
             changed: None,
             chosen: None,

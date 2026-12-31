@@ -76,6 +76,10 @@ mod commands {
             DiskUsage,
             ToggleTimeMachine,
             FreezeOrder,
+            // The groups of what is shown: the one that the keyboard is in, or all of them
+            FoldGroup,
+            FoldAllGroups,
+            UnfoldAllGroups,
             CleanUp,
             // The file list
             OpenItem,

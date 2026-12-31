@@ -309,7 +309,10 @@ fn a_group_is_selected_from_the_palette_only_where_there_are_groups() {
         ..in_folder()
     };
     assert!(matches!(change(&grouped, "select-group"), Change::SelectGroup));
-    assert!(!listed(&in_folder(), "select-group"));
+    for command in ["select-group", "fold-group", "fold-all-groups", "unfold-all-groups"] {
+        assert!(listed(&grouped, command), "{command}");
+        assert!(!listed(&in_folder(), command), "{command}");
+    }
 }
 
 #[test]

@@ -93,6 +93,7 @@ impl Explorer {
             t.selection.anchor = Some(path.to_path_buf());
             t.selection.focus = Some(path.to_path_buf());
         });
+        self.unfold_to(tab, vec![path.to_path_buf()], cx);
         cx.emit(ExplorerEvent::SelectionChanged(tab));
         self.tab_changed(tab, cx);
     }
@@ -518,6 +519,7 @@ impl Explorer {
         }
         if !went_on {
             self.replace_selection(tab, Selection::only(renamed), cx);
+            self.unfold_to(tab, vec![renamed.to_path_buf()], cx);
         }
         None
     }

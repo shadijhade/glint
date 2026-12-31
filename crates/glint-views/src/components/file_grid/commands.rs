@@ -1,9 +1,11 @@
 //! What the keyboard does on the grid: a key no binding took, Enter, Ctrl+Enter and the menu key.
 
-use super::{Context, FileGrid, FileGridEvent, KeyDownEvent, Metrics, Path, Rows, Selection, Window, i18n, point};
+use super::{Context, FileGrid, FileGridEvent, KeyDownEvent, Metrics, Path, Rows, Selection, Window, i18n, point, px};
 use crate::components::cursor::cursor_move;
+use crate::components::group_titles;
 use crate::components::type_ahead;
 use crate::theme;
+use glint_model::num::nearest_f32;
 
 impl FileGrid {
     /// A key that no binding took: the keys the grid and the list share.
@@ -38,6 +40,10 @@ impl FileGrid {
                 if modifiers.shift {
                     self.explorer
                         .update(cx, |explorer, cx| explorer.select_range(&rows, to, ctrl, cx));
+                } else if rows.folded_at(to).is_some() {
+                    // The title of a folded group: nothing is selected, or with Ctrl what was.
+                    self.explorer
+                        .update(cx, |explorer, cx| explorer.focus_folded(to, ctrl, cx));
                 } else if ctrl {
                     // Only the cursor moves; the view follows it when it is drawn.
                     self.explorer
@@ -51,8 +57,15 @@ impl FileGrid {
         }
 
         match (keystroke.key.as_str(), ctrl, modifiers.alt) {
-            // Ctrl+Space: the focused item in or out of the selection.
+            // Ctrl+Space: the focused item in or out of the selection, or all of a folded group.
             ("space", true, false) => {
+                let at = Self::focus_index(&rows, &selection);
+                if let Some(folded) = at.filter(|&at| rows.folded_at(at).is_some()) {
+                    cx.stop_propagation();
+                    self.explorer
+                        .update(cx, |explorer, cx| explorer.select_group(&rows, folded, true, cx));
+                    return;
+                }
                 if let Some(focus) = selection.focus().map(Path::to_path_buf) {
                     cx.stop_propagation();
                     self.explorer
@@ -103,20 +116,25 @@ impl FileGrid {
         }
     }
 
-    /// Space: a part of the name being typed, or else what it runs, which is the window's Quick Look at first.
+    /// Space: a part of the name being typed, or else what it runs, which is the window's Quick Look at first. On the title
+    /// of a folded group with nothing selected it unfolds that.
     pub(super) fn space(&mut self, cx: &mut Context<Self>) {
         match self.snapshot(cx) {
             Some((rows, selection)) if self.type_ahead.read(cx).takes_space(&rows, cx) => {
                 self.type_on(" ", &rows, &selection, cx);
             }
+            _ if group_titles::space_unfolds(&self.explorer, cx) => {}
             _ => cx.propagate(),
         }
     }
 
-    /// Enter: opens what is selected.
+    /// Enter: opens what is selected, or the folded group whose title the keyboard is on.
     pub(super) fn open_selected(&mut self, cx: &mut Context<Self>) {
-        self.explorer
-            .update(cx, |explorer, cx| explorer.open_selection(self.pane, cx));
+        self.explorer.update(cx, |explorer, cx| {
+            if !explorer.open_folded(cx) {
+                explorer.open_selection(self.pane, cx);
+            }
+        });
     }
 
     /// Ctrl+Enter: each selected folder (and archive) in a new tab.
@@ -128,7 +146,7 @@ impl FileGrid {
     /// Shift+F10 or the menu key: the menu of what is selected, at the focused tile's bottom-start corner (the
     /// bottom left in English, the bottom right in Arabic), kept inside the body. With no tile focused, at the first one
     /// selected; with nothing selected, the folder's.
-    pub(super) fn keyboard_menu(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn keyboard_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((rows, selection)) = self.snapshot(cx) else {
             return;
         };
@@ -146,6 +164,21 @@ impl FileGrid {
             return;
         };
         let body = self.body.get();
+        // On the title of a folded group it is the group's, under that.
+        if let Some(header) = rows.folded_at(at) {
+            let title = self.metrics.as_ref().and_then(|metrics| metrics.tiling.band(at));
+            let Some((begins, height)) = title else { return };
+            let rem = theme::rem_size(cx);
+            let start = if i18n::is_rtl() {
+                body.right() - rem * 1.5
+            } else {
+                body.left() + rem * 1.5
+            };
+            let under = body.top() + px(nearest_f32(begins) + height - self.scroll_top());
+            let at = point(start, under.clamp(body.top(), body.bottom()));
+            group_titles::open_menu(self, header, at, window, cx);
+            return;
+        }
         let tile = |metrics: &Metrics| metrics.tile_in(at, body, self.scroll_top());
         let (Some(entry), Some(tile)) = (rows.get(at), self.metrics.as_ref().and_then(tile)) else {
             return;

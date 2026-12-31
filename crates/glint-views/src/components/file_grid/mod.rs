@@ -42,6 +42,7 @@ use crate::components::dragged_mark::{self, Onto};
 use crate::components::file_list::calm::{self, Eased};
 use crate::components::file_list::lego;
 use crate::components::file_list::name_click::NameClick;
+use crate::components::group_titles::{Grouped, TitleMenu};
 use crate::components::held_files::HeldFiles;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
@@ -153,9 +154,9 @@ impl Tiles {
     pub fn picture_of(&self, path: &Path) -> Option<Bounds<Pixels>> {
         let (metrics, at) = (&self.metrics, self.rows.position_of(path)?);
         let tile = metrics.tile_in(at, self.body, self.scroll_top)?;
-        let (top, side) = match &metrics.tiling {
-            Tiling::Even { .. } => (tile::picture_top(metrics.room.rem), self.side),
-            Tiling::Wall(wall) => photos::picture_in(&metrics.room, wall, at, self.rows.get(at)?)?,
+        let (top, side) = match metrics.tiling.wall() {
+            Some(wall) => photos::picture_in(&metrics.room, wall, at, self.rows.get(at)?)?,
+            None => (tile::picture_top(metrics.room.rem), self.side),
         };
         // The picture is in the middle of its tile.
         let corner = point(tile.center().x - px(side / 2.), tile.top() + px(top - metrics.inset));
@@ -365,6 +366,8 @@ pub struct FileGrid {
     /// What the folders read ahead hold: their tiles say it.
     peeks: crate::components::file_list::Peeks,
     type_ahead: Entity<TypeAhead>,
+    /// The menu of a group's title, while it is open.
+    title_menu: Option<TitleMenu>,
     /// The scrub overlay of the video tile the pointer is on.
     scrub: scrub::ScrubSlot,
     /// The box that renames a tile in place (F2): it follows `Tab::renaming`.
@@ -473,6 +476,7 @@ impl FileGrid {
             wheel: crate::stage::Notches::default(),
             peeks: crate::components::file_list::Peeks::default(),
             type_ahead: cx.new(|_| TypeAhead::new(glint_win::input::keyboards)),
+            title_menu: None,
             scrub: scrub::ScrubSlot::default(),
             rename: None,
             thumb: 0.,
@@ -692,7 +696,9 @@ impl FileGrid {
             Tiling::Even { fit, .. } => self
                 .scroll
                 .scroll_to_item(at / fit.cols.max(1), ScrollStrategy::Nearest),
-            Tiling::Wall(_) => self.set_scroll_top(m.tiling.top_to_show(at, self.scroll_top(), m.body_height)),
+            Tiling::Wall(_) | Tiling::Parts(_) => {
+                self.set_scroll_top(m.tiling.top_to_show(at, self.scroll_top(), m.body_height));
+            }
         }
     }
 
@@ -819,10 +825,10 @@ impl Measured {
             tiling: self.tiling.clone(),
             room: self.room,
             gutter: self.gutter,
-            inset: match &self.tiling {
-                Tiling::Even { .. } => self.room.rem * 0.125,
-                Tiling::Wall(wall) => wall.room().inset(),
-            },
+            inset: self
+                .tiling
+                .wall()
+                .map_or(self.room.rem * 0.125, |wall| wall.room().inset()),
         }
     }
 }
@@ -897,7 +903,8 @@ impl FileGrid {
             .role(Role::Group)
             .aria_label(scope.name())
             .relative()
-            .key_context("FileList")
+            // A group's menu is in it, and has the keys while it is open.
+            .when(self.title_menu.is_none(), |grid| grid.key_context("FileList"))
             .track_focus(&self.focus)
             .size_full()
             .min_h_0()
@@ -922,7 +929,7 @@ impl FileGrid {
             .on_action(cx.listener(|this, _: &GridLarger, _, cx| this.zoom_tiles(1, cx)))
             .on_action(cx.listener(|this, _: &GridSmaller, _, cx| this.zoom_tiles(-1, cx)))
             .on_action(cx.listener(|this, _: &GridReset, _, cx| this.zoom_tiles(0, cx)))
-            .on_action(cx.listener(|this, _: &ShowItemMenu, _, cx| this.keyboard_menu(cx)))
+            .on_action(cx.listener(|this, _: &ShowItemMenu, window, cx| this.keyboard_menu(window, cx)))
             // Files dropped in (from File Explorer, the desktop, the other pane): every grid hears every move and
             // answers when the pointer is over it.
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
@@ -946,6 +953,25 @@ impl FileGrid {
                     .bg(tokens.primary.opacity(0.05))
             }))
             .into_any_element()
+    }
+}
+
+impl Grouped for FileGrid {
+    fn pane(&self) -> usize {
+        self.pane
+    }
+
+    fn explorer(&self) -> Entity<Explorer> {
+        self.explorer.clone()
+    }
+
+    fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        self.activate_pane(cx);
+    }
+
+    fn title_menu(&mut self) -> &mut Option<TitleMenu> {
+        &mut self.title_menu
     }
 }
 

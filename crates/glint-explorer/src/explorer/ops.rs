@@ -20,7 +20,6 @@ use super::ops_types::{
     ItemResult, JobKind, MoveItem, OpNotice, OtherPane, Performed, PurgeAsk, RecycleAsk, Went, Working, Yes,
 };
 use super::source::Resolved;
-use super::tab::Selection;
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use super::undo_types::{UndoAction, UndoId, UndoWhat};
 use glint_core::marks::carry::Uncarried;
@@ -905,7 +904,8 @@ impl Explorer {
         let searched = t.find.is_some();
         // One that the filter hides may be selected still, and the next command would work on it.
         if let Some(next) = next.filter(|_| t.selected_paths().is_empty()) {
-            self.replace_selection(tab, Selection::only(next), cx);
+            let next = self.selection_at(tab, next);
+            self.replace_selection(tab, next, cx);
         }
         (!searched).then(|| self.reload(Some(tab), cx))
     }

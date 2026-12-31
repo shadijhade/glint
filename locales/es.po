@@ -3470,6 +3470,23 @@ msgstr ""
 "los archivos, o vuelve a ordenarla"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse or expand this group"
+msgstr "Contraer o expandir este grupo"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse all groups"
+msgstr "Contraer todos los grupos"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand all groups"
+msgstr "Expandir todos los grupos"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -12473,11 +12490,6 @@ msgstr "En todas las carpetas, hasta que lo vuelvas a desactivar ({0})"
 msgid "what .gitignore files list"
 msgstr "lo que indican los archivos .gitignore"
 
-#: crates/glint-views/src/components/file_list/titles.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Select the whole group"
-msgstr "Seleccionar todo el grupo"
-
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
 msgstr "Carpetas frecuentes"
@@ -12537,6 +12549,19 @@ msgstr "{month} de {year}"
 #: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "Meses"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Expand group"
+msgstr "Expandir grupo"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Collapse group"
+msgstr "Contraer grupo"
+
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "Seleccionar todo el grupo"
 
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "tab"
@@ -16183,6 +16208,20 @@ msgstr ""
 "fecha de captura). Si está desactivado, todas las carpetas se ordenan igual "
 "y una pestaña las muestra todas en la vista que elijas en ella. Haz clic "
 "derecho en el encabezado de la lista para elegir las columnas"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group Downloads by date"
+msgstr "Agrupar Descargas por fecha"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a "
+"folder's right-click menu, does it for any folder"
+msgstr ""
+"Hoy, Ayer, A principios de esta semana, como hace el Explorador de archivos. "
+"«Agrupar por», en el menú contextual de una carpeta, lo hace para cualquier "
+"carpeta"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

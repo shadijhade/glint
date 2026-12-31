@@ -69,10 +69,13 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Selects just this item (or nothing), and puts the focus and the anchor on it.
+    /// Selects just this item (or nothing), and puts the focus and the anchor on it. The group it is in unfolds.
     pub fn select_only(&mut self, path: Option<&Path>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         self.apply_selection(id, path.map(Selection::only).unwrap_or_default(), cx);
+        if let Some(path) = path {
+            self.unfold_to(id, vec![path.to_path_buf()], cx);
+        }
     }
 
     /// Selects again what was selected before a click or a key dropped two or more items of it, as far as they are still
@@ -118,7 +121,9 @@ impl Explorer {
                 anchor: first.clone(),
                 focus: first,
             };
+            let changed = selection.to_vec();
             self.apply_selection(id, selection, cx);
+            self.unfold_to(id, changed, cx);
         }
         cx.notify();
     }
@@ -136,8 +141,9 @@ impl Explorer {
             return;
         };
         let selection = Selection::only(&next);
-        tab.newest = Some(next);
+        tab.newest = Some(next.clone());
         self.apply_selection(id, selection, cx);
+        self.unfold_to(id, vec![next], cx);
     }
 
     /// Ctrl-click: adds the item to the selection, or takes it out; the focus and the anchor go to
@@ -160,7 +166,7 @@ impl Explorer {
     }
 
     /// Shift-selection from the anchor to row `to`; with `add` (Ctrl+Shift) it extends the selection instead
-    /// of replacing it. Does nothing if there is no such row.
+    /// of replacing it. A folded group at either end is taken whole. Does nothing if there is no such row.
     pub fn select_range(&mut self, rows: &Rows, to: usize, add: bool, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
@@ -178,7 +184,7 @@ impl Explorer {
         let Some(origin) = rows.get(from) else {
             return;
         };
-        let (first, last) = (from.min(to), from.max(to));
+        let (first, last) = rows.with_folded(from.min(to), from.max(to));
         let paths = if add {
             let mut paths = PathSet::clone(&was.paths);
             for i in first..=last {
@@ -201,9 +207,11 @@ impl Explorer {
 
     /// Selects the rows from `first` to `last` and nothing else, with the anchor on the first and the focus on the last:
     /// what [`Explorer::set_selection`] does with their paths, for the marquee over a list, which covers one run of rows.
-    /// Only the rows that come or go are added or taken away, however many it covers.
+    /// Only the rows that come or go are added or taken away, however many it covers. A folded group at either end is taken
+    /// whole.
     pub fn select_rows(&mut self, rows: &Rows, first: usize, last: usize, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
+        let (first, last) = rows.with_folded(first, last);
         let (Some(tab), Some(anchor), Some(focus)) = (self.tabs.get(&id), rows.get(first), rows.get(last)) else {
             return;
         };
@@ -275,8 +283,9 @@ impl Explorer {
         } else {
             PathSet::default()
         };
-        for row in found {
-            paths.insert(&row.path);
+        let matched: Vec<PathBuf> = found.iter().map(|row| row.path.clone()).collect();
+        for path in &matched {
+            paths.insert(path);
         }
         let selection = Selection {
             paths: Arc::new(paths),
@@ -284,6 +293,7 @@ impl Explorer {
             focus: Some(first),
         };
         self.apply_selection(id, selection, cx);
+        self.unfold_to(id, matched, cx);
     }
 
     /// What isn't selected, and only that, of `rows` (File Explorer's Invert selection).

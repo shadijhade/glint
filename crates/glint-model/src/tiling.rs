@@ -1,10 +1,14 @@
 //! Where the tiles of a view are, for all that asks (the pointer, the keys, the scroll): all alike in columns, as the grid
 //! has them ([`grid`](crate::grid)), or each as wide as its picture, as in the Photos view ([`wall`](crate::wall)).
 //!
+//! In groups, either has titles between ([`parts`](crate::parts)).
+//!
 //! What is along a row is counted from where the rows begin, without the space before the first tile.
 
 use crate::grid::{GridFit, Move, Point, grid_move, marquee_hits};
+use crate::groups::GroupHeader;
 use crate::num::{nearest_f32, nearest_f64, saturating_usize};
+use crate::parts::Parts;
 use crate::wall::{Cell, Wall};
 use std::ops::Range;
 use std::sync::Arc;
@@ -21,6 +25,50 @@ pub enum Tiling {
     },
     /// Each in the shape of its picture.
     Wall(Arc<Wall>),
+    /// Either of these in groups, each under its title.
+    Parts(Arc<Parts>),
+}
+
+impl Default for Tiling {
+    /// Nothing at all.
+    fn default() -> Self {
+        Tiling::Wall(Arc::default())
+    }
+}
+
+/// Items that are drawn, in order: runs of them, with those left out between that are in folded groups.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Items(Vec<Range<usize>>);
+
+impl Items {
+    /// The items in `pieces`, which follow one another.
+    #[must_use]
+    pub fn of(pieces: impl IntoIterator<Item = Range<usize>>) -> Items {
+        Items(pieces.into_iter().filter(|piece| !piece.is_empty()).collect())
+    }
+
+    /// The runs that they are in.
+    #[must_use]
+    pub fn pieces(&self) -> &[Range<usize>] {
+        &self.0
+    }
+
+    /// Each of them.
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = usize> + Clone + '_ {
+        self.0.iter().flat_map(Range::clone)
+    }
+
+    /// How many there are.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.iter().map(ExactSizeIterator::len).sum()
+    }
+
+    /// Whether there are none.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 /// What stays where it is in the view while the tiles are laid out anew.
@@ -41,6 +89,16 @@ impl Held {
 }
 
 impl Tiling {
+    /// These in the groups that `headers` head, each under a title that is `title` high ([`Parts::of`]); as they are where
+    /// there are none.
+    #[must_use]
+    pub fn in_groups(self, headers: &[GroupHeader], title: f32) -> Tiling {
+        if headers.is_empty() {
+            return self;
+        }
+        Tiling::Parts(Arc::new(Parts::of(self, headers, title)))
+    }
+
     /// Whether every tile is where it is in `other`, as far as both have it.
     #[must_use]
     pub fn is_laid_as(&self, other: &Tiling) -> bool {
@@ -49,16 +107,19 @@ impl Tiling {
                 (one.cols, one.tile.height) == (two.cols, two.tile.height)
             }
             (Tiling::Wall(one), Tiling::Wall(two)) => Arc::ptr_eq(one, two),
+            (Tiling::Parts(one), Tiling::Parts(two)) => one.is_laid_as(two),
             _ => false,
         }
     }
 
-    /// These with `count` tiles, laid out as they are. A wall stays as it is: there is no telling where one more would be.
+    /// These with `count` tiles, laid out as they are. A wall and groups stay as they are: there is no telling where one
+    /// more would be.
     #[must_use]
     pub fn counting(&self, count: usize) -> Tiling {
         match self {
             Tiling::Even { fit, .. } => Tiling::Even { fit: *fit, count },
             Tiling::Wall(wall) => Tiling::Wall(wall.clone()),
+            Tiling::Parts(parts) => Tiling::Parts(parts.clone()),
         }
     }
 
@@ -68,15 +129,17 @@ impl Tiling {
         match self {
             Tiling::Even { count, .. } => *count,
             Tiling::Wall(wall) => wall.count(),
+            Tiling::Parts(parts) => parts.count(),
         }
     }
 
-    /// How many rows there are.
+    /// How many rows there are, with the titles.
     #[must_use]
     pub fn rows(&self) -> usize {
         match self {
             Tiling::Even { fit, count } => count.div_ceil(fit.cols.max(1)),
             Tiling::Wall(wall) => wall.rows(),
+            Tiling::Parts(parts) => parts.rows(),
         }
     }
 
@@ -86,15 +149,17 @@ impl Tiling {
         match self {
             Tiling::Even { fit, .. } => nearest_f32(self.rows()) * fit.tile.height,
             Tiling::Wall(wall) => wall.height(),
+            Tiling::Parts(parts) => parts.height(),
         }
     }
 
-    /// How high a row is; where they differ, about how high.
+    /// How high a row of tiles is; where they differ, about how high.
     #[must_use]
     pub fn row_height(&self) -> f32 {
         match self {
             Tiling::Even { fit, .. } => fit.tile.height,
             Tiling::Wall(wall) => wall.room().row_height(),
+            Tiling::Parts(parts) => parts.tiles().row_height(),
         }
     }
 
@@ -108,25 +173,33 @@ impl Tiling {
                 line((top / row).floor())..line(((top + view) / row).ceil())
             }
             Tiling::Wall(wall) => wall.lines_in(top, view),
+            Tiling::Parts(parts) => parts.lines_in(top, view),
         }
     }
 
     /// The items in the rows `lines`, as far as there are that many.
     #[must_use]
-    pub fn items_in(&self, lines: Range<usize>) -> Range<usize> {
+    pub fn items_in(&self, lines: Range<usize>) -> Items {
         match self {
             Tiling::Even { fit, count } => {
                 let item = |line: usize| line.saturating_mul(fit.cols.max(1)).min(*count);
-                item(lines.start)..item(lines.end)
+                Items::of(std::iter::once(item(lines.start)..item(lines.end)))
             }
-            Tiling::Wall(wall) => wall.items_in(lines.start..lines.end.min(wall.rows())),
+            Tiling::Wall(wall) => Items::of([wall.items_in(lines.start..lines.end.min(wall.rows()))]),
+            Tiling::Parts(parts) => parts.items_in(lines),
         }
     }
 
     /// The first item of the row at the top of a view that is scrolled to `top`.
     #[must_use]
     pub fn first_at(&self, top: f32) -> usize {
-        self.items_in(self.lines_in(top, 1.0)).start
+        match self {
+            Tiling::Parts(parts) => parts.first_at(top),
+            Tiling::Even { .. } | Tiling::Wall(_) => {
+                let items = self.items_in(self.lines_in(top, 1.0));
+                items.iter().next().unwrap_or_default()
+            }
+        }
     }
 
     /// The square that the thumbnail of `item` is asked for at, where the tiles that are all alike have `even`.
@@ -135,10 +208,24 @@ impl Tiling {
         match self {
             Tiling::Even { .. } => even,
             Tiling::Wall(wall) => wall.cell(item).map_or(even, |cell| wall.room().square(&cell)),
+            Tiling::Parts(parts) => match parts.tiles() {
+                Tiling::Wall(wall) => wall.cell(item).map_or(even, |cell| wall.room().square(&cell)),
+                _ => even,
+            },
         }
     }
 
-    /// Where the tile of `item` is, with what is between it and the next at every side.
+    /// The wall that the tiles are, in groups or not.
+    #[must_use]
+    pub fn wall(&self) -> Option<&Arc<Wall>> {
+        match self {
+            Tiling::Even { .. } => None,
+            Tiling::Wall(wall) => Some(wall),
+            Tiling::Parts(parts) => parts.tiles().wall(),
+        }
+    }
+
+    /// Where the tile of `item` is, with what is between it and the next at every side. None in a folded group.
     #[must_use]
     pub fn cell(&self, item: usize) -> Option<Cell> {
         match self {
@@ -152,7 +239,27 @@ impl Tiling {
                 }
             }),
             Tiling::Wall(wall) => wall.cell(item),
+            Tiling::Parts(parts) => parts.cell(item),
         }
+    }
+
+    /// What of the view is about `item`: how far down that begins and how high it is. The row that its tile is in, with the
+    /// group's title where it is the first one, and in a folded group the title.
+    #[must_use]
+    pub fn band(&self, item: usize) -> Option<(f64, f32)> {
+        match self {
+            Tiling::Parts(parts) => parts.band(item),
+            Tiling::Even { .. } | Tiling::Wall(_) => self.cell(item).map(|cell| (cell.top, cell.height)),
+        }
+    }
+
+    /// Where `item` is seen: its tile, or in a folded group the title, by how far down that begins and how high it is.
+    fn seen_at(&self, item: usize) -> Option<(f64, f32)> {
+        let folded = match self {
+            Tiling::Parts(parts) => parts.folded_title(item),
+            Tiling::Even { .. } | Tiling::Wall(_) => None,
+        };
+        folded.or_else(|| self.cell(item).map(|cell| (cell.top, cell.height)))
     }
 
     /// The item whose tile is at a point: how far along the rows, and how far down.
@@ -171,6 +278,7 @@ impl Tiling {
                 (item < *count).then_some(item)
             }
             Tiling::Wall(wall) => wall.at(point),
+            Tiling::Parts(parts) => parts.at(point),
         }
     }
 
@@ -183,6 +291,7 @@ impl Tiling {
                 marquee_hits(a, b, *count, fit.tile.height, fit.cols, width, 0.0)
             }
             Tiling::Wall(wall) => wall.hits(a, b),
+            Tiling::Parts(parts) => parts.hits(a, b),
         }
     }
 
@@ -198,6 +307,7 @@ impl Tiling {
                 Some((grid_move(step, at, *count, fit.cols, page)?, None))
             }
             Tiling::Wall(wall) => wall.step(step, at, view, along),
+            Tiling::Parts(parts) => parts.step(step, at, view, along),
         }
     }
 
@@ -205,17 +315,18 @@ impl Tiling {
     /// a pixel: that much is off where the scroll is by the screen's own pixels.
     #[must_use]
     pub fn is_whole(&self, item: usize, top: f32, view: f32) -> bool {
-        self.cell(item).is_some_and(|cell| {
-            let from = nearest_f32(cell.top - nearest_f64(top));
-            from > -1.0 && from + cell.height < view + 1.0
+        self.seen_at(item).is_some_and(|(begins, height)| {
+            let from = nearest_f32(begins - nearest_f64(top));
+            from > -1.0 && from + height < view + 1.0
         })
     }
 
     /// The first item of the row at `top`, and how far into that row it is, as a share of the row's height.
     fn at_top(&self, top: f32) -> (usize, f32) {
         let item = self.first_at(top);
-        let share = self.cell(item).filter(|cell| cell.height > 0.0).map_or(0.0, |cell| {
-            nearest_f32((nearest_f64(top) - cell.top) / nearest_f64(cell.height))
+        let share = self.band(item).filter(|(_, height)| *height > 0.0);
+        let share = share.map_or(0.0, |(begins, height)| {
+            nearest_f32((nearest_f64(top) - begins) / nearest_f64(height))
         });
         (item, share.clamp(0.0, 0.999))
     }
@@ -223,8 +334,8 @@ impl Tiling {
     /// Where a view is scrolled to that has the row of `item` at its top, but for `share` of it that is above.
     fn top_at(&self, item: usize, share: f32) -> f32 {
         let last = self.count().saturating_sub(1);
-        self.cell(item.min(last)).map_or(0.0, |cell| {
-            nearest_f32(cell.top + nearest_f64(share) * nearest_f64(cell.height))
+        self.band(item.min(last)).map_or(0.0, |(begins, height)| {
+            nearest_f32(begins + nearest_f64(share) * nearest_f64(height))
         })
     }
 
@@ -239,9 +350,9 @@ impl Tiling {
     /// Where a view `view` high goes from `top` for the row of `item` to be in it: no further than it has to.
     #[must_use]
     pub fn top_to_show(&self, item: usize, top: f32, view: f32) -> f32 {
-        self.cell(item).map_or(top, |cell| {
-            let (from, height) = (nearest_f32(cell.top), nearest_f32(cell.top + nearest_f64(cell.height)));
-            top.min(from).max((height - view).min(from))
+        self.band(item).map_or(top, |(begins, height)| {
+            let (from, end) = (nearest_f32(begins), nearest_f32(begins + nearest_f64(height)));
+            top.min(from).max((end - view).min(from))
         })
     }
 
@@ -250,9 +361,9 @@ impl Tiling {
     #[must_use]
     pub fn held(&self, top: f32, view: f32, keep: Option<usize>) -> Held {
         let kept = keep.and_then(|kept| {
-            let cell = self.cell(kept)?;
-            let from = nearest_f32(cell.top - nearest_f64(top));
-            (from < view && from + cell.height > 0.0).then_some(Held::Middle(kept, from + cell.height / 2.0))
+            let (begins, height) = self.seen_at(kept)?;
+            let from = nearest_f32(begins - nearest_f64(top));
+            (from < view && from + height > 0.0).then_some(Held::Middle(kept, from + height / 2.0))
         });
         kept.unwrap_or_else(|| {
             let (item, share) = self.at_top(top);
@@ -266,9 +377,9 @@ impl Tiling {
     pub fn top_with(&self, held: Held, view: f32) -> f32 {
         let top = match held {
             Held::Top(item, share) => self.top_at(item, share),
-            Held::Middle(item, middle) => self.cell(item).map_or(0.0, |cell| {
-                let from = (middle - cell.height / 2.0).min(view - cell.height).max(0.0);
-                nearest_f32(cell.top - nearest_f64(from))
+            Held::Middle(item, middle) => self.seen_at(item).map_or(0.0, |(begins, height)| {
+                let from = (middle - height / 2.0).min(view - height).max(0.0);
+                nearest_f32(begins - nearest_f64(from))
             }),
         };
         top.min(self.height() - view).max(0.0)
@@ -311,7 +422,7 @@ mod tests {
                 Shape::of(width, height)
             })
             .collect();
-        Tiling::Wall(Arc::new(Wall::of(&shapes, 0, room.wall(TileSize::Medium), None)))
+        Tiling::Wall(Arc::new(Wall::of(&shapes, &[], room.wall(TileSize::Medium), None)))
     }
 
     /// Where a view `height` high at `top` goes when `was` becomes `now`, with the item `keep` focused.
@@ -352,10 +463,13 @@ mod tests {
             // The first item of the row at the top is in the row at the top.
             let top = was.top_with(Held::at(180.0), 700.0);
             let there = kept(was, now, top, 700.0, None);
-            let first = was.items_in(was.lines_in(top, 1.0)).start;
-            assert!(now.items_in(now.lines_in(there, 1.0)).contains(&first), "{first}");
+            let first = was.first_at(top);
+            assert!(
+                now.items_in(now.lines_in(there, 1.0)).iter().any(|item| item == first),
+                "{first}"
+            );
             // The focused one stays by its middle.
-            let focused = was.items_in(was.lines_in(top + 300.0, 1.0)).start;
+            let focused = was.first_at(top + 300.0);
             let middle = |tiling: &Tiling, top: f32| {
                 let cell = tiling.cell(focused).expect("a cell");
                 nearest_f32(cell.top) + cell.height / 2.0 - top
@@ -376,7 +490,8 @@ mod tests {
         let held = tilings[0].held(top, 800.0, None);
         for tiling in &tilings {
             let top = tiling.top_with(held, 800.0);
-            assert!(tiling.items_in(tiling.lines_in(top, 1.0)).contains(&first), "{top}");
+            let items = tiling.items_in(tiling.lines_in(top, 1.0));
+            assert!(items.iter().any(|item| item == first), "{top}");
         }
         assert_eq!(tilings[0].top_with(held, 800.0), top);
     }
@@ -386,7 +501,10 @@ mod tests {
         let grid = even(4, 100.0, 10);
         assert_eq!((grid.rows(), grid.height(), grid.row_height()), (3, 300.0, 100.0));
         assert_eq!((grid.lines_in(50.0, 100.0), grid.lines_in(100.0, 100.0)), (0..2, 1..2));
-        assert_eq!((grid.lines_in(250.0, 900.0), grid.items_in(1..3)), (2..3, 4..10));
+        assert_eq!(
+            (grid.lines_in(250.0, 900.0), grid.items_in(1..3)),
+            (2..3, Items::of(std::iter::once(4..10)))
+        );
         let last = grid.cell(9).expect("a cell");
         assert_eq!(
             (last.along, last.top, last.width, last.height),
@@ -439,11 +557,12 @@ mod tests {
         assert_eq!(even(1, 500.0, 9).top_to_show(2, 0.0, 300.0), 1000.0);
         assert_eq!(grid.top_to_show(80, 120.0, 300.0), 120.0, "there is none");
         for tiling in [grid, wall(900.0, 60)] {
-            let (rows, count) = (tiling.rows(), tiling.items_in(0..usize::MAX).end);
-            assert_eq!(tiling.items_in(rows.saturating_sub(1)..rows + 3).end, count);
+            let end = |items: Items| items.iter().next_back();
+            let (rows, last_of_all) = (tiling.rows(), end(tiling.items_in(0..usize::MAX)));
+            assert_eq!(end(tiling.items_in(rows.saturating_sub(1)..rows + 3)), last_of_all);
             assert_eq!(tiling.first_at(0.0), 0);
             let last = tiling.first_at(tiling.height() - 2.0);
-            assert_eq!(tiling.items_in(rows - 1..rows).start, last);
+            assert_eq!(tiling.items_in(rows - 1..rows).iter().next(), Some(last));
         }
     }
 

@@ -376,6 +376,21 @@ pub static COMMANDS: &[Command] = &[
         || Box::new(actions::FreezeOrder),
         english!("Freeze order: keep this folder's list where it is while files change, or sort it again"),
     ),
+    command(
+        Group::View,
+        || Box::new(actions::FoldGroup),
+        english!("Collapse or expand this group"),
+    ),
+    command(
+        Group::View,
+        || Box::new(actions::FoldAllGroups),
+        english!("Collapse all groups"),
+    ),
+    command(
+        Group::View,
+        || Box::new(actions::UnfoldAllGroups),
+        english!("Expand all groups"),
+    ),
     command(Group::View, || Box::new(actions::DiskUsage), english!("Disk usage")),
     // Tabs and windows
     command(Group::Tabs, || Box::new(actions::NewTab), english!("New tab")),

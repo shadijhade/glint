@@ -3519,6 +3519,23 @@ msgstr ""
 "posortuj ponownie"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse or expand this group"
+msgstr "Zwiń lub rozwiń tę grupę"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse all groups"
+msgstr "Zwiń wszystkie grupy"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand all groups"
+msgstr "Rozwiń wszystkie grupy"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -12611,11 +12628,6 @@ msgstr "We wszystkich folderach, aż do ponownego wyłączenia ({0})"
 msgid "what .gitignore files list"
 msgstr "wpisy z plików .gitignore"
 
-#: crates/glint-views/src/components/file_list/titles.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Select the whole group"
-msgstr "Zaznacz całą grupę"
-
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
 msgstr "Często używane foldery"
@@ -12675,6 +12687,19 @@ msgstr "{month} {year}"
 #: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "Miesiące"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Expand group"
+msgstr "Rozwiń grupę"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Collapse group"
+msgstr "Zwiń grupę"
+
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "Zaznacz całą grupę"
 
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "tab"
@@ -16466,6 +16491,19 @@ msgstr ""
 "pokazuje wymiary i datę wykonania). Po wyłączeniu wszystkie foldery są "
 "sortowane tak samo, a karta pokazuje je wszystkie w widoku, który w niej "
 "wybierzesz. Kliknij prawym przyciskiem nagłówek listy, aby wybrać kolumny"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group Downloads by date"
+msgstr "Grupuj Pobrane według daty"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a "
+"folder's right-click menu, does it for any folder"
+msgstr ""
+"Dzisiaj, Wczoraj, Wcześniej w tym tygodniu, jak w Eksploratorze plików. "
+"„Grupuj według” w menu kontekstowym folderu robi to dla każdego folderu"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

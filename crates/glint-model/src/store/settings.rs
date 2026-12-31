@@ -536,6 +536,10 @@ pub struct ThumbnailSettings {
 }
 
 /// How the list's rows look and what they say, and what a double-click beside them and beside the grid's cells does.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own in the settings"
+)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ListSettings {
     /// Whether every other row has a light ground, off by default.
@@ -545,6 +549,8 @@ pub struct ListSettings {
     /// Whether files and folders also say what they take up on the disk, off by default: in a column beside the size, as a
     /// sort, and in the Disk usage map.
     pub on_disk: bool,
+    /// Whether Downloads is grouped by date where nothing else was chosen for it, off by default.
+    pub group_downloads: bool,
 }
 
 /// How the lists show an item's name, and when the box for it opens without a command for it.
@@ -1179,6 +1185,7 @@ impl Settings {
             !self.for_good.confirm,
             self.list.double_click_up,
             self.list.on_disk,
+            self.list.group_downloads,
             self.naming.hides_extensions,
             !self.naming.new_archives,
             !self.naming.slow_click,
@@ -1238,6 +1245,7 @@ impl Settings {
     {
         write_chosen(out, "doubleClickUp", &self.list.double_click_up)?;
         write_chosen(out, "sizeOnDisk", &self.list.on_disk)?;
+        write_chosen(out, "groupDownloads", &self.list.group_downloads)?;
         write_chosen(out, "hideExtensions", &self.naming.hides_extensions)?;
         write_switched_off(out, "nameNewArchives", self.naming.new_archives)?;
         write_switched_off(out, "slowClickRenames", self.naming.slow_click)?;
@@ -1510,6 +1518,7 @@ lenient_deserialize!(Settings {
     "readmeOpen" => folder.readme_open,
     "doubleClickUp" => list.double_click_up,
     "sizeOnDisk" => list.on_disk,
+    "groupDownloads" => list.group_downloads,
     "hideExtensions" => naming.hides_extensions,
     "nameNewArchives" => naming.new_archives,
     "slowClickRenames" => naming.slow_click,

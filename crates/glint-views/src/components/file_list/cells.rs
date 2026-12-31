@@ -43,7 +43,7 @@ use marks::{RowMarks, comment_cell, ghost_name, label_cell, note_mark, tags_cell
 #[cfg(test)]
 pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
-pub(super) use values::header_count;
+pub(crate) use values::header_count;
 use values::{
     added_cell, date_cell, found_at, hit_parts, number_cell, place_of, said_cell, size_cell, taken_cell, text_cell,
 };
@@ -197,7 +197,7 @@ impl FileList {
             Line::Header(index, header) => match frame.rows.sections() {
                 // A search's two parts: what it found by name, and inside files.
                 Some(sections) => Self::section_header(frame, header, index, index == sections.inside, t, cx),
-                None => Self::group_title(header, index, t, cx),
+                None => Self::group_title(frame, header, index, t, cx),
             },
             Line::Hit(at) => Self::hit_element(frame, t, line, at, cx),
             Line::Blank => div().h(ROW_HEIGHT).into_any_element(),

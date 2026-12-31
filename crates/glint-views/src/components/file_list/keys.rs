@@ -3,6 +3,7 @@
 use super::pointer::layout_rows;
 use super::{FileList, FileListEvent, ROW_HEIGHT};
 use crate::components::cursor::cursor_move;
+use crate::components::group_titles;
 use crate::components::type_ahead;
 use crate::explorer::{NavOptions, Rows, ViewMode};
 use crate::kit::prelude::*;
@@ -83,9 +84,11 @@ impl FileList {
 
         // Arrows, Home, End, PageUp, PageDown: with Shift they extend from the anchor; with Ctrl they only
         // move the cursor; alone they select the row they land on.
+        // A folded group is one place among them: its title.
         let step = cursor_move(key, crate::i18n::is_rtl());
-        if let Some(to) = step.and_then(|step| grid_move(step, at, rows.len(), 1, self.page(window))) {
-            self.go(&rows, to, modifiers.shift, ctrl, cx);
+        let from = at.map(|at| rows.stop_of(at));
+        if let Some(to) = step.and_then(|step| grid_move(step, from, rows.stops(), 1, self.page(window))) {
+            self.go(&rows, rows.row_at_stop(to), modifiers.shift, ctrl, cx);
             cx.stop_propagation();
             return;
         }
@@ -108,10 +111,21 @@ impl FileList {
                 cx.stop_propagation();
                 return;
             }
+            if let Some(at) = at.filter(|_| rows.is_grouped()) {
+                self.fold_at(&rows, at, (key == "left") != crate::i18n::is_rtl(), cx);
+                cx.stop_propagation();
+                return;
+            }
         }
         if ctrl {
-            // Ctrl+Space adds the focused item to the selection, or takes it out.
+            // Ctrl+Space adds the focused item to the selection, or takes it out: all of a folded group.
             if key == "space"
+                && let Some(folded) = at.filter(|&at| rows.folded_at(at).is_some())
+            {
+                self.explorer
+                    .update(cx, |explorer, cx| explorer.select_group(&rows, folded, true, cx));
+                cx.stop_propagation();
+            } else if key == "space"
                 && let Some(path) = at.and_then(|i| rows.get(i)).map(|entry| entry.path.clone())
             {
                 self.explorer
@@ -135,6 +149,20 @@ impl FileList {
         }
     }
 
+    /// Left folds the group of the row `at`, and Right unfolds it, as in a tree. In Arabic it is the other way round.
+    fn fold_at(&mut self, rows: &Rows, at: usize, folds: bool, cx: &mut Context<Self>) {
+        let Some(header) = rows.header_of(at).filter(|header| header.folded != folds) else {
+            return;
+        };
+        self.explorer.update(cx, |explorer, cx| {
+            if folds {
+                explorer.fold_group(explorer.pane_tab_id(self.pane), &header.key, true, cx);
+            } else {
+                explorer.open_folded(cx);
+            }
+        });
+    }
+
     /// Type-ahead: `typed` jumps to the next name with what was typed.
     fn type_on(&mut self, typed: &str, at: Option<usize>, rows: &Rows, cx: &mut Context<Self>) {
         let jump = self.typeahead.update(cx, |ahead, cx| ahead.typed(typed, at, rows, cx));
@@ -144,10 +172,12 @@ impl FileList {
         }
     }
 
-    /// Space: a part of the name being typed, or else what it runs, which is the window's Quick Look at first.
+    /// Space: a part of the name being typed, or else what it runs, which is the window's Quick Look at first. On the title
+    /// of a folded group with nothing selected it unfolds that.
     pub(super) fn space(&mut self, cx: &mut Context<Self>) {
         match self.rows_and_focus(cx) {
             Some((rows, at)) if self.typeahead.read(cx).takes_space(&rows, cx) => self.type_on(" ", at, &rows, cx),
+            _ if group_titles::space_unfolds(&self.explorer, cx) => {}
             _ => cx.propagate(),
         }
     }
@@ -160,6 +190,9 @@ impl FileList {
         self.explorer.update(cx, |explorer, cx| {
             if shift {
                 explorer.select_range(rows, to, ctrl, cx);
+            } else if rows.folded_at(to).is_some() {
+                // The title of a folded group: nothing is selected, or with Ctrl what was.
+                explorer.focus_folded(to, ctrl, cx);
             } else if ctrl {
                 // Ctrl+arrows move the cursor without selecting.
                 explorer.set_focus(Some(&path), None, cx);
@@ -169,9 +202,12 @@ impl FileList {
         });
     }
 
-    /// Enter: opens what is selected.
+    /// Enter: opens what is selected, or the folded group whose title the keyboard is on.
     pub(super) fn open_selected(&mut self, cx: &mut Context<Self>) {
         self.explorer.update(cx, |explorer, cx| {
+            if explorer.open_folded(cx) {
+                return;
+            }
             // Enter closes the preview that Space opened.
             explorer.set_quick_look(false, cx);
             explorer.open_selection(self.pane, cx);
@@ -195,7 +231,7 @@ impl FileList {
     /// The menu key and Shift+F10: the menu of what is selected, at the focused item, else the folder's. The workspace
     /// puts it up where `at` says: the focused row's bottom-start corner, inset a little (1.5 rem, `left + 24`), else
     /// near the list's top (`top + 8`).
-    pub(super) fn keyboard_menu(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn keyboard_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((target, line)) = self.explorer.read(cx).pane_tab(self.pane).map(|tab| {
             let focused = tab
                 .selection
@@ -228,6 +264,13 @@ impl FileList {
             };
             point(x, y)
         });
+        // On the title of a folded group it is the group's.
+        let focused = self.rows_and_focus(cx);
+        let folded = focused.and_then(|(rows, on)| rows.folded_at(on?).cloned());
+        if let (Some(header), Some(at)) = (folded, at) {
+            group_titles::open_menu(self, &header, at, window, cx);
+            return;
+        }
         cx.emit(FileListEvent::ContextMenu {
             target,
             at,

@@ -121,6 +121,12 @@ impl Explorer {
             let kept = self.keep_in_folder(id, own, cx);
             // The folders without a grouping of their own share Settings'. It is left from when there was one for every
             // folder, and each would have to be ungrouped by itself: Nothing, chosen in any of them, is for all these.
+            // Downloads goes by its own setting where no folder keeps a grouping: it would have the last word there.
+            let tab = self.tabs.get(&id).filter(|tab| tab.find.is_none());
+            let is_downloads = tab.is_some_and(|tab| self.is_downloads(&tab.location));
+            if !kept && is_downloads && group != GroupBy::Date && Prefs::one(cx, |s| s.list.group_downloads) {
+                crate::state::update(cx, |settings| settings.list.group_downloads = false);
+            }
             let shared = Prefs::one(cx, |settings| settings.group_by);
             if group != shared && (!kept || group == GroupBy::None) {
                 crate::state::update(cx, |settings| settings.group_by = group);

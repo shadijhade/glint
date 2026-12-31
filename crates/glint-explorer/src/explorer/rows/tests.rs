@@ -771,6 +771,27 @@ fn building_ten_thousand_rows_costs_the_same_without_marks_and_this_much_by_labe
     println!("label, every row marked: {:.2} ms", median(&by_label));
 }
 
+/// 100,000 files grouped by type, then every group folded and unfolded again, which has to be nothing beside it. By hand:
+/// `cargo test -p glint-explorer --lib folding_a_hundred_thousand -- --ignored --nocapture`
+#[test]
+#[ignore = "timing: run in release"]
+fn folding_a_hundred_thousand_rows_costs_little() {
+    let entries = tricky_listing(100_000);
+    let spec = RowSpec {
+        group: GroupBy::Type,
+        ..RowSpec::default()
+    };
+    let started = std::time::Instant::now();
+    let rows = build_rows(&entries, &spec, 0);
+    println!("{} groups: {:?}", rows.headers().len(), started.elapsed());
+    let all = Arc::new(rows.headers().iter().map(|header| header.key.clone()).collect());
+    for (what, folds) in [("folded", all), ("unfolded", Folds::default())] {
+        let started = std::time::Instant::now();
+        let laid = rows.folded_as(&folds).expect("in groups");
+        println!("{what}: {:?}, {} lines", started.elapsed(), laid.line_count());
+    }
+}
+
 /// Names that are hard for a key: digit runs and leading zeros, case, accents, scripts, a long shared start
 /// (differing only after 32 bytes of key) and digit runs longer than a length byte holds.
 fn tricky_names(count: usize) -> Vec<String> {

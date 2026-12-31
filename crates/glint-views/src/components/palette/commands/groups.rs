@@ -762,6 +762,24 @@ fn select_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
         ),
     );
     push(
+        inputs.selection.groups,
+        Command::action("fold-group", t!("Collapse or expand this group"), I::ListTree, || {
+            Box::new(actions::FoldGroup)
+        }),
+    );
+    push(
+        inputs.selection.groups,
+        Command::action("fold-all-groups", t!("Collapse all groups"), I::ChevronsDownUp, || {
+            Box::new(actions::FoldAllGroups)
+        }),
+    );
+    push(
+        inputs.selection.groups,
+        Command::action("unfold-all-groups", t!("Expand all groups"), I::ChevronsUpDown, || {
+            Box::new(actions::UnfoldAllGroups)
+        }),
+    );
+    push(
         lists,
         Command::action("select-newest", t!("Go to the newest item"), I::Clock, || {
             Box::new(actions::SelectNewest)

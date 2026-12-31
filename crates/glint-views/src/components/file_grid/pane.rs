@@ -4,7 +4,7 @@
 use super::{
     App, Cell, Context, DropOver, FileGrid, GridRoom, Held, LAST_SIZE, Measured, MouseDownEvent, MouseUpEvent,
     PaneView, Path, Pixels, Rc, Size, SortPlace, SortScope, Tiles, Tiling, Window, ahead, empty, handler, lego,
-    nearest_f32, px, settle, size, state, tile,
+    nearest_f32, photos, px, settle, size, state, tile,
 };
 use crate::components::dragged_mark;
 use crate::components::file_list::calm::{Bare, LeftOut};
@@ -215,13 +215,16 @@ impl FileGrid {
             if body_height <= 0.0 {
                 body_height = room.height.unwrap_or_else(|| f32::from(window.viewport_size().height));
             }
-            let (wall, held) = self.lay_photos(pane, &room, body_height, cx);
-            let (side, square) = (wall.room().row_height(), wall.room().usual_square());
-            (Tiling::Wall(wall), held, room.tile_in(side, side), square)
+            let (tiling, wall, held) = self.lay_photos(pane, &room, body_height, cx);
+            let side = wall.row_height();
+            (tiling, held, room.tile_in(side, side), wall.usual_square())
         } else {
             let fit = room.fit(pane.tile_size);
             let count = pane.rows.len();
-            let tiling = Tiling::Even { fit, count };
+            let tiling = Tiling::Even { fit, count }.in_groups(pane.rows.headers(), photos::title_height(&room));
+            if pane.rows.is_grouped() && body_height <= 0.0 {
+                body_height = room.height.unwrap_or_else(|| f32::from(window.viewport_size().height));
+            }
             let held = self.held(pane, &tiling, body_height);
             let square = self.settled_size(pane, room, fit.tile.thumb, last.is_some(), cx);
             (tiling, held, fit.tile, square)
@@ -287,9 +290,15 @@ impl FileGrid {
             return Some(Held::at(pane.saved));
         }
         let was = self.metrics.as_ref().filter(|was| !was.tiling.is_laid_as(tiling))?;
+        // Groups move as an item comes or goes, and the one that was in view is another one in number then.
+        let old = self.drawn.as_ref()?;
+        let top = self.scroll_top();
+        if matches!((&was.tiling, tiling), (Tiling::Parts(_), Tiling::Parts(_))) && top < 1. {
+            return Some(Held::Top(0, 0.));
+        }
         // Looking the focused item up is a scan of the rows, so it is done only when it is needed.
-        let focus = Self::focus_index(&pane.rows, &pane.selection);
-        Some(was.tiling.held(self.scroll_top(), view, focus))
+        let focus = Self::focus_index(old, &pane.selection);
+        self.held_among(was.tiling.held(top, view, focus), old, pane)
     }
 
     /// Scroll position: restored for a folder just opened; kept (around the focused tile) when the layout changes
@@ -298,9 +307,10 @@ impl FileGrid {
         let is_placed = self.is_placed(pane);
         if let Some(held) = m.held {
             let top = m.tiling.top_with(held, m.body_height);
-            match &m.tiling {
-                Tiling::Even { .. } => self.set_scroll_top(top),
-                Tiling::Wall(_) => self.hold_photos(held, top, &m.room, is_placed),
+            if m.room.photos {
+                self.hold_photos(held, top, &m.room, is_placed);
+            } else {
+                self.set_scroll_top(top);
             }
         }
         if !is_placed {
@@ -328,14 +338,14 @@ impl FileGrid {
         // stays there, so going to the list and back comes back to the same place. Otherwise that item's row
         // goes under the pointer, where the list had it (the first one the list showed, with no pointer: to the
         // top), as near as the grid's ends allow.
-        let cell_of = |path: &Path| m.tiling.cell(pane.rows.position_of(path)?);
+        let band_of = |path: &Path| m.tiling.band(pane.rows.position_of(path)?);
         if let Some((path, under)) = self.landing.take()
-            && let Some(cell) = cell_of(&path)
+            && let Some((begins, height)) = band_of(&path)
         {
-            let row_top = nearest_f32(cell.top);
+            let row_top = nearest_f32(begins);
             let shown_at = row_top - self.scroll_top();
-            if shown_at < 0.0 || shown_at + cell.height > m.body_height {
-                let top = under.map_or(row_top, |y| row_top + cell.height / 2.0 - y);
+            if shown_at < 0.0 || shown_at + height > m.body_height {
+                let top = under.map_or(row_top, |y| row_top + height / 2.0 - y);
                 self.set_scroll_top(m.wanted_top(top));
             }
             // The zoom keeps what the pointer is on in view, not what the keyboard is on.
@@ -343,8 +353,8 @@ impl FileGrid {
                 self.scrolled_to.clone_from(&focus);
             }
         }
-        if let Some(cell) = self.to_top.take().and_then(|path| cell_of(&path)) {
-            self.set_scroll_top(m.wanted_top(nearest_f32(cell.top)));
+        if let Some((begins, _)) = self.to_top.take().and_then(|path| band_of(&path)) {
+            self.set_scroll_top(m.wanted_top(nearest_f32(begins)));
         }
         if focus != self.scrolled_to {
             let at = Self::focus_index(&pane.rows, &pane.selection);
@@ -362,7 +372,7 @@ impl FileGrid {
         let scroll_top = self.scroll_top();
         let cols = match &m.tiling {
             Tiling::Even { fit, .. } => fit.cols,
-            Tiling::Wall(_) => 0,
+            Tiling::Wall(_) | Tiling::Parts(_) => 0,
         };
         self.scroll_ahead.follow(
             &self.thumbs,
@@ -439,6 +449,11 @@ impl FileGrid {
             waits: self.photos.waits(),
             peeks,
             focus: pane.selection.focus().map(Path::to_path_buf),
+            focus_at: pane
+                .rows
+                .has_folds()
+                .then(|| Self::focus_index(&pane.rows, &pane.selection))
+                .flatten(),
             rows: pane.rows,
             selection: pane.selection,
             fresh,

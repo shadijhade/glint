@@ -1006,6 +1006,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Group Downloads by date"),
+        "today yesterday week month sections headers collapse folder",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Each folder keeps its own view"),
         "per folder view sort columns group by layout remember same sync synced all folders",
     ),

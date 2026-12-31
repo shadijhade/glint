@@ -18,7 +18,9 @@ use glint_model::entries::{
     SortKey, TakenOf, by_name, entry_order_by, is_filter_term, is_hidden, is_marks_term, matcher, matcher_marks,
     typed_without,
 };
-use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
+use glint_model::groups::{
+    Folds, GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked, lay_lines,
+};
 use glint_model::i18n::Language;
 use glint_model::natural::NameKeys;
 use glint_model::plugins::OfPlugin;
@@ -201,8 +203,10 @@ pub struct RowSpec {
     pub choosing: Option<Choosing>,
     /// The search box's text, narrowing what's shown (`matcher`: terms, `ext:pdf`, `size:>10mb`…).
     pub filter: String,
-    /// Group by headers. Only the list shows them: the grid and columns views pass [`GroupBy::None`].
+    /// Group by headers.
     pub group: GroupBy,
+    /// The groups that are folded. What is folded changes no row and no order, only the lines of the list.
+    pub folds: Folds,
     /// What the headers are written in: they are made with the rows.
     pub language: Language,
     /// Whether the entries arrived presorted from the engine (a listing does; a search's results don't).
@@ -239,6 +243,7 @@ impl Default for RowSpec {
             choosing: None,
             filter: String::new(),
             group: GroupBy::None,
+            folds: Folds::default(),
             language: Language::En,
             presorted: true,
             sizes: None,
@@ -258,6 +263,19 @@ impl RowSpec {
         let by_engine =
             self.presorted && self.folders_at == FoldersAt::First && self.sort.key == SortKey::Name && !self.sort.desc;
         by_engine || self.held
+    }
+
+    /// Whether rows made under `other` are these but for the groups that are folded, so that they only have to be laid out
+    /// again ([`Rows::folded_as`]). Not with what a search found inside files under the rows: a folded group has none.
+    pub(super) fn differs_in_folds(&self, other: &RowSpec) -> bool {
+        let has_lines = self.inside.as_ref().is_some_and(|inside| inside.lines);
+        !has_lines
+            && self.folds != other.folds
+            && *self
+                == RowSpec {
+                    folds: self.folds.clone(),
+                    ..other.clone()
+                }
     }
 }
 
@@ -288,7 +306,7 @@ pub struct GroupLayout {
     pub headers: Vec<GroupHeader>,
     /// Each list line: a row's index, or (as -1 - i) header i, or a line under a row (see [`Rows::line`]).
     pub lines: Vec<i32>,
-    /// Each row's line.
+    /// Each row's line. For a row of a folded group, its header's.
     pub line_of: Vec<i32>,
     /// The lines under rows: what a search found inside those files.
     pub hit_lines: Vec<HitLine>,
@@ -326,6 +344,8 @@ pub struct Rows {
     found: Hint,
     /// These rows' own number ([`Rows::id`]).
     id: u64,
+    /// The number of how they are laid out ([`Rows::layout`]).
+    layout: u64,
 }
 
 /// A number no other rows have had: each `Rows` is built once and never changed, and its clones keep its number.
@@ -365,6 +385,7 @@ impl Rows {
             other_kinds: 0,
             found: Hint::default(),
             id: new_id(),
+            layout: 0,
         }
     }
 
@@ -380,6 +401,7 @@ impl Rows {
             other_kinds: 0,
             found: Hint::default(),
             id: new_id(),
+            layout: 0,
         }
     }
 
@@ -388,6 +410,32 @@ impl Rows {
     #[must_use]
     pub fn id(&self) -> u64 {
         self.id
+    }
+
+    /// How these rows are laid out: another number where groups were folded or unfolded since, which leaves
+    /// [`Rows::id`] as it is.
+    #[must_use]
+    pub fn layout(&self) -> u64 {
+        self.layout
+    }
+
+    /// The same rows with the groups in `folds` folded and the others unfolded, without sorting or grouping them again.
+    /// None for rows in no groups.
+    pub(super) fn folded_as(&self, folds: &Folds) -> Option<Rows> {
+        let groups = self.groups().filter(|_| self.is_grouped())?;
+        let mut headers = groups.headers.clone();
+        let (lines, line_of) = lay_lines(&mut headers, folds, self.len());
+        Some(Rows {
+            groups: Some(Arc::new(GroupLayout {
+                headers,
+                lines,
+                line_of,
+                hit_lines: Vec::new(),
+                sections: None,
+            })),
+            layout: new_id(),
+            ..self.clone()
+        })
     }
 
     /// How many lines the list has: its rows, its headers and the lines under rows.
@@ -541,12 +589,89 @@ impl Rows {
         self.groups().is_some_and(|groups| groups.sections.is_none())
     }
 
+    /// The headers of the groups that the rows are in, none where they are in no groups.
+    #[must_use]
+    pub fn headers(&self) -> &[GroupHeader] {
+        self.groups()
+            .filter(|_| self.is_grouped())
+            .map_or(&[], |groups| &groups.headers)
+    }
+
+    /// The header of the group that row `at` is in.
+    #[must_use]
+    pub fn header_of(&self, at: usize) -> Option<&GroupHeader> {
+        let headers = self.headers();
+        let group = headers.partition_point(|header| header.first <= at).checked_sub(1)?;
+        headers.get(group).filter(|header| at < header.first + header.count)
+    }
+
+    /// The header of the group that row `at` is in, if that is folded: what stands for the row on screen.
+    #[must_use]
+    pub fn folded_at(&self, at: usize) -> Option<&GroupHeader> {
+        self.header_of(at).filter(|header| header.folded)
+    }
+
+    /// Whether some group is folded.
+    #[must_use]
+    pub fn has_folds(&self) -> bool {
+        self.headers().iter().any(|header| header.folded)
+    }
+
     /// The first and the last row of the group that row `at` is in.
     pub(super) fn group_of(&self, at: usize) -> Option<(usize, usize)> {
-        let headers = &self.groups().filter(|_| self.is_grouped())?.headers;
-        let group = headers.partition_point(|header| header.first <= at).checked_sub(1)?;
-        let header = headers.get(group)?;
+        let header = self.header_of(at)?;
         Some((header.first, (header.first + header.count).checked_sub(1)?))
+    }
+
+    /// The rows from `first` to `last` with the rest of the folded groups that they begin and end in: a folded group is
+    /// taken whole, as its header is all there is to see of it.
+    #[must_use]
+    pub fn with_folded(&self, first: usize, last: usize) -> (usize, usize) {
+        let start = self.folded_at(first).map_or(first, |header| header.first);
+        let end = self
+            .folded_at(last)
+            .map_or(last, |header| header.first + header.count.saturating_sub(1));
+        (start, end)
+    }
+
+    /// How many places the keyboard goes through from the first row to the last: every row in sight, and the header of
+    /// each folded group.
+    #[must_use]
+    pub fn stops(&self) -> usize {
+        let out_of_sight = |header: &GroupHeader| {
+            if header.folded {
+                header.count.saturating_sub(1)
+            } else {
+                0
+            }
+        };
+        self.len() - self.headers().iter().map(out_of_sight).sum::<usize>()
+    }
+
+    /// Which of those places row `at` is at: in a folded group, its header's.
+    #[must_use]
+    pub fn stop_of(&self, at: usize) -> usize {
+        let before = self.headers().iter().take_while(|header| header.first <= at);
+        let out_of_sight = before.filter(|header| header.folded).map(|header| {
+            // Of the group that the row is in, only the rows before it.
+            (at - header.first).min(header.count.saturating_sub(1))
+        });
+        at - out_of_sight.sum::<usize>()
+    }
+
+    /// The row at the place `stop` ([`Rows::stop_of`]): the first one of a folded group.
+    #[must_use]
+    pub fn row_at_stop(&self, stop: usize) -> usize {
+        let mut out_of_sight = 0;
+        for header in self.headers() {
+            if stop + out_of_sight <= header.first {
+                break;
+            }
+            if header.folded {
+                out_of_sight += header.count.saturating_sub(1);
+            }
+        }
+        stop + out_of_sight
     }
 
     /// Whether these rows are the listing's own entries untouched (the fast, default case).
@@ -703,6 +828,7 @@ pub(super) fn build_rows_while(
         other_kinds,
         found: Hint::default(),
         id: new_id(),
+        layout: 0,
     };
     if spec.group == GroupBy::None {
         return with_lines(sorted, spec);
@@ -727,9 +853,9 @@ fn grouped(sorted: &Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads
     });
     let GroupedOrder {
         order: picked,
-        headers,
-        lines,
-        line_of,
+        mut headers,
+        mut lines,
+        mut line_of,
     } = group_order_marked(
         &shown,
         spec.group,
@@ -745,6 +871,9 @@ fn grouped(sorted: &Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads
         }
     };
     let order: Arc<[u32]> = picked.into_iter().map(in_entries).collect();
+    if headers.iter().any(|header| spec.folds.contains(&header.key)) {
+        (lines, line_of) = lay_lines(&mut headers, &spec.folds, order.len());
+    }
     Rows {
         entries: sorted.entries.clone(),
         order: Some(order),
@@ -760,6 +889,7 @@ fn grouped(sorted: &Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads
         other_kinds: sorted.other_kinds,
         found: Hint::default(),
         id: new_id(),
+        layout: 0,
     }
 }
 
@@ -889,7 +1019,7 @@ fn sort_order<'s>(entries: &[FileEntry], order: &mut Vec<u32>, spec: &'s RowSpec
 /// marks them), then the ones found by their contents alone. A grouped list keeps its groups.
 fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
     let Placement {
-        headers,
+        mut headers,
         slots,
         order,
         sections,
@@ -904,13 +1034,23 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
         other_kinds: rows.other_kinds,
         found: Hint::default(),
         id: new_id(),
+        layout: 0,
     };
     let mut lines: Vec<i32> = Vec::with_capacity(slots.len());
     let mut line_of: Vec<i32> = vec![0; count];
     let mut hit_lines: Vec<HitLine> = Vec::new();
     for slot in slots {
         match slot {
-            Slot::Header(i) => lines.push(-1 - i32::try_from(i).unwrap_or(0)),
+            Slot::Header(i) => {
+                if let Some(header) = headers.get_mut(i) {
+                    header.line = lines.len();
+                    let rows = header.first..header.first + header.count;
+                    if let Some(folded) = line_of.get_mut(rows).filter(|_| header.folded) {
+                        folded.fill(i32::try_from(lines.len()).unwrap_or(i32::MAX));
+                    }
+                }
+                lines.push(-1 - i32::try_from(i).unwrap_or(0));
+            }
             Slot::Row(row) => {
                 if let Some(line) = line_of.get_mut(row) {
                     *line = i32::try_from(lines.len()).unwrap_or(i32::MAX);
@@ -1015,8 +1155,8 @@ fn place_rows(rows: &Rows, inside: &RowInside) -> Placement {
                 headers.push(GroupHeader {
                     label: label.to_string(),
                     count: rows,
-                    size: 0,
                     first,
+                    ..GroupHeader::default()
                 });
                 slots.push(Slot::Header(headers.len() - 1));
                 slots.extend((first..first + rows).map(Slot::Row));

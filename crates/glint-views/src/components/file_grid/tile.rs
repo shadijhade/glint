@@ -35,7 +35,7 @@ use glint_model::marks::{Shown, shown};
 use glint_model::paths::{RelativeTo, into_text};
 use glint_model::plugins::Mark as PluginMark;
 use glint_model::style;
-use glint_model::tiling::Tiling;
+use glint_model::tiling::Items;
 use gpui_kit::{linear_color_stop, linear_gradient};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -54,6 +54,8 @@ pub(super) struct Frame {
     pub selection: crate::explorer::Selection,
     /// The item the keyboard is on.
     pub focus: Option<PathBuf>,
+    /// The row that it is on, looked for only where a group is folded: only its title asks.
+    pub focus_at: Option<usize>,
     /// In the pane the keyboard isn't acting on: the selection shows muted, as in an unfocused window.
     pub inactive: bool,
     /// Tiles selected just now, whose fill eases in, and the turn that animation belongs to.
@@ -149,8 +151,7 @@ struct Spot {
 /// What was last asked of the facts, so a frame that draws the same tiles asks nothing again.
 pub(super) struct Asked {
     key: String,
-    from: usize,
-    to: usize,
+    items: Items,
     rows: usize,
 }
 
@@ -242,7 +243,8 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
     let rtl = i18n::is_rtl();
     let rows = range
         .map(|r| {
-            let tiles = tiling.items_in(r..r + 1).filter_map(|i| {
+            let tiles = tiling.items_in(r..r + 1);
+            let tiles = tiles.iter().filter_map(|i| {
                 let cell = frame.painted.noted(i, tile(frame, i, frame.rows.get(i)?, cx));
                 let cell = cell.flex_none().w(px(frame.tile.width)).h_full().into_any_element();
                 let way = frame.settle.as_ref().and_then(|(settle, along)| settle.way(i, *along));
@@ -258,7 +260,7 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
                 .h(px(frame.tile.height))
                 .px(px(frame.metrics.room.pad()))
                 .items_start()
-                .children((theme::tiles(cx) == style::Tiles::Shelf).then(|| shelf(frame, cx)))
+                .children(shelf_of(frame, cx))
                 .children(tiles)
                 .into_any_element()
         })
@@ -276,10 +278,16 @@ pub(super) fn tell(frame: &Frame, lines: &Range<usize>, window: &mut Window, cx:
     if let Some(beyond) = frame.beyond {
         let lines = lines.start.saturating_sub(beyond)..lines.end.saturating_add(beyond);
         let items = frame.metrics.tiling.items_in(lines);
-        show_thumbnails(frame, items.clone(), cx);
-        ask_tags(frame, items, cx);
+        show_thumbnails(frame, &items, cx);
+        ask_tags(frame, &items, cx);
     }
     release_images(window, frame.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
+}
+
+/// The board of a row of tiles that are all alike, where they stand on shelves.
+pub(super) fn shelf_of(frame: &Frame, cx: &App) -> Option<impl IntoElement + use<>> {
+    let stand = theme::tiles(cx) == style::Tiles::Shelf && !frame.metrics.room.photos;
+    stand.then(|| shelf(frame, cx))
 }
 
 /// The board the pictures of a row stand on, where tiles are on shelves: its edge, and the shade under it.
@@ -322,20 +330,20 @@ fn shelf(frame: &Frame, cx: &App) -> impl IntoElement + use<> {
 
 /// Asks for the tags of the tiles in `items` (the ones on screen and those just beyond), unless that is what was asked
 /// for last: reading them costs lookups, so a frame that draws the same tiles asks nothing.
-fn ask_tags(frame: &Frame, items: Range<usize>, cx: &mut App) {
+fn ask_tags(frame: &Frame, items: &Items, cx: &mut App) {
     if items.is_empty() {
         return;
     }
-    let same = frame.asked.borrow().as_ref().is_some_and(|asked| {
-        asked.key == frame.facts_key && (asked.from, asked.to, asked.rows) == (items.start, items.end, frame.rows.len())
-    });
+    let same =
+        frame.asked.borrow().as_ref().is_some_and(|asked| {
+            asked.key == frame.facts_key && asked.items == *items && asked.rows == frame.rows.len()
+        });
     if same {
         return;
     }
     *frame.asked.borrow_mut() = Some(Asked {
         key: frame.facts_key.clone(),
-        from: items.start,
-        to: items.end,
+        items: items.clone(),
         rows: frame.rows.len(),
     });
     let want = FactsWant {
@@ -343,17 +351,19 @@ fn ask_tags(frame: &Frame, items: Range<usize>, cx: &mut App) {
         media: Media::None,
     };
     frame.facts.update(cx, |facts, cx| {
-        facts.ask(&frame.facts_key, items.filter_map(|i| frame.rows.get(i)), want, cx);
+        facts.ask(
+            &frame.facts_key,
+            items.iter().filter_map(|i| frame.rows.get(i)),
+            want,
+            cx,
+        );
     });
 }
 
 impl Frame {
     /// The room that the tile of `entry` has, which is item `i`.
     fn spot(&self, i: usize, entry: &FileEntry) -> Spot {
-        let cell = match &self.metrics.tiling {
-            Tiling::Even { .. } => None,
-            Tiling::Wall(wall) => wall.cell(i),
-        };
+        let cell = self.metrics.tiling.wall().and_then(|wall| wall.cell(i));
         Spot {
             i,
             tile: cell.map_or(self.tile, |cell| photos::tile_in(&self.metrics.room, &cell)),
@@ -367,8 +377,8 @@ impl Frame {
     }
 
     /// The items `items`, and the square that the picture of each is asked for at.
-    fn items(&self, items: Range<usize>) -> impl Iterator<Item = (f32, &FileEntry)> {
-        items.filter_map(|i| {
+    fn items<'a>(&'a self, items: &'a Items) -> impl Iterator<Item = (f32, &'a FileEntry)> {
+        items.iter().filter_map(|i| {
             let entry = self.rows.get(i)?;
             Some((self.square_of(i, entry), entry))
         })
@@ -400,7 +410,7 @@ impl Frame {
 
     /// The files whose pictures stand in the folders among the items `items`, as far as they are known, and the square that
     /// each is asked for at.
-    fn files_in_folders<'a>(&'a self, items: Range<usize>, cx: &'a App) -> impl Iterator<Item = (f32, &'a FileEntry)> {
+    fn files_in_folders<'a>(&'a self, items: &'a Items, cx: &'a App) -> impl Iterator<Item = (f32, &'a FileEntry)> {
         let thumbs = self.thumbs.read(cx);
         let covers = self.covers.as_ref().map(|covers| covers.read(cx));
         self.items(items)
@@ -415,19 +425,19 @@ impl Frame {
 
 /// Tells the thumbnail service which thumbnails the rows in `items` need, if that changed since the last frame: the
 /// tiles' own, then those of the pictures that stand in the folders.
-fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
+fn show_thumbnails(frame: &Frame, items: &Items, cx: &mut App) {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     let scale = frame.metrics.room.scale;
     (&frame.lane, scale.to_bits()).hash(&mut hasher);
-    for (square, entry) in frame.items(items.clone()) {
+    for (square, entry) in frame.items(items) {
         (square.to_bits(), &entry.path, entry.modified, entry.size).hash(&mut hasher);
     }
     if let Some(covers) = &frame.covers {
-        let folders = frame.items(items.clone()).map(|(_, entry)| entry);
+        let folders = frame.items(items).map(|(_, entry)| entry);
         let folders = folders.filter(|entry| entry.dir);
         covers.update(cx, |covers, cx| covers.show(hasher.finish(), folders, cx));
     }
-    for (square, file) in frame.files_in_folders(items.clone(), cx) {
+    for (square, file) in frame.files_in_folders(items, cx) {
         (square.to_bits(), &file.path, file.modified, file.size).hash(&mut hasher);
     }
     let fingerprint = hasher.finish();
@@ -436,7 +446,7 @@ fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
     }
     frame.shown.set(fingerprint);
     let wants: Vec<Want> = frame
-        .items(items.clone())
+        .items(items)
         .chain(frame.files_in_folders(items, cx))
         .filter_map(|(square, entry)| Want::for_entry(entry, square, scale))
         .collect();

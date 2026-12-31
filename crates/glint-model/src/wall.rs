@@ -308,16 +308,21 @@ pub struct Cell {
 }
 
 impl Wall {
-    /// `shapes` in `room`, with a new row at `split`. What `before` has the same is taken from it.
+    /// `shapes` in `room`, with a new row at each of `breaks`, which are in order. What `before` has the same is taken from
+    /// it.
     #[must_use]
-    pub fn of(shapes: &[Shape], split: usize, room: WallRoom, before: Option<&Wall>) -> Wall {
+    pub fn of(shapes: &[Shape], breaks: &[usize], room: WallRoom, before: Option<&Wall>) -> Wall {
         let before = before.filter(|before| before.room == room);
-        let (head, rest) = shapes.split_at(split.min(shapes.len()));
         let mut wall = Wall {
             room,
             ..Wall::default()
         };
-        wall.add(head, before);
+        let (mut rest, mut from) = (shapes, 0);
+        for &at in breaks {
+            let (run, after) = rest.split_at(at.saturating_sub(from).min(rest.len()));
+            wall.add(run, before);
+            (rest, from) = (after, from + run.len());
+        }
         wall.add(rest, before);
         wall
     }
@@ -629,7 +634,7 @@ mod tests {
             for width in [420.0, 900.0, 1600.0, 2560.0] {
                 for spec in TILE_SIZES {
                     let (shapes, room) = (photos(500), room(width, scale).wall(spec.size));
-                    let wall = Wall::of(&shapes, 0, room, None);
+                    let wall = Wall::of(&shapes, &[], room, None);
                     let lines = lines(&wall);
                     let mut next = (0, 0.0);
                     for line in &lines {
@@ -662,7 +667,7 @@ mod tests {
     fn rows_come_near_to_the_height_wanted() {
         for width in [900.0, 1600.0, 2560.0] {
             let room = room(width, 1.0).wall(TileSize::Medium);
-            let wall = Wall::of(&photos(600), 0, room, None);
+            let wall = Wall::of(&photos(600), &[], room, None);
             let lines = lines(&wall);
             let times = |line: &Line| (line.height - room.gap) / room.height;
             assert!(lines.iter().all(|line| (0.6..1.7).contains(&times(line))), "{lines:?}");
@@ -675,12 +680,12 @@ mod tests {
     fn a_shape_that_becomes_known_lays_out_its_own_chunk_alone() {
         let room = room(1200.0, 1.0).wall(TileSize::Medium);
         let mut shapes = vec![Shape::USUAL; 400];
-        let before = Wall::of(&shapes, 0, room, None);
+        let before = Wall::of(&shapes, &[], room, None);
         // While nothing is known they are as even as a grid's tiles.
         let (cols, _) = room.in_a_row(Shape::USUAL);
         assert!(lines(&before).iter().all(|line| line.items.len() == cols));
         shapes[100] = Shape::of(2.0, 3.0).expect("a size");
-        let now = Wall::of(&shapes, 0, room, Some(&before));
+        let now = Wall::of(&shapes, &[], room, Some(&before));
         let chunk = now.laid_with(100..101);
         assert!(chunk.contains(&100) && chunk.len() < 60, "{chunk:?}");
         let down = nearest_f64(now.height()) - nearest_f64(before.height());
@@ -696,7 +701,7 @@ mod tests {
     fn folders_stand_as_in_a_grid_and_files_begin_a_row_of_their_own() {
         let mut shapes = vec![Shape::SQUARE; 45];
         shapes.extend(photos(30));
-        let wall = Wall::of(&shapes, 45, room(1200.0, 1.0).wall(TileSize::Medium), None);
+        let wall = Wall::of(&shapes, &[45], room(1200.0, 1.0).wall(TileSize::Medium), None);
         let lines = lines(&wall);
         let folders: Vec<&Line> = lines.iter().filter(|line| line.items.start < 45).collect();
         assert!(
@@ -712,7 +717,7 @@ mod tests {
 
     #[test]
     fn an_item_is_found_where_it_is_and_nothing_where_there_is_none() {
-        let wall = Wall::of(&photos(100), 0, room(1000.0, 1.25).wall(TileSize::Large), None);
+        let wall = Wall::of(&photos(100), &[], room(1000.0, 1.25).wall(TileSize::Large), None);
         let middle = |cell: Cell| Point {
             x: cell.along + cell.width / 2.0,
             y: nearest_f32(cell.top) + cell.height / 2.0,
@@ -740,7 +745,7 @@ mod tests {
 
     #[test]
     fn up_and_down_keep_to_one_line_and_pages_to_the_view() {
-        let wall = Wall::of(&photos(300), 0, room(1200.0, 1.0).wall(TileSize::Medium), None);
+        let wall = Wall::of(&photos(300), &[], room(1200.0, 1.0).wall(TileSize::Medium), None);
         let start = wall.line(3).expect("a row").items.start + 1;
         // Down five rows and up again is where it began, whatever stands between.
         let (mut at, mut along) = (start, None);
@@ -775,7 +780,7 @@ mod tests {
     fn pictures_are_asked_for_at_few_sizes_and_none_too_small() {
         for scale in [1.0, 1.5] {
             let room = room(1600.0, scale).wall(TileSize::Medium);
-            let wall = Wall::of(&photos(600), 0, room, None);
+            let wall = Wall::of(&photos(600), &[], room, None);
             let largest = nearest_f32(LARGEST_THUMB) / scale;
             let mut squares = Vec::new();
             for cell in (0..600).filter_map(|item| wall.cell(item)) {

@@ -3383,6 +3383,23 @@ msgstr ""
 "הקפא סדר: השאר את רשימת התיקייה במקום בזמן שקבצים משתנים, או מיין אותה מחדש"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse or expand this group"
+msgstr "כיווץ או הרחבה של קבוצה זו"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse all groups"
+msgstr "כיווץ כל הקבוצות"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand all groups"
+msgstr "הרחבת כל הקבוצות"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -12356,11 +12373,6 @@ msgstr "בכל התיקיות, עד לכיבוי ({0})"
 msgid "what .gitignore files list"
 msgstr "הפריטים שמופיעים בקובצי .gitignore"
 
-#: crates/glint-views/src/components/file_list/titles.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Select the whole group"
-msgstr "בחירת כל הקבוצה"
-
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
 msgstr "תיקיות תכופות"
@@ -12420,6 +12432,19 @@ msgstr "{month} {year}"
 #: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "חודשים"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Expand group"
+msgstr "הרחבת הקבוצה"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Collapse group"
+msgstr "כיווץ הקבוצה"
+
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "בחירת כל הקבוצה"
 
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "tab"
@@ -16162,6 +16187,19 @@ msgstr ""
 "(תיקיית תמונות מציגה מידות ומתי כל תמונה צולמה). כשזה כבוי, כל התיקיות "
 "ממוינות באותו אופן, וכרטיסייה מציגה את כולן בתצוגה שתבחר בה. לחץ לחיצה ימנית "
 "על כותרת הרשימה עבור העמודות"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group Downloads by date"
+msgstr "קיבוץ ההורדות לפי תאריך"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a "
+"folder's right-click menu, does it for any folder"
+msgstr ""
+"היום, אתמול, מוקדם יותר השבוע, כמו בסייר הקבצים. „קבץ לפי” בתפריט הלחיצה "
+"הימנית של תיקייה עושה זאת לכל תיקייה"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

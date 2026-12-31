@@ -3410,6 +3410,23 @@ msgstr ""
 "veya yeniden sıralayın"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse or expand this group"
+msgstr "Bu grubu daralt veya genişlet"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse all groups"
+msgstr "Tüm grupları daralt"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand all groups"
+msgstr "Tüm grupları genişlet"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -12384,11 +12401,6 @@ msgstr "Siz yeniden kapatana kadar tüm klasörlerde ({0})"
 msgid "what .gitignore files list"
 msgstr ".gitignore dosyalarının listeledikleri"
 
-#: crates/glint-views/src/components/file_list/titles.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Select the whole group"
-msgstr "Tüm grubu seç"
-
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
 msgstr "Sık kullanılan klasörler"
@@ -12448,6 +12460,19 @@ msgstr "{month} {year}"
 #: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "Aylar"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Expand group"
+msgstr "Grubu genişlet"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Collapse group"
+msgstr "Grubu daralt"
+
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "Tüm grubu seç"
 
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "tab"
@@ -16091,6 +16116,19 @@ msgstr ""
 "boyutlar ve çekim tarihi gösterilir. Kapalıyken tüm klasörler aynı şekilde "
 "sıralanır ve bir sekme hepsini o sekmede seçtiğiniz görünümde gösterir. "
 "Sütunları seçmek için liste başlığına sağ tıklayın."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group Downloads by date"
+msgstr "İndirilenler'i tarihe göre gruplandır"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a "
+"folder's right-click menu, does it for any folder"
+msgstr ""
+"Dosya Gezgini'ndeki gibi Bugün, Dün, Bu haftanın başında. Bir klasörün sağ "
+"tıklama menüsündeki “Gruplandırma ölçütü” bunu her klasör için yapar"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

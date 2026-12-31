@@ -721,6 +721,7 @@ impl Explorer {
             Some(Awaited::Device) => Self::watch_device(id, location.clone(), cx),
             None => {}
         }
+        let to_see = selected.clone();
         if options.select.is_some() && !selected.is_empty() {
             self.flash_paths(selected, cx);
         }
@@ -738,6 +739,7 @@ impl Explorer {
             self.show_as_kept(id, restore, cx);
         }
         self.rebuild_rows(id, cx);
+        self.unfold_to(id, to_see, cx);
         cx.emit(ExplorerEvent::ListingChanged { tab: id, same });
         cx.emit(ExplorerEvent::SelectionChanged(id));
         self.tab_changed(id, cx);

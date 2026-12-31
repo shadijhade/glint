@@ -47,7 +47,7 @@ fn a_groups_title_stays_on_top_until_the_next_one_pushes_it_out(cx: &mut TestApp
     assert_eq!(ui.title_moved(), Some(px(-16.)));
     ui.scrolled_by(62.);
     assert_eq!(ui.title_moved(), Some(px(0.)));
-    let at = ui.area().origin + point(px(24.), px(20.));
+    let at = ui.area().origin + point(px(84.), px(20.));
     ui.down(at);
     ui.up(at);
     assert_eq!(ui.selected().len(), 60);
@@ -63,7 +63,7 @@ fn a_press_on_the_title_on_top_never_reaches_the_row_under_it(cx: &mut TestAppCo
     let mut ui = grouped(cx);
     ui.scrolled_by(10.);
     let top = |ui: &Ui| ui.list.read_with(&ui.visual, |list, _| list.scroll_top());
-    let words = ui.area().origin + point(px(24.), px(20.));
+    let words = ui.area().origin + point(px(84.), px(20.));
     ui.down(words);
     ui.up(words);
     assert_eq!(ui.selected().len(), 60, "the folders");

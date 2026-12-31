@@ -1766,7 +1766,7 @@ fn columns_the_folder_keeps_and_its_view_let_go_of_redraw_what_watches_the_explo
 }
 
 #[gpui_kit::test]
-fn grouping_gives_the_list_headers_and_the_grid_none(cx: &mut TestAppContext) {
+fn grouping_gives_every_view_headers(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     standard_disk(&h.disk);
@@ -1779,11 +1779,12 @@ fn grouping_gives_the_list_headers_and_the_grid_none(cx: &mut TestAppContext) {
         assert!(groups.headers.len() >= 2);
         assert_eq!(tab.rows.len(), 4);
     });
-    // The grid has no headers.
-    h.run(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx));
-    h.read(cx, |e| assert!(e.active_tab().expect("a tab").rows.groups().is_none()));
-    h.run(cx, |e, cx| e.set_view(ViewMode::List, None, cx));
-    h.read(cx, |e| assert!(e.active_tab().expect("a tab").rows.groups().is_some()));
+    for view in [ViewMode::Grid, ViewMode::Photos, ViewMode::Columns, ViewMode::List] {
+        h.run(cx, |e, cx| e.set_view(view, None, cx));
+        h.read(cx, |e| {
+            assert!(e.active_tab().expect("a tab").rows.groups().is_some(), "{view:?}");
+        });
+    }
 }
 
 #[gpui_kit::test]

@@ -372,6 +372,17 @@ fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
+fn downloads_by_date_is_off_and_kept_once_it_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.list.group_downloads);
+    assert!(!persisted_json(&state).unwrap().contains("groupDownloads"));
+    state.settings.list.group_downloads = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""groupDownloads":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn sizes_on_disk_are_off_and_kept_with_their_column_once_they_were_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.list.on_disk);

@@ -115,6 +115,7 @@ mod errors;
 mod find;
 mod find_types;
 mod folder_icons;
+mod folds;
 mod freeze;
 mod gone;
 mod history;
@@ -177,6 +178,8 @@ pub mod fake;
 mod find_tests;
 #[cfg(test)]
 mod flat_tests;
+#[cfg(test)]
+mod folds_tests;
 #[cfg(test)]
 mod freeze_tests;
 #[cfg(test)]

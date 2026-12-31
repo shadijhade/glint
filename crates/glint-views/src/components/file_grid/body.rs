@@ -2,13 +2,15 @@
 
 use super::photos;
 use super::{
-    Context, DispatchPhase, FileGrid, FileGridEvent, FluentBuilder as _, HitboxBehavior, InteractiveElement,
-    IntoElement, Measured, MouseButton, MouseMoveEvent, MouseUpEvent, NameClick, ParentElement, PathBuf, PinchEvent,
-    Pixels, Point, Rc, Role, ScrollEvent, ScrollableElement, SortKey, StatefulInteractiveElement, Styled,
-    TestSupportExt, Thumb, Tiling, Window, autoscroll, canvas, div, empty, px, settle, theme, tile, uniform_list,
+    Context, DispatchPhase, FileGrid, FileGridEvent, HitboxBehavior, InteractiveElement, IntoElement, Measured,
+    MouseButton, MouseMoveEvent, MouseUpEvent, NameClick, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role,
+    ScrollEvent, ScrollableElement, SortKey, StatefulInteractiveElement, Styled, TestSupportExt, Thumb, Tiling, Window,
+    autoscroll, canvas, div, empty, px, settle, theme, tile, uniform_list,
 };
 use crate::components::file_list::gone;
+use crate::components::group_titles::{self, TitleMenu, TitleState};
 use crate::i18n;
+use crate::kit::prelude::*;
 
 impl FileGrid {
     /// The tiles, and over them what a folder with none says, the marquee and the pointer taps.
@@ -28,9 +30,13 @@ impl FileGrid {
         let scope = frame.place;
         let list = match &m.tiling {
             Tiling::Even { .. } => self.even_rows(frame, m).into_any_element(),
-            Tiling::Wall(_) => {
+            Tiling::Wall(_) | Tiling::Parts(_) => {
                 let scroll = self.scroll.0.borrow().base_handle.clone();
-                photos::wall(frame.clone(), scroll).into_any_element()
+                let (grid, titled) = (cx.weak_entity(), frame.clone());
+                let title = move |group: usize, _: &mut Window, cx: &mut App| {
+                    grid.update(cx, |_, cx| Self::group_title(&titled, group, cx)).ok()?
+                };
+                photos::placed(frame.clone(), scroll, title).into_any_element()
             }
         };
         // How a folder's tiles arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one. A
@@ -73,6 +79,7 @@ impl FileGrid {
                 div().absolute().inset_0().child(empty::view(&empty, tab, cx))
             }))
             .children(self.marquee_rect(theme::tokens(cx)))
+            .children(self.title_menu.as_ref().map(TitleMenu::layer))
             .child(self.taps(m.width, m.body_height, cx))
             // The middle button's scrolling: its mark, and the window's pointer while it lasts.
             .children(
@@ -80,6 +87,15 @@ impl FileGrid {
                     .as_ref()
                     .map(|scroll| autoscroll::layer(scroll, cx.weak_entity(), cx)),
             )
+    }
+
+    /// The title of the group `group` of the rows of `frame`.
+    fn group_title(frame: &tile::Frame, group: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let header = frame.rows.headers().get(group)?;
+        let marks = (&frame.selection, frame.focus_at);
+        let state = TitleState::of(&frame.rows, header, marks, frame.inactive);
+        let t = theme::tokens(cx).clone();
+        Some(group_titles::title(header, group, state, space(3.), &t, cx))
     }
 
     /// The rows of tiles that are all alike, and under them the tiles that went.

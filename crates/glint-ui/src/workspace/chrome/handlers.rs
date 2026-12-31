@@ -167,6 +167,15 @@ impl Workspace {
             .on_action(
                 cx.listener(|_, _: &actions::FreezeOrder, _, cx| Self::explorer(cx, |e, cx| e.toggle_frozen(None, cx))),
             )
+            .on_action(cx.listener(|_, _: &actions::FoldGroup, _, cx| {
+                Self::explorer(cx, Explorer::fold_focused_group);
+            }))
+            .on_action(cx.listener(|_, _: &actions::FoldAllGroups, _, cx| {
+                Self::explorer(cx, |e, cx| e.fold_groups(e.active_tab_id(), true, cx));
+            }))
+            .on_action(cx.listener(|_, _: &actions::UnfoldAllGroups, _, cx| {
+                Self::explorer(cx, |e, cx| e.fold_groups(e.active_tab_id(), false, cx));
+            }))
     }
 
     /// File operations, on the active tab's selection.

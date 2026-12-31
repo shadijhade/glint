@@ -3245,6 +3245,23 @@ msgid ""
 msgstr "冻结顺序：文件变化时保持此文件夹列表不动，或再次排序"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse or expand this group"
+msgstr "折叠或展开此组"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse all groups"
+msgstr "折叠所有组"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand all groups"
+msgstr "展开所有组"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -12000,11 +12017,6 @@ msgstr "在所有文件夹中生效，直到你再次关闭（{0}）"
 msgid "what .gitignore files list"
 msgstr ".gitignore 文件所列的内容"
 
-#: crates/glint-views/src/components/file_list/titles.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Select the whole group"
-msgstr "选择整个组"
-
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
 msgstr "常用文件夹"
@@ -12064,6 +12076,19 @@ msgstr "{year} 年 {month} 月"
 #: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "月份"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Expand group"
+msgstr "展开组"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Collapse group"
+msgstr "折叠组"
+
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "选择整个组"
 
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "tab"
@@ -15599,6 +15624,17 @@ msgid ""
 "view you choose in it. Right-click the list's header for the columns"
 msgstr ""
 "其列、排序、分组和视图，如你上次在那里设置；在此之前，按其类型（图片文件夹显示尺寸和拍摄时间）。关闭后，所有文件夹的排序相同，标签页以你在其中选择的视图显示所有文件夹。右键列表头可设置列"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group Downloads by date"
+msgstr "按日期对“下载”分组"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a "
+"folder's right-click menu, does it for any folder"
+msgstr "今天、昨天、本周早些时候，与文件资源管理器相同。文件夹右键菜单中的“分组方式”可用于任何文件夹"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

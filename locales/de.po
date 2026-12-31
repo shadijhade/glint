@@ -3506,6 +3506,23 @@ msgstr ""
 "Dateien ändern, oder wieder sortieren"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse or expand this group"
+msgstr "Diese Gruppe reduzieren oder erweitern"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse all groups"
+msgstr "Alle Gruppen reduzieren"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand all groups"
+msgstr "Alle Gruppen erweitern"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -12544,11 +12561,6 @@ msgstr "In allen Ordnern, bis Sie es wieder ausschalten ({0})"
 msgid "what .gitignore files list"
 msgstr "was .gitignore-Dateien auflisten"
 
-#: crates/glint-views/src/components/file_list/titles.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Select the whole group"
-msgstr "Die ganze Gruppe auswählen"
-
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
 msgstr "Häufige Ordner"
@@ -12608,6 +12620,19 @@ msgstr "{month} {year}"
 #: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "Monate"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Expand group"
+msgstr "Gruppe erweitern"
+
+#: crates/glint-views/src/components/group_titles.rs
+msgid "Collapse group"
+msgstr "Gruppe reduzieren"
+
+#: crates/glint-views/src/components/group_titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "Die ganze Gruppe auswählen"
 
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "tab"
@@ -16268,6 +16293,19 @@ msgstr ""
 "sortiert, und eine Registerkarte zeigt alle in der Ansicht, die Sie in ihr "
 "wählen. Klicken Sie mit der rechten Maustaste auf die Kopfzeile der Liste, "
 "um Spalten zu wählen"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group Downloads by date"
+msgstr "Downloads nach Datum gruppieren"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a "
+"folder's right-click menu, does it for any folder"
+msgstr ""
+"Heute, Gestern, Früher in dieser Woche, wie im Datei-Explorer. „Gruppieren "
+"nach“ im Kontextmenü eines Ordners macht das für jeden Ordner"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

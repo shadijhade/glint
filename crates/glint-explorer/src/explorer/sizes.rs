@@ -22,7 +22,7 @@ use super::errors::SizesError;
 use super::model::Explorer;
 use super::rows::RowSizes;
 use super::tab::Tab;
-use super::types::{ExplorerEvent, TabId, ViewMode};
+use super::types::{ExplorerEvent, TabId};
 use glint_core::sizes::SizesOnDisk;
 use glint_model::entries::SortKey;
 use glint_model::groups::GroupBy;
@@ -126,8 +126,7 @@ impl Explorer {
     /// The sizes the rows of `tab` are ordered or grouped by: only while the sort or the grouping is by size,
     /// and not for search results.
     pub(super) fn row_sizes(&self, tab: &Tab) -> Option<RowSizes> {
-        let by_size = matches!(tab.sort.key, SortKey::Size | SortKey::OnDisk)
-            || (tab.view == ViewMode::List && tab.group == GroupBy::Size);
+        let by_size = matches!(tab.sort.key, SortKey::Size | SortKey::OnDisk) || tab.group == GroupBy::Size;
         if tab.find.is_some() || !by_size {
             return None;
         }

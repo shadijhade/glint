@@ -3150,6 +3150,7 @@ fn a_folder_row_shows_its_measured_size_and_an_ellipsis_while_it_is_measured(cx:
 mod added;
 mod facts;
 mod find_states;
+mod folds;
 mod held;
 mod into_archive;
 mod marks;

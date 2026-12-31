@@ -212,6 +212,7 @@ impl Env {
 
 mod ahead;
 mod covers;
+mod groups;
 mod marks;
 mod names;
 mod photos;

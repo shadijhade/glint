@@ -418,10 +418,13 @@ impl FileList {
             return;
         }
         marquee.last = covered.into();
-        // Grouped, the list's lines are headers and rows: what is covered is the run of rows among them.
+        // Grouped, the list's lines are headers and rows: what is covered is the run of rows among them. The header of a
+        // folded group is all of its rows.
         let run = covered.and_then(|(first, last)| {
-            let row = |line| layout_rows::row_of_line(&rows, line);
-            Some(((first..=last).find_map(row)?, (first..=last).rev().find_map(row)?))
+            let ends = |line| layout_rows::rows_of_line(&rows, line);
+            let (from, _) = (first..=last).find_map(ends)?;
+            let (_, to) = (first..=last).rev().find_map(ends)?;
+            Some((from, to))
         });
         let base = &marquee.base;
         self.explorer.update(cx, |explorer, cx| {
@@ -456,6 +459,7 @@ impl FileList {
 /// Lines and rows of the list's rows: a grouped list has header lines between the rows.
 pub(super) mod layout_rows {
     use super::Rows;
+    use crate::explorer::Line;
 
     /// How many lines the list has: its rows, and a header for each group.
     pub(crate) fn line_count(rows: &Rows) -> usize {
@@ -470,7 +474,17 @@ pub(super) mod layout_rows {
         }
     }
 
-    /// The line a row is on.
+    /// The first and the last row that line `line` stands for: the row on it, or on a folded group's header all of that.
+    pub(crate) fn rows_of_line(rows: &Rows, line: usize) -> Option<(usize, usize)> {
+        match rows.line(line) {
+            Line::Header(_, header) if header.folded => {
+                Some((header.first, (header.first + header.count).checked_sub(1)?))
+            }
+            _ => row_of_line(rows, line).map(|row| (row, row)),
+        }
+    }
+
+    /// The line a row is on: for one of a folded group, its header's.
     pub(crate) fn line_of_row(rows: &Rows, row: usize) -> usize {
         match rows.groups() {
             Some(groups) => groups

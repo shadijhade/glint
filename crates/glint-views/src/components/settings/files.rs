@@ -135,6 +135,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "group-downloads",
+                t!("Group Downloads by date"),
+                Some(t!(
+                    "Today, Yesterday, Earlier this week, as File Explorer does. Group by, in a folder's right-click menu, does it for any folder"
+                )),
+                s.list.group_downloads,
+                |s, v| s.list.group_downloads = v,
+                t,
+            ),
+            Self::flag(
                 "double-click-up",
                 t!("Double-click an empty part to go up"),
                 Some(keyed(

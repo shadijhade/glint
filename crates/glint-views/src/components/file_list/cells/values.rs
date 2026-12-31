@@ -165,7 +165,7 @@ pub(super) fn more_lines(more: u32) -> SharedString {
 }
 
 /// How many items a header counts, and their size when it has one: "3 items · 2.0 KB", "1 item".
-pub(in crate::components::file_list) fn header_count(count: usize, size: Option<u64>) -> String {
+pub(crate) fn header_count(count: usize, size: Option<u64>) -> String {
     let mut parts = vec![plural(count, "item")];
     parts.extend(size.map(format_size));
     i18n::join(&parts, Separator::Dot)

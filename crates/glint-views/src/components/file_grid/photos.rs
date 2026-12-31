@@ -6,13 +6,16 @@
 
 use super::thumbnail::{Look, Thumbnails};
 use super::{FileGrid, Held, Measured, PaneView, Tiling, tile};
+use crate::components::file_list::ROW_HEIGHT;
 use crate::components::row_facts::{Media, MediaState, RowFacts, Want as FactsWant};
 use crate::explorer::Rows;
 use crate::kit::prelude::*;
 use glint_model::entries::FileEntry;
 use glint_model::file_types::is_picture_or_video;
 use glint_model::grid::{GridRoom, GridTile};
+use glint_model::groups::GroupHeader;
 use glint_model::num::nearest_f32;
+use glint_model::tiling::Items;
 use glint_model::wall::{Cell, Shape, Wall, WallRoom};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -49,15 +52,21 @@ enum Sure {
 /// What the photos of a grid are laid out by, and how they are laid out.
 #[derive(Default)]
 pub(super) struct Photos {
-    /// Which rows they are ([`Rows::id`]), the shape of each, and how sure that is.
-    rows: Option<u64>,
+    /// Which rows they are ([`Rows::id`]) and how those are folded ([`Rows::layout`]), the shape of each, and how sure that
+    /// is.
+    rows: Option<(u64, u64)>,
     shapes: Vec<Shape>,
     sure: Vec<Sure>,
-    /// The first item of the second run ([`split_of`]).
-    split: usize,
+    /// The items that begin a row of their own ([`breaks_of`]).
+    breaks: Vec<usize>,
+    /// The titles of the groups that they are in, and how high one is.
+    headers: Vec<GroupHeader>,
+    title: f32,
     /// The shapes that were learnt, by the item they are of ([`version_of`]), for when the rows are others.
     known: HashMap<u64, (Shape, Sure)>,
     wall: Arc<Wall>,
+    /// The wall in its groups.
+    tiling: Tiling,
     /// How often they were laid out anew.
     laid: u64,
     /// What stays where it is, and where the view was for that. As long as the view is there nothing drifts, however often
@@ -70,7 +79,7 @@ pub(super) struct Photos {
     waits: bool,
     wakes: Option<Task<()>>,
     /// The items that the files were last asked about, so a frame with the same ones asks nothing.
-    asked: Option<(u64, Range<usize>)>,
+    asked: Option<(u64, Items)>,
     /// How far along the rows the arrow keys go up and down, from the item that they came to last.
     along: Option<(PathBuf, f32)>,
 }
@@ -110,10 +119,19 @@ impl Photos {
         self.along = along.map(|along| (path.to_path_buf(), along));
     }
 
-    /// Takes over `rows`, each item in the shape that it is known to have. Whether they were others.
-    fn take_rows(&mut self, rows: &Rows) -> bool {
-        if self.rows.replace(rows.id()) == Some(rows.id()) {
+    /// Takes over `rows`, each item in the shape that it is known to have, in groups under titles that are `title` high.
+    /// Whether they were others, or folded otherwise.
+    fn take_rows(&mut self, rows: &Rows, title: f32) -> bool {
+        let is_same_title = self.title.to_bits() == title.to_bits();
+        let now = (rows.id(), rows.layout());
+        let was = self.rows.replace(now);
+        if was == Some(now) && is_same_title {
             return false;
+        }
+        self.title = title;
+        self.headers = rows.headers().to_vec();
+        if was.is_some_and(|(id, _)| id == rows.id()) {
+            return true;
         }
         let shape_of = |entry: &FileEntry| match self.known.get(&version_of(entry)).filter(|_| !entry.dir) {
             Some(known) => *known,
@@ -122,12 +140,13 @@ impl Photos {
             None => (Shape::SQUARE, Sure::No),
         };
         (self.shapes, self.sure) = rows.iter().map(shape_of).unzip();
-        self.split = split_of(rows);
+        self.breaks = breaks_of(rows);
         true
     }
 
     fn lay(&mut self, room: WallRoom) {
-        self.wall = Arc::new(Wall::of(&self.shapes, self.split, room, Some(&self.wall)));
+        self.wall = Arc::new(Wall::of(&self.shapes, &self.breaks, room, Some(&self.wall)));
+        self.tiling = Tiling::Wall(self.wall.clone()).in_groups(&self.headers, self.title);
         self.laid += 1;
     }
 
@@ -135,14 +154,14 @@ impl Photos {
     /// taken for.
     fn learn(
         &mut self,
-        items: Range<usize>,
+        items: &Items,
         pane: &PaneView,
         room: &GridRoom,
         facts: &RowFacts,
         thumbs: &Thumbnails,
     ) -> bool {
         let mut is_new = false;
-        for i in items {
+        for i in items.iter() {
             if !matches!(self.sure.get(i), Some(Sure::No | Sure::Said)) {
                 continue;
             }
@@ -200,15 +219,20 @@ fn version_of(entry: &FileEntry) -> u64 {
     hasher.finish()
 }
 
-/// Where the files begin that come after the folders, or the folders after the files: they begin a row of their own. 0
-/// where there is only one kind, or where they are mixed.
-fn split_of(rows: &Rows) -> usize {
-    let mut kinds = rows.iter().map(|entry| entry.dir);
-    let Some(first) = kinds.next() else { return 0 };
-    let Some(more) = kinds.position(|kind| kind != first) else {
-        return 0;
+/// The items that begin a row of their own, in order: the first of each group, and in it where the files begin that come
+/// after the folders, or the folders after the files. Not where they are mixed.
+fn breaks_of(rows: &Rows) -> Vec<usize> {
+    let split = |items: Range<usize>| {
+        let mut kinds = items.clone().filter_map(|at| rows.get(at)).map(|entry| entry.dir);
+        let first = kinds.next()?;
+        let more = kinds.position(|kind| kind != first)?;
+        (!kinds.any(|kind| kind == first)).then_some(items.start + more + 1)
     };
-    if kinds.any(|kind| kind == first) { 0 } else { more + 1 }
+    if rows.headers().is_empty() {
+        return split(0..rows.len()).into_iter().collect();
+    }
+    let of_group = |header: &GroupHeader| [Some(header.first), split(header.first..header.first + header.count)];
+    rows.headers().iter().flat_map(of_group).flatten().collect()
 }
 
 /// Whether `cell` has the shape that what is no photo has.
@@ -229,10 +253,8 @@ pub(super) fn tile_in(room: &GridRoom, cell: &Cell) -> GridTile {
 /// The square that the picture of `entry` is asked for at, as item `i` of `tiling`, where tiles that are all alike have
 /// `even`.
 pub(super) fn square_of(tiling: &Tiling, room: &GridRoom, even: f32, i: usize, entry: &FileEntry) -> f32 {
-    match tiling {
-        Tiling::Even { .. } => even,
-        Tiling::Wall(wall) => square_in(wall, room, i, entry).unwrap_or(even),
-    }
+    let wall = tiling.wall();
+    wall.and_then(|wall| square_in(wall, room, i, entry)).unwrap_or(even)
 }
 
 /// Whether `entry` is shown by an icon in its `cell`. A document has the shape of its page as soon as that is known.
@@ -277,21 +299,21 @@ impl FileGrid {
         room: &GridRoom,
         view: f32,
         cx: &mut Context<Self>,
-    ) -> (Arc<Wall>, Option<Held>) {
+    ) -> (Tiling, WallRoom, Option<Held>) {
         let is_placed = self.is_placed(pane);
         let wall_room = room.wall(pane.tile_size);
         let held = self.held_photos(pane, &wall_room, view);
         if !is_placed || self.photos.shapes.is_empty() {
             self.photos.since = Some(cx.background_executor().now());
         }
-        if self.photos.take_rows(&pane.rows) || *self.photos.wall.room() != wall_room {
+        if self.photos.take_rows(&pane.rows, title_height(room)) || *self.photos.wall.room() != wall_room {
             self.photos.lay(wall_room);
         }
         self.learn_around(pane, room, held, view, cx);
-        let wall = self.photos.wall.clone();
+        let tiling = self.photos.tiling.clone();
         let was = self.metrics.as_ref().filter(|_| is_placed);
-        let is_same = was.is_some_and(|was| was.tiling.is_laid_as(&Tiling::Wall(wall.clone())));
-        (wall, held.filter(|_| !is_same))
+        let is_same = was.is_some_and(|was| was.tiling.is_laid_as(&tiling));
+        (tiling, wall_room, held.filter(|_| !is_same))
     }
 
     /// What stays where it is in the view while the photos of `pane` are laid out in `room`: the focused one, or what
@@ -302,7 +324,7 @@ impl FileGrid {
             return Some(Held::at(pane.saved));
         };
         let top = self.scroll_top();
-        let is_same_room = matches!(&was.tiling, Tiling::Wall(wall) if wall.room() == room);
+        let is_same_room = was.tiling.wall().is_some_and(|wall| wall.room() == room);
         // One who is at the top stays there, and sees what comes in there.
         if is_same_room && top < NEAR {
             return Some(Held::Top(0, 0.));
@@ -318,7 +340,12 @@ impl FileGrid {
         } else {
             was.tiling.held(top, view, focus)
         };
-        if is_same {
+        self.held_among(held, old, pane)
+    }
+
+    /// `held`, which is one of the rows `old`, among those of `pane`. None where they are in another order.
+    pub(super) fn held_among(&self, held: Held, old: &Rows, pane: &PaneView) -> Option<Held> {
+        if old.id() == pane.rows.id() {
             return Some(held);
         }
         // Another item came or went: the one that is held may be another one in number.
@@ -343,27 +370,31 @@ impl FileGrid {
         cx: &mut Context<Self>,
     ) {
         let (tiling, near) = loop {
-            let tiling = Tiling::Wall(self.photos.wall.clone());
+            let tiling = self.photos.tiling.clone();
             let top = held.map_or_else(|| self.scroll_top(), |held| tiling.top_with(held, view));
             self.photos.looked = top;
             let near = tiling.items_in(tiling.lines_in(top - view, view * 3.));
             // Those that are laid out with them: they would all move by one's shape.
-            let near = self.photos.wall.laid_with(near);
+            let with = near
+                .pieces()
+                .iter()
+                .map(|piece| self.photos.wall.laid_with(piece.clone()));
+            let near = Items::of(with);
             let (facts, thumbs) = (self.facts.read(cx), self.thumbs.read(cx));
-            if !self.photos.learn(near.clone(), pane, room, facts, thumbs) {
+            if !self.photos.learn(&near, pane, room, facts, thumbs) {
                 break (tiling, near);
             }
             let wall_room = *self.photos.wall.room();
             self.photos.lay(wall_room);
         };
         let in_view = tiling.items_in(tiling.lines_in(self.photos.looked, view));
-        self.wait_for_shapes(pane, in_view.clone(), cx);
-        self.ask_files(pane, near, in_view.start, cx);
+        self.wait_for_shapes(pane, &in_view, cx);
+        self.ask_files(pane, &near, in_view.iter().next().unwrap_or_default(), cx);
     }
 
     /// For the first moment in a folder, photos `in_view` whose shapes aren't known wait for them. Not where they fly in
     /// from another view, which had them on screen.
-    fn wait_for_shapes(&mut self, pane: &PaneView, mut in_view: Range<usize>, cx: &mut Context<Self>) {
+    fn wait_for_shapes(&mut self, pane: &PaneView, in_view: &Items, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
         let since = self.photos.since.map(|since| now.saturating_duration_since(since));
         let left = since
@@ -372,7 +403,7 @@ impl FileGrid {
         let photos = &mut self.photos;
         let is_unknown =
             |i: usize| photos.sure.get(i) == Some(&Sure::No) && pane.rows.get(i).is_some_and(is_picture_or_video);
-        photos.waits = left.is_some() && in_view.any(is_unknown);
+        photos.waits = left.is_some() && in_view.iter().any(is_unknown);
         match left.filter(|_| photos.waits) {
             Some(left) if photos.wakes.is_none() => {
                 photos.wakes = Some(cx.spawn(async move |this, cx| {
@@ -391,14 +422,14 @@ impl FileGrid {
 
     /// Asks what the photos and videos among the items `near` the view say of themselves, the ones from `first` on before
     /// the others: which shape they have, and how long a video is.
-    fn ask_files(&mut self, pane: &PaneView, near: Range<usize>, first: usize, cx: &mut Context<Self>) {
+    fn ask_files(&mut self, pane: &PaneView, near: &Items, first: usize, cx: &mut Context<Self>) {
         let asks = Some((pane.rows.id(), near.clone()));
         if self.photos.asked == asks {
             return;
         }
         self.photos.asked = asks;
-        let first = first.clamp(near.start, near.end);
-        let items = (first..near.end).chain(near.start..first);
+        let after = near.iter().filter(|item| *item >= first);
+        let items = after.chain(near.iter().filter(|item| *item < first));
         let photos = items
             .filter_map(|i| pane.rows.get(i))
             .filter(|entry| is_picture_or_video(entry));
@@ -434,7 +465,7 @@ impl FileGrid {
         let focus = Self::focus_index(&pane.rows, &pane.selection);
         let held = held_in(&m.tiling, top, m.body_height, focus);
         self.learn_around(pane, &m.room, Some(held), m.body_height, cx);
-        m.tiling = Tiling::Wall(self.photos.wall.clone());
+        m.tiling = self.photos.tiling.clone();
         self.hold_photos(held, m.tiling.top_with(held, m.body_height), &m.room, true);
         self.metrics = Some(m.metrics());
     }
@@ -447,8 +478,21 @@ fn held_in(tiling: &Tiling, top: f32, view: f32, focus: Option<usize>) -> Held {
     tiling.held(top, view, focus.filter(|&at| tiling.is_whole(at, top, view)))
 }
 
-/// The photos of `frame`, in a view that scrolls with `scroll`.
-pub(super) fn wall(frame: Rc<tile::Frame>, scroll: ScrollHandle) -> impl IntoElement {
+/// How high the title of a group is among tiles in `room`, with what is over it.
+pub(super) fn title_height(room: &GridRoom) -> f32 {
+    (ROW_HEIGHT.now().0 + OVER_TITLE.0) * room.rem
+}
+
+/// The room over the title of a group among tiles.
+const OVER_TITLE: Rems = rems(0.5);
+
+/// The tiles of `frame` where each has a place of its own, photos and all that is in groups, in a view that scrolls with
+/// `scroll`. `title` draws that of a group.
+pub(super) fn placed(
+    frame: Rc<tile::Frame>,
+    scroll: ScrollHandle,
+    title: impl Fn(usize, &mut Window, &mut App) -> Option<AnyElement> + 'static,
+) -> impl IntoElement {
     // Built once the view is laid out: what is in it goes by the height it has in this frame.
     fitted(move |bounds, window, cx| {
         let (metrics, view) = (&frame.metrics, f32::from(bounds.size.height));
@@ -457,18 +501,31 @@ pub(super) fn wall(frame: Rc<tile::Frame>, scroll: ScrollHandle) -> impl IntoEle
         let lines = tiling.lines_in((-f32::from(scroll.offset().y)).clamp(0., most), view);
         tile::tell(&frame, &lines, window, cx);
         let mut tiles = Vec::new();
-        for i in tiling.items_in(lines) {
+        if let Tiling::Parts(parts) = tiling {
+            for (group, top) in parts.titles_in(lines.clone()) {
+                let place = div().absolute().left_0().right_0().top(px(nearest_f32(top)));
+                let place = place.h(px(title_height(&metrics.room))).pt(OVER_TITLE);
+                tiles.extend(title(group, window, cx).map(|title| place.child(title)));
+            }
+        }
+        for i in tiling.items_in(lines).iter() {
             let (Some(cell), Some(entry)) = (tiling.cell(i), frame.rows.get(i)) else {
                 continue;
             };
-            let tile = div()
+            if cell.along <= 0. {
+                tiles.extend(tile::shelf_of(&frame, cx).map(|shelf| {
+                    let place = div().absolute().left_0().right_0().top(px(nearest_f32(cell.top)));
+                    place.child(shelf)
+                }));
+            }
+            let drawn = div()
                 .absolute()
                 .left(px(metrics.left_of(metrics.room.pad() + cell.along, cell.width)))
                 .top(px(nearest_f32(cell.top)))
                 .w(px(cell.width))
                 .h(px(cell.height))
                 .child(tile::tile(&frame, i, entry, cx));
-            tiles.push(tile);
+            tiles.push(drawn);
         }
         // Pictures that have just come in are fading in: keep drawing until they are in.
         if frame.arriving.take() {
