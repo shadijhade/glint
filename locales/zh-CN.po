@@ -3538,6 +3538,7 @@ msgstr "类型"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 #: crates/glint-views/src/components/properties/rows.rs
+#: crates/glint-views/src/components/style/stick/window.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
@@ -4892,6 +4893,7 @@ msgstr "高度"
 
 #. the name of a slider: how far something goes along with the pointer or with the files.
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "How far"
 msgstr "距离"
 
@@ -4941,6 +4943,7 @@ msgid "All of it at"
 msgstr "完整处"
 
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "Speed"
 msgstr "速度"
 
@@ -10688,6 +10691,7 @@ msgstr "已检查 {n} 个"
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/level.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -17238,6 +17242,7 @@ msgstr "用于此处"
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/style/own.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/remote.rs
@@ -18038,7 +18043,7 @@ msgstr "玻璃颜色"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "Motion"
 msgstr "动效"
 
@@ -20242,13 +20247,148 @@ msgstr "想一个名字"
 msgid "Export"
 msgstr "导出"
 
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} 像素"
+#. the name of a slider: how far a sticker goes along to the side while the files are scrolled to the side.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the files, to the side"
+msgstr "随文件左右移动"
 
+#. the name of a slider: how far a sticker goes along up and down while the files are scrolled.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the files, up and down"
+msgstr "随文件上下移动"
+
+#. the name of a slider: how far a sticker goes along to the side with the mouse pointer.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the pointer, to the side"
+msgstr "随指针左右移动"
+
+#. the name of a slider: how far a sticker goes along up and down with the mouse pointer.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the pointer, up and down"
+msgstr "随指针上下移动"
+
+#. the name of a point on a sticker that swings: the point that it hangs from.
+#: crates/glint-views/src/components/style/stick/more.rs
+#: crates/glint-views/src/components/style/stick/window.rs
+msgid "Hangs from"
+msgstr "悬挂点"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The point of it that stays where it is while it swings"
+msgstr "摆动时保持不动的那个点"
+
+#. a title over choices: whether a sticker is there in the light, in the dark or in both.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "When it is there"
+msgstr "何时显示"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "What is nearer goes farther. Less than nothing goes the other way."
+msgstr "越近的移动得越远。小于零则向相反方向移动。"
+
+#. a title over sliders: how near to the eye or how far from it a sticker seems to be, since it moves more or less than the files and the pointer do.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Near and far"
+msgstr "远近"
+
+#. a title: a sticker can show a few pictures one after another, as a short film does.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "One picture after another"
+msgstr "一张接一张地显示图片"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Add a picture"
+msgstr "添加图片"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "A cat that blinks, a candle that flickers"
+msgstr "眨眼的猫，摇曳的蜡烛"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Pictures to change to"
+msgstr "要切换到的图片"
+
+#. a title over numbers from 1 to 24: how many pictures a sticker shows in a second.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Pictures in a second"
+msgstr "每秒图片数"
+
+#. a switch: a sticker goes through its pictures from the first to the last and then back.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "There and back"
+msgstr "来回播放"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid ""
+"After the last picture come those before it, and not the first one again"
+msgstr "最后一张之后倒着往回放，而不是又从第一张开始"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Take out picture {n}"
+msgstr "移除第 {n} 张图片"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Duplicate"
+msgstr "复制一份"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Drag one of them in the window, and the others go along"
+msgstr "在窗口中拖动其中一个，其他的会一起移动"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Next to each other"
+msgstr "相互位置"
+
+#. a title: what is done with the stickers that the person has chosen together.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The chosen stickers"
+msgstr "选中的贴纸"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Left sides on one line"
+msgstr "左侧在一条线上"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Centered above each other"
+msgstr "上下排列并居中"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Right sides on one line"
+msgstr "右侧在一条线上"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Tops on one line"
+msgstr "顶部在一条线上"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Centered beside each other"
+msgstr "左右排列并居中"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Bottoms on one line"
+msgstr "底部在一条线上"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The same gaps from side to side"
+msgstr "左右间距相等"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The same gaps from top to bottom"
+msgstr "上下间距相等"
+
+#: crates/glint-views/src/components/style/stick/window.rs
+msgid "Drag the sticker"
+msgstr "拖动贴纸"
+
+#: crates/glint-views/src/components/style/stick/window.rs
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Turn"
 msgstr "旋转"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} 像素"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"
@@ -20267,8 +20407,9 @@ msgstr "添加贴纸"
 #: crates/glint-views/src/components/style/stick.rs
 msgid ""
 "Drag them in the window. The dots size them and turn them, and the arrow "
-"keys move the chosen one."
-msgstr "在窗口中拖动它们。用圆点调整大小和旋转，用方向键移动选中的贴纸。"
+"keys move the chosen one. With Ctrl you choose several, and with Alt they "
+"keep to no line."
+msgstr "在窗口中拖动它们。用圆点调整大小和旋转，用方向键移动选中的贴纸。按住 Ctrl 可选中多个，按住 Alt 则不会贴到任何线上。"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "On your window"
@@ -20278,27 +20419,6 @@ msgstr "你窗口上的贴纸"
 #: crates/glint-views/src/plugins/page/surface/specks.rs
 msgid "Where in the window"
 msgstr "在窗口中的位置"
-
-#: crates/glint-views/src/components/style/stick.rs
-#: crates/glint-views/src/plugins/page/surface/specks.rs
-msgid "Another picture"
-msgstr "换一张图片"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Duplicate"
-msgstr "复制一份"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Remove the sticker"
-msgstr "移除贴纸"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Have it look the other way"
-msgstr "水平翻转"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Bring it to the front"
-msgstr "移到最前面"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Keeps to"
@@ -20321,8 +20441,21 @@ msgid "This sticker"
 msgstr "此贴纸"
 
 #: crates/glint-views/src/components/style/stick.rs
-msgid "Drag the sticker"
-msgstr "拖动贴纸"
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Another picture"
+msgstr "换一张图片"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Remove the sticker"
+msgstr "移除贴纸"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Have it look the other way"
+msgstr "水平翻转"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Bring it to the front"
+msgstr "移到最前面"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
@@ -26437,6 +26570,11 @@ msgstr "插件“{name}”需要 {engine} 来运行代码。"
 
 #~ msgid "File icons"
 #~ msgstr "文件图标"
+
+#~ msgid ""
+#~ "Drag them in the window. The dots size them and turn them, and the arrow "
+#~ "keys move the chosen one."
+#~ msgstr "在窗口中拖动它们。用圆点调整大小和旋转，用方向键移动选中的贴纸。"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

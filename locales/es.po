@@ -3775,6 +3775,7 @@ msgstr "Tipo"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 #: crates/glint-views/src/components/properties/rows.rs
+#: crates/glint-views/src/components/style/stick/window.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
@@ -5134,6 +5135,7 @@ msgstr "Qué altura"
 
 #. the name of a slider: how far something goes along with the pointer or with the files.
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "How far"
 msgstr "Hasta dónde"
 
@@ -5183,6 +5185,7 @@ msgid "All of it at"
 msgstr "Todo en"
 
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "Speed"
 msgstr "Velocidad"
 
@@ -11068,6 +11071,7 @@ msgstr "{n} comprobados"
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/level.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -18017,6 +18021,7 @@ msgstr "Usar aquí"
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/style/own.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/remote.rs
@@ -18843,7 +18848,7 @@ msgstr "Color del cristal"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "Motion"
 msgstr "Movimiento"
 
@@ -21125,13 +21130,150 @@ msgstr "Piensa un nombre"
 msgid "Export"
 msgstr "Exportar"
 
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
+#. the name of a slider: how far a sticker goes along to the side while the files are scrolled to the side.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the files, to the side"
+msgstr "Con los archivos, hacia los lados"
 
+#. the name of a slider: how far a sticker goes along up and down while the files are scrolled.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the files, up and down"
+msgstr "Con los archivos, arriba y abajo"
+
+#. the name of a slider: how far a sticker goes along to the side with the mouse pointer.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the pointer, to the side"
+msgstr "Con el puntero, hacia los lados"
+
+#. the name of a slider: how far a sticker goes along up and down with the mouse pointer.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the pointer, up and down"
+msgstr "Con el puntero, arriba y abajo"
+
+#. the name of a point on a sticker that swings: the point that it hangs from.
+#: crates/glint-views/src/components/style/stick/more.rs
+#: crates/glint-views/src/components/style/stick/window.rs
+msgid "Hangs from"
+msgstr "Cuelga de"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The point of it that stays where it is while it swings"
+msgstr "El punto que se queda en su sitio mientras se balancea"
+
+#. a title over choices: whether a sticker is there in the light, in the dark or in both.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "When it is there"
+msgstr "Cuándo aparece"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "What is nearer goes farther. Less than nothing goes the other way."
+msgstr ""
+"Lo que está más cerca se mueve más. Por debajo de cero va en sentido "
+"contrario."
+
+#. a title over sliders: how near to the eye or how far from it a sticker seems to be, since it moves more or less than the files and the pointer do.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Near and far"
+msgstr "Cerca y lejos"
+
+#. a title: a sticker can show a few pictures one after another, as a short film does.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "One picture after another"
+msgstr "Una imagen tras otra"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Add a picture"
+msgstr "Añadir una imagen"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "A cat that blinks, a candle that flickers"
+msgstr "Un gato que parpadea, una vela que titila"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Pictures to change to"
+msgstr "Imágenes a las que cambia"
+
+#. a title over numbers from 1 to 24: how many pictures a sticker shows in a second.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Pictures in a second"
+msgstr "Imágenes por segundo"
+
+#. a switch: a sticker goes through its pictures from the first to the last and then back.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "There and back"
+msgstr "Ida y vuelta"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid ""
+"After the last picture come those before it, and not the first one again"
+msgstr "Tras la última imagen vienen las anteriores, y no otra vez la primera"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Take out picture {n}"
+msgstr "Quitar la imagen {n}"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Drag one of them in the window, and the others go along"
+msgstr "Arrastra una de ellas por la ventana y las demás la siguen"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Next to each other"
+msgstr "Entre sí"
+
+#. a title: what is done with the stickers that the person has chosen together.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The chosen stickers"
+msgstr "Las pegatinas elegidas"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Left sides on one line"
+msgstr "Lados izquierdos en una línea"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Centered above each other"
+msgstr "Centradas una sobre otra"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Right sides on one line"
+msgstr "Lados derechos en una línea"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Tops on one line"
+msgstr "Bordes superiores en una línea"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Centered beside each other"
+msgstr "Centradas una junto a otra"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Bottoms on one line"
+msgstr "Bordes inferiores en una línea"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The same gaps from side to side"
+msgstr "La misma separación de lado a lado"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The same gaps from top to bottom"
+msgstr "La misma separación de arriba abajo"
+
+#: crates/glint-views/src/components/style/stick/window.rs
+msgid "Drag the sticker"
+msgstr "Arrastrar la pegatina"
+
+#: crates/glint-views/src/components/style/stick/window.rs
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Turn"
 msgstr "Rotación"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"
@@ -21152,10 +21294,12 @@ msgstr "Añadir una pegatina"
 #: crates/glint-views/src/components/style/stick.rs
 msgid ""
 "Drag them in the window. The dots size them and turn them, and the arrow "
-"keys move the chosen one."
+"keys move the chosen one. With Ctrl you choose several, and with Alt they "
+"keep to no line."
 msgstr ""
 "Arrástralas por la ventana. Los puntos cambian su tamaño y las giran, y las "
-"teclas de flecha mueven la elegida."
+"teclas de flecha mueven la elegida. Con Ctrl eliges varias, y con Alt no se "
+"ajustan a ninguna línea."
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "On your window"
@@ -21165,27 +21309,6 @@ msgstr "En tu ventana"
 #: crates/glint-views/src/plugins/page/surface/specks.rs
 msgid "Where in the window"
 msgstr "Dónde, en la ventana"
-
-#: crates/glint-views/src/components/style/stick.rs
-#: crates/glint-views/src/plugins/page/surface/specks.rs
-msgid "Another picture"
-msgstr "Otra imagen"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Duplicate"
-msgstr "Duplicar"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Remove the sticker"
-msgstr "Quitar la pegatina"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Have it look the other way"
-msgstr "Mirar hacia el otro lado"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Bring it to the front"
-msgstr "Traer al frente"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Keeps to"
@@ -21209,8 +21332,21 @@ msgid "This sticker"
 msgstr "Esta pegatina"
 
 #: crates/glint-views/src/components/style/stick.rs
-msgid "Drag the sticker"
-msgstr "Arrastrar la pegatina"
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Another picture"
+msgstr "Otra imagen"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Remove the sticker"
+msgstr "Quitar la pegatina"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Have it look the other way"
+msgstr "Mirar hacia el otro lado"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Bring it to the front"
+msgstr "Traer al frente"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
@@ -27530,6 +27666,13 @@ msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
 
 #~ msgid "File icons"
 #~ msgstr "Iconos de archivos"
+
+#~ msgid ""
+#~ "Drag them in the window. The dots size them and turn them, and the arrow "
+#~ "keys move the chosen one."
+#~ msgstr ""
+#~ "Arrástralas por la ventana. Los puntos cambian su tamaño y las giran, y "
+#~ "las teclas de flecha mueven la elegida."
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

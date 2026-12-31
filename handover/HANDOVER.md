@@ -6,7 +6,6 @@ folder. Delete it with the last commit of the work.
 | Here | What it is |
 | :--- | :--- |
 | [plan.md](plan.md) | The plan with its six waves, the three invariants (its first page) and its rules (its section 6) |
-| [stickers/stickers.patch](stickers/stickers.patch) | An unfinished change to the panel for stickers. It was never compiled |
 | [porting/GUIDE.md](porting/GUIDE.md) | How a file of the studio's script becomes Rust. `mkcopy.py` makes a copy of the crate that builds alone |
 | [golden/](golden/check.mjs) | Scripts that ask the TypeScript studio what it makes, and `check.mjs`, which compares that with the crate's `gold/` files (all 64 are the same) |
 | [words/](words/fill.py) | Puts the studio's own translations into the nine catalogs |
@@ -43,29 +42,11 @@ Known and left: `letters::apart_by_meaning` goes by Windows' tables, so a name w
 letters gets another coat of arms than in the script. `theme::palette_of` takes texts only, and a value of another
 kind is left out.
 
-### 2. The panel for stickers (the patch)
+### 2. The panel for stickers: done
 
-`git apply --3way handover/stickers/stickers.patch` works on `aa34740ba`; do it early, before `stick.rs` changes. It is
-six files:
-
-- `glint-model/src/style/craft/snap.rs` (`Frame`, `Snap`, `to_lines`, `Align`) and `craft/light.rs` (`place`, `nearest`,
-  `toward`, `long`, `strong`), both with tests; the lines for them in `craft.rs`.
-- `glint-kit/src/art/stickers.rs`: `sticker_room(layer)`. `art.rs` doesn't pass it on yet.
-- `glint-views/src/components/style/stick.rs` and `stick/window.rs`: several stickers held at once (`choose_too`, Ctrl+A),
-  dragged, sized and turned together, lines that they snap to, a dot for the pivot, duplicating.
-
-Missing: the file `stick/more.rs`, with `MoreLevels::of(nth, cx)`, `MoreLevels::moves(nth, &sticker, t, cx)` (rows),
-`add_frame(sticker, motif)`, and the methods `Stick::several(t, cx)` and `Stick::more(nth, &sticker, &more, t, cx)`. What
-belongs there:
-
-- speed and reach as `Level`s when it moves, "Hangs from" with nine spots when it swings;
-- its frames as a strip with "Add a drawing" (up to 8), drawings a second as a choice (1, 2, 4, 8, 12, 24: a `Level`
-  sticks at steps of 1 %), and there and back again;
-- parallax as four `Level`s (`(p - 50) * 2`), and whether it is there in the light, in the dark or in both;
-- for several stickers: buttons from `snap::Align`, duplicate, remove.
-
-Then tests in `style/tests.rs`, the catalogs, and an entry in `docs/features.md`, since today's studio shows this panel
-too (`looks.section("stickers")`).
+Several stickers are held at once and go to each other's lines; each has its motion, its frames, its parallax and its
+mode (`components/style/stick.rs`, `stick/window.rs`, `stick/more.rs`, `craft/snap.rs`). `craft/light.rs` came with it and
+waits for the surface `handles`.
 
 ### 3. The two surfaces that are missing
 

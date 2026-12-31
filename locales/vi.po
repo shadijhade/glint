@@ -3686,6 +3686,7 @@ msgstr "Loại"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 #: crates/glint-views/src/components/properties/rows.rs
+#: crates/glint-views/src/components/style/stick/window.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
@@ -5043,6 +5044,7 @@ msgstr "Độ cao"
 
 #. the name of a slider: how far something goes along with the pointer or with the files.
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "How far"
 msgstr "Độ dịch chuyển"
 
@@ -5092,6 +5094,7 @@ msgid "All of it at"
 msgstr "Đầy đủ ở"
 
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "Speed"
 msgstr "Tốc độ"
 
@@ -10946,6 +10949,7 @@ msgstr "đã kiểm tra {n}"
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/level.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -17825,6 +17829,7 @@ msgstr "Dùng ở đây"
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/style/own.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/remote.rs
@@ -18641,7 +18646,7 @@ msgstr "Màu trong kính"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/components/style/stick/more.rs
 msgid "Motion"
 msgstr "Chuyển động"
 
@@ -20904,13 +20909,148 @@ msgstr "Nghĩ giúp một cái tên"
 msgid "Export"
 msgstr "Xuất"
 
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
+#. the name of a slider: how far a sticker goes along to the side while the files are scrolled to the side.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the files, to the side"
+msgstr ""
 
+#. the name of a slider: how far a sticker goes along up and down while the files are scrolled.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the files, up and down"
+msgstr ""
+
+#. the name of a slider: how far a sticker goes along to the side with the mouse pointer.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the pointer, to the side"
+msgstr ""
+
+#. the name of a slider: how far a sticker goes along up and down with the mouse pointer.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "With the pointer, up and down"
+msgstr ""
+
+#. the name of a point on a sticker that swings: the point that it hangs from.
+#: crates/glint-views/src/components/style/stick/more.rs
+#: crates/glint-views/src/components/style/stick/window.rs
+msgid "Hangs from"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The point of it that stays where it is while it swings"
+msgstr ""
+
+#. a title over choices: whether a sticker is there in the light, in the dark or in both.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "When it is there"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "What is nearer goes farther. Less than nothing goes the other way."
+msgstr ""
+
+#. a title over sliders: how near to the eye or how far from it a sticker seems to be, since it moves more or less than the files and the pointer do.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Near and far"
+msgstr ""
+
+#. a title: a sticker can show a few pictures one after another, as a short film does.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "One picture after another"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Add a picture"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "A cat that blinks, a candle that flickers"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Pictures to change to"
+msgstr ""
+
+#. a title over numbers from 1 to 24: how many pictures a sticker shows in a second.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Pictures in a second"
+msgstr ""
+
+#. a switch: a sticker goes through its pictures from the first to the last and then back.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "There and back"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid ""
+"After the last picture come those before it, and not the first one again"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Take out picture {n}"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Duplicate"
+msgstr "Nhân đôi"
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Drag one of them in the window, and the others go along"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Next to each other"
+msgstr ""
+
+#. a title: what is done with the stickers that the person has chosen together.
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The chosen stickers"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Left sides on one line"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Centered above each other"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Right sides on one line"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Tops on one line"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Centered beside each other"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "Bottoms on one line"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The same gaps from side to side"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "The same gaps from top to bottom"
+msgstr ""
+
+#: crates/glint-views/src/components/style/stick/window.rs
+msgid "Drag the sticker"
+msgstr "Kéo hình dán"
+
+#: crates/glint-views/src/components/style/stick/window.rs
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Turn"
 msgstr "Xoay"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"
@@ -20931,10 +21071,9 @@ msgstr "Thêm hình dán"
 #: crates/glint-views/src/components/style/stick.rs
 msgid ""
 "Drag them in the window. The dots size them and turn them, and the arrow "
-"keys move the chosen one."
+"keys move the chosen one. With Ctrl you choose several, and with Alt they "
+"keep to no line."
 msgstr ""
-"Kéo chúng trong cửa sổ. Các dấu chấm để đổi kích thước và xoay, còn các phím "
-"mũi tên di chuyển hình đã chọn."
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "On your window"
@@ -20944,27 +21083,6 @@ msgstr "Trên cửa sổ của bạn"
 #: crates/glint-views/src/plugins/page/surface/specks.rs
 msgid "Where in the window"
 msgstr "Vị trí trong cửa sổ"
-
-#: crates/glint-views/src/components/style/stick.rs
-#: crates/glint-views/src/plugins/page/surface/specks.rs
-msgid "Another picture"
-msgstr "Hình khác"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Duplicate"
-msgstr "Nhân đôi"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Remove the sticker"
-msgstr "Gỡ hình dán"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Have it look the other way"
-msgstr "Lật ngang"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "Bring it to the front"
-msgstr "Đưa lên trên cùng"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Keeps to"
@@ -20988,8 +21106,21 @@ msgid "This sticker"
 msgstr "Hình dán này"
 
 #: crates/glint-views/src/components/style/stick.rs
-msgid "Drag the sticker"
-msgstr "Kéo hình dán"
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Another picture"
+msgstr "Hình khác"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Remove the sticker"
+msgstr "Gỡ hình dán"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Have it look the other way"
+msgstr "Lật ngang"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Bring it to the front"
+msgstr "Đưa lên trên cùng"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close {name}"
@@ -27262,3 +27393,10 @@ msgstr "Cho phép…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Plugin “{name}” cần {engine} để chạy mã của nó."
+
+#~ msgid ""
+#~ "Drag them in the window. The dots size them and turn them, and the arrow "
+#~ "keys move the chosen one."
+#~ msgstr ""
+#~ "Kéo chúng trong cửa sổ. Các dấu chấm để đổi kích thước và xoay, còn các "
+#~ "phím mũi tên di chuyển hình đã chọn."

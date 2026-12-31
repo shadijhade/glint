@@ -1,42 +1,43 @@
 //! Stickers: what is stuck on the window, moved, sized and turned where it is.
 //!
-//! The panel ([`Stick`]) lists them and has what there is to choose about the chosen one. While it shows, each of them can be
-//! taken hold of in the window itself ([`Stick::handles`]).
+//! The panel ([`Stick`]) lists them and has what there is to choose about the chosen one, or what is done with a few that
+//! are chosen together. While it shows, each of them can be taken hold of in the window itself ([`Stick::handles`]).
 
 use super::choose::{Chooser, Chosen};
-use super::point::begins_at;
 use crate::components::settings::level::Level;
 use crate::components::settings::mixer::{Mixed, Mixer};
 use crate::components::settings::widgets::{self, setting_row, stacked_row};
 use crate::kit::prelude::*;
 use crate::{art, i18n, state, t, theme};
-use glint_model::num::{nearest_f64, saturating_i16, saturating_u8, saturating_u16};
+use glint_model::num::{saturating_i16, saturating_u8, saturating_u16};
 use glint_model::store::Settings;
-use glint_model::style::{Ink, Motif, Moves, Role as Tint, Spot, StickOn, Sticker, Stickers};
+use glint_model::style::{Ink, Motif, Role as Tint, Spot, StickOn, Sticker, Stickers};
 use glint_model::wallpaper::Percent;
 use std::cell::Cell;
 use std::rc::Rc;
 
+mod more;
+mod window;
+
+use more::MoreLevels;
+use window::Held;
+
 /// Half way: not turned at all.
 const HALF: Percent = Percent::new(50);
-/// How large the dot is that a sticker is sized or turned by.
-const DOT: f32 = 14.;
-/// How far over its outline the dot is that a sticker is turned by.
-const TURN_AT: f32 = 26.;
 /// How far a new one is from the one before it, so that it isn't on it.
 const APART: i16 = 28;
 /// How far an arrow moves one with Shift. Without it, a pixel.
 const STRIDE: f32 = 10.;
 
-/// What the pointer holds a sticker by.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Hold {
-    /// Itself: how far from its corner.
-    Whole(Point<Pixels>),
-    /// The dot that sizes it: how far that was from its middle, and how large it was.
-    Size(f32, u16),
-    /// The dot that turns it: at which angle that was, and how far it was turned.
-    Turn(f32, i16),
+/// What a picture is chosen for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum For {
+    /// A new sticker.
+    New,
+    /// The chosen one, in the place of its own.
+    Picture,
+    /// The chosen one, which shows it after the others.
+    Frame,
 }
 
 /// The stickers there are, and what there is to choose about one.
@@ -45,12 +46,14 @@ pub(crate) struct Stick {
     focus: FocusHandle,
     /// The one that is being changed, by its place among them.
     chosen: Option<usize>,
-    /// What a new one is chosen in, while it is open, or another picture for the chosen one.
-    choosing: Option<(bool, Entity<Chooser>, Subscription)>,
+    /// Others that go along with it.
+    along: Vec<usize>,
+    /// What a picture is chosen in, while it is open.
+    choosing: Option<(For, Entity<Chooser>, Subscription)>,
     /// How large, how far turned and how plain the chosen one is.
-    levels: Option<[Entity<Level>; 3]>,
+    levels: Option<([Entity<Level>; 3], MoreLevels)>,
     mixing: Option<(Entity<Mixer>, Subscription)>,
-    held: Option<Hold>,
+    held: Option<Held>,
     /// Where the handles' layer begins in the window.
     from: Rc<Cell<Point<Pixels>>>,
     _settings: Subscription,
@@ -101,13 +104,16 @@ impl Stick {
         Self {
             focus,
             chosen: None,
+            along: Vec::new(),
             choosing: None,
             levels: None,
             mixing: None,
             held: None,
             from: Rc::default(),
             _settings: cx.observe_global_in::<state::UiState>(window, |this, _, cx| {
-                if this.chosen.is_some_and(|nth| nth >= all(cx).len()) {
+                let many = all(cx).len();
+                this.along.retain(|nth| *nth < many);
+                if this.chosen.is_some_and(|nth| nth >= many) {
                     this.choose(None, cx);
                 }
                 cx.notify();
@@ -115,15 +121,53 @@ impl Stick {
         }
     }
 
-    /// Shows what there is to choose about sticker `nth`.
+    /// Shows what there is to choose about sticker `nth`, which is the only one that is chosen then.
     fn choose(&mut self, nth: Option<usize>, cx: &mut Context<Self>) {
+        self.along.clear();
+        self.shows(nth, cx);
+    }
+
+    /// Shows what there is to choose about sticker `nth`, whatever goes along with it.
+    fn shows(&mut self, nth: Option<usize>, cx: &mut Context<Self>) {
         if self.chosen != nth {
             self.mixing = None;
             self.choosing = None;
-            self.levels = nth.map(|nth| Self::levels_of(nth, cx));
+            self.levels = nth.map(|nth| (Self::levels_of(nth, cx), MoreLevels::of(nth, cx)));
             self.chosen = nth;
         }
         cx.notify();
+    }
+
+    /// Has sticker `nth` go along with the chosen one, or no longer where it does.
+    fn choose_too(&mut self, nth: usize, cx: &mut Context<Self>) {
+        if self.chosen.is_none() {
+            self.shows(Some(nth), cx);
+        } else if self.chosen == Some(nth) {
+            // The last one that came along is what is changed then, if there is one.
+            let next = self.along.pop();
+            self.shows(next, cx);
+        } else if let Some(at) = self.along.iter().position(|along| *along == nth) {
+            self.along.remove(at);
+        } else {
+            self.along.push(nth);
+        }
+        cx.notify();
+    }
+
+    /// Has sticker `nth` be the chosen one: with the others that are chosen where it is one of them, or else alone.
+    fn lead(&mut self, nth: usize, cx: &mut Context<Self>) {
+        let at = self.along.iter().position(|along| *along == nth);
+        if let (Some(place), Some(chosen)) = (at.and_then(|at| self.along.get_mut(at)), self.chosen) {
+            *place = chosen;
+            self.shows(Some(nth), cx);
+        } else if self.chosen != Some(nth) {
+            self.choose(Some(nth), cx);
+        }
+    }
+
+    /// The chosen one, and those that go along with it.
+    fn held_ones(&self) -> impl Iterator<Item = usize> + '_ {
+        self.chosen.into_iter().chain(self.along.iter().copied())
     }
 
     /// Lets go of the chosen one, and closes what one is chosen in. Whether there was either.
@@ -169,29 +213,48 @@ impl Stick {
         [size, turn, strength]
     }
 
-    /// Opens what a sticker is chosen in: a new one, or (`anew`) another picture for the chosen one. Closes it when it is
-    /// open.
-    fn open_chooser(&mut self, anew: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.choosing.take().is_none_or(|(open, ..)| open != anew) {
-            self.choosing = Some(Self::chooser(anew, window, cx));
+    /// Opens what a picture is chosen in for `what`. Closes it when it is open for that.
+    fn open_chooser(&mut self, what: For, window: &mut Window, cx: &mut Context<Self>) {
+        if self.choosing.take().is_none_or(|(open, ..)| open != what) {
+            self.choosing = Some(Self::chooser(what, window, cx));
         }
         cx.notify();
     }
 
-    fn chooser(anew: bool, window: &mut Window, cx: &mut Context<Self>) -> (bool, Entity<Chooser>, Subscription) {
+    fn chooser(what: For, window: &mut Window, cx: &mut Context<Self>) -> (For, Entity<Chooser>, Subscription) {
         let chooser = cx.new(|cx| Chooser::new(false, window, cx));
         let heard = cx.subscribe(&chooser, move |this, _, Chosen(motif): &Chosen, cx| {
-            this.take(anew, motif.clone(), cx);
+            this.take(what, motif.clone(), cx);
         });
-        (anew, chooser, heard)
+        (what, chooser, heard)
     }
 
-    /// Sticks `motif` on the window, or puts it in the place of the chosen one's.
-    fn take(&mut self, anew: bool, motif: Motif, cx: &mut Context<Self>) {
-        if let Some(nth) = self.chosen.filter(|_| anew) {
-            state::update(cx, |s| change(s, nth, |sticker| sticker.draw = motif));
-            return;
+    /// Whether a picture is chosen for `what` now.
+    fn is_choosing(&self, what: For) -> bool {
+        self.choosing.as_ref().is_some_and(|(open, ..)| *open == what)
+    }
+
+    /// What a picture is chosen in for `what`, while it is open.
+    fn chooser_for(&self, what: For) -> Option<AnyElement> {
+        let (_, chooser, _) = self.choosing.as_ref().filter(|(open, ..)| *open == what)?;
+        Some(div().p(space(4.)).child(chooser.clone()).into_any_element())
+    }
+
+    /// Does with `motif` what it was chosen for.
+    fn take(&mut self, what: For, motif: Motif, cx: &mut Context<Self>) {
+        match (what, self.chosen) {
+            (For::Picture, Some(nth)) => {
+                state::update(cx, |s| change(s, nth, |sticker| sticker.draw = motif));
+            }
+            (For::Frame, Some(nth)) => {
+                state::update(cx, |s| change(s, nth, |sticker| more::add_frame(sticker, motif)));
+            }
+            _ => self.stick(motif, cx),
         }
+    }
+
+    /// Sticks `motif` on the window.
+    fn stick(&mut self, motif: Motif, cx: &mut Context<Self>) {
         let count = all(cx).len();
         if count >= Stickers::MOST {
             return;
@@ -206,13 +269,27 @@ impl Stick {
         self.choose(Some(count), cx);
     }
 
-    fn duplicate(&mut self, nth: usize, cx: &mut Context<Self>) {
-        let Some(mut twin) = all(cx).get(nth).cloned().filter(|_| all(cx).len() < Stickers::MOST) else {
+    /// Sticks another like each of the chosen ones on, and those are the chosen ones then.
+    fn duplicate(&mut self, cx: &mut Context<Self>) {
+        let before = all(cx).len();
+        let twins = self.held_ones().filter_map(|nth| all(cx).get(nth).cloned());
+        let twins: Vec<Sticker> = twins
+            .take(Stickers::MOST.saturating_sub(before))
+            .map(|twin| Sticker {
+                x: twin.x.saturating_add(APART),
+                y: twin.y.saturating_add(APART),
+                ..twin
+            })
+            .collect();
+        if twins.is_empty() {
             return;
-        };
-        (twin.x, twin.y) = (twin.x.saturating_add(APART), twin.y.saturating_add(APART));
-        state::update(cx, |s| s.style.stickers = s.style.stickers.with(|all| all.push(twin)));
-        self.choose(Some(all(cx).len().saturating_sub(1)), cx);
+        }
+        let along = before + 1..before + twins.len();
+        state::update(cx, |s| {
+            s.style.stickers = s.style.stickers.with(|all| all.extend(twins));
+        });
+        self.choose(Some(before), cx);
+        self.along = along.collect();
     }
 
     /// Puts it over the others that are where it is.
@@ -229,22 +306,27 @@ impl Stick {
         self.choose(Some(last), cx);
     }
 
-    /// What a key does to the chosen one: the arrows move it, Delete takes it off and Ctrl+D sticks another like it on. Whether
-    /// it was one of those.
+    /// What a key does to the chosen ones: the arrows move them, Delete takes them off, Ctrl+D sticks others like them on and
+    /// Ctrl+A chooses all there are. Whether it was one of those.
     pub(crate) fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
-        let Some(nth) = self.chosen else {
+        let Some(chosen) = self.chosen else {
             return false;
         };
         let keys = event.keystroke.modifiers;
         let far = if keys.shift { STRIDE } else { 1. };
         let by = match event.keystroke.key.as_str() {
             "d" if keys.control && !keys.alt && !keys.shift => {
-                self.duplicate(nth, cx);
+                self.duplicate(cx);
+                return true;
+            }
+            "a" if keys.control && !keys.alt && !keys.shift => {
+                self.along = (0..all(cx).len()).filter(|nth| *nth != chosen).collect();
+                cx.notify();
                 return true;
             }
             _ if keys.control || keys.alt || keys.platform => return false,
             "delete" | "backspace" => {
-                self.remove(nth, cx);
+                self.remove(cx);
                 return true;
             }
             "left" => (-far, 0.),
@@ -253,23 +335,38 @@ impl Stick {
             "down" => (0., far),
             _ => return false,
         };
-        let Some(mut sticker) = all(cx).get(nth).cloned() else {
-            return false;
-        };
-        if let Some(place) = art::sticker_box(&sticker, cx) {
-            art::put_sticker(&mut sticker, place.origin + point(px(by.0), px(by.1)), cx);
-            state::update(cx, |s| change(s, nth, |held| *held = sticker));
-        }
+        let way = point(px(by.0), px(by.1));
+        let places = self.held_ones().filter_map(|nth| {
+            let place = art::sticker_box(all(cx).get(nth)?, cx)?;
+            Some((nth, place.origin + way))
+        });
+        Self::put(&places.collect::<Vec<_>>(), cx);
         true
     }
 
-    fn remove(&mut self, nth: usize, cx: &mut Context<Self>) {
+    /// Puts each of these stickers where its box begins there in the window.
+    fn put(places: &[(usize, Point<Pixels>)], cx: &mut Context<Self>) {
+        let put = places.iter().filter_map(|(nth, at)| {
+            let mut sticker = all(cx).get(*nth)?.clone();
+            art::put_sticker(&mut sticker, *at, cx);
+            Some((*nth, sticker))
+        });
+        let put: Vec<(usize, Sticker)> = put.collect();
+        state::update(cx, |s| {
+            for (nth, sticker) in put {
+                change(s, nth, |held| *held = sticker);
+            }
+        });
+    }
+
+    /// Takes the chosen ones off.
+    fn remove(&mut self, cx: &mut Context<Self>) {
+        let gone: Vec<usize> = self.held_ones().collect();
         self.choose(None, cx);
         state::update(cx, |s| {
             s.style.stickers = s.style.stickers.with(|all| {
-                if nth < all.len() {
-                    all.remove(nth);
-                }
+                let mut nth = 0..;
+                all.retain(|_| nth.next().is_none_or(|nth: usize| !gone.contains(&nth)));
             });
         });
     }
@@ -300,32 +397,27 @@ impl Stick {
             .enumerate()
             .filter_map(|(nth, sticker)| self.tile(nth, sticker, t, cx))
             .collect();
-        let chooser = self
-            .choosing
-            .as_ref()
-            .filter(|(anew, ..)| !anew)
-            .map(|(_, chooser, _)| chooser.clone());
-        if let Some(chooser) = chooser.clone().filter(|_| stickers.is_empty()) {
+        let chooser = self.choosing.as_ref().filter(|(what, ..)| *what == For::New);
+        if let Some((_, chooser, _)) = chooser.filter(|_| stickers.is_empty()) {
             let hint =
                 t!("A cat on the sidebar, a rocket behind the files, your name in the corner: put anything anywhere.");
-            let first = stacked_row(t!("Add a sticker"), Some(hint), chooser.into_any_element(), t);
+            let first = stacked_row(t!("Add a sticker"), Some(hint), chooser.clone().into_any_element(), t);
             return widgets::section("stickers", t!("Stickers"), None, vec![first], t);
         }
         let add = widgets::button("sticker-add", t!("Add a sticker"), Some(IconName::Plus))
-            .selected(self.choosing.as_ref().is_some_and(|(anew, ..)| !anew))
+            .selected(self.is_choosing(For::New))
             .disabled(full)
-            .on_click(cx.listener(|this, _, window, cx| this.open_chooser(false, window, cx)))
+            .on_click(cx.listener(|this, _, window, cx| this.open_chooser(For::New, window, cx)))
             .into_any_element();
-        let hint =
-            t!("Drag them in the window. The dots size them and turn them, and the arrow keys move the chosen one.");
+        let hint = t!(
+            "Drag them in the window. The dots size them and turn them, and the arrow keys move the chosen one. With Ctrl you choose several, and with Alt they keep to no line."
+        );
         let mut rows = vec![stacked_row(t!("On your window"), Some(hint), add, t)];
-        if let Some(chooser) = chooser {
-            rows.push(div().p(space(4.)).child(chooser).into_any_element());
-        }
+        rows.extend(self.chooser_for(For::New));
         if !tiles.is_empty() {
             let tiles = row_start()
                 .id("stickers-shelf")
-                .role(Role::RadioGroup)
+                .role(Role::Group)
                 .aria_label(t!("On your window"))
                 .test_support()
                 .flex_wrap()
@@ -340,20 +432,13 @@ impl Stick {
     /// Sticker `nth` on the shelf.
     fn tile(&self, nth: usize, sticker: &Sticker, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         const SIDE: f32 = 12.;
-        let high = space(SIDE * 0.7).to_pixels(theme::rem_size(cx));
-        let wide = art::wide(&sticker.draw, high, cx);
-        let high = if wide > high { high * (high / wide) } else { high };
-        let pose = art::Pose {
-            flip: sticker.flip,
-            turn: 0,
-        };
-        let (drawn, _) = art::motif(&sticker.draw, high, pose, theme::ink(sticker.ink, cx), cx)?;
-        let on = self.chosen == Some(nth);
+        let drawn = picture(&sticker.draw, sticker, SIDE, cx)?;
+        let on = self.held_ones().any(|held| held == nth);
         let (over, ring) = (t.accent, t.ring);
         Some(
             div()
                 .id(("sticker", nth))
-                .role(Role::RadioButton)
+                .role(Role::CheckBox)
                 .aria_label(SharedString::from(sticker.draw.text()))
                 .aria_toggled(if on { Toggled::True } else { Toggled::False })
                 .test_support()
@@ -371,9 +456,13 @@ impl Stick {
                 .cursor_pointer()
                 .hover(move |style| style.bg(over))
                 .focus_visible(move |style| style.border_color(ring))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let nth = (this.chosen != Some(nth)).then_some(nth);
-                    this.choose(nth, cx);
+                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                    if event.modifiers().control || event.modifiers().shift {
+                        this.choose_too(nth, cx);
+                    } else {
+                        let is_alone = this.chosen == Some(nth) && this.along.is_empty();
+                        this.choose((!is_alone).then_some(nth), cx);
+                    }
                 }))
                 .child(drawn)
                 .into_any_element(),
@@ -383,12 +472,13 @@ impl Stick {
     /// What there is to choose about the chosen one.
     fn chosen(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let nth = self.chosen?;
+        if !self.along.is_empty() {
+            return Some(self.several(t, cx));
+        }
         let sticker = all(cx).get(nth)?.clone();
-        let [size, turn, strength] = self.levels.clone()?;
-        let level = |level: Entity<Level>, cx: &App| {
-            let name = level.read(cx).name();
-            setting_row(name, None, vec![level.into_any_element()], t)
-        };
+        let ([size, turn, strength], more) = self.levels.clone()?;
+        let mut rows = vec![self.actions(nth, &sticker, cx)];
+        rows.extend(self.chooser_for(For::Picture));
         let layers = widgets::segmented(
             "sticker-on",
             t!("Where in the window"),
@@ -400,15 +490,58 @@ impl Stick {
             move |on, _, cx| state::update(cx, |s| change(s, nth, |sticker| sticker.on = on)),
             cx,
         );
+        rows.push(stacked_row(t!("Where in the window"), None, layers, t));
+        rows.push(setting_row(
+            t!("Keeps to"),
+            Some(t!("The place it stays at when the window gets another size")),
+            vec![spots("sticker-at", t!("Keeps to"), sticker.at, t, move |spot, cx| {
+                state::update(cx, |s| change(s, nth, |sticker| keep_to(sticker, spot)));
+            })],
+            t,
+        ));
+        if sticker.can_keep_clear() {
+            let clear = widgets::switch_row(
+                "sticker-clear",
+                t!("Nothing lies over it"),
+                Some(t!("The rows of the sidebar end over it, or begin under it")),
+                sticker.keeps_clear,
+                false,
+                move |on, _, cx| state::update(cx, |s| change(s, nth, |sticker| sticker.keeps_clear = on)),
+                t,
+            );
+            rows.push(clear.into_any_element());
+        }
+        rows.push(more::mode(nth, sticker.mode, t, cx));
+        rows.push(level_row(&size, t, cx));
+        if art::turns(&sticker.draw) {
+            rows.push(level_row(&turn, t, cx));
+        }
+        rows.push(level_row(&strength, t, cx));
+        rows.extend(more.moves(nth, &sticker, t, cx));
+        if !matches!(sticker.draw, Motif::Emoji(_)) {
+            rows.push(stacked_row(
+                t!("Color of the sticker"),
+                None,
+                self.inks(nth, sticker.ink, t, cx),
+                t,
+            ));
+        }
+        let this = widgets::section("sticker", t!("This sticker"), None, rows, t);
+        let more = self.more(nth, &sticker, &more, t, cx);
+        Some(col().w_full().gap(space(5.)).children([this, more]).into_any_element())
+    }
+
+    /// What is done with sticker `nth` as a whole.
+    fn actions(&self, nth: usize, sticker: &Sticker, cx: &mut Context<Self>) -> AnyElement {
         let other = widgets::button("sticker-other", t!("Another picture"), None)
-            .selected(self.choosing.as_ref().is_some_and(|(anew, ..)| *anew))
-            .on_click(cx.listener(|this, _, window, cx| this.open_chooser(true, window, cx)))
+            .selected(self.is_choosing(For::Picture))
+            .on_click(cx.listener(|this, _, window, cx| this.open_chooser(For::Picture, window, cx)))
             .into_any_element();
         let copy = widgets::icon_button("sticker-copy", IconName::Copy, t!("Duplicate"))
-            .on_click(cx.listener(move |this, _, _, cx| this.duplicate(nth, cx)))
+            .on_click(cx.listener(|this, _, _, cx| this.duplicate(cx)))
             .into_any_element();
         let delete = widgets::icon_button("sticker-delete", IconName::Trash, t!("Remove the sticker"))
-            .on_click(cx.listener(move |this, _, _, cx| this.remove(nth, cx)))
+            .on_click(cx.listener(|this, _, _, cx| this.remove(cx)))
             .into_any_element();
         let over = art::turns(&sticker.draw).then(|| {
             widgets::icon_button(
@@ -433,112 +566,8 @@ impl Stick {
             .child(div().flex_1())
             .children(over)
             .children(front)
-            .children([copy, delete])
-            .into_any_element();
-        let mut rows = vec![div().px(space(4.)).py(space(3.)).child(actions).into_any_element()];
-        if let Some((_, chooser, _)) = self.choosing.as_ref().filter(|(anew, ..)| *anew) {
-            rows.push(div().p(space(4.)).child(chooser.clone()).into_any_element());
-        }
-        rows.push(stacked_row(t!("Where in the window"), None, layers, t));
-        rows.push(setting_row(
-            t!("Keeps to"),
-            Some(t!("The place it stays at when the window gets another size")),
-            vec![Self::spots(nth, sticker.at, t)],
-            t,
-        ));
-        if sticker.can_keep_clear() {
-            let clear = widgets::switch_row(
-                "sticker-clear",
-                t!("Nothing lies over it"),
-                Some(t!("The rows of the sidebar end over it, or begin under it")),
-                sticker.keeps_clear,
-                false,
-                move |on, _, cx| state::update(cx, |s| change(s, nth, |sticker| sticker.keeps_clear = on)),
-                t,
-            );
-            rows.push(clear.into_any_element());
-        }
-        rows.push(level(size, cx));
-        if art::turns(&sticker.draw) {
-            rows.push(level(turn, cx));
-        }
-        rows.push(level(strength, cx));
-        rows.push(Self::moves(nth, sticker.moves, t, cx));
-        if !matches!(sticker.draw, Motif::Emoji(_)) {
-            rows.push(stacked_row(
-                t!("Color of the sticker"),
-                None,
-                self.inks(nth, sticker.ink, t, cx),
-                t,
-            ));
-        }
-        Some(widgets::section("sticker", t!("This sticker"), None, rows, t))
-    }
-
-    /// How a sticker moves.
-    fn moves(nth: usize, now: Moves, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let all = Moves::ALL.iter().map(|moves| (*moves, i18n::translate(moves.name())));
-        let moves = widgets::segmented(
-            "sticker-moves",
-            t!("Motion"),
-            &now,
-            all.collect(),
-            move |moves, _, cx| state::update(cx, |s| change(s, nth, |sticker| sticker.moves = moves)),
-            cx,
-        );
-        stacked_row(t!("Motion"), None, moves, t)
-    }
-
-    /// The nine places a sticker can keep to, as they are in the window.
-    fn spots(nth: usize, now: Spot, t: &theme::Tokens) -> AnyElement {
-        let (ring, over) = (t.ring, t.accent);
-        let lines = (0..3_u8).map(|down| {
-            row_start().gap(px(2.)).children((0..3_u8).map(move |across| {
-                let spot = Spot::of((across, down));
-                let on = spot == now;
-                // Read from the right, what keeps to the start of the window is at its right.
-                let seen = if i18n::is_rtl() { 2 - across } else { across };
-                let name = i18n::translate(Spot::of((seen, down)).name());
-                let tip = name.clone();
-                div()
-                    .id(widgets::id(&["sticker-at", spot.slot()]))
-                    .role(Role::RadioButton)
-                    .aria_label(name)
-                    .aria_toggled(if on { Toggled::True } else { Toggled::False })
-                    .test_support()
-                    .tab_index(0)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(space(5.5))
-                    .rounded(theme::size::RADIUS_SM)
-                    .border_1()
-                    .border_color(transparent_black())
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(over))
-                    .focus_visible(move |style| style.border_color(ring))
-                    .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-                    .on_click(move |_, _, cx| state::update(cx, |s| change(s, nth, |sticker| keep_to(sticker, spot))))
-                    .child(
-                        div()
-                            .size(if on { space(2.5) } else { space(1.5) })
-                            .rounded_full()
-                            .bg(if on { t.primary } else { t.muted_foreground.opacity(0.6) }),
-                    )
-            }))
-        });
-        col()
-            .id("sticker-at")
-            .role(Role::RadioGroup)
-            .aria_label(t!("Keeps to"))
-            .test_support()
-            .p(px(2.))
-            .rounded(theme::size::RADIUS)
-            .border_1()
-            .border_color(t.border)
-            .gap(px(2.))
-            .children(lines)
-            .into_any_element()
+            .children([copy, delete]);
+        div().px(space(4.)).py(space(3.)).child(actions).into_any_element()
     }
 
     /// The theme's colors for the sticker, and one of its own.
@@ -594,12 +623,85 @@ impl Stick {
     }
 }
 
-impl Drop for Stick {
-    fn drop(&mut self) {
-        if self.held.is_some() {
-            art::hold_stickers(false);
-        }
-    }
+/// The row of `level`.
+fn level_row(level: &Entity<Level>, t: &theme::Tokens, cx: &App) -> AnyElement {
+    let name = level.read(cx).name();
+    setting_row(name, None, vec![level.clone().into_any_element()], t)
+}
+
+/// `motif` as `sticker` has it, for a square that is so large on its `side`. `None` where there is nothing to draw.
+fn picture(motif: &Motif, sticker: &Sticker, side: f32, cx: &App) -> Option<AnyElement> {
+    let high = space(side * 0.7).to_pixels(theme::rem_size(cx));
+    let wide = art::wide(motif, high, cx);
+    let high = if wide > high { high * (high / wide) } else { high };
+    let pose = art::Pose {
+        flip: sticker.flip,
+        turn: 0,
+    };
+    let (drawn, _) = art::motif(motif, high, pose, theme::ink(sticker.ink, cx), cx)?;
+    Some(drawn)
+}
+
+/// The nine places of something that is called `name`, as they are on it, of which `now` is the one that is chosen.
+fn spots(
+    id: &'static str,
+    name: SharedString,
+    now: Spot,
+    t: &theme::Tokens,
+    choose: impl Fn(Spot, &mut App) + 'static,
+) -> AnyElement {
+    let (ring, over) = (t.ring, t.accent);
+    let choose = Rc::new(choose);
+    let place = |across: u8, down: u8| {
+        let (spot, choose) = (Spot::of((across, down)), choose.clone());
+        let on = spot == now;
+        // Read from the right, what keeps to the start of the window is at its right.
+        let seen = if i18n::is_rtl() { 2 - across } else { across };
+        let name = i18n::translate(Spot::of((seen, down)).name());
+        let tip = name.clone();
+        let dot = div()
+            .size(if on { space(2.5) } else { space(1.5) })
+            .rounded_full()
+            .bg(if on { t.primary } else { t.muted_foreground.opacity(0.6) });
+        div()
+            .id(widgets::id(&[id, spot.slot()]))
+            .role(Role::RadioButton)
+            .aria_label(name)
+            .aria_toggled(if on { Toggled::True } else { Toggled::False })
+            .test_support()
+            .tab_index(0)
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(space(5.5))
+            .rounded(theme::size::RADIUS_SM)
+            .border_1()
+            .border_color(transparent_black())
+            .cursor_pointer()
+            .hover(move |style| style.bg(over))
+            .focus_visible(move |style| style.border_color(ring))
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            .on_click(move |_, _, cx| choose(spot, cx))
+            .child(dot)
+    };
+    let lines = (0..3_u8).map(|down| {
+        row_start()
+            .gap(px(2.))
+            .children((0..3_u8).map(|across| place(across, down)))
+    });
+    let lines: Vec<Div> = lines.collect();
+    col()
+        .id(id)
+        .role(Role::RadioGroup)
+        .aria_label(name)
+        .test_support()
+        .p(px(2.))
+        .rounded(theme::size::RADIUS)
+        .border_1()
+        .border_color(t.border)
+        .gap(px(2.))
+        .children(lines)
+        .into_any_element()
 }
 
 /// Has `sticker` keep to `spot`, a little into the window from there.
@@ -609,233 +711,6 @@ fn keep_to(sticker: &mut Sticker, spot: Spot) {
     sticker.at = spot;
     sticker.x = if across == 1 { 0 } else { usual.x };
     sticker.y = if down == 1 { 0 } else { usual.y };
-}
-
-/// What there is to take hold of in the window.
-impl Stick {
-    /// The stickers' outlines over the window, to be dragged, sized and turned.
-    pub(crate) fn handles(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let from = self.from.get();
-        let boxes: Vec<_> = all(cx)
-            .iter()
-            .enumerate()
-            .filter_map(|(nth, sticker)| Some((nth, art::sticker_box(sticker, cx)?, art::turns(&sticker.draw))))
-            .collect();
-        let handles: Vec<AnyElement> = boxes
-            .into_iter()
-            .map(|(nth, place, turns)| {
-                let place = Bounds::new(place.origin - from, place.size);
-                self.handle(nth, place, turns, t, cx)
-            })
-            .collect();
-        div()
-            .absolute()
-            .inset_0()
-            .child(begins_at(&self.from))
-            .child(self.follows(cx))
-            .children(handles)
-            .into_any_element()
-    }
-
-    /// The outline of sticker `nth`, which is at `place`.
-    fn handle(
-        &self,
-        nth: usize,
-        place: Bounds<Pixels>,
-        turns: bool,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let on = self.chosen == Some(nth);
-        let over = t.primary;
-        let grab = cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-            this.focus.focus(window, cx);
-            this.choose(Some(nth), cx);
-            let place = all(cx).get(nth).and_then(|sticker| art::sticker_box(sticker, cx));
-            if let Some(place) = place {
-                this.hold(Some(Hold::Whole(event.position - place.origin)));
-            }
-            cx.stop_propagation();
-        });
-        let outline = div()
-            .id(("sticker-handle", nth))
-            .role(Role::Group)
-            .aria_label(t!("Drag the sticker"))
-            .test_support()
-            .absolute()
-            .left(place.left())
-            .top(place.top())
-            .w(place.size.width.max(px(DOT)))
-            .h(place.size.height.max(px(DOT)))
-            .rounded(theme::size::RADIUS)
-            .border_1()
-            .border_dashed()
-            .border_color(if on { over } else { transparent_black() })
-            .hover(move |style| style.border_color(over))
-            .occlude()
-            .cursor(CursorStyle::OpenHand)
-            .on_mouse_down(MouseButton::Left, grab);
-        if !on {
-            return outline.into_any_element();
-        }
-        let dot = |id: &'static str, name: SharedString, cursor: CursorStyle| {
-            div()
-                .id(id)
-                .role(Role::Button)
-                .aria_label(name)
-                .test_support()
-                .absolute()
-                .size(px(DOT))
-                .rounded_full()
-                .bg(t.background)
-                .border_2()
-                .border_color(over)
-                .shadow(theme::elevation::raised(cx))
-                .occlude()
-                .cursor(cursor)
-        };
-        let sizes = dot("sticker-sizes", t!("Size"), CursorStyle::ResizeUpLeftDownRight)
-            .right(px(-DOT / 2.))
-            .bottom(px(-DOT / 2.))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                    if let Some((sticker, middle)) = Self::seen(nth, cx) {
-                        this.hold(Some(Hold::Size(far(event.position - middle), sticker.size)));
-                    }
-                    cx.stop_propagation();
-                }),
-            );
-        let turning = turns.then(|| {
-            dot("sticker-turns", t!("Turn"), CursorStyle::ClosedHand)
-                .left(place.size.width / 2. - px(DOT / 2.))
-                .top(px(-TURN_AT))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                        if let Some((sticker, middle)) = Self::seen(nth, cx) {
-                            this.hold(Some(Hold::Turn(angle(event.position - middle), sticker.turn)));
-                        }
-                        cx.stop_propagation();
-                    }),
-                )
-        });
-        outline.child(sizes).children(turning).into_any_element()
-    }
-
-    /// Notes what the pointer holds a sticker by. Meanwhile none of them moves.
-    fn hold(&mut self, hold: Option<Hold>) {
-        art::hold_stickers(hold.is_some());
-        self.held = hold;
-    }
-
-    /// Sticker `nth` and where its middle is in the window.
-    fn seen(nth: usize, cx: &App) -> Option<(Sticker, Point<Pixels>)> {
-        let sticker = all(cx).get(nth)?.clone();
-        let place = art::sticker_box(&sticker, cx)?;
-        Some((sticker, place.center()))
-    }
-
-    /// Follows the pointer wherever it is while it holds a sticker.
-    fn follows(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (held, this) = (self.held.is_some(), cx.weak_entity());
-        canvas(
-            |_, _, _| {},
-            move |_, (), window, _| {
-                if !held {
-                    return;
-                }
-                let up = this.clone();
-                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Capture {
-                        this.update(cx, |this, cx| this.dragged(event, cx)).ok();
-                        cx.stop_propagation();
-                    }
-                });
-                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Capture {
-                        up.update(cx, |this, cx| {
-                            this.hold(None);
-                            cx.notify();
-                        })
-                        .ok();
-                    }
-                });
-            },
-        )
-        .absolute()
-        .size_full()
-    }
-
-    fn dragged(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let Some((nth, hold)) = self.chosen.zip(self.held) else {
-            return;
-        };
-        if event.pressed_button != Some(MouseButton::Left) {
-            // A button let go outside the window never said so.
-            self.hold(None);
-            cx.notify();
-            return;
-        }
-        let Some((mut sticker, middle)) = Self::seen(nth, cx) else {
-            return;
-        };
-        match hold {
-            Hold::Whole(at) => art::put_sticker(&mut sticker, event.position - at, cx),
-            Hold::Size(from, size) => {
-                let by = far(event.position - middle) / from.max(1.);
-                sticker.size = sized(size, by);
-                // It grows about its middle.
-                keep_middle(&mut sticker, middle, cx);
-            }
-            Hold::Turn(from, turn) => {
-                let by = (angle(event.position - middle) - from).to_degrees();
-                sticker.turn = turned(turn, by, event.modifiers.shift);
-                keep_middle(&mut sticker, middle, cx);
-            }
-        }
-        state::update(cx, |s| change(s, nth, |held| *held = sticker));
-    }
-}
-
-/// Puts `sticker` where its middle is at `middle` in the window.
-fn keep_middle(sticker: &mut Sticker, middle: Point<Pixels>, cx: &App) {
-    if let Some(place) = art::sticker_box(sticker, cx) {
-        let corner = point(middle.x - place.size.width / 2., middle.y - place.size.height / 2.);
-        art::put_sticker(sticker, corner, cx);
-    }
-}
-
-/// How far `way` goes.
-fn far(way: Point<Pixels>) -> f32 {
-    f32::from(way.x).hypot(f32::from(way.y))
-}
-
-/// The angle `way` goes at.
-fn angle(way: Point<Pixels>) -> f32 {
-    f32::from(way.y).atan2(f32::from(way.x))
-}
-
-/// `size` made `by` times as large, as far as stickers go.
-fn sized(size: u16, by: f32) -> u16 {
-    saturating_u16((nearest_f64(size) * f64::from(by)).round()).clamp(*Sticker::SIZES.start(), *Sticker::SIZES.end())
-}
-
-/// `turn` and `by` degrees more, from half a turn back to half a turn on. Near a quarter turn it is one, and `stepped` it goes
-/// by fifteen degrees.
-fn turned(turn: i16, by: f32, stepped: bool) -> i16 {
-    /// How near.
-    const NEAR: i16 = 4;
-    let turned = saturating_i16((f64::from(turn) + f64::from(by)).round());
-    let turned = (turned + 180).rem_euclid(360) - 180;
-    let nearest = |step: i16| saturating_i16((f64::from(turned) / f64::from(step)).round() * f64::from(step));
-    if stepped {
-        nearest(15)
-    } else if (turned - nearest(90)).abs() <= NEAR {
-        nearest(90)
-    } else {
-        turned
-    }
 }
 
 /// The handles of the stickers, drawn over the window.
@@ -865,8 +740,8 @@ impl Render for Handles {
 
 impl Render for Stick {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if all(cx).is_empty() && self.choosing.as_ref().is_none_or(|(anew, ..)| *anew) {
-            self.choosing = Some(Self::chooser(false, window, cx));
+        if all(cx).is_empty() && !self.is_choosing(For::New) {
+            self.choosing = Some(Self::chooser(For::New, window, cx));
         }
         let t = theme::tokens(cx).clone();
         col()
@@ -893,14 +768,10 @@ mod tests {
     }
 
     #[test]
-    fn half_of_the_turn_is_none_and_a_quarter_holds() {
+    fn half_of_the_turn_is_none() {
         assert_eq!(turn_at(HALF), 0);
         assert_eq!((turn_at(Percent::NONE), turn_at(Percent::ALL)), (-180, 180));
         assert_eq!(turn_of(-90).get(), 25);
-        assert_eq!(turned(0, 87., false), 90);
-        assert_eq!(turned(0, 80., false), 80);
-        assert_eq!(turned(0, 80., true), 75);
-        assert_eq!(turned(170, 30., false), -160);
     }
 
     #[test]

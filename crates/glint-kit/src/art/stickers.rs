@@ -297,6 +297,12 @@ pub fn sticker_box(sticker: &Sticker, cx: &App) -> Option<Bounds<Pixels>> {
     Some(place_of(sticker, room_of(sticker.on)?, sides_of(sticker, cx)))
 }
 
+/// The room in the window that the stickers on `layer` had when they were drawn last. `None` while there was none.
+#[must_use]
+pub fn sticker_room(layer: StickOn) -> Option<Bounds<Pixels>> {
+    room_of(layer).map(|room| room.whole)
+}
+
 /// Puts `sticker` where its box begins `at` in the window, at its left and its top: at the spot nearest to it there, so that it
 /// stays where it looks to be when the window gets another size.
 pub fn put_sticker(sticker: &mut Sticker, at: Point<Pixels>, cx: &App) {

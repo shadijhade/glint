@@ -51,7 +51,7 @@ pub use scene::{Lettering, Part, banner, has_banner, has_head_drawing, poster, s
 pub use small::{Clock, Small};
 pub use stickers::{
     FilesAt, HeadAt, Lines, files_scrolled, hold_stickers, kept_clear, no_stickers_on_head, out_of_head, put_sticker,
-    sides_of, sticker_box, stickers, stickers_on_head, stickers_under_files,
+    sides_of, sticker_box, sticker_room, stickers, stickers_on_head, stickers_under_files,
 };
 pub use strokes::{Assets, RIBBON, RIBBON_LINE, path_for};
 pub use weather::{tints, weather};

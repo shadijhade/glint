@@ -5,7 +5,7 @@ use crate::kit::prelude::*;
 use crate::testing::{self, click, has_id, press};
 use crate::{art, state, theme};
 use glint_model::store::Theme;
-use glint_model::style::{Motif, StickOn, Sticker, Stickers, Style};
+use glint_model::style::{ModeFilter, Motif, Moves, Spot, StickOn, Sticker, Stickers, Style};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Corners, Modifiers, TestAppContext, VisualTestContext, size};
 
@@ -156,17 +156,22 @@ fn a_drag_moves_a_sticker_to_where_it_is_let_go(cx: &mut TestAppContext) {
 }
 
 /// Drags what is called `id` in the window by `by`.
-fn drag(visual: &mut VisualTestContext, id: &'static str, by: Point<Pixels>) {
+fn drag(visual: &mut VisualTestContext, id: impl Into<ElementId>, by: Point<Pixels>) {
+    drag_with(visual, id, by, Modifiers::default());
+}
+
+/// [`drag`] with these `keys` held.
+fn drag_with(visual: &mut VisualTestContext, id: impl Into<ElementId>, by: Point<Pixels>, keys: Modifiers) {
+    let id = id.into();
     let from = visual.update(|window, cx| {
         window.render_frame(cx);
         window.find(id).bounds().center()
     });
-    let none = Modifiers::default();
-    visual.simulate_mouse_move(from, None, none);
-    visual.simulate_mouse_down(from, MouseButton::Left, none);
-    visual.simulate_mouse_move(from + by * 0.5, Some(MouseButton::Left), none);
-    visual.simulate_mouse_move(from + by, Some(MouseButton::Left), none);
-    visual.simulate_mouse_up(from + by, MouseButton::Left, none);
+    visual.simulate_mouse_move(from, None, keys);
+    visual.simulate_mouse_down(from, MouseButton::Left, keys);
+    visual.simulate_mouse_move(from + by * 0.5, Some(MouseButton::Left), keys);
+    visual.simulate_mouse_move(from + by, Some(MouseButton::Left), keys);
+    visual.simulate_mouse_up(from + by, MouseButton::Left, keys);
 }
 
 #[gpui_kit::test]
@@ -183,4 +188,181 @@ fn a_sticker_is_sized_and_turned_by_its_dots(cx: &mut TestAppContext) {
     let turned = sticker(&mut visual);
     assert!(turned.turn > 0, "{turned:?}");
     assert_eq!(turned.size, larger.size);
+}
+
+/// Two cats over the window, one of them `apart` from the other, and the first of them chosen.
+fn two_cats(visual: &mut VisualTestContext, apart: (i16, i16)) {
+    visual.update(|_, cx| {
+        state::update(cx, |s| {
+            let mut one = Sticker::new(Motif::Sign("cat".into()));
+            one.on = StickOn::Top;
+            (one.x, one.y) = (80, 80);
+            let mut other = one.clone();
+            (other.x, other.y) = (one.x + apart.0, one.y + apart.1);
+            s.style.stickers = Stickers::default().with(|all| all.extend([one, other]));
+        });
+    });
+    click(visual, ("sticker", 0_usize));
+}
+
+/// Presses what is called `id` with Ctrl held.
+fn click_too(visual: &mut VisualTestContext, id: impl Into<ElementId>) {
+    let id = id.into();
+    let at = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(id).bounds().center()
+    });
+    let ctrl = Modifiers {
+        control: true,
+        ..Modifiers::default()
+    };
+    testing::press_with_at(visual, at, 1, ctrl);
+}
+
+/// How far each sticker is from the place that it keeps to.
+fn places(visual: &mut VisualTestContext) -> Vec<(i16, i16)> {
+    let stickers = style(visual).stickers;
+    stickers.iter().map(|sticker| (sticker.x, sticker.y)).collect()
+}
+
+#[gpui_kit::test]
+fn stickers_that_are_chosen_together_go_together(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx);
+    two_cats(&mut visual, (100, 150));
+    assert!(has_id(&mut visual, "settings-sticker"), "one alone has its own choices");
+    click_too(&mut visual, ("sticker", 1_usize));
+    assert!(has_id(&mut visual, "settings-stickers-chosen"));
+    assert!(!has_id(&mut visual, "settings-sticker"));
+    press(&mut visual, "shift-left");
+    assert_eq!(
+        places(&mut visual),
+        [(90, 80), (190, 230)],
+        "they are at the end, and go in from there"
+    );
+    drag(&mut visual, "sticker-sizes", point(px(60.), px(60.)));
+    let sizes: Vec<u16> = style(&mut visual).stickers.iter().map(|sticker| sticker.size).collect();
+    assert!(sizes[0] > Sticker::USUAL_SIZE && sizes[0] == sizes[1], "{sizes:?}");
+    press(&mut visual, "ctrl-d");
+    assert_eq!(style(&mut visual).stickers.len(), 4, "another like each of them");
+    press(&mut visual, "delete");
+    assert_eq!(
+        style(&mut visual).stickers.len(),
+        2,
+        "and those are what is chosen then"
+    );
+    click(&mut visual, ("sticker", 0_usize));
+    press(&mut visual, "ctrl-a");
+    press(&mut visual, "delete");
+    assert!(style(&mut visual).stickers.is_empty());
+}
+
+#[gpui_kit::test]
+fn the_chosen_stickers_are_put_on_one_line(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx);
+    two_cats(&mut visual, (100, 150));
+    click_too(&mut visual, ("sticker", 1_usize));
+    click(&mut visual, "settings-button-stickers-top");
+    let [(first, upper), (second, lower)] = places(&mut visual)[..] else {
+        panic!("there are two");
+    };
+    assert_eq!((first, second), (80, 180), "they stay where they are from side to side");
+    assert_eq!((upper, lower), (230, 230), "the lower one goes up to the other");
+    click(&mut visual, "settings-button-stickers-right");
+    assert_eq!(places(&mut visual), [(80, 230), (80, 230)]);
+}
+
+#[gpui_kit::test]
+fn a_sticker_goes_to_the_line_of_another_and_with_alt_it_does_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx);
+    // Four pixels beside a line, once it is dragged away down.
+    two_cats(&mut visual, (4, 300));
+    click(&mut visual, ("sticker", 1_usize));
+    drag(&mut visual, ("sticker-handle", 1_usize), point(px(0.), px(-60.)));
+    let [(first, _), (second, _)] = places(&mut visual)[..] else {
+        panic!("there are two");
+    };
+    assert_eq!(first, second, "their sides are on one line");
+    two_cats(&mut visual, (4, 300));
+    click(&mut visual, ("sticker", 1_usize));
+    let alt = Modifiers {
+        alt: true,
+        ..Modifiers::default()
+    };
+    drag_with(&mut visual, ("sticker-handle", 1_usize), point(px(0.), px(-60.)), alt);
+    let [(first, _), (second, _)] = places(&mut visual)[..] else {
+        panic!("there are two");
+    };
+    assert_eq!(second - first, 4, "it is where the pointer has it");
+}
+
+#[gpui_kit::test]
+fn a_sticker_that_swings_hangs_from_the_point_that_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx);
+    two_cats(&mut visual, (100, 150));
+    let first = |visual: &mut VisualTestContext| style(visual).stickers[0].clone();
+    assert!(!has_id(&mut visual, "sticker-hangs"), "it stays still");
+    assert!(!has_id(&mut visual, "settings-level-sticker-speed"));
+    let swings = Moves::ALL.iter().position(|moves| *moves == Moves::Swings);
+    click(
+        &mut visual,
+        format!("settings-choice-sticker-moves-{}", swings.expect("a motion")),
+    );
+    assert_eq!(first(&mut visual).moves, Moves::Swings);
+    assert!(has_id(&mut visual, "settings-level-sticker-speed"));
+    click(&mut visual, "sticker-hangs-bottom");
+    assert_eq!(first(&mut visual).pivot, Spot::Bottom);
+    // It is dragged in the window too.
+    let size = f32::from(first(&mut visual).size);
+    drag(&mut visual, "sticker-pivot", point(px(-size / 2.), px(-size)));
+    assert_eq!(first(&mut visual).pivot, Spot::TopStart);
+}
+
+#[gpui_kit::test]
+fn a_sticker_shows_a_few_pictures_one_after_another(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx);
+    click(&mut visual, "look-motif-art:cat-sitting");
+    let pace = "settings-choice-sticker-pace";
+    assert!(!has_id(&mut visual, pace), "it shows one");
+    click(&mut visual, "settings-button-sticker-frame");
+    click(&mut visual, "look-motif-art:cat-sleeping");
+    assert!(
+        !has_id(&mut visual, "settings-switch-sticker-back"),
+        "with two it is the same"
+    );
+    click(&mut visual, "look-motif-art:fox");
+    let shown = sticker(&mut visual);
+    let names: Vec<String> = shown.frames.iter().map(Motif::text).collect();
+    assert_eq!(names, ["art:cat-sleeping", "art:fox"]);
+    assert_eq!(shown.draw, Motif::Art("cat-sitting".into()));
+    assert!(shown.fps > 0, "it changes from then on");
+    click(&mut visual, format!("{pace}-3"));
+    assert_eq!(sticker(&mut visual).fps, 8);
+    click(&mut visual, "settings-switch-sticker-back");
+    assert!(sticker(&mut visual).ping_pong);
+    click(&mut visual, "settings-button-sticker-frame-1");
+    let names: Vec<String> = sticker(&mut visual).frames.iter().map(Motif::text).collect();
+    assert_eq!(names, ["art:fox"]);
+}
+
+#[gpui_kit::test]
+fn a_sticker_is_there_in_one_mode_and_goes_along_with_the_pointer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx);
+    click(&mut visual, "look-motif-art:fox");
+    let light = ModeFilter::ALL.iter().position(|mode| *mode == ModeFilter::Light);
+    click(
+        &mut visual,
+        format!("settings-choice-sticker-mode-{}", light.expect("a mode")),
+    );
+    assert_eq!(sticker(&mut visual).mode, ModeFilter::Light);
+    click(&mut visual, "settings-level-sticker-pointer-x");
+    press(&mut visual, "end");
+    press(&mut visual, "left");
+    let along = sticker(&mut visual).parallax;
+    assert_eq!((along.pointer_x, along.pointer_y), (98, 0));
 }

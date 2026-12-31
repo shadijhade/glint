@@ -84,7 +84,7 @@ A color can be named by what it is for (`Role`: accent, text, folder…), so tha
 `crates/glint-views/src/components/style/` has the rows that Settings shows of the look, and a theme as a file.
 
 - **`knobs.rs` says once what there is to choose.** A `Knob` has a name, what can be chosen and how it is read and written. Its row, its reset button, its place in Settings, and what "Point at a part" shows of it all follow from that.
-- `stick.rs` has the stickers: what there is to choose about each, and the handles that move, size and turn it in the window itself.
+- `stick.rs` has the stickers: what there is to choose about each (`stick/more.rs` has how it moves, its frames, near and far, and what is done with several at once), and the handles that move, size and turn them in the window itself (`stick/window.rs`). What they keep to while they are dragged is worked out in the model (`craft/snap.rs`).
 - `point.rs` finds the part under the pointer through `kit::parts`, where each part of the window notes its place as it is drawn (`parts::probe`).
 - `keep.rs` saves, shares, takes in and puts on themes. `live.rs` writes the look to a file, opens it in the editor and puts on what is saved there (**Settings → Themes → As a file**).
 
