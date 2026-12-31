@@ -1,5 +1,6 @@
 //! The ways to begin with something of one's own, each on a page that takes the place of the tab.
 
+use super::agent::agent;
 use super::arms::arms;
 use super::famous::of_famous;
 use super::hour::hour;
@@ -40,7 +41,10 @@ const fn page(icon: &'static str, label: &'static str, side: Makes) -> Beginning
 const KNOWN: &str = english!("Known colors");
 
 /// All of them.
-pub static BEGINNINGS: [Beginning; 9] = [
+pub static BEGINNINGS: [Beginning; 10] = [
+    page("bot", english!("Your agent"), |studio| {
+        Box::pin(async move { Ok(agent(&studio)) })
+    }),
     Beginning {
         icon: "image",
         label: english!("A picture…"),

@@ -1,11 +1,13 @@
 //! Glint, for the tests: it starts the studio on this thread, says what a person would do on its pages, and answers
 //! what the studio asks for as a test says. Every page that the studio shows is read as Glint reads it.
 
+mod agents;
 mod files;
 mod held;
 mod look;
 mod window;
 
+pub use agents::{Agents, At, Uses, Wished};
 pub use files::{File, Files, Pixels};
 pub use look::Look;
 pub use window::{Around, List, Page, Window, keeps};
@@ -14,6 +16,7 @@ use super::fault::Fault;
 use super::run;
 use super::serve::{Plugin, Served, Times};
 use super::talk::Talk;
+use agents::Next;
 use glint_model::plugins::page::Page as Read;
 use glint_model::plugins::wire::{Failure, Message, Said};
 use held::Held;
@@ -53,6 +56,8 @@ pub struct Glint {
     pub store: RefCell<Map<String, Json>>,
     /// What went wrong, as the log has it.
     pub logged: Rc<RefCell<Vec<Fault>>>,
+    /// The person's own agents.
+    pub agents: Rc<Agents>,
     /// What the person has in front of them on each page beside what the studio says.
     held: RefCell<HashMap<u64, Held>>,
 }
@@ -91,6 +96,7 @@ impl Glint {
             open: RefCell::default(),
             store: RefCell::default(),
             logged,
+            agents: Rc::default(),
             held: RefCell::default(),
         });
         let mut start = json!({
@@ -214,18 +220,31 @@ impl Glint {
         if let Json::Object(more) = more {
             params.extend(more);
         }
+        let is_changed = |block: &Json| block["changed"] == name;
+        let is_in_passing = name == "change"
+            || ["by", "order"].iter().any(|key| params.contains_key(*key))
+            || self.blocks(page).iter().any(is_changed);
         if let Some(held) = self.held.borrow_mut().get_mut(&page) {
-            held.presses.push(press);
+            held.presses.push((press, is_in_passing));
         }
         self.call_as(press, "press", Json::Object(params));
     }
 
     /// Whether a function runs for the page: what shows it, or what was pressed there.
     fn is_running(&self, page: u64) -> bool {
+        !self.answered.borrow().contains_key(&page) || !self.running(page).is_empty()
+    }
+
+    /// The calls for what the person has done on the page that still go on, and whether each is for something that they
+    /// did in passing: they have filled in something, moved it, or another look is there.
+    fn running(&self, page: u64) -> Vec<(u64, bool)> {
         let answered = self.answered.borrow();
         let held = self.held.borrow();
-        let presses = held.get(&page).map(|held| held.presses.iter());
-        !answered.contains_key(&page) || presses.into_iter().flatten().any(|press| !answered.contains_key(press))
+        let presses = held.get(&page).into_iter().flat_map(|held| held.presses.iter());
+        presses
+            .filter(|(press, _)| !answered.contains_key(press))
+            .copied()
+            .collect()
     }
 
     /// Presses the button with this label.
@@ -308,25 +327,57 @@ impl Glint {
 
     /// Lets the studio do all that it can, and takes what it has sent.
     pub fn settle(&self) {
-        loop {
-            run::until_idle();
-            let Some(message) = self.sent.borrow_mut().pop_front() else {
-                break;
-            };
-            let Message { said, bytes } = message;
-            match said {
-                Said::Call { id, method, params } => self.asked_for(id, method, params, &bytes),
-                Said::Tell { method, params } if method == "show" => self.shows(&params, bytes),
-                Said::Tell { method, params } => self.told.borrow_mut().push((method, params)),
-                Said::Answer { id, answer } => {
-                    self.answered.borrow_mut().insert(id, answer);
-                }
+        while self.step() {}
+    }
+
+    /// Lets the studio do the next thing that it can, or takes the next that it has sent. Whether there was anything.
+    pub fn step(&self) -> bool {
+        if run::step() {
+            return true;
+        }
+        let message = self.sent.borrow_mut().pop_front();
+        if let Some(message) = message {
+            self.takes(message);
+            return true;
+        }
+        let Some(next) = self.agents.next() else {
+            return false;
+        };
+        let said = match next {
+            Next::Answer(id, answer) => Said::Answer { id, answer },
+            Next::Cancel(id) => Said::Tell {
+                method: "cancel".into(),
+                params: json!({ "id": id }),
+            },
+            Next::Call(called) => {
+                let (id, method, params) = (self.next(), called.method.into(), called.params.clone());
+                self.agents.called(id, called);
+                Said::Call { id, method, params }
+            }
+        };
+        self.talk.hear(Message::new(said));
+        true
+    }
+
+    fn takes(&self, Message { said, bytes }: Message) {
+        match said {
+            Said::Call { id, method, params } => self.asked_for(id, method, params, &bytes),
+            Said::Tell { method, params } if method == "show" => self.shows(&params, bytes),
+            Said::Tell { method, params } => self.told.borrow_mut().push((method, params)),
+            Said::Answer { id, answer } => {
+                self.agents.ends(id, &answer);
+                self.answered.borrow_mut().insert(id, answer);
             }
         }
     }
 
     fn asked_for(&self, id: u64, method: String, params: Json, bytes: &[u8]) {
         self.asked.borrow_mut().push((method.clone(), params.clone()));
+        if let Some(what) = method.strip_prefix("agents.").filter(|_| self.agents.are_there()) {
+            let running = self.running(params["page"].as_u64().unwrap_or(0));
+            let press = running.iter().rfind(|(_, is_in_passing)| !is_in_passing);
+            return self.agents.asked_for(id, what, &params, press.map(|(press, _)| *press));
+        }
         let key = || params["key"].as_str().unwrap_or_default().to_owned();
         let answer = match method.as_str() {
             "store.get" => Some(Ok((

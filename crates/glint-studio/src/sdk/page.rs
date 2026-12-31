@@ -811,6 +811,12 @@ pub mod ui {
         }
     }
 
+    /// What is under way, of which nobody knows how far it is.
+    #[must_use]
+    pub fn progress(text: impl Into<String>) -> Block {
+        Block::Other(json!({ "progress": { "text": text.into() } }))
+    }
+
     /// A button that calls `press`.
     #[must_use]
     pub fn button<F>(label: impl Into<String>, press: impl Fn() -> F + 'static) -> Button

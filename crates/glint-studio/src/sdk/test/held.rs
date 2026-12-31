@@ -18,8 +18,9 @@ pub(super) struct Held {
     said: HashMap<String, Json>,
     /// The tiles and the tables that are there, by their ids.
     lists: Vec<(String, List)>,
-    /// The presses, by the numbers of their calls, and which of them tells last of each field and list.
-    pub(super) presses: Vec<u64>,
+    /// The presses, by the numbers of their calls, each with whether it was in passing.
+    pub(super) presses: Vec<(u64, bool)>,
+    /// Which of them tells last of each field and list.
     changed: HashMap<String, u64>,
 }
 
@@ -123,9 +124,10 @@ impl Held {
     /// The ids of the fields and lists that the person has changed without the studio having heard of it: it hears of
     /// one thing after another. What it says of those is too old.
     fn untold(&mut self, is_over: impl Fn(u64) -> bool) -> HashSet<String> {
-        self.presses.retain(|press| !is_over(*press));
+        self.presses.retain(|(press, _)| !is_over(*press));
         let waiting = self.presses.get(1..).unwrap_or_default();
-        let is_untold = self.changed.iter().filter(|(_, press)| waiting.contains(press));
+        let is_waiting = |press: u64| waiting.iter().any(|(waiting, _)| *waiting == press);
+        let is_untold = self.changed.iter().filter(|(_, press)| is_waiting(**press));
         is_untold.map(|(id, _)| id.clone()).collect()
     }
 

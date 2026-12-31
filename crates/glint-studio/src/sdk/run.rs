@@ -69,9 +69,7 @@ thread_local! {
 /// [`until_idle`] has returned.
 pub fn spawn(work: impl Future<Output = ()> + 'static) {
     RUNS.with(|runs| {
-        let number = runs.last.get() + 1;
-        runs.last.set(number);
-        runs.works.borrow_mut().insert(number, Box::pin(work));
+        let number = runs.takes(Box::pin(work));
         runs.ready
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -79,25 +77,55 @@ pub fn spawn(work: impl Future<Output = ()> + 'static) {
     });
 }
 
+/// The same, and `work` has gone on already as far as it can by itself when this returns: what it asks for first is asked
+/// for before whoever began it does anything else.
+pub fn spawn_at_once(work: impl Future<Output = ()> + 'static) {
+    RUNS.with(|runs| {
+        let number = runs.takes(Box::pin(work));
+        runs.goes_on(number);
+    });
+}
+
+impl Runs {
+    /// Takes a new work. Its number.
+    fn takes(&self, work: Work) -> u64 {
+        let number = self.last.get() + 1;
+        self.last.set(number);
+        self.works.borrow_mut().insert(number, work);
+        number
+    }
+
+    /// Has the work with this number go on, until it waits for something or has ended.
+    fn goes_on(&self, number: u64) {
+        // Taken out while it goes on: it may begin others, and wake itself.
+        let Some(mut work) = self.works.borrow_mut().remove(&number) else {
+            return;
+        };
+        let waker = Waker::from(Arc::new(Woken {
+            work: number,
+            ready: Arc::clone(&self.ready),
+        }));
+        if work.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
+            self.works.borrow_mut().insert(number, work);
+        }
+    }
+}
+
 /// Has every work go on that can, until all of them wait for something or have ended.
 pub fn until_idle() {
+    while step() {}
+}
+
+/// Has the work go on that was woken first, until it waits for something or has ended. Whether there was one.
+#[must_use]
+pub fn step() -> bool {
     RUNS.with(|runs| {
-        loop {
-            let next = runs.ready.lock().unwrap_or_else(PoisonError::into_inner).pop_front();
-            let Some(number) = next else { break };
-            // Taken out while it goes on: it may begin others, and wake itself.
-            let Some(mut work) = runs.works.borrow_mut().remove(&number) else {
-                continue;
-            };
-            let waker = Waker::from(Arc::new(Woken {
-                work: number,
-                ready: Arc::clone(&runs.ready),
-            }));
-            if work.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
-                runs.works.borrow_mut().insert(number, work);
-            }
+        let next = runs.ready.lock().unwrap_or_else(PoisonError::into_inner).pop_front();
+        if let Some(number) = next {
+            runs.goes_on(number);
         }
-    });
+        next.is_some()
+    })
 }
 
 /// How many works have not ended yet.

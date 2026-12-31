@@ -1,5 +1,6 @@
 //! The studio itself: its tabs, the buttons below them, and what takes the place of a tab for a while.
 
+use super::agent::session::Session;
 use super::background::background;
 use super::bars::bars;
 use super::colors::colors;
@@ -20,6 +21,7 @@ use super::work::Work;
 use crate::does;
 use crate::sdk::fault::Done;
 use crate::sdk::looks;
+use crate::sdk::now;
 use crate::sdk::page::{Block, Button, Leaf, View, ui};
 use crate::sdk::run::both;
 use crate::sdk::serve::Stay;
@@ -191,6 +193,8 @@ struct Frame {
     overs: RefCell<Vec<Over>>,
     /// How often the look had changed by something else than a side when the one that is shown got ready.
     turns: Cell<usize>,
+    /// The person's agents here.
+    session: RefCell<Option<Rc<Session>>>,
 }
 
 /// The page of the studio. It opens `first`, or the tab that was open the last time. What `covers` makes is shown in the
@@ -220,11 +224,18 @@ pub async fn studio(given: Stay, first: Option<Tab>, covers: Option<Covers>) -> 
         tab: Cell::new(open.unwrap_or(Tab::Start)),
         made: RefCell::default(),
         overs: RefCell::default(),
+        session: RefCell::default(),
     }));
     // The sides know the studio, and it knows them.
     given.signal.on_stop({
         let studio = studio.clone();
         move || studio.closes()
+    });
+    // Agents that the person has connected find the look, whichever tab is open. What fails is said on their page.
+    let session = studio.session();
+    now::goes_on(async move {
+        let _ = session.offer().await;
+        Ok(())
     });
     if let Some(covers) = covers {
         let cover = covers(studio.clone()).await?;
@@ -246,6 +257,20 @@ impl Studio {
     #[must_use]
     pub fn given(&self) -> &Stay {
         &self.0.given
+    }
+
+    /// The person's agents here.
+    #[must_use]
+    pub fn session(&self) -> Rc<Session> {
+        let known = self.0.session.borrow().clone();
+        known.unwrap_or_else(|| {
+            let session = Session::new(self);
+            // Once the page is closed, nothing is to hold the studio any more.
+            if !self.given().signal.is_stopped() {
+                *self.0.session.borrow_mut() = Some(Rc::clone(&session));
+            }
+            session
+        })
     }
 
     /// Opens a tab. With an `id` it shows what is called so there, see [`Side::shows`].
@@ -310,7 +335,8 @@ impl Studio {
     fn closes(&self) {
         let made = self.0.made.take();
         let overs = self.0.overs.take();
-        drop((made, overs));
+        let session = self.0.session.take();
+        drop((made, overs, session));
     }
 
     /// Does `work`, which changes the look for the side that is shown. That one gets ready anew then.

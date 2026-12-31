@@ -362,7 +362,8 @@ pub fn asked(agent: &Json, wish: &str, goes_on: Option<&Json>) -> Asked {
         signal: Some(Stop::any(&signals)),
         ..call
     };
-    run::spawn(now::within(within, async move {
+    // Glint begins one only while the function runs that the person has called with a press.
+    run::spawn_at_once(now::within(within, async move {
         let end = works.works(params).await;
         works.is_over.set(true);
         works.waits.wake();
@@ -439,6 +440,12 @@ impl Asked {
     /// Stops it.
     pub fn stop(&self) {
         self.held.stops.stop();
+    }
+
+    /// Whether this is the very same as the `other`.
+    #[must_use]
+    pub fn is(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.held, &other.held)
     }
 }
 

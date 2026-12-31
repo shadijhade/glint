@@ -4,7 +4,7 @@
 #![expect(clippy::must_use_candidate, reason = "a test that asks for something looks at it")]
 
 use super::files::{Answer, Files};
-use super::{Glint, Look, flat};
+use super::{Glint, Look, Uses, flat};
 use crate::making::theme::Theme;
 use crate::sdk::serve::{Plugin, Times};
 use glint_model::plugins::wire::Failure;
@@ -67,7 +67,30 @@ impl Window {
         });
         let (held, there) = (Rc::downgrade(&glint), Rc::clone(&around));
         glint.answers(move |method, params, bytes| there.answers(&held, method, params, bytes));
+        glint.agents.begin();
         Self { glint, around }
+    }
+
+    /// An agent that the person has connected uses a `tool`. What that says to it, or why it does nothing.
+    pub fn uses(&self, agent: &str, tool: &str, input: &Json) -> Result<String, String> {
+        let uses = self.begins(agent, tool, input);
+        self.glint.settle();
+        uses.said()
+    }
+
+    /// The same, and nothing has gone on yet.
+    pub fn begins(&self, agent: &str, tool: &str, input: &Json) -> Uses {
+        self.glint.agents.begins(agent, tool, input)
+    }
+
+    /// An agent that the person has connected is here from now on, or is gone.
+    pub fn has(&self, agent: &str, is_here: bool) {
+        if is_here {
+            self.glint.agents.comes(agent);
+        } else {
+            self.glint.agents.goes(agent);
+        }
+        self.glint.settle();
     }
 
     /// The page of the plugin's place that is called `name`, once that is open.
@@ -519,10 +542,18 @@ impl Page {
         self.checks(self.drops(paths));
     }
 
+    /// The person sees it from now on, or no longer.
+    pub fn is_seen(&self, is_seen: bool) {
+        let glint = &self.window.glint;
+        glint.tell("sight", json!({ "page": self.number, "isInSight": is_seen }));
+    }
+
     /// The person closes it.
     pub fn close(&self) {
         let closed = self.window.glint.call("closed", json!({ "page": self.number }));
         self.checks(closed);
+        self.window.glint.agents.closes(self.number);
+        self.window.glint.settle();
         self.window.glint.shown.borrow_mut().remove(&self.number);
         self.window.around.files.borrow_mut().takes_back(self.number);
     }
