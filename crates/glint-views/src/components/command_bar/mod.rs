@@ -6,8 +6,10 @@
 //! [`CommandBarEvent`]. As its place narrows buttons move into menus, and then words go (see [`Fold`]).
 //! Make one per window, subscribe to its events, place it over the dock, and tell it the room each side keeps with
 //! [`CommandBar::set_side_room`]. docs/architecture/ui.md says how the widths are measured. While Settings hides the
-//! toolbar, only the basket's pill is there, once something is in the basket.
+//! toolbar, only the basket's pill is there, once something is in the basket. Whoever wants a low row has it beside the
+//! address instead (`beside.rs`).
 
+pub mod beside;
 mod facts;
 mod groups;
 mod menus;
@@ -27,6 +29,7 @@ use crate::components::keyed::keyed;
 use crate::components::menus::{
     MenuEvent, MenuViewEvent, Node, OpenMenu, Opens, Run, Task as MenuTask, quick, visible_items,
 };
+use crate::components::pane_head::has_strip;
 use crate::components::shown::{choose_tiles, choose_view, cover};
 use crate::components::{disk_usage, time_machine};
 use crate::dialogs::action_run::CoreError;
@@ -45,7 +48,7 @@ use glint_model::location::Location;
 use glint_model::num::saturating_u32;
 use glint_model::paths::into_text;
 use glint_model::store::ViewMode;
-use glint_model::style::{Bar, BarAlign, BarEdge, BarPart, BarShape, BarWords};
+use glint_model::style::{Bar, BarAlign, BarAt, BarEdge, BarPart, BarParts, BarShape, BarWords};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
@@ -56,6 +59,8 @@ use std::time::{Duration, Instant};
 
 /// The island's height: `h-10`.
 const HEIGHT: f32 = 10.;
+/// Its height beside the address.
+const LOW: f32 = 8.;
 /// The island's own padding and its divider, in rems: what it is wider than its two groups by.
 const ISLAND_PAD: f32 = 1.75;
 /// What the island keeps for itself, in rems, before it leaves any room at its sides
@@ -146,6 +151,9 @@ struct Copied {
     pressed: bool,
 }
 
+/// What the room it needs beside the address depends on: how text is drawn, the display's scale and the parts it is without.
+type NeedOf = (theme::TextLook, f32, BarParts);
+
 /// The command bar for the active tab.
 pub struct CommandBar {
     explorer: Entity<Explorer>,
@@ -159,8 +167,12 @@ pub struct CommandBar {
     measured_at: theme::TextLook,
     /// The room kept free at each side of the island's place, in rems (see `set_side_room`).
     side_room: f32,
-    /// Where the bar is and how it is drawn, as the settings have it.
+    /// Where the bar is and how it is drawn, as the settings have it, or as it is beside the address.
     style: Bar,
+    /// How wide its place beside the address is, while it is there, as of the last draw.
+    beside: Option<Pixels>,
+    /// What it needs there, and what that was measured for ([`Self::need_beside`]).
+    need_beside: Option<(NeedOf, beside::Need)>,
     measured: Rc<Measured>,
     /// The island's width easing from one size to the next.
     ease: Ease,
@@ -249,6 +261,8 @@ impl CommandBar {
             measured_at: theme::text_look(cx),
             side_room: 0.,
             style: state::settings(cx).style.bar,
+            beside: None,
+            need_beside: None,
             measured: Rc::new(Measured::default()),
             ease: Ease::default(),
             overhead: ISLAND_OWN + ISLAND_BORDER / 16.,
@@ -355,6 +369,13 @@ impl CommandBar {
         if settings.hides.toolbar {
             // What there is of it is at the foot of the window, whatever its edge is.
             self.style.edge = BarEdge::Bottom;
+        } else if self.beside.is_some() {
+            // What it opens goes down from there, and it has no words.
+            (self.style.edge, self.style.words) = (BarEdge::Top, BarWords::Icons);
+            if self.style.shape == BarShape::Strip && !has_strip(&settings.style, Some(BarAt::BesideAddress)) {
+                // There is no strip there for it to be.
+                self.style.shape = BarShape::Flat;
+            }
         }
         let facts = {
             let explorer = self.explorer.read(cx);
@@ -386,6 +407,33 @@ impl CommandBar {
         // Its own padding and divider, and a little air it keeps from the dock's edges.
         let own = window.rem_size() * (ISLAND_PAD + 0.5);
         f32::from(wide[0] + wide[1] + own)
+    }
+
+    /// How wide the bar is beside the address, as symbols. It is measured for a folder with something selected in it,
+    /// whatever is shown: the bar doesn't come and go with what is selected, or with the folder.
+    pub fn need_beside(&mut self, window: &mut Window, cx: &mut Context<Self>) -> beside::Need {
+        let hides = state::settings(cx).style.bar.hides;
+        let of = (theme::text_look(cx), window.scale_factor(), hides);
+        if let Some((_, need)) = self.need_beside.as_ref().filter(|(was, _)| *was == of) {
+            return *need;
+        }
+        let t = theme::tokens(cx).clone();
+        let there = Bar {
+            words: BarWords::Icons,
+            hides,
+            ..self.style
+        };
+        // The bar as it would be there, and back as it is.
+        let facts = std::mem::replace(&mut self.facts, Facts::usual());
+        let style = std::mem::replace(&mut self.style, there);
+        let (basket, copied) = (std::mem::take(&mut self.basket), self.copied.path.take());
+        let [least, open] =
+            [Fold::Pictures, Fold::Open].map(|fold| self.need(fold, &t, window, cx) + f32::from(ISLAND_EDGE) * 2.);
+        (self.facts, self.style) = (facts, style);
+        (self.basket, self.copied.path) = (basket, copied);
+        let need = beside::Need { least, open };
+        self.need_beside = Some((of, need));
+        need
     }
 
     /// What the measurements depend on: the buttons there are and their words, the text size, the display's scale and the
@@ -484,6 +532,7 @@ impl CommandBar {
                 .update(cx, |e, cx| e.copy_to_other_pane(JobKind::Move, None, cx).detach()),
             Pick::GoToCopied => action(Box::new(actions::GoToCopied), self, window, cx),
             Pick::BarEdge(_)
+            | Pick::BarBeside
             | Pick::BarAlign(_)
             | Pick::BarPart(_)
             | Pick::BarShape(_)
@@ -1104,6 +1153,8 @@ impl CommandBar {
 impl Render for CommandBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("command bar");
+        let before = std::mem::replace(&mut self.beside, beside::room(cx));
+        self.dirty |= before.is_some() != self.beside.is_some();
         if self.dirty {
             self.refresh(cx);
         }
@@ -1113,7 +1164,11 @@ impl Render for CommandBar {
         }
         let rem = f32::from(window.rem_size());
         // What the island may take of the dock: all but the room the status bar's words keep at each side.
-        let dock = self.measured.bar.get();
+        let dock = match self.beside {
+            // Known before it is drawn there.
+            Some(place) => f32::from(place - ISLAND_EDGE * 2.),
+            None => self.measured.bar.get(),
+        };
         let (first, side_room) = match self.side_room {
             // Over the files it is alone.
             _ if self.at_top() => (ISLAND_FIRST, 0.),
@@ -1179,7 +1234,7 @@ impl Render for CommandBar {
             }))
             .relative()
             .flex_none()
-            .h(space(HEIGHT))
+            .h(space(if self.beside.is_some() { LOW } else { HEIGHT }))
             .px(space(1.5))
             // The first frame only finds out how much room there is: at a fold that doesn't fit, the island would be
             // seen over what is beside the dock.
@@ -1196,7 +1251,8 @@ impl Render for CommandBar {
             .child(right)
             .child(width_probe(&self.measured, Width::Island, id))
             .child(probe(Part::Toolbar))
-            .child(self.grip(&t, cx))
+            // Beside the address there is nowhere to carry it: its menu puts it elsewhere.
+            .children(self.beside.is_none().then(|| self.grip(&t, cx)))
             .children(menu)
             .children(drawer);
         let island = Self::takes_files(Self::with_place_menu(island, cx), cx);

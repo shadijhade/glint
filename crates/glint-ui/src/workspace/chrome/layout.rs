@@ -3,6 +3,7 @@
 use super::dragged_preview_width;
 use super::sheet::{Sheet, card, stuck};
 use crate::components::command_bar::ISLAND_EDGE;
+use crate::components::command_bar::beside::bar_at;
 use crate::components::menus::tooltip_under;
 use crate::components::mosaic::{MosaicEvent, TileIsland, TileZone, mosaic, shuts};
 use crate::components::preview::PreviewPane;
@@ -167,7 +168,7 @@ impl Workspace {
         const WHOLE: f32 = 1000.;
         let sheet = self.sheet(cx);
         let islands = sheet.shape == SheetShape::Islands;
-        let barred = state::settings(cx).bar_at() == Some(BarAt::OverFiles) && self.dialog.is_none();
+        let barred = bar_at(cx) == Some(BarAt::OverFiles) && self.dialog.is_none();
         if barred && !islands {
             return Corners::default();
         }
@@ -437,7 +438,7 @@ impl Workspace {
     /// The commands over the files, when Settings puts them there.
     fn bar_over_files(&self, sheet: Sheet, cx: &App) -> Option<AnyElement> {
         let settings = state::settings(cx);
-        let (style, over) = (&settings.style, settings.bar_at() == Some(BarAt::OverFiles));
+        let (style, over) = (&settings.style, bar_at(cx) == Some(BarAt::OverFiles));
         (over && self.dialog.is_none()).then(|| {
             region::on(Region::of_bar(style, cx), || {
                 let over = div()
@@ -891,9 +892,10 @@ impl Workspace {
         let rem = f32::from(theme::rem_size(cx));
         let (bar_width, island) = self.command_bar.read(cx).widths(rem);
         let settings = state::settings(cx);
-        let (bar, at) = (settings.style.bar, settings.bar_at());
-        // The toolbar under the address is as wide as the window, and the dock as the files are.
-        let dock_width = if at == Some(BarAt::Rows) {
+        let (bar, at) = (settings.style.bar, bar_at(cx));
+        // The toolbar under the address is as wide as the window, or has a place beside it, and the dock is as wide as the
+        // files are.
+        let dock_width = if matches!(at, Some(BarAt::Rows | BarAt::BesideAddress)) {
             self.room_of_files(window)
         } else {
             bar_width
@@ -957,7 +959,7 @@ impl Workspace {
                 Some(BarAt::UnderFiles) => dock.h(DOCK_HEIGHT),
                 // The words beside the pill can take two lines.
                 None if island > 0. => dock.h(DOCK_HEIGHT),
-                Some(BarAt::Rows | BarAt::OverFiles) | None => dock.h(WORDS_HEIGHT),
+                Some(BarAt::Rows | BarAt::OverFiles | BarAt::BesideAddress) | None => dock.h(WORDS_HEIGHT),
             }
         })
         .into_any_element()

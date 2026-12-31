@@ -130,6 +130,22 @@ impl Facts {
         }
     }
 
+    /// Those of an ordinary folder with something selected in it, for which the toolbar has the most buttons that it is to
+    /// have room for.
+    #[must_use]
+    pub fn usual() -> Facts {
+        Facts {
+            folder: FolderFacts {
+                in_folder: true,
+                can_flat: true,
+                has_folders: true,
+            },
+            view: Some(ViewMode::List),
+            selected: 1,
+            ..Facts::none()
+        }
+    }
+
     /// The facts about the explorer's active tab. `cover` is what stands in the place of its files (the explorer doesn't
     /// know it: [`crate::components::shown::cover`]).
     #[must_use]

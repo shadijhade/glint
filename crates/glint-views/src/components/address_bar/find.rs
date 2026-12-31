@@ -465,11 +465,10 @@ impl AddressBar {
     ) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let rem = window.rem_size();
-        let viewport = window.viewport_size();
         let has_text = !seen.filter.is_empty() || seen.tab_state.has_find;
         // With the keyboard on one of its switches too: a box that closed would take the switch away from under it.
         let open = self.find_focused || has_text || self.find_area.contains_focused(window, cx);
-        let width = field_width(viewport.width, rem, open);
+        let width = field_width(self.wide(window), rem, open);
         if let Some((was_open, prev_w)) = self.find_was_open
             && was_open != open
         {
@@ -607,7 +606,9 @@ impl AddressBar {
         });
         Input::new(&self.search)
             .appearance(false)
-            .h_full()
+            // As high as the field, whose middle its words are in (the kit's own `h_full` is for several lines).
+            .size_full()
+            .py_0()
             .aria_label(t!("Search {folder} and its subfolders.", folder = name))
             .prefix(icon(IconName::Search).size_4().text_color(t.muted_foreground))
             .suffix(

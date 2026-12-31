@@ -10569,6 +10569,11 @@ msgstr "Renombrar {items} ({0})"
 msgid "Rename ({0}) · {1} renames many"
 msgstr "Renombrar ({0}) · {1} renombra varios"
 
+#. where the toolbar is, after Top and Bottom.
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Beside the address"
+msgstr "Junto a la dirección"
+
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Position"
 msgstr "Posición"
@@ -15878,6 +15883,20 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "Touchpad"
 msgstr "Panel táctil"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Address and toolbar in one row"
+msgstr "Dirección y barra de herramientas en una fila"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The toolbar is beside the address, with icons only, and the rows are lower. "
+"In a window too narrow for both it is in its own place"
+msgstr ""
+"La barra de herramientas está junto a la dirección, solo con iconos, y las "
+"filas son más bajas. En una ventana demasiado estrecha para las dos, está en "
+"su propio sitio"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs

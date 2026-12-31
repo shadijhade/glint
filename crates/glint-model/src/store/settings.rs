@@ -784,6 +784,9 @@ pub struct StatusSettings {
 pub struct TitleBarSettings {
     /// Whether there is a button that turns Glint light or dark, for whoever makes a theme, off by default.
     pub mode_switch: bool,
+    /// Whether the toolbar is beside the address, as symbols and in a low row, wherever the style has it, off by default. A
+    /// window too narrow for both has it where the style does.
+    pub one_row: bool,
 }
 
 /// Which files are shown by the icon that Windows has for their type, as File Explorer shows them, in the place of Glint's
@@ -1193,6 +1196,7 @@ impl Settings {
             self.status.dates,
             self.status.notices,
             self.title_bar.mode_switch,
+            self.title_bar.one_row,
             self.windows_icons.on,
             is_chosen(&self.windows_icons.types),
             self.pinned.tiles,
@@ -1398,6 +1402,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "statusDates", &self.status.dates)?;
         write_chosen(&mut out, "noticesInStatusBar", &self.status.notices)?;
         write_chosen(&mut out, "modeSwitch", &self.title_bar.mode_switch)?;
+        write_chosen(&mut out, "oneRow", &self.title_bar.one_row)?;
         write_chosen(&mut out, "windowsIcons", &self.windows_icons.on)?;
         write_chosen(&mut out, "windowsIconTypes", &self.windows_icons.types)?;
         write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
@@ -1597,6 +1602,7 @@ lenient_deserialize!(Settings {
     "statusDates" => status.dates,
     "noticesInStatusBar" => status.notices,
     "modeSwitch" => title_bar.mode_switch,
+    "oneRow" => title_bar.one_row,
     "windowsIcons" => windows_icons.on,
     "windowsIconTypes" => windows_icons.types,
     "pinnedTiles" => pinned.tiles,

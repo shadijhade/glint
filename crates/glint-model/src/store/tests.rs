@@ -278,6 +278,17 @@ fn labels_and_tags_have_dots_and_stay_where_they_are_until_that_was_chosen() {
 }
 
 #[test]
+fn one_row_for_the_address_and_the_toolbar_is_off_and_kept_once_it_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.title_bar.one_row);
+    assert!(!persisted_json(&state).unwrap().contains("oneRow"));
+    state.settings.title_bar.one_row = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""oneRow":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn a_switch_for_light_and_dark_is_off_and_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.title_bar.mode_switch);

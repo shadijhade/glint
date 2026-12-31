@@ -10197,6 +10197,11 @@ msgstr "重命名 {items}（{0}）"
 msgid "Rename ({0}) · {1} renames many"
 msgstr "重命名（{0}）· {1} 重命名多个"
 
+#. where the toolbar is, after Top and Bottom.
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Beside the address"
+msgstr "地址旁边"
+
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Position"
 msgstr "位置"
@@ -15327,6 +15332,17 @@ msgstr "在支持触感的触控板上，为缩放档位、边界碰撞和校验
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "Touchpad"
 msgstr "触控板"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Address and toolbar in one row"
+msgstr "地址和工具栏在同一行"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The toolbar is beside the address, with icons only, and the rows are lower. "
+"In a window too narrow for both it is in its own place"
+msgstr "工具栏位于地址旁边，仅显示图标，各行也更矮。窗口太窄放不下两者时，它在自己的位置"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs

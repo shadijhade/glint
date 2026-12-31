@@ -46,6 +46,8 @@ use std::time::Duration;
 const DRAG_THRESHOLD: f32 = 6.;
 /// How wide the field is in the title bar at the most: 960 px at the usual size.
 const WIDEST: Rems = rems(60.);
+/// How wide a window is, in rems, that has all the bar's buttons.
+const ALL_BUTTONS: f32 = 48.;
 
 pub use keys::{ListCancel, ListComplete, ListDown, ListUp};
 pub(crate) use roots::{Root, RootKind, roots};
@@ -396,6 +398,15 @@ struct Needs {
     copy: Pixels,
 }
 
+/// The row the bar is in.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AddressRow {
+    /// Whether it is a low one, for whoever wants the room for the files.
+    pub is_low: bool,
+    /// How much of it the toolbar takes beside the bar, while it is there.
+    pub beside: Option<Pixels>,
+}
+
 /// The address bar. See the module notes; build it with [`AddressBar::new`] and place it in the toolbar.
 pub struct AddressBar {
     focus: FocusHandle,
@@ -458,6 +469,7 @@ pub struct AddressBar {
     placeholder: SharedString,
     /// How wide its field is at the most, unless it goes from one end of a row of its own to the other.
     widest: Option<Rems>,
+    row: AddressRow,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -557,6 +569,7 @@ impl AddressBar {
             peek,
             placeholder,
             widest: Some(WIDEST),
+            row: AddressRow::default(),
             _subscriptions: subscriptions,
         };
         // A bar built while the explorer is already asking for a path starts typing in it.
@@ -573,6 +586,22 @@ impl AddressBar {
             self.widest = widest;
             cx.notify();
         }
+    }
+
+    /// Says what `row` it is in.
+    pub fn stand_in(&mut self, row: AddressRow, cx: &mut Context<Self>) {
+        if self.row != row {
+            self.row = row;
+            cx.notify();
+        }
+    }
+
+    /// How wide the window is as the bar has it: without the toolbar beside it, which leaves it room for all its buttons.
+    fn wide(&self, window: &Window) -> Pixels {
+        let wide = window.viewport_size().width;
+        self.row
+            .beside
+            .map_or(wide, |taken| (wide - taken).max(window.rem_size() * ALL_BUTTONS))
     }
 
     /// How much of the window is under the bar, for what hangs there and has no other place to go.
@@ -714,9 +743,9 @@ impl Render for AddressBar {
         let rem = window.rem_size();
         // The list of paths has a line over it.
         self.menu_cap = menu_max_height(window).min((self.room_under(window) - rem * 2.25).max(px(0.)));
-        let viewport = window.viewport_size().width;
-        let sm = viewport >= rem * 40.;
-        let md = viewport >= rem * 48.;
+        let wide = self.wide(window);
+        let sm = wide >= rem * 40.;
+        let md = wide >= rem * ALL_BUTTONS;
 
         // While its menu is open a button has no tooltip, which would lie over it.
         let at = self.flyout.as_ref().map(|flyout| flyout.at);

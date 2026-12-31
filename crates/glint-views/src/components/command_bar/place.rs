@@ -178,14 +178,20 @@ impl CommandBar {
         const BY: &str = "place";
         let at = Bounds::new(at, size(px(0.), px(0.)));
         self.anchors.borrow_mut().insert(BY, at);
-        let nodes = menus::place_menu(self.style);
+        let settings = state::settings(cx);
+        let nodes = menus::place_menu(settings.style.bar, settings.title_bar.one_row);
         self.open_menu(BY, nodes, t!("Toolbar"), window, cx);
     }
 
     /// Does what a row of that menu says.
     pub(super) fn pick_place(pick: &Pick, window: &mut Window, cx: &mut App) {
         match *pick {
-            Pick::BarEdge(edge) => change(cx, |bar| bar.edge = edge),
+            // There, and no longer beside the address.
+            Pick::BarEdge(edge) => state::update(cx, |s| {
+                s.style.bar.edge = edge;
+                s.title_bar.one_row = false;
+            }),
+            Pick::BarBeside => state::update(cx, |s| s.title_bar.one_row = !s.title_bar.one_row),
             Pick::BarAlign(align) => change(cx, |bar| bar.align = align),
             Pick::BarPart(part) => change(cx, |bar| bar.hides = bar.hides.with(part, !bar.hides.has(part))),
             Pick::BarShape(shape) => change(cx, |bar| bar.shape = shape),

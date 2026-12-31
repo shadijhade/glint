@@ -3,6 +3,7 @@
 //! shown is a part of these rows. Everything else is under them.
 
 use super::layout::FLAT_BAR_HEIGHT;
+use crate::components::command_bar::beside::bar_at;
 use crate::components::pane_head;
 use crate::components::tab_strip::{self, TabStrip};
 use crate::kit::joined::rows_fill;
@@ -15,10 +16,19 @@ use glint_model::style::{BarAt, SheetShape, TabsAt};
 
 /// The room over the tabs, which moves the window.
 const OVER_TABS: Pixels = px(10.);
+/// The same where the rows are low.
+const OVER_LOW_TABS: Pixels = px(4.);
 /// The room after them that no tab takes, however many there are: it moves the window too (#24).
 const AFTER_TABS: Pixels = px(64.);
 /// The room over and under the address in its row, the lines round the rows among it.
 const ROUND_ADDRESS: Pixels = px(12.);
+/// The same in a low row, and round the toolbar beside it.
+const ROUND_LOW: Pixels = px(8.);
+/// The least height of a low title bar without tabs, which has the window's buttons in it.
+const LOW_TITLE: Pixels = px(40.);
+
+/// The room before the address in its row, and after what is at the row's end.
+const AT_ENDS: Rems = rems(0.5);
 
 impl Workspace {
     /// Whether this window has its tabs in the title bar. One that answers a dialog has none.
@@ -35,20 +45,32 @@ impl Workspace {
     /// How high the title bar is.
     pub(super) fn title_high(&self, cx: &App) -> Pixels {
         if self.has_tabs_in_title(cx) {
-            tab_strip::row_height(cx) + OVER_TABS
+            tab_strip::row_height(cx) + if self.is_low(cx) { OVER_LOW_TABS } else { OVER_TABS }
+        } else if self.is_low(cx) {
+            (space(8.).to_pixels(theme::rem_size(cx)) + ROUND_LOW).max(LOW_TITLE)
         } else {
             TITLE_BAR_HEIGHT
         }
     }
 
     /// How high the rows under it are, without what is between them and the rest where they are a card.
-    fn rows_high(cx: &App) -> Pixels {
-        let address = space(8.5).to_pixels(theme::rem_size(cx)) + ROUND_ADDRESS;
-        if state::settings(cx).bar_at() == Some(BarAt::Rows) {
+    fn rows_high(&self, cx: &App) -> Pixels {
+        let (field, round) = if self.is_low(cx) {
+            (space(7.5), ROUND_LOW)
+        } else {
+            (space(8.5), ROUND_ADDRESS)
+        };
+        let address = field.to_pixels(theme::rem_size(cx)) + round;
+        if bar_at(cx) == Some(BarAt::Rows) {
             address + FLAT_BAR_HEIGHT
         } else {
             address
         }
+    }
+
+    /// The room at each side of what is in the rows.
+    pub(super) fn beside_rows(&self, cx: &App) -> Pixels {
+        AT_ENDS.to_pixels(theme::rem_size(cx)) + self.under_rows(cx)
     }
 
     /// The room between the rows and what is under them.
@@ -67,7 +89,7 @@ impl Workspace {
     /// How much of the window is over the sidebar and the files.
     pub(super) fn over_body(&self, cx: &App) -> Pixels {
         let rows = if self.has_tabs_in_title(cx) {
-            Self::rows_high(cx) + self.under_rows(cx)
+            self.rows_high(cx) + self.under_rows(cx)
         } else {
             px(0.)
         };
@@ -106,13 +128,7 @@ impl Workspace {
             return None;
         }
         let settings = state::settings(cx);
-        let (style, at) = (&settings.style, settings.bar_at());
-        let address = row_start()
-            .flex_1()
-            .min_h_0()
-            .w_full()
-            .px(space(2.))
-            .child(self.address.clone());
+        let (style, at) = (&settings.style, bar_at(cx));
         let bar = (at == Some(BarAt::Rows)).then(|| {
             region::on(Region::of_bar(style, cx), || {
                 div()
@@ -127,6 +143,13 @@ impl Workspace {
         });
         let (sheet, gap) = (self.sheet(cx), self.under_rows(cx));
         let rows = region::on(pane_head::rows_region(style, at, cx), || {
+            let address = row_start()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .px(AT_ENDS)
+                .child(self.address.clone())
+                .children(self.bar_beside(cx));
             let rows = col()
                 .id("rows-under-title")
                 .test_support()
@@ -143,7 +166,7 @@ impl Workspace {
                 None => rows.into_any_element(),
             }
         });
-        let place = div().flex_none().w_full().h(Self::rows_high(cx) + gap);
+        let place = div().flex_none().w_full().h(self.rows_high(cx) + gap);
         Some(place.px(gap).pb(gap).child(rows).into_any_element())
     }
 }

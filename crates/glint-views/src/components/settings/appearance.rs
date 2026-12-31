@@ -105,6 +105,16 @@ impl SettingsView {
     pub(super) fn hidden_parts(s: &Settings, t: &theme::Tokens) -> AnyElement {
         let rows = vec![
             Self::flag(
+                "one-row",
+                t!("Address and toolbar in one row"),
+                Some(t!(
+                    "The toolbar is beside the address, with icons only, and the rows are lower. In a window too narrow for both it is in its own place"
+                )),
+                s.title_bar.one_row,
+                |s, v| s.title_bar.one_row = v,
+                t,
+            ),
+            Self::flag(
                 "hide-head",
                 t!("Hide the folder header"),
                 Some(t!(

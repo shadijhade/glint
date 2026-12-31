@@ -1226,6 +1226,9 @@ pub enum BarAt {
     OverFiles,
     /// Under them, at the window's foot.
     UnderFiles,
+    /// In one row with the address. No style puts it there: whoever wants a low row does, in a window that is wide enough
+    /// ([`crate::store::TitleBarSettings::one_row`]).
+    BesideAddress,
 }
 
 /// The toolbar.

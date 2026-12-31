@@ -634,6 +634,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Layout,
+        glint_model::english!("Address and toolbar in one row"),
+        "command bar buttons icons symbols thin slim compact lower title breadcrumbs beside space room",
+    ),
+    entry(
+        Page::Layout,
         glint_model::english!("Hide the folder header"),
         "folder name title heading facts remove off space room",
     ),

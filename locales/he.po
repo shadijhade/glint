@@ -10418,6 +10418,11 @@ msgstr "שנה שם עבור {items} ({0})"
 msgid "Rename ({0}) · {1} renames many"
 msgstr "שנה שם ({0}) · {1} משנה שמות למספר פריטים"
 
+#. where the toolbar is, after Top and Bottom.
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Beside the address"
+msgstr "ליד הכתובת"
+
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Position"
 msgstr "מיקום"
@@ -15867,6 +15872,19 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "Touchpad"
 msgstr "משטח מגע"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Address and toolbar in one row"
+msgstr "הכתובת וסרגל הכלים בשורה אחת"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The toolbar is beside the address, with icons only, and the rows are lower. "
+"In a window too narrow for both it is in its own place"
+msgstr ""
+"סרגל הכלים נמצא ליד הכתובת, עם סמלים בלבד, והשורות נמוכות יותר. בחלון צר מדי "
+"לשניהם הוא נמצא במקומו"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs

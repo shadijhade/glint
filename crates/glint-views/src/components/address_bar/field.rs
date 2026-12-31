@@ -24,6 +24,9 @@ use gpui_kit::CornerShape;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+/// How high the field is, and how high in a low row.
+const HEIGHT: f32 = 8.5;
+const LOW: f32 = 7.5;
 /// The least width of the empty part after the crumbs, which a click types a path in.
 const TYPE_AREA: Rems = rems(1.);
 /// The crumbs' row is never narrower than this, however short its names.
@@ -77,7 +80,7 @@ impl AddressBar {
             .occlude()
             .relative()
             .child(probe(Part::Address))
-            .h(space(8.5))
+            .h(space(if self.row.is_low { LOW } else { HEIGHT }))
             .min_w_0()
             .flex_1()
             // A basis of nothing (not of its contents): the field gives way to the window, however long the path.
@@ -191,7 +194,9 @@ impl AddressBar {
                 div().flex_1().min_w_0().h_full().child(
                     Input::new(&self.edit)
                         .appearance(false)
-                        .h_full()
+                        // As high as the field, whose middle its words are in (the kit's own `h_full` is for several lines).
+                        .size_full()
+                        .py_0()
                         .aria_label(t!("Address")),
                 ),
             )

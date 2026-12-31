@@ -17,6 +17,8 @@ mod gallery_tests;
 #[cfg(test)]
 mod look_tests;
 #[cfg(test)]
+mod one_row_tests;
+#[cfg(test)]
 mod pane_tests;
 #[cfg(test)]
 mod plugin_tests;
@@ -81,7 +83,7 @@ const TITLE_BAR_ENDS: (f32, f32) = (12., 3. * 34.);
 const BAR_START_LEAST: f32 = 104.;
 /// The room, in rems, the address has before the bar's start gets more than its least: enough for the folder shown and
 /// one or two above it, beside the search box.
-const ADDRESS_FIRST: f32 = 40.;
+const ADDRESS_FIRST: f32 = crate::components::command_bar::beside::ADDRESS_FIRST;
 /// The dock's height, at the foot of the sheet: the status bar's, with the commands' island over its middle.
 const DOCK_HEIGHT: Pixels = crate::components::status_bar::HEIGHT;
 /// The room, in rems, the dock keeps at each side of the commands' island for the status bar's words.
@@ -271,6 +273,8 @@ pub(crate) struct Workspace {
     mark_menu: Option<tab_menu::Popup>,
     /// Where the mark sits, for anchoring its menu under it.
     mark_bounds: Rc<Cell<Bounds<Pixels>>>,
+    /// The toolbar beside the address, for whoever wants it there.
+    one_row: chrome::OneRow,
     /// How two panes share their room as Settings last had it, to tell when something else changes it there: a
     /// workspace that is opened.
     dual_split_seen: Option<f64>,
@@ -398,6 +402,7 @@ impl Workspace {
             presses: None,
             mark_menu: None,
             mark_bounds: Rc::default(),
+            one_row: chrome::OneRow::default(),
             dual_split_seen: state::settings(cx).dual_split,
             mosaic,
             active_line: ActiveLine::default(),

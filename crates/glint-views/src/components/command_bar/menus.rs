@@ -61,6 +61,8 @@ pub enum Pick {
     GoToCopied,
     /// The toolbar at this edge of the files.
     BarEdge(BarEdge),
+    /// The toolbar beside the address in one low row, or not.
+    BarBeside,
     /// The toolbar at this side.
     BarAlign(BarAlign),
     /// A part of the toolbar, there or not.
@@ -76,7 +78,7 @@ pub enum Pick {
 }
 
 /// The toolbar's own menu (a right click on it): its place, its buttons and how it looks.
-pub(super) fn place_menu(bar: Bar) -> Vec<Node> {
+pub(super) fn place_menu(bar: Bar, beside: bool) -> Vec<Node> {
     let row = |label: SharedString, pick: Pick, on: bool| {
         let mut entry = Entry::pick(label, IconName::Check, pick).checked(on);
         entry.icon = None;
@@ -84,8 +86,16 @@ pub(super) fn place_menu(bar: Bar) -> Vec<Node> {
     };
     let mut places: Vec<Node> = BarEdge::ALL
         .iter()
-        .map(|&edge| row(i18n::translate(edge.name()), Pick::BarEdge(edge), bar.edge == edge))
+        .map(|&edge| {
+            row(
+                i18n::translate(edge.name()),
+                Pick::BarEdge(edge),
+                !beside && bar.edge == edge,
+            )
+        })
         .collect();
+    // For translators: where the toolbar is, after Top and Bottom.
+    places.push(row(t!("Beside the address"), Pick::BarBeside, beside));
     places.push(Node::Separator);
     let sides = side_names(BarAlign::ALL, BarAlign::name);
     places.extend(

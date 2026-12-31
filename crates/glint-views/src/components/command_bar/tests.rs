@@ -2738,7 +2738,7 @@ fn a_right_click_on_the_bar_moves_it_and_takes_buttons_off_it(cx: &mut TestAppCo
     let _guard = testing::lock();
     let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
-    let nodes = menus::place_menu(style(&mut rig));
+    let nodes = menus::place_menu(style(&mut rig), false);
     assert_eq!(
         labels(&nodes),
         ["Position>", "Look>", "Buttons>", "-", "Icons only", "-", "Customize…"]
@@ -2769,6 +2769,55 @@ fn a_right_click_on_the_bar_moves_it_and_takes_buttons_off_it(cx: &mut TestAppCo
         (BarShape::Strip, BarFill::Accent, BarWords::Icons)
     );
     assert!(now.hides.has(BarPart::Tools));
+}
+
+/// Issue #180: the menu puts the bar beside the address and to an edge again.
+#[gpui_kit::test]
+fn the_bars_menu_puts_it_beside_the_address_and_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    let places = |rig: &mut Rig| {
+        let (bar, beside) = rig.cx.update(|_, cx| {
+            let settings = state::settings(cx);
+            (settings.style.bar, settings.title_bar.one_row)
+        });
+        let nodes = menus::place_menu(bar, beside);
+        let Some(Node::Menu { items, .. }) = nodes.first() else {
+            panic!("the places are first");
+        };
+        let checked = items.iter().filter_map(|node| match node {
+            Node::Item(entry) if entry.check == Some(true) => Some(entry.label.to_string()),
+            _ => None,
+        });
+        checked.collect::<Vec<_>>()
+    };
+    assert_eq!(places(&mut rig), ["Bottom", "Middle"]);
+    let pick = |rig: &mut Rig, pick: &Pick| rig.cx.update(|window, cx| CommandBar::pick_place(pick, window, cx));
+    pick(&mut rig, &Pick::BarBeside);
+    assert_eq!(places(&mut rig), ["Beside the address", "Middle"]);
+    pick(&mut rig, &Pick::BarEdge(BarEdge::Top));
+    assert_eq!(places(&mut rig), ["Top", "Middle"]);
+}
+
+/// Beside the address it is as symbols and low, whatever the style.
+#[gpui_kit::test]
+fn beside_the_address_the_bar_is_low_and_has_no_words(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    rig.select(&["C:\\Work\\notes.txt"]);
+    let words = |rig: &mut Rig| rig.cx.update(|window, _| window.find("tools").bounds().size.width);
+    let worded = words(&mut rig);
+    rig.cx.update(|_, cx| beside::set(Some(px(1000.)), cx));
+    rig.bar.update(&mut rig.cx, |_, cx| cx.notify());
+    settle_bar(&mut rig.cx, &rig.bar);
+    assert!(words(&mut rig) < worded - px(10.));
+    assert_eq!(rig.bar.read_with(&rig.cx, |bar, _| bar.fold()), Fold::Open);
+    let high = rig
+        .cx
+        .update(|window, _| window.find("command-bar").bounds().size.height);
+    assert_eq!(high, px(32.));
+    assert!(rig.cx.update(|window, _| window.try_find("command-bar-grip").is_none()));
 }
 
 #[gpui_kit::test]

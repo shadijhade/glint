@@ -10644,6 +10644,11 @@ msgstr "Zmień nazwy: {items} ({0})"
 msgid "Rename ({0}) · {1} renames many"
 msgstr "Zmień nazwę ({0}) · {1} zmienia wiele nazw"
 
+#. where the toolbar is, after Top and Bottom.
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Beside the address"
+msgstr "Obok adresu"
+
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Position"
 msgstr "Położenie"
@@ -16165,6 +16170,19 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "Touchpad"
 msgstr "Touchpad"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Address and toolbar in one row"
+msgstr "Adres i pasek narzędzi w jednym wierszu"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The toolbar is beside the address, with icons only, and the rows are lower. "
+"In a window too narrow for both it is in its own place"
+msgstr ""
+"Pasek narzędzi jest obok adresu, tylko z ikonami, a wiersze są niższe. W "
+"oknie zbyt wąskim na oba jest na swoim miejscu"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs

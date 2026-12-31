@@ -6,6 +6,7 @@ mod escape;
 mod gallery;
 mod handlers;
 mod layout;
+mod one_row;
 mod paste;
 mod sheet;
 mod slim;
@@ -15,6 +16,7 @@ mod titled;
 pub(super) use behind::Light;
 pub(super) use docked::{Docked, Wide};
 pub(super) use gallery::Open as Gallery;
+pub(super) use one_row::OneRow;
 pub(super) use slim::SlimRail;
 
 use super::{ADDRESS_FIRST, BAR_START_LEAST, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE, TITLE_BAR_ENDS, Workspace};
@@ -170,16 +172,8 @@ impl Workspace {
     /// everything else in the bar take the pointer. A window that answers a dialog has the program that asks there,
     /// and its dialog's title, which take no pointer either.
     fn bar_start(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // The address begins where the sheet does. With the rail at the other side that is where the window does.
         let at_start = state::settings(cx).style.sidebar == SidebarAt::Start;
-        let rail = if at_start { self.rail_room() } else { px(0.) };
-        let width = bar_start_width(
-            f32::from(window.viewport_size().width),
-            f32::from(rail),
-            f32::from(theme::rem_size(cx)),
-            crate::i18n::is_rtl(),
-            title_bar_ends(window),
-        );
+        let width = self.bar_start_wide(window, cx);
         let start = row_start().id("bar-start").test_support().flex_none();
         // Tabs begin beside the mark.
         let start = if self.has_tabs_in_title(cx) {
@@ -205,6 +199,7 @@ impl Workspace {
             .id("bar-end")
             // Pressing these never drags the window.
             .occlude()
+            .relative()
             .flex_none()
             .gap(space(0.5))
             .px(space(1.))
@@ -212,6 +207,7 @@ impl Workspace {
             .children(crate::updater::update_button(cx))
             // Last, so that it stays where it is while Update comes and goes.
             .children(self.mode_switch(cx))
+            .child(self.end_probe(cx))
     }
 
     /// The switch between the light and the dark, for whoever has it in the bar. A theme that is only tried on stays so:
@@ -257,7 +253,13 @@ impl Workspace {
             if self.has_tabs_in_title(cx) {
                 self.tabs_in_title(cx).into_any_element()
             } else {
-                self.address.clone().into_any_element()
+                match self.bar_beside(cx) {
+                    Some(bar) => {
+                        let row = row_start().flex_1().min_w_0().h_full();
+                        row.child(self.address.clone()).child(bar).into_any_element()
+                    }
+                    None => self.address.clone().into_any_element(),
+                }
             }
         });
         let end = region::on(Region::Title, || self.bar_end(cx));
@@ -329,6 +331,7 @@ impl Render for Workspace {
         let in_dialog = self.dialog.is_some();
         let fills = self.has_tabs_in_title(cx);
         self.address.update(cx, |address, cx| address.fill(fills, cx));
+        self.place_bar(window, cx);
         let root = col()
             .id("workspace")
             // The keys of a dialog's window are bound in its own context.

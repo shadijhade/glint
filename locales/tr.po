@@ -10491,6 +10491,11 @@ msgstr "Yeniden adlandır: {items} ({0})"
 msgid "Rename ({0}) · {1} renames many"
 msgstr "Yeniden adlandır ({0}) · {1} birden çok öğeyi yeniden adlandırır"
 
+#. where the toolbar is, after Top and Bottom.
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Beside the address"
+msgstr "Adresin yanında"
+
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Position"
 msgstr "Konum"
@@ -15782,6 +15787,19 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "Touchpad"
 msgstr "Dokunmatik yüzey"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Address and toolbar in one row"
+msgstr "Adres ve araç çubuğu tek satırda"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"The toolbar is beside the address, with icons only, and the rows are lower. "
+"In a window too narrow for both it is in its own place"
+msgstr ""
+"Araç çubuğu adresin yanında, yalnızca simgelerle durur ve satırlar daha "
+"alçaktır. İkisi için fazla dar bir pencerede kendi yerindedir"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs

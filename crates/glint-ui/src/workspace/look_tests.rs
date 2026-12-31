@@ -39,7 +39,7 @@ pub(super) fn parts_of(visual: &mut VisualTestContext) -> HashMap<Part, Bounds<P
 }
 
 /// Has the window wear `style`.
-fn wear(visual: &mut VisualTestContext, style: Style) {
+pub(super) fn wear(visual: &mut VisualTestContext, style: Style) {
     visual.update(|_, cx| state::update(cx, |s| s.style = style));
     visual.run_until_parked();
 }
@@ -309,7 +309,7 @@ fn a_sidebar_that_floats_stands_off_the_windows_edge_by_the_room_between_cards(c
 }
 
 /// What Windows moves the window by where the pointer is, or what else of the window's frame is there.
-fn frame_at(visual: &mut VisualTestContext, at: Point<Pixels>) -> Option<WindowControlArea> {
+pub(super) fn frame_at(visual: &mut VisualTestContext, at: Point<Pixels>) -> Option<WindowControlArea> {
     visual.simulate_mouse_move(at, None, Modifiers::default());
     visual.update(|window, _| window.window_control_at_mouse())
 }

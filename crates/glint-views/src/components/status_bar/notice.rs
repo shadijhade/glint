@@ -6,6 +6,7 @@
 //! out of sight for being on the bar.
 
 use super::StatusBar;
+use crate::components::command_bar::beside::bar_at;
 use crate::components::shortened::width_at;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
@@ -68,7 +69,7 @@ impl StatusBar {
     fn notice_in(&mut self, room: f32, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let rem = f32::from(window.rem_size());
         let settings = state::settings(cx);
-        let least = LEAST[usize::from(settings.bar_at() != Some(BarAt::UnderFiles))];
+        let least = LEAST[usize::from(bar_at(cx) != Some(BarAt::UnderFiles))];
         if !settings.status.notices || room < least * rem || window.has_active_dialog(cx) {
             return None;
         }
@@ -111,7 +112,7 @@ impl StatusBar {
         let parts: Vec<&SharedString> = title.iter().chain(&message).collect();
         let line: SharedString = i18n::join(&parts, i18n::Separator::Dot).into();
         // The dock is as high as two lines where the toolbar is in it.
-        let is_tall = state::settings(cx).bar_at() == Some(BarAt::UnderFiles);
+        let is_tall = bar_at(cx) == Some(BarAt::UnderFiles);
         let wide = |words: &SharedString| f32::from(width_at(theme::size::XS, words, window));
         let is_tight = is_tall && room < TIGHT * rem;
         let room = room - rem * BESIDE_WORDS[usize::from(is_tight)];

@@ -4,6 +4,7 @@
 use super::PaneHead;
 use super::head::Head;
 use crate::art::{Lettering, Lines};
+use crate::components::command_bar::beside::bar_at;
 use crate::components::places::KnownPlace;
 use crate::kit::joined::{TabLook, bar_fill, rows_fill, sheet_fill};
 use crate::kit::prelude::*;
@@ -86,7 +87,7 @@ impl SheetTop {
             let tab = explorer.pane_tab(pane)?;
             place.light(&tab.location, explorer.known_folders(), cx)
         };
-        Self::with(&settings.style, settings.bar_at(), is_headed, tone, cx)
+        Self::with(&settings.style, bar_at(cx), is_headed, tone, cx)
     }
 
     /// What a window with the parts of `style` has there, with the toolbar at `bar` and a head under it or without. `tone` is
@@ -156,10 +157,16 @@ impl SheetTop {
     }
 }
 
-/// Whether a toolbar that is a strip is in the rows under a title bar with tabs in it, where the toolbar is at `bar`.
+/// Whether a toolbar that is a strip is in the rows under a title bar with tabs in it, where the toolbar is at `bar`. Beside
+/// the address it is where these rows are a part of the window: they are the strip then.
 #[must_use]
 pub fn has_strip(style: &Style, bar: Option<BarAt>) -> bool {
-    bar == Some(BarAt::Rows) && style.bar.shape == BarShape::Strip
+    let is_there = match bar {
+        Some(BarAt::Rows) => true,
+        Some(BarAt::BesideAddress) => style.tabs == TabsAt::Title && style.tabs_are_joined(),
+        Some(BarAt::OverFiles | BarAt::UnderFiles) | None => false,
+    };
+    is_there && style.bar.shape == BarShape::Strip
 }
 
 /// The part of the window whose colors those rows have: the toolbar's, where that is a strip of them.
