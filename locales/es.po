@@ -16675,25 +16675,40 @@ msgstr "La cuadrícula"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for folders"
+msgstr "Iconos de Windows para las carpetas"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, with its own for Documents, Downloads and the "
+"like. They have no pictures on them and don't take the color of a label. A "
+"folder that was given an icon has that either way"
+msgstr ""
+"Los que muestra el Explorador de archivos, con los suyos para Documentos, "
+"Descargas y similares. No llevan imágenes ni toman el color de una etiqueta. "
+"Una carpeta a la que se dio un icono lo tiene en ambos casos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Windows' icons for files"
 msgstr "Iconos de Windows para los archivos"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"The ones File Explorer shows, from the programs that open the files. Folders "
-"keep Glint's, and so do the types that have only a blank page in Windows"
+"The ones File Explorer shows, from the programs that open the files. The "
+"types that have only a blank page in Windows keep Glint's"
 msgstr ""
 "Los que muestra el Explorador de archivos, de los programas que abren los "
-"archivos. Las carpetas conservan los de Glint, igual que los tipos que en "
-"Windows solo tienen una página en blanco"
+"archivos. Los tipos que en Windows solo tienen una página en blanco "
+"conservan los de Glint"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Only for these types of files"
 msgstr "Solo para estos tipos de archivo"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "File icons"
-msgstr "Iconos de archivos"
+msgid "Icons of folders and files"
+msgstr "Iconos de carpetas y archivos"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -27384,6 +27399,18 @@ msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Filas del menú de Glint"
+
+#~ msgid ""
+#~ "The ones File Explorer shows, from the programs that open the files. "
+#~ "Folders keep Glint's, and so do the types that have only a blank page in "
+#~ "Windows"
+#~ msgstr ""
+#~ "Los que muestra el Explorador de archivos, de los programas que abren los "
+#~ "archivos. Las carpetas conservan los de Glint, igual que los tipos que en "
+#~ "Windows solo tienen una página en blanco"
+
+#~ msgid "File icons"
+#~ msgstr "Iconos de archivos"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

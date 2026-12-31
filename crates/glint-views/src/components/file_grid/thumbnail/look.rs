@@ -10,6 +10,7 @@ use crate::explorer::try_explorer;
 use glint_core::thumbs::FolderIcon;
 use glint_model::file_types::{Icon as KindIcon, folder_kind, kind_of, kind_of_name};
 use glint_model::location::Location;
+use glint_model::paths::{server_alone, split_device};
 use glint_model::style::Tiles;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::ops::Range;
@@ -178,7 +179,8 @@ pub(crate) const GIVEN_ICON: &str = "folder-given-icon";
 
 /// What a file is shown by where there is no picture of what is in it: the icon that Windows has for its type, if the
 /// person would rather have that ([`WindowsIcons`](glint_model::store::WindowsIcons)), or Glint's own picture of its kind.
-/// A folder has Glint's unless it was given an icon in Windows.
+/// A folder has the icon it was given in Windows, else Glint's picture, or Windows' own for folders where the person would
+/// rather have that.
 pub struct Face {
     kind: &'static Kind,
     pub(super) windows: Option<WindowsIcon>,
@@ -202,7 +204,7 @@ impl Face {
     fn within(entry: &FileEntry, square: Pixels, room: Option<Pixels>, cx: &App) -> Self {
         if entry.dir {
             let given = try_explorer(cx).and_then(|explorer| explorer.read(cx).icon_of(entry, cx));
-            return Self::of_folder(given.as_deref(), square, room, cx);
+            return Self::of_folder(given.as_deref(), true, square, room, cx);
         }
         Self::with(kind_of(entry), entry.ext(), square, cx)
     }
@@ -210,13 +212,21 @@ impl Face {
     /// [`Face::of`] for the folder at `place`, where that is only named.
     pub fn at(place: &Location, square: Pixels, cx: &App) -> Self {
         let given = try_explorer(cx).and_then(|explorer| explorer.read(cx).icon_at(place, cx));
-        Self::of_folder(given.as_deref(), square, None, cx)
+        Self::of_folder(given.as_deref(), is_folder(place), square, None, cx)
     }
 
-    fn of_folder(given: Option<&FolderIcon>, square: Pixels, room: Option<Pixels>, cx: &App) -> Self {
+    /// That of a folder which was `given` an icon, or of a place that `is_folder` or looks like something else.
+    fn of_folder(given: Option<&FolderIcon>, is_folder: bool, square: Pixels, room: Option<Pixels>, cx: &App) -> Self {
+        let has_windows = has_windows_folders(cx);
+        let given = given.filter(|icon| has_windows || !icon.is_of_windows());
+        let windows = given.and_then(|icon| crate::art::of_folder(icon, square, room, cx));
+        let every = || {
+            let wanted = has_windows && is_folder;
+            wanted.then(|| crate::art::of_every_folder(square, room, cx)).flatten()
+        };
         Self {
             kind: folder_kind(),
-            windows: given.and_then(|icon| crate::art::of_folder(icon, square, room, cx)),
+            windows: windows.or_else(every),
             ending: None,
         }
     }
@@ -271,6 +281,26 @@ impl Face {
     }
 }
 
+/// Whether the person has Windows' icons for folders.
+pub(in crate::components::file_grid) fn has_windows_folders(cx: &App) -> bool {
+    crate::state::try_settings(cx).is_some_and(|settings| settings.windows_icons.folders)
+}
+
+/// Whether `place` is a folder in another one: a drive, a share, a phone or an archive looks like what it is.
+fn is_folder(place: &Location) -> bool {
+    match place {
+        Location::Disk(path) => {
+            path.parent().is_some() && path.to_str().is_none_or(|path| server_alone(path).is_none())
+        }
+        Location::Archive { inside, .. } => !inside.is_empty(),
+        Location::Device(path) => path
+            .to_str()
+            .and_then(split_device)
+            .is_some_and(|(_, rest)| !rest.is_empty()),
+        Location::Place(_) => false,
+    }
+}
+
 /// The picture of a file or a folder, `across` wide, where none of what is in it is shown ([`Face`]).
 pub fn picture_of(entry: &FileEntry, across: Pixels, cx: &App) -> Div {
     Face::of(entry, across, cx).drawn(across, false, cx)
@@ -302,6 +332,18 @@ fn own_icon(icon: (&Arc<RenderImage>, Size<Pixels>), kind: &Kind, across: Pixels
         .w(size.width)
         .h(size.height);
     div().relative().flex_none().size(across).child(icon)
+}
+
+/// The folder that a shortcut leads to, in a square `across` wide: with the sign of a link on it, or Windows' icon where the
+/// person has those for folders.
+fn linked_folder(across: Pixels, bottom: bool, cx: &App) -> Div {
+    let windows = has_windows_folders(cx).then(|| crate::art::of_every_folder(across, None, cx));
+    if let Some(icon) = windows.flatten() {
+        own_icon((&icon.picture, icon.size), folder_kind(), across, bottom, cx)
+    } else {
+        let color = theme::kind_tone(folder_kind(), cx).color;
+        crate::art::folder(across, color, Some(IconName::Link), cx)
+    }
 }
 
 /// Whether an icon of this `size` is too small for a square `across` wide: alone it would be lost there, and made larger a
@@ -357,8 +399,7 @@ pub fn thumbnail_square(look: &Look, face: &Face, box_px: f32, icon_px: f32, bot
         Look::Icon => return square.child(icon()),
         Look::Folder(shown) => {
             let across = if bottom { icon_across(true, box_px, cx) } else { icon_px };
-            let color = theme::kind_tone(folder_kind(), cx).color;
-            let folder = crate::art::folder(px(across), color, Some(IconName::Link), cx);
+            let folder = linked_folder(px(across), bottom, cx);
             (*shown, layer.child(stood(folder, true, across)))
         }
         Look::Picture(drawn) | Look::StandIn(drawn) if drawn.icon => {

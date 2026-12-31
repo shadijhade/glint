@@ -16575,25 +16575,39 @@ msgstr "Izgara"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for folders"
+msgstr "Klasörler için Windows simgeleri"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, with its own for Documents, Downloads and the "
+"like. They have no pictures on them and don't take the color of a label. A "
+"folder that was given an icon has that either way"
+msgstr ""
+"Dosya Gezgini’nin gösterdikleri; Belgeler, İndirilenler ve benzerleri için "
+"kendi simgeleriyle. Üzerlerinde resim olmaz ve etiketin rengini almazlar. "
+"Simge verilmiş bir klasör her durumda onu gösterir"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Windows' icons for files"
 msgstr "Dosyalar için Windows simgeleri"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"The ones File Explorer shows, from the programs that open the files. Folders "
-"keep Glint's, and so do the types that have only a blank page in Windows"
+"The ones File Explorer shows, from the programs that open the files. The "
+"types that have only a blank page in Windows keep Glint's"
 msgstr ""
 "Dosya Gezgini’nin gösterdikleri; dosyaları açan programlardan gelir. "
-"Klasörler ve Windows’ta yalnızca boş bir sayfası olan türler Glint’in "
-"simgeleriyle kalır"
+"Windows’ta yalnızca boş bir sayfası olan türler Glint’in simgeleriyle kalır"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Only for these types of files"
 msgstr "Yalnızca bu dosya türleri için"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "File icons"
-msgstr "Dosya simgeleri"
+msgid "Icons of folders and files"
+msgstr "Klasör ve dosya simgeleri"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -27258,6 +27272,18 @@ msgstr ""
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Glint menüsünün satırları"
+
+#~ msgid ""
+#~ "The ones File Explorer shows, from the programs that open the files. "
+#~ "Folders keep Glint's, and so do the types that have only a blank page in "
+#~ "Windows"
+#~ msgstr ""
+#~ "Dosya Gezgini’nin gösterdikleri; dosyaları açan programlardan gelir. "
+#~ "Klasörler ve Windows’ta yalnızca boş bir sayfası olan türler Glint’in "
+#~ "simgeleriyle kalır"
+
+#~ msgid "File icons"
+#~ msgstr "Dosya simgeleri"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

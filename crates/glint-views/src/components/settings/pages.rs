@@ -1087,6 +1087,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Windows' icons for folders"),
+        "system default original yellow folder icons directory look file explorer",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Windows' icons for files"),
         "system default original icons extensions types exclusion list word excel office winrar programs file explorer",
     ),

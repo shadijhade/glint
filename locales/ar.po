@@ -17412,24 +17412,39 @@ msgstr "الشبكة"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for folders"
+msgstr "أيقونات Windows للمجلدات"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, with its own for Documents, Downloads and the "
+"like. They have no pictures on them and don't take the color of a label. A "
+"folder that was given an icon has that either way"
+msgstr ""
+"هي التي يعرضها مستكشف الملفات، ومنها أيقونات المستندات والتنزيلات وما "
+"شابهها. لا تظهر عليها صور ولا تأخذ لون التسمية. والمجلد الذي أُعطي أيقونة "
+"تبقى له في الحالين"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Windows' icons for files"
 msgstr "أيقونات Windows للملفات"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"The ones File Explorer shows, from the programs that open the files. Folders "
-"keep Glint's, and so do the types that have only a blank page in Windows"
+"The ones File Explorer shows, from the programs that open the files. The "
+"types that have only a blank page in Windows keep Glint's"
 msgstr ""
 "هي التي يعرضها مستكشف الملفات، من البرامج التي تفتح الملفات. وتبقى أيقونات "
-"Glint للمجلدات، وللأنواع التي ليس لها في Windows سوى صفحة فارغة"
+"Glint للأنواع التي ليس لها في Windows سوى صفحة فارغة"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Only for these types of files"
 msgstr "لأنواع الملفات هذه فقط"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "File icons"
-msgstr "أيقونات الملفات"
+msgid "Icons of folders and files"
+msgstr "أيقونات المجلدات والملفات"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -30486,6 +30501,17 @@ msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، ال
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "صفوف قائمة Glint"
+
+#~ msgid ""
+#~ "The ones File Explorer shows, from the programs that open the files. "
+#~ "Folders keep Glint's, and so do the types that have only a blank page in "
+#~ "Windows"
+#~ msgstr ""
+#~ "هي التي يعرضها مستكشف الملفات، من البرامج التي تفتح الملفات. وتبقى "
+#~ "أيقونات Glint للمجلدات، وللأنواع التي ليس لها في Windows سوى صفحة فارغة"
+
+#~ msgid "File icons"
+#~ msgstr "أيقونات الملفات"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

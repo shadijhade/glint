@@ -17100,25 +17100,39 @@ msgstr "Сетка"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for folders"
+msgstr "Значки Windows для папок"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, with its own for Documents, Downloads and the "
+"like. They have no pictures on them and don't take the color of a label. A "
+"folder that was given an icon has that either way"
+msgstr ""
+"Те, что показывает Проводник, с его собственными для «Документов», "
+"«Загрузок» и подобных. На них нет изображений, и они не принимают цвет "
+"метки. Папка, которой задан свой значок, показывается с ним в любом случае"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Windows' icons for files"
 msgstr "Значки Windows для файлов"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"The ones File Explorer shows, from the programs that open the files. Folders "
-"keep Glint's, and so do the types that have only a blank page in Windows"
+"The ones File Explorer shows, from the programs that open the files. The "
+"types that have only a blank page in Windows keep Glint's"
 msgstr ""
 "Те, что показывает Проводник, от программ, которые открывают эти файлы. У "
-"папок остаются значки Glint, как и у типов, для которых в Windows есть "
-"только пустой лист"
+"типов, для которых в Windows есть только пустой лист, остаются значки Glint"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Only for these types of files"
 msgstr "Только для этих типов файлов"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "File icons"
-msgstr "Значки файлов"
+msgid "Icons of folders and files"
+msgstr "Значки папок и файлов"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -29081,6 +29095,18 @@ msgstr "Плагину «{name}» нужен {engine}: он выполняет �
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Строки меню Glint"
+
+#~ msgid ""
+#~ "The ones File Explorer shows, from the programs that open the files. "
+#~ "Folders keep Glint's, and so do the types that have only a blank page in "
+#~ "Windows"
+#~ msgstr ""
+#~ "Те, что показывает Проводник, от программ, которые открывают эти файлы. У "
+#~ "папок остаются значки Glint, как и у типов, для которых в Windows есть "
+#~ "только пустой лист"
+
+#~ msgid "File icons"
+#~ msgstr "Значки файлов"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

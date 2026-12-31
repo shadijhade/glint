@@ -283,18 +283,30 @@ impl SettingsView {
         widgets::section("grid", t!("The grid"), None, rows, t)
     }
 
-    /// Which files have Windows' icons.
+    /// Whether folders have Windows' icons, and which files do.
     pub(super) fn file_icons(&self, s: &Settings, t: &theme::Tokens) -> AnyElement {
-        let mut rows = vec![Self::flag(
-            "windows-icons",
-            t!("Windows' icons for files"),
-            Some(t!(
-                "The ones File Explorer shows, from the programs that open the files. Folders keep Glint's, and so do the types that have only a blank page in Windows"
-            )),
-            s.windows_icons.on,
-            |s, v| s.windows_icons.on = v,
-            t,
-        )];
+        let mut rows = vec![
+            Self::flag(
+                "windows-folder-icons",
+                t!("Windows' icons for folders"),
+                Some(t!(
+                    "The ones File Explorer shows, with its own for Documents, Downloads and the like. They have no pictures on them and don't take the color of a label. A folder that was given an icon has that either way"
+                )),
+                s.windows_icons.folders,
+                |s, v| s.windows_icons.folders = v,
+                t,
+            ),
+            Self::flag(
+                "windows-icons",
+                t!("Windows' icons for files"),
+                Some(t!(
+                    "The ones File Explorer shows, from the programs that open the files. The types that have only a blank page in Windows keep Glint's"
+                )),
+                s.windows_icons.on,
+                |s, v| s.windows_icons.on = v,
+                t,
+            ),
+        ];
         if s.windows_icons.on {
             let words = div()
                 .text_size(theme::size::XS)
@@ -308,7 +320,7 @@ impl SettingsView {
                 .child(self.icon_types.clone());
             rows.push(types.into_any_element());
         }
-        widgets::section("file-icons", t!("File icons"), None, rows, t)
+        widgets::section("file-icons", t!("Icons of folders and files"), None, rows, t)
     }
 
     /// When the box for an item's name opens without F2.

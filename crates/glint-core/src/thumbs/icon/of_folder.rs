@@ -3,20 +3,31 @@
 //!
 //! It is found by File Explorer's rules, and read as every other icon is: nothing of a program that has it runs. It is read
 //! on this PC only, or where the folder is itself: showing a folder must not reach out to another computer.
+//!
+//! All other folders have one icon in Windows, which a person can have in Glint too ([`icon_of_folders`]).
 
 use super::file::Which;
-use super::{Pixels, ini_text, not_online, of_file, on_this_pc, place_in, said_in, windows_with};
+use super::{Pixels, ini_text, named, not_online, of_file, on_this_pc, place_in, said_in, windows_with};
 use crate::fsx::expand_vars_os;
 use glint_model::entries::attr::{ONLINE_ONLY, READONLY, REPARSE_POINT, SYSTEM};
 use glint_win::files::attributes;
+use glint_win::registry;
+use glint_win::shell::associations;
 use glint_win::volumes::NoDiskDialogs;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
+use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
 
 /// The section of a `desktop.ini` that says how its folder looks.
 const SECTION: &str = ".ShellClassInfo";
+
+/// Where the icons are that somebody has in the place of Windows' own, each under its number. Programs that change how
+/// Windows looks write them there.
+const REPLACED_ICONS: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons";
+/// The number of a closed folder's icon there.
+const CLOSED_FOLDER: &str = "3";
 
 /// The icon that a folder was given: where it is.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -25,11 +36,12 @@ pub struct FolderIcon {
     which: Which,
     /// When the file was changed last. An icon that is drawn anew there is another one.
     changed: Option<SystemTime>,
+    /// Whether it is the one that Windows gave a folder of its own.
+    of_windows: bool,
 }
 
 impl FolderIcon {
-    /// The icon that the folder at `path` was given. `None` where File Explorer shows a plain folder, and for the ones that
-    /// Windows makes itself (Contacts, Saved Games…): nobody chose their icons, so they look as every other folder does.
+    /// The icon that the folder at `path` was given. `None` where File Explorer shows a plain folder.
     ///
     /// # Errors
     ///
@@ -59,15 +71,21 @@ impl FolderIcon {
         let Some(file) = named_by(path, name).ok().flatten() else {
             return Ok(None);
         };
-        if index < 0 && is_named_by_windows(&text) && windows_with(&file).is_some() {
-            return Ok(None);
-        }
+        let of_windows = index < 0 && is_named_by_windows(&text) && windows_with(&file).is_some();
         let changed = std::fs::metadata(&file).and_then(|file| file.modified()).ok();
         Ok(Some(Self {
             file,
             which: index.into(),
             changed,
+            of_windows,
         }))
+    }
+
+    /// Whether it is the one that Windows gave a folder that it makes itself (Contacts, Saved Games…). Nobody chose it, so
+    /// such a folder looks as every other one does, unless the person would rather have Windows' icons.
+    #[must_use]
+    pub const fn is_of_windows(&self) -> bool {
+        self.of_windows
     }
 
     /// The one at the place `index` of `file`, for a test: nothing is read for it.
@@ -78,6 +96,17 @@ impl FolderIcon {
             file: file.into(),
             which: index.into(),
             changed: None,
+            of_windows: false,
+        }
+    }
+
+    /// It, as Windows gives one to a folder of its own, for a test.
+    #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
+    pub fn by_windows(self) -> Self {
+        Self {
+            of_windows: true,
+            ..self
         }
     }
 
@@ -88,6 +117,21 @@ impl FolderIcon {
         let _quiet = NoDiskDialogs::on_this_thread();
         of_file(&self.file, self.which, size).ok().flatten()
     }
+}
+
+/// The icon that Windows has for every folder without one of its own, or the one that somebody has in its place, at most
+/// `size` pixels on its long side. `None` when it can't be read. Reading it takes a while: call it off the UI thread.
+#[must_use]
+pub fn icon_of_folders(size: u32) -> Option<Pixels> {
+    let _quiet = NoDiskDialogs::on_this_thread();
+    let replaced = [CURRENT_USER, LOCAL_MACHINE]
+        .into_iter()
+        .filter_map(|root| Some(registry::get_expanded(root, REPLACED_ICONS, CLOSED_FOLDER)?.text()));
+    let windows = std::iter::once_with(|| associations::default_icon(OsStr::new("Directory"))).flatten();
+    replaced.chain(windows).find_map(|place| {
+        let (file, index) = place_in(&place);
+        named(file.as_ref(), index.into(), size).ok().flatten()
+    })
 }
 
 /// The file that a `desktop.ini` with this `text` says its folder's icon is in, and which one it is there. What came with
@@ -276,20 +320,28 @@ mod tests {
     }
 
     #[test]
-    fn windows_own_folders_look_as_every_other_one_until_an_icon_is_chosen_for_them() {
+    fn an_icon_that_windows_gave_its_own_folder_is_told_from_one_that_was_chosen() {
         let dir = scratch("folder-icon-windows");
         let path = dir.join("Contacts");
         let name = "LocalizedResourceName=@%CommonProgramFiles%\\system\\wab32res.dll,-10100";
         let library = "%SystemRoot%\\system32\\imageres.dll";
         folder(&path, Some(&format!("{name}\r\nIconResource={library},-181")));
-        assert_eq!(FolderIcon::of(&path).expect("it is read"), None);
+        let icon = || FolderIcon::of(&path).expect("it is read").expect("it has one");
+        assert!(icon().is_of_windows() && icon().read(48).is_some());
         // What Windows writes for one that a person picks from the same library.
         folder(&path, Some(&format!("{name}\r\nIconResource={library},5")));
-        assert!(FolderIcon::of(&path).expect("it is read").is_some());
+        assert!(!icon().is_of_windows());
         // A folder of the person's own can have the icon that Windows has for Contacts.
         folder(&path, Some(&format!("IconResource={library},-181")));
-        let icon = FolderIcon::of(&path).expect("it is read").expect("it has one");
-        assert!(icon.read(48).is_some());
+        assert!(!icon().is_of_windows() && icon().read(48).is_some());
+    }
+
+    #[test]
+    fn windows_has_an_icon_for_every_folder() {
+        for size in [16, 48, 256] {
+            let icon = icon_of_folders(size).expect("every Windows has one");
+            assert_eq!((icon.width, icon.height), (size, size));
+        }
     }
 
     #[test]

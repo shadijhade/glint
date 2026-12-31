@@ -3,6 +3,9 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing::pictures::gzip;
 use crate::testing::{self, Host, Scratch};
 use glint_core::host::ipc::Channel;
+use glint_core::thumbs::FolderIcon;
+use glint_model::location::Location;
+use glint_model::paths::THIS_PC;
 use glint_model::store::WindowsIcons;
 use glint_model::style::{Color, Drawing, Drawings, Style};
 use std::cell::RefCell;
@@ -297,7 +300,12 @@ fn a_file_has_windows_icon_where_its_type_was_chosen(cx: &mut TestAppContext) {
     ];
     let with_icons = |on: bool, types: &[&str]| {
         let types = types.iter().map(ToString::to_string).collect();
-        cx.update(|cx| crate::state::update(cx, |s| s.windows_icons = WindowsIcons { on, types }));
+        let icons = WindowsIcons {
+            on,
+            types,
+            ..WindowsIcons::default()
+        };
+        cx.update(|cx| crate::state::update(cx, |s| s.windows_icons = icons));
         let has = |entry: &&FileEntry, cx: &App| Face::of(entry, px(48.), cx).is_of_windows();
         let names = |cx: &App| -> Vec<String> {
             let with = entries.iter().filter(|entry| has(entry, cx));
@@ -313,6 +321,65 @@ fn a_file_has_windows_icon_where_its_type_was_chosen(cx: &mut TestAppContext) {
     assert_eq!(with_icons(true, &["zip"]), ["b.ZIP"]);
     let by_its_name = |name: &str| cx.read(|cx| Face::named(name, px(48.), cx).is_of_windows());
     assert!(by_its_name("Another one.Zip") && !by_its_name("a.docx") && !by_its_name("zip"));
+}
+
+/// Issue #183.
+#[gpui_kit::test]
+fn a_folder_has_windows_icon_where_those_were_chosen_for_folders(cx: &mut TestAppContext) {
+    fn square(size: u32) -> Option<glint_core::thumbs::Pixels> {
+        let pixels = usize::try_from(size * size).ok()?;
+        Some(glint_core::thumbs::Pixels {
+            width: size,
+            height: size,
+            bgra: [0, 200, 255, 255].repeat(pixels),
+        })
+    }
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let disk = FakeDisk::new();
+    // One that a person gave a folder, and the one that Windows gave Contacts. The icon of all others is a small one here.
+    testing::give_icon(&disk, "C:\\x\\mine");
+    let of_windows = FolderIcon::in_file("C:\\icons.dll", 2).by_windows();
+    disk.give_icon("C:\\x\\Contacts", Some(of_windows));
+    crate::art::read_every_folder_with(|size| square(size / 2));
+    cx.update(|cx| explorer::init_with(cx, disk.source()));
+    // How wide Windows' icon of an item of a listing is, or that of a place that is only named.
+    let wide = |face: &dyn Fn(&App) -> Face, cx: &mut TestAppContext| {
+        for _ in 0..3 {
+            cx.read(|cx| face(cx).is_of_windows());
+            cx.run_until_parked();
+        }
+        cx.read(|cx| face(cx).windows.map(|icon| f32::from(icon.size.width)))
+    };
+    let listed = |name: &'static str| move |cx: &App| Face::of(&testing::folder_with_icon("C:\\x", name), px(58.), cx);
+    let named = |place: &'static str| move |cx: &App| Face::at(&Location::parse(place), px(58.), cx);
+    let every: [&dyn Fn(&App) -> Face; 3] = [&listed("mine"), &listed("Contacts"), &listed("plain")];
+    assert_eq!(every.map(|face| wide(face, cx)), [Some(48.), None, None]);
+    assert_eq!(wide(&named("C:\\x"), cx), None);
+
+    cx.update(|cx| crate::state::update(cx, |s| s.windows_icons.folders = true));
+    assert_eq!(every.map(|face| wide(face, cx)), [Some(48.), Some(48.), Some(24.)]);
+    for folder in [
+        "C:\\x",
+        "C:\\x\\a.zip\\in it",
+        "\\\\server\\share\\x",
+        "shell:Devices\\Pixel 8\\DCIM",
+    ] {
+        assert_eq!(wide(&named(folder), cx), Some(24.), "{folder}");
+    }
+    // These look like what they are.
+    for other in [
+        "C:\\",
+        "C:\\x\\a.zip",
+        "\\\\server",
+        "\\\\server\\share",
+        "shell:Devices\\Pixel 8",
+        THIS_PC,
+    ] {
+        assert_eq!(wide(&named(other), cx), None, "{other}");
+    }
+    let file = file("C:\\x", "a.docx", 1, 1);
+    assert_eq!(wide(&|cx: &App| Face::of(&file, px(58.), cx), cx), None);
 }
 
 /// Issue #60, and #139 for `wide_folders`.

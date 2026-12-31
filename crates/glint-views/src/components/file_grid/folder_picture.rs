@@ -27,6 +27,12 @@ pub(crate) fn labeled_folder(label: Option<Hsla>, prints: &[Print], across: Pixe
     })
 }
 
+/// Whether the pictures in a folder are shown on it: the person has them, and folders are Glint's own or a theme's, not
+/// Windows'.
+pub(super) fn have_pictures(cx: &App) -> bool {
+    state::settings(cx).grid.folder_pictures && !thumbnail::has_windows_folders(cx)
+}
+
 /// The id by which a test finds a labeled folder that is drawn in `color`.
 pub(crate) fn labeled_in(color: Hsla) -> ElementId {
     ("folder-labeled", u32::from(Rgba::from(color))).into()
@@ -134,7 +140,7 @@ impl FolderPicture {
         let covers = cx.new(|cx| FolderCovers::new(explorer::explorer(cx)));
         let thumbs = thumbnail::thumbnails(cx);
         let facts = row_facts::shared(cx);
-        if state::settings(cx).grid.folder_pictures {
+        if have_pictures(cx) {
             covers.update(cx, |covers, cx| covers.show(0, std::iter::once(&folder), cx));
         }
         let redraws = [

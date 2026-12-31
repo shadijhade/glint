@@ -16037,22 +16037,35 @@ msgstr "网格"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for folders"
+msgstr "文件夹使用 Windows 图标"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, with its own for Documents, Downloads and the "
+"like. They have no pictures on them and don't take the color of a label. A "
+"folder that was given an icon has that either way"
+msgstr ""
+"与文件资源管理器中显示的相同，“文档”“下载”等文件夹使用其专属图标。这些图标上不显示图片，也不采用标签的颜色。已单独设置图标的文件夹始终显示自己的图标"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Windows' icons for files"
 msgstr "文件使用 Windows 图标"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"The ones File Explorer shows, from the programs that open the files. Folders "
-"keep Glint's, and so do the types that have only a blank page in Windows"
-msgstr "与文件资源管理器中显示的相同，来自打开这些文件的程序。文件夹保留 Glint 的图标，在 Windows 中只有空白页图标的类型也一样"
+"The ones File Explorer shows, from the programs that open the files. The "
+"types that have only a blank page in Windows keep Glint's"
+msgstr "与文件资源管理器中显示的相同，来自打开这些文件的程序。在 Windows 中只有空白页图标的类型保留 Glint 的图标"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Only for these types of files"
 msgstr "仅用于以下文件类型"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "File icons"
-msgstr "文件图标"
+msgid "Icons of folders and files"
+msgstr "文件夹和文件的图标"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -26302,6 +26315,15 @@ msgstr "插件“{name}”需要 {engine} 来运行代码。"
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Glint 菜单的菜单项"
+
+#~ msgid ""
+#~ "The ones File Explorer shows, from the programs that open the files. "
+#~ "Folders keep Glint's, and so do the types that have only a blank page in "
+#~ "Windows"
+#~ msgstr "与文件资源管理器中显示的相同，来自打开这些文件的程序。文件夹保留 Glint 的图标，在 Windows 中只有空白页图标的类型也一样"
+
+#~ msgid "File icons"
+#~ msgstr "文件图标"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

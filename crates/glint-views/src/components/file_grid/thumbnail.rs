@@ -43,6 +43,7 @@ mod source;
 
 #[cfg(test)]
 pub(crate) use look::GIVEN_ICON;
+pub(super) use look::has_windows_folders;
 use look::{ARRIVE, is_sheet};
 pub use look::{Corners, Drawn, Face, Look, corners, fit, icon_across, lowered, picture_of, thumbnail_square};
 pub(crate) use lru::Lru;

@@ -16952,25 +16952,39 @@ msgstr "Siatka"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for folders"
+msgstr "Ikony Windows dla folderów"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, with its own for Documents, Downloads and the "
+"like. They have no pictures on them and don't take the color of a label. A "
+"folder that was given an icon has that either way"
+msgstr ""
+"Te, które pokazuje Eksplorator plików, z jego własnymi dla Dokumentów, "
+"Pobranych i podobnych. Nie ma na nich obrazów i nie przyjmują koloru "
+"etykiety. Folder, któremu nadano ikonę, ma ją tak czy inaczej"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Windows' icons for files"
 msgstr "Ikony Windows dla plików"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"The ones File Explorer shows, from the programs that open the files. Folders "
-"keep Glint's, and so do the types that have only a blank page in Windows"
+"The ones File Explorer shows, from the programs that open the files. The "
+"types that have only a blank page in Windows keep Glint's"
 msgstr ""
 "Te, które pokazuje Eksplorator plików, z programów otwierających te pliki. "
-"Foldery zachowują ikony Glint, podobnie jak typy, które w Windows mają tylko "
-"pustą kartkę"
+"Typy, które w Windows mają tylko pustą kartkę, zachowują ikony Glint"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Only for these types of files"
 msgstr "Tylko dla tych typów plików"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "File icons"
-msgstr "Ikony plików"
+msgid "Icons of folders and files"
+msgstr "Ikony folderów i plików"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -28350,6 +28364,18 @@ msgstr ""
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Wiersze menu Glinta"
+
+#~ msgid ""
+#~ "The ones File Explorer shows, from the programs that open the files. "
+#~ "Folders keep Glint's, and so do the types that have only a blank page in "
+#~ "Windows"
+#~ msgstr ""
+#~ "Te, które pokazuje Eksplorator plików, z programów otwierających te "
+#~ "pliki. Foldery zachowują ikony Glint, podobnie jak typy, które w Windows "
+#~ "mają tylko pustą kartkę"
+
+#~ msgid "File icons"
+#~ msgstr "Ikony plików"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

@@ -707,7 +707,8 @@ fn what_is_hidden_of_the_window_is_kept_once_it_was_chosen_and_no_theme_changes_
 #[test]
 fn the_types_with_windows_icons_are_kept_once_they_were_chosen() {
     let mut state = AppState::default();
-    assert!(!persisted_json(&state).unwrap().contains("windowsIcon"));
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("windowsIcon") && !json.contains("windowsFolderIcons"));
     let icons = &mut state.settings.windows_icons;
     assert!(!icons.has("docx"), "no type has one until they are switched on");
     icons.on = true;
@@ -722,11 +723,12 @@ fn the_types_with_windows_icons_are_kept_once_they_were_chosen() {
         written("docx، xlsx；zip、rar，7z"),
         ["docx", "xlsx", "zip", "rar", "7z"]
     );
+    icons.folders = true;
     icons.types = written(".docx, *.XLSX;zip  report.tar.gz,?,*.*, *");
     assert_eq!(icons.types, ["docx", "xlsx", "zip", "gz"]);
     assert!(icons.has("zip") && !icons.has("rar"));
     let json = persisted_json(&state).unwrap();
-    let kept = r#""windowsIcons":true,"windowsIconTypes":["docx","xlsx","zip","gz"],"#;
+    let kept = r#""windowsFolderIcons":true,"windowsIcons":true,"windowsIconTypes":["docx","xlsx","zip","gz"],"#;
     assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);
 }

@@ -16629,24 +16629,38 @@ msgstr "הרשת"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows' icons for folders"
+msgstr "סמלי Windows לתיקיות"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The ones File Explorer shows, with its own for Documents, Downloads and the "
+"like. They have no pictures on them and don't take the color of a label. A "
+"folder that was given an icon has that either way"
+msgstr ""
+"אלה שסייר הקבצים מציג, עם הסמלים שלו למסמכים, להורדות ולדומיהם. אין עליהם "
+"תמונות והם לא מקבלים את הצבע של תווית. תיקייה שניתן לה סמל מוצגת בו בכל מקרה"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Windows' icons for files"
 msgstr "סמלי Windows לקבצים"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
-"The ones File Explorer shows, from the programs that open the files. Folders "
-"keep Glint's, and so do the types that have only a blank page in Windows"
+"The ones File Explorer shows, from the programs that open the files. The "
+"types that have only a blank page in Windows keep Glint's"
 msgstr ""
-"אלה שסייר הקבצים מציג, מהתוכנות שפותחות את הקבצים. לתיקיות נשארים הסמלים של "
-"Glint, וכך גם לסוגים שיש להם ב-Windows רק דף ריק"
+"אלה שסייר הקבצים מציג, מהתוכנות שפותחות את הקבצים. לסוגים שיש להם ב-Windows "
+"רק דף ריק נשארים הסמלים של Glint"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Only for these types of files"
 msgstr "רק לסוגי הקבצים האלה"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "File icons"
-msgstr "סמלי קבצים"
+msgid "Icons of folders and files"
+msgstr "סמלי תיקיות וקבצים"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -27839,6 +27853,17 @@ msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד �
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "שורות התפריט של Glint"
+
+#~ msgid ""
+#~ "The ones File Explorer shows, from the programs that open the files. "
+#~ "Folders keep Glint's, and so do the types that have only a blank page in "
+#~ "Windows"
+#~ msgstr ""
+#~ "אלה שסייר הקבצים מציג, מהתוכנות שפותחות את הקבצים. לתיקיות נשארים הסמלים "
+#~ "של Glint, וכך גם לסוגים שיש להם ב-Windows רק דף ריק"
+
+#~ msgid "File icons"
+#~ msgstr "סמלי קבצים"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

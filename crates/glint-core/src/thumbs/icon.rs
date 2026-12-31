@@ -147,7 +147,8 @@ fn of_shortcut(path: &Path, size: u32) -> Result<Found, Error> {
     if link.leads_to_folder() {
         let icon = on_this_pc(&target).ok().flatten().and_then(|folder| {
             let icon = FolderIcon::of(&folder).ok().flatten()?;
-            icon.read(size)
+            // What Windows gave a folder of its own shows only where the person has Windows' icons for folders.
+            if icon.is_of_windows() { None } else { icon.read(size) }
         });
         return Ok(icon.map_or(Found::Folder, Found::Icon));
     }

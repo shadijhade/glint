@@ -51,9 +51,9 @@ pub use stickers::{
 };
 pub use strokes::{Assets, RIBBON, RIBBON_LINE, path_for};
 pub use weather::{tints, weather};
-pub use windows_icon::{WindowsIcon, of_folder, of_program, of_type};
+pub use windows_icon::{WindowsIcon, of_every_folder, of_folder, of_program, of_type};
 #[cfg(any(test, feature = "test-support"))]
-pub use windows_icon::{read_folders_with, read_types_with};
+pub use windows_icon::{read_every_folder_with, read_folders_with, read_types_with};
 
 use crate::kit::IconName;
 use crate::theme;

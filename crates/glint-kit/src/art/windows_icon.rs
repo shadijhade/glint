@@ -22,12 +22,19 @@ type TypeReader = fn(&str, u32) -> Option<thumbs::Pixels>;
 /// What reads the icon of a folder at a size: [`FolderIcon::read`].
 type FolderReader = fn(&FolderIcon, u32) -> Option<thumbs::Pixels>;
 
+/// What reads the icon of all other folders at a size: [`thumbs::icon_of_folders`].
+type EveryFolderReader = fn(u32) -> Option<thumbs::Pixels>;
+
+/// What the icon of all other folders is asked for by, which no extension is.
+const EVERY_FOLDER: &str = "\\";
+
 thread_local! {
     static ICONS: RefCell<MadeCache<Asked>> = RefCell::new(MadeCache::within(KEPT));
     /// The ones that are being read.
     static READING: RefCell<HashSet<Asked>> = RefCell::new(HashSet::new());
     static OF_TYPE: Cell<TypeReader> = const { Cell::new(thumbs::icon_of_type) };
     static OF_FOLDER: Cell<FolderReader> = const { Cell::new(FolderIcon::read) };
+    static OF_EVERY_FOLDER: Cell<EveryFolderReader> = const { Cell::new(thumbs::icon_of_folders) };
 }
 
 /// Starts a frame for the icons, as [`super::take_evicted`] does for the other pictures.
@@ -45,6 +52,12 @@ pub fn read_types_with(reader: TypeReader) {
 #[cfg(any(test, feature = "test-support"))]
 pub fn read_folders_with(reader: FolderReader) {
     OF_FOLDER.set(reader);
+}
+
+/// Reads the icon of the folders without one of their own with `reader` from now on, for a test.
+#[cfg(any(test, feature = "test-support"))]
+pub fn read_every_folder_with(reader: EveryFolderReader) {
+    OF_EVERY_FOLDER.set(reader);
 }
 
 /// An icon as it is asked for.
@@ -114,17 +127,35 @@ pub fn of_type(extension: &str, square: Pixels, cx: &App) -> Option<WindowsIcon>
 /// `room` there is, where that is little. `None` where it can't be read, and until it was: the windows are drawn again then.
 #[must_use]
 pub fn of_folder(given: &FolderIcon, across: Pixels, room: Option<Pixels>, cx: &App) -> Option<WindowsIcon> {
-    let device = |side: Pixels| saturating_u32((f32::from(side) * SCALE.with(Cell::get)).round());
-    let wide = device(across * (1. - 2. * BESIDE_FOLDER)).min(LARGEST_THUMB);
-    // The size nearest to it that icons are drawn for can be a little larger.
-    let near = icon_size_near(wide);
-    let fits = room.is_none_or(|room| near <= device(room));
-    let size = if fits { near } else { wide };
+    let size = folder_size(across, room);
     let reading = || {
         let (given, reader) = (given.clone(), OF_FOLDER.get());
         move || reader(&given, size)
     };
     icon(Asked::new(given, size), reading, cx)
+}
+
+/// The icon that Windows has for the folders without one of their own, as large as [`of_folder`] has theirs. `None` where it
+/// can't be read, and until it was: the windows are drawn again then.
+#[must_use]
+pub fn of_every_folder(across: Pixels, room: Option<Pixels>, cx: &App) -> Option<WindowsIcon> {
+    let size = folder_size(across, room);
+    let reading = || {
+        let reader = OF_EVERY_FOLDER.get();
+        move || reader(size)
+    };
+    icon(Asked::new(EVERY_FOLDER, size), reading, cx)
+}
+
+/// How many device pixels the icon of a folder has across beside Glint's own in a square `across` wide, where there is so
+/// much `room`.
+fn folder_size(across: Pixels, room: Option<Pixels>) -> u32 {
+    let device = |side: Pixels| saturating_u32((f32::from(side) * SCALE.with(Cell::get)).round());
+    let wide = device(across * (1. - 2. * BESIDE_FOLDER)).min(LARGEST_THUMB);
+    // The size nearest to it that icons are drawn for can be a little larger.
+    let near = icon_size_near(wide);
+    let fits = room.is_none_or(|room| near <= device(room));
+    if fits { near } else { wide }
 }
 
 /// The icon of the program at `program`, about `across` wide. `None` where it has none, and until it was read: the windows are

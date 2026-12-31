@@ -798,11 +798,13 @@ pub struct TitleBarSettings {
     pub one_row: bool,
 }
 
-/// Which files are shown by the icon that Windows has for their type, as File Explorer shows them, in the place of Glint's
-/// own picture of it. Folders never are.
+/// Which files and folders are shown by the icon that Windows has for them, as File Explorer shows them, in the place of
+/// Glint's own picture.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WindowsIcons {
-    /// Whether any are, off by default.
+    /// Whether folders are, off by default. Whichever way it is, one that was given an icon in Windows has that.
+    pub folders: bool,
+    /// Whether any files are, by the icon of their type, off by default.
     pub on: bool,
     /// The extensions of those that are, in lower case and without the dot. All are while there is none.
     pub types: Vec<String>,
@@ -1207,6 +1209,7 @@ impl Settings {
             self.status.notices,
             self.title_bar.mode_switch,
             self.title_bar.one_row,
+            self.windows_icons.folders,
             self.windows_icons.on,
             is_chosen(&self.windows_icons.types),
             self.pinned.tiles,
@@ -1415,6 +1418,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "noticesInStatusBar", &self.status.notices)?;
         write_chosen(&mut out, "modeSwitch", &self.title_bar.mode_switch)?;
         write_chosen(&mut out, "oneRow", &self.title_bar.one_row)?;
+        write_chosen(&mut out, "windowsFolderIcons", &self.windows_icons.folders)?;
         write_chosen(&mut out, "windowsIcons", &self.windows_icons.on)?;
         write_chosen(&mut out, "windowsIconTypes", &self.windows_icons.types)?;
         write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
@@ -1616,6 +1620,7 @@ lenient_deserialize!(Settings {
     "noticesInStatusBar" => status.notices,
     "modeSwitch" => title_bar.mode_switch,
     "oneRow" => title_bar.one_row,
+    "windowsFolderIcons" => windows_icons.folders,
     "windowsIcons" => windows_icons.on,
     "windowsIconTypes" => windows_icons.types,
     "pinnedTiles" => pinned.tiles,

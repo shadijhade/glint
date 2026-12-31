@@ -435,6 +435,10 @@ fn the_types_with_windows_icons_are_there_with_their_switch_and_can_be_typed_in_
     assert!(has(&mut visual, "Remove xlsx"));
     click(&mut visual, "settings-chip-icon-types-1");
     assert_eq!(settings(&mut visual).windows_icons.types, ["docx", "zip"]);
+    // Folders have a switch of their own.
+    assert!(!settings(&mut visual).windows_icons.folders);
+    click(&mut visual, "settings-switch-windows-folder-icons");
+    assert!(settings(&mut visual).windows_icons.folders);
     // They are kept while the switch is off.
     click(&mut visual, "settings-switch-windows-icons");
     assert!(!has(&mut visual, "Remove zip"));
