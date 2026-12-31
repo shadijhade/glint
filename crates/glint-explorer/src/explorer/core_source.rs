@@ -721,22 +721,8 @@ impl Source for CoreSource {
         let running = core_bridge::call(glint_core::index::index_status());
         Box::pin(async move {
             let info = running.await.ok()?;
-            let on = info.state == glint_core::index::IndexState::On;
-            Some(SearchIndex {
-                on,
-                can_turn_on: glint_core::index::can_change()
-                    && matches!(
-                        info.state,
-                        glint_core::index::IndexState::Off | glint_core::index::IndexState::Stopped
-                    ),
-                outdated: SearchIndex::outdated_by(on, info.version.as_deref(), info.app_version),
-                ready: info
-                    .volumes
-                    .iter()
-                    .filter(|v| v.state == glint_core::index::VolumeState::Ready)
-                    .map(|v| v.volume.to_uppercase())
-                    .collect(),
-            })
+            let drives = info.volumes.iter().map(|v| (v.volume.as_str(), v.state));
+            Some(SearchIndex::of(info.state, info.version.as_deref(), drives))
         })
     }
 

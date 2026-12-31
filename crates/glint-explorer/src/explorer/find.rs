@@ -214,13 +214,14 @@ fn inside_plan(query: &str, scope: &Location, wider: &Wider, regex: bool) -> (In
 }
 
 impl Explorer {
-    /// Where instant search stood when last read, if it has been ([`Explorer::refresh_search_index`]).
+    /// Where instant search stood when last read, if it has been ([`Explorer::set_search_index`]).
     #[must_use]
     pub fn search_index(&self) -> Option<&SearchIndex> {
         self.searching.index.as_ref().map(|(index, _)| index)
     }
 
-    /// Tells the explorer where instant search stands (the status bar's poll can hand over what it reads).
+    /// Tells the explorer where instant search stands. The status bar's model hands over each answer of the service, from
+    /// the start on, so that folders show their sizes as they open and nobody has to search first (issue #192).
     pub fn set_search_index(&mut self, index: Option<SearchIndex>, cx: &mut Context<Self>) {
         let changed = self.search_index() != index.as_ref();
         // A folder on screen whose drive just became ready shows its sizes without waiting for a navigation.

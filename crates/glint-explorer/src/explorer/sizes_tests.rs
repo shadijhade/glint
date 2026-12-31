@@ -174,21 +174,27 @@ fn a_folder_the_index_has_shows_its_sizes_as_it_opens_and_after_each_refresh(cx:
 fn an_index_that_cannot_answer_is_not_a_failure_and_shows_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    h.run(cx, |e, cx| {
-        e.set_search_index(
-            Some(SearchIndex {
-                on: true,
-                ready: vec!["C:".into()],
-                ..Default::default()
-            }),
-            cx,
-        );
-    });
+    let index = |outdated| SearchIndex {
+        on: true,
+        outdated,
+        ready: vec!["C:".into()],
+        ..Default::default()
+    };
+    h.run(cx, |e, cx| e.set_search_index(Some(index(true)), cx));
     // The drive is ready but the index has no such folder (not marked on the fake).
     assert!(h.go(cx, "C:\\a"));
-    assert_eq!(h.disk.size_calls().len(), 1);
-    assert!(h.read(cx, |e| e.size_run(&Location::parse("C:\\a")).is_none()));
+    let state = |h: &Harness, cx: &TestAppContext| {
+        let is_sized = h.read(cx, |e| e.size_run(&Location::parse("C:\\a")).is_some());
+        (h.disk.size_calls().len(), is_sized)
+    };
+    assert_eq!(state(&h, cx), (1, false));
     assert_eq!(h.said(), []);
+    // The service was just being replaced by a newer one, which has it. Nothing is asked while the state is the same.
+    h.disk.set_indexed("C:\\a");
+    h.run(cx, |e, cx| e.set_search_index(Some(index(true)), cx));
+    assert_eq!(state(&h, cx), (1, false));
+    h.run(cx, |e, cx| e.set_search_index(Some(index(false)), cx));
+    assert_eq!(state(&h, cx), (2, true));
 }
 
 #[gpui_kit::test]

@@ -195,11 +195,13 @@ impl Explorer {
     }
 
     /// Instant search's state changed: a folder on screen whose drive just became ready shows its sizes without
-    /// waiting for a navigation.
+    /// waiting for a navigation. So does one that got none as it opened, though its drive was ready before: the service
+    /// is replaced a few seconds after the start of an updated Glint.
     pub(super) fn sizes_after_index(&mut self, before: Vec<(TabId, Location, bool)>, cx: &mut Context<Self>) {
         for (tab, location, was) in before {
             let still_there = self.tabs.get(&tab).is_some_and(|t| t.location.same(&location));
-            if !was && still_there && self.indexed_location(&location) {
+            let is_due = !was || self.size_run(&location).is_none();
+            if is_due && still_there && self.indexed_location(&location) {
                 self.size_folder(tab, Asks::Listing, cx);
             }
         }

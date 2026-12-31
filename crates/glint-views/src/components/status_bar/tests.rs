@@ -1,7 +1,7 @@
 //! Headless tests of the status bar: what it draws, and that clicks and keys change the explorer. A fake disk stands
 //! behind the explorer, and a fake index behind the bar.
 
-use super::index::{Index, IndexError, IndexModel, IndexState, Source, Volume};
+use super::index::{Index, IndexError, IndexModel, IndexState, Source, Volume, VolumeState};
 use super::summary::Thumbs;
 use super::{StatusBar, summary};
 use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want};
@@ -20,19 +20,31 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 /// What the fake service answers now: shared, so a test can change it.
 type Answer = Arc<Mutex<Index>>;
 
+/// How often a fake service was asked how it does, and was turned on.
+#[derive(Clone, Default)]
+struct Counts {
+    asked: Arc<AtomicUsize>,
+    enabled: Arc<AtomicUsize>,
+}
+
 /// An index source answering with what `answer` holds, and turning on as `enable` says. As with a real service, a
-/// turn-on that works is what it answers from then on. Counts the turn-ons.
-fn fake_index(answer: Index, enable: Result<Index, IndexError>) -> (Source, Answer, Arc<AtomicUsize>) {
+/// turn-on that works is what it answers from then on. Counts the questions and the turn-ons.
+fn fake_index(answer: Index, enable: Result<Index, IndexError>) -> (Source, Answer, Counts) {
     let shared: Answer = Arc::new(Mutex::new(answer));
-    let enables = Arc::new(AtomicUsize::new(0));
+    let counts = Counts::default();
     let (status_answer, turned) = (shared.clone(), shared.clone());
-    let enable_count = enables.clone();
+    let Counts {
+        asked,
+        enabled: enable_count,
+    } = counts.clone();
     let source = Source {
         status: Arc::new(move || {
+            asked.fetch_add(1, Ordering::SeqCst);
             let now = status_answer
                 .lock()
                 .map_or_else(|poisoned| poisoned.into_inner().clone(), |guard| guard.clone());
@@ -47,15 +59,14 @@ fn fake_index(answer: Index, enable: Result<Index, IndexError>) -> (Source, Answ
             Box::pin(async move { answer })
         }),
     };
-    (source, shared, enables)
+    (source, shared, counts)
 }
 
 /// A drive that has been read.
 fn done(drive: &str) -> Volume {
     Volume {
         drive: drive.into(),
-        scanning: false,
-        error: false,
+        state: VolumeState::Ready,
         progress: 0,
         progress_total: 0,
     }
@@ -64,8 +75,7 @@ fn done(drive: &str) -> Volume {
 fn scanning(progress: u64, total: u64) -> Volume {
     Volume {
         drive: "C:".into(),
-        scanning: true,
-        error: false,
+        state: VolumeState::Scanning,
         progress,
         progress_total: total,
     }
@@ -120,7 +130,7 @@ struct Setup {
     bar: Entity<StatusBar>,
     explorer: Entity<Explorer>,
     answer: Answer,
-    enables: Arc<AtomicUsize>,
+    counts: Counts,
     disk: FakeDisk,
 }
 
@@ -140,7 +150,7 @@ fn setup_with(
     let disk = FakeDisk::new();
     standard_disk(&disk);
     disk.set_drives(vec![drive("C:\\", "Windows"), drive("D:\\", "Data")]);
-    let (source, answer, enables) = fake_index(answer, enable);
+    let (source, answer, counts) = fake_index(answer, enable);
     cx.update(|cx| {
         explorer::init_with(cx, disk.source());
         super::init_with(cx, source);
@@ -159,7 +169,7 @@ fn setup_with(
         bar,
         explorer,
         answer,
-        enables,
+        counts,
         disk,
     };
     // This PC's drives come from the explorer's own refresh, as start-up does it.
@@ -458,7 +468,7 @@ fn this_pc_counts_drives_and_offers_instant_search_when_it_is_off(cx: &mut TestA
     assert_eq!(role_of(&mut setup.visual, "Turn on instant search"), Some(Role::Button));
     // Turning it on goes through the source, and its answer replaces the offer.
     click(&mut setup, "status-bar-turn-on");
-    assert_eq!(setup.enables.load(Ordering::SeqCst), 1);
+    assert_eq!(setup.counts.enabled.load(Ordering::SeqCst), 1);
     settle(&mut setup.visual, |cx| {
         !has(cx, "Turn on instant search") && !has(cx, "Turning on instant search…")
     });
@@ -470,7 +480,7 @@ fn a_declined_turn_on_says_nothing_and_keeps_the_offer(cx: &mut TestAppContext) 
     let mut setup = setup(cx, index(IndexState::Off, vec![]), Err(IndexError::Cancelled));
     settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
     click(&mut setup, "status-bar-turn-on");
-    assert_eq!(setup.enables.load(Ordering::SeqCst), 1);
+    assert_eq!(setup.counts.enabled.load(Ordering::SeqCst), 1);
     // The button says it's working until the answer comes back, then offers again: nothing was turned on.
     settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
     assert!(!has(&mut setup.visual, "Instant search is on"));
@@ -485,8 +495,8 @@ fn instant_search_turned_on_elsewhere_is_seen_by_the_bar(cx: &mut TestAppContext
     setup
         .visual
         .update(|window, cx| super::index::turn_on(window, cx).detach());
-    let enables = setup.enables.clone();
-    settle(&mut setup.visual, |_| enables.load(Ordering::SeqCst) == 1);
+    let enabled = setup.counts.enabled.clone();
+    settle(&mut setup.visual, |_| enabled.load(Ordering::SeqCst) == 1);
     settle(&mut setup.visual, |cx| !has(cx, "Turn on instant search"));
 }
 
@@ -540,6 +550,119 @@ fn a_question_asked_while_one_is_under_way_is_asked_once_it_is_answered(cx: &mut
         cx.update(|_, cx| model.read(cx).info().map(|info| info.state)) == Some(IndexState::On)
     });
     assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+/// From now on the fake service answers with `index`.
+fn answer_with(setup: &Setup, index: Index) {
+    *setup.answer.lock().unwrap_or_else(PoisonError::into_inner) = index;
+}
+
+/// The time goes on by `by`.
+fn wait(setup: &mut Setup, by: Duration) {
+    setup.visual.executor().advance_clock(by);
+    setup.visual.run_until_parked();
+}
+
+/// Whether the sizes in `folder` are there, from the index.
+fn is_sized(setup: &mut Setup, folder: &str) -> bool {
+    let folder = Location::parse(folder);
+    let explorer = setup.explorer.clone();
+    let run = setup
+        .visual
+        .update(|_, cx| explorer.read(cx).size_run(&folder).cloned());
+    run.is_some_and(|run| run.engine == "index")
+}
+
+/// Waits until the sizes in `folder` are there, though nobody asked to have them measured.
+fn sized_by_itself(setup: &mut Setup, folder: &str) {
+    let started = std::time::Instant::now();
+    while !is_sized(setup, folder) {
+        assert!(started.elapsed() < Duration::from_secs(60), "no sizes in {folder}");
+        // The service answers on another thread.
+        std::thread::sleep(Duration::from_millis(5));
+        setup.visual.run_until_parked();
+    }
+    assert!(setup.disk.size_calls().iter().all(|call| call.index_only));
+}
+
+/// Issue #192: folders had no sizes until somebody searched, as only a search told the explorer about the index.
+#[gpui_kit::test]
+fn folders_show_their_sizes_from_the_index_and_nobody_has_to_search_first(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let reading = index(IndexState::On, vec![scanning(50, 100)]);
+    let mut setup = setup(cx, reading.clone(), Err(IndexError::Cancelled));
+    setup.disk.set_indexed("C:\\a");
+    setup.disk.set_indexed("C:\\b");
+    settle(&mut setup.visual, |cx| has(cx, "Indexing C: 50%…"));
+    go(&mut setup, "C:\\a");
+    assert!(!is_sized(&mut setup, "C:\\a"));
+    // The folder on screen gets them once its drive has been read, and the next one as it opens.
+    answer_with(&setup, index(IndexState::On, vec![done("C:")]));
+    wait(&mut setup, reading.next_poll().expect("it is asked again"));
+    sized_by_itself(&mut setup, "C:\\a");
+    go(&mut setup, "C:\\b");
+    assert!(is_sized(&mut setup, "C:\\b"));
+}
+
+/// Windows starts the service minutes after a Glint that starts with it.
+#[gpui_kit::test]
+fn a_service_that_starts_after_glint_is_noticed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let stopped = index(IndexState::Stopped, vec![]);
+    let mut setup = setup(cx, stopped.clone(), Err(IndexError::Cancelled));
+    setup.disk.set_indexed("C:\\a");
+    settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
+    go(&mut setup, "C:\\a");
+    answer_with(&setup, index(IndexState::On, vec![done("C:")]));
+    wait(&mut setup, stopped.next_poll().expect("it is asked again"));
+    sized_by_itself(&mut setup, "C:\\a");
+}
+
+/// After an update of Glint the service is replaced a few seconds after the start. A folder opened meanwhile, of which it
+/// had nothing to say, isn't left without its sizes.
+#[gpui_kit::test]
+fn a_folder_opened_while_the_service_is_replaced_gets_its_sizes_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let old = Index {
+        version: Some("0.9.5".into()),
+        ..index(IndexState::On, vec![done("C:")])
+    };
+    let mut setup = setup(cx, old.clone(), Err(IndexError::Cancelled));
+    let explorer = setup.explorer.clone();
+    settle(&mut setup.visual, |cx| {
+        cx.update(|_, cx| explorer.read(cx).search_index().is_some())
+    });
+    go(&mut setup, "C:\\a");
+    assert_eq!(setup.disk.size_calls().len(), 1);
+    assert!(!is_sized(&mut setup, "C:\\a"));
+    setup.disk.set_indexed("C:\\a");
+    answer_with(&setup, index(IndexState::On, vec![done("C:")]));
+    wait(&mut setup, old.next_poll().expect("it is asked again"));
+    sized_by_itself(&mut setup, "C:\\a");
+}
+
+/// Nothing tells of a drive that was plugged in or of a service that another Glint turned on, so an old answer is asked
+/// for again as someone goes on to another folder.
+#[gpui_kit::test]
+fn an_old_answer_is_asked_for_again_when_another_folder_opens(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Err(IndexError::Cancelled));
+    settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
+    let asked = setup.counts.asked.clone();
+    setup.disk.set_indexed("C:\\b");
+    answer_with(&setup, index(IndexState::NoAccess, vec![]));
+    setup
+        .bar
+        .update(&mut setup.visual, |bar, cx| bar.index.update(cx, IndexModel::refresh));
+    go(&mut setup, "C:\\a");
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "it was asked a moment ago");
+    settle(&mut setup.visual, |cx| !has(cx, "Turn on instant search"));
+    answer_with(&setup, index(IndexState::On, vec![done("C:")]));
+    wait(&mut setup, Duration::from_secs(30));
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "nobody looks");
+    go(&mut setup, "C:\\b");
+    assert_eq!(asked.load(Ordering::SeqCst), 3);
+    sized_by_itself(&mut setup, "C:\\b");
 }
 
 #[gpui_kit::test]

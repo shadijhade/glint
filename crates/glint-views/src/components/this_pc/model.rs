@@ -4,7 +4,7 @@
 //! Nothing here draws or touches GPUI, so the rules are easy to test. The view turns the results into
 //! elements, and translates the words (`t!`).
 
-use crate::components::status_bar::index::{Index, IndexState};
+use crate::components::status_bar::index::{Index, IndexState, VolumeState};
 use crate::explorer::{Drive, DriveKind, droppable};
 use glint_model::location::Location;
 use std::path::{Path, PathBuf};
@@ -259,13 +259,13 @@ pub(super) fn card(index: Option<&Index>) -> Option<Card> {
     let reading: Vec<(String, Option<u64>)> = index
         .volumes
         .iter()
-        .filter(|v| v.scanning)
+        .filter(|v| v.state == VolumeState::Scanning)
         .map(|v| (v.drive.clone(), v.percent()))
         .collect();
     let failed: Vec<String> = index
         .volumes
         .iter()
-        .filter(|v| v.error)
+        .filter(|v| v.state == VolumeState::Error)
         .map(|v| v.drive.clone())
         .collect();
     let on = index.state == IndexState::On;
@@ -482,15 +482,13 @@ mod tests {
 
     fn volume(
         name: &str,
-        scanning: bool,
-        error: bool,
+        state: VolumeState,
         progress: u64,
         total: u64,
     ) -> crate::components::status_bar::index::Volume {
         crate::components::status_bar::index::Volume {
             drive: name.into(),
-            scanning,
-            error,
+            state,
             progress,
             progress_total: total,
         }
@@ -514,7 +512,11 @@ mod tests {
         for state in [IndexState::Off, IndexState::Stopped] {
             assert_eq!(card(Some(&index(state, vec![]))), None, "{state:?}");
         }
-        let failed = card(Some(&index(IndexState::On, vec![volume("D:", false, true, 0, 0)]))).expect("a card");
+        let failed = card(Some(&index(
+            IndexState::On,
+            vec![volume("D:", VolumeState::Error, 0, 0)],
+        )))
+        .expect("a card");
         assert_eq!(failed.button, None);
         let starting = card(Some(&index(IndexState::On, vec![]))).expect("a card");
         assert_eq!(starting.words, Words::Starting);
@@ -527,7 +529,10 @@ mod tests {
             assert_eq!(card(Some(&index(state, vec![]))), None);
         }
         assert_eq!(
-            card(Some(&index(IndexState::On, vec![volume("C:", false, false, 0, 0)]))),
+            card(Some(&index(
+                IndexState::On,
+                vec![volume("C:", VolumeState::Ready, 0, 0)]
+            ))),
             None
         );
     }
@@ -544,7 +549,10 @@ mod tests {
     fn the_card_reports_progress_and_failures_and_retries_only_when_nothing_is_being_read() {
         let both = card(Some(&index(
             IndexState::On,
-            vec![volume("C:", true, false, 1, 4), volume("D:", false, true, 0, 0)],
+            vec![
+                volume("C:", VolumeState::Scanning, 1, 4),
+                volume("D:", VolumeState::Error, 0, 0),
+            ],
         )))
         .expect("a card");
         assert_eq!(
@@ -556,10 +564,18 @@ mod tests {
         );
         assert!(both.busy);
         assert_eq!(both.button, None, "a drive is still being read");
-        let failed = card(Some(&index(IndexState::On, vec![volume("D:", false, true, 0, 0)]))).expect("a card");
+        let failed = card(Some(&index(
+            IndexState::On,
+            vec![volume("D:", VolumeState::Error, 0, 0)],
+        )))
+        .expect("a card");
         assert!(!failed.busy);
         assert_eq!(failed.button, Some(Button::Retry));
-        let unknown = card(Some(&index(IndexState::On, vec![volume("E:", true, false, 5, 0)]))).expect("a card");
+        let unknown = card(Some(&index(
+            IndexState::On,
+            vec![volume("E:", VolumeState::Scanning, 5, 0)],
+        )))
+        .expect("a card");
         assert_eq!(
             unknown.words,
             Words::Drives {

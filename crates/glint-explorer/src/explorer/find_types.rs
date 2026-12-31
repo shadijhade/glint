@@ -3,6 +3,7 @@
 //! The run a tab keeps ([`FindRun`](super::FindRun)) is in `types.rs`; the methods that drive it are in
 //! `find.rs`. Nothing here touches GPUI or the disk.
 
+use glint_core::index::{IndexState, VolumeState};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 
@@ -158,6 +159,27 @@ pub struct SearchIndex {
 }
 
 impl SearchIndex {
+    /// What the service's state comes to: `service` is the running one's version, and `drives` are the ones it covers
+    /// ("C:"), with how far it is with each.
+    #[must_use]
+    pub fn of<'a>(
+        state: IndexState,
+        service: Option<&str>,
+        drives: impl IntoIterator<Item = (&'a str, VolumeState)>,
+    ) -> Self {
+        let on = state == IndexState::On;
+        Self {
+            on,
+            can_turn_on: glint_core::index::can_change() && matches!(state, IndexState::Off | IndexState::Stopped),
+            outdated: Self::outdated_by(on, service, env!("CARGO_PKG_VERSION")),
+            ready: drives
+                .into_iter()
+                .filter(|(_, state)| *state == VolumeState::Ready)
+                .map(|(drive, _)| drive.to_uppercase())
+                .collect(),
+        }
+    }
+
     /// Whether the index has the drive `path` is on, ready to answer (`indexed`).
     #[must_use]
     pub fn indexed(&self, path: &str) -> bool {
@@ -214,6 +236,35 @@ mod tests {
             !SearchIndex { on: false, ..index }.indexed("C:\\"),
             "a stopped service answers nothing"
         );
+    }
+
+    #[test]
+    fn a_drive_is_ready_once_the_service_has_read_it() {
+        let drives = [
+            ("c:", VolumeState::Ready),
+            ("D:", VolumeState::Scanning),
+            ("E:", VolumeState::Error),
+            ("F:", VolumeState::Unknown),
+        ];
+        let index = SearchIndex::of(IndexState::On, Some(env!("CARGO_PKG_VERSION")), drives);
+        assert_eq!(
+            index,
+            SearchIndex {
+                on: true,
+                ready: vec!["C:".into()],
+                ..Default::default()
+            }
+        );
+        assert!(SearchIndex::of(IndexState::On, Some("0.9.5"), drives).outdated);
+        for (state, can_turn_on) in [
+            (IndexState::Off, true),
+            (IndexState::Stopped, true),
+            (IndexState::NoAccess, false),
+            (IndexState::Untrusted, false),
+        ] {
+            let index = SearchIndex::of(state, None, []);
+            assert_eq!((index.on, index.can_turn_on), (false, can_turn_on), "{state:?}");
+        }
     }
 
     #[test]

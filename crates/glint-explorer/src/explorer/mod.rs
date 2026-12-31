@@ -221,9 +221,9 @@ pub use archive_types::*;
 pub use choose::Choosing;
 pub use compare::{Alike, Comparison};
 pub use core_source::CoreSource;
-pub use find_types::{FindEngine, FindNotice, Wider};
 #[cfg(any(test, feature = "test-support"))]
-pub use find_types::{Found, SearchIndex};
+pub use find_types::Found;
+pub use find_types::{FindEngine, FindNotice, SearchIndex, Wider};
 pub use folder_icons::Reach;
 pub use freeze::FrozenInfo;
 pub use history::Visit;

@@ -788,7 +788,7 @@ fn the_arrow_keys_scroll_the_page_to_bring_the_focused_tile_into_view(cx: &mut T
     );
 }
 
-use crate::components::status_bar::index::{Index, IndexError, IndexState, Source, Volume};
+use crate::components::status_bar::index::{Index, IndexError, IndexState, Source, Volume, VolumeState};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -815,11 +815,10 @@ fn fake_index(status: Index, enable: Result<Index, IndexError>) -> (Source, Arc<
     (source, shared, enables)
 }
 
-fn volume(name: &str, scanning: bool, error: bool, progress: u64, total: u64) -> Volume {
+fn volume(name: &str, state: VolumeState, progress: u64, total: u64) -> Volume {
     Volume {
         drive: name.into(),
-        scanning,
-        error,
+        state,
         progress,
         progress_total: total,
     }
@@ -848,7 +847,7 @@ fn the_card_offers_turning_on_when_the_service_is_off_and_turning_on_calls_the_s
     let _guard = testing::lock();
     let (source, _shared, enables) = fake_index(
         index(IndexState::Off, vec![]),
-        Ok(index(IndexState::On, vec![volume("C:", false, false, 0, 0)])),
+        Ok(index(IndexState::On, vec![volume("C:", VolumeState::Ready, 0, 0)])),
     );
     let (mut visual, _view, _explorer, _disk) = setup_with_index(cx, standard_drives(), false, Some(source));
     wait_until(&mut visual, |cx| has(cx, OFFER));
@@ -928,7 +927,10 @@ fn the_card_says_starting_then_reading_with_progress(cx: &mut TestAppContext) {
     assert!(!has(&mut visual, "Turn on instant search"), "no button while starting");
     *shared.lock().unwrap_or_else(PoisonError::into_inner) = index(
         IndexState::On,
-        vec![volume("C:", true, false, 25, 100), volume("D:", true, false, 1, 0)],
+        vec![
+            volume("C:", VolumeState::Scanning, 25, 100),
+            volume("D:", VolumeState::Scanning, 1, 0),
+        ],
     );
     view.update(&mut visual, |view, cx| view.index.update(cx, IndexModel::refresh));
     wait_until(&mut visual, |cx| has(cx, "Indexing C: 25%… · Indexing D:…"));
@@ -953,8 +955,8 @@ fn a_failed_drive_shows_retry_which_calls_the_service(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _shared, enables) = card_setup(
         cx,
-        index(IndexState::On, vec![volume("D:", false, true, 0, 0)]),
-        Ok(index(IndexState::On, vec![volume("D:", false, true, 0, 0)])),
+        index(IndexState::On, vec![volume("D:", VolumeState::Error, 0, 0)]),
+        Ok(index(IndexState::On, vec![volume("D:", VolumeState::Error, 0, 0)])),
     );
     wait_until(&mut visual, |cx| has(cx, "D: couldn't be indexed"));
     assert!(has(&mut visual, "D: couldn't be indexed"));
@@ -968,7 +970,7 @@ fn no_card_when_all_is_well_when_unfixable_or_when_the_service_cannot_be_reached
     let _guard = testing::lock();
     let (mut visual, _s, _e) = card_setup(
         cx,
-        index(IndexState::On, vec![volume("C:", false, false, 0, 0)]),
+        index(IndexState::On, vec![volume("C:", VolumeState::Ready, 0, 0)]),
         Ok(index(IndexState::On, vec![])),
     );
     settle(&mut visual);
@@ -1028,7 +1030,7 @@ fn a_tile_whose_path_is_not_valid_unicode_is_found_by_that_path(cx: &mut TestApp
 #[gpui_kit::test]
 fn instant_search_turned_on_elsewhere_is_seen_here(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let on = index(IndexState::On, vec![volume("C:", false, false, 0, 0)]);
+    let on = index(IndexState::On, vec![volume("C:", VolumeState::Ready, 0, 0)]);
     let (mut visual, _shared, enables) = card_setup(cx, index(IndexState::Off, vec![]), Ok(on));
     wait_until(&mut visual, |cx| has(cx, OFFER));
     visual.update(|window, cx| index::turn_on(window, cx).detach());
@@ -1040,7 +1042,7 @@ fn instant_search_turned_on_elsewhere_is_seen_here(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn instant_search_turned_off_elsewhere_is_seen_here(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let on = index(IndexState::On, vec![volume("C:", false, false, 0, 0)]);
+    let on = index(IndexState::On, vec![volume("C:", VolumeState::Ready, 0, 0)]);
     let (mut visual, shared, _enables) = card_setup(cx, on.clone(), Ok(on));
     wait_until(&mut visual, |cx| {
         cx.update(|_, cx| shared_model(cx).read(cx).info().is_some())
@@ -1065,7 +1067,7 @@ fn instant_search_turned_off_elsewhere_is_seen_here(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_second_turn_on_while_one_is_under_way_starts_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let on = index(IndexState::On, vec![volume("C:", false, false, 0, 0)]);
+    let on = index(IndexState::On, vec![volume("C:", VolumeState::Ready, 0, 0)]);
     let (mut visual, _shared, enables) = card_setup(cx, index(IndexState::Off, vec![]), Ok(on));
     wait_until(&mut visual, |cx| has(cx, OFFER));
     let (first, second) = visual.update(|window, cx| {

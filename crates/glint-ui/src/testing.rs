@@ -3,7 +3,7 @@
 
 pub(crate) use glint_views::testing::{
     AtWork, Board, Host, Scratch, bounds_of, by_id, click, click_label, clipboard_text, element, frame_after, frames,
-    has, has_id, heard, held_clipboard, idle_plugin, notices, open_window, passes_on, press, press_at, role_of,
+    has, has_id, heard, held_clipboard, idle_plugin, index, notices, open_window, passes_on, press, press_at, role_of,
     second_click_at, set_rtl, settle, settle_notifications, take_down_not_copied, until, written::on_letter,
 };
 

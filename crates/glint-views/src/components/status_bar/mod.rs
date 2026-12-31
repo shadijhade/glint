@@ -178,13 +178,21 @@ impl StatusBar {
                 this.dirty = true;
                 cx.notify();
             }),
-            // Recording the nav timing emits `ShownTimed` rather than notifying every Explorer observer.
-            cx.subscribe(&explorer, |this: &mut Self, _, event: &explorer::ExplorerEvent, cx| {
-                if matches!(event, explorer::ExplorerEvent::ShownTimed(_)) {
-                    this.dirty = true;
-                    cx.notify();
-                }
-            }),
+            cx.subscribe(
+                &explorer,
+                |this: &mut Self, _, event: &explorer::ExplorerEvent, cx| match event {
+                    // Recording the nav timing emits `ShownTimed` rather than notifying every Explorer observer.
+                    explorer::ExplorerEvent::ShownTimed(_) => {
+                        this.dirty = true;
+                        cx.notify();
+                    }
+                    // Another folder shows its sizes from the index, which may have read its drive by now.
+                    explorer::ExplorerEvent::ListingChanged { same: false, .. } => {
+                        this.index.update(cx, IndexModel::look_again);
+                    }
+                    _ => {}
+                },
+            ),
             // The map's measuring and its time, for the work line while a tab shows it.
             cx.observe(&usage, |_, _, cx| cx.notify()),
             cx.observe(&model, |this: &mut Self, model, cx| {
