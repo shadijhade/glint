@@ -17877,10 +17877,10 @@ msgstr ""
 "En el menú contextual de carpetas, unidades y espacio vacío dentro de una "
 "carpeta (Mostrar más opciones en Windows 11)"
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
-msgstr "Las dos opciones de abajo la necesitan y se desactivan con ella."
+msgid "Those below need it, and go off with it."
+msgstr "Las opciones de abajo la necesitan y se desactivan con ella."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17895,6 +17895,22 @@ msgstr ""
 "Hacer doble clic en una carpeta en el Explorador de archivos o en el "
 "escritorio la abre aquí. Las unidades, Este equipo, la Papelera de reciclaje "
 "y las bibliotecas permanecen en el Explorador de archivos."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr "También las carpetas que abren los programas"
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
+msgstr ""
+"Algunos programas piden a Windows una carpeta de un modo que lleva "
+"igualmente al Explorador de archivos. Con esto también se abren aquí. "
+"«Abrir» en el menú de una carpeta sigue siendo del Explorador de archivos."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -27456,6 +27472,9 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "The two below need it, and go off with it."
+#~ msgstr "Las dos opciones de abajo la necesitan y se desactivan con ella."
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Filas del menú de Glint"

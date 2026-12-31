@@ -17049,9 +17049,9 @@ msgid ""
 "more options on Windows 11)"
 msgstr ""
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
+msgid "Those below need it, and go off with it."
 msgstr ""
 
 #: crates/glint-views/src/components/settings/integration.rs
@@ -17063,6 +17063,19 @@ msgstr ""
 msgid ""
 "Double-clicking a folder in File Explorer or on the desktop opens it here. "
 "Drives, This PC, the Recycle Bin and libraries stay in File Explorer."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr ""
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
 msgstr ""
 
 #: crates/glint-views/src/components/settings/integration.rs

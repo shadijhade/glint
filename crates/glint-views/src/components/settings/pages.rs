@@ -1277,6 +1277,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Windows,
+        glint_model::english!("Folders that programs open too"),
+        "explorer default open verb other apps launch directory shellexecute replace",
+    ),
+    entry(
+        Page::Windows,
         glint_model::english!("Win+E opens Glint"),
         "explorer windows key shortcut this pc replace",
     ),

@@ -866,13 +866,8 @@ mod tests {
             self.inner.explorer_integration()
         }
 
-        fn set_explorer_integration(
-            &self,
-            menu: bool,
-            by_default: bool,
-            win_e: Option<bool>,
-        ) -> Fut<verbs::Integration, verbs::Error> {
-            self.inner.set_explorer_integration(menu, by_default, win_e)
+        fn set_explorer_integration(&self, on: verbs::Entries) -> Fut<verbs::Integration, verbs::Error> {
+            self.inner.set_explorer_integration(on)
         }
 
         fn diagnostics(&self) -> Fut<String, JoinError> {

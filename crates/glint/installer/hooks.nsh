@@ -157,6 +157,12 @@ Var OldDesktopShortcut
   ${If} $R0 == $R1
     DeleteRegKey HKCU "Software\Classes\Directory\shell\explore"
   ${EndIf}
+  ; "open", which apps name to have a folder opened, taken where Settings has "Folders that programs open too" on.
+  ReadRegStr $R0 HKCU "Software\Classes\Directory\shell\open\command" ""
+  StrCpy $R0 $R0 $R2
+  ${If} $R0 == $R1
+    DeleteRegKey HKCU "Software\Classes\Directory\shell\open"
+  ${EndIf}
   !insertmacro GLINT_REMOVE_VERB "Directory\shell"
   !insertmacro GLINT_REMOVE_VERB "Directory\Background\shell"
   !insertmacro GLINT_REMOVE_VERB "Drive\shell"

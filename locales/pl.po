@@ -18162,10 +18162,10 @@ msgstr ""
 "W menu kontekstowym folderów, dysków i pustego obszaru w folderze (Pokaż "
 "więcej opcji w Windows 11)"
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
-msgstr "Dwie opcje poniżej jej wymagają i wyłączają się razem z nią."
+msgid "Those below need it, and go off with it."
+msgstr "Opcje poniżej jej wymagają i wyłączają się razem z nią."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18180,6 +18180,22 @@ msgstr ""
 "Dwukrotne kliknięcie folderu w Eksploratorze plików lub na Pulpicie otwiera "
 "go tutaj. Dyski, Ten komputer, Kosz i biblioteki pozostają w Eksploratorze "
 "plików."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr "Także foldery otwierane przez programy"
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
+msgstr ""
+"Niektóre programy proszą system Windows o folder w sposób, który i tak "
+"prowadzi do Eksploratora plików. Ta opcja kieruje je tutaj. „Otwórz” w menu "
+"folderu nadal otwiera Eksplorator plików."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -28421,6 +28437,9 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "The two below need it, and go off with it."
+#~ msgstr "Dwie opcje poniżej jej wymagają i wyłączają się razem z nią."
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Wiersze menu Glinta"

@@ -1,19 +1,19 @@
 //! Settings → Windows: one switch that has Glint wherever Windows would show File Explorer, and the switches it stands
 //! for: "Open in Glint" on File Explorer's right-click menu, opening folders here when they are double-clicked, and
-//! Win+E. Core does the registry work (verbs.rs). A portable copy has all of it only while it runs, on the PCs where it
-//! is turned on.
+//! Win+E. What other programs open has a switch of its own, which the one leaves alone. Core does the registry work
+//! (verbs.rs). A portable copy has all of it only while it runs, on the PCs where it is turned on.
 
 use super::SettingsView;
 use super::backend::Backend;
 use super::widgets::{self, bad};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_core::verbs::Integration;
+use glint_core::verbs::{Entries, Integration};
 use glint_core::win_e::needs_glint_running;
 use glint_model::store::Settings;
 use std::sync::Arc;
 
-/// The three switches, divided like rows of the card they sit in.
+/// The switches, divided like rows of the card they sit in.
 pub struct FileExplorerRows {
     backend: Arc<dyn Backend>,
     state: Option<Integration>,
@@ -42,19 +42,19 @@ impl FileExplorerRows {
         }
     }
 
-    /// (available, menu, by default, Win+E), as last read.
+    /// Whether this copy can change them, and which are on, as last read.
     #[must_use]
-    pub fn flags(&self) -> (bool, bool, bool, bool) {
-        self.state.as_ref().map_or((false, false, false, false), |s| {
-            (s.available, s.on.menu, s.on.by_default, s.on.win_e)
-        })
+    pub fn flags(&self) -> (bool, Entries) {
+        self.state
+            .as_ref()
+            .map_or_else(|| (false, Entries::default()), |s| (s.available, s.on))
     }
 
-    /// Changes the three together (`change`).
-    pub fn change(&mut self, menu: bool, by_default: bool, win_e: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Has them as `on` says, all together.
+    pub fn change(&mut self, on: Entries, window: &mut Window, cx: &mut Context<Self>) {
         self.working = true;
         cx.notify();
-        let asked = self.backend.set_explorer_integration(menu, by_default, Some(win_e));
+        let asked = self.backend.set_explorer_integration(on);
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
             this.update_in(cx, |this, window, cx| {
@@ -99,9 +99,9 @@ impl SettingsView {
     /// Whether Glint is wherever Windows and other programs would show File Explorer, and there from sign-in on, as the
     /// one switch leaves it.
     pub(super) fn is_main_explorer(&self, s: &Settings, cx: &App) -> bool {
-        let (available, _, by_default, win_e) = self.integration.read(cx).flags();
+        let (available, on) = self.integration.read(cx).flags();
         let there = s.startup.keep_in_tray && s.startup.start_with_windows;
-        available && by_default && win_e && s.file_dialogs.on && there
+        available && on.by_default && on.win_e && s.file_dialogs.on && there
     }
 
     /// The one switch.
@@ -150,8 +150,14 @@ impl SettingsView {
     /// menu if it is there.
     fn take_over(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.integration.update(cx, |rows, cx| {
-            let menu = rows.flags().1;
-            rows.change(on || menu, on, on, window, cx);
+            let was = rows.flags().1;
+            let now = Entries {
+                menu: on || was.menu,
+                by_default: on,
+                open: on && was.open,
+                win_e: on,
+            };
+            rows.change(now, window, cx);
         });
         state::update(cx, |s| {
             s.file_dialogs.on = on;
@@ -166,7 +172,7 @@ impl SettingsView {
 impl Render for FileExplorerRows {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let (available, menu, by_default, win_e) = self.flags();
+        let (available, was) = self.flags();
         let disabled = !available || self.working;
         let win_e_hint = if needs_glint_running() {
             t!(
@@ -187,14 +193,19 @@ impl Render for FileExplorerRows {
                     &t!(
                         "On the right-click menu of folders, drives and empty space in a folder (Show more options on Windows 11)"
                     ),
-                    // For translators: under “Open in Glint from File Explorer”, about the switches “Open folders in Glint
-                    // by default” and “Win+E opens Glint” below it.
-                    &t!("The two below need it, and go off with it."),
+                    // For translators: under “Open in Glint from File Explorer”, about the switches below it, such as “Open
+                    // folders in Glint by default” and “Win+E opens Glint”.
+                    &t!("Those below need it, and go off with it."),
                 )),
-                menu,
+                was.menu,
                 disabled,
-                widgets::toggler(cx, move |this, on, window, cx| {
-                    this.change(on, on && by_default, on && win_e, window, cx);
+                widgets::toggler(cx, move |this, menu, window, cx| {
+                    let on = if menu {
+                        Entries { menu, ..was }
+                    } else {
+                        Entries::default()
+                    };
+                    this.change(on, window, cx);
                 }),
                 &t,
             ),
@@ -204,10 +215,36 @@ impl Render for FileExplorerRows {
                 hint(t!(
                     "Double-clicking a folder in File Explorer or on the desktop opens it here. Drives, This PC, the Recycle Bin and libraries stay in File Explorer."
                 )),
-                by_default,
+                was.by_default,
                 disabled,
-                widgets::toggler(cx, move |this, on, window, cx| {
-                    this.change(menu || on, on, win_e, window, cx);
+                widgets::toggler(cx, move |this, by_default, window, cx| {
+                    let on = Entries {
+                        menu: was.menu || by_default,
+                        by_default,
+                        open: was.open && by_default,
+                        ..was
+                    };
+                    this.change(on, window, cx);
+                }),
+                &t,
+            ),
+            widgets::switch_row(
+                "file-explorer-open",
+                t!("Folders that programs open too"),
+                hint(t!(
+                    // For translators: “Open” is the entry on Windows' menu of a folder.
+                    "Some programs ask Windows for a folder in a way that goes to File Explorer all the same. This brings those here. “Open” on a folder's own menu stays File Explorer's."
+                )),
+                was.open,
+                disabled,
+                widgets::toggler(cx, move |this, open, window, cx| {
+                    let on = Entries {
+                        menu: was.menu || open,
+                        by_default: was.by_default || open,
+                        open,
+                        ..was
+                    };
+                    this.change(on, window, cx);
                 }),
                 &t,
             ),
@@ -215,10 +252,15 @@ impl Render for FileExplorerRows {
                 "file-explorer-win-e",
                 t!("Win+E opens Glint"),
                 hint(win_e_hint),
-                win_e,
+                was.win_e,
                 disabled,
-                widgets::toggler(cx, move |this, on, window, cx| {
-                    this.change(menu || on, by_default, on, window, cx);
+                widgets::toggler(cx, move |this, win_e, window, cx| {
+                    let on = Entries {
+                        menu: was.menu || win_e,
+                        win_e,
+                        ..was
+                    };
+                    this.change(on, window, cx);
                 }),
                 &t,
             ),

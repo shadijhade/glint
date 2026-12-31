@@ -17798,10 +17798,10 @@ msgstr ""
 "בתפריט הלחיצה הימנית של תיקיות, כוננים ושטח ריק בתיקייה (\"הצג אפשרויות "
 "נוספות\" ב-Windows 11)"
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
-msgstr "שתי האפשרויות שמתחתיה תלויות בה, ונכבות יחד איתה."
+msgid "Those below need it, and go off with it."
+msgstr "האפשרויות שמתחתיה תלויות בה, ונכבות יחד איתה."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17815,6 +17815,21 @@ msgid ""
 msgstr ""
 "לחיצה כפולה על תיקייה בסייר הקבצים או על שולחן העבודה פותחת אותה כאן. "
 "כוננים, מחשב זה, סל המיחזור וספריות נשארים בסייר הקבצים."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr "גם תיקיות שתוכניות פותחות"
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
+msgstr ""
+"יש תוכניות שמבקשות מ-Windows תיקייה בדרך שמובילה בכל זאת לסייר הקבצים. "
+"האפשרות הזו מביאה גם אותן לכאן. \"פתח\" בתפריט של תיקייה נשאר של סייר הקבצים."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -27910,6 +27925,9 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "The two below need it, and go off with it."
+#~ msgstr "שתי האפשרויות שמתחתיה תלויות בה, ונכבות יחד איתה."
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "שורות התפריט של Glint"

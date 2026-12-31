@@ -17105,10 +17105,10 @@ msgid ""
 "more options on Windows 11)"
 msgstr "在文件夹、驱动器和文件夹空白处的右键菜单上（Windows 11 上为“显示更多选项”）"
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
-msgstr "下面两项需要它，并会随它一起关闭。"
+msgid "Those below need it, and go off with it."
+msgstr "下面几项需要它，并会随它一起关闭。"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17120,6 +17120,20 @@ msgid ""
 "Double-clicking a folder in File Explorer or on the desktop opens it here. "
 "Drives, This PC, the Recycle Bin and libraries stay in File Explorer."
 msgstr "在文件资源管理器或桌面双击文件夹会在此打开它。驱动器、此电脑、回收站和库保留在文件资源管理器中。"
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr "程序打开的文件夹也一样"
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
+msgstr ""
+"有些程序请求 Windows 打开文件夹的方式仍会转到文件资源管理器。开启后，这些文件夹也会在这里打开。文件夹右键菜单里的“打开”仍由文件资源管理器处理。"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -26370,6 +26384,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "The two below need it, and go off with it."
+#~ msgstr "下面两项需要它，并会随它一起关闭。"
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Glint 菜单的菜单项"

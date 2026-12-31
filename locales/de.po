@@ -17971,11 +17971,10 @@ msgstr ""
 "Im Kontextmenü von Ordnern, Laufwerken und leerem Platz in einem Ordner "
 "(unter Windows 11 „Weitere Optionen anzeigen“)"
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
-msgstr ""
-"Die beiden Optionen darunter brauchen sie und werden mit ihr ausgeschaltet."
+msgid "Those below need it, and go off with it."
+msgstr "Die Optionen darunter brauchen sie und werden mit ihr ausgeschaltet."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17990,6 +17989,22 @@ msgstr ""
 "Ein Doppelklick auf einen Ordner im Datei-Explorer oder auf dem Desktop "
 "öffnet ihn hier. Laufwerke, Dieser PC, der Papierkorb und Bibliotheken "
 "bleiben im Datei-Explorer."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr "Auch Ordner, die Programme öffnen"
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
+msgstr ""
+"Manche Programme fordern einen Ordner so von Windows an, dass er trotzdem im "
+"Datei-Explorer landet. Damit kommen auch diese hierher. „Öffnen“ im Menü "
+"eines Ordners bleibt beim Datei-Explorer."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -27611,6 +27626,11 @@ msgstr "Zulassen…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Das Plugin „{name}“ braucht {engine}, das seinen Code ausführt."
+
+#~ msgid "The two below need it, and go off with it."
+#~ msgstr ""
+#~ "Die beiden Optionen darunter brauchen sie und werden mit ihr "
+#~ "ausgeschaltet."
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Zeilen von Glints Menü"

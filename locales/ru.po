@@ -18324,10 +18324,10 @@ msgstr ""
 "В контекстном меню папок, дисков и пустого места в папке («Показать "
 "дополнительные параметры» в Windows 11)"
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
-msgstr "Два параметра ниже без него не работают и выключаются вместе с ним."
+msgid "Those below need it, and go off with it."
+msgstr "Параметры ниже без него не работают и выключаются вместе с ним."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18341,6 +18341,22 @@ msgid ""
 msgstr ""
 "Двойной клик по папке в Проводнике или на рабочем столе открывает её здесь. "
 "Диски, «Этот компьютер», Корзина и библиотеки остаются в Проводнике."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr "И папки, которые открывают программы"
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
+msgstr ""
+"Некоторые программы запрашивают папку у Windows так, что она всё равно "
+"открывается в Проводнике. Этот параметр направляет их сюда. Команда "
+"«Открыть» в меню самой папки по-прежнему открывает Проводник."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -29153,6 +29169,9 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "The two below need it, and go off with it."
+#~ msgstr "Два параметра ниже без него не работают и выключаются вместе с ним."
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Строки меню Glint"

@@ -280,21 +280,19 @@ impl Backend for Fake {
         }))
     }
 
-    fn set_explorer_integration(
-        &self,
-        menu: bool,
-        by_default: bool,
-        win_e: Option<bool>,
-    ) -> Fut<verbs::Integration, verbs::Error> {
-        self.said(format!("set_explorer_integration {menu} {by_default} {win_e:?}"));
+    fn set_explorer_integration(&self, on: verbs::Entries) -> Fut<verbs::Integration, verbs::Error> {
+        let all = [
+            (on.menu, "menu"),
+            (on.by_default, "default"),
+            (on.open, "open"),
+            (on.win_e, "win+e"),
+        ];
+        let names: Vec<&str> = all.iter().filter(|(on, _)| *on).map(|(_, name)| *name).collect();
+        self.said(format!("set_explorer_integration [{}]", names.join(" ")));
         ready(Ok(verbs::Integration {
             available: true,
             store: false,
-            on: verbs::Entries {
-                menu,
-                by_default,
-                win_e: win_e.unwrap_or(false),
-            },
+            on,
         }))
     }
 

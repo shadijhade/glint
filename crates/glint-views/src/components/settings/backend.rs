@@ -191,12 +191,7 @@ pub trait Backend: Send + Sync + 'static {
     // Editors, File Explorer.
     fn openers(&self) -> Fut<Vec<openers::Opener>, JoinError>;
     fn explorer_integration(&self) -> Fut<verbs::Integration, JoinError>;
-    fn set_explorer_integration(
-        &self,
-        menu: bool,
-        by_default: bool,
-        win_e: Option<bool>,
-    ) -> Fut<verbs::Integration, verbs::Error>;
+    fn set_explorer_integration(&self, on: verbs::Entries) -> Fut<verbs::Integration, verbs::Error>;
     fn diagnostics(&self) -> Fut<String, JoinError>;
     /// The font families installed, with their titles in `language` ("de", "zh-CN"). None for a backend without any.
     fn fonts(&self, language: String) -> Fut<Vec<Family>, FontsError> {
@@ -364,18 +359,8 @@ impl Backend for CoreBackend {
         core_bridge::call(verbs::explorer_integration(self.app.clone()))
     }
 
-    fn set_explorer_integration(
-        &self,
-        menu: bool,
-        by_default: bool,
-        win_e: Option<bool>,
-    ) -> Fut<verbs::Integration, verbs::Error> {
-        core_bridge::call(verbs::set_explorer_integration(
-            self.app.clone(),
-            menu,
-            by_default,
-            win_e,
-        ))
+    fn set_explorer_integration(&self, on: verbs::Entries) -> Fut<verbs::Integration, verbs::Error> {
+        core_bridge::call(verbs::set_explorer_integration(self.app.clone(), on))
     }
 
     fn diagnostics(&self) -> Fut<String, JoinError> {

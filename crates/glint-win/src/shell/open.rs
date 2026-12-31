@@ -1,4 +1,4 @@
-//! Opening items as File Explorer does: by their default action, with their "open" verb, as administrator, or with an
+//! Opening items as File Explorer does: by their default action, in File Explorer itself, as administrator, or with an
 //! app the user picks.
 //! Also starting a program with parameters, the Properties window of an item or of several, and Windows' recent items.
 //!
@@ -14,10 +14,11 @@ use crate::window::Hwnd;
 use glint_num::size_u32;
 use std::ffi::OsStr;
 use std::path::Path;
+use windows::Win32::System::SystemServices::{SFGAO_FILESYSTEM, SFGAO_FOLDER, SFGAO_STREAM};
 use windows::Win32::UI::Shell::{
-    OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT, OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_IDLIST,
-    SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC, SHARD_PATHW, SHAddToRecentDocs, SHELLEXECUTEINFOW, SHMultiFileProperties,
-    SHOP_FILEPATH, SHObjectProperties, SHOpenWithDialog, ShellExecuteExW, ShellExecuteW,
+    OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT, OPENASINFO, SEE_MASK_CLASSNAME, SEE_MASK_FLAG_NO_UI,
+    SEE_MASK_IDLIST, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC, SHARD_PATHW, SHAddToRecentDocs, SHELLEXECUTEINFOW,
+    SHMultiFileProperties, SHOP_FILEPATH, SHObjectProperties, SHOpenWithDialog, ShellExecuteExW, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR, w};
@@ -81,14 +82,14 @@ pub fn by_default(owner: Option<Hwnd>, path: &Path) -> Result<(), CallError> {
     unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
 }
 
-/// Opens `place` with its "open" verb and returns once it has started. That verb stays File Explorer's for folders and
-/// for shell places such as `shell:Libraries` or a `search-ms:` query, even when another app opens folders by default. A
+/// Opens `place` in File Explorer, with its "open" verb, and returns once it has started: a folder, whatever else opens
+/// folders on this PC, and shell places such as `shell:Libraries` or a `search-ms:` query, whose verb is File Explorer's. A
 /// folder on a phone or a camera ([`super::device`]) opens too. Windows tells the user itself when it can't open the place.
 ///
 /// # Errors
 ///
 /// When Windows can't open it.
-pub fn with_open_verb(place: &OsStr) -> Result<(), CallError> {
+pub fn in_explorer(place: &OsStr) -> Result<(), CallError> {
     let file = HSTRING::from(place);
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_u32::<SHELLEXECUTEINFOW>(),
@@ -110,9 +111,27 @@ pub fn with_open_verb(place: &OsStr) -> Result<(), CallError> {
     } else {
         info.lpFile = PCWSTR(file.as_ptr());
     }
-    // SAFETY: `info` has its size set and points to a NUL-terminated literal, and to `file`, a NUL-terminated `HSTRING`, or
+    if is_plain_folder(place) {
+        // The class of everything that has something in it, whose "open" is File Explorer's. Folders on the disk are of one of
+        // their own as well, where programs put theirs, Glint among them.
+        info.fMask |= SEE_MASK_CLASSNAME;
+        info.lpClass = w!("Folder");
+    }
+    // SAFETY: `info` has its size set and points to NUL-terminated literals, and to `file`, a NUL-terminated `HSTRING`, or
     // to `ids`, a valid ID list that the call only reads. Both outlive the call.
     unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
+}
+
+/// Whether `place` is a folder on a disk, by its path or a name such as `shell:Downloads`: no drive or share, no place that
+/// only the shell has, and no archive, which the shell takes for a folder.
+fn is_plain_folder(place: &OsStr) -> bool {
+    let Ok(item) = ShellItem::from_path(Path::new(place)) else {
+        return false;
+    };
+    // SAFETY: the item is alive, and the call only reads it.
+    let is_folder = unsafe { item.get().GetAttributes(SFGAO_FILESYSTEM | SFGAO_FOLDER | SFGAO_STREAM) }
+        .is_ok_and(|has| has == SFGAO_FILESYSTEM | SFGAO_FOLDER);
+    is_folder && item.file_system_path().is_some_and(|path| path.parent().is_some())
 }
 
 /// Runs `path` as administrator, in the folder that it is in, once the user approves, and returns once it has started.
@@ -244,6 +263,36 @@ mod tests {
             assert_eq!(given(path), (path.into(), Some(folder.into())));
         }
         assert_eq!(given(r"C:\"), (r"C:\".into(), None), "a drive is in no folder");
+    }
+
+    #[test]
+    fn a_folder_on_the_disk_is_told_from_other_places() {
+        std::thread::spawn(|| {
+            let _apartment = Sta::enter().expect("a new thread enters an apartment");
+            let folder = std::env::temp_dir().join(format!("glint-win-plain-folder-{}", std::process::id()));
+            std::fs::create_dir_all(&folder).expect("it is made");
+            let archive = folder.join("a.zip");
+            // The end of an archive with nothing in it.
+            std::fs::write(&archive, [&b"PK\x05\x06"[..], &[0; 18]].concat()).expect("it is written");
+            for place in [folder.as_os_str(), OsStr::new("shell:Windows")] {
+                assert!(is_plain_folder(place), "{}", place.display());
+            }
+            let gone = folder.join("gone");
+            for place in [archive.as_os_str(), gone.as_os_str()] {
+                assert!(!is_plain_folder(place), "{}", place.display());
+            }
+            for place in [
+                "C:\\",
+                "shell:Libraries",
+                "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+                "https://glint.example/",
+            ] {
+                assert!(!is_plain_folder(OsStr::new(place)), "{place}");
+            }
+            std::fs::remove_dir_all(&folder).expect("it is removed");
+        })
+        .join()
+        .expect("the thread finishes");
     }
 
     #[test]

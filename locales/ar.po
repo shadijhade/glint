@@ -18645,10 +18645,10 @@ msgstr ""
 "في القائمة المختصرة للمجلدات ومحركات الأقراص والمساحة الفارغة في مجلد (إظهار "
 "مزيد من الخيارات في Windows 11)"
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
-msgstr "الخياران أدناه يحتاجان إليه، ويتوقفان معه."
+msgid "Those below need it, and go off with it."
+msgstr "الخيارات أدناه تحتاج إليه، وتتوقف معه."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18663,6 +18663,22 @@ msgstr ""
 "يؤدي النقر المزدوج على مجلد في مستكشف الملفات أو على سطح المكتب إلى فتحه "
 "هنا. وتبقى محركات الأقراص وهذا الكمبيوتر وسلة المحذوفات والمكتبات في مستكشف "
 "الملفات."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr "وكذلك المجلدات التي تفتحها البرامج"
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
+msgstr ""
+"تطلب بعض البرامج من Windows فتح مجلد بطريقة تنتهي إلى مستكشف الملفات رغم "
+"ذلك. هذا الخيار يجلب تلك المجلدات إلى هنا. أما الأمر «فتح» في قائمة المجلد "
+"نفسه فيبقى لمستكشف الملفات."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -30558,6 +30574,9 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "The two below need it, and go off with it."
+#~ msgstr "الخياران أدناه يحتاجان إليه، ويتوقفان معه."
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "صفوف قائمة Glint"

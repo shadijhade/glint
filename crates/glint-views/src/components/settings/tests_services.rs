@@ -12,6 +12,7 @@ use crate::{plugins, testing};
 use glint_core::everything::{Failure, Info, State};
 use glint_core::index::VolumeState;
 use glint_core::tools::ENGINE;
+use glint_core::verbs::Entries;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Arc;
@@ -268,23 +269,62 @@ fn file_explorer_switches_change_together(cx: &mut TestAppContext) {
     reveal(&mut visual, &view, "settings-switch-file-explorer-menu");
     click(&mut visual, "settings-switch-file-explorer-menu");
     settle(&mut visual, |_| {
-        fake.calls()
-            .contains(&"set_explorer_integration true false Some(false)".to_string())
+        fake.calls().contains(&"set_explorer_integration [menu]".to_string())
     });
     // "By default" turns the menu on with it.
     reveal(&mut visual, &view, "settings-switch-file-explorer-default");
     click(&mut visual, "settings-switch-file-explorer-default");
     settle(&mut visual, |_| {
         fake.calls()
-            .contains(&"set_explorer_integration true true Some(false)".to_string())
+            .contains(&"set_explorer_integration [menu default]".to_string())
     });
     // The menu's row says that the others go off with it, and they do. No switch moves away from under the pointer.
     let flags = |visual: &mut VisualTestContext| view.read_with(visual, |view, cx| view.integration.read(cx).flags());
-    settle(&mut visual, |visual| flags(visual) == (true, true, true, false));
+    let with_default = Entries {
+        menu: true,
+        by_default: true,
+        ..Entries::default()
+    };
+    settle(&mut visual, |visual| flags(visual) == (true, with_default));
+    // What programs open is asked for by itself, and goes off with the default.
+    reveal(&mut visual, &view, "settings-switch-file-explorer-open");
+    click(&mut visual, "settings-switch-file-explorer-open");
+    settle(&mut visual, |visual| {
+        flags(visual)
+            == (
+                true,
+                Entries {
+                    open: true,
+                    ..with_default
+                },
+            )
+    });
+    click(&mut visual, "settings-switch-file-explorer-default");
+    settle(&mut visual, |visual| {
+        flags(visual)
+            == (
+                true,
+                Entries {
+                    by_default: false,
+                    ..with_default
+                },
+            )
+    });
+    click(&mut visual, "settings-switch-file-explorer-open");
+    settle(&mut visual, |visual| {
+        flags(visual)
+            == (
+                true,
+                Entries {
+                    open: true,
+                    ..with_default
+                },
+            )
+    });
     assert_hint_says(&mut visual, "settings-row-file-explorer-menu", "go off with it");
     let by_default = testing::by_id(&mut visual, "settings-switch-file-explorer-default").bounds();
     click(&mut visual, "settings-switch-file-explorer-menu");
-    settle(&mut visual, |visual| flags(visual) == (true, false, false, false));
+    settle(&mut visual, |visual| flags(visual) == (true, Entries::default()));
     let now = testing::by_id(&mut visual, "settings-switch-file-explorer-default").bounds();
     assert_eq!(now, by_default);
 }
@@ -314,15 +354,14 @@ fn one_switch_makes_glint_the_main_explorer_and_gives_the_place_back(cx: &mut Te
     click(&mut visual, "settings-switch-main-explorer");
     settle(&mut visual, |_| {
         fake.calls()
-            .contains(&"set_explorer_integration true true Some(true)".to_string())
+            .contains(&"set_explorer_integration [menu default win+e]".to_string())
     });
     settle(&mut visual, is_main);
     let now = settings(&mut visual);
     assert!(now.file_dialogs.on && now.startup.keep_in_tray && now.startup.start_with_windows);
     click(&mut visual, "settings-switch-main-explorer");
     settle(&mut visual, |_| {
-        fake.calls()
-            .contains(&"set_explorer_integration true false Some(false)".to_string())
+        fake.calls().contains(&"set_explorer_integration [menu]".to_string())
     });
     settle(&mut visual, |visual| !is_main(visual));
     let now = settings(&mut visual);

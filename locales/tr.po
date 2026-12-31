@@ -17772,10 +17772,10 @@ msgstr ""
 "Klasörlerin, sürücülerin ve bir klasördeki boş alanın sağ tıklama menüsünde "
 "(Windows 11'de Daha fazla seçenek göster)"
 
-#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#. under “Open in Glint from File Explorer”, about the switches below it, such as “Open folders in Glint by default” and “Win+E opens Glint”.
 #: crates/glint-views/src/components/settings/integration.rs
-msgid "The two below need it, and go off with it."
-msgstr "Aşağıdaki iki seçenek buna bağlıdır ve bununla birlikte kapanır."
+msgid "Those below need it, and go off with it."
+msgstr "Aşağıdaki seçenekler buna bağlıdır ve bununla birlikte kapanır."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17790,6 +17790,22 @@ msgstr ""
 "Dosya Gezgini'nde veya masaüstünde bir klasöre çift tıklamak onu burada "
 "açar. Sürücüler, Bu Bilgisayar, Geri Dönüşüm Kutusu ve kitaplıklar Dosya "
 "Gezgini'nde kalır."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders that programs open too"
+msgstr "Programların açtığı klasörler de"
+
+#. “Open” is the entry on Windows' menu of a folder.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Some programs ask Windows for a folder in a way that goes to File Explorer "
+"all the same. This brings those here. “Open” on a folder's own menu stays "
+"File Explorer's."
+msgstr ""
+"Bazı programlar Windows'tan bir klasörü, yine de Dosya Gezgini'nin açacağı "
+"şekilde ister. Bu seçenek onları da buraya getirir. Klasörün kendi "
+"menüsündeki “Aç” ise Dosya Gezgini'nde açmaya devam eder."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -27329,6 +27345,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "The two below need it, and go off with it."
+#~ msgstr "Aşağıdaki iki seçenek buna bağlıdır ve bununla birlikte kapanır."
 
 #~ msgid "Rows of Glint's menu"
 #~ msgstr "Glint menüsünün satırları"

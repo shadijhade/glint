@@ -157,12 +157,12 @@ impl SettingsView {
 
     /// Which program Windows opens folders in; nothing for a copy of Glint that can't change it.
     fn windows_line(&self, cx: &App) -> Option<Line> {
-        let (available, on_menu, by_default, _) = self.integration.read(cx).flags();
+        let (available, on) = self.integration.read(cx).flags();
         let (value, tone) = if self.is_main_explorer(state::settings(cx), cx) {
             (t!("Glint is the main file explorer"), Tone::Good)
-        } else if by_default {
+        } else if on.by_default {
             (t!("Folders open in Glint"), Tone::Good)
-        } else if on_menu {
+        } else if on.menu {
             (t!("Glint is on File Explorer's menu"), Tone::Good)
         } else {
             (t!("Folders open in File Explorer"), Tone::Plain)
