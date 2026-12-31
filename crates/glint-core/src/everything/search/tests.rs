@@ -93,9 +93,13 @@ impl Told {
 }
 
 fn run(stand_in: &StandIn, roots: &[String], query: &str, wanted: Wanted<'_>) -> Told {
+    ask(&stand_in.door, roots, query, wanted)
+}
+
+fn ask(door: &Door, roots: &[String], query: &str, wanted: Wanted<'_>) -> Told {
     let (mut began, mut found) = (None, Vec::new());
     let ended = search_behind(
-        &stand_in.door,
+        door,
         roots,
         query,
         wanted,
@@ -106,61 +110,111 @@ fn run(stand_in: &StandIn, roots: &[String], query: &str, wanted: Wanted<'_>) ->
     Told { began, found, ended }
 }
 
-#[test]
-fn a_query_finds_what_it_finds_without_everything() {
-    let place = Place::new(
-        "everything-find",
+const FILES: [&str; 5] = [
+    "Report 2026.pdf",
+    r"Work\report.txt",
+    r"Work\Reports\one.txt",
+    r"Work\Fotos\İstanbul report.jpg",
+    r"Notes\отчёт.TXT",
+];
+
+/// Queries, and what each finds among [`FILES`] without Everything.
+const QUERIES: [(&str, &[&str]); 11] = [
+    (
+        "report",
         &[
             "Report 2026.pdf",
+            r"Work\Reports",
             r"Work\report.txt",
-            r"Work\Reports\one.txt",
             r"Work\Fotos\İstanbul report.jpg",
-            r"Notes\отчёт.TXT",
         ],
-    );
+    ),
+    ("REPORT 2026", &["Report 2026.pdf"]),
+    (
+        "report ext:pdf;jpg",
+        &["Report 2026.pdf", r"Work\Fotos\İstanbul report.jpg"],
+    ),
+    (
+        "*.txt",
+        &[r"Work\report.txt", r"Work\Reports\one.txt", r"Notes\отчёт.TXT"],
+    ),
+    ("rep*t.txt", &[r"Work\report.txt"]),
+    ("folder: report", &[r"Work\Reports"]),
+    ("ОТЧЁТ", &[r"Notes\отчёт.TXT"]),
+    // As in Glint's index: the dot and the i are one letter.
+    ("istanbul", &[r"Work\Fotos\İstanbul report.jpg"]),
+    (r"work\reports", &[r"Work\Reports", r"Work\Reports\one.txt"]),
+    ("path:fotos", &[r"Work\Fotos", r"Work\Fotos\İstanbul report.jpg"]),
+    ("size:>1kb", &[]),
+];
+
+/// What `told` found below `root`, and what was expected, both by name.
+fn by_name(told: &Told, root: &str, expected: &[&str]) -> (Vec<String>, Vec<String>) {
+    let mut found = told.below(root);
+    let mut expected: Vec<String> = expected.iter().map(ToString::to_string).collect();
+    found.sort();
+    expected.sort();
+    (found, expected)
+}
+
+#[test]
+fn a_query_finds_what_it_finds_without_everything() {
+    let place = Place::new("everything-find", &FILES);
     let root = place.root();
     // Small enough that every result comes in more than one message.
     let stand_in = StandIn::start(World {
         piece: 7,
         ..place.world()
     });
-    for (query, expected) in [
-        (
-            "report",
-            &[
-                "Report 2026.pdf",
-                r"Work\Reports",
-                r"Work\report.txt",
-                r"Work\Fotos\İstanbul report.jpg",
-            ][..],
-        ),
-        ("REPORT 2026", &["Report 2026.pdf"]),
-        (
-            "report ext:pdf;jpg",
-            &["Report 2026.pdf", r"Work\Fotos\İstanbul report.jpg"],
-        ),
-        (
-            "*.txt",
-            &[r"Work\report.txt", r"Work\Reports\one.txt", r"Notes\отчёт.TXT"],
-        ),
-        ("rep*t.txt", &[r"Work\report.txt"]),
-        ("folder: report", &[r"Work\Reports"]),
-        ("ОТЧЁТ", &[r"Notes\отчёт.TXT"]),
-        // As in Glint's index: the dot and the i are one letter.
-        ("istanbul", &[r"Work\Fotos\İstanbul report.jpg"]),
-        (r"work\reports", &[r"Work\Reports", r"Work\Reports\one.txt"]),
-        ("path:fotos", &[r"Work\Fotos", r"Work\Fotos\İstanbul report.jpg"]),
-        ("size:>1kb", &[]),
-        ("dm:<1h", &[]),
-    ] {
+    // The stand-in's files are old.
+    for (query, expected) in QUERIES.into_iter().chain([("dm:<1h", &[][..])]) {
         let told = run(&stand_in, std::slice::from_ref(&root), query, ALL);
-        let (mut found, mut expected) = (told.below(&root), expected.to_vec());
-        found.sort();
-        expected.sort_unstable();
+        let (found, expected) = by_name(&told, &root, expected);
         assert_eq!(found, expected, "{query}");
         assert_eq!(told.began, Some(Vec::new()), "{query}");
         assert_eq!(told.ended.unwrap(), Some(Answered::default()), "{query}");
     }
+}
+
+/// The same of an Everything that runs on this PC and indexes the drive of the temporary folder: for Windows Sandbox.
+/// `GLINT_EVERYTHING_NOT` has folders that it doesn't index, parted by `;`, which have to be left to others. Prints all
+/// that it says before it fails.
+#[test]
+#[ignore = "asks the Everything that runs on this PC"]
+fn the_everything_that_runs_finds_the_same() {
+    let door = Door::of_this_session();
+    let place = Place::new("everything-real", &FILES);
+    let root = place.root();
+    println!("it is {:?}", super::super::info(&door));
+    let began = Instant::now();
+    let knows = || ask(&door, std::slice::from_ref(&root), "one.txt", ALL).found.len() == 1;
+    while !knows() && began.elapsed().as_secs() < 30 {
+        std::thread::sleep(TICK);
+    }
+    println!("it knew the new files after {:?}", began.elapsed());
+    let mut wrong = Vec::new();
+    for (query, expected) in QUERIES {
+        let told = ask(&door, std::slice::from_ref(&root), query, ALL);
+        let (found, expected) = by_name(&told, &root, expected);
+        println!("{query}: {found:?}, {:?}", told.ended);
+        if found != expected {
+            wrong.push((query, expected));
+        }
+    }
+    let unknown = std::env::var("GLINT_EVERYTHING_NOT").unwrap_or_default();
+    for folder in unknown.split(';').filter(|folder| !folder.is_empty()) {
+        let told = ask(&door, &[folder.to_owned()], "a", ALL);
+        let sizes = super::super::sizes_behind(&door, folder);
+        println!("{folder}: {:?}, {} found, {sizes:?}", told.began, told.found.len());
+        if told.began.is_some() || sizes.is_some() {
+            wrong.push(("a", vec![folder.to_owned()]));
+        }
+    }
+    let sizes = super::super::sizes_behind(&door, &root);
+    println!("sizes: {sizes:?}");
+    assert_eq!(wrong, []);
+    let sizes = sizes.expect("it knows them");
+    assert_eq!((sizes.total, sizes.folders.len()), (50, 2));
 }
 
 #[test]
