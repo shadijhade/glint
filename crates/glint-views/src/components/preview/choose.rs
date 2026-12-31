@@ -572,7 +572,8 @@ mod tests {
         ),
         (
             "File: Picture, Hex: Hex",
-            "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw",
+            "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw \
+             eps wmf emf",
         ),
         (
             "Video: Player(Video), Cover: Cover, Hex: Hex",

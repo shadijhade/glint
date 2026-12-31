@@ -40,6 +40,7 @@ pub mod locks;
 pub mod marks;
 pub mod media;
 pub mod media_tools;
+pub mod metafile;
 pub mod newmenu;
 pub mod ocr;
 pub mod openers;
@@ -207,15 +208,17 @@ pub fn store_copy() -> bool {
 }
 
 /// Glint started by itself as a helper: reading a JSON, YAML or TOML file for its tree (jq), measuring folder
-/// sizes (pdu's engine), the benchmark CLI, the document reader for Documents search, reading a RAR archive, the
-/// installer's tool installs, what the uninstaller asks about the data, being the MCP server of an agent, or giving other
-/// programs' windows back once Glint has ended. Its exit code once it has answered; `None` for the app.
+/// sizes (pdu's engine), the benchmark CLI, the document reader for Documents search, reading a RAR archive,
+/// drawing metafiles, the installer's tool installs, what the uninstaller asks about the data, being the MCP server of
+/// an agent, or giving other programs' windows back once Glint has ended. Its exit code once it has answered; `None` for
+/// the app.
 pub fn worker() -> Option<i32> {
     jq::worker()
         .or_else(sizes::worker)
         .or_else(bench::cli)
         .or_else(doctext::worker)
         .or_else(archive::rar::worker)
+        .or_else(metafile::worker)
         .or_else(tools::cli)
         .or_else(data_folder::cli)
         .or_else(plugins::worker)

@@ -1,5 +1,5 @@
 //! Drawing in memory with GDI, for a glyph of an icon font as how much of each pixel it covers, reading the pixels of a
-//! bitmap, and the outlines of such glyphs ([`outline`]).
+//! bitmap, the outlines of such glyphs ([`outline`]), and Windows' own drawings ([`metafile`]).
 
 use crate::error::{CallError, Named};
 use glint_num::size_u32;
@@ -14,6 +14,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::core::{Free, HSTRING, Owned};
 
+pub mod metafile;
 pub mod outline;
 
 /// How much of each pixel of a square a glyph covers, from 0 to 255, row by row from the top.
@@ -188,11 +189,12 @@ impl Drop for Selected<'_> {
     }
 }
 
-/// A 32-bit bitmap, `size` pixels square and top-down, whose pixels are in this process's memory while it is alive.
+/// A 32-bit bitmap, top-down, whose pixels are in this process's memory while it is alive.
 pub(crate) struct Surface {
     bitmap: Owned<HBITMAP>,
     bits: *mut c_void,
-    size: u16,
+    /// How many bytes the pixels take, four for each.
+    len: usize,
 }
 
 impl Surface {
@@ -202,17 +204,28 @@ impl Surface {
     ///
     /// When GDI is out of resources, or `size` is zero.
     pub(crate) fn new(size: u16) -> Result<Self, CallError> {
+        Self::of(u32::from(size), u32::from(size))
+    }
+
+    /// A surface of `width` by `height` pixels, every pixel zero.
+    ///
+    /// # Errors
+    ///
+    /// When GDI is out of resources, a side is zero, or the pixels take more than 4 GB.
+    fn of(width: u32, height: u32) -> Result<Self, CallError> {
         // A surface of no pixels has no pixel memory: GDI could answer with a null bits pointer, which `pixels`
-        // would make a slice from.
-        let size = std::num::NonZeroU16::new(size)
+        // would make a slice from. Of a larger one than Windows can count the bytes of, it would be too short.
+        let sides = i32::try_from(width).ok().zip(i32::try_from(height).ok());
+        let bytes = width.checked_mul(height).and_then(|pixels| pixels.checked_mul(4));
+        let ((width, height), len) = sides
+            .zip(bytes.filter(|bytes| *bytes > 0))
             .ok_or_else(|| windows::core::Error::from(E_INVALIDARG))
-            .named("CreateDIBSection")?
-            .get();
+            .named("CreateDIBSection")?;
         let header = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_u32::<BITMAPINFOHEADER>(),
-                biWidth: i32::from(size),
-                biHeight: -i32::from(size),
+                biWidth: width,
+                biHeight: -height,
                 biPlanes: 1,
                 biBitCount: 32,
                 biCompression: BI_RGB.0,
@@ -229,25 +242,20 @@ impl Surface {
             // SAFETY: a bitmap just made, which nothing else owns or deletes.
             bitmap: unsafe { Owned::new(bitmap) },
             bits,
-            size,
+            len: len as usize,
         })
-    }
-
-    /// How many bytes the pixels take, four for each.
-    fn len(&self) -> usize {
-        usize::from(self.size) * usize::from(self.size) * 4
     }
 
     /// The pixels, each as blue, green, red and alpha.
     fn pixels(&self) -> &[u8] {
-        // SAFETY: the bitmap keeps `len()` bytes at `bits` for as long as it is alive, which the borrow ensures.
-        unsafe { std::slice::from_raw_parts(self.bits.cast::<u8>(), self.len()) }
+        // SAFETY: the bitmap keeps `len` bytes at `bits` for as long as it is alive, which the borrow ensures.
+        unsafe { std::slice::from_raw_parts(self.bits.cast::<u8>(), self.len) }
     }
 
     /// The pixels, to write.
     pub(crate) fn pixels_mut(&mut self) -> &mut [u8] {
         // SAFETY: as for `pixels`, and the borrow is the only one.
-        unsafe { std::slice::from_raw_parts_mut(self.bits.cast::<u8>(), self.len()) }
+        unsafe { std::slice::from_raw_parts_mut(self.bits.cast::<u8>(), self.len) }
     }
 
     /// The bitmap as windows-rs takes it.
@@ -444,6 +452,8 @@ pub(crate) mod tests {
     #[test]
     fn a_surface_of_no_pixels_is_refused() {
         assert!(Surface::new(0).is_err());
+        assert!(Surface::of(0, 3).is_err());
+        assert!(Surface::of(1 << 16, 1 << 16).is_err(), "more bytes than Windows counts");
     }
 
     #[test]

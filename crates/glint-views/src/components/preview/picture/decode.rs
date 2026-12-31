@@ -1,19 +1,19 @@
-//! Reading a picture: its format from its first bytes, then its pixels or its shapes, an EPS drawing as stet draws it, an
-//! AVIF as the core reads it, and by Windows' codecs what can't be read here: its thumbnail first, and all of it when more
-//! is wanted.
+//! Reading a picture: its format from its first bytes, then its pixels or its shapes, an EPS drawing as stet draws it, a
+//! metafile as Windows does, an AVIF as the core reads it, and by Windows' codecs what can't be read here: its thumbnail
+//! first, and all of it when more is wanted.
 //!
 //! A picture is read [`Whole`] and then made as large as it is drawn, which is all the GPU has to hold of it.
 
 use super::movie::{Plan, Source};
 use super::reduce::Reduced;
-use crate::components::preview::sources::{Codecs, Drawable, Sources};
+use crate::components::preview::sources::{Codecs, Drawable, NotDrawn, Sources};
 use crate::core_bridge;
 use crate::kit::Picture;
 use async_channel::{Receiver, Sender};
 use glint_core::archive::gunzip;
-use glint_core::{postscript, psd, shell, thumbs};
+use glint_core::{metafile, psd, shell, thumbs};
 use glint_model::entries::FileEntry;
-use glint_model::file_types::{is_codec_picture, is_photoshop, is_postscript};
+use glint_model::file_types::{is_codec_picture, is_metafile, is_photoshop, is_postscript};
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u32, usize_from_u64};
 use gpui_kit::{
     BackgroundExecutor, DevicePixels, ImageFormat, ParsedSvg, Pixels, RenderImage, Size, SvgRenderer, SvgSize, px, size,
@@ -36,7 +36,7 @@ const MAX_DECODED: u64 = 512 << 20;
 const MAX_HELD: u64 = 256 << 20;
 /// The longest side GPUI draws shapes at.
 const MAX_SHAPES_SIDE: f32 = 8192.;
-/// The longest side stet draws an EPS drawing at, which takes it longer the larger it is.
+/// The longest side an EPS drawing or a metafile is drawn at, which takes longer the larger it is.
 const MAX_DRAWING_SIDE: f64 = 4096.;
 /// How many logical pixels there are to a point: 96 of those are an inch, and 72 of these.
 const TO_A_POINT: f64 = 96. / 72.;
@@ -146,7 +146,7 @@ enum MadeOf {
         shapes: Box<ParsedSvg>,
         renderer: SvgRenderer,
     },
-    /// An EPS drawing, which stet draws.
+    /// An EPS drawing, which stet draws, or a metafile.
     Drawing(Box<dyn Drawable>),
     /// Windows' thumbnail of it.
     Thumbnail {
@@ -171,12 +171,22 @@ pub(crate) enum NoPicture {
     /// It is an EPS drawing that was saved without a small picture of itself, and stet isn't here to draw it.
     #[error("the drawing was saved without a small picture of itself")]
     NoneInside,
-    /// It is an EPS drawing that stet can't draw, and it was saved without a small picture too.
+    /// It is an EPS drawing or a metafile that can't be drawn, and there is no small picture of it either.
     #[error(transparent)]
-    NotDrawn(#[from] postscript::Error),
+    NotDrawn(#[from] NotDrawn),
     /// It is broken, or of a kind read neither here nor by Windows.
     #[error("the file has no picture that can be read")]
     Unknown,
+}
+
+impl From<metafile::Error> for NoPicture {
+    fn from(error: metafile::Error) -> Self {
+        match error {
+            metafile::Error::Io(error) => Self::Unread(error),
+            metafile::Error::Failed(metafile::Failed::TooLarge) => Self::TooBig,
+            error => Self::NotDrawn(error.into()),
+        }
+    }
 }
 
 impl From<psd::Error> for NoPicture {
@@ -203,6 +213,7 @@ pub(crate) struct Decoded {
 /// large thumbnail, which is there soon, or all of the picture when `all` says so and its codecs read it. All of an AVIF
 /// is read at once, by the core. A Photoshop document is read whatever its size: most of it is its layers, which are
 /// passed over. An EPS drawing is not read here: stet does that, and without it there is the small picture saved in it.
+/// Neither is a metafile: a process of its own draws that.
 ///
 /// # Errors
 ///
@@ -231,6 +242,18 @@ pub(crate) async fn open(
             });
         }
         NoPicture::NoneInside
+    } else if is_metafile(entry) {
+        let permit = permits.take().await;
+        let (path, metafile) = (path.to_path_buf(), sources.metafile.clone());
+        let opening = while_waited_for(background, move |waited_for| metafile(&path, waited_for));
+        if let Some(drawing) = opening.await? {
+            return Ok(Whole {
+                made_of: MadeOf::Drawing(drawing),
+                permit: Some(permit),
+            });
+        }
+        // Another picture by its bytes, which Windows may read.
+        NoPicture::Unknown
     } else if !is_photoshop && entry.size > MAX_BYTES {
         NoPicture::TooBig
     } else if is_theirs {
@@ -491,7 +514,8 @@ impl Whole {
 
     /// The picture to draw at `drawn`, in the screen's own pixels. It has at least as many as that, while there are so
     /// many, and fewer than twice as many each way: the GPU looks at no more of them for each it draws. Work for a
-    /// background thread, which may wait for stet there, for as long as `waited_for` says somebody waits for the picture.
+    /// background thread, which may wait for another process there, for as long as `waited_for` says that somebody waits
+    /// for the picture.
     ///
     /// # Errors
     ///
@@ -513,7 +537,7 @@ impl Whole {
                     sharpest: drawn.width.max(drawn.height) >= MAX_SHAPES_SIDE,
                 })
             }
-            MadeOf::Drawing(drawing) => drawn_by_stet(&*drawing, drawn, waited_for),
+            MadeOf::Drawing(drawing) => drawn_elsewhere(&*drawing, drawn, waited_for),
             MadeOf::Thumbnail { image, own } => Ok(Decoded {
                 see_through: is_see_through(&image),
                 image,
@@ -548,12 +572,13 @@ pub(crate) async fn while_waited_for<T: Send + 'static>(
     done
 }
 
-/// The EPS `drawing` on at least as many pixels as `drawn`, up to a limit, or else the small picture in its file.
+/// `drawing`, an EPS drawing or a metafile, on at least as many pixels as `drawn`, up to a limit, or else the small
+/// picture that there is of it.
 ///
 /// # Errors
 ///
-/// Why stet can't draw it, when it has no small picture either.
-fn drawn_by_stet(
+/// Why it can't be drawn, when there is no small picture either.
+fn drawn_elsewhere(
     drawing: &dyn Drawable,
     drawn: Size<f32>,
     waited_for: &dyn Fn() -> bool,
@@ -563,7 +588,7 @@ fn drawn_by_stet(
     let most = MAX_DRAWING_SIDE / width.max(height);
     let (pixels, sharpest) = match drawing.drawn(wanted.min(most), waited_for) {
         Ok(pixels) => (pixels, wanted >= most),
-        Err(stopped @ postscript::Error::Stopped) => return Err(stopped.into()),
+        Err(stopped) if stopped.is_stopped() => return Err(stopped.into()),
         Err(why) => (drawing.small().ok_or(why)?, true),
     };
     let image = core_bridge::picture(&pixels).ok_or(NoPicture::Unknown)?;
@@ -704,6 +729,7 @@ mod tests {
     use super::*;
     use crate::testing::Scratch;
     use crate::testing::pictures::{Stet, gif, gzip, of_every_kind, webp};
+    use glint_core::postscript;
     use image::{ExtendedColorType, ImageEncoder as _, Rgb, RgbImage, Rgba};
     use std::cell::Cell;
     use std::fmt::Write as _;
@@ -923,10 +949,13 @@ mod tests {
         let shown = at(|| postscript::Error::Failed, Some((30, 15))).expect("the small picture is shown");
         assert_eq!((pixels_of(&shown.image), shown.sharpest), (size(30., 15.), true));
         let none = at(|| postscript::Error::TooSlow, None);
-        assert!(matches!(none, Err(NoPicture::NotDrawn(postscript::Error::TooSlow))));
+        assert!(matches!(
+            none,
+            Err(NoPicture::NotDrawn(NotDrawn::Eps(postscript::Error::TooSlow)))
+        ));
         // Nobody waits for that one any more, and nothing is read for nobody.
         let stopped = at(|| postscript::Error::Stopped, Some((30, 15)));
-        assert!(matches!(stopped, Err(NoPicture::NotDrawn(postscript::Error::Stopped))));
+        assert!(matches!(stopped, Err(NoPicture::NotDrawn(why)) if why.is_stopped()));
     }
 
     /// A test's background work runs on the test's own thread, so here the work itself drops what waits for it, as a

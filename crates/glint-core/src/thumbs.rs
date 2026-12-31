@@ -1046,6 +1046,11 @@ pub fn let_go_unused(state: &State<'_, Thumbs>) {
     drop(gone);
 }
 
+/// The thumbnail that Windows has of the file at `path` already, at most `size` pixels on each side. Nothing is made.
+pub(crate) fn kept(path: &Path, size: u32) -> Option<Pixels> {
+    win::kept(path, size)
+}
+
 /// A thumbnail's pixels: top-down rows of straight-alpha BGRA, as the window draws them.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Pixels {

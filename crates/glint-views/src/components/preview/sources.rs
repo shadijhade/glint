@@ -14,6 +14,7 @@ use crate::platform::preview_host::{self, Event, Options, PreviewError, Token};
 use glint_core::archive::{self, ExtractPurpose};
 use glint_core::doctext::{self, Reading};
 use glint_core::fsx::TextPreview as TextRead;
+use glint_core::metafile;
 use glint_core::postscript;
 use glint_core::shell::{self, QuarterTurn};
 use glint_model::entries::{FileEntry, is_off_disk};
@@ -55,21 +56,42 @@ pub struct Codecs {
 /// One thing that Windows' codecs say of the picture at a path.
 pub type CodecFn<T> = Arc<dyn Fn(&Path) -> Result<T, shell::Error> + Send + Sync>;
 
-/// An EPS drawing, to be drawn at any size: by stet in the app.
+/// Why something [`Drawable`] can't be drawn.
+#[derive(Debug, thiserror::Error)]
+pub enum NotDrawn {
+    /// It is an EPS drawing, which stet draws.
+    #[error(transparent)]
+    Eps(#[from] postscript::Error),
+    /// It is a metafile, which a process of Glint's draws.
+    #[error(transparent)]
+    Metafile(#[from] metafile::Error),
+}
+
+impl NotDrawn {
+    /// Nobody waits for the drawing any more.
+    #[must_use]
+    pub fn is_stopped(&self) -> bool {
+        matches!(
+            self,
+            Self::Eps(postscript::Error::Stopped) | Self::Metafile(metafile::Error::Stopped)
+        )
+    }
+}
+
+/// What can be drawn at any size by another process: an EPS drawing, by stet in the app, or a metafile.
 pub trait Drawable: Send {
     /// How wide and high it is, in points: 72 of them are an inch.
     fn size(&self) -> (f64, f64);
 
-    /// It with `scale` pixels to each of its points. This waits for stet, for as long as `waited_for` says that somebody
-    /// waits for the drawing.
+    /// It with `scale` pixels to each of its points. This waits for what draws it, for as long as `waited_for` says that
+    /// somebody waits for the drawing.
     ///
     /// # Errors
     ///
-    /// When stet can't draw it, or was stopped.
-    fn drawn(&self, scale: f64, waited_for: &dyn Fn() -> bool)
-    -> Result<glint_core::thumbs::Pixels, postscript::Error>;
+    /// When it can't be drawn, or was stopped.
+    fn drawn(&self, scale: f64, waited_for: &dyn Fn() -> bool) -> Result<glint_core::thumbs::Pixels, NotDrawn>;
 
-    /// The small picture of it that may be saved in its file.
+    /// The small picture of it that there may be without drawing it.
     fn small(&self) -> Option<glint_core::thumbs::Pixels>;
 }
 
@@ -78,12 +100,22 @@ impl Drawable for postscript::Drawing {
         self.size()
     }
 
-    fn drawn(
-        &self,
-        scale: f64,
-        waited_for: &dyn Fn() -> bool,
-    ) -> Result<glint_core::thumbs::Pixels, postscript::Error> {
-        self.drawn(scale, postscript::Limits::PREVIEW, waited_for)
+    fn drawn(&self, scale: f64, waited_for: &dyn Fn() -> bool) -> Result<glint_core::thumbs::Pixels, NotDrawn> {
+        Ok(self.drawn(scale, postscript::Limits::PREVIEW, waited_for)?)
+    }
+
+    fn small(&self) -> Option<glint_core::thumbs::Pixels> {
+        self.small()
+    }
+}
+
+impl Drawable for metafile::Drawing {
+    fn size(&self) -> (f64, f64) {
+        self.size()
+    }
+
+    fn drawn(&self, scale: f64, waited_for: &dyn Fn() -> bool) -> Result<glint_core::thumbs::Pixels, NotDrawn> {
+        Ok(self.drawn(scale, waited_for)?)
     }
 
     fn small(&self) -> Option<glint_core::thumbs::Pixels> {
@@ -93,6 +125,11 @@ impl Drawable for postscript::Drawing {
 
 /// The EPS drawing at a path, or None without stet to draw it. It looks for both, which is work for a background thread.
 pub type DrawingFn = Arc<dyn Fn(&Path) -> io::Result<Option<Box<dyn Drawable>>> + Send + Sync>;
+
+/// The metafile at a path, or None when what is there is none, for as long as somebody waits for it. This is work for a
+/// background thread.
+pub type MetafileFn =
+    Arc<dyn Fn(&Path, &dyn Fn() -> bool) -> Result<Option<Box<dyn Drawable>>, metafile::Error> + Send + Sync>;
 
 /// `preview_host::show`: the window, the box's bounds, the file, and what else the preview depends on.
 pub type ShowFn = Rc<
@@ -273,6 +310,8 @@ pub struct Sources {
     pub codecs: Codecs,
     /// An EPS drawing, where there is something to draw it.
     pub drawing: DrawingFn,
+    /// A metafile.
+    pub metafile: MetafileFn,
     /// What installs the tools that a preview needs; `None` without core.
     pub tools: Option<Arc<dyn Backend>>,
     /// Why a file in an archive can't be read, as the archive says (a missing volume, a method Glint lacks…).
@@ -344,6 +383,10 @@ impl Sources {
                     return Ok(None);
                 }
                 Ok(Some(Box::new(postscript::Drawing::open(path)?)))
+            }),
+            metafile: Arc::new(|path, waited_for| {
+                let drawing = metafile::Drawing::open(path, waited_for)?;
+                Ok(drawing.map(|drawing| Box::new(drawing) as Box<dyn Drawable>))
             }),
             tools: tools.map(|tools| Arc::new(tools) as Arc<dyn Backend>),
             why_locked: Rc::new(|path| {

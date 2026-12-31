@@ -320,6 +320,16 @@ pub(crate) fn from_shell(path: &Path, size: u32, cached_only: bool) -> Result<Pi
     finish(bitmap.pixels(MAX_SIDE), false)
 }
 
+/// The thumbnail that Windows' cache has of the file at `path` already, at most `size` pixels on each side. For any thread,
+/// as the call has one of its own.
+pub(super) fn kept(path: &Path, size: u32) -> Option<Pixels> {
+    let look = || {
+        glint_win::com::sta();
+        from_shell(path, size, true).ok()
+    };
+    std::thread::scope(|scope| scope.spawn(look).join().ok().flatten())
+}
+
 /// The shell item of the file at `path`, made from its folder's item, which each thread keeps: a view asks for the
 /// thumbnails of one folder's files, and Windows makes an item from its folder's in a tenth of a millisecond, where
 /// walking a whole path down from the desktop takes two or three for a file ten folders deep.

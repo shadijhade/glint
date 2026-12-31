@@ -5,7 +5,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
-use crate::{avif, said};
+use crate::{avif, metafile, said};
 use glint_model::english;
 use glint_model::num::saturating_u32;
 use glint_model::page_text::{Glyph, PageText, Vector};
@@ -85,10 +85,10 @@ fn by_codecs(path: &Path, longest_side: u32) -> windows::core::Result<SoftwareBi
         .join()
 }
 
-/// The picture at `path`, its long side at most `longest_side`, where it is an AVIF. None where it is not, or can't be
-/// read.
+/// The picture at `path`, its long side at most `longest_side`, where it is an AVIF or a metafile. None where it is
+/// neither, or can't be read.
 fn by_glint(path: &Path, longest_side: u32) -> Option<windows::core::Result<SoftwareBitmap>> {
-    let picture = avif::fitted(path, longest_side)?;
+    let picture = avif::fitted(path, longest_side).or_else(|| metafile::fitted(path, longest_side)?.ok())?;
     Some(bitmap(&picture.bgra, picture.width, picture.height))
 }
 

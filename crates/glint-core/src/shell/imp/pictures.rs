@@ -2,13 +2,14 @@
 
 use super::super::clipboard::{bitmap_of, png_of};
 use super::super::{Error, QuarterTurn};
-use crate::avif;
 use crate::thumbs::Pixels;
+use crate::{avif, metafile};
 use glint_model::num::saturating_u32;
 use glint_win::clipboard::{Clipboard, Format};
 use glint_win::shell::{Properties, PropertyKey};
 use std::path::Path;
 use windows::Graphics::Imaging::BitmapDecoder;
+use windows::Win32::Foundation::E_FAIL;
 use windows::core::HSTRING;
 
 /// The most pixels a picture is read with, which take 256 MB. A larger one is made smaller.
@@ -128,7 +129,7 @@ impl Copied {
     }
 }
 
-/// A picture as it is read by Windows' codecs, or an AVIF by Glint.
+/// A picture as it is read by Windows' codecs, or an AVIF or a metafile by Glint.
 pub struct Decoded {
     /// How many pixels the picture has each way, which can be more than are here.
     pub own: (u32, u32),
@@ -137,14 +138,18 @@ pub struct Decoded {
 }
 
 /// The picture at `path` as Windows' codecs read it: up to 64 million pixels of it, in the colors of a screen (sRGB) and
-/// turned as its file says it stands. An AVIF is read here, and by them only when that fails. This is work for a
-/// background thread, seconds of it for a camera's RAW file.
+/// turned as its file says it stands. An AVIF is read here, and by them only when that fails. A metafile is drawn, on white
+/// paper. This is work for a background thread, seconds of it for a camera's RAW file.
 ///
 /// # Errors
 ///
-/// When it isn't an AVIF that is read here, and Windows can't read it.
+/// When it isn't an AVIF that is read here, and Windows can't read it, or when it is a metafile that can't be drawn.
 pub fn decoded(path: &Path) -> Result<Decoded, Error> {
-    avif::whole(path).map_or_else(
+    let read = match avif::whole(path) {
+        Some(pixels) => Some(pixels),
+        None => metafile::whole(path).transpose().map_err(not_drawn)?,
+    };
+    read.map_or_else(
         || by_codecs(path),
         |pixels| {
             Ok(Decoded {
@@ -153,6 +158,15 @@ pub fn decoded(path: &Path) -> Result<Decoded, Error> {
             })
         },
     )
+}
+
+/// What is said of a metafile that can't be drawn, as Windows says it of a picture that its codecs can't read.
+fn not_drawn(error: metafile::Error) -> Error {
+    match error {
+        metafile::Error::Io(error) => windows::core::Error::from(error),
+        _ => windows::core::Error::from(E_FAIL),
+    }
+    .into()
 }
 
 /// [`decoded`], by Windows' codecs alone.
@@ -195,13 +209,19 @@ fn by_codecs(path: &Path) -> Result<Decoded, Error> {
 }
 
 /// How many pixels the picture at `path` has each way, turned as [`decoded`] has it. Only the start of its file is read
-/// for that.
+/// for that, but for a metafile that doesn't say it there.
 ///
 /// # Errors
 ///
 /// As [`decoded`] has.
 pub fn decoded_size(path: &Path) -> Result<(u32, u32), Error> {
-    avif::size(path).map_or_else(|| with_decoder(path, oriented_size), Ok)
+    if let Some(size) = avif::size(path) {
+        return Ok(size);
+    }
+    match metafile::size(path) {
+        Some(size) => size.map_err(not_drawn),
+        None => with_decoder(path, oriented_size),
+    }
 }
 
 /// # Errors

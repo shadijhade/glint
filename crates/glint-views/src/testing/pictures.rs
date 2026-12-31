@@ -1,6 +1,6 @@
 //! Pictures made byte by byte, for the tests of what reads them, and a stand-in for stet, which draws EPS files.
 
-use crate::components::preview::sources::Drawable;
+use crate::components::preview::sources::{Drawable, NotDrawn};
 use glint_core::postscript;
 use glint_core::thumbs::Pixels;
 use glint_model::num::saturating_u32;
@@ -72,12 +72,12 @@ impl Drawable for Eps {
         (300., 150.)
     }
 
-    fn drawn(&self, scale: f64, _: &dyn Fn() -> bool) -> Result<Pixels, postscript::Error> {
+    fn drawn(&self, scale: f64, _: &dyn Fn() -> bool) -> Result<Pixels, NotDrawn> {
         let pixels = |points: f64| saturating_u32((points * scale).round());
         let (width, height) = (pixels(self.size().0), pixels(self.size().1));
         self.0.asked.lock().unwrap_or_else(PoisonError::into_inner).push(width);
         match *self.0.fails.lock().unwrap_or_else(PoisonError::into_inner) {
-            Some(why) => Err(why()),
+            Some(why) => Err(why().into()),
             None => Ok(Self::white(width, height)),
         }
     }

@@ -119,6 +119,8 @@ pub(crate) struct Fake {
     pub codecs: Arc<FakeCodecs>,
     /// What draws EPS files: not installed, to begin with.
     pub stet: Arc<Stet>,
+    /// What draws metafiles, as large as stet's drawings. A file is none until it is installed.
+    pub metafiles: Arc<Stet>,
     pub lines: RefCell<Vec<String>>,
     /// The next read of a picture's text waits for a message on this (None: answers at once).
     pub ocr_gate: RefCell<Option<async_channel::Receiver<()>>>,
@@ -257,6 +259,10 @@ impl Fake {
             drawing: {
                 let stet = self.stet.clone();
                 Arc::new(move |_| Ok(stet.open()))
+            },
+            metafile: {
+                let metafiles = self.metafiles.clone();
+                Arc::new(move |_, _| Ok(metafiles.open()))
             },
             tools: None,
             why_locked: {
