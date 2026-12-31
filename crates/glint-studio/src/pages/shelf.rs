@@ -146,7 +146,8 @@ impl Shelf {
                 dropped.stopped().await;
                 false
             };
-            if run::first_of(rested, is_newer).await {
+            // Asked first: at the end of the time there may be something newer just before.
+            if run::first_of(is_newer, rested).await {
                 this.write();
             }
         });

@@ -61,5 +61,6 @@ pub async fn after(milliseconds: f64, dropped: &Stop) -> bool {
         dropped.stopped().await;
         false
     };
-    run::first_of(rested, is_newer).await
+    // Asked first: at the end of the time it may have been dropped just before.
+    run::first_of(is_newer, rested).await
 }

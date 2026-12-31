@@ -2625,6 +2625,7 @@ msgstr "Son öğeler"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2791,6 +2792,7 @@ msgstr "Geri Dönüşüm Kutusu'nu Glint'te aç"
 
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/theme_gallery/title.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
@@ -2812,6 +2814,8 @@ msgstr "Yukarı"
 #: crates/glint-model/src/groups.rs crates/glint-model/src/menu_rows.rs
 #: crates/glint-model/src/style/ink.rs
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/eyes.rs crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
@@ -2823,7 +2827,9 @@ msgid "Folders"
 msgstr "Klasörler"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/menu_rows.rs crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-studio/src/pages/shapes.rs
+#: crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -2908,6 +2914,7 @@ msgstr "Kalıcı olarak sil"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
@@ -2926,6 +2933,7 @@ msgstr "Geri al"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
@@ -3240,7 +3248,8 @@ msgid "Regular expression, inside files"
 msgstr "Normal ifade, dosyaların içinde"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-studio/src/pages/icons.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/palette/commands.rs
 #: crates/glint-views/src/components/settings/frame.rs
@@ -3341,6 +3350,10 @@ msgstr "Klasörlere gitme"
 #: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/check.rs
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/preview/inside.rs
@@ -3784,6 +3797,7 @@ msgstr "Herhangi bir klasör"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
 #: crates/glint-model/src/plugins.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3797,20 +3811,21 @@ msgstr "Resimler"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "Videolar"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr "Müzik"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3828,6 +3843,7 @@ msgstr "Önce dosyalar"
 
 #. a list has its folders and files in one order, with neither of them first.
 #: crates/glint-model/src/entries/sort.rs
+#: crates/glint-studio/src/pages/mixing.rs
 msgid "Mixed"
 msgstr "Karışık"
 
@@ -3842,6 +3858,7 @@ msgstr "Ses"
 
 #. the title of the settings about zip and 7z files.
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
@@ -3849,7 +3866,7 @@ msgid "Archives"
 msgstr "Arşivler"
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3872,11 +3889,11 @@ msgstr "Sistem dosyaları"
 msgid "Disk images"
 msgstr "Disk görüntüleri"
 
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-studio/src/pages/icons.rs
 msgid "Databases"
 msgstr "Veritabanları"
 
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Fonts"
 msgstr "Yazı tipleri"
@@ -4064,6 +4081,7 @@ msgid "Gigantic"
 msgstr "En büyük"
 
 #: crates/glint-model/src/groups.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/stickers.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Nothing"
 msgstr "Hiçbir şey"
@@ -4212,6 +4230,7 @@ msgid "Picture"
 msgstr "Resim"
 
 #: crates/glint-model/src/menu_rows.rs
+#: crates/glint-studio/src/pages/elsewhere.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Program"
 msgstr "Program"
@@ -4744,6 +4763,7 @@ msgid "Places"
 msgstr "Konumlar"
 
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -4751,6 +4771,7 @@ msgid "Home"
 msgstr "Ana sayfa"
 
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
@@ -4766,6 +4787,7 @@ msgid "What's new"
 msgstr "Yenilikler"
 
 #: crates/glint-model/src/plugins/check.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Code"
 msgstr "Kod"
@@ -4821,6 +4843,7 @@ msgid "On files and folders"
 msgstr "Dosya ve klasörlerin üzerinde"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/pad/arranged.rs
 #: crates/glint-views/src/components/settings/files.rs
 msgid "In the sidebar"
 msgstr "Kenar çubuğunda"
@@ -4831,7 +4854,9 @@ msgid "In the command palette"
 msgstr "Komut paletinde"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4839,7 +4864,9 @@ msgid "Blue"
 msgstr "Mavi"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4847,7 +4874,9 @@ msgid "Purple"
 msgstr "Mor"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4855,7 +4884,9 @@ msgid "Pink"
 msgstr "Pembe"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4863,7 +4894,9 @@ msgid "Red"
 msgstr "Kırmızı"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4871,7 +4904,9 @@ msgid "Orange"
 msgstr "Turuncu"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4879,7 +4914,9 @@ msgid "Yellow"
 msgstr "Sarı"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4887,7 +4924,9 @@ msgid "Green"
 msgstr "Yeşil"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4895,6 +4934,7 @@ msgid "Teal"
 msgstr "Turkuaz"
 
 #: crates/glint-model/src/plugins/make.rs
+#: crates/glint-studio/src/pages/of_picture.rs
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Gray"
 msgstr "Gri"
@@ -4964,6 +5004,8 @@ msgstr "Eklentiler"
 
 #: crates/glint-model/src/style/craft/blend.rs crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/harmony.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/components/style/rows.rs
 msgid "One color"
 msgstr "Tek renk"
@@ -4989,6 +5031,7 @@ msgid "Between points"
 msgstr "Noktalar arasında"
 
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-studio/src/pages/effects.rs
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Strength"
 msgstr "Güç"
@@ -5489,6 +5532,7 @@ msgstr "Közler"
 #: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/drawn/reeds.rs
 #: crates/glint-studio/src/making/effects/alive/lights.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Fireflies"
 msgstr "Ateş böcekleri"
 
@@ -5592,6 +5636,7 @@ msgid "The text color"
 msgstr "Metin rengi"
 
 #: crates/glint-model/src/style/ink.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Quiet text"
 msgstr "İkincil metin"
 
@@ -5612,6 +5657,10 @@ msgstr "Menüler ve iletişim kutuları"
 #: crates/glint-studio/src/making/drawn/lights.rs
 #: crates/glint-studio/src/making/drawn/terrazzo.rs
 #: crates/glint-studio/src/making/drawn/tiles.rs
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
@@ -5620,20 +5669,25 @@ msgstr "Renkler"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 msgid "Background"
 msgstr "Arka plan"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Shapes"
 msgstr "Şekiller"
 
 #: crates/glint-model/src/style/make.rs
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-studio/src/pages/bars.rs
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Header"
 msgstr "Başlık"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-studio/src/pages/bars.rs
 #: crates/glint-views/src/components/command_bar/place.rs
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
@@ -5711,11 +5765,15 @@ msgstr "Kod projeleri"
 msgid "Search results"
 msgstr "Arama sonuçları"
 
-#: crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/style/parts.rs crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 msgid "Header and bars"
 msgstr "Başlık ve çubuklar"
 
 #: crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/preview/choose.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -5726,6 +5784,9 @@ msgid "Text"
 msgstr "Metin"
 
 #: crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/plugins/page/surface/handles.rs
 msgid "Stickers"
@@ -5809,6 +5870,8 @@ msgid "Very thick"
 msgstr "Çok kalın"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
 msgid "Compact"
 msgstr "Sıkı"
 
@@ -5819,6 +5882,7 @@ msgid "Regular"
 msgstr "Normal"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/pages/placard.rs
 msgid "Wide"
 msgstr "Geniş"
 
@@ -5827,10 +5891,12 @@ msgid "Airy"
 msgstr "Ferah"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/bars.rs
 msgid "Part of the window"
 msgstr "Pencerenin parçası"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Floating"
 msgstr "Yüzen"
 
@@ -5888,6 +5954,7 @@ msgid "Blocks"
 msgstr "Bloklar"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/pages/files.rs
 msgid "Striped"
 msgstr "Çizgili"
 
@@ -5981,6 +6048,7 @@ msgid "Newest"
 msgstr "En yeni"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/pages/finish.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -5997,6 +6065,7 @@ msgid "Name"
 msgstr "Ad"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/pages/of_picture.rs
 #: crates/glint-views/src/components/icon_choice.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/day.rs
@@ -6008,6 +6077,7 @@ msgstr "Renk"
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-studio/src/making/drawn/glass.rs
 #: crates/glint-studio/src/making/effects.rs
+#: crates/glint-studio/src/pages/background.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -6052,6 +6122,7 @@ msgid "Folder header"
 msgstr "Klasör başlığı"
 
 #: crates/glint-model/src/style/sticker.rs
+#: crates/glint-studio/src/pages/pad/arranged.rs
 msgid "Out of the header"
 msgstr "Başlıktan taşan"
 
@@ -6148,6 +6219,7 @@ msgid "Bobs"
 msgstr "Dalgalanır"
 
 #: crates/glint-model/src/style/sticker.rs
+#: crates/glint-studio/src/pages/colors.rs
 msgid "Light and dark"
 msgstr "Açık ve koyu"
 
@@ -6164,6 +6236,7 @@ msgid "Keywords"
 msgstr "Anahtar sözcükler"
 
 #: crates/glint-model/src/style/syntax.rs
+#: crates/glint-studio/src/pages/icons.rs
 msgid "Texts"
 msgstr "Metinler"
 
@@ -6247,7 +6320,8 @@ msgstr "Yumuşak"
 msgid "Very round"
 msgstr "Çok yuvarlak"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
 msgid "Roomy"
 msgstr "Ferah"
 
@@ -6265,7 +6339,7 @@ msgstr "Afişteki gibi"
 msgid "Folder tabs"
 msgstr "Klasör sekmeleri"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/stickers.rs
 msgid "In the title bar"
 msgstr "Başlık çubuğunda"
 
@@ -6311,6 +6385,7 @@ msgid "From below"
 msgstr "Aşağıdan"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "From two corners"
 msgstr "İki köşeden"
 
@@ -6360,7 +6435,7 @@ msgstr "Yapraklar"
 msgid "Confetti"
 msgstr "Konfeti"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
@@ -6421,6 +6496,7 @@ msgid "Circuit board"
 msgstr "Devre kartı"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Falling leaves"
 msgstr "Düşen yapraklar"
 
@@ -6429,6 +6505,7 @@ msgid "Falling code"
 msgstr "Düşen kod"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Old screen"
@@ -6439,6 +6516,7 @@ msgid "Grain"
 msgstr "Tane"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Dark edges"
 msgstr "Koyu kenarlar"
 
@@ -6452,11 +6530,12 @@ msgstr "Belirgin"
 msgid "Strong"
 msgstr "Kalın"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "Card"
 msgstr "Kart"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Islands"
 msgstr "Adalar"
 
@@ -6512,7 +6591,7 @@ msgstr "Kartlar"
 msgid "Prints"
 msgstr "Baskılar"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 msgid "Shelves"
 msgstr "Raflar"
 
@@ -6520,7 +6599,7 @@ msgstr "Raflar"
 msgid "Box"
 msgstr "Kutu"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
 msgid "Pill"
 msgstr "Hap"
 
@@ -6560,7 +6639,7 @@ msgstr "Windows"
 msgid "Fill"
 msgstr "Doldur"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
 msgid "Full color"
 msgstr "Tam renk"
 
@@ -6581,6 +6660,8 @@ msgid "Your own frame"
 msgstr "Kendi çerçeveniz"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Glass"
 msgstr "Cam"
@@ -6597,7 +6678,7 @@ msgstr "Eskiz"
 msgid "Muted"
 msgstr "Sönük"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/components/style/rows.rs
 msgid "Two colors"
 msgstr "İki renk"
@@ -6623,7 +6704,7 @@ msgstr "Windows gibi"
 msgid "In line with the files"
 msgstr "Dosyalarla hizalı"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "In the middle"
 msgstr "Ortada"
 
@@ -6651,7 +6732,7 @@ msgstr "Olduğu gibi"
 msgid "Capitals"
 msgstr "Büyük harf"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "Small letters"
 msgstr "Küçük harf"
 
@@ -6791,6 +6872,126 @@ msgid ""
 msgstr ""
 "“{term}”: tarihi taken:2024, taken:2024-06-15, taken:>2023-06 veya taken:7d "
 "biçiminde girin"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the background"
+msgstr "Arka planı çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the header"
+msgstr "Başlığı çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a pattern"
+msgstr "Bir desen çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the folders"
+msgstr "Klasörleri çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the files"
+msgstr "Dosyaları çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the icons in the sidebar"
+msgstr "Kenar çubuğundaki simgeleri çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sticker"
+msgstr "Bir çıkartma çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at the header"
+msgstr "Başlığa bakıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at the folders and files"
+msgstr "Klasörlere ve dosyalara bakıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the light"
+msgstr "Açık moduna bakıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the dark"
+msgstr "Koyu moduna bakıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the light and in the dark"
+msgstr "Açık ve koyu moduna bakıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Reads how a theme is made"
+msgstr "Bir temanın nasıl yapıldığını okuyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at what you show it"
+msgstr "Ona gösterdiğinize bakıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks through the colors and shapes"
+msgstr "Renkleri ve şekilleri inceliyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at a drawing again"
+msgstr "Bir çizime yeniden bakıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Changes colors and shapes"
+msgstr "Renkleri ve şekilleri değiştiriyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sign for the title bar"
+msgstr "Başlık çubuğu için bir işaret çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sign for the folders"
+msgstr "Klasörler için bir işaret çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks for ideas"
+msgstr "Fikir arıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Takes one of the ideas"
+msgstr "Fikirlerden birini alıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Lays an effect over everything"
+msgstr "Her şeyin üzerine bir efekt koyuyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes the light side"
+msgstr "Açık modu yapıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes the dark side"
+msgstr "Koyu modu yapıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes everything easy to read"
+msgstr "Her şeyi okunaklı yapıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Checks that everything can be read"
+msgstr "Her şeyin okunabildiğini denetliyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes looks for you to choose from"
+msgstr "Seçmeniz için görünümler hazırlıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Takes back what it did last"
+msgstr "Son yaptığını geri alıyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Gives it a name"
+msgstr "Ona bir ad veriyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Works on the look"
+msgstr "Görünüm üzerinde çalışıyor"
 
 #: crates/glint-studio/src/making/arms/charges.rs
 #: crates/glint-studio/src/making/pixels/begins.rs
@@ -7033,7 +7234,7 @@ msgstr "Yalnızca Glint'in tanıdığı renkler ve seçenekler"
 msgid "Drawings made of nothing but shapes"
 msgstr "Yalnızca şekillerden oluşan çizimler"
 
-#: crates/glint-studio/src/making/check.rs
+#: crates/glint-studio/src/making/check.rs crates/glint-studio/src/pages/svg.rs
 msgid "Drawings of 64 KB at the most"
 msgstr "En fazla 64 KB'lık çizimler"
 
@@ -7636,6 +7837,7 @@ msgid "Everything is paler the further away it is"
 msgstr "Uzaklaştıkça her şey soluyor"
 
 #: crates/glint-studio/src/making/effects/light.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Under water"
 msgstr "Su altında"
 
@@ -8083,10 +8285,13 @@ msgid "Blue hour"
 msgstr "Mavi saat"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Accent"
 msgstr "Vurgu rengi"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Second color"
 msgstr "İkinci renk"
 
@@ -8099,6 +8304,7 @@ msgid "Soft gray"
 msgstr "Yumuşak gri"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Ink"
 msgstr "Mürekkep"
 
@@ -8288,6 +8494,2166 @@ msgstr "Obsidian"
 #: crates/glint-studio/src/making/take.rs
 msgid "Figma and other design tools"
 msgstr "Figma ve diğer tasarım araçları"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Type this once in a terminal"
+msgstr "Bunu terminale bir kez yazın"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Most programs that can use an MCP server take this in their settings"
+msgstr ""
+"MCP sunucusu kullanabilen programların çoğu bunu ayarlarında kabul eder"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Choose {menu} there, and put this into the file that it shows"
+msgstr "Orada {menu} yolunu izleyin ve bunu gösterilen dosyaya yapıştırın"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Put this at the end of the file {file}"
+msgstr "Bunu {file} dosyasının sonuna yapıştırın"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Put this into the file {file}"
+msgstr "Bunu {file} dosyasına yapıştırın"
+
+#. a copy button's tooltip for a moment after it was pressed.
+#: crates/glint-studio/src/pages/agent/connect.rs
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied"
+msgstr "Kopyalandı"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Copy it"
+msgstr "Kopyala"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Another program"
+msgstr "Başka bir program"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Connected: {names}"
+msgstr "Bağlı: {names}"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Watch {agent}"
+msgstr "İzle: {agent}"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "The program with your agent"
+msgstr "Ajanınızın bulunduğu program"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"If the file has a list of servers already, add only the part “theme-studio” "
+"to it"
+msgstr ""
+"Dosyada zaten bir sunucu listesi varsa ona yalnızca “theme-studio” bölümünü "
+"ekleyin"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"Then start the program again, and tell your agent there what Glint should "
+"look like"
+msgstr ""
+"Sonra programı yeniden başlatın ve oradaki ajanınıza Glint'in nasıl "
+"görünmesini istediğinizi söyleyin"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"It can change the look as long as the studio is open here, and you see each "
+"step"
+msgstr ""
+"Stüdyo burada açık olduğu sürece görünümü değiştirebilir; siz de her adımı "
+"görürsünüz"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Harbor at night"
+msgstr "Boğaz'da akşam"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A small harbor at night: ink-blue water, warm windows, one green lamp at the "
+"end of the pier"
+msgstr ""
+"Boğaz'da bir akşam: erguvan rengi gökyüzü, vapur ışıkları, martılar ve ince "
+"belli bir bardak çay"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Grandmother's kitchen"
+msgstr "Ege'de öğle"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"My grandmother's kitchen on a summer morning: blue and white tiles, lemons, "
+"a lace curtain"
+msgstr ""
+"Ege'de bir öğle vakti: bembeyaz duvarlar, mavi kapılar, begonviller ve "
+"zeytin ağacının gölgesi"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Neon in the rain"
+msgstr "Kapadokya'da şafak"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A narrow street in the rain, long after midnight: pink and turquoise neon on "
+"wet asphalt"
+msgstr ""
+"Kapadokya'da gün doğumu: pembe kayalar, renkli balonlar ve serin, soluk bir "
+"gökyüzü"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Station on the moon"
+msgstr "Plakçı dükkânı"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A small station on the moon: white panels, thin orange lines, the earth low "
+"over the horizon"
+msgstr ""
+"Yağmurlu bir akşam küçük bir plakçı dükkânı: ahşap raflar, sarı bir lamba ve "
+"buğulu camlar"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} was stopped as the studio closed"
+msgstr "Stüdyo kapanınca {agent} durduruldu"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} begins to change the look. You can watch it under “Your agent”."
+msgstr ""
+"{agent} görünümü değiştirmeye başlıyor. “Ajanınız” sayfasında "
+"izleyebilirsiniz."
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} is done"
+msgstr "{agent} işini bitirdi"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "Make it look like what I show you"
+msgstr "Sana gösterdiğime benzesin"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "Asks you: {question}"
+msgstr "Size soruyor: {question}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} asks you: {question}"
+msgstr "{agent} size soruyor: {question}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "I take {name}"
+msgstr "Seçimim: {name}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+#: crates/glint-studio/src/pages/agent.rs
+msgid "None of these"
+msgstr "Hiçbiri"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "“{words}”"
+msgstr "“{words}”"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "A picture"
+msgstr "Resim"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Show it to your agent"
+msgstr "Ajanınıza göster"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Show it a picture…"
+msgstr "Ona bir resim göster…"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "Your agent"
+msgstr "Ajanınız"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A few minutes"
+msgstr "Birkaç dakika"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "As long as it needs"
+msgstr "Gerektiği kadar"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"It paints light and dark by hand. That can take half an hour, and uses more "
+"of your account."
+msgstr ""
+"Açık ve koyu modu elle çizer. Bu yarım saat sürebilir ve hesabınızdan daha "
+"fazlasını harcar."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "How long may it take?"
+msgstr "Ne kadar sürebilir?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Connect another agent"
+msgstr "Başka bir ajan bağla"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Connected: {names}. Say there what Glint should look like, and watch it here."
+msgstr ""
+"Bağlı: {names}. Glint'in nasıl görünmesini istediğinizi orada söyleyin, "
+"burada izleyin."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Glint finds no agent on this PC yet"
+msgstr "Glint bu bilgisayarda henüz bir ajan bulamıyor"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Say what Glint should look like, and your own AI agent makes it while you "
+"watch"
+msgstr ""
+"Glint'in nasıl görünmesini istediğinizi söyleyin; kendi yapay zekâ ajanınız "
+"gözünüzün önünde yapsın"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "For that you need an agent on this PC, and an account with its maker:"
+msgstr ""
+"Bunun için bu bilgisayarda bir ajan ve onu sunan şirkette bir hesap gerekir:"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Glint finds Claude Code, Gemini CLI and opencode by itself. Others you "
+"connect once."
+msgstr ""
+"Glint; Claude Code, Gemini CLI ve opencode'u kendisi bulur. Diğerlerini bir "
+"kez bağlamanız yeter."
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Look again"
+msgstr "Tekrar bak"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"{agent} uses your own account. It sees this look, your words and what you "
+"show it, and no other files."
+msgstr ""
+"{agent} sizin kendi hesabınızı kullanır. Bu görünümü, yazdıklarınızı ve ona "
+"gösterdiklerinizi görür, başka hiçbir dosyanızı görmez."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should it look like?"
+msgstr "Nasıl görünsün?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A place, an hour, something you love…"
+msgstr "Bir yer, günün bir saati, sevdiğiniz bir şey…"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Make it"
+msgstr "Yap"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Say it"
+msgstr "Gönder"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Or say what you would rather have"
+msgstr "Ya da ne istediğinizi yazın"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "{agent} is at work"
+msgstr "{agent} çalışıyor"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/file_list/cells.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/plugin_beside/aside.rs
+#: crates/glint-views/src/components/preview/data/draw.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+#: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Stop"
+msgstr "Durdur"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "You can look at other tabs meanwhile, or close the studio: it goes on."
+msgstr ""
+"Bu sırada başka sayfalara bakabilir ya da stüdyoyu kapatabilirsiniz: çalışma "
+"sürer."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What {agent} looks at"
+msgstr "{agent} şuna bakıyor"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Bring it back"
+msgstr "Geri getir"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Take it all back"
+msgstr "Hepsini geri al"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+msgid "Before and after"
+msgstr "Öncesi ve sonrası"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Save…"
+msgstr "Kaydet…"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/studio.rs
+msgid "All steps"
+msgstr "Tüm adımlar"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should be different?"
+msgstr "Ne farklı olsun?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A little warmer, and no rain"
+msgstr "Biraz daha sıcak, yağmur da olmasın"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should be different? Say it to {agent} in its own window."
+msgstr "Ne farklı olsun? Bunu {agent} programının kendi penceresine yazın."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Go on"
+msgstr "Devam et"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Let {agent} go on"
+msgstr "{agent} devam etsin"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Something new"
+msgstr "Yeni bir şey"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its colors"
+msgstr "Yalnızca renkleri"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its background"
+msgstr "Yalnızca arka planı"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its shapes"
+msgstr "Yalnızca şekilleri"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its folders and files"
+msgstr "Yalnızca klasörleri ve dosyaları"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its header and bars"
+msgstr "Yalnızca başlığı ve çubukları"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its letters"
+msgstr "Yalnızca yazı tipleri"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its stickers"
+msgstr "Yalnızca çıkartmaları"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "House of {name}"
+msgstr "{name} Hanedanı"
+
+#. first names, with a space between any two of them.
+#: crates/glint-studio/src/pages/arms.rs
+msgid "Olive Milo Zoe Otto Lily Theo"
+msgstr "Ayşe Cem Ada Efe Nehir Umut"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "A name"
+msgstr "Bir ad"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "Yours, or that of your team"
+msgstr "Sizinki ya da ekibinizinki"
+
+#: crates/glint-studio/src/pages/arms.rs crates/glint-studio/src/pages/start.rs
+#: crates/glint-studio/src/pages/taste.rs crates/glint-studio/src/pages/ways.rs
+msgid "Six others"
+msgstr "Altı tane daha"
+
+#: crates/glint-studio/src/pages/as_text.rs
+msgid "Its text"
+msgstr "Temanın metni"
+
+#: crates/glint-studio/src/pages/as_text.rs
+msgid "The text of the theme"
+msgstr "Temanın metni"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Under a lamp"
+msgstr "Lamba altında"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Rainy evening"
+msgstr "Yağmurlu akşam"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Sun on the horizon"
+msgstr "Ufukta güneş"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Snowfall"
+msgstr "Kar yağışı"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "All aglow"
+msgstr "Her yer ışıl ışıl"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "By the fire"
+msgstr "Ateş başında"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Clear night"
+msgstr "Bulutsuz gece"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Falling petals"
+msgstr "Dökülen taç yaprakları"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "No light"
+msgstr "Işık yok"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Old film"
+msgstr "Eski film"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "From one corner"
+msgstr "Tek köşeden"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Silent snow"
+msgstr "Sessiz kar"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Adjust the drawing"
+msgstr "Çizimi ayarla"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Show fewer"
+msgstr "Daha az göster"
+
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
+msgid "Show all"
+msgstr "Tümünü göster"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Draw them again"
+msgstr "Yeniden çiz"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Window"
+msgstr "Pencere"
+
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Pattern"
+msgstr "Desen"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Poster"
+msgstr "Afiş"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Color block"
+msgstr "Renk bloğu"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "One line"
+msgstr "Tek satır"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Thin capitals"
+msgstr "İnce büyük harfler"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Fading color"
+msgstr "Solan renk"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Title page"
+msgstr "Kapak sayfası"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Name on a block"
+msgstr "Blok üstünde ad"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "No header"
+msgstr "Başlık yok"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Quiet poster"
+msgstr "Sakin afiş"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Strip at the top"
+msgstr "Üstte şerit"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed island"
+msgstr "Ters renkli ada"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored strip"
+msgstr "Renkli şerit"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored island"
+msgstr "Renkli ada"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Island at the top"
+msgstr "Üstte ada"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed strip"
+msgstr "Ters renkli şerit"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Icons at the end"
+msgstr "Sonda simgeler"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Island in the corner"
+msgstr "Köşede ada"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored strip at the top"
+msgstr "Üstte renkli şerit"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Strip at the bottom"
+msgstr "Altta şerit"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed at the top"
+msgstr "Üstte ters renkli"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Tabs over the files"
+msgstr "Üstte sekmeler"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Paper folders"
+msgstr "Kağıt klasörler"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Tabs in the title bar"
+msgstr "Başlık çubuğunda sekmeler"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Sidebar on the other side"
+msgstr "Kenar çubuğu diğer tarafta"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Bare"
+msgstr "Yalın"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Folders and the other side"
+msgstr "Klasörler ve diğer taraf"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Compact and mirrored"
+msgstr "Sıkı ve aynalanmış"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Many files"
+msgstr "Çok sayıda dosya"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Desk"
+msgstr "Çalışma masası"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Compact folders"
+msgstr "Sıkı klasörler"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Layout"
+msgstr "Düzen"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Known colors"
+msgstr "Bilinen renkler"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "A picture…"
+msgstr "Resim…"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "The wallpaper"
+msgstr "Duvar kağıdı"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "An hour of the day"
+msgstr "Günün bir saati"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "This or that?"
+msgstr "Bu mu, şu mu?"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "A coat of arms"
+msgstr "Arma"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "A theme"
+msgstr "Tema"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "Something copied"
+msgstr "Kopyaladığınız bir şey"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/check.rs
+msgid "One thing is hard to read"
+msgstr "1 öğe zor okunuyor"
+
+#. a count other than one: {n} is the number
+#: crates/glint-studio/src/pages/check.rs
+msgid "{n} things are hard to read"
+msgstr "{n} öğe zor okunuyor"
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Readable"
+msgstr "Okunaklı yapıldı"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid "In the dark"
+msgstr "Koyu modda"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid "In the light"
+msgstr "Açık modda"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/check.rs crates/glint-studio/src/pages/find.rs
+msgid "1 more"
+msgstr "1 tane daha"
+
+#. a count other than one: {n} is the number
+#: crates/glint-studio/src/pages/check.rs crates/glint-studio/src/pages/find.rs
+msgid "{n} more"
+msgstr "{n} tane daha"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid ""
+"These are the theme's own colors. In the window, Glint makes weak text "
+"stronger itself."
+msgstr ""
+"Bunlar temanın kendi renkleri. Glint, kendi penceresinde soluk kalan metni "
+"güçlendirir."
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make it readable"
+msgstr "Okunaklı yap"
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Everything is easy to read"
+msgstr "Her şey kolay okunuyor"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Harmony"
+msgstr "Uyum"
+
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other colors"
+msgstr "Başka renkler"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "In these colors"
+msgstr "Bu renklerle"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "How much color"
+msgstr "Renk yoğunluğu"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "How much depth"
+msgstr "Derinlik"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Blend of two colors"
+msgstr "İkinci rengin payı"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Hard to read: {what}"
+msgstr "Zor okunuyor: {what}"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make the light side from this"
+msgstr "Açık modu bundan oluştur"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make the dark side from this"
+msgstr "Koyu modu bundan oluştur"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "The look in the light, and in the dark"
+msgstr "Görünümün açık ve koyu modu"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Swap their colors"
+msgstr "Renklerini değiş tokuş et"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the background"
+msgstr "Arka planın parlaklığı"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the accent"
+msgstr "Vurgu renginin parlaklığı"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the folders"
+msgstr "Klasörlerin parlaklığı"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the second color"
+msgstr "İkinci rengin parlaklığı"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the third color"
+msgstr "Üçüncü rengin parlaklığı"
+
+#: crates/glint-studio/src/pages/drawn.rs
+msgid "Another one"
+msgstr "Başka bir tane"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "{effect} taken off"
+msgstr "Kaldırıldı: {effect}"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Several effects go together"
+msgstr "Birkaç efekt birlikte kullanılabilir"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "No effects"
+msgstr "Efekt yok"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Take all off"
+msgstr "Hepsini kaldır"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Keep it like this"
+msgstr "Bu hâliyle kalsın"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Open the settings as a file, and paste it among the “schemes”"
+msgstr "Ayarları dosya olarak açın ve bunu “schemes” bölümüne yapıştırın"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Put it into the “themes” folder of an extension of your own"
+msgstr "Kendi uzantınızın “themes” klasörüne koyun"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Link it from your page, and write var(--window) for a color"
+msgstr "Sayfanıza bağlayın ve renk yerine var(--window) yazın"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Hundreds of programs have a builder that reads it"
+msgstr "Yüzlerce programın bunu okuyan bir tema oluşturucusu var"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Name it under “import” in alacritty.toml"
+msgstr "alacritty.toml dosyasında “import” altına adını yazın"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Put it into the “palettes” folder of the program"
+msgstr "Programın “palettes” klasörüne koyun"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid ""
+"Put it into the “.obsidian/snippets” folder of your notes, and turn it on "
+"under Appearance"
+msgstr ""
+"Notlarınızın “.obsidian/snippets” klasörüne koyun ve Görünüm bölümünden açın"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Open it with a plugin that reads design tokens"
+msgstr "Tasarım belirteçlerini (design tokens) okuyan bir eklentiyle açın"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Save the file"
+msgstr "Dosyayı kaydet"
+
+#: crates/glint-studio/src/pages/eyes.rs
+msgid "The icons can still be told apart"
+msgstr "Simgeler yine de ayırt edilebiliyor"
+
+#: crates/glint-studio/src/pages/eyes.rs
+msgid "What looks alike this way"
+msgstr "Böyle bakınca birbirine benzeyenler"
+
+#: crates/glint-studio/src/pages/famous.rs
+msgid ""
+"Palettes that people know from other programs, for the light and the dark"
+msgstr "Başka programlardan bilinen, hem açık hem koyu görünüm için paletler"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Lined paper"
+msgstr "Çizgili kağıt"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Photo album"
+msgstr "Fotoğraf albümü"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Every file a card"
+msgstr "Her dosya bir kart"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colorful names"
+msgstr "Renkli adlar"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Strong marks"
+msgstr "Belirgin seçim"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Index cards"
+msgstr "Not kartları"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Ledger"
+msgstr "Hesap defteri"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Prints on cards"
+msgstr "Kart üstünde baskılar"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Bookcase"
+msgstr "Kitaplık"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "A thin line"
+msgstr "İnce çizgi"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Pastel shapes"
+msgstr "Pastel şekiller"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Neon tubes"
+msgstr "Neon tüpler"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Pencil"
+msgstr "Kurşun kalem"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Large pixels"
+msgstr "Büyük pikseller"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Ink outlines"
+msgstr "Mürekkep çizgiler"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Stamped"
+msgstr "Ağaç baskı"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colored outlines"
+msgstr "Renkli dış çizgiler"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Old game"
+msgstr "Eski oyun"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Sugared"
+msgstr "Badem şekeri"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Silhouettes"
+msgstr "Siluetler"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colored pencils"
+msgstr "Boya kalemleri"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "One tube of light"
+msgstr "Tek neon tüp"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Faded prints"
+msgstr "Solmuş baskılar"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Tinted glass"
+msgstr "Renkli cam"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Quiet"
+msgstr "Sakin"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Rows and tiles"
+msgstr "Satırlar ve döşemeler"
+
+#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Icons"
+msgstr "Simgeler"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Your own icons"
+msgstr "Kendi simgeleriniz"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "Nothing matches that"
+msgstr "Hiçbir şey eşleşmiyor"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-views/src/components/answer_bar/controls.rs
+msgid "Options"
+msgstr "Seçenekler"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Effects"
+msgstr "Efektler"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Drawings"
+msgstr "Çizimler"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "What it is about"
+msgstr "Ne arıyorsunuz?"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Corners, neon, a forest…"
+msgstr "Köşeler, neon, bir orman…"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Options, effects, drawings and pages: all that the studio has"
+msgstr "Seçenekler, efektler, çizimler ve sayfalar: stüdyodaki her şey"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It needs a name"
+msgstr "Bir ad gerekli"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It is among your themes"
+msgstr "Temalarınız arasında"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It replaces your “{name}”"
+msgstr "“{name}” temanızın yerini alır"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It becomes a new theme of yours"
+msgstr "Yeni bir temanız olur"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Saved"
+msgstr "Kaydedildi"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+#: crates/glint-views/src/components/sidebar/workspaces.rs
+#: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/comment.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
+#: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/dialogs/tags/dialog.rs
+msgid "Save"
+msgstr "Kaydet"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/notices.rs
+msgid "Keep both"
+msgstr "İkisini de sakla"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Think of another name"
+msgstr "Başka bir ad bul"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "More tags"
+msgstr "Daha fazla etiket"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Tags, up to {n}"
+msgstr "Etiketler (en fazla {n})"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The dark has no colors of its own"
+msgstr "Koyu modun kendi renkleri yok"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The light has no colors of its own"
+msgstr "Açık modun kendi renkleri yok"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Some of it is hard to read in the dark"
+msgstr "Koyu modda bazı yerler zor okunuyor"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Some of it is hard to read in the light"
+msgstr "Açık modda bazı yerler zor okunuyor"
+
+#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "The light"
+msgstr "Işık"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The dark"
+msgstr "Koyu mod"
+
+#. the light and the dark side of a theme, both at once.
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Both"
+msgstr "İkisi de"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Made for"
+msgstr "Hangi mod için"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "How well it reads"
+msgstr "Okunaklılık"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "These help others find it and like it:"
+msgstr "Şunlar başkalarının onu bulup beğenmesine yardımcı olur:"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The theme gallery takes it once it has:"
+msgstr "Tema galerisi, şunlar tamamlanınca onu kabul eder:"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Share it"
+msgstr "Paylaşım"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Offer it to everyone"
+msgstr "Herkese sun"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Save its file"
+msgstr "Tema dosyasını kaydet"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Copy its text"
+msgstr "Tema metnini kopyala"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "A poster of it"
+msgstr "Temanın afişi"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "For other programs"
+msgstr "Diğer programlar için"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It has all that others look for in a theme"
+msgstr "Başkalarının bir temada aradığı her şey var"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Made by"
+msgstr "Hazırlayan"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Your name"
+msgstr "Adınız"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It began as “{name}” by {author}"
+msgstr "Kaynak: “{name}”, hazırlayan: {author}"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "About it"
+msgstr "Açıklama"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Look closer"
+msgstr "Yakından bakış"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Through other eyes"
+msgstr "Başkalarının gözünden"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "As a text"
+msgstr "Metin olarak"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Generation {n}"
+msgstr "{n}. kuşak"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "A second parent"
+msgstr "İkinci ebeveyn"
+
+#: crates/glint-studio/src/pages/garden.rs
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "Mix with another look"
+msgstr "Başka bir görünümle karıştır"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Other children"
+msgstr "Başka yavrular"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Breed this one"
+msgstr "Bundan yenilerini yetiştir"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "How wild they are"
+msgstr "Çılgınlık düzeyi"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "What stays as it is"
+msgstr "Olduğu gibi kalanlar"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Drops of water"
+msgstr "Su damlaları"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Window panes"
+msgstr "Pencere camları"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Frosted glass"
+msgstr "Buzlu cam"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Milk glass"
+msgstr "Süt camı"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Like Windows' menus"
+msgstr "Windows menüleri gibi"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "All of glass"
+msgstr "Tamamı camdan"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "No glass"
+msgstr "Cam yok"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Ice"
+msgstr "Buz"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Fog"
+msgstr "Sis"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Bottle glass"
+msgstr "Şişe camı"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "A thick pane"
+msgstr "Kalın bir cam"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Barely there"
+msgstr "Zar zor görünür"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Glass shows what is behind it, and there is little to see yet"
+msgstr "Cam, arkasındakini gösterir; orada ise henüz görülecek pek bir şey yok"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Put soft lights behind it"
+msgstr "Arkasına yumuşak ışıklar koy"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "January"
+msgstr "Ocak"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "February"
+msgstr "Şubat"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "March"
+msgstr "Mart"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "April"
+msgstr "Nisan"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "May"
+msgstr "Mayıs"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "June"
+msgstr "Haziran"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "July"
+msgstr "Temmuz"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "August"
+msgstr "Ağustos"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "September"
+msgstr "Eylül"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "October"
+msgstr "Ekim"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "November"
+msgstr "Kasım"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "December"
+msgstr "Aralık"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "The sky of a whole day"
+msgstr "Bütün bir günün gökyüzü"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "{name}, {time}"
+msgstr "{name}, {time}"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "Play the day"
+msgstr "Günü oynat"
+
+#. over the half of a picture with Glint as it looks now. The other half is in another theme.
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Now"
+msgstr "Şimdi"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "Another place"
+msgstr "Başka bir yer"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "All folders"
+msgstr "Tüm klasörler"
+
+#: crates/glint-studio/src/pages/icons.rs
+#: crates/glint-views/src/components/answer_bar/kinds.rs
+#: crates/glint-views/src/dialogs/marks_import/backend.rs
+msgid "All files"
+msgstr "Tüm dosyalar"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Tables"
+msgstr "E-tablolar"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Slides"
+msgstr "Sunumlar"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Books"
+msgstr "Kitaplar"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Data"
+msgstr "Veriler"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Scripts"
+msgstr "Betikler"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Disc images"
+msgstr "Disk görüntüleri"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Keys"
+msgstr "Anahtarlar"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Shortcuts"
+msgstr "Kısayollar"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Apps"
+msgstr "Uygulamalar"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "From here"
+msgstr "Yakınları"
+
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+#: crates/glint-views/src/components/style/choose.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Yours"
+msgstr "Sizinkiler"
+
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "From others"
+msgstr "Başkalarından"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "New ones"
+msgstr "Yeniler"
+
+#. a button that makes up other themes in the place of those that are shown.
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Others"
+msgstr "Başka fikirler"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "This one"
+msgstr "Bu görünüm"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "The other one"
+msgstr "Diğer görünüm"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "From the second look"
+msgstr "İkinci görünümden"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Begin with this theme"
+msgstr "Bu temayla başla"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Pasted"
+msgstr "Yapıştırılan"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "There is no theme in it"
+msgstr "İçinde tema yok"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "There is no theme and no color in it"
+msgstr "İçinde tema da renk de yok"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Open a file…"
+msgstr "Dosya aç…"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Colors or a theme"
+msgstr "Renkler ya da bir tema"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "#264653 #2a9d8f, the web address of a palette, a theme for VS Code…"
+msgstr "#264653 #2a9d8f, bir paletin web adresi, bir VS Code teması…"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Brown"
+msgstr "Kahverengi"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "All its colors"
+msgstr "Tüm renkleri"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "Make a theme of its colors"
+msgstr "Renklerinden tema yap"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "There are no colors in it"
+msgstr "İçinde renk yok"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "The color of the window"
+msgstr "Pencere rengi"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "There is no picture behind your windows"
+msgstr "Masaüstünüzde duvar kağıdı yok"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "by {author}"
+msgstr "{author} tarafından"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "Find a theme"
+msgstr "Tema bul"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "A name, a color, a word…"
+msgstr "Bir ad, bir renk, bir sözcük…"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "You haven't saved a theme yet"
+msgstr "Henüz bir tema kaydetmediniz"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid ""
+"Open the theme gallery once, and the themes that others have shared are here "
+"too"
+msgstr ""
+"Tema galerisini bir kez açın; başkalarının paylaştığı temalar da burada "
+"görünür"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/stickers.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Icon"
+msgstr "Simge"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Left out, as no icon is called so: {names}"
+msgstr "Bu adda bir simge olmadığı için atlandı: {names}"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-views/src/components/style/own.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
+msgid "Your drawing"
+msgstr "Çiziminiz"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Choose an SVG…"
+msgstr "SVG seç…"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Take it away"
+msgstr "Kaldır"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid ""
+"You can also drop files here. Several at once go by their names: for this "
+"icon that is {file}"
+msgstr ""
+"Dosyaları buraya da bırakabilirsiniz. Birkaçı birden adlarına göre "
+"dağıtılır: bu simge için ad {file}"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Use it as an icon"
+msgstr "Simge olarak kullan"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Along the bottom"
+msgstr "Alt kenar boyunca"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "In a corner"
+msgstr "Bir köşede"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Scattered"
+msgstr "Dağınık"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Beside the name"
+msgstr "Adın yanında"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "There is nothing to see in it"
+msgstr "İçinde görülecek bir şey yok"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Sticker"
+msgstr "Çıkartma"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Stick it on"
+msgstr "Pencereye yapıştır"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "Draw it in cells"
+msgstr "Karelerle çiz"
+
+#: crates/glint-studio/src/pages/pad/desk.rs
+msgid "Drawing"
+msgstr "Çizim"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "White"
+msgstr "Beyaz"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "Silver"
+msgstr "Gümüş"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "Cream"
+msgstr "Krem"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "A color on the pad"
+msgstr "Çizimdeki bir renk"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Your own color"
+msgstr "Kendi renginiz"
+
+#: crates/glint-studio/src/pages/pad/several.rs
+msgid "Pictures that go together"
+msgstr "Uyumlu resimler"
+
+#: crates/glint-studio/src/pages/pad/several.rs
+msgid "Several at once"
+msgstr "Birkaçı birden"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/pad/uses.rs
+msgid "There is room for one sticker"
+msgstr "En fazla 1 çıkartmaya yer var"
+
+#. a count other than one: {n} is the number
+#: crates/glint-studio/src/pages/pad/uses.rs
+msgid "There is room for {n} stickers"
+msgstr "En fazla {n} çıkartmaya yer var"
+
+#: crates/glint-studio/src/pages/pad.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Move"
+msgstr "Taşı"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "The pad"
+msgstr "Çizim alanı"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "The colors to draw with"
+msgstr "Çizim renkleri"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Undo a stroke"
+msgstr "Çizgiyi geri al"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Redo a stroke"
+msgstr "Çizgiyi yinele"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Flip"
+msgstr "Aynala"
+
+#: crates/glint-studio/src/pages/pad.rs
+#: crates/glint-views/src/components/style/stick/window.rs
+#: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
+msgid "Turn"
+msgstr "Döndür"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Draw an outline"
+msgstr "Dış çizgi ekle"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Begin another one"
+msgstr "Yeni bir çizime başla"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Cells per side"
+msgstr "Kenar başına kare"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "by {name}"
+msgstr "{name} tarafından"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Made in Glint"
+msgstr "Glint'te yapıldı"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Tall"
+msgstr "Dikey"
+
+#. a title over choices: the shape of the rings that the colors go out in.
+#: crates/glint-studio/src/pages/placard.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Shape"
+msgstr "Şekil"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Save the picture"
+msgstr "Resmi kaydet"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Save it as a drawing"
+msgstr "Vektörel çizim olarak kaydet"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "A drawing stays sharp at any size, but fewer programs can show it"
+msgstr ""
+"Vektörel çizim her boyutta net kalır, ama onu gösterebilen program daha azdır"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Snow in the mountains"
+msgstr "Dağlarda kar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Among the planets"
+msgstr "Gezegenler arasında"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Rain in the city"
+msgstr "Şehirde yağmur"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Falling blossom"
+msgstr "Dökülen çiçekler"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Coral reef"
+msgstr "Mercan resifi"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Meadow at night"
+msgstr "Çayırda gece"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Autumn in the forest"
+msgstr "Ormanda sonbahar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sunset on a screen"
+msgstr "Ekranda gün batımı"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Stars over the sea"
+msgstr "Deniz üstünde yıldızlar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Old poster"
+msgstr "Eski afiş"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Inside a computer"
+msgstr "Bilgisayarın içi"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sparks over the dunes"
+msgstr "Kumullar üstünde kıvılcımlar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pill and dots"
+msgstr "Hap ve noktalar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Box and icons"
+msgstr "Kutu ve simgeler"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Line and dots"
+msgstr "Çizgi ve noktalar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Only words"
+msgstr "Yalnızca metin"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Box and dots"
+msgstr "Kutu ve noktalar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pill and icons"
+msgstr "Hap ve simgeler"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sharp box"
+msgstr "Köşeli kutu"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Underlined"
+msgstr "Altı çizili"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Soft box"
+msgstr "Yumuşak kutu"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Slightly soft box"
+msgstr "Hafif yuvarlak kutu"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "On the other side"
+msgstr "Diğer tarafta"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Places only"
+msgstr "Yalnızca konumlar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Round outlines"
+msgstr "Yuvarlak dış çizgiler"
+
+#: crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Over the files"
+msgstr "Dosyaların üzerinde"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pills in color"
+msgstr "Renkli haplar"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sharp folders"
+msgstr "Köşeli klasörler"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Outlined in the sidebar"
+msgstr "Kenar çubuğunda dış çizgili"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Round card"
+msgstr "Yuvarlak kart"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Bold frame"
+msgstr "Kalın çerçeve"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Fine lines"
+msgstr "İnce çizgiler"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Square islands"
+msgstr "Köşeli adalar"
+
+#: crates/glint-studio/src/pages/put.rs
+msgid "Where should it go?"
+msgstr "Nereye kaydedilsin?"
+
+#: crates/glint-studio/src/pages/put.rs
+msgid "“{file}” is in “{folder}” now"
+msgstr "“{file}” artık “{folder}” klasöründe"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Soft card"
+msgstr "Yumuşak kart"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Comic"
+msgstr "Çizgi roman"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Technical drawing"
+msgstr "Teknik çizim"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Pebbles"
+msgstr "Çakıl taşları"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Newspaper"
+msgstr "Gazete"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Paper on a desk"
+msgstr "Masadaki kağıt"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Balloons"
+msgstr "Balonlar"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Glass plates"
+msgstr "Cam levhalar"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Tickets"
+msgstr "Biletler"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old computer"
+msgstr "Eski bilgisayar"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Toy blocks"
+msgstr "Oyuncak bloklar"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Fine frame"
+msgstr "İnce çerçeve"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Round buttons"
+msgstr "Yuvarlak düğmeler"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "All flat"
+msgstr "Her şey düz"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Cut stone"
+msgstr "Kesme taş"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Road signs"
+msgstr "Yol levhaları"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Typewriter"
+msgstr "Daktilo"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Headlines"
+msgstr "Manşetler"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "By hand"
+msgstr "El yazısı"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Invitation"
+msgstr "Davetiye"
+
+#. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
+#: crates/glint-studio/src/pages/shapes.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Terminal"
+msgstr "Terminal"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old book"
+msgstr "Eski kitap"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Felt pen"
+msgstr "Keçeli kalem"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Bold and plain"
+msgstr "Kalın ve sade"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Soft letters"
+msgstr "Yumuşak harfler"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Letterhead"
+msgstr "Antetli kağıt"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old web page"
+msgstr "Eski web sayfası"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Blackboard"
+msgstr "Kara tahta"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old windows"
+msgstr "Eski Windows"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Magazine"
+msgstr "Dergi"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "All but the colors"
+msgstr "Renkler dışında her şey"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Another background"
+msgstr "Başka bir arka plan"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other shapes and letters"
+msgstr "Başka şekiller ve yazı tipleri"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other folders and files"
+msgstr "Başka klasörler ve dosyalar"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other header and bars"
+msgstr "Başka başlık ve çubuklar"
+
+#: crates/glint-studio/src/pages/start.rs
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Surprise me"
+msgstr "Beni şaşırt"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "A word or a mood"
+msgstr "Bir sözcük ya da ruh hali"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Rainy night, candy, old maps…"
+msgstr "Yağmurlu gece, şeker, eski haritalar…"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Right-click a look to take only its colors, or another part of it"
+msgstr ""
+"Yalnızca renklerini ya da başka bir parçasını almak için bir görünüme sağ "
+"tıklayın"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "More like this"
+msgstr "Benzerleri"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Or begin with"
+msgstr "Ya da şununla başlayın"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Choose another look to see it beside this one"
+msgstr "Bununla yan yana görmek için başka bir görünüm seçin"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "From “{one}” to “{other}”"
+msgstr "Önce “{one}”, sonra “{other}”"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "All looks in a row"
+msgstr "Sırayla tüm görünümler"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "{time}, from “{name}”"
+msgstr "{time}, kaynak: “{name}”"
+
+#: crates/glint-studio/src/pages/steps.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Keep it"
+msgstr "Böyle kalsın"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "No longer keep it"
+msgstr "Artık kalmasın"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Compare others with it"
+msgstr "Diğerlerini bununla karşılaştır"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Every look you try is kept here, so you can come back to it"
+msgstr ""
+"Denediğiniz her görünüm burada saklanır; istediğinizde ona dönebilirsiniz"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Kept"
+msgstr "Kalıcı"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "All others"
+msgstr "Diğerleri"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Earlier ones"
+msgstr "Daha eskiler"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid ""
+"After 100 looks the oldest ones go, but never the first one or those you keep"
+msgstr ""
+"100 görünümden sonra en eskiler silinir; ilki ve kalıcı yaptıklarınız ise "
+"hiç silinmez"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Use it for more"
+msgstr "Başka kullanımlar"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "On all folders"
+msgstr "Tüm klasörlerde"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "As a pattern"
+msgstr "Desen olarak"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "As the icon of"
+msgstr "Şunun simgesi olarak"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Drawn for this look"
+msgstr "Bu görünüm için çizilenler"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Go on with this one"
+msgstr "Bu çizime devam et"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Something to begin with"
+msgstr "Başlangıç için hazır çizimler"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Another creature"
+msgstr "Başka bir yaratık"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Begin"
+msgstr "Başlangıç"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Shapes and text"
+msgstr "Şekiller ve metin"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Garden"
+msgstr "Bahçe"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Save and share"
+msgstr "Kaydet ve paylaş"
+
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "See it in the light"
+msgstr "Açık modda gör"
+
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "See it in the dark"
+msgstr "Koyu modda gör"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Point at a part"
+msgstr "Bir parçayı göster"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Find anything"
+msgstr "Her şeyi ara"
+
+#: crates/glint-studio/src/pages/svg.rs
+msgid ""
+"There can be nothing in it but shapes, so no texts, pictures or patterns"
+msgstr "İçinde yalnızca şekiller olabilir; metin, resim veya desen olamaz"
+
+#: crates/glint-studio/src/pages/svg.rs crates/glint-studio/src/pages/work.rs
+msgid "There is no room for more drawings"
+msgstr "Daha fazla çizim için yer yok"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Your taste: {words}"
+msgstr "Zevkiniz: {words}"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "That's enough"
+msgstr "Bu kadar yeter"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Take the one that you like better"
+msgstr "Daha çok beğendiğinizi seçin"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Neither of them"
+msgstr "İkisi de değil"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "{n} of {count}"
+msgstr "{n} / {count}"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Go on choosing"
+msgstr "Seçmeye devam et"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Forget my taste"
+msgstr "Zevkimi unut"
+
+#: crates/glint-studio/src/pages/work.rs
+msgid "As it was"
+msgstr "Önceki hâli"
+
+#: crates/glint-studio/src/pages/work.rs
+msgid "Several changes"
+msgstr "Birkaç değişiklik"
 
 #: crates/glint-ui/src/about.rs
 msgid "Diagnostics copied"
@@ -8641,28 +11007,6 @@ msgstr "İçindeki ayarlar ve diğer her şeyle birlikte"
 #: crates/glint-ui/src/data_folder/dialog.rs
 msgid "Copy the data of this Glint"
 msgstr "Bu Glint'in verilerini kopyala"
-
-#: crates/glint-ui/src/data_folder/dialog.rs
-#: crates/glint-ui/src/startup/toasts.rs
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/file_list/cells.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/plugin_beside/aside.rs
-#: crates/glint-views/src/components/preview/data/draw.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/settings/tools.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/media_tools.rs
-#: crates/glint-views/src/dialogs/plugin/market/about.rs
-#: crates/glint-views/src/dialogs/plugin/market/rows.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-#: crates/glint-views/src/notices.rs
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Stop"
-msgstr "Durdur"
 
 #. a button. The usual folder is the one in the person's AppData folder, where Glint keeps its data unless the person chose another one.
 #: crates/glint-ui/src/data_folder/dialog.rs crates/glint-ui/src/data_folder.rs
@@ -9667,12 +12011,6 @@ msgstr "{n} yol"
 msgid "{n} paths"
 msgstr "{n} yol"
 
-#. a copy button's tooltip for a moment after it was pressed.
-#: crates/glint-views/src/clipboard.rs
-#: crates/glint-views/src/components/preview/pdf/copy.rs
-msgid "Copied"
-msgstr "Kopyalandı"
-
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "Go to this address"
 msgstr "Bu adrese git"
@@ -10057,26 +12395,9 @@ msgstr "Windows iletişim kutusunda daha fazlası"
 msgid "Find"
 msgstr "Bul"
 
-#: crates/glint-views/src/components/answer_bar/controls.rs
-msgid "Options"
-msgstr "Seçenekler"
-
 #: crates/glint-views/src/components/answer_bar/draw.rs
 msgid "Select a folder"
 msgstr "Klasör seçin"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/text/edit.rs
-#: crates/glint-views/src/components/preview/text/unsaved.rs
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-#: crates/glint-views/src/components/style/saving.rs
-#: crates/glint-views/src/dialogs/comment.rs
-#: crates/glint-views/src/dialogs/folder_icon.rs
-#: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags/dialog.rs
-msgid "Save"
-msgstr "Kaydet"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/answer_bar/naming.rs
@@ -10149,12 +12470,6 @@ msgid "Replace {name}?"
 msgstr "{name} değiştirilsin mi?"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-#: crates/glint-views/src/notices.rs
-msgid "Keep both"
-msgstr "İkisini de sakla"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -10176,11 +12491,6 @@ msgstr "{program} içinde her zaman Windows iletişim kutusunu kullan"
 #: crates/glint-views/src/components/answer_bar/draw.rs
 msgid "Settings for file dialogs"
 msgstr "Dosya iletişim kutusu ayarları"
-
-#: crates/glint-views/src/components/answer_bar/kinds.rs
-#: crates/glint-views/src/dialogs/marks_import/backend.rs
-msgid "All files"
-msgstr "Tüm dosyalar"
 
 #: crates/glint-views/src/components/answer_bar/naming.rs
 msgid "There is no file called {name}"
@@ -12622,54 +14932,6 @@ msgid "Frequent folders"
 msgstr "Sık kullanılan klasörler"
 
 #: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "January"
-msgstr "Ocak"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "February"
-msgstr "Şubat"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "March"
-msgstr "Mart"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "April"
-msgstr "Nisan"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "May"
-msgstr "Mayıs"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "June"
-msgstr "Haziran"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "July"
-msgstr "Temmuz"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "August"
-msgstr "Ağustos"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "September"
-msgstr "Eylül"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "October"
-msgstr "Ekim"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "November"
-msgstr "Kasım"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "December"
-msgstr "Aralık"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "{month} {year}"
 msgstr "{month} {year}"
 
@@ -12760,11 +15022,6 @@ msgstr "Sembol"
 #: crates/glint-views/src/components/menus/alone.rs
 msgid "Show Glint's menu"
 msgstr "Glint'in menüsünü göster"
-
-#. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
-#: crates/glint-views/src/components/menus/custom.rs
-msgid "Terminal"
-msgstr "Terminal"
 
 #: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
@@ -13824,11 +16081,6 @@ msgid "Stopped at {n}"
 msgstr "{n}'te durduruldu"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/dialogs/history/where_it_went.rs
-msgid "Show all"
-msgstr "Tümünü göster"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Search again without the limit (Settings → Find files)"
 msgstr "Sınırsız tekrar arayın (Ayarlar → Dosyaları bul)"
 
@@ -13843,12 +16095,6 @@ msgid ""
 msgstr ""
 "Dosyaların içeriğinde de ara. Tüm sürücüyü taramak zaman aldığı için bu "
 "işlem yalnızca isteğiniz üzerine başlar"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/preview/text/edit.rs
-msgid "Saved"
-msgstr "Kaydedildi"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Take this search out of the sidebar"
@@ -16044,10 +18290,6 @@ msgstr ""
 "üzerinde görünür"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid "Over the files"
-msgstr "Dosyaların üzerinde"
-
-#: crates/glint-views/src/components/settings/appearance.rs
 msgid "In the status bar"
 msgstr "Durum çubuğunda"
 
@@ -16216,11 +18458,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Files and folders"
 msgstr "Dosyalar ve klasörler"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Icon"
-msgstr "Simge"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/menu_rows.rs
@@ -18030,10 +20267,6 @@ msgid "Lime"
 msgstr "Limon yeşili"
 
 #: crates/glint-views/src/components/settings/labels.rs
-msgid "Brown"
-msgstr "Kahverengi"
-
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
@@ -18328,11 +20561,6 @@ msgid "Browse"
 msgstr "Gezinme"
 
 #: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Layout"
-msgstr "Düzen"
-
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "Scenery"
 msgstr "Manzara"
 
@@ -18624,11 +20852,6 @@ msgstr "Sahne"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Day and night"
 msgstr "Gündüz ve gece"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Pattern"
-msgstr "Desen"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -19200,10 +21423,6 @@ msgid "Get the Studio"
 msgstr "Stüdyoyu al"
 
 #: crates/glint-views/src/components/settings/themes.rs
-msgid "Surprise me"
-msgstr "Beni şaşırt"
-
-#: crates/glint-views/src/components/settings/themes.rs
 msgid "Glint makes up a theme"
 msgstr "Glint bir tema uydurur"
 
@@ -19743,10 +21962,6 @@ msgstr "Vurgu renginden ince bir katman"
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "The picture fades out toward the window's edges"
 msgstr "Resim pencerenin kenarlarına doğru solar"
-
-#: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Effects"
-msgstr "Efektler"
 
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid ""
@@ -20563,11 +22778,6 @@ msgid "Words"
 msgstr "Sözcükler"
 
 #: crates/glint-views/src/components/style/choose.rs
-#: crates/glint-views/src/components/theme_gallery/title.rs
-msgid "Yours"
-msgstr "Sizinkiler"
-
-#: crates/glint-views/src/components/style/choose.rs
 msgid "Cat, moon, rocket…"
 msgstr "Kedi, ay, roket…"
 
@@ -20852,10 +23062,6 @@ msgid "Every other row a little darker"
 msgstr "Her ikinci satır biraz daha koyu"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "Icons"
-msgstr "Simgeler"
-
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "On every folder that has none of its own"
 msgstr "Kendi simgesi olmayan her klasörde"
 
@@ -20934,11 +23140,6 @@ msgstr "Çizim kullanılamadı"
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Choose a file"
 msgstr "Bir dosya seç"
-
-#: crates/glint-views/src/components/style/own.rs
-#: crates/glint-views/src/plugins/page/surface/pad/board.rs
-msgid "Your drawing"
-msgstr "Çiziminiz"
 
 #: crates/glint-views/src/components/style/own.rs
 msgid "Colors of the drawing"
@@ -21234,12 +23435,6 @@ msgstr "Alt alta eşit aralıklar"
 msgid "Drag the sticker"
 msgstr "Çıkartmayı sürükle"
 
-#: crates/glint-views/src/components/style/stick/window.rs
-#: crates/glint-views/src/components/style/stick.rs
-#: crates/glint-views/src/plugins/page/surface/pad/board.rs
-msgid "Turn"
-msgstr "Döndür"
-
 #: crates/glint-views/src/components/style/stick.rs
 msgid "{n} px"
 msgstr "{n} px"
@@ -21467,11 +23662,6 @@ msgid "Change it in the Studio"
 msgstr "Stüdyoda düzenle"
 
 #: crates/glint-views/src/components/theme_gallery/door.rs
-#: crates/glint-views/src/components/theme_gallery/menu.rs
-msgid "Bring it back"
-msgstr "Geri getir"
-
-#: crates/glint-views/src/components/theme_gallery/door.rs
 msgid "Your look from before"
 msgstr "Önceki görünümünüz"
 
@@ -21487,11 +23677,6 @@ msgstr "Hangi temaların gösterildiği"
 #: crates/glint-views/src/components/theme_gallery/foot.rs
 msgid "Moving"
 msgstr "Hareketli"
-
-#. a button that makes up other themes in the place of those that are shown.
-#: crates/glint-views/src/components/theme_gallery/foot.rs
-msgid "Others"
-msgstr "Başka fikirler"
 
 #: crates/glint-views/src/components/theme_gallery/foot.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
@@ -21593,11 +23778,6 @@ msgid "See some ideas"
 msgstr "Fikirlere bak"
 
 #: crates/glint-views/src/components/theme_gallery/poster.rs
-#: crates/glint-views/src/components/theme_gallery/room.rs
-msgid "by {author}"
-msgstr "{author} tarafından"
-
-#: crates/glint-views/src/components/theme_gallery/poster.rs
 msgid "Remove from your favorites"
 msgstr "Favorilerden kaldır"
 
@@ -21620,11 +23800,6 @@ msgstr "Sonraki tema"
 msgid "added {date}"
 msgstr "{date} tarihinde eklendi"
 
-#. over the half of a picture with Glint as it looks now. The other half is in another theme.
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-msgid "Now"
-msgstr "Şimdi"
-
 #. the line between the halves of a picture. It can be moved.
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "The line between the two"
@@ -21633,11 +23808,6 @@ msgstr "İki yarı arasındaki çizgi"
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Light or dark"
 msgstr "Açık veya koyu"
-
-#. the light and the dark side of a theme, both at once.
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-msgid "Both"
-msgstr "İkisi de"
 
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Beside mine"
@@ -21749,14 +23919,6 @@ msgid "Shows how it was before (F8)"
 msgstr "Önceki görünümü göster (F8)"
 
 #: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "See it in the light"
-msgstr "Açık modda gör"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "See it in the dark"
-msgstr "Koyu modda gör"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Make the bar larger (F9)"
 msgstr "Çubuğu büyüt (F9)"
 
@@ -21799,10 +23961,6 @@ msgstr "Çıkar"
 #: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Back to the look from before (Esc)"
 msgstr "Önceki görünüme dön (Esc)"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "Keep it"
-msgstr "Böyle kalsın"
 
 #: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Keep it (Enter)"
@@ -22717,12 +24875,6 @@ msgid "Move to the Recycle Bin"
 msgstr "Geri Dönüşüm Kutusu'na taşı"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-#: crates/glint-views/src/notices.rs
-#: crates/glint-views/src/plugins/page/wishes/plan.rs
-msgid "Move"
-msgstr "Taşı"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen"
 msgstr "{total} arasından {chosen} seçildi"
 
@@ -22749,10 +24901,6 @@ msgstr "Bulundu"
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
 msgstr "{n} seçildi"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Look again"
-msgstr "Tekrar bak"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”: {reason}"
@@ -24483,11 +26631,6 @@ msgid "In the marketplace it can't be changed any more."
 msgstr "Mağazaya girdikten sonra değiştirilemez."
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
-#: crates/glint-views/src/dialogs/submit_theme.rs
-msgid "Made by"
-msgstr "Hazırlayan"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "It begins with"
 msgstr "Başlangıç olarak"
 
@@ -25151,10 +27294,6 @@ msgstr "{0} bu sayfayı Glint'in herhangi bir yerinden gösterir"
 #: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "dark, calm, blue"
 msgstr "koyu, sakin, mavi"
-
-#: crates/glint-views/src/dialogs/submit_theme.rs
-msgid "About it"
-msgstr "Açıklama"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/submit_theme.rs
@@ -27080,10 +29219,6 @@ msgstr "{name}: {n} hata"
 msgid "Open the code"
 msgstr "Kodu aç"
 
-#: crates/glint-views/src/plugins/page/compare.rs
-msgid "Before and after"
-msgstr "Öncesi ve sonrası"
-
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "{name} ({keys})"
 msgstr "{name} ({keys})"
@@ -27299,11 +29434,6 @@ msgstr "Bu rengi kaldır"
 msgid "The colors between"
 msgstr "Aradaki renkler"
 
-#. a title over choices: the shape of the rings that the colors go out in.
-#: crates/glint-views/src/plugins/page/surface/fill.rs
-msgid "Shape"
-msgstr "Şekil"
-
 #. how many points a grid has: so many down, and so many across.
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "{rows} × {columns}"
@@ -27313,11 +29443,6 @@ msgstr "{rows} × {columns}"
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Points"
 msgstr "Noktalar"
-
-#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
-#: crates/glint-views/src/plugins/page/surface/handles.rs
-msgid "The light"
-msgstr "Işık"
 
 #. one of three things to take hold of in the window: the wind that snow and leaves drift with.
 #: crates/glint-views/src/plugins/page/surface/handles.rs
@@ -28309,9 +30434,6 @@ msgstr ""
 #~ msgid "Go to a line of a text"
 #~ msgstr "Metnin bir satırına gitme"
 
-#~ msgid "Make a theme of its colors"
-#~ msgstr "Renklerinden tema yap"
-
 #~ msgid "Undo the last change"
 #~ msgstr "Son değişikliği geri al"
 
@@ -28331,23 +30453,11 @@ msgstr ""
 #~ msgstr ""
 #~ "Buradakilerin hepsi için başka seçenekler; başka hiçbir şey değişmez"
 
-#~ msgid "Point at a part"
-#~ msgstr "Bir parçayı göster"
-
 #~ msgid "Press any part of the window to change it"
 #~ msgstr "Değiştirmek için pencerenin herhangi bir parçasına basın"
 
-#~ msgid "Rainy night, candy, old maps…"
-#~ msgstr "Yağmurlu gece, şeker, eski haritalar…"
-
 #~ msgid "A picture for the colors of the theme"
 #~ msgstr "Temanın renkleri için bir resim"
-
-#~ msgid "Make it"
-#~ msgstr "Oluştur"
-
-#~ msgid "A word or a mood"
-#~ msgstr "Bir sözcük ya da ruh hali"
 
 #~ msgid "From a picture…"
 #~ msgstr "Bir resimden…"
@@ -28370,12 +30480,6 @@ msgstr ""
 #~ msgstr ""
 #~ "Dosyaları buraya da bırakabilirsiniz: renkleri için bir resim, çıkartma "
 #~ "için bir SVG çizimi ya da bir tema."
-
-#~ msgid "Six others"
-#~ msgstr "Altı tane daha"
-
-#~ msgid "More like this"
-#~ msgstr "Buna benzer daha fazla"
 
 #~ msgid "Start over"
 #~ msgstr "Baştan başla"

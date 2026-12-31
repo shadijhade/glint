@@ -105,14 +105,35 @@ pub fn hash_of(text: &str) -> u32 {
 /// A seed that nobody has had yet.
 #[must_use]
 pub fn new_seed() -> f64 {
+    #[cfg(test)]
+    if let Some(seed) = tests::next_seed() {
+        return seed;
+    }
     // Each of these begins with keys that the system made up for it.
     let chance = std::collections::hash_map::RandomState::new().build_hasher().finish();
     f64::from(u32::try_from(chance >> 32).unwrap_or(0))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// The seed that comes next, where a test has them count up.
+        static SEEDS: Cell<Option<f64>> = const { Cell::new(None) };
+    }
+
+    /// From now on the seeds of this thread are `first`, the number after it, and so on.
+    pub(crate) fn seeds_from(first: f64) {
+        SEEDS.set(Some(first));
+    }
+
+    pub(super) fn next_seed() -> Option<f64> {
+        let seed = SEEDS.get();
+        SEEDS.set(seed.map(|seed| seed + 1.0));
+        seed
+    }
 
     #[test]
     fn the_same_seed_gives_what_it_gave_in_the_script() {

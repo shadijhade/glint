@@ -2732,6 +2732,7 @@ msgstr "Ostatnie"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2903,6 +2904,7 @@ msgstr "Otwórz Kosz w Glint"
 
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/theme_gallery/title.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
@@ -2924,6 +2926,8 @@ msgstr "W górę"
 #: crates/glint-model/src/groups.rs crates/glint-model/src/menu_rows.rs
 #: crates/glint-model/src/style/ink.rs
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/eyes.rs crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
@@ -2935,7 +2939,9 @@ msgid "Folders"
 msgstr "Foldery"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/menu_rows.rs crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-studio/src/pages/shapes.rs
+#: crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -3020,6 +3026,7 @@ msgstr "Usuń trwale"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
@@ -3038,6 +3045,7 @@ msgstr "Cofnij"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
@@ -3353,7 +3361,8 @@ msgid "Regular expression, inside files"
 msgstr "Wyrażenie regularne (w treści plików)"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-studio/src/pages/icons.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/palette/commands.rs
 #: crates/glint-views/src/components/settings/frame.rs
@@ -3454,6 +3463,10 @@ msgstr "Przechodzenie do folderów"
 #: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/check.rs
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/preview/inside.rs
@@ -3896,6 +3909,7 @@ msgstr "Dowolny folder"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
 #: crates/glint-model/src/plugins.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3909,20 +3923,21 @@ msgstr "Obrazy"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "Wideo"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr "Muzyka"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3940,6 +3955,7 @@ msgstr "Najpierw pliki"
 
 #. a list has its folders and files in one order, with neither of them first.
 #: crates/glint-model/src/entries/sort.rs
+#: crates/glint-studio/src/pages/mixing.rs
 msgid "Mixed"
 msgstr "Wymieszane"
 
@@ -3954,6 +3970,7 @@ msgstr "Audio"
 
 #. the title of the settings about zip and 7z files.
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
@@ -3961,7 +3978,7 @@ msgid "Archives"
 msgstr "Archiwa"
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3984,11 +4001,11 @@ msgstr "Pliki systemowe"
 msgid "Disk images"
 msgstr "Obrazy dysków"
 
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-studio/src/pages/icons.rs
 msgid "Databases"
 msgstr "Bazy danych"
 
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Fonts"
 msgstr "Czcionki"
@@ -4176,6 +4193,7 @@ msgid "Gigantic"
 msgstr "Gigantyczny"
 
 #: crates/glint-model/src/groups.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/stickers.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Nothing"
 msgstr "Brak"
@@ -4324,6 +4342,7 @@ msgid "Picture"
 msgstr "Obraz"
 
 #: crates/glint-model/src/menu_rows.rs
+#: crates/glint-studio/src/pages/elsewhere.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Program"
 msgstr "Program"
@@ -4856,6 +4875,7 @@ msgid "Places"
 msgstr "Miejsca"
 
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -4863,6 +4883,7 @@ msgid "Home"
 msgstr "Domowy"
 
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
@@ -4878,6 +4899,7 @@ msgid "What's new"
 msgstr "Co nowego"
 
 #: crates/glint-model/src/plugins/check.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Code"
 msgstr "Kod"
@@ -4933,6 +4955,7 @@ msgid "On files and folders"
 msgstr "Na plikach i folderach"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/pad/arranged.rs
 #: crates/glint-views/src/components/settings/files.rs
 msgid "In the sidebar"
 msgstr "W pasku bocznym"
@@ -4943,7 +4966,9 @@ msgid "In the command palette"
 msgstr "Na palecie poleceń"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4951,7 +4976,9 @@ msgid "Blue"
 msgstr "Niebieski"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4959,7 +4986,9 @@ msgid "Purple"
 msgstr "Fioletowy"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4967,7 +4996,9 @@ msgid "Pink"
 msgstr "Różowy"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4975,7 +5006,9 @@ msgid "Red"
 msgstr "Czerwony"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4983,7 +5016,9 @@ msgid "Orange"
 msgstr "Pomarańczowy"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4991,7 +5026,9 @@ msgid "Yellow"
 msgstr "Żółty"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4999,7 +5036,9 @@ msgid "Green"
 msgstr "Zielony"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -5007,6 +5046,7 @@ msgid "Teal"
 msgstr "Morski"
 
 #: crates/glint-model/src/plugins/make.rs
+#: crates/glint-studio/src/pages/of_picture.rs
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Gray"
 msgstr "Szary"
@@ -5076,6 +5116,8 @@ msgstr "Wtyczki"
 
 #: crates/glint-model/src/style/craft/blend.rs crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/harmony.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/components/style/rows.rs
 msgid "One color"
 msgstr "Jeden kolor"
@@ -5101,6 +5143,7 @@ msgid "Between points"
 msgstr "Między punktami"
 
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-studio/src/pages/effects.rs
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Strength"
 msgstr "Siła"
@@ -5601,6 +5644,7 @@ msgstr "Żar"
 #: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/drawn/reeds.rs
 #: crates/glint-studio/src/making/effects/alive/lights.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Fireflies"
 msgstr "Świetliki"
 
@@ -5704,6 +5748,7 @@ msgid "The text color"
 msgstr "Kolor tekstu"
 
 #: crates/glint-model/src/style/ink.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Quiet text"
 msgstr "Tekst pomocniczy"
 
@@ -5724,6 +5769,10 @@ msgstr "Menu i okna dialogowe"
 #: crates/glint-studio/src/making/drawn/lights.rs
 #: crates/glint-studio/src/making/drawn/terrazzo.rs
 #: crates/glint-studio/src/making/drawn/tiles.rs
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
@@ -5732,20 +5781,25 @@ msgstr "Kolory"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 msgid "Background"
 msgstr "Tło"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Shapes"
 msgstr "Kształty"
 
 #: crates/glint-model/src/style/make.rs
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-studio/src/pages/bars.rs
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Header"
 msgstr "Nagłówek"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-studio/src/pages/bars.rs
 #: crates/glint-views/src/components/command_bar/place.rs
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
@@ -5823,11 +5877,15 @@ msgstr "Projekty z kodem"
 msgid "Search results"
 msgstr "Wyniki wyszukiwania"
 
-#: crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/style/parts.rs crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 msgid "Header and bars"
 msgstr "Nagłówek i paski"
 
 #: crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/preview/choose.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -5838,6 +5896,9 @@ msgid "Text"
 msgstr "Tekst"
 
 #: crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/plugins/page/surface/handles.rs
 msgid "Stickers"
@@ -5921,6 +5982,8 @@ msgid "Very thick"
 msgstr "Bardzo grube"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
 msgid "Compact"
 msgstr "Zwarte"
 
@@ -5931,6 +5994,7 @@ msgid "Regular"
 msgstr "Normalny"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/pages/placard.rs
 msgid "Wide"
 msgstr "Szeroko"
 
@@ -5939,10 +6003,12 @@ msgid "Airy"
 msgstr "Przestronnie"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/bars.rs
 msgid "Part of the window"
 msgstr "Część okna"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Floating"
 msgstr "Pływający"
 
@@ -6000,6 +6066,7 @@ msgid "Blocks"
 msgstr "Bloki"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/pages/files.rs
 msgid "Striped"
 msgstr "W paski"
 
@@ -6093,6 +6160,7 @@ msgid "Newest"
 msgstr "Najnowsze"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/pages/finish.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -6109,6 +6177,7 @@ msgid "Name"
 msgstr "Nazwa"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/pages/of_picture.rs
 #: crates/glint-views/src/components/icon_choice.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/day.rs
@@ -6120,6 +6189,7 @@ msgstr "Kolor"
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-studio/src/making/drawn/glass.rs
 #: crates/glint-studio/src/making/effects.rs
+#: crates/glint-studio/src/pages/background.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -6164,6 +6234,7 @@ msgid "Folder header"
 msgstr "Nagłówek folderu"
 
 #: crates/glint-model/src/style/sticker.rs
+#: crates/glint-studio/src/pages/pad/arranged.rs
 msgid "Out of the header"
 msgstr "Poza nagłówek"
 
@@ -6260,6 +6331,7 @@ msgid "Bobs"
 msgstr "Kiwa się"
 
 #: crates/glint-model/src/style/sticker.rs
+#: crates/glint-studio/src/pages/colors.rs
 msgid "Light and dark"
 msgstr "Jasny i ciemny"
 
@@ -6276,6 +6348,7 @@ msgid "Keywords"
 msgstr "Słowa kluczowe"
 
 #: crates/glint-model/src/style/syntax.rs
+#: crates/glint-studio/src/pages/icons.rs
 msgid "Texts"
 msgstr "Teksty"
 
@@ -6359,7 +6432,8 @@ msgstr "Miękkie"
 msgid "Very round"
 msgstr "Bardzo okrągłe"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
 msgid "Roomy"
 msgstr "Przestronne"
 
@@ -6377,7 +6451,7 @@ msgstr "Jak na plakacie"
 msgid "Folder tabs"
 msgstr "Karty jak teczki"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/stickers.rs
 msgid "In the title bar"
 msgstr "Na pasku tytułu"
 
@@ -6423,6 +6497,7 @@ msgid "From below"
 msgstr "Z dołu"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "From two corners"
 msgstr "Z dwóch rogów"
 
@@ -6472,7 +6547,7 @@ msgstr "Liście"
 msgid "Confetti"
 msgstr "Konfetti"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
@@ -6533,6 +6608,7 @@ msgid "Circuit board"
 msgstr "Płytka drukowana"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Falling leaves"
 msgstr "Spadające liście"
 
@@ -6541,6 +6617,7 @@ msgid "Falling code"
 msgstr "Spadający kod"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Old screen"
@@ -6551,6 +6628,7 @@ msgid "Grain"
 msgstr "Ziarno"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Dark edges"
 msgstr "Ciemne brzegi"
 
@@ -6564,11 +6642,12 @@ msgstr "Wyraźne"
 msgid "Strong"
 msgstr "Grube"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "Card"
 msgstr "Kartka"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Islands"
 msgstr "Wyspy"
 
@@ -6624,7 +6703,7 @@ msgstr "Kartki"
 msgid "Prints"
 msgstr "Odbitki"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 msgid "Shelves"
 msgstr "Półki"
 
@@ -6632,7 +6711,7 @@ msgstr "Półki"
 msgid "Box"
 msgstr "Ramka"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
 msgid "Pill"
 msgstr "Kapsuła"
 
@@ -6672,7 +6751,7 @@ msgstr "Windows"
 msgid "Fill"
 msgstr "Wypełnienie"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
 msgid "Full color"
 msgstr "Pełny kolor"
 
@@ -6693,6 +6772,8 @@ msgid "Your own frame"
 msgstr "Własna ramka"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Glass"
 msgstr "Szkło"
@@ -6709,7 +6790,7 @@ msgstr "Szkic"
 msgid "Muted"
 msgstr "Stonowane"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/components/style/rows.rs
 msgid "Two colors"
 msgstr "Dwa kolory"
@@ -6735,7 +6816,7 @@ msgstr "Jak w Windows"
 msgid "In line with the files"
 msgstr "Równo z plikami"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "In the middle"
 msgstr "Pośrodku"
 
@@ -6763,7 +6844,7 @@ msgstr "Bez zmian"
 msgid "Capitals"
 msgstr "Wielkie litery"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "Small letters"
 msgstr "Małe litery"
 
@@ -6897,6 +6978,126 @@ msgid ""
 msgstr ""
 "„{term}”: datę zapisuje się np. jako taken:2024, taken:2024-06-15, "
 "taken:>2023-06 lub taken:7d"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the background"
+msgstr "Rysuje tło"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the header"
+msgstr "Rysuje nagłówek"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a pattern"
+msgstr "Rysuje wzór"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the folders"
+msgstr "Rysuje foldery"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the files"
+msgstr "Rysuje pliki"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the icons in the sidebar"
+msgstr "Rysuje ikony na pasku bocznym"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sticker"
+msgstr "Rysuje naklejkę"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at the header"
+msgstr "Ogląda nagłówek"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at the folders and files"
+msgstr "Ogląda foldery i pliki"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the light"
+msgstr "Ogląda to w trybie jasnym"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the dark"
+msgstr "Ogląda to w trybie ciemnym"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the light and in the dark"
+msgstr "Ogląda to w trybie jasnym i ciemnym"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Reads how a theme is made"
+msgstr "Czyta, jak powstaje motyw"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at what you show it"
+msgstr "Ogląda to, co mu pokazujesz"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks through the colors and shapes"
+msgstr "Przegląda kolory i kształty"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at a drawing again"
+msgstr "Jeszcze raz ogląda rysunek"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Changes colors and shapes"
+msgstr "Zmienia kolory i kształty"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sign for the title bar"
+msgstr "Rysuje znak na pasek tytułu"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sign for the folders"
+msgstr "Rysuje znak na foldery"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks for ideas"
+msgstr "Szuka pomysłów"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Takes one of the ideas"
+msgstr "Bierze jeden z pomysłów"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Lays an effect over everything"
+msgstr "Nakłada efekt na wszystko"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes the light side"
+msgstr "Robi tryb jasny"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes the dark side"
+msgstr "Robi tryb ciemny"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes everything easy to read"
+msgstr "Poprawia czytelność"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Checks that everything can be read"
+msgstr "Sprawdza, czy wszystko da się odczytać"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes looks for you to choose from"
+msgstr "Przygotowuje wyglądy do wyboru"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Takes back what it did last"
+msgstr "Cofa ostatnie kroki"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Gives it a name"
+msgstr "Nadaje nazwę"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Works on the look"
+msgstr "Pracuje nad wyglądem"
 
 #: crates/glint-studio/src/making/arms/charges.rs
 #: crates/glint-studio/src/making/pixels/begins.rs
@@ -7139,7 +7340,7 @@ msgstr "Tylko kolory i opcje, które Glint zna"
 msgid "Drawings made of nothing but shapes"
 msgstr "Rysunki złożone tylko z kształtów"
 
-#: crates/glint-studio/src/making/check.rs
+#: crates/glint-studio/src/making/check.rs crates/glint-studio/src/pages/svg.rs
 msgid "Drawings of 64 KB at the most"
 msgstr "Rysunki o rozmiarze do 64 KB"
 
@@ -7743,6 +7944,7 @@ msgid "Everything is paler the further away it is"
 msgstr "Im dalej, tym wszystko bledsze"
 
 #: crates/glint-studio/src/making/effects/light.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Under water"
 msgstr "Pod wodą"
 
@@ -8196,10 +8398,13 @@ msgid "Blue hour"
 msgstr "Błękitna godzina"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Accent"
 msgstr "Kolor wiodący"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Second color"
 msgstr "Drugi kolor"
 
@@ -8212,6 +8417,7 @@ msgid "Soft gray"
 msgstr "Delikatna szarość"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Ink"
 msgstr "Tusz"
 
@@ -8401,6 +8607,2178 @@ msgstr "Obsidian"
 #: crates/glint-studio/src/making/take.rs
 msgid "Figma and other design tools"
 msgstr "Figma i inne narzędzia do projektowania"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Type this once in a terminal"
+msgstr "Wpisz to raz w terminalu"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Most programs that can use an MCP server take this in their settings"
+msgstr ""
+"Większość programów, które obsługują serwery MCP, przyjmuje to w swoich "
+"ustawieniach"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Choose {menu} there, and put this into the file that it shows"
+msgstr "Wybierz tam {menu} i wklej to do pliku, który się pokaże"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Put this at the end of the file {file}"
+msgstr "Wklej to na końcu pliku {file}"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Put this into the file {file}"
+msgstr "Wklej to do pliku {file}"
+
+#. a copy button's tooltip for a moment after it was pressed.
+#: crates/glint-studio/src/pages/agent/connect.rs
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied"
+msgstr "Skopiowano"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Copy it"
+msgstr "Kopiuj"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Another program"
+msgstr "Inny program"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Connected: {names}"
+msgstr "Połączono: {names}"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Watch {agent}"
+msgstr "Zobacz, co robi {agent}"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "The program with your agent"
+msgstr "Program z Twoim agentem"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"If the file has a list of servers already, add only the part “theme-studio” "
+"to it"
+msgstr ""
+"Jeśli w pliku jest już lista serwerów, dodaj do niej tylko część "
+"„theme-studio”"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"Then start the program again, and tell your agent there what Glint should "
+"look like"
+msgstr ""
+"Potem uruchom program ponownie i powiedz tam agentowi, jak ma wyglądać Glint"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"It can change the look as long as the studio is open here, and you see each "
+"step"
+msgstr ""
+"Może zmieniać wygląd, dopóki studio jest tu otwarte, a Ty widzisz każdy krok"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Harbor at night"
+msgstr "Schronisko zimą"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A small harbor at night: ink-blue water, warm windows, one green lamp at the "
+"end of the pier"
+msgstr ""
+"Schronisko w górach w środku zimy: śnieg po same okna, ciepłe światło i dym "
+"z komina"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Grandmother's kitchen"
+msgstr "Kuchnia babci"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"My grandmother's kitchen on a summer morning: blue and white tiles, lemons, "
+"a lace curtain"
+msgstr ""
+"Kuchnia babci w sierpniu: słoiki z konfiturą, maki na obrusie, niebieska "
+"emalia i słońce na podłodze"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Neon in the rain"
+msgstr "Jezioro o świcie"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A narrow street in the rain, long after midnight: pink and turquoise neon on "
+"wet asphalt"
+msgstr ""
+"Jezioro na Mazurach o świcie: mgła nad wodą, trzciny, żółta łódka i różowe "
+"niebo"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Station on the moon"
+msgstr "Ostatni tramwaj"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A small station on the moon: white panels, thin orange lines, the earth low "
+"over the horizon"
+msgstr ""
+"Ostatni tramwaj w deszczową noc: mokry bruk, bursztynowe latarnie i czerwone "
+"światła"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} was stopped as the studio closed"
+msgstr "{agent} przerwał pracę, gdy studio zostało zamknięte"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} begins to change the look. You can watch it under “Your agent”."
+msgstr "{agent} zaczyna zmieniać wygląd. Możesz to oglądać w „Twój agent”."
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} is done"
+msgstr "{agent}: gotowe"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "Make it look like what I show you"
+msgstr "Niech wygląda jak to, co ci pokazuję"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "Asks you: {question}"
+msgstr "Pyta Cię: {question}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} asks you: {question}"
+msgstr "{agent} pyta Cię: {question}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "I take {name}"
+msgstr "Biorę {name}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+#: crates/glint-studio/src/pages/agent.rs
+msgid "None of these"
+msgstr "Żaden z nich"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "“{words}”"
+msgstr "„{words}”"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "A picture"
+msgstr "Obraz"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Show it to your agent"
+msgstr "Pokaż swojemu agentowi"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Show it a picture…"
+msgstr "Pokaż mu obraz…"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "Your agent"
+msgstr "Twój agent"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A few minutes"
+msgstr "Kilka minut"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "As long as it needs"
+msgstr "Ile będzie trzeba"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"It paints light and dark by hand. That can take half an hour, and uses more "
+"of your account."
+msgstr ""
+"Maluje ręcznie jasny i ciemny tryb. Może to potrwać pół godziny i zużywa "
+"więcej z limitu Twojego konta."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "How long may it take?"
+msgstr "Jak długo może to trwać?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Connect another agent"
+msgstr "Połącz innego agenta"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Connected: {names}. Say there what Glint should look like, and watch it here."
+msgstr "Połączono: {names}. Powiedz tam, jak ma wyglądać Glint, i patrz tutaj."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Glint finds no agent on this PC yet"
+msgstr "Glint nie znajduje jeszcze żadnego agenta na tym komputerze"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Say what Glint should look like, and your own AI agent makes it while you "
+"watch"
+msgstr ""
+"Powiedz, jak ma wyglądać Glint, a Twój własny agent AI zrobi to na Twoich "
+"oczach"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "For that you need an agent on this PC, and an account with its maker:"
+msgstr "Potrzebujesz do tego agenta na tym komputerze i konta u jego dostawcy:"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Glint finds Claude Code, Gemini CLI and opencode by itself. Others you "
+"connect once."
+msgstr ""
+"Claude Code, Gemini CLI i opencode Glint znajduje sam. Innych wystarczy raz "
+"połączyć."
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Look again"
+msgstr "Szukaj ponownie"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"{agent} uses your own account. It sees this look, your words and what you "
+"show it, and no other files."
+msgstr ""
+"{agent} korzysta z Twojego własnego konta. Widzi ten wygląd, Twoje słowa i "
+"to, co mu pokażesz, ale żadnych innych plików."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should it look like?"
+msgstr "Jak to ma wyglądać?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A place, an hour, something you love…"
+msgstr "Miejsce, pora dnia, coś, co kochasz…"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Make it"
+msgstr "Zrób to"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Say it"
+msgstr "Wyślij"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Or say what you would rather have"
+msgstr "Albo powiedz, co wolisz"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "{agent} is at work"
+msgstr "{agent} pracuje"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/file_list/cells.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/plugin_beside/aside.rs
+#: crates/glint-views/src/components/preview/data/draw.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+#: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Stop"
+msgstr "Zatrzymaj"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "You can look at other tabs meanwhile, or close the studio: it goes on."
+msgstr ""
+"W tym czasie możesz przeglądać inne strony albo zamknąć studio: praca trwa "
+"dalej."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What {agent} looks at"
+msgstr "Na co patrzy {agent}"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Bring it back"
+msgstr "Przywróć"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Take it all back"
+msgstr "Cofnij wszystko"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+msgid "Before and after"
+msgstr "Przed i po"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Save…"
+msgstr "Zapisz…"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/studio.rs
+msgid "All steps"
+msgstr "Wszystkie kroki"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should be different?"
+msgstr "Co ma być inaczej?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A little warmer, and no rain"
+msgstr "Trochę cieplej i bez deszczu"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should be different? Say it to {agent} in its own window."
+msgstr "Co ma być inaczej? Napisz to w oknie programu {agent}."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Go on"
+msgstr "Dalej"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Let {agent} go on"
+msgstr "Pozwól działać dalej: {agent}"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Something new"
+msgstr "Coś nowego"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its colors"
+msgstr "Tylko jego kolory"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its background"
+msgstr "Tylko jego tło"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its shapes"
+msgstr "Tylko jego kształty"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its folders and files"
+msgstr "Tylko jego foldery i pliki"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its header and bars"
+msgstr "Tylko jego nagłówek i paski"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its letters"
+msgstr "Tylko jego czcionki"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its stickers"
+msgstr "Tylko jego naklejki"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "House of {name}"
+msgstr "Ród {name}"
+
+#. first names, with a space between any two of them.
+#: crates/glint-studio/src/pages/arms.rs
+msgid "Olive Milo Zoe Otto Lily Theo"
+msgstr "Franek Kasia Tomek Maja Oskar Zosia"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "A name"
+msgstr "Imię lub nazwa"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "Yours, or that of your team"
+msgstr "Twoje albo Twojego zespołu"
+
+#: crates/glint-studio/src/pages/arms.rs crates/glint-studio/src/pages/start.rs
+#: crates/glint-studio/src/pages/taste.rs crates/glint-studio/src/pages/ways.rs
+msgid "Six others"
+msgstr "Sześć innych"
+
+#: crates/glint-studio/src/pages/as_text.rs
+msgid "Its text"
+msgstr "Tekst motywu"
+
+#: crates/glint-studio/src/pages/as_text.rs
+msgid "The text of the theme"
+msgstr "Tekst motywu"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Under a lamp"
+msgstr "Pod lampą"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Rainy evening"
+msgstr "Deszczowy wieczór"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Sun on the horizon"
+msgstr "Słońce na horyzoncie"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Snowfall"
+msgstr "Pada śnieg"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "All aglow"
+msgstr "Wszystko w blasku"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "By the fire"
+msgstr "Przy ogniu"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Clear night"
+msgstr "Pogodna noc"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Falling petals"
+msgstr "Opadające płatki"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "No light"
+msgstr "Bez światła"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Old film"
+msgstr "Stary film"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "From one corner"
+msgstr "Z jednego rogu"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Silent snow"
+msgstr "Cichy śnieg"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Adjust the drawing"
+msgstr "Dostosuj rysunek"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Show fewer"
+msgstr "Pokaż mniej"
+
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
+msgid "Show all"
+msgstr "Pokaż wszystkie"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Draw them again"
+msgstr "Narysuj je od nowa"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Window"
+msgstr "Okno"
+
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Pattern"
+msgstr "Wzór"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Poster"
+msgstr "Plakat"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Color block"
+msgstr "Blok koloru"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "One line"
+msgstr "Jeden wiersz"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Thin capitals"
+msgstr "Cienkie wersaliki"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Fading color"
+msgstr "Zanikający kolor"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Title page"
+msgstr "Strona tytułowa"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Name on a block"
+msgstr "Nazwa na bloku"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "No header"
+msgstr "Bez nagłówka"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Quiet poster"
+msgstr "Spokojny plakat"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Strip at the top"
+msgstr "Pas u góry"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed island"
+msgstr "Wyspa w negatywie"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored strip"
+msgstr "Kolorowy pas"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored island"
+msgstr "Kolorowa wyspa"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Island at the top"
+msgstr "Wyspa u góry"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed strip"
+msgstr "Pas w negatywie"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Icons at the end"
+msgstr "Ikony na końcu"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Island in the corner"
+msgstr "Wyspa w rogu"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored strip at the top"
+msgstr "Kolorowy pas u góry"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Strip at the bottom"
+msgstr "Pas u dołu"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed at the top"
+msgstr "W negatywie u góry"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Tabs over the files"
+msgstr "Karty nad plikami"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Paper folders"
+msgstr "Papierowe teczki"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Tabs in the title bar"
+msgstr "Karty na pasku tytułu"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Sidebar on the other side"
+msgstr "Pasek po drugiej stronie"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Bare"
+msgstr "Nic zbędnego"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Folders and the other side"
+msgstr "Teczki i druga strona"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Compact and mirrored"
+msgstr "Zwarte i lustrzane"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Many files"
+msgstr "Dużo plików"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Desk"
+msgstr "Biurko"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Compact folders"
+msgstr "Zwarte teczki"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Layout"
+msgstr "Układ"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Known colors"
+msgstr "Znane kolory"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "A picture…"
+msgstr "Obraz…"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "The wallpaper"
+msgstr "Tapeta"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "An hour of the day"
+msgstr "Pora dnia"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "This or that?"
+msgstr "To czy tamto?"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "A coat of arms"
+msgstr "Herb"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "A theme"
+msgstr "Motyw"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "Something copied"
+msgstr "Coś skopiowanego"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/check.rs
+msgid "One thing is hard to read"
+msgstr "Jeden element trudno odczytać"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-studio/src/pages/check.rs
+msgid "{n} things are hard to read"
+msgstr "{n} elementów trudno odczytać"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} things are hard to read"
+msgstr "{n} elementy trudno odczytać"
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Readable"
+msgstr "Poprawiono czytelność"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid "In the dark"
+msgstr "W trybie ciemnym"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid "In the light"
+msgstr "W trybie jasnym"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/check.rs crates/glint-studio/src/pages/find.rs
+msgid "1 more"
+msgstr "Jeszcze 1"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-studio/src/pages/check.rs crates/glint-studio/src/pages/find.rs
+msgid "{n} more"
+msgstr "Jeszcze {n}"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} more"
+msgstr "Jeszcze {n}"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid ""
+"These are the theme's own colors. In the window, Glint makes weak text "
+"stronger itself."
+msgstr ""
+"To własne kolory motywu. W swoim oknie Glint sam wzmacnia słabo widoczny "
+"tekst."
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make it readable"
+msgstr "Popraw czytelność"
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Everything is easy to read"
+msgstr "Wszystko da się łatwo odczytać"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Harmony"
+msgstr "Harmonia"
+
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other colors"
+msgstr "Inne kolory"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "In these colors"
+msgstr "W tych kolorach"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "How much color"
+msgstr "Nasycenie"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "How much depth"
+msgstr "Głębia"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Blend of two colors"
+msgstr "Domieszka drugiego koloru"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Hard to read: {what}"
+msgstr "Trudno odczytać: {what}"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make the light side from this"
+msgstr "Zrób z tego tryb jasny"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make the dark side from this"
+msgstr "Zrób z tego tryb ciemny"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "The look in the light, and in the dark"
+msgstr "Wygląd w trybie jasnym i ciemnym"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Swap their colors"
+msgstr "Zamień kolory miejscami"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the background"
+msgstr "Jasność tła"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the accent"
+msgstr "Jasność koloru wiodącego"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the folders"
+msgstr "Jasność folderów"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the second color"
+msgstr "Jasność drugiego koloru"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the third color"
+msgstr "Jasność trzeciego koloru"
+
+#: crates/glint-studio/src/pages/drawn.rs
+msgid "Another one"
+msgstr "Inny wariant"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "{effect} taken off"
+msgstr "Usunięto: {effect}"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Several effects go together"
+msgstr "Można łączyć kilka efektów"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "No effects"
+msgstr "Bez efektów"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Take all off"
+msgstr "Usuń wszystkie"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Keep it like this"
+msgstr "Zostaw tak"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Open the settings as a file, and paste it among the “schemes”"
+msgstr "Otwórz ustawienia jako plik i wklej to w sekcji „schemes”"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Put it into the “themes” folder of an extension of your own"
+msgstr "Umieść go w folderze „themes” własnego rozszerzenia"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Link it from your page, and write var(--window) for a color"
+msgstr "Podłącz go na swojej stronie i zamiast koloru wpisz var(--window)"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Hundreds of programs have a builder that reads it"
+msgstr "Odczytują go generatory motywów dla setek programów"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Name it under “import” in alacritty.toml"
+msgstr "Podaj jego nazwę w sekcji „import” pliku alacritty.toml"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Put it into the “palettes” folder of the program"
+msgstr "Umieść go w folderze „palettes” programu"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid ""
+"Put it into the “.obsidian/snippets” folder of your notes, and turn it on "
+"under Appearance"
+msgstr ""
+"Umieść go w folderze „.obsidian/snippets” swoich notatek i włącz w sekcji "
+"Wygląd"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Open it with a plugin that reads design tokens"
+msgstr "Otwórz go wtyczką, która odczytuje tokeny projektowe"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Save the file"
+msgstr "Zapisz plik"
+
+#: crates/glint-studio/src/pages/eyes.rs
+msgid "The icons can still be told apart"
+msgstr "Ikony nadal da się odróżnić"
+
+#: crates/glint-studio/src/pages/eyes.rs
+msgid "What looks alike this way"
+msgstr "Co wtedy wygląda podobnie"
+
+#: crates/glint-studio/src/pages/famous.rs
+msgid ""
+"Palettes that people know from other programs, for the light and the dark"
+msgstr "Palety znane z innych programów, dla trybu jasnego i ciemnego"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Lined paper"
+msgstr "Papier w linie"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Photo album"
+msgstr "Album ze zdjęciami"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Every file a card"
+msgstr "Każdy plik na kartce"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colorful names"
+msgstr "Kolorowe nazwy"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Strong marks"
+msgstr "Mocne zaznaczenie"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Index cards"
+msgstr "Fiszki"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Ledger"
+msgstr "Księga rachunkowa"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Prints on cards"
+msgstr "Odbitki na kartkach"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Bookcase"
+msgstr "Regał z książkami"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "A thin line"
+msgstr "Cienka linia"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Pastel shapes"
+msgstr "Pastelowe kształty"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Neon tubes"
+msgstr "Neonowe rurki"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Pencil"
+msgstr "Ołówek"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Large pixels"
+msgstr "Duże piksele"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Ink outlines"
+msgstr "Kontury tuszem"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Stamped"
+msgstr "Drzeworyt"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colored outlines"
+msgstr "Kolorowe kontury"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Old game"
+msgstr "Stara gra"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Sugared"
+msgstr "Lukier"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Silhouettes"
+msgstr "Sylwetki"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colored pencils"
+msgstr "Kredki"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "One tube of light"
+msgstr "Jedna neonowa rurka"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Faded prints"
+msgstr "Wyblakłe odbitki"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Tinted glass"
+msgstr "Barwione szkło"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Quiet"
+msgstr "Stonowane"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Rows and tiles"
+msgstr "Wiersze i kafelki"
+
+#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Icons"
+msgstr "Ikony"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Your own icons"
+msgstr "Własne ikony"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "Nothing matches that"
+msgstr "Nic nie pasuje"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-views/src/components/answer_bar/controls.rs
+msgid "Options"
+msgstr "Opcje"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Effects"
+msgstr "Efekty"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Drawings"
+msgstr "Rysunki"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "What it is about"
+msgstr "Czego szukasz?"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Corners, neon, a forest…"
+msgstr "Narożniki, neon, las…"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Options, effects, drawings and pages: all that the studio has"
+msgstr "Opcje, efekty, rysunki i strony: wszystko, co ma studio"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It needs a name"
+msgstr "Potrzebna jest nazwa"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It is among your themes"
+msgstr "Jest wśród Twoich motywów"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It replaces your “{name}”"
+msgstr "Zastąpi Twój motyw „{name}”"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It becomes a new theme of yours"
+msgstr "Będzie Twoim nowym motywem"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Saved"
+msgstr "Zapisano"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+#: crates/glint-views/src/components/sidebar/workspaces.rs
+#: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/comment.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
+#: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/dialogs/tags/dialog.rs
+msgid "Save"
+msgstr "Zapisz"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/notices.rs
+msgid "Keep both"
+msgstr "Zachowaj oba"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Think of another name"
+msgstr "Wymyśl inną nazwę"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "More tags"
+msgstr "Więcej tagów"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Tags, up to {n}"
+msgstr "Tagi (najwyżej {n})"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The dark has no colors of its own"
+msgstr "Tryb ciemny nie ma własnych kolorów"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The light has no colors of its own"
+msgstr "Tryb jasny nie ma własnych kolorów"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Some of it is hard to read in the dark"
+msgstr "Nie wszystko jest czytelne w trybie ciemnym"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Some of it is hard to read in the light"
+msgstr "Nie wszystko jest czytelne w trybie jasnym"
+
+#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "The light"
+msgstr "Światło"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The dark"
+msgstr "Ciemny"
+
+#. the light and the dark side of a theme, both at once.
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Both"
+msgstr "Oba"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Made for"
+msgstr "Obsługiwane tryby"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "How well it reads"
+msgstr "Czytelność"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "These help others find it and like it:"
+msgstr "To pomaga innym go znaleźć i polubić:"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The theme gallery takes it once it has:"
+msgstr "Aby trafił do galerii motywów, potrzebne są jeszcze:"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Share it"
+msgstr "Udostępnianie"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Offer it to everyone"
+msgstr "Zaproponuj wszystkim"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Save its file"
+msgstr "Zapisz plik motywu"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Copy its text"
+msgstr "Kopiuj tekst motywu"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "A poster of it"
+msgstr "Plakat motywu"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "For other programs"
+msgstr "Dla innych programów"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It has all that others look for in a theme"
+msgstr "Ma wszystko, czego inni szukają w motywie"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Made by"
+msgstr "Autor"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Your name"
+msgstr "Twoje imię"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It began as “{name}” by {author}"
+msgstr "Na podstawie motywu „{name}”, autor: {author}"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "About it"
+msgstr "Opis"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Look closer"
+msgstr "Z bliska"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Through other eyes"
+msgstr "Oczami innych"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "As a text"
+msgstr "Jako tekst"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Generation {n}"
+msgstr "Pokolenie {n}"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "A second parent"
+msgstr "Drugi rodzic"
+
+#: crates/glint-studio/src/pages/garden.rs
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "Mix with another look"
+msgstr "Zmieszaj z innym wyglądem"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Other children"
+msgstr "Inne potomstwo"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Breed this one"
+msgstr "Wyhoduj z niego nowe"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "How wild they are"
+msgstr "Stopień szaleństwa"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "What stays as it is"
+msgstr "Co zostaje bez zmian"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Drops of water"
+msgstr "Krople wody"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Window panes"
+msgstr "Szyby"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Frosted glass"
+msgstr "Szkło matowe"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Milk glass"
+msgstr "Szkło mleczne"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Like Windows' menus"
+msgstr "Jak menu systemu Windows"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "All of glass"
+msgstr "Wszystko ze szkła"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "No glass"
+msgstr "Bez szkła"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Ice"
+msgstr "Lód"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Fog"
+msgstr "Mgła"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Bottle glass"
+msgstr "Szkło butelkowe"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "A thick pane"
+msgstr "Gruba tafla"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Barely there"
+msgstr "Ledwo widoczne"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Glass shows what is behind it, and there is little to see yet"
+msgstr "Szkło pokazuje to, co za nim, a na razie niewiele tam widać"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Put soft lights behind it"
+msgstr "Umieść za nim miękkie światła"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "January"
+msgstr "Styczeń"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "February"
+msgstr "Luty"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "March"
+msgstr "Marzec"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "April"
+msgstr "Kwiecień"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "May"
+msgstr "Maj"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "June"
+msgstr "Czerwiec"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "July"
+msgstr "Lipiec"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "August"
+msgstr "Sierpień"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "September"
+msgstr "Wrzesień"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "October"
+msgstr "Październik"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "November"
+msgstr "Listopad"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "December"
+msgstr "Grudzień"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "The sky of a whole day"
+msgstr "Niebo przez całą dobę"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "{name}, {time}"
+msgstr "{name}, {time}"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "Play the day"
+msgstr "Odtwórz dzień"
+
+#. over the half of a picture with Glint as it looks now. The other half is in another theme.
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Now"
+msgstr "Teraz"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "Another place"
+msgstr "Inne miejsce"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "All folders"
+msgstr "Wszystkie foldery"
+
+#: crates/glint-studio/src/pages/icons.rs
+#: crates/glint-views/src/components/answer_bar/kinds.rs
+#: crates/glint-views/src/dialogs/marks_import/backend.rs
+msgid "All files"
+msgstr "Wszystkie pliki"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Tables"
+msgstr "Arkusze"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Slides"
+msgstr "Prezentacje"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Books"
+msgstr "Książki"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Data"
+msgstr "Dane"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Scripts"
+msgstr "Skrypty"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Disc images"
+msgstr "Obrazy płyt"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Keys"
+msgstr "Klucze"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Shortcuts"
+msgstr "Skróty"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Apps"
+msgstr "Aplikacje"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "From here"
+msgstr "Pokrewne"
+
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+#: crates/glint-views/src/components/style/choose.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Yours"
+msgstr "Twoje"
+
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "From others"
+msgstr "Od innych"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "New ones"
+msgstr "Nowe"
+
+#. a button that makes up other themes in the place of those that are shown.
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Others"
+msgstr "Wymyśl inne"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "This one"
+msgstr "Ten wygląd"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "The other one"
+msgstr "Drugi wygląd"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "From the second look"
+msgstr "Z drugiego wyglądu"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Begin with this theme"
+msgstr "Zacznij od tego motywu"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Pasted"
+msgstr "Wklejone"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "There is no theme in it"
+msgstr "Nie ma tu motywu"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "There is no theme and no color in it"
+msgstr "Nie ma tu motywu ani koloru"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Open a file…"
+msgstr "Otwórz plik…"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Colors or a theme"
+msgstr "Kolory lub motyw"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "#264653 #2a9d8f, the web address of a palette, a theme for VS Code…"
+msgstr "#264653 #2a9d8f, adres palety w sieci, motyw do VS Code…"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Brown"
+msgstr "Brązowy"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "All its colors"
+msgstr "Wszystkie kolory obrazu"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "Make a theme of its colors"
+msgstr "Zrób motyw z jego kolorów"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "There are no colors in it"
+msgstr "Nie ma w nim kolorów"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "The color of the window"
+msgstr "Kolor okna"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "There is no picture behind your windows"
+msgstr "Na pulpicie nie ma tapety"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "by {author}"
+msgstr "autor: {author}"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "Find a theme"
+msgstr "Znajdź motyw"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "A name, a color, a word…"
+msgstr "Nazwa, kolor, słowo…"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "You haven't saved a theme yet"
+msgstr "Nie masz jeszcze zapisanych motywów"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid ""
+"Open the theme gallery once, and the themes that others have shared are here "
+"too"
+msgstr ""
+"Otwórz raz galerię motywów, a pojawią się tu też motywy udostępnione przez "
+"innych"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/stickers.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Icon"
+msgstr "Ikona"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Left out, as no icon is called so: {names}"
+msgstr "Pominięto, bo żadna ikona tak się nie nazywa: {names}"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-views/src/components/style/own.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
+msgid "Your drawing"
+msgstr "Twój rysunek"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Choose an SVG…"
+msgstr "Wybierz plik SVG…"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Take it away"
+msgstr "Usuń"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid ""
+"You can also drop files here. Several at once go by their names: for this "
+"icon that is {file}"
+msgstr ""
+"Możesz też upuścić tu pliki. Kilka naraz rozdziela się według nazw: dla tej "
+"ikony to {file}"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Use it as an icon"
+msgstr "Użyj jako ikony"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Along the bottom"
+msgstr "Wzdłuż dolnej krawędzi"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "In a corner"
+msgstr "W rogu"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Scattered"
+msgstr "Rozrzucone"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Beside the name"
+msgstr "Obok nazwy"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "There is nothing to see in it"
+msgstr "Nic na nim nie widać"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Sticker"
+msgstr "Naklejka"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Stick it on"
+msgstr "Naklej"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "Draw it in cells"
+msgstr "Narysuj w kratkach"
+
+#: crates/glint-studio/src/pages/pad/desk.rs
+msgid "Drawing"
+msgstr "Rysunek"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "White"
+msgstr "Biały"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "Silver"
+msgstr "Srebrny"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "Cream"
+msgstr "Kremowy"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "A color on the pad"
+msgstr "Kolor z rysunku"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Your own color"
+msgstr "Własny kolor"
+
+#: crates/glint-studio/src/pages/pad/several.rs
+msgid "Pictures that go together"
+msgstr "Dobrane obrazki"
+
+#: crates/glint-studio/src/pages/pad/several.rs
+msgid "Several at once"
+msgstr "Kilka naraz"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/pad/uses.rs
+msgid "There is room for one sticker"
+msgstr "Zmieści się tylko jedna naklejka"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-studio/src/pages/pad/uses.rs
+msgid "There is room for {n} stickers"
+msgstr "Zmieści się najwyżej {n} naklejek"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "There is room for {n} stickers"
+msgstr "Zmieszczą się najwyżej {n} naklejki"
+
+#: crates/glint-studio/src/pages/pad.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Move"
+msgstr "Przenieś"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "The pad"
+msgstr "Pole do rysowania"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "The colors to draw with"
+msgstr "Kolory do rysowania"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Undo a stroke"
+msgstr "Cofnij kreskę"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Redo a stroke"
+msgstr "Ponów kreskę"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Flip"
+msgstr "Odbij"
+
+#: crates/glint-studio/src/pages/pad.rs
+#: crates/glint-views/src/components/style/stick/window.rs
+#: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
+msgid "Turn"
+msgstr "Obrót"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Draw an outline"
+msgstr "Narysuj kontur"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Begin another one"
+msgstr "Zacznij nowy rysunek"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Cells per side"
+msgstr "Bok w kratkach"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "by {name}"
+msgstr "autor: {name}"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Made in Glint"
+msgstr "Stworzono w Glint"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Tall"
+msgstr "Pionowa"
+
+#. a title over choices: the shape of the rings that the colors go out in.
+#: crates/glint-studio/src/pages/placard.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Shape"
+msgstr "Kształt"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Save the picture"
+msgstr "Zapisz obraz"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Save it as a drawing"
+msgstr "Zapisz jako rysunek wektorowy"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "A drawing stays sharp at any size, but fewer programs can show it"
+msgstr ""
+"Rysunek wektorowy pozostaje ostry w każdym rozmiarze, ale mniej programów "
+"potrafi go wyświetlić"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Snow in the mountains"
+msgstr "Śnieg w górach"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Among the planets"
+msgstr "Wśród planet"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Rain in the city"
+msgstr "Deszcz w mieście"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Falling blossom"
+msgstr "Opadające kwiaty"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Coral reef"
+msgstr "Rafa koralowa"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Meadow at night"
+msgstr "Łąka nocą"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Autumn in the forest"
+msgstr "Jesień w lesie"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sunset on a screen"
+msgstr "Zachód słońca na ekranie"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Stars over the sea"
+msgstr "Gwiazdy nad morzem"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Old poster"
+msgstr "Stary plakat"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Inside a computer"
+msgstr "Wnętrze komputera"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sparks over the dunes"
+msgstr "Iskry nad wydmami"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pill and dots"
+msgstr "Kapsuła i kropki"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Box and icons"
+msgstr "Ramka i ikony"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Line and dots"
+msgstr "Linia i kropki"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Only words"
+msgstr "Tylko tekst"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Box and dots"
+msgstr "Ramka i kropki"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pill and icons"
+msgstr "Kapsuła i ikony"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sharp box"
+msgstr "Kanciasta ramka"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Underlined"
+msgstr "Podkreślony"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Soft box"
+msgstr "Miękka ramka"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Slightly soft box"
+msgstr "Lekko zaokrąglona ramka"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "On the other side"
+msgstr "Po drugiej stronie"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Places only"
+msgstr "Tylko miejsca"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Round outlines"
+msgstr "Zaokrąglone kontury"
+
+#: crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Over the files"
+msgstr "Nad plikami"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pills in color"
+msgstr "Kolorowe kapsuły"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sharp folders"
+msgstr "Kanciaste teczki"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Outlined in the sidebar"
+msgstr "Kontury na pasku bocznym"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Round card"
+msgstr "Zaokrąglona kartka"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Bold frame"
+msgstr "Gruba ramka"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Fine lines"
+msgstr "Cienkie linie"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Square islands"
+msgstr "Kanciaste wyspy"
+
+#: crates/glint-studio/src/pages/put.rs
+msgid "Where should it go?"
+msgstr "Gdzie to zapisać?"
+
+#: crates/glint-studio/src/pages/put.rs
+msgid "“{file}” is in “{folder}” now"
+msgstr "„{file}” jest teraz w folderze „{folder}”"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Soft card"
+msgstr "Miękka kartka"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Comic"
+msgstr "Komiks"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Technical drawing"
+msgstr "Rysunek techniczny"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Pebbles"
+msgstr "Kamyki"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Newspaper"
+msgstr "Gazeta"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Paper on a desk"
+msgstr "Papier na biurku"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Balloons"
+msgstr "Balony"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Glass plates"
+msgstr "Szklane tafle"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Tickets"
+msgstr "Bilety"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old computer"
+msgstr "Stary komputer"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Toy blocks"
+msgstr "Klocki"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Fine frame"
+msgstr "Cienka ramka"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Round buttons"
+msgstr "Okrągłe przyciski"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "All flat"
+msgstr "Wszystko płaskie"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Cut stone"
+msgstr "Ciosany kamień"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Road signs"
+msgstr "Znaki drogowe"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Typewriter"
+msgstr "Maszyna do pisania"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Headlines"
+msgstr "Nagłówki gazet"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "By hand"
+msgstr "Odręcznie"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Invitation"
+msgstr "Zaproszenie"
+
+#. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
+#: crates/glint-studio/src/pages/shapes.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Terminal"
+msgstr "Terminal"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old book"
+msgstr "Stara książka"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Felt pen"
+msgstr "Flamaster"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Bold and plain"
+msgstr "Grube i proste"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Soft letters"
+msgstr "Miękkie litery"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Letterhead"
+msgstr "Papier firmowy"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old web page"
+msgstr "Stara strona WWW"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Blackboard"
+msgstr "Szkolna tablica"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old windows"
+msgstr "Stary Windows"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Magazine"
+msgstr "Czasopismo"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "All but the colors"
+msgstr "Wszystko oprócz kolorów"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Another background"
+msgstr "Inne tło"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other shapes and letters"
+msgstr "Inne kształty i czcionki"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other folders and files"
+msgstr "Inne foldery i pliki"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other header and bars"
+msgstr "Inny nagłówek i inne paski"
+
+#: crates/glint-studio/src/pages/start.rs
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Surprise me"
+msgstr "Zaskocz mnie"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "A word or a mood"
+msgstr "Słowo lub nastrój"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Rainy night, candy, old maps…"
+msgstr "Deszczowa noc, cukierek, stare mapy…"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Right-click a look to take only its colors, or another part of it"
+msgstr ""
+"Kliknij wygląd prawym przyciskiem, aby wziąć tylko jego kolory lub inną część"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "More like this"
+msgstr "Więcej takich"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Or begin with"
+msgstr "Od czego jeszcze zacząć"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Choose another look to see it beside this one"
+msgstr "Wybierz inny wygląd, aby zobaczyć go obok tego"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "From “{one}” to “{other}”"
+msgstr "Najpierw „{one}”, potem „{other}”"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "All looks in a row"
+msgstr "Wszystkie wyglądy po kolei"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "{time}, from “{name}”"
+msgstr "{time}, z wyglądu „{name}”"
+
+#: crates/glint-studio/src/pages/steps.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Keep it"
+msgstr "Zachowaj"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "No longer keep it"
+msgstr "Już nie zachowuj"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Compare others with it"
+msgstr "Porównaj z nim inne"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Every look you try is kept here, so you can come back to it"
+msgstr ""
+"Każdy wypróbowany wygląd zostaje tutaj, więc zawsze możesz do niego wrócić"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Kept"
+msgstr "Zachowane"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "All others"
+msgstr "Wszystkie pozostałe"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Earlier ones"
+msgstr "Wcześniejsze"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid ""
+"After 100 looks the oldest ones go, but never the first one or those you keep"
+msgstr ""
+"Po 100 wyglądach najstarsze znikają, z wyjątkiem pierwszego i zachowanych"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Use it for more"
+msgstr "Inne zastosowania"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "On all folders"
+msgstr "Na wszystkich folderach"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "As a pattern"
+msgstr "Jako wzór"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "As the icon of"
+msgstr "Jako ikona"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Drawn for this look"
+msgstr "Narysowane dla tego wyglądu"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Go on with this one"
+msgstr "Kontynuuj ten rysunek"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Something to begin with"
+msgstr "Coś na początek"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Another creature"
+msgstr "Inny stworek"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Begin"
+msgstr "Start"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Shapes and text"
+msgstr "Kształty i tekst"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Garden"
+msgstr "Ogród"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Save and share"
+msgstr "Zapisz i udostępnij"
+
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "See it in the light"
+msgstr "Zobacz w jasnym"
+
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "See it in the dark"
+msgstr "Zobacz w ciemnym"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Point at a part"
+msgstr "Wskaż część"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Find anything"
+msgstr "Znajdź cokolwiek"
+
+#: crates/glint-studio/src/pages/svg.rs
+msgid ""
+"There can be nothing in it but shapes, so no texts, pictures or patterns"
+msgstr "Mogą w nim być tylko kształty, bez tekstów, obrazów i wzorów"
+
+#: crates/glint-studio/src/pages/svg.rs crates/glint-studio/src/pages/work.rs
+msgid "There is no room for more drawings"
+msgstr "Nie ma miejsca na więcej rysunków"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Your taste: {words}"
+msgstr "Twój gust: {words}"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "That's enough"
+msgstr "Wystarczy"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Take the one that you like better"
+msgstr "Wybierz ten, który bardziej Ci się podoba"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Neither of them"
+msgstr "Żaden z nich"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "{n} of {count}"
+msgstr "{n} z {count}"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Go on choosing"
+msgstr "Wybieraj dalej"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Forget my taste"
+msgstr "Zapomnij mój gust"
+
+#: crates/glint-studio/src/pages/work.rs
+msgid "As it was"
+msgstr "Jak było"
+
+#: crates/glint-studio/src/pages/work.rs
+msgid "Several changes"
+msgstr "Kilka zmian"
 
 #: crates/glint-ui/src/about.rs
 msgid "Diagnostics copied"
@@ -8760,28 +11138,6 @@ msgstr "Z ustawieniami i wszystkim innym, co w nim jest"
 #: crates/glint-ui/src/data_folder/dialog.rs
 msgid "Copy the data of this Glint"
 msgstr "Skopiuj dane tego Glint"
-
-#: crates/glint-ui/src/data_folder/dialog.rs
-#: crates/glint-ui/src/startup/toasts.rs
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/file_list/cells.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/plugin_beside/aside.rs
-#: crates/glint-views/src/components/preview/data/draw.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/settings/tools.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/media_tools.rs
-#: crates/glint-views/src/dialogs/plugin/market/about.rs
-#: crates/glint-views/src/dialogs/plugin/market/rows.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-#: crates/glint-views/src/notices.rs
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Stop"
-msgstr "Zatrzymaj"
 
 #. a button. The usual folder is the one in the person's AppData folder, where Glint keeps its data unless the person chose another one.
 #: crates/glint-ui/src/data_folder/dialog.rs crates/glint-ui/src/data_folder.rs
@@ -9821,12 +12177,6 @@ msgctxt "few"
 msgid "{n} paths"
 msgstr "{n} ścieżki"
 
-#. a copy button's tooltip for a moment after it was pressed.
-#: crates/glint-views/src/clipboard.rs
-#: crates/glint-views/src/components/preview/pdf/copy.rs
-msgid "Copied"
-msgstr "Skopiowano"
-
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "Go to this address"
 msgstr "Przejdź do tego adresu"
@@ -10208,26 +12558,9 @@ msgstr "Więcej w oknie dialogowym systemu Windows"
 msgid "Find"
 msgstr "Znajdź"
 
-#: crates/glint-views/src/components/answer_bar/controls.rs
-msgid "Options"
-msgstr "Opcje"
-
 #: crates/glint-views/src/components/answer_bar/draw.rs
 msgid "Select a folder"
 msgstr "Wybierz folder"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/text/edit.rs
-#: crates/glint-views/src/components/preview/text/unsaved.rs
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-#: crates/glint-views/src/components/style/saving.rs
-#: crates/glint-views/src/dialogs/comment.rs
-#: crates/glint-views/src/dialogs/folder_icon.rs
-#: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags/dialog.rs
-msgid "Save"
-msgstr "Zapisz"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/answer_bar/naming.rs
@@ -10300,12 +12633,6 @@ msgid "Replace {name}?"
 msgstr "Zastąpić {name}?"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-#: crates/glint-views/src/notices.rs
-msgid "Keep both"
-msgstr "Zachowaj oba"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -10327,11 +12654,6 @@ msgstr "Zawsze używaj okna dialogowego systemu Windows w programie {program}"
 #: crates/glint-views/src/components/answer_bar/draw.rs
 msgid "Settings for file dialogs"
 msgstr "Ustawienia okien dialogowych plików"
-
-#: crates/glint-views/src/components/answer_bar/kinds.rs
-#: crates/glint-views/src/dialogs/marks_import/backend.rs
-msgid "All files"
-msgstr "Wszystkie pliki"
 
 #: crates/glint-views/src/components/answer_bar/naming.rs
 msgid "There is no file called {name}"
@@ -12852,54 +15174,6 @@ msgid "Frequent folders"
 msgstr "Często używane foldery"
 
 #: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "January"
-msgstr "Styczeń"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "February"
-msgstr "Luty"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "March"
-msgstr "Marzec"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "April"
-msgstr "Kwiecień"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "May"
-msgstr "Maj"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "June"
-msgstr "Czerwiec"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "July"
-msgstr "Lipiec"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "August"
-msgstr "Sierpień"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "September"
-msgstr "Wrzesień"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "October"
-msgstr "Październik"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "November"
-msgstr "Listopad"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "December"
-msgstr "Grudzień"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "{month} {year}"
 msgstr "{month} {year}"
 
@@ -12990,11 +15264,6 @@ msgstr "Symbol"
 #: crates/glint-views/src/components/menus/alone.rs
 msgid "Show Glint's menu"
 msgstr "Pokaż menu Glint"
-
-#. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
-#: crates/glint-views/src/components/menus/custom.rs
-msgid "Terminal"
-msgstr "Terminal"
 
 #: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
@@ -14125,11 +16394,6 @@ msgid "Stopped at {n}"
 msgstr "Zatrzymano na {n}"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/dialogs/history/where_it_went.rs
-msgid "Show all"
-msgstr "Pokaż wszystkie"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Search again without the limit (Settings → Find files)"
 msgstr "Wyszukaj ponownie bez limitu (Ustawienia → Wyszukiwanie plików)"
 
@@ -14144,12 +16408,6 @@ msgid ""
 msgstr ""
 "Przeszukuj również zawartość tutejszych plików. Przeszukanie całego dysku "
 "trochę trwa, więc nie uruchamia się automatycznie"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/preview/text/edit.rs
-msgid "Saved"
-msgstr "Zapisano"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Take this search out of the sidebar"
@@ -16426,10 +18684,6 @@ msgstr ""
 "pojawia się nad plikami"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid "Over the files"
-msgstr "Nad plikami"
-
-#: crates/glint-views/src/components/settings/appearance.rs
 msgid "In the status bar"
 msgstr "Na pasku stanu"
 
@@ -16596,11 +18850,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Files and folders"
 msgstr "Pliki i foldery"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Icon"
-msgstr "Ikona"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/menu_rows.rs
@@ -18417,10 +20666,6 @@ msgid "Lime"
 msgstr "Limonkowy"
 
 #: crates/glint-views/src/components/settings/labels.rs
-msgid "Brown"
-msgstr "Brązowy"
-
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
@@ -18722,11 +20967,6 @@ msgid "Browse"
 msgstr "Przeglądanie"
 
 #: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Layout"
-msgstr "Układ"
-
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "Scenery"
 msgstr "Sceneria"
 
@@ -19018,11 +21258,6 @@ msgstr "Scena"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Day and night"
 msgstr "Dzień i noc"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Pattern"
-msgstr "Wzór"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -19599,10 +21834,6 @@ msgstr "Otwórz Studio"
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Get the Studio"
 msgstr "Pobierz Studio"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Surprise me"
-msgstr "Zaskocz mnie"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Glint makes up a theme"
@@ -20186,10 +22417,6 @@ msgstr "Delikatna warstwa koloru wiodącego"
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "The picture fades out toward the window's edges"
 msgstr "Obraz zanika w kierunku krawędzi okna"
-
-#: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Effects"
-msgstr "Efekty"
 
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid ""
@@ -21054,11 +23281,6 @@ msgid "Words"
 msgstr "Słowa"
 
 #: crates/glint-views/src/components/style/choose.rs
-#: crates/glint-views/src/components/theme_gallery/title.rs
-msgid "Yours"
-msgstr "Twoje"
-
-#: crates/glint-views/src/components/style/choose.rs
 msgid "Cat, moon, rocket…"
 msgstr "Kot, księżyc, rakieta…"
 
@@ -21343,10 +23565,6 @@ msgid "Every other row a little darker"
 msgstr "Co drugi wiersz trochę ciemniejszy"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "Icons"
-msgstr "Ikony"
-
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "On every folder that has none of its own"
 msgstr "Na każdym folderze, który nie ma własnego"
 
@@ -21420,11 +23638,6 @@ msgstr "Nie udało się użyć rysunku"
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Choose a file"
 msgstr "Wybierz plik"
-
-#: crates/glint-views/src/components/style/own.rs
-#: crates/glint-views/src/plugins/page/surface/pad/board.rs
-msgid "Your drawing"
-msgstr "Twój rysunek"
 
 #: crates/glint-views/src/components/style/own.rs
 msgid "Colors of the drawing"
@@ -21721,12 +23934,6 @@ msgstr "Równe odstępy w pionie"
 msgid "Drag the sticker"
 msgstr "Przeciągnij naklejkę"
 
-#: crates/glint-views/src/components/style/stick/window.rs
-#: crates/glint-views/src/components/style/stick.rs
-#: crates/glint-views/src/plugins/page/surface/pad/board.rs
-msgid "Turn"
-msgstr "Obrót"
-
 #: crates/glint-views/src/components/style/stick.rs
 msgid "{n} px"
 msgstr "{n} px"
@@ -21968,11 +24175,6 @@ msgid "Change it in the Studio"
 msgstr "Zmień w Studiu"
 
 #: crates/glint-views/src/components/theme_gallery/door.rs
-#: crates/glint-views/src/components/theme_gallery/menu.rs
-msgid "Bring it back"
-msgstr "Przywróć"
-
-#: crates/glint-views/src/components/theme_gallery/door.rs
 msgid "Your look from before"
 msgstr "Twój poprzedni wygląd"
 
@@ -21988,11 +24190,6 @@ msgstr "Które motywy są widoczne"
 #: crates/glint-views/src/components/theme_gallery/foot.rs
 msgid "Moving"
 msgstr "Animowany"
-
-#. a button that makes up other themes in the place of those that are shown.
-#: crates/glint-views/src/components/theme_gallery/foot.rs
-msgid "Others"
-msgstr "Wymyśl inne"
 
 #: crates/glint-views/src/components/theme_gallery/foot.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
@@ -22094,11 +24291,6 @@ msgid "See some ideas"
 msgstr "Zobacz pomysły"
 
 #: crates/glint-views/src/components/theme_gallery/poster.rs
-#: crates/glint-views/src/components/theme_gallery/room.rs
-msgid "by {author}"
-msgstr "autor: {author}"
-
-#: crates/glint-views/src/components/theme_gallery/poster.rs
 msgid "Remove from your favorites"
 msgstr "Usuń z ulubionych"
 
@@ -22121,11 +24313,6 @@ msgstr "Następny motyw"
 msgid "added {date}"
 msgstr "dodano {date}"
 
-#. over the half of a picture with Glint as it looks now. The other half is in another theme.
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-msgid "Now"
-msgstr "Teraz"
-
 #. the line between the halves of a picture. It can be moved.
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "The line between the two"
@@ -22134,11 +24321,6 @@ msgstr "Linia między połowami obrazu"
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Light or dark"
 msgstr "Jasny czy ciemny"
-
-#. the light and the dark side of a theme, both at once.
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-msgid "Both"
-msgstr "Oba"
 
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Beside mine"
@@ -22249,14 +24431,6 @@ msgid "Shows how it was before (F8)"
 msgstr "Pokazuje, jak było wcześniej (F8)"
 
 #: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "See it in the light"
-msgstr "Zobacz w jasnym"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "See it in the dark"
-msgstr "Zobacz w ciemnym"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Make the bar larger (F9)"
 msgstr "Powiększ pasek (F9)"
 
@@ -22299,10 +24473,6 @@ msgstr "Zdejmij"
 #: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Back to the look from before (Esc)"
 msgstr "Wróć do poprzedniego wyglądu (Esc)"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "Keep it"
-msgstr "Zachowaj"
 
 #: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Keep it (Enter)"
@@ -23301,12 +25471,6 @@ msgid "Move to the Recycle Bin"
 msgstr "Przenieś do Kosza"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-#: crates/glint-views/src/notices.rs
-#: crates/glint-views/src/plugins/page/wishes/plan.rs
-msgid "Move"
-msgstr "Przenieś"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen"
 msgstr "Wybrano {chosen} z {total}"
 
@@ -23331,10 +25495,6 @@ msgstr "Znaleziono"
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
 msgstr "Wybrano: {n}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Look again"
-msgstr "Szukaj ponownie"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”: {reason}"
@@ -25119,11 +27279,6 @@ msgid "In the marketplace it can't be changed any more."
 msgstr "W sklepie nie można już tego zmienić."
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
-#: crates/glint-views/src/dialogs/submit_theme.rs
-msgid "Made by"
-msgstr "Autor"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "It begins with"
 msgstr "Na początek"
 
@@ -25830,10 +27985,6 @@ msgstr "{0} wyświetla tę listę z dowolnego miejsca w Glint"
 #: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "dark, calm, blue"
 msgstr "ciemny, spokojny, niebieski"
-
-#: crates/glint-views/src/dialogs/submit_theme.rs
-msgid "About it"
-msgstr "Opis"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/submit_theme.rs
@@ -28156,10 +30307,6 @@ msgstr "{name}: {n} błędy"
 msgid "Open the code"
 msgstr "Otwórz kod"
 
-#: crates/glint-views/src/plugins/page/compare.rs
-msgid "Before and after"
-msgstr "Przed i po"
-
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "{name} ({keys})"
 msgstr "{name} ({keys})"
@@ -28377,11 +30524,6 @@ msgstr "Usuń ten kolor"
 msgid "The colors between"
 msgstr "Kolory pomiędzy"
 
-#. a title over choices: the shape of the rings that the colors go out in.
-#: crates/glint-views/src/plugins/page/surface/fill.rs
-msgid "Shape"
-msgstr "Kształt"
-
 #. how many points a grid has: so many down, and so many across.
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "{rows} × {columns}"
@@ -28391,11 +30533,6 @@ msgstr "{rows} × {columns}"
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Points"
 msgstr "Punkty"
-
-#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
-#: crates/glint-views/src/plugins/page/surface/handles.rs
-msgid "The light"
-msgstr "Światło"
 
 #. one of three things to take hold of in the window: the wind that snow and leaves drift with.
 #: crates/glint-views/src/plugins/page/surface/handles.rs
@@ -29398,9 +31535,6 @@ msgstr ""
 #~ msgid "Go to a line of a text"
 #~ msgstr "Przejdź do wiersza tekstu"
 
-#~ msgid "Make a theme of its colors"
-#~ msgstr "Zrób motyw z jego kolorów"
-
 #~ msgid "Undo the last change"
 #~ msgstr "Cofnij ostatnią zmianę"
 
@@ -29419,23 +31553,11 @@ msgstr ""
 #~ msgid "Other choices for all that is here, and nothing else"
 #~ msgstr "Inne wybory dla wszystkiego, co tu jest, i niczego więcej"
 
-#~ msgid "Point at a part"
-#~ msgstr "Wskaż część"
-
 #~ msgid "Press any part of the window to change it"
 #~ msgstr "Naciśnij dowolną część okna, aby ją zmienić"
 
-#~ msgid "Rainy night, candy, old maps…"
-#~ msgstr "Deszczowa noc, cukierek, stare mapy…"
-
 #~ msgid "A picture for the colors of the theme"
 #~ msgstr "Obraz, z którego powstaną kolory motywu"
-
-#~ msgid "Make it"
-#~ msgstr "Utwórz"
-
-#~ msgid "A word or a mood"
-#~ msgstr "Słowo lub nastrój"
 
 #~ msgid "From a picture…"
 #~ msgstr "Z obrazu…"
@@ -29458,12 +31580,6 @@ msgstr ""
 #~ msgstr ""
 #~ "Możesz też upuścić tutaj pliki: obraz, aby użyć jego kolorów, rysunek SVG "
 #~ "jako naklejkę albo motyw."
-
-#~ msgid "Six others"
-#~ msgstr "Sześć innych"
-
-#~ msgid "More like this"
-#~ msgstr "Więcej takich"
 
 #~ msgid "Start over"
 #~ msgstr "Zacznij od nowa"

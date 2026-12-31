@@ -63,7 +63,9 @@ def said(code, words, context, msgid):
     """The words for a sentence, in the form that the entry is for."""
     if msgid in ONE:
         forms = words.get(ONE[msgid])
-        return (forms.get("one") or forms.get("other")) if isinstance(forms, dict) else None
+        text = (forms.get("one") or forms.get("other")) if isinstance(forms, dict) else None
+        # The English of a count of one names no number, and what it doesn't name a translation can't either.
+        return text and text.replace("{n}", "1")
     found = words.get(msgid)
     if isinstance(found, dict):
         plain = found.get(PLAIN.get(code, "other")) or found.get("other")

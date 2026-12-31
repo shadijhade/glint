@@ -114,6 +114,11 @@ impl Window {
         self.page_at(number)
     }
 
+    /// The page of the plugin's place that is called `name`, whether or not something came of it.
+    pub(super) fn begin_place(&self, name: &str) -> Page {
+        self.page_at(self.glint.call("place", json!({ "name": name, "items": [] })))
+    }
+
     fn opens(&self, kind: &str, name: &str, items: &[Json]) -> Page {
         let number = self.glint.call(kind, json!({ "name": name, "items": items }));
         let page = self.page_at(number);
@@ -338,6 +343,11 @@ impl Page {
 
     /// Goes to the tab that is called `label`.
     pub fn tab(&self, label: &str) {
+        self.checks(self.goes_to(label));
+    }
+
+    /// The same, whatever comes of it. The number of the call.
+    pub(super) fn goes_to(&self, label: &str) -> u64 {
         let blocks = self.blocks();
         let mut tabs = blocks.iter().filter_map(|block| {
             let each = block["tabs"]["each"].as_array()?;
@@ -347,7 +357,7 @@ impl Page {
         let (row, change) = tabs
             .next()
             .unwrap_or_else(|| panic!("no tab is called \"{label}\": {:?}", self.tabs()));
-        self.checks(self.presses("press", change, json!({ "row": row })));
+        self.presses("press", change, json!({ "row": row }))
     }
 
     /// What its tabs are called.
@@ -495,6 +505,11 @@ impl Page {
     }
 
     fn moved(&self, what: &str, by: &Json) {
+        self.checks(self.moves(what, by));
+    }
+
+    /// The person moves what is in the first picture or surface with which they can do this. The number of the call.
+    pub(super) fn moves(&self, what: &str, by: &Json) -> u64 {
         let blocks = self.blocks();
         let mut presses = blocks
             .iter()
@@ -503,7 +518,7 @@ impl Page {
         let press = presses
             .next()
             .unwrap_or_else(|| panic!("there is nothing to {what} on the page"));
-        self.checks(self.presses(what, press, json!({ "by": by })));
+        self.presses(what, press, json!({ "by": by }))
     }
 
     /// The person drops what is at `paths` on it. The number of the call.
@@ -636,36 +651,49 @@ impl List {
 
     /// Ticks the one with this `number`. Where several can be, the others stay so.
     pub fn tick(&self, number: usize) {
+        self.page.checks(self.ticking(number));
+    }
+
+    /// The same, whatever comes of it. The number of the call.
+    pub(super) fn ticking(&self, number: usize) -> u64 {
         let is_one = self.about()["pick"] == "one";
         let mut numbers = if is_one { Vec::new() } else { self.ticked() };
         if !numbers.contains(&number) {
             numbers.push(number);
         }
-        self.ticks(&numbers);
+        self.ticks(&numbers)
     }
 
     /// Takes the tick from the one with this `number`.
     pub fn untick(&self, number: usize) {
-        let mut numbers = self.ticked();
-        numbers.retain(|own| *own != number);
-        self.ticks(&numbers);
+        self.page.checks(self.unticking(number));
     }
 
-    fn ticks(&self, numbers: &[usize]) {
+    /// The same, whatever comes of it. The number of the call.
+    pub(super) fn unticking(&self, number: usize) -> u64 {
+        let mut numbers = self.ticked();
+        numbers.retain(|own| *own != number);
+        self.ticks(&numbers)
+    }
+
+    fn ticks(&self, numbers: &[usize]) -> u64 {
         self.has(numbers);
         self.page.acts_anew();
-        let call = self.page.window.glint.tick(self.page.number, &self.id, numbers);
-        self.page.checks(call);
+        self.page.window.glint.tick(self.page.number, &self.id, numbers)
     }
 
     /// Double-clicks the one with this `number`.
     pub fn open(&self, number: usize) {
+        self.page.checks(self.opening(number));
+    }
+
+    /// The same, whatever comes of it. The number of the call.
+    pub(super) fn opening(&self, number: usize) -> u64 {
         self.has(&[number]);
         let about = self.about();
         let open = about["open"].as_str();
         let open = open.unwrap_or_else(|| panic!("nothing is opened in \"{}\"", self.id));
-        let call = self.page.presses("press", open, json!({ "row": number }));
-        self.page.checks(call);
+        self.page.presses("press", open, json!({ "row": number }))
     }
 
     /// What the menu of the one with this `number` has.
@@ -678,23 +706,31 @@ impl List {
 
     /// Chooses the entry that says `label` in the menu of the one with this `number`.
     pub fn choose(&self, label: &str, number: usize) {
+        self.page.checks(self.choosing(label, number));
+    }
+
+    /// The same, whatever comes of it. The number of the call.
+    pub(super) fn choosing(&self, label: &str, number: usize) -> u64 {
         let entries = self.entries(number);
         let entry = entries.iter().find(|entry| entry["label"] == label);
         let entry = entry.unwrap_or_else(|| panic!("no entry says \"{label}\": {:?}", self.menu(number)));
         let press = entry["press"].as_str().unwrap_or_default();
-        let call = self.page.presses("press", press, json!({ "row": number }));
-        self.page.checks(call);
+        self.page.presses("press", press, json!({ "row": number }))
     }
 
     /// Puts them in this `order`: the numbers that they have now, as they are to stand.
     pub fn order(&self, order: &[usize]) {
+        self.page.checks(self.ordering(order));
+    }
+
+    /// The same, whatever comes of it. The number of the call.
+    pub(super) fn ordering(&self, order: &[usize]) -> u64 {
         self.has(order);
         let about = self.about();
         let press = about["order"].as_str();
         let press = press.unwrap_or_else(|| panic!("nothing can be moved in \"{}\"", self.id));
         self.page.window.glint.orders(self.page.number, &self.id, order);
-        let call = self.page.presses("order", press, json!({ "order": order }));
-        self.page.checks(call);
+        self.page.presses("order", press, json!({ "order": order }))
     }
 
     fn entries(&self, number: usize) -> Vec<Json> {

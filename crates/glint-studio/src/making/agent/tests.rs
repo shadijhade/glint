@@ -1,7 +1,7 @@
 //! What the person's own agent makes with its tools is what the tools say: Glint takes it, it can be read, each step can
 //! be taken back, and what the person does meanwhile stays. No agent and no Glint is here, but what stands in for them.
 
-mod calls;
+pub(crate) mod calls;
 mod told;
 mod tools;
 

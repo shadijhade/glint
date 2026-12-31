@@ -4,6 +4,9 @@
 //! It is what the engine of a script does, and the studio was a script before it was this program: its pages still
 //! reckon with exactly that. Nothing here knows of Glint: [`super::talk`] does.
 
+use glint_model::calendar::civil_from_days;
+use glint_model::num::saturating_i64;
+use glint_win::time::local_time;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::future::Future;
@@ -12,6 +15,9 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, Wake, Waker};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// The milliseconds of a day.
+const DAY: i64 = 86_400_000;
 
 /// Something that goes on by itself until it has ended.
 type Work = Pin<Box<dyn Future<Output = ()>>>;
@@ -155,6 +161,22 @@ pub fn date() -> f64 {
     })
 }
 
+/// The month from 0 on, the hour and the minute that it is for the person. By a clock that stands still they are those
+/// of Greenwich, wherever the PC is.
+#[must_use]
+pub fn local() -> Option<(usize, u16, u16)> {
+    let is_real = RUNS.with(|runs| matches!(&*runs.clock.borrow(), Clock::Real { .. }));
+    let date = saturating_i64(date());
+    if is_real {
+        let time = local_time(date).ok()?;
+        return Some((usize::from(time.wMonth.checked_sub(1)?), time.wHour, time.wMinute));
+    }
+    let (_, month, _) = civil_from_days(date.div_euclid(DAY));
+    let minute = date.rem_euclid(DAY) / 60_000;
+    let [hour, minute] = [minute / 60, minute % 60].map(|number| u16::try_from(number).ok());
+    Some((usize::try_from(month.checked_sub(1)?).ok()?, hour?, minute?))
+}
+
 /// From now on the clock of this thread is one that stands still until [`pass`] moves it, at `date` milliseconds since
 /// 1970. Tests have it, so that nothing in them takes its time. It also forgets every work and timer there was.
 pub fn stand_still(date: f64) {
@@ -171,17 +193,28 @@ pub fn stand_still(date: f64) {
 pub fn pass(milliseconds: f64) {
     let end = now() + milliseconds;
     until_idle();
-    loop {
-        let due = RUNS.with(|runs| runs.timers.borrow().keys().next().map(|(due, _)| millis_of(*due)));
-        let Some(due) = due.filter(|due| *due <= end) else {
-            break;
-        };
+    while let Some(due) = next_due().filter(|due| *due <= end) {
         tell_time(due.max(now()));
         wake_due();
         until_idle();
     }
     tell_time(end);
     until_idle();
+}
+
+/// Moves a clock that stands still on to the next time that somebody waits for, unless that is after `end`, and wakes
+/// that one alone: of two that wait for the same time, the one that has waited longer. Whether there was one.
+#[must_use]
+pub fn wake_next(end: f64) -> bool {
+    let Some(due) = next_due().filter(|due| *due <= end) else {
+        return false;
+    };
+    tell_time(due.max(now()));
+    let first = RUNS.with(|runs| runs.timers.borrow_mut().pop_first());
+    if let Some((_, waker)) = first {
+        waker.wake();
+    }
+    true
 }
 
 fn tell_time(to: f64) {
@@ -206,15 +239,16 @@ pub fn wake_due() {
     });
 }
 
-/// How long it is until somebody who waits for a time has to be woken. `None` when nobody does.
+/// When somebody who waits for a time has to be woken next, by the clock of [`now`]. `None` when nobody does.
+fn next_due() -> Option<f64> {
+    RUNS.with(|runs| runs.timers.borrow().keys().next().map(|(due, _)| millis_of(*due)))
+}
+
+/// How long it is until then.
 #[must_use]
 pub fn until_due() -> Option<Duration> {
     let now = now();
-    RUNS.with(|runs| {
-        let timers = runs.timers.borrow();
-        let (due, _) = timers.keys().next()?;
-        Some(Duration::from_secs_f64((millis_of(*due) - now).max(0.0) / 1000.0))
-    })
+    next_due().map(|due| Duration::from_secs_f64((due - now).max(0.0) / 1000.0))
 }
 
 /// Whether anything can go on right now.

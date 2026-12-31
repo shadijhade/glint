@@ -11,7 +11,7 @@ use crate::making::poster::tests::{THEMES, compare};
 use crate::making::theme::{Theme, plain, with_colors};
 use crate::sdk::agents::Told;
 use crate::sdk::picture::Pixels;
-use glint_model::num::{saturating_u8, saturating_usize};
+use glint_model::num::{nearest_f64, saturating_u8, saturating_usize};
 use serde_json::{Map, Value as Json, json};
 use std::cell::RefCell;
 
@@ -20,7 +20,7 @@ const GOLD: &str = include_str!("../../gold/agent_calls.txt");
 const MOON: &str = "<svg viewBox='0 0 48 48'><circle cx='24' cy='24' r='20' fill='@accent'/></svg>";
 
 /// `input` as the tools get it: what is too long for the list has only a name there.
-fn filled(input: &Json) -> Json {
+pub(crate) fn filled(input: &Json) -> Json {
     let large = "<path d='M1 1h40v40z' fill='#102030'/>".repeat(1_500);
     let large = format!("<svg viewBox='0 0 48 48'>{large}</svg>");
     let many: Map<String, Json> = (0..70).map(|nth| (format!("d{nth}"), json!(MOON))).collect();
@@ -30,8 +30,8 @@ fn filled(input: &Json) -> Json {
 }
 
 /// A picture of nothing but stripes and spots by chance, the same for the same drawing.
-fn spotted(svg: &str) -> Pixels {
-    let (width, height) = (520, 330);
+pub(crate) fn spotted(svg: &str, width: usize, height: usize) -> Pixels {
+    let (across, down) = (nearest_f64(width), nearest_f64(height));
     let mut data = vec![0; width * height * 4];
     let mut throws = dice(f64::from(hash_of(svg)));
     let mut whole = |least: f64, most: f64| throws.whole(least, most);
@@ -49,7 +49,7 @@ fn spotted(svg: &str) -> Pixels {
     };
     paint(0, 0, width, height, color(&mut whole));
     for _ in 0..60 {
-        let (x, y) = (saturating_usize(whole(0.0, 520.0)), saturating_usize(whole(0.0, 330.0)));
+        let (x, y) = (saturating_usize(whole(0.0, across)), saturating_usize(whole(0.0, down)));
         let right = x + saturating_usize(whole(4.0, 90.0));
         let foot = y + saturating_usize(whole(4.0, 40.0));
         paint(x, y, right, foot, color(&mut whole));
@@ -97,7 +97,7 @@ fn begins(at: Option<usize>, is_dark: bool, thought: Vec<usize>) -> Agent {
         named.collect()
     });
     table.png = Box::new(|svg| Ok(format!("{} {}", length(svg), hash_of(svg)).into_bytes()));
-    *table.pixels.borrow_mut() = Box::new(spotted);
+    *table.pixels.borrow_mut() = Box::new(|svg| spotted(svg, 520, 330));
     Agent::at(table)
 }
 

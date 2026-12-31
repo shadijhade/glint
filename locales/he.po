@@ -2606,6 +2606,7 @@ msgstr "אחרונים"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2769,6 +2770,7 @@ msgstr "פתח את סל המיחזור ב-Glint"
 
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/theme_gallery/title.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
@@ -2790,6 +2792,8 @@ msgstr "למעלה"
 #: crates/glint-model/src/groups.rs crates/glint-model/src/menu_rows.rs
 #: crates/glint-model/src/style/ink.rs
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/eyes.rs crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
@@ -2801,7 +2805,9 @@ msgid "Folders"
 msgstr "תיקיות"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/menu_rows.rs crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-studio/src/pages/shapes.rs
+#: crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -2886,6 +2892,7 @@ msgstr "מחיקה לצמיתות"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
@@ -2904,6 +2911,7 @@ msgstr "ביטול"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
@@ -3213,7 +3221,8 @@ msgid "Regular expression, inside files"
 msgstr "ביטוי רגולרי, בתוך קבצים"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-studio/src/pages/icons.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/palette/commands.rs
 #: crates/glint-views/src/components/settings/frame.rs
@@ -3314,6 +3323,10 @@ msgstr "מעבר לתיקיות"
 #: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/check.rs
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/preview/inside.rs
@@ -3752,6 +3765,7 @@ msgstr "כל תיקייה"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
 #: crates/glint-model/src/plugins.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3765,20 +3779,21 @@ msgstr "תמונות"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "סרטונים"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr "מוזיקה"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3796,6 +3811,7 @@ msgstr "קבצים תחילה"
 
 #. a list has its folders and files in one order, with neither of them first.
 #: crates/glint-model/src/entries/sort.rs
+#: crates/glint-studio/src/pages/mixing.rs
 msgid "Mixed"
 msgstr "ביחד"
 
@@ -3810,6 +3826,7 @@ msgstr "שמע"
 
 #. the title of the settings about zip and 7z files.
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/tools.rs
@@ -3817,7 +3834,7 @@ msgid "Archives"
 msgstr "ארכיונים"
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3840,11 +3857,11 @@ msgstr "קבצי מערכת"
 msgid "Disk images"
 msgstr "תמונות דיסק"
 
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-studio/src/pages/icons.rs
 msgid "Databases"
 msgstr "מסדי נתונים"
 
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Fonts"
 msgstr "גופנים"
@@ -4032,6 +4049,7 @@ msgid "Gigantic"
 msgstr "אדיר"
 
 #: crates/glint-model/src/groups.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/stickers.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Nothing"
 msgstr "ללא"
@@ -4179,6 +4197,7 @@ msgid "Picture"
 msgstr "תמונה"
 
 #: crates/glint-model/src/menu_rows.rs
+#: crates/glint-studio/src/pages/elsewhere.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Program"
 msgstr "תוכנית"
@@ -4709,6 +4728,7 @@ msgid "Places"
 msgstr "מקומות"
 
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -4716,6 +4736,7 @@ msgid "Home"
 msgstr "בית"
 
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
@@ -4731,6 +4752,7 @@ msgid "What's new"
 msgstr "מה חדש"
 
 #: crates/glint-model/src/plugins/check.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Code"
 msgstr "קוד"
@@ -4786,6 +4808,7 @@ msgid "On files and folders"
 msgstr "על קבצים ותיקיות"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/pad/arranged.rs
 #: crates/glint-views/src/components/settings/files.rs
 msgid "In the sidebar"
 msgstr "בסרגל הצד"
@@ -4796,7 +4819,9 @@ msgid "In the command palette"
 msgstr "בלוח הפקודות"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4804,7 +4829,9 @@ msgid "Blue"
 msgstr "כחול"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4812,7 +4839,9 @@ msgid "Purple"
 msgstr "סגול"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4820,7 +4849,9 @@ msgid "Pink"
 msgstr "ורוד"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4828,7 +4859,9 @@ msgid "Red"
 msgstr "אדום"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4836,7 +4869,9 @@ msgid "Orange"
 msgstr "כתום"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4844,7 +4879,9 @@ msgid "Yellow"
 msgstr "צהוב"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4852,7 +4889,9 @@ msgid "Green"
 msgstr "ירוק"
 
 #: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-model/src/style/shade.rs
+#: crates/glint-model/src/style/shade.rs crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -4860,6 +4899,7 @@ msgid "Teal"
 msgstr "טורקיז"
 
 #: crates/glint-model/src/plugins/make.rs
+#: crates/glint-studio/src/pages/of_picture.rs
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Gray"
 msgstr "אפור"
@@ -4929,6 +4969,8 @@ msgstr "תוספים"
 
 #: crates/glint-model/src/style/craft/blend.rs crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/harmony.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/components/style/rows.rs
 msgid "One color"
 msgstr "צבע אחד"
@@ -4954,6 +4996,7 @@ msgid "Between points"
 msgstr "בין נקודות"
 
 #: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-studio/src/pages/effects.rs
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Strength"
 msgstr "עוצמה"
@@ -5454,6 +5497,7 @@ msgstr "גחלים"
 #: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/drawn/reeds.rs
 #: crates/glint-studio/src/making/effects/alive/lights.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Fireflies"
 msgstr "גחליליות"
 
@@ -5557,6 +5601,7 @@ msgid "The text color"
 msgstr "צבע הטקסט"
 
 #: crates/glint-model/src/style/ink.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Quiet text"
 msgstr "טקסט מעומעם"
 
@@ -5577,6 +5622,10 @@ msgstr "תפריטים ותיבות דו-שיח"
 #: crates/glint-studio/src/making/drawn/lights.rs
 #: crates/glint-studio/src/making/drawn/terrazzo.rs
 #: crates/glint-studio/src/making/drawn/tiles.rs
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
@@ -5585,20 +5634,25 @@ msgstr "צבעים"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 msgid "Background"
 msgstr "רקע"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Shapes"
 msgstr "צורות"
 
 #: crates/glint-model/src/style/make.rs
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-studio/src/pages/bars.rs
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Header"
 msgstr "כותרת"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-studio/src/pages/bars.rs
 #: crates/glint-views/src/components/command_bar/place.rs
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
@@ -5676,11 +5730,15 @@ msgstr "פרויקטי קוד"
 msgid "Search results"
 msgstr "תוצאות חיפוש"
 
-#: crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/style/parts.rs crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 msgid "Header and bars"
 msgstr "כותרת וסרגלים"
 
 #: crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/preview/choose.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -5691,6 +5749,9 @@ msgid "Text"
 msgstr "טקסט"
 
 #: crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/studio.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/plugins/page/surface/handles.rs
 msgid "Stickers"
@@ -5774,6 +5835,8 @@ msgid "Very thick"
 msgstr "עבה מאוד"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
 msgid "Compact"
 msgstr "צפוף"
 
@@ -5784,6 +5847,7 @@ msgid "Regular"
 msgstr "רגיל"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/pages/placard.rs
 msgid "Wide"
 msgstr "רחב"
 
@@ -5792,10 +5856,12 @@ msgid "Airy"
 msgstr "אוורירי"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/bars.rs
 msgid "Part of the window"
 msgstr "חלק מהחלון"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Floating"
 msgstr "צף"
 
@@ -5853,6 +5919,7 @@ msgid "Blocks"
 msgstr "בלוקים"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/pages/files.rs
 msgid "Striped"
 msgstr "מפוספס"
 
@@ -5946,6 +6013,7 @@ msgid "Newest"
 msgstr "החדשים ביותר"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/pages/finish.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -5962,6 +6030,7 @@ msgid "Name"
 msgstr "שם"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/pages/of_picture.rs
 #: crates/glint-views/src/components/icon_choice.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/day.rs
@@ -5973,6 +6042,7 @@ msgstr "צבע"
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-studio/src/making/drawn/glass.rs
 #: crates/glint-studio/src/making/effects.rs
+#: crates/glint-studio/src/pages/background.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -6017,6 +6087,7 @@ msgid "Folder header"
 msgstr "כותרת התיקייה"
 
 #: crates/glint-model/src/style/sticker.rs
+#: crates/glint-studio/src/pages/pad/arranged.rs
 msgid "Out of the header"
 msgstr "בולט מהכותרת"
 
@@ -6113,6 +6184,7 @@ msgid "Bobs"
 msgstr "מתנודדת"
 
 #: crates/glint-model/src/style/sticker.rs
+#: crates/glint-studio/src/pages/colors.rs
 msgid "Light and dark"
 msgstr "בהיר וכהה"
 
@@ -6129,6 +6201,7 @@ msgid "Keywords"
 msgstr "מילות מפתח"
 
 #: crates/glint-model/src/style/syntax.rs
+#: crates/glint-studio/src/pages/icons.rs
 msgid "Texts"
 msgstr "מחרוזות"
 
@@ -6212,7 +6285,8 @@ msgstr "רך"
 msgid "Very round"
 msgstr "עגול מאוד"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
 msgid "Roomy"
 msgstr "מרווח"
 
@@ -6230,7 +6304,7 @@ msgstr "כמו בכרזה"
 msgid "Folder tabs"
 msgstr "לשוניות תיקייה"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/stickers.rs
 msgid "In the title bar"
 msgstr "בשורת הכותרת"
 
@@ -6276,6 +6350,7 @@ msgid "From below"
 msgstr "מלמטה"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "From two corners"
 msgstr "משתי פינות"
 
@@ -6325,7 +6400,7 @@ msgstr "עלים"
 msgid "Confetti"
 msgstr "קונפטי"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
@@ -6386,6 +6461,7 @@ msgid "Circuit board"
 msgstr "מעגל מודפס"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Falling leaves"
 msgstr "עלי שלכת"
 
@@ -6394,6 +6470,7 @@ msgid "Falling code"
 msgstr "קוד נופל"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Old screen"
@@ -6404,6 +6481,7 @@ msgid "Grain"
 msgstr "גרעיניות"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Dark edges"
 msgstr "שוליים כהים"
 
@@ -6417,11 +6495,12 @@ msgstr "ברור"
 msgid "Strong"
 msgstr "עבה"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "Card"
 msgstr "כרטיס"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-studio/src/pages/shapes.rs
 msgid "Islands"
 msgstr "איים"
 
@@ -6477,7 +6556,7 @@ msgstr "כרטיסים"
 msgid "Prints"
 msgstr "תצלומים מודפסים"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 msgid "Shelves"
 msgstr "מדפים"
 
@@ -6485,7 +6564,7 @@ msgstr "מדפים"
 msgid "Box"
 msgstr "תיבה"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
 msgid "Pill"
 msgstr "גלולה"
 
@@ -6525,7 +6604,7 @@ msgstr "Windows"
 msgid "Fill"
 msgstr "מילוי"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/pointed.rs
 msgid "Full color"
 msgstr "צבע מלא"
 
@@ -6546,6 +6625,8 @@ msgid "Your own frame"
 msgstr "מסגרת משלך"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Glass"
 msgstr "זכוכית"
@@ -6562,7 +6643,7 @@ msgstr "סקיצה"
 msgid "Muted"
 msgstr "מעומעם"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
 #: crates/glint-views/src/components/style/rows.rs
 msgid "Two colors"
 msgstr "שני צבעים"
@@ -6588,7 +6669,7 @@ msgstr "כמו ב-Windows"
 msgid "In line with the files"
 msgstr "בקו אחד עם הקבצים"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "In the middle"
 msgstr "באמצע"
 
@@ -6616,7 +6697,7 @@ msgstr "כמות שהוא"
 msgid "Capitals"
 msgstr "אותיות גדולות"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/bars.rs
 msgid "Small letters"
 msgstr "אותיות קטנות"
 
@@ -6747,6 +6828,126 @@ msgid ""
 msgstr ""
 "\"{term}\": תאריך נכתב כמו taken:2024, taken:2024-06-15, taken:>2023-06 או "
 "taken:7d"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the background"
+msgstr "מצייר את הרקע"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the header"
+msgstr "מצייר את הכותרת"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a pattern"
+msgstr "מצייר דפוס"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the folders"
+msgstr "מצייר את התיקיות"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the files"
+msgstr "מצייר את הקבצים"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the icons in the sidebar"
+msgstr "מצייר את הסמלים בסרגל הצד"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sticker"
+msgstr "מצייר מדבקה"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at the header"
+msgstr "מסתכל על הכותרת"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at the folders and files"
+msgstr "מסתכל על התיקיות והקבצים"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the light"
+msgstr "מסתכל על זה במצב בהיר"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the dark"
+msgstr "מסתכל על זה במצב כהה"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at it in the light and in the dark"
+msgstr "מסתכל על זה במצב בהיר ובמצב כהה"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Reads how a theme is made"
+msgstr "קורא איך יוצרים ערכת נושא"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at what you show it"
+msgstr "מסתכל על מה שהראית לו"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks through the colors and shapes"
+msgstr "עובר על הצבעים והצורות"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks at a drawing again"
+msgstr "מסתכל שוב על ציור"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Changes colors and shapes"
+msgstr "משנה צבעים וצורות"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sign for the title bar"
+msgstr "מצייר סימן לשורת הכותרת"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws a sign for the folders"
+msgstr "מצייר סימן לתיקיות"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Looks for ideas"
+msgstr "מחפש רעיונות"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Takes one of the ideas"
+msgstr "לוקח אחד מהרעיונות"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Lays an effect over everything"
+msgstr "שם אפקט על הכול"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes the light side"
+msgstr "יוצר את המצב הבהיר"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes the dark side"
+msgstr "יוצר את המצב הכהה"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes everything easy to read"
+msgstr "הופך הכול לקריא"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Checks that everything can be read"
+msgstr "בודק שהכול קריא"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Makes looks for you to choose from"
+msgstr "מכין מראות לבחירה"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Takes back what it did last"
+msgstr "מבטל את מה שעשה לאחרונה"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Gives it a name"
+msgstr "נותן לזה שם"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Works on the look"
+msgstr "עובד על המראה"
 
 #: crates/glint-studio/src/making/arms/charges.rs
 #: crates/glint-studio/src/making/pixels/begins.rs
@@ -6989,7 +7190,7 @@ msgstr "רק צבעים ואפשרויות ש-Glint מכיר"
 msgid "Drawings made of nothing but shapes"
 msgstr "ציורים שעשויים רק מצורות"
 
-#: crates/glint-studio/src/making/check.rs
+#: crates/glint-studio/src/making/check.rs crates/glint-studio/src/pages/svg.rs
 msgid "Drawings of 64 KB at the most"
 msgstr "ציורים של 64 KB לכל היותר"
 
@@ -7592,6 +7793,7 @@ msgid "Everything is paler the further away it is"
 msgstr "ככל שהדברים רחוקים יותר, הם חיוורים יותר"
 
 #: crates/glint-studio/src/making/effects/light.rs
+#: crates/glint-studio/src/pages/background/light.rs
 msgid "Under water"
 msgstr "מתחת למים"
 
@@ -8035,10 +8237,13 @@ msgid "Blue hour"
 msgstr "השעה הכחולה"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/eyes.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Accent"
 msgstr "צבע ההדגשה"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Second color"
 msgstr "הצבע השני"
 
@@ -8051,6 +8256,7 @@ msgid "Soft gray"
 msgstr "אפור רך"
 
 #: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
 msgid "Ink"
 msgstr "דיו"
 
@@ -8240,6 +8446,2152 @@ msgstr "Obsidian"
 #: crates/glint-studio/src/making/take.rs
 msgid "Figma and other design tools"
 msgstr "Figma וכלי עיצוב אחרים"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Type this once in a terminal"
+msgstr "הקלד את זה פעם אחת במסוף"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Most programs that can use an MCP server take this in their settings"
+msgstr "רוב התוכניות שיכולות להשתמש בשרת MCP מקבלות את זה בהגדרות שלהן"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Choose {menu} there, and put this into the file that it shows"
+msgstr "בחר שם {menu}, והדבק את זה בקובץ שמוצג"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Put this at the end of the file {file}"
+msgstr "הדבק את זה בסוף הקובץ {file}"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Put this into the file {file}"
+msgstr "הדבק את זה בקובץ {file}"
+
+#. a copy button's tooltip for a moment after it was pressed.
+#: crates/glint-studio/src/pages/agent/connect.rs
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied"
+msgstr "הועתק"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Copy it"
+msgstr "העתק"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Another program"
+msgstr "תוכנית אחרת"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Connected: {names}"
+msgstr "מחובר: {names}"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "Watch {agent}"
+msgstr "צפה ב-{agent}"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid "The program with your agent"
+msgstr "התוכנית של הסוכן שלך"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"If the file has a list of servers already, add only the part “theme-studio” "
+"to it"
+msgstr "אם כבר יש בקובץ רשימה של שרתים, הוסף אליה רק את החלק \"theme-studio\""
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"Then start the program again, and tell your agent there what Glint should "
+"look like"
+msgstr "לאחר מכן הפעל את התוכנית מחדש, וכתוב שם לסוכן איך Glint צריך להיראות"
+
+#: crates/glint-studio/src/pages/agent/connect.rs
+msgid ""
+"It can change the look as long as the studio is open here, and you see each "
+"step"
+msgstr "הוא יכול לשנות את המראה כל עוד הסטודיו פתוח כאן, ורואים כל שלב"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Harbor at night"
+msgstr "שוק ביום שישי"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A small harbor at night: ink-blue water, warm windows, one green lamp at the "
+"end of the pier"
+msgstr "שוק ביום שישי בבוקר: ערימות של תבלינים, רימונים, פרחים והמון אור"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Grandmother's kitchen"
+msgstr "לילה במדבר"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"My grandmother's kitchen on a summer morning: blue and white tiles, lemons, "
+"a lace curtain"
+msgstr "לילה במדבר אחרי הגשם: אדמה סגולה, פריחה ורודה ושמיים מלאי כוכבים"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Neon in the rain"
+msgstr "חוף בסוף הקיץ"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A narrow street in the rain, long after midnight: pink and turquoise neon on "
+"wet asphalt"
+msgstr "חוף הים בסוף הקיץ: חול בהיר, שמשיות בפסים ושקיעה כתומה על המים"
+
+#. an idea for a look, of your own if another one is nearer to people who speak your language.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid "Station on the moon"
+msgstr "ספרייה ישנה"
+
+#. the words that ask for it, for the idea of the name before.
+#: crates/glint-studio/src/pages/agent/examples.rs
+msgid ""
+"A small station on the moon: white panels, thin orange lines, the earth low "
+"over the horizon"
+msgstr "ספרייה ישנה ביום גשם: עץ כהה, מנורות ירוקות וכריכות עם אותיות זהב"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} was stopped as the studio closed"
+msgstr "{agent} נעצר כשהסטודיו נסגר"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} begins to change the look. You can watch it under “Your agent”."
+msgstr "{agent} מתחיל לשנות את המראה. אפשר לצפות בכך תחת \"הסוכן שלך\"."
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} is done"
+msgstr "{agent} סיים"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "Make it look like what I show you"
+msgstr "שייראה כמו מה שאני מראה לך"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "Asks you: {question}"
+msgstr "שואל אותך: {question}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "{agent} asks you: {question}"
+msgstr "{agent} שואל אותך: {question}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+msgid "I take {name}"
+msgstr "אני בוחר ב-{name}"
+
+#: crates/glint-studio/src/pages/agent/session.rs
+#: crates/glint-studio/src/pages/agent.rs
+msgid "None of these"
+msgstr "אף אחד מאלה"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "“{words}”"
+msgstr "\"{words}\""
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "A picture"
+msgstr "תמונה"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Show it to your agent"
+msgstr "הראה לסוכן שלך"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Show it a picture…"
+msgstr "הראה לו תמונה…"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "Your agent"
+msgstr "הסוכן שלך"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A few minutes"
+msgstr "כמה דקות"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "As long as it needs"
+msgstr "כמה שצריך"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"It paints light and dark by hand. That can take half an hour, and uses more "
+"of your account."
+msgstr ""
+"הוא מצייר ביד את המצב הבהיר ואת המצב הכהה. זה יכול לקחת חצי שעה, וצורך יותר "
+"מהמכסה של החשבון שלך."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "How long may it take?"
+msgstr "כמה זמן זה יכול לקחת?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Connect another agent"
+msgstr "חבר סוכן אחר"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Connected: {names}. Say there what Glint should look like, and watch it here."
+msgstr "מחובר: {names}. כתוב שם איך Glint צריך להיראות, וצפה כאן."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Glint finds no agent on this PC yet"
+msgstr "Glint עדיין לא מוצא סוכן במחשב הזה"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Say what Glint should look like, and your own AI agent makes it while you "
+"watch"
+msgstr "כתוב איך Glint צריך להיראות, וסוכן ה-AI שלך ייצור את זה לנגד עיניך"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "For that you need an agent on this PC, and an account with its maker:"
+msgstr "לשם כך צריך סוכן במחשב הזה וחשבון אצל מי שמציע אותו:"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"Glint finds Claude Code, Gemini CLI and opencode by itself. Others you "
+"connect once."
+msgstr ""
+"Glint מוצא בעצמו את Claude Code, את Gemini CLI ואת opencode. סוכנים אחרים "
+"מחברים פעם אחת."
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Look again"
+msgstr "חפש שוב"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid ""
+"{agent} uses your own account. It sees this look, your words and what you "
+"show it, and no other files."
+msgstr ""
+"{agent} משתמש בחשבון שלך. הוא רואה את המראה הזה, את מה שכתבת ואת מה שהראית "
+"לו, ואף קובץ אחר."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should it look like?"
+msgstr "איך זה צריך להיראות?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A place, an hour, something you love…"
+msgstr "מקום, שעה ביום, משהו שאתה אוהב…"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Make it"
+msgstr "צור"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Say it"
+msgstr "שלח"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Or say what you would rather have"
+msgstr "או לכתוב מה עדיף"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "{agent} is at work"
+msgstr "{agent} עובד"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-ui/src/data_folder/dialog.rs
+#: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/file_list/cells.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/plugin_beside/aside.rs
+#: crates/glint-views/src/components/preview/data/draw.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+#: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Stop"
+msgstr "עצור"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "You can look at other tabs meanwhile, or close the studio: it goes on."
+msgstr "בינתיים אפשר להסתכל בדפים אחרים או לסגור את הסטודיו: העבודה נמשכת."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What {agent} looks at"
+msgstr "על מה {agent} מסתכל"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Bring it back"
+msgstr "החזר אותו"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Take it all back"
+msgstr "בטל הכול"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+msgid "Before and after"
+msgstr "לפני ואחרי"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Save…"
+msgstr "שמור…"
+
+#: crates/glint-studio/src/pages/agent.rs
+#: crates/glint-studio/src/pages/studio.rs
+msgid "All steps"
+msgstr "כל השלבים"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should be different?"
+msgstr "מה לשנות?"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "A little warmer, and no rain"
+msgstr "קצת יותר חם, ובלי גשם"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "What should be different? Say it to {agent} in its own window."
+msgstr "מה לשנות? כתוב את זה ל-{agent} בחלון שלו."
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Go on"
+msgstr "המשך"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Let {agent} go on"
+msgstr "תן ל-{agent} להמשיך"
+
+#: crates/glint-studio/src/pages/agent.rs
+msgid "Something new"
+msgstr "משהו חדש"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its colors"
+msgstr "רק הצבעים שלו"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its background"
+msgstr "רק הרקע שלו"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its shapes"
+msgstr "רק הצורות שלו"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its folders and files"
+msgstr "רק התיקיות והקבצים שלו"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its header and bars"
+msgstr "רק הכותרת והסרגלים שלו"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its letters"
+msgstr "רק האותיות שלו"
+
+#: crates/glint-studio/src/pages/alone.rs
+msgid "Only its stickers"
+msgstr "רק המדבקות שלו"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "House of {name}"
+msgstr "בית {name}"
+
+#. first names, with a space between any two of them.
+#: crates/glint-studio/src/pages/arms.rs
+msgid "Olive Milo Zoe Otto Lily Theo"
+msgstr "שי לונה רותם עומר ענבל רוני"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "A name"
+msgstr "שם"
+
+#: crates/glint-studio/src/pages/arms.rs
+msgid "Yours, or that of your team"
+msgstr "שלך או של הצוות שלך"
+
+#: crates/glint-studio/src/pages/arms.rs crates/glint-studio/src/pages/start.rs
+#: crates/glint-studio/src/pages/taste.rs crates/glint-studio/src/pages/ways.rs
+msgid "Six others"
+msgstr "שש אחרות"
+
+#: crates/glint-studio/src/pages/as_text.rs
+msgid "Its text"
+msgstr "הטקסט של ערכת הנושא"
+
+#: crates/glint-studio/src/pages/as_text.rs
+msgid "The text of the theme"
+msgstr "הטקסט של ערכת הנושא"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Under a lamp"
+msgstr "מתחת למנורה"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Rainy evening"
+msgstr "ערב גשום"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Sun on the horizon"
+msgstr "שמש באופק"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Snowfall"
+msgstr "שלג יורד"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "All aglow"
+msgstr "הכול זוהר"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "By the fire"
+msgstr "ליד המדורה"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Clear night"
+msgstr "לילה צלול"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Falling petals"
+msgstr "עלי כותרת נושרים"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "No light"
+msgstr "ללא אור"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Old film"
+msgstr "סרט ישן"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "From one corner"
+msgstr "מפינה אחת"
+
+#: crates/glint-studio/src/pages/background/light.rs
+msgid "Silent snow"
+msgstr "שלג חרישי"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Adjust the drawing"
+msgstr "התאם את הציור"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Show fewer"
+msgstr "הצג פחות"
+
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
+msgid "Show all"
+msgstr "הצג הכול"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Draw them again"
+msgstr "צייר אותם מחדש"
+
+#: crates/glint-studio/src/pages/background.rs
+msgid "Window"
+msgstr "חלון"
+
+#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Pattern"
+msgstr "דפוס"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Poster"
+msgstr "כרזה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Color block"
+msgstr "גוש צבע"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "One line"
+msgstr "שורה אחת"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Thin capitals"
+msgstr "אותיות גדולות ודקות"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Fading color"
+msgstr "צבע דועך"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Title page"
+msgstr "עמוד שער"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Name on a block"
+msgstr "שם על גוש צבע"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "No header"
+msgstr "ללא כותרת"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Quiet poster"
+msgstr "כרזה שקטה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Strip at the top"
+msgstr "פס למעלה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed island"
+msgstr "אי בצבע הפוך"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored strip"
+msgstr "פס צבעוני"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored island"
+msgstr "אי צבעוני"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Island at the top"
+msgstr "אי למעלה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed strip"
+msgstr "פס בצבע הפוך"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Icons at the end"
+msgstr "סמלים בקצה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Island in the corner"
+msgstr "אי בפינה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Colored strip at the top"
+msgstr "פס צבעוני למעלה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Strip at the bottom"
+msgstr "פס למטה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Reversed at the top"
+msgstr "בצבע הפוך למעלה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Tabs over the files"
+msgstr "כרטיסיות מעל הקבצים"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Paper folders"
+msgstr "תיקיות נייר"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Tabs in the title bar"
+msgstr "כרטיסיות בשורת הכותרת"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Sidebar on the other side"
+msgstr "סרגל הצד בצד השני"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Bare"
+msgstr "רק ההכרחי"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Folders and the other side"
+msgstr "תיקיות והצד השני"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Compact and mirrored"
+msgstr "צפוף ומשוקף"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Many files"
+msgstr "הרבה קבצים"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Desk"
+msgstr "שולחן כתיבה"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Compact folders"
+msgstr "תיקיות צפופות"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Layout"
+msgstr "פריסה"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Known colors"
+msgstr "צבעים מוכרים"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "A picture…"
+msgstr "תמונה…"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "The wallpaper"
+msgstr "רקע שולחן העבודה"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "An hour of the day"
+msgstr "שעה ביום"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "This or that?"
+msgstr "זה או זה?"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "A coat of arms"
+msgstr "שלט אצולה"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "A theme"
+msgstr "ערכת נושא"
+
+#: crates/glint-studio/src/pages/beginnings.rs
+msgid "Something copied"
+msgstr "משהו שהועתק"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/check.rs
+msgid "One thing is hard to read"
+msgstr "דבר אחד קשה לקריאה"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-studio/src/pages/check.rs
+msgid "{n} things are hard to read"
+msgstr "{n} דברים קשים לקריאה"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} things are hard to read"
+msgstr "שני דברים קשים לקריאה"
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Readable"
+msgstr "קריא"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid "In the dark"
+msgstr "במצב כהה"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid "In the light"
+msgstr "במצב בהיר"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/check.rs crates/glint-studio/src/pages/find.rs
+msgid "1 more"
+msgstr "עוד אחד"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-studio/src/pages/check.rs crates/glint-studio/src/pages/find.rs
+msgid "{n} more"
+msgstr "עוד {n}"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} more"
+msgstr "עוד שניים"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid ""
+"These are the theme's own colors. In the window, Glint makes weak text "
+"stronger itself."
+msgstr "אלה הצבעים של ערכת הנושא עצמה. בחלון, Glint מחזק בעצמו טקסט חיוור."
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make it readable"
+msgstr "הפוך לקריא"
+
+#: crates/glint-studio/src/pages/check.rs
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Everything is easy to read"
+msgstr "הכול קל לקריאה"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Harmony"
+msgstr "הרמוניה"
+
+#: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other colors"
+msgstr "צבעים אחרים"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "In these colors"
+msgstr "בצבעים האלה"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "How much color"
+msgstr "כמה צבע"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "How much depth"
+msgstr "כמה עומק"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Blend of two colors"
+msgstr "מיזוג שני צבעים"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Hard to read: {what}"
+msgstr "קשה לקריאה: {what}"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make the light side from this"
+msgstr "צור מזה גרסה בהירה"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Make the dark side from this"
+msgstr "צור מזה גרסה כהה"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "The look in the light, and in the dark"
+msgstr "המראה במצב בהיר ובמצב כהה"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Swap their colors"
+msgstr "החלף בין הצבעים שלהם"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the background"
+msgstr "בהירות הרקע"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the accent"
+msgstr "בהירות צבע ההדגשה"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the folders"
+msgstr "בהירות התיקיות"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the second color"
+msgstr "בהירות הצבע השני"
+
+#: crates/glint-studio/src/pages/colors.rs
+msgid "Light of the third color"
+msgstr "בהירות הצבע השלישי"
+
+#: crates/glint-studio/src/pages/drawn.rs
+msgid "Another one"
+msgstr "ציור אחר"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "{effect} taken off"
+msgstr "הסרת האפקט {effect}"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Several effects go together"
+msgstr "אפשר לשלב כמה אפקטים"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "No effects"
+msgstr "ללא אפקטים"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Take all off"
+msgstr "הסר הכול"
+
+#: crates/glint-studio/src/pages/effects.rs
+msgid "Keep it like this"
+msgstr "השאר כך"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Open the settings as a file, and paste it among the “schemes”"
+msgstr "פתח את ההגדרות כקובץ, והדבק את הטקסט בתוך \"schemes\""
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Put it into the “themes” folder of an extension of your own"
+msgstr "שים אותו בתיקייה \"themes\" של הרחבה משלך"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Link it from your page, and write var(--window) for a color"
+msgstr "הוסף אליו קישור בדף שלך, וכתוב var(--window) במקום צבע"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Hundreds of programs have a builder that reads it"
+msgstr "למאות תוכניות יש כלי שבונה ממנו ערכת נושא"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Name it under “import” in alacritty.toml"
+msgstr "ציין אותו תחת \"import\" בקובץ alacritty.toml"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Put it into the “palettes” folder of the program"
+msgstr "שים אותו בתיקייה \"palettes\" של התוכנית"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid ""
+"Put it into the “.obsidian/snippets” folder of your notes, and turn it on "
+"under Appearance"
+msgstr ""
+"שים אותו בתיקייה \".obsidian/snippets\" של הפתקים שלך, והפעל אותו בהגדרות "
+"המראה"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Open it with a plugin that reads design tokens"
+msgstr "פתח אותו בתוסף שקורא טוקנים של עיצוב"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid "Save the file"
+msgstr "שמור את הקובץ"
+
+#: crates/glint-studio/src/pages/eyes.rs
+msgid "The icons can still be told apart"
+msgstr "עדיין אפשר להבחין בין הסמלים"
+
+#: crates/glint-studio/src/pages/eyes.rs
+msgid "What looks alike this way"
+msgstr "מה שנראה דומה בראייה כזו"
+
+#: crates/glint-studio/src/pages/famous.rs
+msgid ""
+"Palettes that people know from other programs, for the light and the dark"
+msgstr "פלטות שמוכרות מתוכנות אחרות, למצב בהיר ולמצב כהה"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Lined paper"
+msgstr "דף שורות"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Photo album"
+msgstr "אלבום תמונות"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Every file a card"
+msgstr "לכל קובץ כרטיס"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colorful names"
+msgstr "שמות צבעוניים"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Strong marks"
+msgstr "סימונים בולטים"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Index cards"
+msgstr "כרטסת"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Ledger"
+msgstr "ספר חשבונות"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Prints on cards"
+msgstr "תצלומים על כרטיסים"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Bookcase"
+msgstr "ארון ספרים"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "A thin line"
+msgstr "קו דק"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Pastel shapes"
+msgstr "צורות פסטל"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Neon tubes"
+msgstr "שפופרות ניאון"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Pencil"
+msgstr "עיפרון"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Large pixels"
+msgstr "פיקסלים גדולים"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Ink outlines"
+msgstr "קווי מתאר בדיו"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Stamped"
+msgstr "בחותמת"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colored outlines"
+msgstr "קווי מתאר צבעוניים"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Old game"
+msgstr "משחק ישן"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Sugared"
+msgstr "בציפוי סוכר"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Silhouettes"
+msgstr "צלליות"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Colored pencils"
+msgstr "עפרונות צבעוניים"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "One tube of light"
+msgstr "שפופרת אור אחת"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Faded prints"
+msgstr "הדפסים דהויים"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Tinted glass"
+msgstr "זכוכית צבועה"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Quiet"
+msgstr "שקט"
+
+#: crates/glint-studio/src/pages/files.rs
+msgid "Rows and tiles"
+msgstr "שורות ואריחים"
+
+#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Icons"
+msgstr "סמלים"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Your own icons"
+msgstr "סמלים משלך"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "Nothing matches that"
+msgstr "אין התאמות"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-views/src/components/answer_bar/controls.rs
+msgid "Options"
+msgstr "אפשרויות"
+
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Effects"
+msgstr "אפקטים"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Drawings"
+msgstr "ציורים"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "What it is about"
+msgstr "מה לשנות"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Corners, neon, a forest…"
+msgstr "פינות, ניאון, יער…"
+
+#: crates/glint-studio/src/pages/find.rs
+msgid "Options, effects, drawings and pages: all that the studio has"
+msgstr "אפשרויות, אפקטים, ציורים ודפים: כל מה שיש בסטודיו"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It needs a name"
+msgstr "צריך לתת לה שם"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It is among your themes"
+msgstr "נמצאת בין ערכות הנושא שלך"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It replaces your “{name}”"
+msgstr "תחליף את \"{name}\" שלך"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It becomes a new theme of yours"
+msgstr "תישמר כערכת נושא חדשה"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Saved"
+msgstr "נשמר"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+#: crates/glint-views/src/components/sidebar/workspaces.rs
+#: crates/glint-views/src/components/style/saving.rs
+#: crates/glint-views/src/dialogs/comment.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
+#: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/dialogs/tags/dialog.rs
+msgid "Save"
+msgstr "שמור"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/notices.rs
+msgid "Keep both"
+msgstr "שמור את שניהם"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Think of another name"
+msgstr "המצא שם אחר"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "More tags"
+msgstr "עוד תגיות"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Tags, up to {n}"
+msgstr "תגיות, עד {n}"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The dark has no colors of its own"
+msgstr "לגרסה הכהה אין צבעים משלה"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The light has no colors of its own"
+msgstr "לגרסה הבהירה אין צבעים משלה"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Some of it is hard to read in the dark"
+msgstr "יש דברים שקשה לקרוא במצב כהה"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Some of it is hard to read in the light"
+msgstr "יש דברים שקשה לקרוא במצב בהיר"
+
+#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "The light"
+msgstr "האור"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The dark"
+msgstr "מצב כהה"
+
+#. the light and the dark side of a theme, both at once.
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Both"
+msgstr "שניהם"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Made for"
+msgstr "מיועדת עבור"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "How well it reads"
+msgstr "רמת הקריאות"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "These help others find it and like it:"
+msgstr "אלה יעזרו לאחרים למצוא אותה ולאהוב אותה:"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "The theme gallery takes it once it has:"
+msgstr "הגלריה של ערכות הנושא תקבל אותה כשיהיו בה:"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Share it"
+msgstr "שיתוף"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Offer it to everyone"
+msgstr "הצע אותה לכולם"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Save its file"
+msgstr "שמור את הקובץ שלה"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Copy its text"
+msgstr "העתק את הטקסט שלה"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "A poster of it"
+msgstr "כרזה שלה"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "For other programs"
+msgstr "לתוכניות אחרות"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It has all that others look for in a theme"
+msgstr "יש בה כל מה שאחרים מחפשים בערכת נושא"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "Made by"
+msgstr "יוצר"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Your name"
+msgstr "השם שלך"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "It began as “{name}” by {author}"
+msgstr "התחילה כ-\"{name}\" מאת {author}"
+
+#: crates/glint-studio/src/pages/finish.rs
+#: crates/glint-views/src/dialogs/submit_theme.rs
+msgid "About it"
+msgstr "כמה מילים עליה"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Look closer"
+msgstr "מבט מקרוב"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "Through other eyes"
+msgstr "בעיניים אחרות"
+
+#: crates/glint-studio/src/pages/finish.rs
+msgid "As a text"
+msgstr "כטקסט"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Generation {n}"
+msgstr "דור {n}"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "A second parent"
+msgstr "הורה שני"
+
+#: crates/glint-studio/src/pages/garden.rs
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "Mix with another look"
+msgstr "מזג עם מראה אחר"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Other children"
+msgstr "צאצאים אחרים"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "Breed this one"
+msgstr "גדל ממנו צאצאים"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "How wild they are"
+msgstr "עד כמה הם פרועים"
+
+#: crates/glint-studio/src/pages/garden.rs
+msgid "What stays as it is"
+msgstr "מה נשאר כמו שהוא"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Drops of water"
+msgstr "טיפות מים"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Window panes"
+msgstr "שמשות"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Frosted glass"
+msgstr "זכוכית מט"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Milk glass"
+msgstr "זכוכית חלבית"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Like Windows' menus"
+msgstr "כמו התפריטים של Windows"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "All of glass"
+msgstr "הכול מזכוכית"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "No glass"
+msgstr "בלי זכוכית"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Ice"
+msgstr "קרח"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Fog"
+msgstr "ערפל"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Bottle glass"
+msgstr "זכוכית של בקבוק"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "A thick pane"
+msgstr "לוח עבה"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Barely there"
+msgstr "כמעט לא נראה"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Glass shows what is behind it, and there is little to see yet"
+msgstr "זכוכית מראה את מה שמאחוריה, ועדיין אין שם הרבה לראות"
+
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Put soft lights behind it"
+msgstr "הוסף אורות רכים מאחוריה"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "January"
+msgstr "ינואר"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "February"
+msgstr "פברואר"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "March"
+msgstr "מרץ"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "April"
+msgstr "אפריל"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "May"
+msgstr "מאי"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "June"
+msgstr "יוני"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "July"
+msgstr "יולי"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "August"
+msgstr "אוגוסט"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "September"
+msgstr "ספטמבר"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "October"
+msgstr "אוקטובר"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "November"
+msgstr "נובמבר"
+
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/gallery_months/mod.rs
+msgid "December"
+msgstr "דצמבר"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "The sky of a whole day"
+msgstr "השמיים של יום שלם"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "{name}, {time}"
+msgstr "{name}, {time}"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "Play the day"
+msgstr "הרץ את היום"
+
+#. over the half of a picture with Glint as it looks now. The other half is in another theme.
+#: crates/glint-studio/src/pages/hour.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Now"
+msgstr "עכשיו"
+
+#: crates/glint-studio/src/pages/hour.rs
+msgid "Another place"
+msgstr "מקום אחר"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "All folders"
+msgstr "כל התיקיות"
+
+#: crates/glint-studio/src/pages/icons.rs
+#: crates/glint-views/src/components/answer_bar/kinds.rs
+#: crates/glint-views/src/dialogs/marks_import/backend.rs
+msgid "All files"
+msgstr "כל הקבצים"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Tables"
+msgstr "טבלאות"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Slides"
+msgstr "מצגות"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Books"
+msgstr "ספרים"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Data"
+msgstr "נתונים"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Scripts"
+msgstr "סקריפטים"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Disc images"
+msgstr "תמונות דיסק"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Keys"
+msgstr "מפתחות"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Shortcuts"
+msgstr "קיצורי דרך"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Apps"
+msgstr "אפליקציות"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "From here"
+msgstr "מכאן"
+
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+#: crates/glint-views/src/components/style/choose.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Yours"
+msgstr "שלך"
+
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "From others"
+msgstr "של אחרים"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "New ones"
+msgstr "חדשים"
+
+#. a button that makes up other themes in the place of those that are shown.
+#: crates/glint-studio/src/pages/mixing.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Others"
+msgstr "רעיונות אחרים"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "This one"
+msgstr "זה"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "The other one"
+msgstr "השני"
+
+#: crates/glint-studio/src/pages/mixing.rs
+msgid "From the second look"
+msgstr "מהמראה השני"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Begin with this theme"
+msgstr "התחל עם ערכת נושא זו"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Pasted"
+msgstr "הודבק"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "There is no theme in it"
+msgstr "אין בו ערכת נושא"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "There is no theme and no color in it"
+msgstr "אין בו ערכת נושא וגם לא צבעים"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Open a file…"
+msgstr "פתח קובץ…"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "Colors or a theme"
+msgstr "צבעים או ערכת נושא"
+
+#: crates/glint-studio/src/pages/of_paste.rs
+msgid "#264653 #2a9d8f, the web address of a palette, a theme for VS Code…"
+msgstr "צבעים כמו #264653 #2a9d8f, כתובת של פלטת צבעים, ערכת נושא ל-VS Code…"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Brown"
+msgstr "חום"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "All its colors"
+msgstr "כל הצבעים"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "Make a theme of its colors"
+msgstr "צור ערכת נושא מהצבעים שלו"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "There are no colors in it"
+msgstr "אין בתמונה צבעים"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "The color of the window"
+msgstr "צבע החלון"
+
+#: crates/glint-studio/src/pages/of_picture.rs
+msgid "There is no picture behind your windows"
+msgstr "אין תמונה מאחורי החלונות שלך"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "by {author}"
+msgstr "מאת {author}"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "Find a theme"
+msgstr "חיפוש ערכת נושא"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "A name, a color, a word…"
+msgstr "שם, צבע, מילה…"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid "You haven't saved a theme yet"
+msgstr "עדיין לא שמרת ערכת נושא"
+
+#: crates/glint-studio/src/pages/of_theme.rs
+msgid ""
+"Open the theme gallery once, and the themes that others have shared are here "
+"too"
+msgstr ""
+"לאחר שתפתח פעם אחת את הגלריה של ערכות הנושא, יופיעו כאן גם אלה ששיתפו אחרים"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/stickers.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Icon"
+msgstr "סמל"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Left out, as no icon is called so: {names}"
+msgstr "לא נכללו, כי אין סמל בשם כזה: {names}"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+#: crates/glint-studio/src/pages/pad/several.rs
+#: crates/glint-views/src/components/style/own.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
+msgid "Your drawing"
+msgstr "הציור שלך"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Choose an SVG…"
+msgstr "בחר קובץ SVG…"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Take it away"
+msgstr "הסר"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid ""
+"You can also drop files here. Several at once go by their names: for this "
+"icon that is {file}"
+msgstr ""
+"אפשר גם לשחרר קבצים כאן. כמה קבצים יחד מתחלקים לפי השמות שלהם, והשם לסמל הזה "
+"הוא {file}"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Use it as an icon"
+msgstr "השתמש כסמל"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Along the bottom"
+msgstr "לאורך התחתית"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "In a corner"
+msgstr "בפינה"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Scattered"
+msgstr "מפוזרות"
+
+#: crates/glint-studio/src/pages/pad/arranged.rs
+msgid "Beside the name"
+msgstr "לצד השם"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "There is nothing to see in it"
+msgstr "לא רואים בו כלום"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Sticker"
+msgstr "מדבקה"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Stick it on"
+msgstr "הדבק את המדבקה"
+
+#: crates/glint-studio/src/pages/pad/brought.rs
+msgid "Draw it in cells"
+msgstr "ציור במשבצות"
+
+#: crates/glint-studio/src/pages/pad/desk.rs
+msgid "Drawing"
+msgstr "ציור"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "White"
+msgstr "לבן"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "Silver"
+msgstr "כסוף"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "Cream"
+msgstr "שמנת"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+msgid "A color on the pad"
+msgstr "צבע מלוח הציור"
+
+#: crates/glint-studio/src/pages/pad/inks.rs
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Your own color"
+msgstr "צבע משלך"
+
+#: crates/glint-studio/src/pages/pad/several.rs
+msgid "Pictures that go together"
+msgstr "תמונות תואמות"
+
+#: crates/glint-studio/src/pages/pad/several.rs
+msgid "Several at once"
+msgstr "כמה מדבקות יחד"
+
+#. a count of one: {n} is 1
+#: crates/glint-studio/src/pages/pad/uses.rs
+msgid "There is room for one sticker"
+msgstr "יש מקום למדבקה אחת"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-studio/src/pages/pad/uses.rs
+msgid "There is room for {n} stickers"
+msgstr "יש מקום ל-{n} מדבקות"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "There is room for {n} stickers"
+msgstr "יש מקום לשתי מדבקות"
+
+#: crates/glint-studio/src/pages/pad.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Move"
+msgstr "העבר"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "The pad"
+msgstr "לוח הציור"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "The colors to draw with"
+msgstr "צבעים לציור"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Undo a stroke"
+msgstr "ביטול קו"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Redo a stroke"
+msgstr "החזרת קו"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Flip"
+msgstr "היפוך"
+
+#: crates/glint-studio/src/pages/pad.rs
+#: crates/glint-views/src/components/style/stick/window.rs
+#: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
+msgid "Turn"
+msgstr "סיבוב"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Draw an outline"
+msgstr "צייר קו מתאר"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Begin another one"
+msgstr "התחל ציור חדש"
+
+#: crates/glint-studio/src/pages/pad.rs
+msgid "Cells per side"
+msgstr "משבצות בכל צלע"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "by {name}"
+msgstr "מאת {name}"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Made in Glint"
+msgstr "נוצר ב-Glint"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Tall"
+msgstr "לאורך"
+
+#. a title over choices: the shape of the rings that the colors go out in.
+#: crates/glint-studio/src/pages/placard.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Shape"
+msgstr "צורה"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Save the picture"
+msgstr "שמור את התמונה"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Save it as a drawing"
+msgstr "שמור כציור"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "A drawing stays sharp at any size, but fewer programs can show it"
+msgstr "ציור נשאר חד בכל גודל, אבל פחות תוכניות יודעות להציג אותו"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Snow in the mountains"
+msgstr "שלג בהרים"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Among the planets"
+msgstr "בין כוכבי הלכת"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Rain in the city"
+msgstr "גשם בעיר"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Falling blossom"
+msgstr "פריחה נושרת"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Coral reef"
+msgstr "שונית אלמוגים"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Meadow at night"
+msgstr "אחו בלילה"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Autumn in the forest"
+msgstr "סתיו ביער"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sunset on a screen"
+msgstr "שקיעה על מסך"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Stars over the sea"
+msgstr "כוכבים מעל הים"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Old poster"
+msgstr "כרזה ישנה"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Inside a computer"
+msgstr "בתוך מחשב"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sparks over the dunes"
+msgstr "ניצוצות מעל הדיונות"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pill and dots"
+msgstr "גלולה ונקודות"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Box and icons"
+msgstr "תיבה וסמלים"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Line and dots"
+msgstr "קו ונקודות"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Only words"
+msgstr "טקסט בלבד"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Box and dots"
+msgstr "תיבה ונקודות"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pill and icons"
+msgstr "גלולה וסמלים"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sharp box"
+msgstr "תיבה חדה"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Underlined"
+msgstr "עם קו תחתון"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Soft box"
+msgstr "תיבה רכה"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Slightly soft box"
+msgstr "תיבה מעט רכה"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "On the other side"
+msgstr "בצד השני"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Places only"
+msgstr "מקומות בלבד"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Round outlines"
+msgstr "קווי מתאר עגולים"
+
+#: crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Over the files"
+msgstr "מעל הקבצים"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Pills in color"
+msgstr "גלולות צבעוניות"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Sharp folders"
+msgstr "תיקיות חדות"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Outlined in the sidebar"
+msgstr "קו מתאר בסרגל הצד"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Round card"
+msgstr "כרטיס מעוגל"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Bold frame"
+msgstr "מסגרת עבה"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Fine lines"
+msgstr "קווים דקים"
+
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Square islands"
+msgstr "איים מרובעים"
+
+#: crates/glint-studio/src/pages/put.rs
+msgid "Where should it go?"
+msgstr "איפה לשמור?"
+
+#: crates/glint-studio/src/pages/put.rs
+msgid "“{file}” is in “{folder}” now"
+msgstr "הקובץ \"{file}\" נמצא עכשיו בתיקייה \"{folder}\""
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Soft card"
+msgstr "כרטיס רך"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Comic"
+msgstr "קומיקס"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Technical drawing"
+msgstr "שרטוט טכני"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Pebbles"
+msgstr "חלוקי נחל"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Newspaper"
+msgstr "עיתון"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Paper on a desk"
+msgstr "דף על שולחן"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Balloons"
+msgstr "בלונים"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Glass plates"
+msgstr "לוחות זכוכית"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Tickets"
+msgstr "כרטיסי קולנוע"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old computer"
+msgstr "מחשב ישן"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Toy blocks"
+msgstr "קוביות בנייה"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Fine frame"
+msgstr "מסגרת דקה"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Round buttons"
+msgstr "לחצנים עגולים"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "All flat"
+msgstr "הכול שטוח"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Cut stone"
+msgstr "אבן מסותתת"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Road signs"
+msgstr "שלטי דרך"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Typewriter"
+msgstr "מכונת כתיבה"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Headlines"
+msgstr "כותרות עיתון"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "By hand"
+msgstr "בכתב יד"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Invitation"
+msgstr "הזמנה"
+
+#. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
+#: crates/glint-studio/src/pages/shapes.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Terminal"
+msgstr "מסוף"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old book"
+msgstr "ספר ישן"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Felt pen"
+msgstr "טוש"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Bold and plain"
+msgstr "מודגש ופשוט"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Soft letters"
+msgstr "אותיות רכות"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Letterhead"
+msgstr "נייר מכתבים"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old web page"
+msgstr "דף אינטרנט ישן"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Blackboard"
+msgstr "לוח כיתה"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old windows"
+msgstr "חלונות ישנים"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Magazine"
+msgstr "מגזין"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "All but the colors"
+msgstr "הכול חוץ מהצבעים"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Another background"
+msgstr "רקע אחר"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other shapes and letters"
+msgstr "צורות ואותיות אחרות"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other folders and files"
+msgstr "תיקיות וקבצים אחרים"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Other header and bars"
+msgstr "כותרת וסרגלים אחרים"
+
+#: crates/glint-studio/src/pages/start.rs
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Surprise me"
+msgstr "הפתע אותי"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "A word or a mood"
+msgstr "מילה או מצב רוח"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Rainy night, candy, old maps…"
+msgstr "לילה גשום, ממתקים, מפות ישנות…"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Right-click a look to take only its colors, or another part of it"
+msgstr "לחיצה ימנית על מראה מאפשרת לקחת רק את הצבעים שלו, או חלק אחר"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "More like this"
+msgstr "עוד כאלה"
+
+#: crates/glint-studio/src/pages/start.rs
+msgid "Or begin with"
+msgstr "או להתחיל עם"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Choose another look to see it beside this one"
+msgstr "בחר מראה אחר כדי לראות את שניהם זה לצד זה"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "From “{one}” to “{other}”"
+msgstr "מ-\"{one}\" ל-\"{other}\""
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "All looks in a row"
+msgstr "כל המראות בשורה אחת"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "{time}, from “{name}”"
+msgstr "{time}, מתוך \"{name}\""
+
+#: crates/glint-studio/src/pages/steps.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Keep it"
+msgstr "השאר אותה"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "No longer keep it"
+msgstr "לא להשאיר אותו עוד"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Compare others with it"
+msgstr "השווה אליו אחרים"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Every look you try is kept here, so you can come back to it"
+msgstr "כל מראה שמנסים מופיע כאן, ואפשר לחזור אליו"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Kept"
+msgstr "נשאר כאן"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "All others"
+msgstr "כל השאר"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid "Earlier ones"
+msgstr "הצג ישנים יותר"
+
+#: crates/glint-studio/src/pages/steps.rs
+msgid ""
+"After 100 looks the oldest ones go, but never the first one or those you keep"
+msgstr "אחרי 100 מראות, הישנים ביותר נמחקים, אך לא הראשון ולא אלה שהשארת"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Use it for more"
+msgstr "שימושים נוספים"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "On all folders"
+msgstr "על כל התיקיות"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "As a pattern"
+msgstr "כדפוס"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "As the icon of"
+msgstr "כסמל של"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Drawn for this look"
+msgstr "ציורים של המראה הזה"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Go on with this one"
+msgstr "המשך עם הציור הזה"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Something to begin with"
+msgstr "ציורים להתחלה"
+
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Another creature"
+msgstr "יצור אחר"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Begin"
+msgstr "התחלה"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Shapes and text"
+msgstr "צורות וטקסט"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Garden"
+msgstr "גינה"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Save and share"
+msgstr "שמירה ושיתוף"
+
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "See it in the light"
+msgstr "ראה זאת במצב בהיר"
+
+#: crates/glint-studio/src/pages/studio.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "See it in the dark"
+msgstr "ראה זאת במצב כהה"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Point at a part"
+msgstr "הצבע על חלק"
+
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Find anything"
+msgstr "חיפוש כל דבר"
+
+#: crates/glint-studio/src/pages/svg.rs
+msgid ""
+"There can be nothing in it but shapes, so no texts, pictures or patterns"
+msgstr "יכולות להיות בו רק צורות, בלי טקסט, תמונות או דוגמאות"
+
+#: crates/glint-studio/src/pages/svg.rs crates/glint-studio/src/pages/work.rs
+msgid "There is no room for more drawings"
+msgstr "אין מקום לעוד ציורים"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Your taste: {words}"
+msgstr "הטעם שלך: {words}"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "That's enough"
+msgstr "זה מספיק"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Take the one that you like better"
+msgstr "לבחור את מה שמוצא חן בעיניך יותר"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Neither of them"
+msgstr "אף אחד מהם"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "{n} of {count}"
+msgstr "{n} מתוך {count}"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Go on choosing"
+msgstr "להמשיך לבחור"
+
+#: crates/glint-studio/src/pages/taste.rs
+msgid "Forget my taste"
+msgstr "לשכוח את הטעם שלי"
+
+#: crates/glint-studio/src/pages/work.rs
+msgid "As it was"
+msgstr "כפי שהיה"
+
+#: crates/glint-studio/src/pages/work.rs
+msgid "Several changes"
+msgstr "כמה שינויים"
 
 #: crates/glint-ui/src/about.rs
 msgid "Diagnostics copied"
@@ -8586,28 +10938,6 @@ msgstr "עם ההגדרות וכל השאר שיש בה"
 #: crates/glint-ui/src/data_folder/dialog.rs
 msgid "Copy the data of this Glint"
 msgstr "העתק את הנתונים של Glint זה"
-
-#: crates/glint-ui/src/data_folder/dialog.rs
-#: crates/glint-ui/src/startup/toasts.rs
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/file_list/cells.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/plugin_beside/aside.rs
-#: crates/glint-views/src/components/preview/data/draw.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/settings/tools.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/media_tools.rs
-#: crates/glint-views/src/dialogs/plugin/market/about.rs
-#: crates/glint-views/src/dialogs/plugin/market/rows.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-#: crates/glint-views/src/notices.rs
-#: crates/glint-views/src/plugins/page/draw.rs
-msgid "Stop"
-msgstr "עצור"
 
 #. a button. The usual folder is the one in the person's AppData folder, where Glint keeps its data unless the person chose another one.
 #: crates/glint-ui/src/data_folder/dialog.rs crates/glint-ui/src/data_folder.rs
@@ -9609,12 +11939,6 @@ msgctxt "two"
 msgid "{n} paths"
 msgstr "{n} נתיבים"
 
-#. a copy button's tooltip for a moment after it was pressed.
-#: crates/glint-views/src/clipboard.rs
-#: crates/glint-views/src/components/preview/pdf/copy.rs
-msgid "Copied"
-msgstr "הועתק"
-
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "Go to this address"
 msgstr "מעבר לכתובת הזו"
@@ -9993,26 +12317,9 @@ msgstr "עוד בתיבת הדו-שיח של Windows"
 msgid "Find"
 msgstr "מצא"
 
-#: crates/glint-views/src/components/answer_bar/controls.rs
-msgid "Options"
-msgstr "אפשרויות"
-
 #: crates/glint-views/src/components/answer_bar/draw.rs
 msgid "Select a folder"
 msgstr "בחר תיקייה"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/text/edit.rs
-#: crates/glint-views/src/components/preview/text/unsaved.rs
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-#: crates/glint-views/src/components/style/saving.rs
-#: crates/glint-views/src/dialogs/comment.rs
-#: crates/glint-views/src/dialogs/folder_icon.rs
-#: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags/dialog.rs
-msgid "Save"
-msgstr "שמור"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/answer_bar/naming.rs
@@ -10084,12 +12391,6 @@ msgid "Replace {name}?"
 msgstr "להחליף את {name}?"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/copy_queue/mod.rs
-#: crates/glint-views/src/notices.rs
-msgid "Keep both"
-msgstr "שמור את שניהם"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -10111,11 +12412,6 @@ msgstr "השתמש תמיד בתיבת הדו-שיח של Windows ב-{program}"
 #: crates/glint-views/src/components/answer_bar/draw.rs
 msgid "Settings for file dialogs"
 msgstr "הגדרות לתיבות דו-שיח של קבצים"
-
-#: crates/glint-views/src/components/answer_bar/kinds.rs
-#: crates/glint-views/src/dialogs/marks_import/backend.rs
-msgid "All files"
-msgstr "כל הקבצים"
 
 #: crates/glint-views/src/components/answer_bar/naming.rs
 msgid "There is no file called {name}"
@@ -12589,54 +14885,6 @@ msgid "Frequent folders"
 msgstr "תיקיות תכופות"
 
 #: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "January"
-msgstr "ינואר"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "February"
-msgstr "פברואר"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "March"
-msgstr "מרץ"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "April"
-msgstr "אפריל"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "May"
-msgstr "מאי"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "June"
-msgstr "יוני"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "July"
-msgstr "יולי"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "August"
-msgstr "אוגוסט"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "September"
-msgstr "ספטמבר"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "October"
-msgstr "אוקטובר"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "November"
-msgstr "נובמבר"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
-msgid "December"
-msgstr "דצמבר"
-
-#: crates/glint-views/src/components/gallery_months/mod.rs
 msgid "{month} {year}"
 msgstr "{month} {year}"
 
@@ -12725,11 +14973,6 @@ msgstr "סימן"
 #: crates/glint-views/src/components/menus/alone.rs
 msgid "Show Glint's menu"
 msgstr "הצג את התפריט של Glint"
-
-#. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
-#: crates/glint-views/src/components/menus/custom.rs
-msgid "Terminal"
-msgstr "מסוף"
 
 #: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
@@ -13854,11 +16097,6 @@ msgid "Stopped at {n}"
 msgstr "נעצר ב-{n}"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/dialogs/history/where_it_went.rs
-msgid "Show all"
-msgstr "הצג הכול"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Search again without the limit (Settings → Find files)"
 msgstr "חפש שוב ללא המגבלה (הגדרות ← חיפוש קבצים)"
 
@@ -13873,12 +16111,6 @@ msgid ""
 msgstr ""
 "קרא גם את תוכן הקבצים כאן. סריקת כונן שלם נמשכת זמן מה, ולכן היא מתבצעת רק "
 "לפי בקשה"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/preview/text/edit.rs
-msgid "Saved"
-msgstr "נשמר"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Take this search out of the sidebar"
@@ -16124,10 +18356,6 @@ msgstr ""
 "בשורת המצב הן לא מסתירות קבצים. כשאין שם מקום להודעה, היא מופיעה מעל הקבצים"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid "Over the files"
-msgstr "מעל הקבצים"
-
-#: crates/glint-views/src/components/settings/appearance.rs
 msgid "In the status bar"
 msgstr "בשורת המצב"
 
@@ -16286,11 +18514,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Files and folders"
 msgstr "קבצים ותיקיות"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Icon"
-msgstr "סמל"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/menu_rows.rs
@@ -18048,10 +20271,6 @@ msgid "Lime"
 msgstr "ליים"
 
 #: crates/glint-views/src/components/settings/labels.rs
-msgid "Brown"
-msgstr "חום"
-
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
@@ -18351,11 +20570,6 @@ msgid "Browse"
 msgstr "דפדוף"
 
 #: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Layout"
-msgstr "פריסה"
-
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "Scenery"
 msgstr "תפאורה"
 
@@ -18639,11 +20853,6 @@ msgstr "נוף"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Day and night"
 msgstr "יום ולילה"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Pattern"
-msgstr "דפוס"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -19220,10 +21429,6 @@ msgid "Get the Studio"
 msgstr "קבלת הסטודיו"
 
 #: crates/glint-views/src/components/settings/themes.rs
-msgid "Surprise me"
-msgstr "הפתע אותי"
-
-#: crates/glint-views/src/components/settings/themes.rs
 msgid "Glint makes up a theme"
 msgstr "Glint ממציא ערכת נושא"
 
@@ -19791,10 +21996,6 @@ msgstr "שטיפה קלה של צבע ההדגשה"
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "The picture fades out toward the window's edges"
 msgstr "התמונה דוהה בהדרגה לכיוון קצוות החלון"
-
-#: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Effects"
-msgstr "אפקטים"
 
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid ""
@@ -20640,11 +22841,6 @@ msgid "Words"
 msgstr "מילים"
 
 #: crates/glint-views/src/components/style/choose.rs
-#: crates/glint-views/src/components/theme_gallery/title.rs
-msgid "Yours"
-msgstr "שלך"
-
-#: crates/glint-views/src/components/style/choose.rs
 msgid "Cat, moon, rocket…"
 msgstr "חתול, ירח, חללית…"
 
@@ -20929,10 +23125,6 @@ msgid "Every other row a little darker"
 msgstr "כל שורה שנייה כהה מעט יותר"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "Icons"
-msgstr "סמלים"
-
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "On every folder that has none of its own"
 msgstr "על כל תיקייה שאין לה סימן משלה"
 
@@ -21005,11 +23197,6 @@ msgstr "לא ניתן היה להשתמש בציור"
 #: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Choose a file"
 msgstr "בחר קובץ"
-
-#: crates/glint-views/src/components/style/own.rs
-#: crates/glint-views/src/plugins/page/surface/pad/board.rs
-msgid "Your drawing"
-msgstr "הציור שלך"
 
 #: crates/glint-views/src/components/style/own.rs
 msgid "Colors of the drawing"
@@ -21303,12 +23490,6 @@ msgstr "רווחים שווים מלמעלה למטה"
 msgid "Drag the sticker"
 msgstr "גרור את המדבקה"
 
-#: crates/glint-views/src/components/style/stick/window.rs
-#: crates/glint-views/src/components/style/stick.rs
-#: crates/glint-views/src/plugins/page/surface/pad/board.rs
-msgid "Turn"
-msgstr "סיבוב"
-
 #: crates/glint-views/src/components/style/stick.rs
 msgid "{n} px"
 msgstr "{n} px"
@@ -21546,11 +23727,6 @@ msgid "Change it in the Studio"
 msgstr "ערוך בסטודיו"
 
 #: crates/glint-views/src/components/theme_gallery/door.rs
-#: crates/glint-views/src/components/theme_gallery/menu.rs
-msgid "Bring it back"
-msgstr "החזר אותו"
-
-#: crates/glint-views/src/components/theme_gallery/door.rs
 msgid "Your look from before"
 msgstr "המראה הקודם שלך"
 
@@ -21566,11 +23742,6 @@ msgstr "אילו ערכות נושא מוצגות"
 #: crates/glint-views/src/components/theme_gallery/foot.rs
 msgid "Moving"
 msgstr "בתנועה"
-
-#. a button that makes up other themes in the place of those that are shown.
-#: crates/glint-views/src/components/theme_gallery/foot.rs
-msgid "Others"
-msgstr "רעיונות אחרים"
 
 #: crates/glint-views/src/components/theme_gallery/foot.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
@@ -21672,11 +23843,6 @@ msgid "See some ideas"
 msgstr "הצג רעיונות"
 
 #: crates/glint-views/src/components/theme_gallery/poster.rs
-#: crates/glint-views/src/components/theme_gallery/room.rs
-msgid "by {author}"
-msgstr "מאת {author}"
-
-#: crates/glint-views/src/components/theme_gallery/poster.rs
 msgid "Remove from your favorites"
 msgstr "הסר מהמועדפים"
 
@@ -21699,11 +23865,6 @@ msgstr "ערכת הנושא הבאה"
 msgid "added {date}"
 msgstr "נוספה ב-{date}"
 
-#. over the half of a picture with Glint as it looks now. The other half is in another theme.
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-msgid "Now"
-msgstr "עכשיו"
-
 #. the line between the halves of a picture. It can be moved.
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "The line between the two"
@@ -21712,11 +23873,6 @@ msgstr "הקו שבין שני החצאים"
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Light or dark"
 msgstr "בהיר או כהה"
-
-#. the light and the dark side of a theme, both at once.
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-msgid "Both"
-msgstr "שניהם"
 
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Beside mine"
@@ -21826,14 +23982,6 @@ msgid "Shows how it was before (F8)"
 msgstr "מציג את המראה מלפני הניסיון (F8)"
 
 #: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "See it in the light"
-msgstr "ראה זאת במצב בהיר"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "See it in the dark"
-msgstr "ראה זאת במצב כהה"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Make the bar larger (F9)"
 msgstr "הגדל את הסרגל (F9)"
 
@@ -21876,10 +24024,6 @@ msgstr "הסר אותה"
 #: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Back to the look from before (Esc)"
 msgstr "חזרה למראה מלפני הניסיון (Esc)"
-
-#: crates/glint-views/src/components/theme_gallery/trial.rs
-msgid "Keep it"
-msgstr "השאר אותה"
 
 #: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "Keep it (Enter)"
@@ -22867,12 +25011,6 @@ msgid "Move to the Recycle Bin"
 msgstr "העבר לסל המיחזור"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-#: crates/glint-views/src/notices.rs
-#: crates/glint-views/src/plugins/page/wishes/plan.rs
-msgid "Move"
-msgstr "העבר"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen"
 msgstr "{chosen} מתוך {total} נבחרו"
 
@@ -22897,10 +25035,6 @@ msgstr "נמצאו"
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
 msgstr "{n} נבחרו"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Look again"
-msgstr "חפש שוב"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”: {reason}"
@@ -24649,11 +26783,6 @@ msgid "In the marketplace it can't be changed any more."
 msgstr "בחנות כבר לא ניתן לשנות אותו."
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
-#: crates/glint-views/src/dialogs/submit_theme.rs
-msgid "Made by"
-msgstr "יוצר"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "It begins with"
 msgstr "במה להתחיל"
 
@@ -25337,10 +27466,6 @@ msgstr "{0} מציג גיליון זה מכל מקום ב-Glint"
 #: crates/glint-views/src/dialogs/submit_theme.rs
 msgid "dark, calm, blue"
 msgstr "כהה, רגועה, כחולה"
-
-#: crates/glint-views/src/dialogs/submit_theme.rs
-msgid "About it"
-msgstr "כמה מילים עליה"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/submit_theme.rs
@@ -27650,10 +29775,6 @@ msgstr "שתי שגיאות ב-{name}"
 msgid "Open the code"
 msgstr "פתח את הקוד"
 
-#: crates/glint-views/src/plugins/page/compare.rs
-msgid "Before and after"
-msgstr "לפני ואחרי"
-
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "{name} ({keys})"
 msgstr "{name} ({keys})"
@@ -27865,11 +29986,6 @@ msgstr "הסרת הצבע הזה"
 msgid "The colors between"
 msgstr "הצבעים שביניהם"
 
-#. a title over choices: the shape of the rings that the colors go out in.
-#: crates/glint-views/src/plugins/page/surface/fill.rs
-msgid "Shape"
-msgstr "צורה"
-
 #. how many points a grid has: so many down, and so many across.
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "{rows} × {columns}"
@@ -27879,11 +29995,6 @@ msgstr "{rows} × {columns}"
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Points"
 msgstr "נקודות"
-
-#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
-#: crates/glint-views/src/plugins/page/surface/handles.rs
-msgid "The light"
-msgstr "האור"
 
 #. one of three things to take hold of in the window: the wind that snow and leaves drift with.
 #: crates/glint-views/src/plugins/page/surface/handles.rs
@@ -28857,9 +30968,6 @@ msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד �
 #~ msgid "Go to a line of a text"
 #~ msgstr "מעבר לשורה בטקסט"
 
-#~ msgid "Make a theme of its colors"
-#~ msgstr "צור ערכת נושא מהצבעים שלו"
-
 #~ msgid "Undo the last change"
 #~ msgstr "בטל את השינוי האחרון"
 
@@ -28878,23 +30986,11 @@ msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד �
 #~ msgid "Other choices for all that is here, and nothing else"
 #~ msgstr "בחירות אחרות לכל מה שכאן, ולא לשום דבר אחר"
 
-#~ msgid "Point at a part"
-#~ msgstr "הצבע על חלק"
-
 #~ msgid "Press any part of the window to change it"
 #~ msgstr "לחץ על חלק כלשהו בחלון כדי לשנות אותו"
 
-#~ msgid "Rainy night, candy, old maps…"
-#~ msgstr "לילה גשום, ממתקים, מפות ישנות…"
-
 #~ msgid "A picture for the colors of the theme"
 #~ msgstr "תמונה לצבעי ערכת הנושא"
-
-#~ msgid "Make it"
-#~ msgstr "צור אותה"
-
-#~ msgid "A word or a mood"
-#~ msgstr "מילה או מצב רוח"
 
 #~ msgid "From a picture…"
 #~ msgstr "מתמונה…"
@@ -28917,12 +31013,6 @@ msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד �
 #~ msgstr ""
 #~ "אפשר גם לשחרר כאן קבצים: תמונה עבור הצבעים שלה, ציור SVG עבור מדבקה, או "
 #~ "ערכת נושא."
-
-#~ msgid "Six others"
-#~ msgstr "שש אחרות"
-
-#~ msgid "More like this"
-#~ msgstr "עוד כאלה"
 
 #~ msgid "Start over"
 #~ msgstr "התחל מחדש"

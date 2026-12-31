@@ -15,7 +15,7 @@ use std::task::{Context, Poll, Waker};
 const MOST_AT_WORK: usize = 4;
 
 /// What becomes of what one does that was stopped.
-const STOPPED: &str = "The agent was stopped";
+pub(super) const STOPPED: &str = "The agent was stopped";
 
 /// What an agent ends with: its last words, where nothing stands for the last that it has said, or why it fails.
 type Ends = Result<String, String>;
@@ -177,10 +177,15 @@ pub struct Uses(Comes);
 impl Uses {
     /// What the tool has said, or why it did nothing. The studio has to be done with it.
     pub fn said(&self) -> Result<String, String> {
+        self.done().expect("the tool isn't done")
+    }
+
+    /// The same, or nothing while the studio isn't done with it. It is said once.
+    pub(super) fn done(&self) -> Option<Result<String, String>> {
         let mut context = Context::from_waker(Waker::noop());
         match self.0.poll_taken(&mut context) {
-            Poll::Ready(answer) => said_by(answer),
-            Poll::Pending => panic!("the tool isn't done"),
+            Poll::Ready(answer) => Some(said_by(answer)),
+            Poll::Pending => None,
         }
     }
 }

@@ -18,8 +18,7 @@ use crate::sdk::words::say;
 use crate::{does, english, t};
 use glint_model::format::{format_minute_of_day, in_order};
 use glint_model::i18n;
-use glint_model::num::{nearest_f64, saturating_i64, saturating_usize};
-use glint_win::time::local_time;
+use glint_model::num::{nearest_f64, saturating_usize};
 use serde_json::{Map, Value as Json};
 use std::cell::{Cell, RefCell};
 use std::f64::consts::PI;
@@ -262,12 +261,12 @@ fn turned(month: usize) -> usize {
 
 /// The moment that it is.
 fn moment_now() -> Moment {
-    let Ok(time) = local_time(saturating_i64(run::date())) else {
+    let Some((month, hour, minute)) = run::local() else {
         return Moment { hour: NOON, month: 5 };
     };
     Moment {
-        hour: f64::from(time.wHour) + f64::from(time.wMinute) / 60.0,
-        month: turned(usize::from(time.wMonth.saturating_sub(1))),
+        hour: f64::from(hour) + f64::from(minute) / 60.0,
+        month: turned(month),
     }
 }
 

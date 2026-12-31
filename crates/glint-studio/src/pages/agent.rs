@@ -21,7 +21,7 @@ use super::steps::steps;
 use super::studio::{Side, Studio, Tab};
 use crate::does;
 use crate::making::agent::desk::Shown;
-use crate::making::letters::{spaced, trimmed};
+use crate::making::letters::{in_one_line, trimmed};
 use crate::making::theme::Theme;
 use crate::sdk::fault::Done;
 use crate::sdk::files::{self, Item};
@@ -44,7 +44,7 @@ const AGENTS: [(&str, &str); 4] = [
 
 /// `text` in one line of Markdown, as it is, whatever signs are in it.
 fn as_is(text: &str) -> String {
-    ui::as_is(&spaced(text))
+    ui::as_is(&in_one_line(text))
 }
 
 /// What was done, line by line, in a quieter voice than what was said.

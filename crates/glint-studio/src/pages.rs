@@ -43,5 +43,7 @@ pub mod stickers;
 pub mod studio;
 pub mod svg;
 pub mod taste;
+#[cfg(test)]
+mod walks;
 pub mod ways;
 pub mod work;

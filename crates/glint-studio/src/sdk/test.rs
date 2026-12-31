@@ -5,11 +5,13 @@ mod agents;
 mod files;
 mod held;
 mod look;
+mod walk;
 mod window;
 
 pub use agents::{Agents, At, Uses, Wished};
 pub use files::{File, Files, Pixels};
 pub use look::Look;
+pub use walk::{State, Walk, World};
 pub use window::{Around, List, Page, Window, keeps};
 
 use super::fault::Fault;
@@ -309,10 +311,14 @@ impl Glint {
         self.held.borrow().get(&page).map(of).unwrap_or_default()
     }
 
-    /// Lets `milliseconds` pass.
+    /// Lets `milliseconds` pass. What waits for a time goes on when it is due, and gets its answers then.
     pub fn pass(&self, milliseconds: f64) {
         self.settle();
-        run::pass(milliseconds);
+        let end = run::now() + milliseconds;
+        while run::wake_next(end) {
+            self.settle();
+        }
+        run::pass(end - run::now());
         self.settle();
     }
 

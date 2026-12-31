@@ -19,7 +19,7 @@ pub mod values;
 pub mod window;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use self::bench::Bench;
 use self::desk::Desk;

@@ -4,6 +4,7 @@
 
 #![expect(clippy::must_use_candidate, reason = "a test that asks for something looks at it")]
 
+use crate::making::agent::tests::calls::spotted;
 use glint_model::plugins::wire::Failure;
 use serde_json::{Map, Value as Json, json};
 use std::collections::{BTreeMap, HashMap};
@@ -78,6 +79,8 @@ pub struct Files {
     made: Vec<String>,
     begun: HashMap<u64, Begun>,
     last: u64,
+    /// Whether a drawing has spots by chance where it is asked for its pixels. It is grey else.
+    pub(super) has_spots: bool,
 }
 
 impl Files {
@@ -289,6 +292,10 @@ impl Files {
             .as_str()
             .and_then(|path| self.items.get(&path.to_lowercase()));
         let own = file.and_then(|(_, file)| file.pixels);
+        if self.has_spots && file.is_none() {
+            let text = String::from_utf8_lossy(part_of(picture, bytes));
+            return spotted(&text, width as usize, height as usize).data.to_vec();
+        }
         let grey = || vec![128; width as usize * height as usize * 4];
         own.map_or_else(grey, |pixels| pixels(width, height))
     }

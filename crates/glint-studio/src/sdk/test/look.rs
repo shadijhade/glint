@@ -207,7 +207,7 @@ fn ideas_for(params: &Json) -> Json {
 /// The theme that `text` is.
 fn read(text: &str) -> Result<Json, Failure> {
     let refused = |why: &str| Failure::Said(why.into());
-    let read: Json = serde_json::from_str(text).map_err(|error| Failure::Said(error.to_string()))?;
+    let read: Json = serde_json::from_str(text).map_err(|_| refused("That is no JSON"))?;
     if read["glint"] != "theme" {
         return Err(refused("That is no theme"));
     }

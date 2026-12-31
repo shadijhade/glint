@@ -76,6 +76,25 @@ pub fn spaced(text: &str) -> String {
         .join(" ")
 }
 
+/// `text` with each run of blanks that goes over the end of a line as one space: `replace(/\s*\n\s*/g, " ")`. All other
+/// blanks stay as they are.
+#[must_use]
+pub fn in_one_line(text: &str) -> String {
+    let mut made = String::with_capacity(text.len());
+    let mut blanks = String::new();
+    for letter in text.chars() {
+        if is_space(letter) {
+            blanks.push(letter);
+            continue;
+        }
+        made.push_str(if blanks.contains('\n') { " " } else { &blanks });
+        blanks.clear();
+        made.push(letter);
+    }
+    made.push_str(if blanks.contains('\n') { " " } else { &blanks });
+    made
+}
+
 /// `text` with each marked letter as the letter and then its marks: `normalize("NFD")`.
 #[must_use]
 pub fn apart(text: &str) -> String {
@@ -1982,6 +2001,17 @@ mod tests {
             .map(|letter| format!("{:x}", u32::from(letter)))
             .collect::<Vec<_>>()
             .join(" ")
+    }
+
+    #[test]
+    fn only_blanks_at_the_end_of_a_line_become_one() {
+        assert_eq!(in_one_line("A\tB  C"), "A\tB  C");
+        assert_eq!(
+            in_one_line("  two   words \n and a line \n\n\t"),
+            "  two   words and a line "
+        );
+        assert_eq!(in_one_line("\n"), " ");
+        assert_eq!(in_one_line(""), "");
     }
 
     #[test]
