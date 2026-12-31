@@ -23,6 +23,7 @@ const MOST_FIELDS = 100;
 const MOST_CHOICES = 1_000;
 const MOST_TABS = 12;
 const MOST_HANDLES = 50;
+const MOST_ON_WHEEL = 8;
 const MOST_ENTRIES = 20;
 
 /** What a block can be, by the key that says so. */
@@ -42,6 +43,7 @@ const KINDS = [
     "tabs",
     "rows",
     "section",
+    "surface",
     "changed",
     "dropped",
 ];
@@ -280,6 +282,8 @@ export class Shown {
             case "rows":
                 checkCount(what.length, MOST_FIELDS, "options one after another");
                 return { id, rows: what };
+            case "surface":
+                return { id, surface: this.#surface(what, id) };
             case "changed":
                 return { id, changed: this.#function(id, what, what) };
             case "dropped":
@@ -402,6 +406,19 @@ export class Shown {
             of: choices?.map(({ value, label }) => ({ value: String(value), label: String(label ?? value) })),
             wrong: wrong || undefined,
             change: change && CHANGE,
+        };
+    }
+
+    /** What a look is made with by hand. Its functions get what the person did with it, as those of a picture do. */
+    #surface({ move, relight, handles, ...more }, id) {
+        checkCount(handles?.length, MOST_ON_WHEEL, "handles on a wheel");
+        const moved = (filled, { by: { handle, across, down } }) => move(handle, across, down, filled);
+        const relit = (filled, { by }) => relight(by, filled);
+        return {
+            ...more,
+            handles: handles?.map(({ across, down, light, label, sets }) => ({ across, down, light, label, sets })),
+            move: move && this.#function(`move ${id}`, move, moved),
+            relight: relight && this.#function(`relight ${id}`, relight, relit),
         };
     }
 

@@ -258,6 +258,13 @@ export default plugin({
                 ui.tiles(["star"], { picture: (sign) => looks.sign(sign, { theme, color: "#ffffff" }), size: "small" }),
                 looks.rows(options.map(({ id }) => id)),
                 looks.section("weather"),
+                looks.wheel([{ across: 0.75, down: 0.5, light: 0.7, label: "Accent", sets: ["accent"] }], {
+                    turns: [0],
+                    move: (handle, across, down) => console.log(handle, across, down),
+                    relight: (light, { signal }) => console.log(light, signal.aborted),
+                }),
+                looks.fill("window"),
+                looks.readings(),
                 looks.changed(({ signal }) => signal.throwIfAborted()),
                 ui.button("Save", async () => console.log(await looks.save(theme, { over: true }))),
                 ui.button("Point", async () => console.log((await looks.point())?.options[0])),

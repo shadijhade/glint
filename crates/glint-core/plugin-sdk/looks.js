@@ -54,5 +54,8 @@ export const looks = {
     sign: (sign, { color, theme } = {}) => new Drawn({ sign, color, look: theme }),
     rows: (options) => ({ rows: [...options] }),
     section: (section) => ({ section }),
+    wheel: (handles, { id, ...more } = {}) => ({ id, surface: { kind: "wheel", handles: [...handles], ...more } }),
+    fill: (of) => ({ surface: { kind: "fill", of } }),
+    readings: () => ({ surface: { kind: "contrast" } }),
     changed: (change) => ({ changed: change }),
 };

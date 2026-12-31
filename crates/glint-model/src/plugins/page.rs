@@ -413,6 +413,8 @@ pub enum By {
         /// And from the top.
         down: f64,
     },
+    /// They set how much of something there is, from 0 to 1.
+    Level(f64),
     /// They drew.
     Line {
         /// The places that the pointer was at, each from the left and from the top.
@@ -448,6 +450,7 @@ impl By {
                     down: below,
                 },
             ) if *handle == *next => (*across, *down) = (*to, *below),
+            (Self::Level(level), Self::Level(more)) => *level = *more,
             (
                 Self::Line { line, ends, .. },
                 Self::Line {
@@ -603,6 +606,13 @@ impl Page {
             }
             Some(block)
         })
+    }
+
+    /// Whether the look is made by hand on it: that is for a plugin that may have to do with the look.
+    #[must_use]
+    pub fn makes_looks(&self) -> bool {
+        self.each_block()
+            .any(|block| matches!(block.what, What::Look(look::Options::Surface(_))))
     }
 
     /// Each picture of the page.

@@ -1,7 +1,7 @@
 use super::*;
 use crate::does;
 use crate::sdk::looks;
-use crate::sdk::page::{Block, Handle, Pick, ui};
+use crate::sdk::page::{Block, Handle, Pick, WheelHandle, ui};
 use crate::sdk::picture::{Picture, Seen};
 use crate::sdk::test::Glint;
 use glint_model::plugins::wire::Failure;
@@ -20,6 +20,7 @@ struct Has {
     forgotten: Vec<&'static str>,
     tab: usize,
     moved: Vec<(usize, f64, f64)>,
+    lit: Vec<f64>,
     dropped: usize,
     pressed: u32,
     wrong: Option<String>,
@@ -118,6 +119,35 @@ fn hours(has: &Rc<RefCell<Has>>, given: &Stay) -> Block {
         .into()
 }
 
+/// The wheel that a color of the look is chosen on.
+fn colors(has: &Rc<RefCell<Has>>, given: &Stay) -> Block {
+    let accent = WheelHandle {
+        across: 0.75,
+        down: 0.5,
+        light: 0.7,
+        label: "Accent".into(),
+        sets: vec!["accent".into()],
+    };
+    looks::wheel(vec![accent])
+        .id("colors")
+        .turns(vec![0.0], false)
+        .on_move(does!(
+            [has, given] | handle,
+            across,
+            down | {
+                has.borrow_mut().moved.push((handle, across, down));
+                given.renew()
+            }
+        ))
+        .on_relight(does!(
+            [has, given] | light | {
+                has.borrow_mut().lit.push(light);
+                given.renew()
+            }
+        ))
+        .into()
+}
+
 /// A page with everything that a page can have.
 fn everything(has: &Rc<RefCell<Has>>, given: &Stay) -> View {
     let (has, given) = (Rc::clone(has), given.clone());
@@ -193,6 +223,9 @@ fn everything(has: &Rc<RefCell<Has>>, given: &Stay) -> View {
                 .types(&["json"])
                 .into(),
                 looks::rows(&["accent"]),
+                colors(has, given),
+                looks::fill("window"),
+                looks::readings(),
             ],
         )
     })
@@ -230,7 +263,18 @@ fn a_page_with_everything_is_one_that_glint_reads() {
     assert_eq!(
         ids,
         [
-            "tabs", "text", "note", "form", "buttons", "hours", "columns", "dropped", "rows"
+            "tabs",
+            "text",
+            "note",
+            "form",
+            "buttons",
+            "hours",
+            "columns",
+            "dropped",
+            "rows",
+            "colors",
+            "surface",
+            "surface 2"
         ]
     );
     assert_eq!(
@@ -262,6 +306,23 @@ fn a_page_with_everything_is_one_that_glint_reads() {
         json!([{"label": "Forget", "icon": "trash", "danger": true, "press": "menu 0 hours", "without": [1]}])
     );
     assert_eq!(glint.block(page, "wheel")["picture"]["move"], "move wheel");
+    assert_eq!(
+        glint.block(page, "colors")["surface"],
+        json!({
+            "kind": "wheel",
+            "handles": [{"across": 0.75, "down": 0.5, "light": 0.7, "label": "Accent", "sets": ["accent"]}],
+            "turns": [0],
+            "move": "move colors",
+            "relight": "relight colors",
+        })
+    );
+    assert_eq!(
+        (glint.block(page, "surface"), glint.block(page, "surface 2")),
+        (
+            json!({"id": "surface", "surface": {"kind": "fill", "of": "window"}}),
+            json!({"id": "surface 2", "surface": {"kind": "contrast"}})
+        )
+    );
     assert_eq!(glint.texts(page)[2], "````rust\nfn main() {}\n```\n````");
     assert!(glint.logged.borrow().is_empty());
 }
@@ -298,6 +359,12 @@ fn what_the_person_does_on_a_page_reaches_what_the_page_has() {
     );
     glint.press(
         page,
+        "move colors",
+        json!({"by": {"handle": 0, "across": 0.25, "down": 0.5}}),
+    );
+    glint.press(page, "relight colors", json!({"by": 0.4}));
+    glint.press(
+        page,
         "dropped",
         json!({"items": [{"path": "C:\\a.json", "name": "a.json"}]}),
     );
@@ -308,7 +375,11 @@ fn what_the_person_does_on_a_page_reaches_what_the_page_has() {
         (&has.opened, &has.forgotten, has.tab),
         (&vec!["noon"], &vec!["dusk"], 1)
     );
-    assert_eq!((&has.moved, has.dropped, has.pressed), (&vec![(0, 0.75, 0.5)], 1, 1));
+    assert_eq!(
+        (&has.moved, has.dropped, has.pressed),
+        (&vec![(0, 0.75, 0.5), (0, 0.25, 0.5)], 1, 1)
+    );
+    assert_eq!(has.lit, [0.4]);
     assert_eq!(glint.page(page)["title"], "Everything 1");
     assert_eq!(glint.answered.borrow().get(&count), Some(&Ok(json!(null))));
     assert!(glint.logged.borrow().is_empty(), "{:?}", glint.logged.borrow());

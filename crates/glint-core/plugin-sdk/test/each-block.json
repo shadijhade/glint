@@ -491,6 +491,41 @@
       "id": "section"
     },
     {
+      "id": "surface",
+      "surface": {
+        "kind": "wheel",
+        "turns": [
+          0
+        ],
+        "handles": [
+          {
+            "across": 0.75,
+            "down": 0.5,
+            "light": 0.7,
+            "label": "Accent",
+            "sets": [
+              "accent"
+            ]
+          }
+        ],
+        "move": "move surface",
+        "relight": "relight surface"
+      }
+    },
+    {
+      "id": "surface 2",
+      "surface": {
+        "kind": "fill",
+        "of": "window"
+      }
+    },
+    {
+      "id": "surface 3",
+      "surface": {
+        "kind": "contrast"
+      }
+    },
+    {
       "id": "changed",
       "changed": "changed"
     },

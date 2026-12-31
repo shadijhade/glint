@@ -509,6 +509,16 @@ impl Fill {
         })
     }
 
+    /// This with `color` as the one of this number among those it names ([`Self::colors`]).
+    #[must_use]
+    pub fn with_color(self, nth: usize, color: Color) -> Self {
+        let mut at = 0_usize;
+        self.map_each(|own| {
+            at += 1;
+            if at == nth + 1 { color } else { own }
+        })
+    }
+
     /// This going the way `angle` says: along its line, or round its point from there.
     #[must_use]
     pub fn with_angle(self, angle: u16) -> Self {

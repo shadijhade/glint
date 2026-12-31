@@ -267,6 +267,14 @@ export class Page {
         await this.#moved("draw", { line, begins, ends });
     }
 
+    async turn(handle, across, down) {
+        await this.#onWheel("move", { handle, across, down });
+    }
+
+    async relight(light) {
+        await this.#onWheel("relight", light);
+    }
+
     async drop(...paths) {
         const each = this.#each().flatMap(({ dropped }) => dropped ?? []);
         const isOf = (path, types) => types.some((type) => path.toLowerCase().endsWith(`.${type.toLowerCase()}`));
@@ -405,6 +413,13 @@ export class Page {
         const picture = this.#each().find(({ picture }) => picture?.[what]);
         if (!picture) throw new Error(`There is no picture to ${what} on the page`);
         await this.#press(picture.picture[what], { by }, MOVE);
+    }
+
+    /** The person moves what is on the first wheel of colors with which they can do this. */
+    async #onWheel(what, by) {
+        const wheel = this.#each().find(({ surface }) => surface?.[what]);
+        if (!wheel) throw new Error(`There is no wheel to ${what} on the page`);
+        await this.#press(wheel.surface[what], { by }, MOVE);
     }
 
     /** Its blocks, those in columns too. */

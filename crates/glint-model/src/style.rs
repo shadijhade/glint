@@ -18,6 +18,7 @@ use apart::among_colors;
 mod apart;
 mod borrowed;
 mod colors;
+pub mod craft;
 mod cycle;
 mod drawing;
 mod drawings;

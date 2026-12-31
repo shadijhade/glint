@@ -1,5 +1,5 @@
 use super::super::form::{Choice, Input};
-use super::super::look::{Options, Shows};
+use super::super::look::{Options, Shows, Surface};
 use super::super::picture::{Size, Source, Step};
 use super::read::{MOST_BLOCKS, MOST_COLUMNS, MOST_TEXT};
 use super::*;
@@ -125,6 +125,16 @@ fn in_words(what: &What) -> String {
         What::Columns(columns) => format!("{} columns", columns.len()),
         What::Buttons(buttons) => format!("{} buttons", buttons.len()),
         What::Tabs(tabs) => format!("{tabs:?}"),
+        What::Look(Options::Surface(surface)) => match &**surface {
+            Surface::Wheel(wheel) => {
+                let labels: Vec<&str> = wheel.handles.iter().map(|handle| &*handle.label).collect();
+                format!(
+                    "wheel {labels:?} {:?} then {:?} and {:?}",
+                    wheel.turns, wheel.carry, wheel.relight
+                )
+            }
+            other => format!("{other:?}"),
+        },
         What::Look(options) => format!("{options:?}"),
         What::Changed(function) => format!("then {function}"),
         What::Dropped(drops) => format!("{:?} {} then {}", drops.types, drops.label, drops.press),
@@ -186,6 +196,12 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
         ("signs", r#"small Some(1.0) ["art:lighthouse"]"#),
         ("rows", r#"Rows(["glow", "radius"])"#),
         ("section", r#"Section("weather")"#),
+        (
+            "surface",
+            r#"wheel ["Accent"] [0.0] then Some("move surface") and Some("relight surface")"#,
+        ),
+        ("surface 2", r#"Fill { of: "window" }"#),
+        ("surface 3", "Contrast"),
         ("changed", "then changed"),
         ("dropped", r#"["json", "yaml"] Read it then dropped"#),
         ("buttons", "4 buttons"),
@@ -319,6 +335,59 @@ fn a_page_takes_the_files_that_are_of_its_kinds() {
     assert_eq!(of(&[".png", "JPG"]).of(&files), paths(&["C:\\a.PNG", "C:\\c.jpg"]));
     assert_eq!(of(&[]).of(&files), files);
     assert_eq!(of(&["svg"]).of(&files), paths(&[]));
+}
+
+#[test]
+fn a_page_has_what_the_look_is_made_with_by_hand() {
+    let surface = |surface: Json| match block(json!({"surface": surface})) {
+        What::Look(Options::Surface(surface)) => *surface,
+        other => panic!("{other:?}"),
+    };
+    let handle = |across: f64, sets: &[&str]| json!({"across": across, "down": 0.5, "light": 0.7, "label": "Accent", "sets": sets});
+    let wheel = json!({
+        "kind": "wheel", "handles": [handle(0.2, &[]), handle(7., &["accent", "glow"])], "turns": [0, 180], "held": 1,
+        "move": "dragged", "relight": "relit",
+    });
+    let Surface::Wheel(read) = surface(wheel.clone()) else {
+        panic!("no wheel")
+    };
+    assert_eq!((read.handles.len(), read.held, read.together), (2, Some(1), false));
+    assert_eq!(read.rule().turns, [0., 180.]);
+    assert_eq!(
+        (read.carry.as_deref(), read.relight.as_deref()),
+        (Some("dragged"), Some("relit"))
+    );
+    // A handle is on the wheel, wherever the code has it.
+    assert_eq!(
+        (read.handles[1].across, &*read.handles[1].sets),
+        (1., &["accent".to_owned(), "glow".to_owned()][..])
+    );
+    assert_eq!(
+        surface(json!({"kind": "fill", "of": "window"})),
+        Surface::Fill { of: "window".into() }
+    );
+    assert_eq!(surface(json!({"kind": "contrast"})), Surface::Contrast);
+    // What a later Glint has is nothing here, and nothing is wrong with the page.
+    assert_eq!(block(json!({"surface": {"kind": "hologram", "depth": 3}})), What::Later);
+    let wrong = |surface: Json| Page::read(json!([{"surface": surface}]), Arc::default()).expect_err("it is wrong");
+    let said = wrong(json!({"kind": "fill", "of": "sky"})).to_string();
+    assert!(said.contains("`sky` is no color of a look"), "{said}");
+    let said = wrong(json!({"kind": "wheel", "handles": []})).to_string();
+    assert!(said.contains("0 handles"), "{said}");
+    let said = wrong(json!({"kind": "wheel", "handles": [handle(0.2, &["sky"])]})).to_string();
+    assert!(said.contains("`sky`"), "{said}");
+    let said = wrong(json!({"kind": "wheel", "handles": [handle(0.2, &[])], "held": 3})).to_string();
+    assert!(said.contains("handle 3 is held"), "{said}");
+    let page = Page::read(
+        json!([{"columns": [[{"surface": {"kind": "contrast"}}], ["text"]]}]),
+        Arc::default(),
+    );
+    assert!(page.expect("a page").makes_looks());
+    let page = Page::read(
+        json!([{"rows": ["glow"]}, {"surface": {"kind": "hologram"}}]),
+        Arc::default(),
+    );
+    assert!(!page.expect("a page").makes_looks());
 }
 
 #[test]

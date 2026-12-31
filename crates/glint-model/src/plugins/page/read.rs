@@ -1,7 +1,7 @@
 //! Reads a page from the JSON of a plugin, and says where it isn't one.
 
 use super::super::form::{Field, MOST_FIELDS};
-use super::super::look::Options;
+use super::super::look::{Options, Surface};
 use super::super::picture::{self, Picture};
 use super::super::value::{Kind, Value};
 use super::menu::MOST_ENTRIES;
@@ -411,6 +411,15 @@ fn alone(take: &mut impl FnMut(&str) -> Option<(Json, At)>) -> Result<Option<Wha
     }
     if let Some((section, at)) = take("section") {
         return Ok(Some(What::Look(Options::Section(at.read(section)?))));
+    }
+    if let Some((surface, at)) = take("surface") {
+        return Ok(Some(match at.read::<Surface>(surface)? {
+            Surface::Later => What::Later,
+            surface => {
+                let surface = surface.checked().map_err(|what| at.wrong(what))?;
+                What::Look(Options::Surface(Box::new(surface)))
+            }
+        }));
     }
     if let Some((function, at)) = take("changed") {
         return Ok(Some(What::Changed(at.read(function)?)));

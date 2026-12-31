@@ -2705,6 +2705,7 @@ msgstr "Yukarı"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Folders"
 msgstr "Klasörler"
 
@@ -3228,6 +3229,7 @@ msgstr "Klasörlere gitme"
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Files"
 msgstr "Dosyalar"
 
@@ -4280,6 +4282,61 @@ msgstr "Aramalar"
 msgid "Plugins"
 msgstr "Eklentiler"
 
+#: crates/glint-model/src/style/craft/blend.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/style/rows.rs
+msgid "One color"
+msgstr "Tek renk"
+
+#. a way that a color goes over to others: from one side to the other.
+#: crates/glint-model/src/style/craft/blend.rs
+msgid "Along a line"
+msgstr "Bir çizgi boyunca"
+
+#. a way that a color goes over to others: outwards from a point, in rings.
+#: crates/glint-model/src/style/craft/blend.rs
+msgid "Out of a point"
+msgstr "Bir noktadan dışa doğru"
+
+#. a way that a color goes over to others: round a point, as the hand of a clock goes.
+#: crates/glint-model/src/style/craft/blend.rs
+msgid "Round a point"
+msgstr "Bir noktanın çevresinde"
+
+#. a way that colors go over to each other: each from its own point of a grid.
+#: crates/glint-model/src/style/craft/blend.rs
+msgid "Between points"
+msgstr "Noktalar arasında"
+
+#. a way to look at colors: with eyes that see all of them.
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "As most see it"
+msgstr "Çoğu kişinin gördüğü gibi"
+
+#. a way to look at colors: as somebody sees them whose eyes don't see red (protanopia).
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "Without red"
+msgstr "Kırmızısız"
+
+#. a way to look at colors: as somebody sees them whose eyes don't see green (deuteranopia).
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "Without green"
+msgstr "Yeşilsiz"
+
+#. a way to look at colors: as somebody sees them whose eyes don't see blue (tritanopia).
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "Without blue"
+msgstr "Mavisiz"
+
+#. a way to look at colors: as somebody sees them who sees light and dark only.
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "Without color"
+msgstr "Renksiz"
+
+#. a way to look at colors: on a screen that the sun shines on.
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "In bright sun"
+msgstr "Parlak güneşte"
+
 #: crates/glint-model/src/style/emitter.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 msgid "Dots"
@@ -4399,12 +4456,14 @@ msgid "Shapes"
 msgstr "Şekiller"
 
 #: crates/glint-model/src/style/make.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Header"
 msgstr "Başlık"
 
 #: crates/glint-model/src/style/make.rs
 #: crates/glint-views/src/components/command_bar/place.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Toolbar"
 msgstr "Araç çubuğu"
 
@@ -4486,6 +4545,7 @@ msgstr "Başlık ve çubuklar"
 #: crates/glint-views/src/components/preview/choose.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Text"
 msgstr "Metin"
 
@@ -4806,6 +4866,7 @@ msgstr "Başlıktan taşan"
 #: crates/glint-model/src/style/sticker.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Sidebar"
 msgstr "Kenar çubuğu"
 
@@ -5277,6 +5338,7 @@ msgid "Lines between"
 msgstr "Aralarda çizgi"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Cards"
 msgstr "Kartlar"
 
@@ -5375,11 +5437,6 @@ msgstr "Sönük"
 #: crates/glint-views/src/components/style/rows.rs
 msgid "Two colors"
 msgstr "İki renk"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/style/rows.rs
-msgid "One color"
-msgstr "Tek renk"
 
 #: crates/glint-model/src/style.rs
 msgid "Folders in color"
@@ -8387,6 +8444,8 @@ msgstr "{n} kontrol edildi"
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 #: crates/glint-views/src/plugins/page/compare.rs
 #: crates/glint-views/src/plugins/page/form.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
 msgid "{n}%"
 msgstr "%{n}"
 
@@ -14290,6 +14349,7 @@ msgstr ""
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Preview"
 msgstr "Önizleme"
 
@@ -17643,7 +17703,9 @@ msgstr "Yalnızca veritabanlarını göstermek için tıklayın"
 msgid "Click to filter to fonts"
 msgstr "Yalnızca yazı tiplerini göstermek için tıklayın"
 
+#. the head of a column: the colored icons and tags.
 #: crates/glint-views/src/components/style/choose.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Signs"
 msgstr "İşaretler"
 
@@ -17766,6 +17828,7 @@ msgid "Behind everything"
 msgstr "Her şeyin arkasında"
 
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Title bar"
 msgstr "Başlık çubuğu"
 
@@ -18117,6 +18180,7 @@ msgid "One color, or from one to another"
 msgstr "Tek renk ya da birinden diğerine geçiş"
 
 #: crates/glint-views/src/components/style/rows.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Which way"
 msgstr "Hangi yöne"
 
@@ -24039,12 +24103,116 @@ msgid "With Ctrl the arrow keys move it aside."
 msgstr "Ctrl ile birlikte ok tuşları onu yana kaydırır."
 
 #: crates/glint-views/src/plugins/page/moves.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
 msgid "{x}% from the left, {y}% from the top"
 msgstr "Soldan %{x}, üstten %{y}"
 
 #: crates/glint-views/src/plugins/page/picture.rs
 msgid "This picture can't be shown."
 msgstr "Bu resim gösterilemiyor."
+
+#. the head of a row: the menus and the other small windows that open over the files.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "Menus"
+msgstr "Menüler"
+
+#. the head of a column: small gray words, such as dates and sizes.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "Hints"
+msgstr "İkincil metin"
+
+#. the head of a column: the color of what is selected or switched on.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "Highlight"
+msgstr "Vurgu"
+
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "{what} on {part}: {ratio} to 1"
+msgstr "{part} üzerinde {what}: {ratio}:1"
+
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "{what} on {part}: {ratio} to 1, hard to read"
+msgstr "{part} üzerinde {what}: {ratio}:1, okuması zor"
+
+#. a title over choices: with which eyes the colors are looked at.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "How it is seen"
+msgstr "Nasıl görünüyor"
+
+#. the name of a table of numbers: how well each thing is told from what it is on.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "How well it is read"
+msgstr "Ne kadar iyi okunuyor"
+
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid ""
+"A number says how well something is read there, from 1 to 21. Words need "
+"4.5, the highlight 3."
+msgstr ""
+"Sayı, orada bir şeyin ne kadar iyi okunduğunu 1 ile 21 arasında gösterir. "
+"Metin için 4,5, vurgu için 3 gerekir."
+
+#. the name of a handle: one of the points of a grid that colors begin at.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Point {n}"
+msgstr "Nokta {n}"
+
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "The arrow keys move this point."
+msgstr "Ok tuşları bu noktayı taşır."
+
+#. the name of a handle: the point that the colors go out of, or round.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Where it begins"
+msgstr "Nerede başlıyor"
+
+#. the name of a group of choices: the way that a color goes over to others.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "How it goes"
+msgstr "Nasıl geçiyor"
+
+#. the name of a handle on a line of colors: which of them it is.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Color {n} of {count}"
+msgstr "Renk {n} / {count}"
+
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "The arrow keys move this color, and Delete takes it away."
+msgstr "Ok tuşları bu rengi taşır, Delete ise kaldırır."
+
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Remove this color"
+msgstr "Bu rengi kaldır"
+
+#. a title over choices: how the colors between two of them are mixed.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "The colors between"
+msgstr "Aradaki renkler"
+
+#. a title over choices: the shape of the rings that the colors go out in.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Shape"
+msgstr "Şekil"
+
+#. how many points a grid has: so many down, and so many across.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "{rows} × {columns}"
+msgstr "{rows} × {columns}"
+
+#. a title over choices: how many points the grid has that the colors begin at.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Points"
+msgstr "Noktalar"
+
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
+msgid "The arrow keys move this color."
+msgstr "Ok tuşları bu rengi taşır."
+
+#. the name of a slider. {name} is what a color is for, as a plugin calls it: "Accent".
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
+msgid "{name}: lightness"
+msgstr "{name}: açıklık"
 
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "{n} of {total} ticked"

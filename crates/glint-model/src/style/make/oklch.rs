@@ -138,6 +138,29 @@ impl Oklch {
         }
     }
 
+    /// How much chroma the strongest color of a screen has that is so light and of this hue.
+    pub(in crate::style) fn strongest(light: f64, hue: f64) -> f64 {
+        /// More than any screen has.
+        const MORE: f64 = 0.4;
+        Self::new(light, MORE, hue).shown().chroma
+    }
+
+    /// How strong it is: 0 for a gray, and 1 for the strongest that a screen has of its hue where it is so light.
+    pub(in crate::style) fn strength(self) -> f64 {
+        /// With less chroma than this it is a gray, which has no hue to measure it by.
+        const GRAY: f64 = 0.000_5;
+        if self.chroma < GRAY {
+            return 0.;
+        }
+        (self.chroma / Self::strongest(self.light, self.hue).max(GRAY)).clamp(0., 1.)
+    }
+
+    /// The color that is so light, of this hue, and so strong, from 0 to 1.
+    pub(in crate::style) fn of_strength(light: f64, hue: f64, strength: f64) -> Self {
+        let hue = hue.rem_euclid(360.);
+        Self::new(light, Self::strongest(light, hue) * strength.clamp(0., 1.), hue)
+    }
+
     /// How far its hue is from `hue`, in degrees: 180 at the most, and less than nothing the way back.
     pub(in crate::style) fn way_to(self, hue: f64) -> f64 {
         (hue - self.hue + 180.).rem_euclid(360.) - 180.

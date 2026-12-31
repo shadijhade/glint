@@ -1039,11 +1039,20 @@ impl Process {
 
     /// Puts what the code has `shown` on the page `page`, as its state `version`.
     fn show(&self, page: u64, version: u64, shown: Json, bytes: Arc<[u8]>) {
-        let mut shown = Page::read(shown, bytes).unwrap_or_else(|wrong| {
-            self.note(&wrong.to_string());
+        let read = Page::read(shown, bytes).map_err(|wrong| wrong.to_string());
+        // What the look is made with changes it under the person's hand, as the code's own asks would.
+        let read = read.and_then(|shown| {
+            if shown.makes_looks() && !self.has_looks {
+                Err("nothing in \"may\" lets the plugin have to do with the `looks` of Glint".to_owned())
+            } else {
+                Ok(shown)
+            }
+        });
+        let mut shown = read.unwrap_or_else(|wrong| {
+            self.note(&wrong);
             let fault = Block {
                 id: String::new(),
-                what: What::Note(Tone::Bad, Stopped::Broken(wrong.to_string()).to_string()),
+                what: What::Note(Tone::Bad, Stopped::Broken(wrong).to_string()),
             };
             Page {
                 blocks: vec![fault],

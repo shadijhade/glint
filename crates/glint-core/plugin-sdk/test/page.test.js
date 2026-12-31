@@ -135,6 +135,13 @@ test("a page with each block is as Glint reads it", async () => {
             }),
             looks.rows(["glow", "radius"]),
             looks.section("weather"),
+            looks.wheel([{ across: 0.75, down: 0.5, light: 0.7, label: "Accent", sets: ["accent"] }], {
+                turns: [0],
+                move: nothing,
+                relight: nothing,
+            }),
+            looks.fill("window"),
+            looks.readings(),
             looks.changed(nothing),
             ui.dropped("Read it", nothing, { types: ["json", "Yaml"] }),
             ui.button("Undo", nothing, { icon: "undo-2", small: true, keys: "Ctrl+Z" }),

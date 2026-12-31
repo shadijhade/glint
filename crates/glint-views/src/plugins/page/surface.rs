@@ -1,0 +1,192 @@
+//! What a look is made with by hand, on a page of a plugin that may change looks ([`look::Surface`]): Glint draws these
+//! itself, and what the person drags on them is in the look with the next frame. The plugin's code hears of it
+//! afterwards, and no faster than it answers.
+
+use super::PluginPage;
+use super::looks::{Known, seen_now};
+use crate::components::style::keep;
+use crate::components::style::paint::Paint;
+use crate::kit::prelude::*;
+use crate::{state, theme};
+use glint_model::plugins::look;
+use glint_model::style::Fill;
+use glint_model::style::craft::Sight;
+use std::cell::Cell;
+use std::rc::Rc;
+
+mod contrast;
+mod fill;
+mod wheel;
+
+use contrast::Readings;
+use fill::Blend;
+use wheel::Wheel;
+
+/// The eye that the colors on a page's surfaces are seen with. One of them chooses it, for all.
+#[derive(Default)]
+pub(super) struct Eye(pub(super) Sight);
+
+/// What the surfaces of a page have together.
+#[derive(Clone)]
+pub(super) struct Bench {
+    pub(super) eye: Entity<Eye>,
+    /// The look that the page's code knows of.
+    pub(super) known: Known,
+    /// Whether the look is remembered that was there before the page changed it.
+    pub(super) is_kept: Rc<Cell<bool>>,
+}
+
+impl Bench {
+    /// The eye that the colors are seen with.
+    fn sight(&self, cx: &App) -> Sight {
+        self.eye.read(cx).0
+    }
+
+    /// Something on the page changes the look: the one from before can be brought back, as after the first change
+    /// that its code makes.
+    fn begins(&self, cx: &mut App) {
+        if !self.is_kept.replace(true) {
+            keep::begins(cx);
+        }
+    }
+
+    /// Has each of these colors of the look be the fill beside it, on the side that Glint is seen in. Where the
+    /// surface tells the page's code of it `itself`, that has nothing to hear of a look that changed.
+    fn paints(&self, fills: &[(Paint, Fill)], itself: bool, cx: &mut App) {
+        let dark = theme::is_dark(cx);
+        let palette = state::settings(cx).style.palette(dark);
+        if fills.iter().all(|(paint, fill)| paint.chosen(palette) == Some(*fill)) {
+            return;
+        }
+        self.begins(cx);
+        state::update(cx, |settings| {
+            let palette = settings.style.palette_mut(dark);
+            for (paint, fill) in fills {
+                paint.choose(palette, Some(*fill));
+            }
+        });
+        if itself {
+            *self.known.borrow_mut() = Some(seen_now(cx));
+        }
+    }
+}
+
+/// A surface on a page.
+pub(super) enum Made {
+    Wheel {
+        wheel: Entity<Wheel>,
+        /// The page hears what is moved on it.
+        _heard: Subscription,
+    },
+    Fill(Entity<Blend>),
+    Contrast(Entity<Readings>),
+}
+
+impl Made {
+    /// What draws `surface`. `None` for one that this Glint doesn't know.
+    pub(super) fn new(
+        surface: &look::Surface,
+        bench: Bench,
+        window: &mut Window,
+        cx: &mut Context<PluginPage>,
+    ) -> Option<Self> {
+        Some(match surface {
+            look::Surface::Wheel(of) => {
+                let wheel = cx.new(|cx| Wheel::new(of.clone(), bench, cx));
+                let heard = cx.subscribe_in(&wheel, window, PluginPage::moves);
+                Self::Wheel { wheel, _heard: heard }
+            }
+            look::Surface::Fill { of } => {
+                let paint = Paint::named(of)?;
+                Self::Fill(cx.new(|cx| Blend::new(paint, bench, window, cx)))
+            }
+            look::Surface::Contrast => Self::Contrast(cx.new(|cx| Readings::new(bench, window, cx))),
+            look::Surface::Later => return None,
+        })
+    }
+
+    /// Takes what the page says of it now, if `surface` is what this draws. Whether it is.
+    pub(super) fn takes(&self, surface: &look::Surface, cx: &mut App) -> bool {
+        match (self, surface) {
+            (Self::Wheel { wheel, .. }, look::Surface::Wheel(of)) => {
+                wheel.update(cx, |wheel, cx| wheel.take(of, cx));
+                true
+            }
+            (Self::Fill(blend), look::Surface::Fill { of }) => blend.read(cx).is_of(of),
+            (Self::Contrast(_), look::Surface::Contrast) => true,
+            _ => false,
+        }
+    }
+
+    pub(super) fn draw(&self) -> AnyElement {
+        match self {
+            Self::Wheel { wheel, .. } => wheel.clone().into_any_element(),
+            Self::Fill(blend) => blend.clone().into_any_element(),
+            Self::Contrast(readings) => readings.clone().into_any_element(),
+        }
+    }
+
+    /// Nothing runs any more that the person's hand would be ahead of: what is on it is where the code has it.
+    pub(super) fn rests(&self, cx: &mut App) {
+        match self {
+            Self::Wheel { wheel, .. } => wheel.update(cx, Wheel::rests),
+            Self::Fill(_) | Self::Contrast(_) => {}
+        }
+    }
+}
+
+/// A few things of which one is `chosen`, each a small button with its name: a row of them that goes on in the next
+/// where it is full. `name` is what the choice is called for a screen reader, and the buttons are found by `slot` and
+/// their places.
+fn pills<T: Copy + PartialEq + 'static>(
+    slot: &'static str,
+    name: SharedString,
+    chosen: T,
+    all: impl IntoIterator<Item = (T, SharedString)>,
+    choose: impl Fn(T, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Stateful<Div> {
+    let t = theme::tokens(cx);
+    let choose = Rc::new(choose);
+    let (ground, text, line, ring, over) = (t.selected, t.primary, t.stroke, t.ring, t.accent);
+    let each = all.into_iter().enumerate().map(move |(nth, (value, label))| {
+        let (is_on, choose) = (value == chosen, choose.clone());
+        div()
+            .id((slot, nth))
+            .role(Role::RadioButton)
+            .aria_label(label.clone())
+            .aria_toggled(if is_on { Toggled::True } else { Toggled::False })
+            .test_support()
+            .tab_index(0)
+            .flex()
+            .items_center()
+            .h(space(6.))
+            .px(space(2.))
+            .rounded(theme::size::RADIUS)
+            .border_1()
+            .border_color(if is_on { text } else { line })
+            .text_size(theme::size::XS)
+            .cursor_pointer()
+            .when(is_on, |pill| pill.bg(ground).text_color(text))
+            .when(!is_on, |pill| pill.hover(move |style| style.bg(over)))
+            .focus_visible(move |style| style.border_color(ring))
+            .on_click(move |_, window, cx| choose(value, window, cx))
+            .child(label)
+    });
+    row_start()
+        .id(slot)
+        .role(Role::RadioGroup)
+        .aria_label(name)
+        .flex_wrap()
+        .gap(space(1.))
+        .children(each)
+}
+
+/// `controls` under what they are for.
+fn under(title: SharedString, controls: impl IntoElement, cx: &App) -> Div {
+    let title = div()
+        .text_size(theme::size::XS)
+        .text_color(theme::tokens(cx).muted_foreground)
+        .child(title);
+    col().w_full().items_start().gap(space(1.)).child(title).child(controls)
+}

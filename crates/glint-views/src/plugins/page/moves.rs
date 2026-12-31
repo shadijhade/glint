@@ -293,6 +293,8 @@ impl Shown {
             By::Zoom { .. } => &moves.zoom,
             By::Handle { .. } => &moves.carry,
             By::Line { .. } => &moves.draw,
+            // Nothing in a picture has a level: that is of what a look is made with by hand.
+            By::Level(_) => &None,
         };
         let Some(function) = function.clone() else {
             return false;

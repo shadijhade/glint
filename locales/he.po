@@ -2688,6 +2688,7 @@ msgstr "למעלה"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Folders"
 msgstr "תיקיות"
 
@@ -3206,6 +3207,7 @@ msgstr "מעבר לתיקיות"
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Files"
 msgstr "קבצים"
 
@@ -4252,6 +4254,61 @@ msgstr "חיפושים"
 msgid "Plugins"
 msgstr "תוספים"
 
+#: crates/glint-model/src/style/craft/blend.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/style/rows.rs
+msgid "One color"
+msgstr "צבע אחד"
+
+#. a way that a color goes over to others: from one side to the other.
+#: crates/glint-model/src/style/craft/blend.rs
+msgid "Along a line"
+msgstr "לאורך קו"
+
+#. a way that a color goes over to others: outwards from a point, in rings.
+#: crates/glint-model/src/style/craft/blend.rs
+msgid "Out of a point"
+msgstr "מנקודה החוצה"
+
+#. a way that a color goes over to others: round a point, as the hand of a clock goes.
+#: crates/glint-model/src/style/craft/blend.rs
+msgid "Round a point"
+msgstr "סביב נקודה"
+
+#. a way that colors go over to each other: each from its own point of a grid.
+#: crates/glint-model/src/style/craft/blend.rs
+msgid "Between points"
+msgstr "בין נקודות"
+
+#. a way to look at colors: with eyes that see all of them.
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "As most see it"
+msgstr "כפי שרוב האנשים רואים"
+
+#. a way to look at colors: as somebody sees them whose eyes don't see red (protanopia).
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "Without red"
+msgstr "בלי אדום"
+
+#. a way to look at colors: as somebody sees them whose eyes don't see green (deuteranopia).
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "Without green"
+msgstr "בלי ירוק"
+
+#. a way to look at colors: as somebody sees them whose eyes don't see blue (tritanopia).
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "Without blue"
+msgstr "בלי כחול"
+
+#. a way to look at colors: as somebody sees them who sees light and dark only.
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "Without color"
+msgstr "בלי צבע"
+
+#. a way to look at colors: on a screen that the sun shines on.
+#: crates/glint-model/src/style/craft/sight.rs
+msgid "In bright sun"
+msgstr "בשמש חזקה"
+
 #: crates/glint-model/src/style/emitter.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 msgid "Dots"
@@ -4371,12 +4428,14 @@ msgid "Shapes"
 msgstr "צורות"
 
 #: crates/glint-model/src/style/make.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Header"
 msgstr "כותרת"
 
 #: crates/glint-model/src/style/make.rs
 #: crates/glint-views/src/components/command_bar/place.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Toolbar"
 msgstr "סרגל כלים"
 
@@ -4458,6 +4517,7 @@ msgstr "כותרת וסרגלים"
 #: crates/glint-views/src/components/preview/choose.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Text"
 msgstr "טקסט"
 
@@ -4778,6 +4838,7 @@ msgstr "בולט מהכותרת"
 #: crates/glint-model/src/style/sticker.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Sidebar"
 msgstr "סרגל צד"
 
@@ -5249,6 +5310,7 @@ msgid "Lines between"
 msgstr "קווים מפרידים"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Cards"
 msgstr "כרטיסים"
 
@@ -5347,11 +5409,6 @@ msgstr "מעומעם"
 #: crates/glint-views/src/components/style/rows.rs
 msgid "Two colors"
 msgstr "שני צבעים"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/style/rows.rs
-msgid "One color"
-msgstr "צבע אחד"
 
 #: crates/glint-model/src/style.rs
 msgid "Folders in color"
@@ -8333,6 +8390,8 @@ msgstr "{n} נבדקו"
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 #: crates/glint-views/src/plugins/page/compare.rs
 #: crates/glint-views/src/plugins/page/form.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
 msgid "{n}%"
 msgstr "{n}%"
 
@@ -14353,6 +14412,7 @@ msgstr ""
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Preview"
 msgstr "תצוגה מקדימה"
 
@@ -17745,7 +17805,9 @@ msgstr "לחץ לסינון לפי מסדי נתונים"
 msgid "Click to filter to fonts"
 msgstr "לחץ לסינון לפי גופנים"
 
+#. the head of a column: the colored icons and tags.
 #: crates/glint-views/src/components/style/choose.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Signs"
 msgstr "סימנים"
 
@@ -17868,6 +17930,7 @@ msgid "Behind everything"
 msgstr "מאחורי הכול"
 
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Title bar"
 msgstr "שורת הכותרת"
 
@@ -18211,6 +18274,7 @@ msgid "One color, or from one to another"
 msgstr "צבע אחד, או מעבר מאחד לאחר"
 
 #: crates/glint-views/src/components/style/rows.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Which way"
 msgstr "לאיזה כיוון"
 
@@ -24634,12 +24698,114 @@ msgid "With Ctrl the arrow keys move it aside."
 msgstr "עם Ctrl מקשי החצים מזיזים אותה הצידה."
 
 #: crates/glint-views/src/plugins/page/moves.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
 msgid "{x}% from the left, {y}% from the top"
 msgstr "{x}% משמאל, {y}% מלמעלה"
 
 #: crates/glint-views/src/plugins/page/picture.rs
 msgid "This picture can't be shown."
 msgstr "לא ניתן להציג תמונה זו."
+
+#. the head of a row: the menus and the other small windows that open over the files.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "Menus"
+msgstr "תפריטים"
+
+#. the head of a column: small gray words, such as dates and sizes.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "Hints"
+msgstr "טקסט משני"
+
+#. the head of a column: the color of what is selected or switched on.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "Highlight"
+msgstr "הדגשה"
+
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "{what} on {part}: {ratio} to 1"
+msgstr "{what} על {part}: {ratio} ל-1"
+
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "{what} on {part}: {ratio} to 1, hard to read"
+msgstr "{what} על {part}: {ratio} ל-1, קשה לקריאה"
+
+#. a title over choices: with which eyes the colors are looked at.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "How it is seen"
+msgstr "איך זה נראה"
+
+#. the name of a table of numbers: how well each thing is told from what it is on.
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "How well it is read"
+msgstr "עד כמה זה קריא"
+
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid ""
+"A number says how well something is read there, from 1 to 21. Words need "
+"4.5, the highlight 3."
+msgstr "מספר מציין עד כמה משהו קריא שם, מ-1 עד 21. טקסט צריך 4.5, וההדגשה 3."
+
+#. the name of a handle: one of the points of a grid that colors begin at.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Point {n}"
+msgstr "נקודה {n}"
+
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "The arrow keys move this point."
+msgstr "מקשי החצים מזיזים את הנקודה הזו."
+
+#. the name of a handle: the point that the colors go out of, or round.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Where it begins"
+msgstr "איפה זה מתחיל"
+
+#. the name of a group of choices: the way that a color goes over to others.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "How it goes"
+msgstr "איך זה עובר"
+
+#. the name of a handle on a line of colors: which of them it is.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Color {n} of {count}"
+msgstr "צבע {n} מתוך {count}"
+
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "The arrow keys move this color, and Delete takes it away."
+msgstr "מקשי החצים מזיזים את הצבע הזה, ו-Delete מסיר אותו."
+
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Remove this color"
+msgstr "הסרת הצבע הזה"
+
+#. a title over choices: how the colors between two of them are mixed.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "The colors between"
+msgstr "הצבעים שביניהם"
+
+#. a title over choices: the shape of the rings that the colors go out in.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Shape"
+msgstr "צורה"
+
+#. how many points a grid has: so many down, and so many across.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "{rows} × {columns}"
+msgstr "{rows} × {columns}"
+
+#. a title over choices: how many points the grid has that the colors begin at.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Points"
+msgstr "נקודות"
+
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
+msgid "The arrow keys move this color."
+msgstr "מקשי החצים מזיזים את הצבע הזה."
+
+#. the name of a slider. {name} is what a color is for, as a plugin calls it: "Accent".
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
+msgid "{name}: lightness"
+msgstr "{name}: בהירות"
 
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "{n} of {total} ticked"

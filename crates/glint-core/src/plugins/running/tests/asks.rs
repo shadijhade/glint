@@ -90,6 +90,7 @@ impl Code {
                     [path, &json!(missing)].map(|file| json!({"file": file, "changed": 0, "alt": ""}));
                 Ok(json!([{ "picture": there }, { "picture": missing }]))
             }
+            "makes a look" => Ok(json!([{"surface": {"kind": "contrast"}}])),
             "asks late" => {
                 self.say(Said::Answer {
                     id: page,
@@ -280,6 +281,21 @@ fn a_preview_and_a_place_have_pages_too() {
         let begun = played.shows(shows, "looks");
         assert_eq!(begun.ends_with(), format!("{method} looks a.txt"));
     }
+}
+
+#[test]
+fn what_a_look_is_made_with_is_only_on_the_page_of_a_plugin_that_may_change_looks() {
+    let with = played("run-surface");
+    let begun = with.run("makes a look");
+    assert_eq!(begun.next(), Event::News);
+    let page = begun.session.news().page.expect("a page");
+    assert!(page.makes_looks(), "{page:?}");
+    // One that may not is told so in its place: the page would change the look under the person's hand.
+    let without = Played::new("run-no-surface", "fine");
+    let shown = without.page_of("makes a look");
+    assert!(shown.contains("`looks`"), "{shown}");
+    let log = log("run-no-surface").join(" ");
+    assert!(log.contains("`looks`"), "{log}");
 }
 
 #[test]

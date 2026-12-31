@@ -131,6 +131,11 @@ paints! {
 }
 
 impl Paint {
+    /// The one that a theme's file calls so.
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|paint| paint.name() == name)
+    }
+
     /// What a theme's file calls it.
     pub(crate) fn name(self) -> &'static str {
         match self {
@@ -213,6 +218,16 @@ fn fill_of(ground: Ground) -> Fill {
 mod tests {
     use super::*;
     use glint_model::style::Color;
+
+    #[test]
+    fn a_page_names_the_colors_as_a_theme_does() {
+        let names: Vec<&str> = Paint::ALL.iter().map(|paint| paint.name()).collect();
+        assert_eq!(names, glint_model::plugins::look::PAINTS);
+        for paint in Paint::ALL {
+            assert_eq!(Paint::named(paint.name()), Some(*paint));
+        }
+        assert_eq!(Paint::named("color-window"), None);
+    }
 
     #[test]
     fn a_color_that_is_chosen_is_read_back_and_no_other_changes() {

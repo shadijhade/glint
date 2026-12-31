@@ -2,7 +2,7 @@
 
 use super::fault::Done;
 use super::now::{ask, page};
-use super::page::Block;
+use super::page::{Block, WheelHandle, Wheeled};
 use super::picture::Seen;
 use serde_json::{Map, Value as Json, json};
 
@@ -191,4 +191,25 @@ pub fn rows(options: &[&str]) -> Block {
 #[must_use]
 pub fn section(section: &str) -> Block {
     Block::Other(json!({ "section": section }))
+}
+
+/// The wheel that the colors of a look are chosen on: all colors of one lightness, stronger outwards, with these
+/// `handles` on it and a slider for how light the handle is that was moved last.
+#[must_use]
+pub fn wheel(handles: Vec<WheelHandle>) -> Wheeled {
+    Wheeled::new(handles)
+}
+
+/// One color of the look by its name in a theme, such as "window", and the others that it goes over to: along a line,
+/// out of a point, round one, or between the points of a grid. The person changes the look with it.
+#[must_use]
+pub fn fill(of: &str) -> Block {
+    Block::Other(json!({ "surface": { "kind": "fill", "of": of } }))
+}
+
+/// How well everything that is read in the look is read on each part of the window, and the eyes that the look can be
+/// seen with: what is on the wheel and on a color of the same page is seen with that eye too.
+#[must_use]
+pub fn readings() -> Block {
+    Block::Other(json!({ "surface": { "kind": "contrast" } }))
 }

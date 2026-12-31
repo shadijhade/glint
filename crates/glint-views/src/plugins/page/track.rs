@@ -17,6 +17,13 @@ pub(super) struct Track {
     is_held: bool,
 }
 
+impl Track {
+    /// Whether the pointer holds what is on it.
+    pub(super) fn is_held(&self) -> bool {
+        self.is_held
+    }
+}
+
 /// A view with something on a track.
 pub(super) trait OnTrack: Sized + 'static {
     fn track(&mut self) -> &mut Track;

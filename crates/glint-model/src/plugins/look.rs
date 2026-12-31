@@ -4,6 +4,7 @@
 use super::picture::Source;
 use crate::num::nearest_f32;
 use crate::store::Theme;
+use crate::style::craft::wheel::{LIGHTS, Rule};
 use crate::style::{Color, Fill, Motif, ThemeFile, make};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -371,12 +372,164 @@ impl WrittenDrawn {
 }
 
 /// What can be chosen about the look, as Glint's settings have it, on a page.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Options {
     /// These, one under another, by their ids.
     Rows(Vec<String>),
     /// A whole section with its title.
     Section(String),
+    /// Something that the look is made with by hand.
+    Surface(Box<Surface>),
+}
+
+/// The colors of a look, by the names that a theme has for them: those that a [`Surface`] can be for.
+pub const PAINTS: [&str; 27] = [
+    "window",
+    "title",
+    "sidebar",
+    "sheet",
+    "head",
+    "toolbar",
+    "preview",
+    "panel",
+    "text",
+    "quiet",
+    "accent",
+    "selection",
+    "line",
+    "driveBar",
+    "folder",
+    "glow",
+    "patternColor",
+    "weatherColor",
+    "card",
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "teal",
+    "blue",
+    "purple",
+    "pink",
+];
+
+/// The most handles of a wheel.
+pub const MOST_HANDLES: usize = 8;
+
+/// Something on a page that the look is made with by hand. Glint draws it itself, and what the person drags on it is
+/// in the look at once: the plugin's code hears of it afterwards, and no faster than it answers.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Surface {
+    /// The wheel of colors, with handles on it.
+    Wheel(Wheel),
+    /// One color of the look, which can go over into others: from one to the next along a line, round a middle, or
+    /// between the corners of a net.
+    Fill {
+        /// Which one, by the name that a theme has for it.
+        of: String,
+    },
+    /// How well all that is read in the look is read on what it stands on, and the eyes that it can be looked at with.
+    Contrast,
+    /// One that this version of Glint doesn't know.
+    #[serde(other)]
+    Later,
+}
+
+impl Surface {
+    /// This, as a page can have it.
+    ///
+    /// # Errors
+    ///
+    /// What is wrong in it, for who wrote the plugin.
+    pub fn checked(mut self) -> Result<Self, String> {
+        let is_paint = |name: &String| PAINTS.contains(&name.as_str());
+        match &mut self {
+            Self::Wheel(wheel) => {
+                let count = wheel.handles.len();
+                if count == 0 || count > MOST_HANDLES {
+                    return Err(format!("{count} handles: there can be 1 to {MOST_HANDLES}"));
+                }
+                if let Some(held) = wheel.held.filter(|held| *held >= count) {
+                    return Err(format!("handle {held} is held, of {count}"));
+                }
+                for handle in &mut wheel.handles {
+                    if let Some(unknown) = handle.sets.iter().find(|name| !is_paint(name)) {
+                        return Err(format!("`{unknown}` is no color of a look"));
+                    }
+                    handle.across = handle.across.clamp(0., 1.);
+                    handle.down = handle.down.clamp(0., 1.);
+                    handle.light = handle.light.clamp(*LIGHTS.start(), *LIGHTS.end());
+                }
+                wheel.turns.retain(|turn| turn.is_finite());
+            }
+            Self::Fill { of } if !is_paint(of) => return Err(format!("`{of}` is no color of a look")),
+            Self::Fill { .. } | Self::Contrast | Self::Later => {}
+        }
+        Ok(self)
+    }
+
+    /// Whether it is of the kind that `other` is of: the same thing on the page, which may say something else now.
+    #[must_use]
+    pub fn is_like(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Fill { of }, Self::Fill { of: others }) => of == others,
+            _ => std::mem::discriminant(self) == std::mem::discriminant(other),
+        }
+    }
+}
+
+/// The wheel of colors on a page: all colors that are as light as the handle that was moved last.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Wheel {
+    /// The handles on it.
+    pub handles: Vec<WheelHandle>,
+    /// How far each handle is from the first, in degrees round the wheel, for the others to turn with the one that is
+    /// dragged. Where there are none, each moves by itself.
+    #[serde(default)]
+    pub turns: Vec<f64>,
+    /// Whether all of them turn as one, each as far from the others as it is.
+    #[serde(default)]
+    pub together: bool,
+    /// The number of the handle that was moved last. Where the page doesn't say, it is the one that the person moved
+    /// last on it, and the first before they moved any.
+    #[serde(default)]
+    pub held: Option<usize>,
+    /// The function to call when a handle was moved, with which one and where it is now.
+    #[serde(default, rename = "move")]
+    pub carry: Option<String>,
+    /// The function to call when the handle that was moved last is lighter or darker, with how light it is now, from
+    /// 0 to 1.
+    #[serde(default)]
+    pub relight: Option<String>,
+}
+
+impl Wheel {
+    /// How the others go with the handle that is moved.
+    #[must_use]
+    pub fn rule(&self) -> Rule {
+        Rule {
+            turns: self.turns.clone(),
+            together: self.together,
+        }
+    }
+}
+
+/// A handle on a [`Wheel`].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct WheelHandle {
+    /// How far it is from the left of the wheel's picture, from 0 to 1.
+    pub across: f64,
+    /// How far it is from the top.
+    pub down: f64,
+    /// How light its color is, from 0 to 1.
+    pub light: f64,
+    /// What it is for.
+    pub label: String,
+    /// The colors of the look that are its color, by the names that a theme has for them. They change while it is
+    /// dragged.
+    #[serde(default)]
+    pub sets: Vec<String>,
 }
 
 #[cfg(test)]

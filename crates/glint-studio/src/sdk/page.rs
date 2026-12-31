@@ -21,6 +21,7 @@ const MOST_FIELDS: usize = 100;
 const MOST_CHOICES: usize = 1_000;
 const MOST_TABS: usize = 12;
 const MOST_HANDLES: usize = 50;
+const MOST_ON_WHEEL: usize = 8;
 const MOST_ENTRIES: usize = 20;
 const MOST_CODE: usize = 64 << 10;
 
@@ -116,6 +117,8 @@ pub enum Block {
     Button(Button),
     /// A field. Those that follow one another are one form.
     Field(Field),
+    /// The wheel that the colors of a look are chosen on.
+    Wheel(Wheeled),
     /// What is called when the look of the window has changed.
     Changed(Rc<dyn Fn() -> Going<Done>>),
     /// A block as Glint reads it, such as `{"section": "fonts"}`. An "id" in it is its own.
@@ -615,6 +618,101 @@ impl From<Pictured> for Block {
     }
 }
 
+/// A handle on the wheel of colors.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct WheelHandle {
+    /// How far it is from the left of the wheel, from 0 to 1. Its color is the wheel's at that place.
+    pub across: f64,
+    /// And from its top.
+    pub down: f64,
+    /// How light its color is, from 0.05 to 0.97.
+    pub light: f64,
+    /// What it is for.
+    pub label: String,
+    /// The colors of the look that are this color as soon as it moves, by their names in a theme.
+    pub sets: Vec<String>,
+}
+
+/// The wheel that the colors of a look are chosen on, which Glint draws and moves itself, and what is called when
+/// the person has moved something on it. A handle follows their hand at once, and so do the colors of the look that
+/// it sets: what is called hears of it afterwards, and the page that is drawn then says where the handles are.
+pub struct Wheeled {
+    id: Option<String>,
+    handles: Vec<WheelHandle>,
+    turns: Vec<f64>,
+    is_together: bool,
+    held: Option<usize>,
+    moved: Option<With<(usize, f64, f64)>>,
+    relit: Option<With<f64>>,
+}
+
+impl Wheeled {
+    /// One with these `handles`, each of which moves by itself.
+    #[must_use]
+    pub fn new(handles: Vec<WheelHandle>) -> Self {
+        Self {
+            id: None,
+            handles,
+            turns: Vec::new(),
+            is_together: false,
+            held: None,
+            moved: None,
+            relit: None,
+        }
+    }
+
+    /// With an id of its own.
+    #[must_use]
+    pub fn id(mut self, id: impl Into<String>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// The handles turn with the one that is dragged: `turns` says how far each is from the first, in degrees round
+    /// the wheel. All of them turn as one, each as far from the others as it is, where they are `together`.
+    #[must_use]
+    pub fn turns(mut self, turns: Vec<f64>, together: bool) -> Self {
+        self.turns = turns;
+        self.is_together = together;
+        self
+    }
+
+    /// The slider is for the handle of this number. Without it that is the one that the person moved last.
+    #[must_use]
+    pub fn held(mut self, handle: usize) -> Self {
+        self.held = Some(handle);
+        self
+    }
+
+    /// Calls `moved` with the number of the handle that the person has moved, and where it is now.
+    #[must_use]
+    pub fn on_move<F>(mut self, moved: impl Fn(usize, f64, f64) -> F + 'static) -> Self
+    where
+        F: Future<Output = Done> + 'static,
+    {
+        self.moved = Some(Rc::new(move |(handle, across, down)| {
+            Box::pin(moved(handle, across, down))
+        }));
+        self
+    }
+
+    /// Calls `relit` with how light the handle is now that was moved last, from 0 to 1.
+    #[must_use]
+    pub fn on_relight<F>(mut self, relit: impl Fn(f64) -> F + 'static) -> Self
+    where
+        F: Future<Output = Done> + 'static,
+    {
+        self.relit = Some(Rc::new(move |light| Box::pin(relit(light))));
+        self
+    }
+}
+
+impl From<Wheeled> for Block {
+    fn from(wheel: Wheeled) -> Self {
+        Self::Wheel(wheel)
+    }
+}
+
 /// Makes the blocks of a page.
 pub mod ui {
     use super::{
@@ -1054,27 +1152,8 @@ impl Shown {
             }
             Block::Tabs(tabs) => {
                 let id = self.name("tabs", None)?;
-                let Tabs { open, each, change } = tabs;
-                check_count(each.len(), MOST_TABS, "tabs")?;
-                if open >= each.len() {
-                    return Err(Fault::broken(format!(
-                        "No tab has the number {open}, which is to be open"
-                    )));
-                }
-                let written: Vec<Json> = each
-                    .into_iter()
-                    .map(|(label, icon)| {
-                        let mut tab = Map::new();
-                        tab.insert("label".into(), json!(label));
-                        put(&mut tab, "icon", icon);
-                        Json::Object(tab)
-                    })
-                    .collect();
-                let chosen = self.function(format!("tab {id}"), move |pressed: Pressed| match pressed.row {
-                    Some(row) => change(row),
-                    None => Box::pin(async { Ok(()) }),
-                });
-                json!({ "id": id, "tabs": { "open": open, "each": written, "change": chosen } })
+                let tabs = self.tabbed(tabs, &id)?;
+                json!({ "id": id, "tabs": tabs })
             }
             Block::Dropped(dropped) => {
                 let id = self.name("dropped", None)?;
@@ -1085,6 +1164,11 @@ impl Shown {
                 let press = self.function(id.clone(), move |pressed: Pressed| press(pressed.items));
                 written.insert("press".into(), json!(press));
                 json!({ "id": id, "dropped": written })
+            }
+            Block::Wheel(wheel) => {
+                let id = self.name("surface", wheel.id.clone())?;
+                let wheel = self.wheeled(wheel, &id)?;
+                json!({ "id": id, "surface": wheel })
             }
             Block::Changed(changed) => {
                 let id = self.name("changed", None)?;
@@ -1196,6 +1280,81 @@ impl Shown {
             written.insert("order".into(), json!(order));
         }
         put(&mut written, "total", total);
+        Ok(Json::Object(written))
+    }
+
+    fn tabbed(&mut self, tabs: Tabs, id: &str) -> Done<Json> {
+        let Tabs { open, each, change } = tabs;
+        check_count(each.len(), MOST_TABS, "tabs")?;
+        if open >= each.len() {
+            return Err(Fault::broken(format!(
+                "No tab has the number {open}, which is to be open"
+            )));
+        }
+        let written: Vec<Json> = each
+            .into_iter()
+            .map(|(label, icon)| {
+                let mut tab = Map::new();
+                tab.insert("label".into(), json!(label));
+                put(&mut tab, "icon", icon);
+                Json::Object(tab)
+            })
+            .collect();
+        let chosen = self.function(format!("tab {id}"), move |pressed: Pressed| match pressed.row {
+            Some(row) => change(row),
+            None => Box::pin(async { Ok(()) }),
+        });
+        Ok(json!({ "open": open, "each": written, "change": chosen }))
+    }
+
+    fn wheeled(&mut self, wheel: Wheeled, id: &str) -> Done<Json> {
+        let Wheeled {
+            handles,
+            turns,
+            is_together,
+            held,
+            moved,
+            relit,
+            ..
+        } = wheel;
+        check_count(handles.len(), MOST_ON_WHEEL, "handles on a wheel")?;
+        let mut written = Map::new();
+        written.insert("kind".into(), json!("wheel"));
+        let handles = handles.into_iter().map(|handle| {
+            json!({
+                "across": handle.across,
+                "down": handle.down,
+                "light": handle.light,
+                "label": handle.label,
+                "sets": handle.sets,
+            })
+        });
+        written.insert("handles".into(), handles.collect());
+        if !turns.is_empty() {
+            written.insert("turns".into(), json!(turns));
+        }
+        if is_together {
+            written.insert("together".into(), json!(true));
+        }
+        put(&mut written, "held", held);
+        if let Some(moved) = moved {
+            let moved = self.function(format!("move {id}"), move |pressed: Pressed| {
+                let by = &pressed.by;
+                let handle = by.get("handle").and_then(Json::as_u64).unwrap_or(0);
+                moved((
+                    usize::try_from(handle).unwrap_or(0),
+                    number_in(by, "across"),
+                    number_in(by, "down"),
+                ))
+            });
+            written.insert("move".into(), json!(moved));
+        }
+        if let Some(relit) = relit {
+            let relit = self.function(format!("relight {id}"), move |pressed: Pressed| {
+                relit(pressed.by.as_f64().unwrap_or(0.0))
+            });
+            written.insert("relight".into(), json!(relit));
+        }
         Ok(Json::Object(written))
     }
 

@@ -404,6 +404,10 @@ export interface Page {
     zoom(times: number, at?: { across?: number; down?: number }): Promise<void>;
     /** Moves the handle of this number on the first picture that has a `move`. */
     move(handle: number, across: number, down: number): Promise<void>;
+    /** Moves the handle of this number on the first `looks.wheel` that has a `move`. */
+    turn(handle: number, across: number, down: number): Promise<void>;
+    /** Makes the handle so light that was moved last on the first `looks.wheel` that has a `relight`. */
+    relight(light: number): Promise<void>;
     /** Draws through these places on the first picture that has a `draw`. It is a whole line, if a test says no more. */
     draw(
         line: readonly (readonly [across: number, down: number])[],

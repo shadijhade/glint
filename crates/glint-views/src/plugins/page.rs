@@ -56,6 +56,7 @@ mod moves;
 pub(crate) mod picture;
 mod sight;
 mod slider;
+mod surface;
 mod table;
 pub(crate) mod text;
 mod tiles;
@@ -638,8 +639,10 @@ impl PluginPage {
         }
         (self.progress, self.opens) = (None, None);
         for part in self.parts.values() {
-            if let Part::Picture(shown, _) = part {
-                shown.update(cx, Shown::rests);
+            match part {
+                Part::Picture(shown, _) => shown.update(cx, Shown::rests),
+                Part::Look(options) => options.rests(cx),
+                _ => {}
             }
         }
     }
@@ -776,8 +779,9 @@ impl PluginPage {
         }
     }
 
-    /// The person moved what is in a picture. One function at a time runs for that, and then for all that they did since.
-    fn moves(&mut self, _: &Entity<Shown>, moved: &Moved, window: &mut Window, cx: &mut Context<Self>) {
+    /// The person moved what is in a picture, or on what the look is made with by hand. One function at a time runs for
+    /// that, and then for all that they did since.
+    fn moves<V>(&mut self, _: &Entity<V>, moved: &Moved, window: &mut Window, cx: &mut Context<Self>) {
         // While a button's function runs nothing else does, and what is in the picture must not leap after it.
         if self.answers() && self.running.is_none() {
             self.meanwhile.moves(moved);
@@ -1060,8 +1064,8 @@ impl PluginPage {
                 shown.update(cx, |shown, cx| shown.take(picture, alt, moves, cx));
                 Part::Picture(shown, heard)
             }
-            (What::Look(look), Some(Part::Look(options))) if options.is_of(look) => Part::Look(options),
-            (What::Look(look), _) => Part::Look(Options::new(look.clone(), &self.body, window, cx)?),
+            (What::Look(look), Some(Part::Look(options))) if options.takes(look, cx) => Part::Look(options),
+            (What::Look(look), _) => Part::Look(Options::new(look.clone(), &self.body, &self.looks, window, cx)?),
             (What::Picture(picture, alt, moves), _) => {
                 let (picture, alt, moves) = (picture.clone(), alt.clone(), moves.clone());
                 let (draws, tallest, room) = (self.draws(), self.tallest(), self.room);

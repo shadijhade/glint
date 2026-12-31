@@ -99,6 +99,7 @@ What Glint has for a plugin that makes themes is `looks` (`crates/glint-core/plu
 - `looks.now` and `looks.wear` read the look and put one on, `looks.saved`, `save` and `forget` are about the person's own themes, and `read`, `write`, `export` and `share` about a theme as a file.
 - `looks.rows` and `looks.section` are Glint's own rows on the plugin's page, the fonts and the stickers with their handles among them. An option that is added to Glint is in the Studio at once.
 - `looks.picture` is Glint's window in small, in a theme that isn't on, and `looks.sign` anything that can be stuck on it.
+- `looks.wheel`, `looks.fill` and `looks.readings` are what a look is made with by hand (`crates/glint-views/src/plugins/page/surface/`, and `glint_model::style::craft` for what they reckon): the wheel of colors with handles that turn together, one color of the look and the others that it goes over to, and how well everything is read on each part of the window, for eyes that don't see every color too. Glint draws and moves them itself, so what the person drags is in the look in the same frame; the plugin's code hears of it afterwards, no faster than it answers, and the page that it shows then says where the handles are.
 - `looks.point` has the person press a part of the window, and says which options belong to it.
 
 Two more things are there for every plugin: `"beside": true` has a page stand beside the files rather than in a tab, and `ui.dropped` takes files that are dropped on it.
