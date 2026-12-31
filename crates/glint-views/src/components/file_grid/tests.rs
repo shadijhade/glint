@@ -216,6 +216,7 @@ mod marks;
 mod names;
 mod photos;
 mod settling;
+mod type_icons;
 
 fn plain() -> Rc<Fake> {
     Rc::new(Fake::default())

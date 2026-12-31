@@ -15968,6 +15968,17 @@ msgstr ""
 "espaço nas laterais em blocos menores."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "Ícones de tipo nas miniaturas"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "Na grade e em Fotos, um pequeno ícone no canto de cada miniatura distingue uma imagem de um vídeo ou documento."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "Grade"
 

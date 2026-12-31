@@ -5,7 +5,7 @@ use super::super::photos::square_round;
 use super::super::thumbnail::{Corners, Drawn, Look};
 use super::{
     Fill, Frame, Paint, Plate, Spot, TILE_GROUP, badges, clicks_on, dimmed, in_its_place, line_of, marked_name,
-    marks_corner, name_plate, option, pill_wash, pointer_handlers, scrub_and_lego,
+    marks_corner, name_plate, option, pill_wash, pointer_handlers, scrub_and_lego, type_icon,
 };
 use crate::components::dragged_mark;
 use crate::components::row_facts::MediaState;
@@ -42,7 +42,7 @@ pub(super) fn photo(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) 
     let i = spot.i;
     let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
     let plate = if paint.shown_focus || renaming.is_some() {
-        Plate::Shown
+        Plate::Told
     } else {
         Plate::Pointed
     };
@@ -52,7 +52,8 @@ pub(super) fn photo(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) 
         .inset_0()
         .children(picture(frame, spot, entry, cx))
         .children(tint(frame, &paint, entry, t).map(|tint| over_picture().bg(tint)));
-    let (square, status) = badges(frame, i, entry, square, (plate, CORNERS), cx);
+    let type_icon = type_icon::type_icon(frame, spot, entry, spot.square, plate, cx);
+    let (square, status) = badges(frame, i, entry, square, type_icon, (plate, CORNERS), cx);
     let (square, seen, comment) = marks_corner(frame, i, entry, square, (plate, CORNERS), cx);
     let square = square.children(length(frame, i, entry, cx));
     let square = scrub_and_lego(frame, i, entry, square, cx);

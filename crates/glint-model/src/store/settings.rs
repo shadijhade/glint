@@ -370,6 +370,8 @@ pub struct Settings {
     pub folder: FolderSettings,
     /// What the grid's tiles show.
     pub grid: GridSettings,
+    /// What stands on thumbnails.
+    pub thumbnails: ThumbnailSettings,
     /// How the list's rows look.
     pub list: ListSettings,
     /// When the box for an item's name opens by itself.
@@ -520,6 +522,13 @@ impl Default for GridSettings {
             wide_folders: false,
         }
     }
+}
+
+/// What stands on a file's thumbnail besides the marks of the file.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ThumbnailSettings {
+    /// Whether the icon of its type stands in its corner, in the grid and among photos, off by default.
+    pub type_icons: bool,
 }
 
 /// How the list's rows look and what they say, and what a double-click beside them and beside the grid's cells does.
@@ -996,6 +1005,7 @@ impl Default for Settings {
                 readme_open: false,
             },
             grid: GridSettings::default(),
+            thumbnails: ThumbnailSettings::default(),
             list: ListSettings::default(),
             naming: NamingSettings::default(),
             archives: ArchiveSettings::default(),
@@ -1141,6 +1151,7 @@ impl Settings {
             !self.grid.folder_pictures,
             !self.grid.names,
             self.grid.wide_folders,
+            self.thumbnails.type_icons,
             self.list.stripes,
             !self.quick_look.plays,
             !self.properties.own_window,
@@ -1271,6 +1282,7 @@ impl Serialize for Settings {
         write_switched_off(&mut out, "folderPictures", self.grid.folder_pictures)?;
         write_switched_off(&mut out, "tileNames", self.grid.names)?;
         write_chosen(&mut out, "wideFolders", &self.grid.wide_folders)?;
+        write_chosen(&mut out, "thumbnailTypeIcons", &self.thumbnails.type_icons)?;
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
         write_switched_off(&mut out, "ownProperties", self.properties.own_window)?;
@@ -1446,6 +1458,7 @@ lenient_deserialize!(Settings {
     "folderPictures" => grid.folder_pictures,
     "tileNames" => grid.names,
     "wideFolders" => grid.wide_folders,
+    "thumbnailTypeIcons" => thumbnails.type_icons,
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
     "ownProperties" => properties.own_window,

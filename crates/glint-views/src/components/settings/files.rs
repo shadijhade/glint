@@ -244,6 +244,16 @@ impl SettingsView {
                 |s, v| s.grid.wide_folders = v,
                 t,
             ),
+            Self::flag(
+                "type-icons",
+                t!("Type icons on thumbnails"),
+                Some(t!(
+                    "In the grid and Photos, a small icon in the corner of each thumbnail tells a picture from a video or a document."
+                )),
+                s.thumbnails.type_icons,
+                |s, v| s.thumbnails.type_icons = v,
+                t,
+            ),
         ];
         widgets::section("grid", t!("The grid"), None, rows, t)
     }

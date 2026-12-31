@@ -2,6 +2,7 @@
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
 mod photo;
+mod type_icon;
 
 use super::covers::{FolderCovers, PrintSize};
 use super::thumbnail::{Corners, Face, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
@@ -575,7 +576,8 @@ fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> Any
     let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
     let plate = Plate::of(frame, spot, entry, shown_focus || renaming.is_some(), cx);
     let (square, corners) = picture_square(frame, spot, entry, cx);
-    let (square, status) = badges(frame, i, entry, square, (plate, corners), cx);
+    let type_icon = type_icon::type_icon(frame, spot, entry, thumb, plate, cx);
+    let (square, status) = badges(frame, i, entry, square, type_icon, (plate, corners), cx);
     let (square, seen, comment) = marks_corner(frame, i, entry, square, (plate, corners), cx);
     let square = scrub_and_lego(frame, i, entry, square, cx);
     let (line, counted) = line_of(frame, entry);
@@ -594,7 +596,7 @@ fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> Any
     let clicks = clicks_on(frame, &paint, entry);
     let label = match plate {
         Plate::None => name_label(i, name, renaming, wash, clicks, t),
-        Plate::Shown | Plate::Pointed => name_plate(i, name, renaming, wash, plate, clicks, t),
+        Plate::Shown | Plate::Told | Plate::Pointed => name_plate(i, name, renaming, wash, plate, clicks, t),
     };
     let tone = theme::name_tone(kind_of(entry), cx).filter(|_| plate == Plate::None);
     let label = match tone {
@@ -783,13 +785,14 @@ fn picture_square(frame: &Frame, spot: Spot, entry: &FileEntry, cx: &App) -> (Di
 }
 
 /// Over the picture of a tile: how its item differs from the other pane's, which this also gives, what plugins say of it,
-/// and its cloud, lock and link marks.
+/// and its cloud, lock and link marks, beside the `type_icon` in the corner.
 fn badges(
     frame: &Frame,
     i: usize,
     entry: &FileEntry,
     mut square: Div,
-    (plate, corners): (Plate, Corners),
+    type_icon: Option<AnyElement>,
+    at: (Plate, Corners),
     cx: &App,
 ) -> (Div, Option<DiffStatus>) {
     let t = theme::tokens(cx);
@@ -808,19 +811,21 @@ fn badges(
     if !pills.is_empty() {
         square = square.child(top_badges(pills, t));
     }
-    if let Some(state) = cloud_state(entry) {
-        square = square.child(corner_mark(i, "cloud", cloud_mark(state, t), (plate, corners), cx));
-    }
-    if is_locked(entry) {
-        square = square.child(corner_mark(i, "lock", lock_mark(entry, t), (plate, corners), cx));
-    }
-    if is_link(entry) {
+    let cloud = cloud_state(entry).map(|state| ("cloud", cloud_mark(state, t)));
+    let lock = is_locked(entry).then(|| ("lock", lock_mark(entry, t)));
+    let link = is_link(entry).then(|| {
         let mark = Mark {
             glyph: IconName::Link,
             color: t.muted_foreground,
             label: link_words(entry),
         };
-        square = square.child(corner_mark(i, "link", mark, (plate, corners), cx));
+        ("link", mark)
+    });
+    let marks = [cloud, lock, link].into_iter().flatten();
+    let marks = marks.map(|(what, mark)| corner_mark(i, what, mark, cx));
+    let marks: Vec<AnyElement> = marks.chain(type_icon).collect();
+    if !marks.is_empty() {
+        square = square.child(on_corner(marks, !i18n::is_rtl(), at));
     }
     (square, status)
 }
@@ -832,7 +837,7 @@ fn marks_corner<'a>(
     i: usize,
     entry: &FileEntry,
     mut square: Div,
-    (plate, corners): (Plate, Corners),
+    at: (Plate, Corners),
     cx: &'a App,
 ) -> (Div, Option<Shown>, Option<&'a str>) {
     let t = theme::tokens(cx);
@@ -857,7 +862,7 @@ fn marks_corner<'a>(
                 .gap(space(0.5))
                 .children(dots)
                 .children(note);
-            square = square.child(on_corner(mark, i18n::is_rtl(), (plate, corners), cx));
+            square = square.child(on_corner([chip(mark, cx)], i18n::is_rtl(), at));
         }
     }
     (square, seen, comment)
@@ -909,8 +914,10 @@ enum Plate {
     /// It has a line of its own.
     None,
     /// On a plate over the tile's foot: the item isn't known by its picture (a folder, a file with an icon, its own
-    /// or its kind's), or the keyboard is on it.
+    /// or its kind's).
     Shown,
+    /// On that plate, over the picture that the item is known by, as long as the keyboard is on it or it is renamed.
+    Told,
     /// On that plate while the pointer is on the tile.
     Pointed,
 }
@@ -930,10 +937,10 @@ impl Plate {
                     Look::Picture(drawn) | Look::StandIn(drawn) => !drawn.icon,
                     Look::Icon | Look::Folder(_) => false,
                 });
-        if pictured && !told {
-            Plate::Pointed
-        } else {
-            Plate::Shown
+        match (pictured, told) {
+            (false, _) => Plate::Shown,
+            (true, true) => Plate::Told,
+            (true, false) => Plate::Pointed,
         }
     }
 
@@ -942,6 +949,8 @@ impl Plate {
         match self {
             Plate::None | Plate::Pointed => space(1.),
             Plate::Shown => space(4.),
+            // All of the plate is on the picture: its distance from the edge, its line and a gap.
+            Plate::Told => space(5.5),
         }
     }
 }
@@ -1408,8 +1417,8 @@ fn top_badges(pills: Vec<AnyElement>, t: &theme::Tokens) -> Div {
     }
 }
 
-/// A small mark on the thumbnail's bottom corner at the reading direction's end.
-fn corner_mark(i: usize, what: &'static str, mark: Mark, at: (Plate, Corners), cx: &App) -> impl IntoElement + use<> {
+/// A small mark for the thumbnail's bottom corner at the reading direction's end.
+fn corner_mark(i: usize, what: &'static str, mark: Mark, cx: &App) -> AnyElement {
     let mark = div()
         .id((SharedString::from(format!("file-grid-{what}")), i))
         .role(Role::Image)
@@ -1417,19 +1426,29 @@ fn corner_mark(i: usize, what: &'static str, mark: Mark, at: (Plate, Corners), c
         .test_support()
         .size(rems(1.))
         .child(icon(mark.glyph).size(rems(1.)).text_color(mark.color));
-    on_corner(mark, !i18n::is_rtl(), at, cx)
+    chip(mark, cx).into_any_element()
 }
 
-/// Puts `mark` on the lower corner of a tile's picture at its `right` or its left, and over the plate of the name that is
-/// there to stay. It stands on a chip of its own: a green dot would be lost on a green page.
-fn on_corner(mark: impl IntoElement, right: bool, (plate, corners): (Plate, Corners), cx: &App) -> Div {
-    let chip = row()
+/// The `mark` on a ground of its own: a green dot would be lost on a green page.
+fn chip(mark: impl IntoElement, cx: &App) -> Div {
+    row()
         .p(space(0.5))
         .rounded_full()
         .bg(theme::tokens(cx).background)
         .shadow(theme::elevation::raised(cx))
-        .child(mark);
-    let corner = div().absolute().bottom(px(corners.foot)).pb(plate.foot()).child(chip);
+        .child(mark)
+}
+
+/// Puts `marks`, one after another in the reading direction, on the lower corner of a tile's picture at its `right` or its
+/// left, and over the plate of the name that is there to stay.
+fn on_corner(marks: impl IntoIterator<Item: IntoElement>, right: bool, (plate, corners): (Plate, Corners)) -> Div {
+    let corner = row_start()
+        .items_end()
+        .gap(space(0.5))
+        .absolute()
+        .bottom(px(corners.foot))
+        .pb(plate.foot())
+        .children(marks);
     if right {
         corner.right(px(corners.side)).pr(space(1.))
     } else {

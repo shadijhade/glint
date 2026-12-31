@@ -359,6 +359,17 @@ fn sizes_on_disk_are_off_and_kept_with_their_column_once_they_were_chosen() {
 }
 
 #[test]
+fn thumbnails_are_without_their_types_icon_until_it_is_chosen_and_that_is_kept() {
+    let mut state = AppState::default();
+    assert!(!state.settings.thumbnails.type_icons);
+    assert!(!persisted_json(&state).unwrap().contains("thumbnailTypeIcons"));
+    state.settings.thumbnails.type_icons = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""thumbnailTypeIcons":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn extensions_are_shown_until_they_are_hidden_and_that_is_kept() {
     let mut state = AppState::default();
     assert!(!state.settings.naming.hides_extensions);

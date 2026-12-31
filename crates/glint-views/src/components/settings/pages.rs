@@ -1181,6 +1181,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Type icons on thumbnails"),
+        "badge corner overlay display file icon tell picture photo video apart",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("A folder's README above the list"),
         "readme markdown",
     ),

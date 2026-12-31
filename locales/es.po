@@ -16042,6 +16042,17 @@ msgstr ""
 "espacio a los lados en los mosaicos más pequeños."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "Iconos de tipo en las miniaturas"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "En la cuadrícula y en Fotos, un icono pequeño en la esquina de cada miniatura distingue una imagen de un video o un documento."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "La cuadrícula"
 

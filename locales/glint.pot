@@ -15414,6 +15414,17 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr ""
 

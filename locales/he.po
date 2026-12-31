@@ -16018,6 +16018,17 @@ msgstr ""
 "משאירות מעט מקום בצדדים באריחים קטנים יותר."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "סמלי סוג על תמונות ממוזערות"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "ברשת ובתצוגת „תמונות”, סמל קטן בפינת כל תמונה ממוזערת מבדיל בין תמונה לסרטון או מסמך."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "הרשת"
 

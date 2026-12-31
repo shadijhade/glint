@@ -16324,6 +16324,17 @@ msgstr ""
 "po bokach folderów."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "Ikony typu na miniaturach"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "W siatce i w widoku Zdjęcia mała ikona w rogu każdej miniatury pozwala odróżnić obraz od wideo lub dokumentu."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "Siatka"
 

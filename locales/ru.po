@@ -16471,6 +16471,17 @@ msgstr ""
 "остаётся немного места."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "Значки типа на эскизах"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "В сетке и в виде «Фото» маленький значок в углу каждого эскиза отличает изображение от видео или документа."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "Сетка"
 

@@ -15443,6 +15443,17 @@ msgid ""
 msgstr "无论磁贴是什么大小，文件夹都和照片一样宽，上面的图片也会更大。关闭后，在较小的磁贴中，文件夹两侧会留出一些空白。"
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "在缩略图上显示类型图标"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "在网格和照片视图中，每个缩略图一角的小图标用于区分图片、视频和文档。"
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "网格"
 

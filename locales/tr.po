@@ -15949,6 +15949,17 @@ msgstr ""
 "kalır."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "Küçük resimlerde tür simgeleri"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "Izgarada ve Fotoğraflar görünümünde her küçük resmin köşesindeki simge, bir resmi videodan veya belgeden ayırt etmenizi sağlar."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "Izgara"
 

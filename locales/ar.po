@@ -16799,6 +16799,17 @@ msgstr ""
 "تترك بعض الفراغ على جانبيها في المربعات الأصغر."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "أيقونات النوع على الصور المصغرة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "في الشبكة وفي عرض «صور»، تظهر أيقونة صغيرة في زاوية كل صورة مصغرة لتمييز الصورة من مقطع الفيديو أو المستند."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "الشبكة"
 

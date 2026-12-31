@@ -16122,6 +16122,17 @@ msgstr ""
 "Platz."
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Type icons on thumbnails"
+msgstr "Typsymbole auf Miniaturansichten"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the grid and Photos, a small icon in the corner of each thumbnail tells a "
+"picture from a video or a document."
+msgstr "Im Raster und in Fotos unterscheidet ein kleines Symbol in der Ecke jeder Miniaturansicht ein Bild von einem Video oder einem Dokument."
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
 msgstr "Das Raster"
 
