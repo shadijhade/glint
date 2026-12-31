@@ -24,8 +24,9 @@ use std::time::{Duration, Instant};
 const WORKER_ARG: &str = "--metafile-worker";
 /// How much memory it may have: the largest drawing takes a third of it.
 const MEMORY: usize = 1 << 30;
-/// How long an answer may take.
-const TIME: Duration = Duration::from_secs(10);
+/// How long an answer may take, with the start of a worker for it. The tests' own program is a large one, and a PC that
+/// runs many of them at once takes its time to start it.
+const TIME: Duration = Duration::from_secs(if cfg!(test) { 60 } else { 10 });
 /// How long it may go on after nobody waits for the answer. Most are drawn in less, and then the worker is there for the
 /// next file, where another one would take longer to start.
 const GRACE: Duration = Duration::from_millis(150);
