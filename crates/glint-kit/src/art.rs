@@ -61,15 +61,18 @@ use glint_model::cut::Cut;
 use glint_model::file_types::{Icon as KindIcon, Kind};
 use glint_model::num::{nearest_f32, saturating_u8, saturating_u16};
 use glint_model::paths::KnownId;
-use glint_model::style::{Drawing, Drawings, Motif};
+use glint_model::style::{Buttons, Drawing, Drawings, Motif};
+use gpui_kit::component::{WindowSign, WindowSigns};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, Size, SvgRenderer, SvgSize, div, img, px, size,
+    App, CornerShape, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, Size, SvgRenderer, SvgSize, div,
+    img, px, size,
 };
 use looks::Look;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::Hash;
+use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 use std::thread::LocalKey;
 
@@ -812,8 +815,30 @@ pub fn has_own_folder(cx: &App) -> bool {
 /// Whether a folder can be shown open with prints in it ([`folder_holding`]): Glint's own can, and a theme's own where
 /// it has both halves of an open one, for the folder of `place` or for every folder.
 pub fn folder_opens(place: Option<KnownId>, cx: &App) -> bool {
+    !has_own_folder(cx) || has_own_pocket(place, cx)
+}
+
+/// Whether the theme has drawings of both halves of an open folder, for the folder of `place` or for every folder: then
+/// the prints of that folder stand in a pocket of the theme's own.
+#[must_use]
+pub fn has_own_pocket(place: Option<KnownId>, cx: &App) -> bool {
     let has = |front| looks::own_pocket(place, front, cx).is_some();
-    !has_own_folder(cx) || has(false) && has(true)
+    has(false) && has(true)
+}
+
+/// Whether any folder can be shown open with prints in it: every one ([`folder_opens`]), or that of a place alone.
+#[must_use]
+pub fn some_folder_opens(cx: &App) -> bool {
+    const PLACES: [KnownId; 7] = [
+        KnownId::Home,
+        KnownId::Desktop,
+        KnownId::Documents,
+        KnownId::Downloads,
+        KnownId::Pictures,
+        KnownId::Music,
+        KnownId::Videos,
+    ];
+    folder_opens(None, cx) || PLACES.iter().any(|place| has_own_pocket(Some(*place), cx))
 }
 
 /// The prints of an open folder `across` wide between its `back` and its `pocket`, which begins `opens_at` from the top,
@@ -1037,9 +1062,55 @@ pub fn window_button(button: WindowButton, across: Pixels, color: Hsla, cx: &App
     looks::own(&[name], cx).and_then(|drawing| fitted(&drawing, across, color, None, cx))
 }
 
+/// Who draws the signs of the window's own buttons where the theme has them another way than Windows: a line, a
+/// square and a diamond, or the theme's own drawings. `None` where they are Windows' own, or dots.
+#[must_use]
+pub fn window_signs(cx: &App) -> Option<WindowSigns> {
+    /// How wide a sign is.
+    const ACROSS: Pixels = px(10.);
+    let buttons = theme::buttons(cx);
+    if !matches!(buttons, Buttons::Geometric | Buttons::Own) {
+        return None;
+    }
+    Some(Rc::new(move |sign, _, cx| {
+        let color = theme::tokens(cx).foreground;
+        if buttons == Buttons::Own {
+            let button = match sign {
+                WindowSign::Minimize => WindowButton::Minimize,
+                WindowSign::Maximize | WindowSign::Restore => WindowButton::Maximize,
+                WindowSign::Close => WindowButton::Close,
+            };
+            // Windows' own for one that the theme has not.
+            return window_button(button, ACROSS * 1.4, color, cx).map(IntoElement::into_any_element);
+        }
+        let line = px(1.5);
+        let shape = div().flex_none().border_color(color);
+        let shape = match sign {
+            WindowSign::Minimize => shape.w(ACROSS).h(line).bg(color),
+            WindowSign::Maximize => shape.size(ACROSS).border(line),
+            // The square it was, behind the one it is.
+            WindowSign::Restore => shape.size(ACROSS).border(line).rounded(px(3.)),
+            // A square that stands on a corner.
+            WindowSign::Close => shape
+                .size(ACROSS)
+                .border(line)
+                .rounded(ACROSS / 2.)
+                .corner_shape(CornerShape::Chamfer),
+        };
+        Some(shape.into_any_element())
+    }))
+}
+
 /// A kind of file's picture: the folder, or the kind's page.
 pub fn kind(kind: &Kind, across: Pixels, cx: &App) -> Div {
     kind_ending(kind, "", across, cx)
+}
+
+/// Whether the theme has a drawing for the files whose names end in `ending` alone ([`kind_ending`]). Asked by what
+/// would else not keep the ending.
+#[must_use]
+pub fn has_own_ending(ending: &str, cx: &App) -> bool {
+    looks::has_own_ending(ending, cx)
 }
 
 /// [`kind()`] for a file whose name ends in `ending`, with its dot or without: a theme can have a drawing for those
@@ -1058,7 +1129,51 @@ pub fn kind_ending(kind: &Kind, ending: &str, across: Pixels, cx: &App) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::store::Settings;
+    use glint_model::style::Style;
     use gpui_kit::hsla;
+
+    #[gpui_kit::test]
+    fn the_windows_buttons_are_drawn_here_only_as_shapes_or_as_the_themes_own(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let (mut window, _) = crate::testing::open_window(cx, |_, cx| cx.new(|_| crate::testing::Host));
+        for &buttons in Buttons::ALL {
+            window.update(|_, cx| {
+                let settings = Settings {
+                    style: Style {
+                        buttons,
+                        ..Style::default()
+                    },
+                    ..Settings::default()
+                };
+                theme::set_looks(cx, theme::Looks::from(&settings));
+                theme::apply(cx);
+            });
+            window.run_until_parked();
+            window.update(|window, cx| {
+                let signs = window_signs(cx);
+                let drawn = matches!(buttons, Buttons::Geometric | Buttons::Own);
+                assert_eq!(signs.is_some(), drawn, "{buttons:?}: Windows' own, or dots");
+                let Some(signs) = signs else { return };
+                let all = [
+                    WindowSign::Minimize,
+                    WindowSign::Maximize,
+                    WindowSign::Restore,
+                    WindowSign::Close,
+                ];
+                for sign in all {
+                    // A theme that says its own and has none drawn leaves Windows' own there.
+                    let has = signs(sign, window, cx).is_some();
+                    assert_eq!(has, buttons == Buttons::Geometric, "{buttons:?}");
+                }
+            });
+        }
+        window.update(|_, cx| {
+            theme::set_looks(cx, theme::Looks::from(&Settings::default()));
+            theme::apply(cx);
+        });
+    }
 
     fn key(device: u16, n: u32) -> Key {
         let [r, g, b, _] = n.to_le_bytes();

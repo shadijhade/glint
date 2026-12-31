@@ -334,6 +334,31 @@ impl Seen {
     }
 }
 
+/// What stands between two folders of a path, `across` wide: an arrow along the path, or the stroke that a theme has
+/// there. In `color`, or in the color of what it is in.
+pub(crate) fn between_folders(across: Rems, color: Option<Hsla>, cx: &App) -> AnyElement {
+    if theme::crumb_style(cx) == glint_model::style::CrumbStyle::Slashes {
+        return div()
+            .flex_none()
+            .w(across)
+            .text_center()
+            .when_some(color, Styled::text_color)
+            .child("/")
+            .into_any_element();
+    }
+    // It points along the path: right in English, left in Arabic.
+    let arrow = if i18n::is_rtl() {
+        IconName::ChevronLeft
+    } else {
+        IconName::ChevronRight
+    };
+    icon(arrow)
+        .size(across)
+        .flex_none()
+        .when_some(color, Styled::text_color)
+        .into_any_element()
+}
+
 /// "This PC" at the start of the crumbs, with its chevron.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Start {

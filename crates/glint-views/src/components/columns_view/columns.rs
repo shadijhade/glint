@@ -130,6 +130,7 @@ impl ColumnsView {
                 row.bg(here.fill)
                     .font_weight(FontWeight::MEDIUM)
                     .children(here.line.map(|line| edge_line(line, LineAt::Start)))
+                    .children(here.trim(theme::size::RADIUS_SM.now(), cx))
             })
             .when(current && !under_cursor, |row| row.border_color(here.edge))
             .when(lit, |row| row.bg(primary.opacity(0.3)).border_color(primary))

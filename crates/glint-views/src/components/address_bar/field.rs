@@ -19,7 +19,8 @@ use crate::theme::glass::{OnPane as _, Pane};
 use crate::theme::{self, Ground, Region};
 use crate::{i18n, t};
 use glint_model::location::Location;
-use glint_model::style::Address;
+use glint_model::style::{Address, CrumbStyle};
+use gpui_kit::CornerShape;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -68,6 +69,7 @@ impl AddressBar {
         // Where lines mark things it keeps its edge while somebody writes there, and gets a line at its foot. An element's
         // own border is painted over all that is in it, so the edge is a child then, under that line.
         let has_foot = lit && shape != Address::Line && theme::fields_have_a_foot(cx);
+        let frame = boxed.then(|| crate::art::frame(crate::art::Frame::Field, cx)).flatten();
         row_start()
             .id("address-omni")
             .test_support()
@@ -83,12 +85,15 @@ impl AddressBar {
             .when_some(self.widest, Styled::max_w)
             .items_center()
             .rounded(round)
+            .cut_as(theme::Cornered::Controls, cx)
             .border_1()
-            .border_color(if boxed && !has_foot {
+            // A theme's frame round a field is its line.
+            .border_color(if boxed && !has_foot && frame.is_none() {
                 t.stroke
             } else {
                 t.stroke.opacity(0.)
             })
+            .children(frame)
             .when(boxed && !lit, |omni| omni.hover(move |s| s.border_color(edge)))
             .when(boxed, |omni| omni.pane(Pane::Field, Ground::plain(t.glass), cx))
             .when(shape == Address::Plain && !lit, |omni| omni.hover(move |s| s.bg(over)))
@@ -888,6 +893,19 @@ impl AddressBar {
             .rounded(theme::size::RADIUS_SM)
             .border_1()
             .border_color(hsla(0., 0., 0., 0.))
+            // A theme can have each folder on a tag of its own: a round one, or one that points along the path.
+            .map(|b| match theme::crumb_style(cx) {
+                CrumbStyle::Chevrons | CrumbStyle::Slashes => b,
+                CrumbStyle::Pills => b.rounded_full().bg(t.muted),
+                CrumbStyle::Ribbons => {
+                    let b = b.rounded_none().corner_shape(CornerShape::Chamfer).bg(t.muted);
+                    if i18n::is_rtl() {
+                        b.rounded_l(space(3.))
+                    } else {
+                        b.rounded_r(space(3.))
+                    }
+                }
+            })
             .cursor_pointer()
             .text_color(if last { t.foreground } else { t.muted_foreground })
             .when(last, |b| b.font_weight(FontWeight::MEDIUM))

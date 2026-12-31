@@ -8,7 +8,7 @@ use super::{Held, MadeCache, Named, keep};
 use glint_model::num::saturating_i16;
 use glint_model::style::{DOTS, Fill};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Bounds, Corners, Pixels, RenderImage, Window, canvas};
+use gpui_kit::{App, Bounds, CornerShape, Corners, Pixels, RenderImage, Window, canvas};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -78,6 +78,27 @@ impl Blend {
     }
 }
 
+/// `round`, as much rounder as keeps a picture in a box of `bounds` inside corners that are cut as `shape` says: a
+/// picture's corners are round whatever those of its box are, and a round one of the same size goes out over a cut.
+/// What is as round as it can be stays so, as the box does.
+fn within_the_cut(round: Corners<Pixels>, bounds: Bounds<Pixels>, shape: CornerShape) -> Corners<Pixels> {
+    let times = match shape {
+        CornerShape::Round => return round,
+        CornerShape::Squircle => 1.5,
+        CornerShape::Chamfer => 1.71,
+        CornerShape::Notch => 2.42,
+        CornerShape::Step => 2.5,
+    };
+    let most = bounds.size.width.min(bounds.size.height) / 2.;
+    round.map(|corner| {
+        if *corner >= most {
+            *corner
+        } else {
+            (*corner * times).min(most)
+        }
+    })
+}
+
 /// `fill` over all of the box this is put in, whose corners are `round`.
 pub(crate) fn fill_over_all(fill: Fill, round: Corners<Pixels>) -> impl IntoElement {
     let mirrored = crate::i18n::is_rtl();
@@ -90,6 +111,7 @@ pub(crate) fn fill_over_all(fill: Fill, round: Corners<Pixels>) -> impl IntoElem
         let Some(picture) = blend.picture() else {
             return;
         };
+        let round = within_the_cut(round, bounds, window.corner_shape());
         if let Err(e) = window.paint_image(bounds, bounds, round, picture, 0, false) {
             glint_core::crash::note(format_args!("can't draw a fill: {e:#}"));
         }

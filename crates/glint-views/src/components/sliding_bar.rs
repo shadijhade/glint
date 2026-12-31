@@ -1,5 +1,6 @@
 //! The bar of a copy, a move or a delete, which slides to each number that core tells rather than jumping there.
 
+use crate::kit::meter;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::num::saturating_u64;
@@ -60,27 +61,15 @@ pub(super) fn sliding_bar(
     cx: &App,
 ) -> impl IntoElement + use<> {
     let reduce = cx.reduce_motion();
-    row_start()
-        .id((ids.0, key))
-        .role(Role::ProgressIndicator)
-        .aria_label(t!(
-            "{title}: {n}%",
-            title = title.clone(),
-            n = saturating_u64(percent.round())
-        ))
-        .test_support()
-        .h(space(1.5))
-        .w_full()
-        .overflow_hidden()
-        .rounded_full()
-        .bg(theme::tokens(cx).muted)
-        .child(
-            div()
+    let (high, track) = (space(1.5), theme::tokens(cx).muted);
+    // Blocks light up one after the other: nothing in them slides.
+    let bar = if meter::is_of_blocks(cx) {
+        meter::blocks(slide.to, high, track, fill)
+    } else {
+        meter::track(high, track, cx).child(
+            meter::filled(fill, cx)
                 .id((ids.1, key))
-                .h_full()
                 .w(relative(slide.to))
-                .rounded_full()
-                .bg(fill)
                 // Slides from where the bar was to where it is, once for each news of core's.
                 .with_animation(
                     (ids.2, key * 65_536 + slide.version as usize),
@@ -91,4 +80,13 @@ pub(super) fn sliding_bar(
                     },
                 ),
         )
+    };
+    bar.id((ids.0, key))
+        .role(Role::ProgressIndicator)
+        .aria_label(t!(
+            "{title}: {n}%",
+            title = title.clone(),
+            n = saturating_u64(percent.round())
+        ))
+        .test_support()
 }

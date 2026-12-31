@@ -13,7 +13,7 @@ use crate::components::pane_head::is_headed;
 use crate::components::places::{self, GoTo};
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
-use crate::{i18n, state, t, theme};
+use crate::{state, t, theme};
 use glint_model::location::Location;
 
 #[cfg(test)]
@@ -240,16 +240,12 @@ impl PanePath {
             .items_center()
             .child(Self::with_menu(button, crumb.location.clone(), cx))
             .when(chevron, |row| {
-                row.child(
-                    icon(if i18n::is_rtl() {
-                        IconName::ChevronLeft
-                    } else {
-                        IconName::ChevronRight
-                    })
-                    .size_3()
-                    .flex_none()
-                    .text_color(t.muted_foreground.opacity(0.6)),
-                )
+                let color = t.muted_foreground.opacity(0.6);
+                row.child(crate::components::address_bar::between_folders(
+                    space(3.),
+                    Some(color),
+                    cx,
+                ))
             })
             .into_any_element()
     }

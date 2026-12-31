@@ -150,7 +150,11 @@ impl Dress {
         }
         let line = palette.line.map(Fill::first);
         let mut sheet = thin(veil(ruled(t, style.lines, line), style), style);
-        sheet.ground = Ground::plain(sheet.background);
+        // A sheet of more colors than one has them where all of it is drawn, and is one color to everything else.
+        sheet.ground = match palette.sheet {
+            Some(many) if !many.is_plain() => colors.sheet.into(),
+            _ => Ground::plain(sheet.background),
+        };
         Self {
             // As it was, where nothing says another: a color that goes there and back is a hair off.
             window: palette

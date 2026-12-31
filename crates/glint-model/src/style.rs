@@ -1546,9 +1546,12 @@ impl Style {
     }
 
     /// Whether the tab that is shown is a part of what is under it: of the files' sheet, or of the row with the address.
+    /// Tabs of a shape of their own stand by themselves.
     #[must_use]
     pub const fn tabs_are_joined(&self) -> bool {
-        matches!(self.tabs, TabsAt::Folder | TabsAt::Title) && !self.sheet_is_glass()
+        matches!(self.tabs, TabsAt::Folder | TabsAt::Title)
+            && !self.sheet_is_glass()
+            && matches!(self.tab_shape, TabShape::Plain)
     }
 
     /// Whether the toolbar is in the rows over all of the window, under the address: it is where the tabs are in the title bar,

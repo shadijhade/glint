@@ -12,9 +12,12 @@ use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::store::Settings;
 use glint_model::style::{
-    AccentFrom, Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film,
-    GlassKind, GlassOn, GlowFrom, GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks,
-    Mirrors, Motion, Names, Pattern, Rows, Scene, SheetShape, SidebarAt, Strokes, TabsAt, Tiles, Tones, Weather,
+    AccentFrom, Address, BackdropFx, BackdropPreset, BackdropSource, BarAlign, BarEdge, BarFill, BarShape, BarWords,
+    BevelProfile, Bloom, Buttons, CardGap, CornerShape, Corners, Crt, CrumbStyle, Density, Depth, Dither, Emitter,
+    Emitters, Film, Finish, GlassKind, GlassOn, GlowFrom, GlowShape, HeadAlign, HeadCase, HeadCover, HeadEffect,
+    HeadSize, HeadTracking, HeadWeight, Icons, LightMode, LineStyle, LineWidth, Lines, Marks, MeterStyle, Mirrors,
+    Mote, Motion, Names, Pattern, Print, RailStyle, Rows, Scene, SheetShape, SidebarAt, Speck, Strokes, TabShape,
+    TabsAt, Tiles, Tones, TreeGuides, Wash, Weather,
 };
 use glint_model::wallpaper::Percent;
 
@@ -174,6 +177,74 @@ macro_rules! pick_or_rest {
 macro_rules! round {
     ($slot:literal, $name:expr, $at:ident) => {
         pick_or_rest!($slot, $name, Corners, round.$at, Shown::Pictures(Sample::CornersOrRest))
+    };
+}
+
+/// What some corners are cut as, or as all of them are.
+macro_rules! cut {
+    ($slot:literal, $name:expr, $at:ident) => {
+        pick_or_rest!($slot, $name, CornerShape, shapes.$at, Shown::Words)
+    };
+}
+
+/// One of the options of a `choice!` that a theme says or leaves as it comes, at `$at` of the style. `$unsaid` is what
+/// leaving it is called.
+macro_rules! pick_or {
+    ($slot:literal, $name:expr, $unsaid:expr, $of:ident, $($at:ident).+) => {
+        Knob {
+            slot: $slot,
+            name: || $name,
+            hint: || None,
+            kind: Kind::Pick(Pick {
+                names: || std::iter::once($unsaid).chain(names($of::ALL, $of::name)).collect(),
+                get: |s, _| s.style.$($at).+.map_or(0, |one| place($of::ALL, &one) + 1),
+                set: |s, _, nth| {
+                    if nth <= $of::ALL.len() {
+                        s.style.$($at).+ = nth.checked_sub(1).and_then(|nth| $of::ALL.get(nth).copied());
+                    }
+                },
+                shown: Shown::Words,
+            }),
+        }
+    };
+}
+
+/// Something that is done to the picture of the whole window, at `$at` of what is done: as it comes, or not at all.
+/// One that is there keeps what the theme says of it.
+macro_rules! effect {
+    ($slot:literal, $name:expr, $at:ident, $of:ident) => {
+        Knob {
+            slot: $slot,
+            name: || $name,
+            hint: || None,
+            kind: Kind::Flag {
+                get: |s| s.style.post.$at.is_some(),
+                set: |s, on| {
+                    if on != s.style.post.$at.is_some() {
+                        s.style.post.$at = on.then($of::default);
+                    }
+                },
+            },
+        }
+    };
+}
+
+/// How plain, how fast or how large the backdrop is, at `$at` of it. There is nothing to choose while there is none.
+macro_rules! backdrop_level {
+    ($slot:literal, $name:expr, $hint:expr, $at:ident) => {
+        Knob {
+            slot: $slot,
+            name: || $name,
+            hint: || $hint,
+            kind: Kind::Level {
+                get: |s| s.style.backdrop.as_ref().map_or(BackdropFx::USUAL, |fx| fx.$at),
+                set: |s, to| {
+                    if let Some(fx) = &mut s.style.backdrop {
+                        fx.$at = to;
+                    }
+                },
+            },
+        }
     };
 }
 
@@ -340,6 +411,8 @@ impl Section {
         &PATTERN,
         &SCENE,
         &WEATHER,
+        &BACKDROP,
+        &EFFECTS,
         &CORNERS,
         &SURFACES,
         &FILES,
@@ -445,7 +518,11 @@ const fn about(part: Part) -> (&'static str, fn() -> SharedString, &'static [&'s
             || t!("Title bar"),
             &["color-title", "address", "window-buttons", "emblem"],
         ),
-        Part::Address => ("part-address", || t!("Address bar"), &["address", "corners-controls"]),
+        Part::Address => (
+            "part-address",
+            || t!("Address bar"),
+            &["address", "crumbs", "corners-controls", "cut-controls"],
+        ),
         Part::Mark => ("part-mark", || t!("Emblem"), &["emblem"]),
         Part::Sidebar => ("part-sidebar", || t!("Sidebar"), OF_SIDEBAR),
         Part::Tabs => (
@@ -453,8 +530,10 @@ const fn about(part: Part) -> (&'static str, fn() -> SharedString, &'static [&'s
             || t!("Tabs"),
             &[
                 "tabs",
+                "tab-shape",
                 "tab-marks",
                 "corners-tabs",
+                "cut-tabs",
                 "accent-from",
                 "color-accent",
                 "density",
@@ -466,7 +545,16 @@ const fn about(part: Part) -> (&'static str, fn() -> SharedString, &'static [&'s
         Part::Preview => (
             "part-preview",
             || t!("Preview"),
-            &["color-preview", "sheet", "corners-sheet", "lines", "depth", "glass"],
+            &[
+                "color-preview",
+                "sheet",
+                "corners-sheet",
+                "cut-panels",
+                "lines",
+                "line-style",
+                "depth",
+                "glass",
+            ],
         ),
     }
 }
@@ -490,17 +578,26 @@ const OF_WINDOW: &[&str] = &[
     "glow",
     "see-through",
     "desktop",
+    "backdrop-kind",
+    "backdrop-strength",
+    "backdrop-speed",
+    "backdrop-scale",
+    "specks",
+    "card-gap",
 ];
 
 /// Those about the sidebar.
 const OF_SIDEBAR: &[&str] = &[
     "color-sidebar",
     "sidebar-side",
+    "rail",
+    "tree-guides",
     "marks",
     "accent-from",
     "color-accent",
     "color-drive-bar",
     "corners-rows",
+    "cut-rows",
     "density",
     "tabs",
     "strokes",
@@ -514,6 +611,8 @@ const OF_HEADER: &[&str] = &[
     "head-align",
     "head-case",
     "head-weight",
+    "head-tracking",
+    "head-effect",
     "head-picture",
     "head-chips",
     "head-band",
@@ -540,6 +639,9 @@ const OF_FILES: &[&str] = &[
     "density",
     "corners-rows",
     "corners-sheet",
+    "cut-rows",
+    "cut-sheet",
+    "line-style",
 ];
 
 /// Those about the toolbar.
@@ -552,6 +654,7 @@ const OF_TOOLBAR: &[&str] = &[
     "color-toolbar",
     "bar-words",
     "corners-bar",
+    "cut-bar",
     "bar-parts",
 ];
 
@@ -719,6 +822,101 @@ pub(crate) static WEATHER: Section = Section {
     ],
 };
 
+/// The picture behind the window that is worked out, and what drifts over it.
+pub(crate) static BACKDROP: Section = Section {
+    slot: "backdrop",
+    title: || t!("Living backdrop"),
+    knobs: &[
+        Knob {
+            slot: "backdrop-kind",
+            name: || t!("Living backdrop"),
+            hint: || Some(t!("A picture behind the window that is worked out, and can move")),
+            kind: Kind::Pick(Pick {
+                names: || {
+                    let none = std::iter::once(t!("None"));
+                    none.chain(names(BackdropPreset::ALL, BackdropPreset::name)).collect()
+                },
+                get: |s, _| match s.style.backdrop.as_ref().map(|fx| &fx.what) {
+                    None => 0,
+                    Some(BackdropSource::Preset(preset)) => place(BackdropPreset::ALL, preset) + 1,
+                    // The theme's own steps are none of these.
+                    Some(BackdropSource::Custom(_)) => BackdropPreset::ALL.len() + 1,
+                },
+                set: |s, _, nth| {
+                    let Some(nth) = nth.checked_sub(1) else {
+                        s.style.backdrop = None;
+                        return;
+                    };
+                    let Some(preset) = BackdropPreset::ALL.get(nth) else {
+                        return;
+                    };
+                    // As plain, as fast and as large as the one before.
+                    let what = BackdropSource::Preset(*preset);
+                    match &mut s.style.backdrop {
+                        Some(fx) => fx.what = what,
+                        None => s.style.backdrop = Some(BackdropFx::new(what)),
+                    }
+                },
+                shown: Shown::Words,
+            }),
+        },
+        backdrop_level!("backdrop-strength", t!("Strength of the backdrop"), None, strength),
+        backdrop_level!(
+            "backdrop-speed",
+            t!("Speed of the backdrop"),
+            Some(t!("At nothing it stands still")),
+            speed
+        ),
+        backdrop_level!("backdrop-scale", t!("Size of its shapes"), None, scale),
+        Knob {
+            slot: "specks",
+            name: || t!("Drifting over the window"),
+            hint: || Some(t!("Specks that fall, rise or drift over everything")),
+            kind: Kind::Pick(Pick {
+                names: || {
+                    let none = std::iter::once(t!("None"));
+                    none.chain(names(Speck::ALL, Speck::name)).collect()
+                },
+                get: |s, _| match &*s.style.emitters {
+                    [] => 0,
+                    [
+                        Emitter {
+                            draw: Mote::Speck(speck),
+                            ..
+                        },
+                    ] => place(Speck::ALL, speck) + 1,
+                    // What a theme has of its own is none of these.
+                    _ => Speck::ALL.len() + 1,
+                },
+                set: |s, _, nth| {
+                    let Some(nth) = nth.checked_sub(1) else {
+                        s.style.emitters = Emitters::default();
+                        return;
+                    };
+                    if let Some(speck) = Speck::ALL.get(nth) {
+                        s.style.emitters = std::iter::once(Emitter::new(Mote::Speck(*speck))).collect();
+                    }
+                },
+                shown: Shown::Words,
+            }),
+        },
+    ],
+};
+
+/// What is done to the picture of the whole window.
+pub(crate) static EFFECTS: Section = Section {
+    slot: "effects",
+    title: || t!("Effects over the whole window"),
+    knobs: &[
+        effect!("effect-crt", t!("Old screen"), crt, Crt),
+        effect!("effect-print", t!("Printed"), print, Print),
+        effect!("effect-dither", t!("Few colors"), dither, Dither),
+        effect!("effect-bloom", t!("Light round what is bright"), bloom, Bloom),
+        effect!("effect-grain", t!("Film grain"), grain, Wash),
+        effect!("effect-vignette", t!("Shaded corners"), vignette, Wash),
+    ],
+};
+
 /// How round things are.
 pub(crate) static CORNERS: Section = Section {
     slot: "corners",
@@ -738,6 +936,20 @@ pub(crate) static CORNERS: Section = Section {
         round!("corners-controls", t!("Corners of buttons and boxes"), controls),
         round!("corners-panels", t!("Corners of menus and dialogs"), panels),
         round!("corners-bar", t!("Corners of the toolbar"), bar),
+        pick!(
+            "corner-cut",
+            t!("Cut of the corners"),
+            Some(t!("What a corner is where it isn't square")),
+            CornerShape,
+            shape,
+            Shown::Words
+        ),
+        cut!("cut-sheet", t!("Cut of the window's parts"), sheet),
+        cut!("cut-rows", t!("Cut of files and rows"), rows),
+        cut!("cut-tabs", t!("Cut of tabs"), tabs),
+        cut!("cut-controls", t!("Cut of buttons and boxes"), controls),
+        cut!("cut-panels", t!("Cut of menus and dialogs"), panels),
+        cut!("cut-bar", t!("Cut of the toolbar"), bar),
     ],
 };
 
@@ -762,6 +974,22 @@ pub(crate) static SURFACES: Section = Section {
             lines,
             Shown::Words
         ),
+        pick!(
+            "line-style",
+            t!("How lines are drawn"),
+            None,
+            LineStyle,
+            line_style,
+            Shown::Words
+        ),
+        pick!(
+            "line-width",
+            t!("Width of lines"),
+            None,
+            LineWidth,
+            line_width,
+            Shown::Words
+        ),
         pick!("depth", t!("Shadows"), None, Depth, depth, Shown::Words),
         pick!(
             "glass",
@@ -784,6 +1012,35 @@ pub(crate) static SURFACES: Section = Section {
             t!("Color in the glass"),
             Some(t!("How much of its own color it has")),
             glass.tint
+        ),
+        pick_or!(
+            "glass-edge",
+            t!("Edge of the glass"),
+            t!("As its kind has it"),
+            BevelProfile,
+            material.bevel_profile
+        ),
+        pick_or!(
+            "glass-finish",
+            t!("Surface of the glass"),
+            t!("As its kind has it"),
+            Finish,
+            material.finish
+        ),
+        pick_or!(
+            "glass-light",
+            t!("Light on the glass"),
+            t!("As its kind has it"),
+            LightMode,
+            material.light_mode
+        ),
+        pick!(
+            "meters",
+            t!("Bars that fill up"),
+            Some(t!("How full a drive is, and how far a copy has come")),
+            MeterStyle,
+            meter,
+            Shown::Words
         ),
         pick!("motion", t!("Motion"), None, Motion, motion, Shown::Words),
         pick!(
@@ -906,6 +1163,22 @@ pub(crate) static HEADER: Section = Section {
             head.weight,
             Shown::Words
         ),
+        pick!(
+            "head-tracking",
+            t!("Room between the name's letters"),
+            None,
+            HeadTracking,
+            head.tracking,
+            Shown::Words
+        ),
+        pick!(
+            "head-effect",
+            t!("Round the name's letters"),
+            None,
+            HeadEffect,
+            head.effect,
+            Shown::Words
+        ),
         flag!(
             "head-picture",
             t!("Folder picture"),
@@ -994,6 +1267,14 @@ pub(crate) static LAYOUT: Section = Section {
             tabs,
             Shown::Words
         ),
+        pick!(
+            "tab-shape",
+            t!("Shape of tabs"),
+            None,
+            TabShape,
+            tab_shape,
+            Shown::Words
+        ),
         pick_or_rest!("tab-marks", t!("Mark on the open tab"), Marks, tab_marks, Shown::Words),
         pick!(
             "sidebar-side",
@@ -1004,7 +1285,39 @@ pub(crate) static LAYOUT: Section = Section {
             Shown::Words,
             sides
         ),
+        pick!(
+            "rail",
+            t!("How the sidebar stands"),
+            None,
+            RailStyle,
+            rail,
+            Shown::Words
+        ),
+        pick!(
+            "tree-guides",
+            t!("Lines of the folder tree"),
+            Some(t!("From a folder of the sidebar to what is in it")),
+            TreeGuides,
+            guides,
+            Shown::Words
+        ),
+        pick!(
+            "card-gap",
+            t!("Room between the window's parts"),
+            None,
+            CardGap,
+            card_gap,
+            Shown::Words
+        ),
         pick!("address", t!("Address bar"), None, Address, address, Shown::Words),
+        pick!(
+            "crumbs",
+            t!("Between the folders of the address"),
+            None,
+            CrumbStyle,
+            crumbs,
+            Shown::Words
+        ),
         pick!(
             "density",
             t!("Row height"),
@@ -1059,7 +1372,14 @@ mod tests {
                         (pick.set)(&mut s, true, usize::from(usual == 0));
                     }
                     Kind::Flag { get, set } => set(&mut s, !get(&Settings::default())),
-                    Kind::Level { set, .. } => set(&mut s, Percent::new(3)),
+                    Kind::Level { set, .. } => {
+                        // There is nothing to choose about a backdrop while there is none.
+                        if knob.slot.starts_with("backdrop-") {
+                            let what = BackdropSource::Preset(BackdropPreset::Aurora);
+                            s.style.backdrop = Some(BackdropFx::new(what));
+                        }
+                        set(&mut s, Percent::new(3));
+                    }
                     Kind::Paint(paint) => {
                         paint.choose(s.style.palette_mut(true), Some(paint_of(9)));
                     }
@@ -1068,6 +1388,9 @@ mod tests {
                 assert!(knob.is_changed(&s, true), "{}", knob.slot);
                 knob.reset(&mut s, true);
                 assert!(!knob.is_changed(&s, true), "{}", knob.slot);
+                if matches!(knob.kind, Kind::Level { .. }) {
+                    s.style.backdrop = None;
+                }
                 assert_eq!(s, Settings::default(), "{}", knob.slot);
             }
         }
@@ -1080,16 +1403,16 @@ mod tests {
     #[test]
     fn a_part_has_every_knob_that_is_named_for_it() {
         let counts = [
-            (Part::Window, 17),
+            (Part::Window, 23),
             (Part::Title, 4),
-            (Part::Address, 2),
+            (Part::Address, 4),
             (Part::Mark, 1),
-            (Part::Sidebar, 10),
-            (Part::Tabs, 6),
-            (Part::Header, 9),
-            (Part::Files, 19),
-            (Part::Toolbar, 9),
-            (Part::Preview, 6),
+            (Part::Sidebar, 13),
+            (Part::Tabs, 8),
+            (Part::Header, 11),
+            (Part::Files, 22),
+            (Part::Toolbar, 10),
+            (Part::Preview, 8),
         ];
         for (part, count) in counts {
             let group = Group::of_part(part);

@@ -847,11 +847,18 @@ impl RenderOnce for Input {
                     .when_some(self.height, |this, height| this.h(height))
             })
             .when(self.appearance, |this| {
+                // Glint: cut as the theme cuts controls, and in the frame it has for a field, which is its line then.
+                let frame = self
+                    .bordered
+                    .then(|| crate::Carved::frame(cx.theme().carved.field.as_ref(), cx))
+                    .flatten();
+                let edge = cx.theme().input;
+                let edge = if frame.is_some() { edge.opacity(0.) } else { edge };
                 this.bg(bg)
                     .rounded(cx.theme().radius)
-                    .when(self.bordered, |this| {
-                        this.border_1().border_color(cx.theme().input)
-                    })
+                    .when_some(cx.theme().carved.controls, |this, cut| this.corner_shape(cut))
+                    .when(self.bordered, |this| this.border_1().border_color(edge))
+                    .children(frame)
             })
             .items_center()
             .gap(gap_x)

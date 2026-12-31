@@ -62,6 +62,7 @@ impl Outfit {
         let (theme, parts) = kit_themes(Theme::global(cx), &colors, |theme| {
             furnish(theme, &text, &code, rem);
             theme.glass = glass;
+            theme.carved = super::sculpt::carved(&worn, dark);
             theme.field_foot = super::marks::foot_marks_fields(&worn);
         });
         on.put();
@@ -72,6 +73,7 @@ impl Outfit {
         globals.set(GlintTheme {
             rem,
             head_font: head_family(&looks, cx),
+            number_font: super::number_family(&looks, cx),
             looks,
             worn,
             place: None,

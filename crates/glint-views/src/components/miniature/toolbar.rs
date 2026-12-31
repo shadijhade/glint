@@ -6,9 +6,9 @@ use super::world::World;
 use super::{Files, Look};
 use crate::kit::joined::{part_fill, strip_fill};
 use crate::kit::prelude::*;
-use crate::t;
 use crate::theme::glass::Pane;
 use crate::theme::{self, Ground, Region, size};
+use crate::{art, t};
 use glint_model::num::nearest_f32;
 use glint_model::style::{Bar, BarAlign, BarAt, BarEdge, BarPart, BarShape, BarWords, SheetShape};
 
@@ -239,10 +239,7 @@ fn ground(brush: &mut Brush<'_>, plan: &Plan, island: Area, bar: Bar) {
     match bar.shape {
         BarShape::Strip if theme::sheet(brush.cx) == SheetShape::Islands => {
             let (round, fill) = (size::RADIUS_SHEET.now(), part_fill(brush.cx));
-            if !brush.glass(plan.bar, round, Pane::Bar, fill.middle()) {
-                brush.shadow(plan.bar, round);
-                brush.lined(plan.bar, round, fill.paint(), t.stroke);
-            }
+            raised(brush, plan.bar, round, fill, t.stroke);
         }
         BarShape::Strip => {
             let is_top = bar.edge == BarEdge::Top;
@@ -263,18 +260,37 @@ fn ground(brush: &mut Brush<'_>, plan: &Plan, island: Area, bar: Bar) {
                 };
                 (foot, plan.bar.y)
             };
-            brush.fill(plan.bar, round, strip_fill(brush.cx).paint());
-            brush.rule((plan.bar.x, y), plan.bar.wide(), t.stroke);
+            let fill = strip_fill(brush.cx);
+            brush.cut(theme::Cornered::Bar, |brush| brush.ground(plan.bar, round, fill));
+            // A theme's frame round the toolbar is its line.
+            if !brush.frame(plan.bar, art::Frame::Bar) {
+                brush.rule((plan.bar.x, y), plan.bar.wide(), t.stroke);
+            }
         }
         BarShape::Floating => {
             let fill = if has_own { t.ground } else { Ground::plain(t.popover) };
-            if !brush.glass(island, round, Pane::Bar, fill.middle()) {
-                brush.shadow(island, round);
-                brush.lined(island, round, fill.paint(), t.stroke);
-            }
+            raised(brush, island, round, fill, t.stroke);
         }
-        BarShape::Flat if has_own => brush.fill(island, round, t.ground.paint()),
+        BarShape::Flat if has_own => brush.cut(theme::Cornered::Bar, |brush| brush.ground(island, round, t.ground)),
         BarShape::Flat => {}
+    }
+}
+
+/// A toolbar that lies on what is under it, in `area`: of glass, or with its shadow, its `fill` and the `line` round it,
+/// which the theme's frame for a toolbar is where it has one.
+fn raised(brush: &mut Brush<'_>, area: Area, round: Pixels, fill: Ground, line: Hsla) {
+    let is_glass = brush.cut(theme::Cornered::Bar, |brush| {
+        if brush.glass(area, round, Pane::Bar, fill.middle()) {
+            return true;
+        }
+        brush.shadow(area, round);
+        brush.ground(area, round, fill);
+        false
+    });
+    if !brush.frame(area, art::Frame::Bar) && !is_glass {
+        brush.cut(theme::Cornered::Bar, |brush| {
+            brush.ruled(area, round, Edges::all(px(1.)), line);
+        });
     }
 }
 

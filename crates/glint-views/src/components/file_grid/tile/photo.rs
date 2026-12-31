@@ -69,7 +69,7 @@ pub(super) fn photo(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) 
     } else {
         dimmed(frame, entry, paint.selected, status)
     };
-    let tile = option(i, &paint, aria, &line_of(frame, entry))
+    let tile = option(i, &paint, aria, &line_of(frame, entry).0)
         .text_color(t.foreground)
         .child(square.id(("file-grid-picture", i)).test_support())
         .child(over_picture().group_hover(TILE_GROUP, |style| style.bg(t.accent)))

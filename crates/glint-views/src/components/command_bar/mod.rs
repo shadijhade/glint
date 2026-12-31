@@ -35,7 +35,7 @@ use crate::kit::joined::bar_fill;
 use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
-use crate::theme::glass::{OnPane as _, Pane};
+use crate::theme::glass::{OnPane as _, Pane, is_glass};
 use crate::theme::{self, Region, Tokens};
 use crate::{aware, i18n, notices, state, t};
 use glint_model::aware::Clip;
@@ -998,17 +998,38 @@ enum Width {
 }
 
 impl CommandBar {
+    /// What an island that floats has under everything that is in it: all the colors of a fill that has many, and the
+    /// frame that a theme has for a toolbar.
+    fn island_layers(&self, cx: &App) -> (Option<AnyElement>, Option<AnyElement>) {
+        if self.style.shape != BarShape::Floating {
+            return (None, None);
+        }
+        let round = Corners::all(theme::size::RADIUS_BAR.now());
+        let under = (!is_glass(Pane::Bar, cx))
+            .then(|| bar_fill(cx).picture(round))
+            .flatten();
+        let frame = crate::art::frame(crate::art::Frame::Bar, cx);
+        (under.map(IntoElement::into_any_element), frame)
+    }
+
     /// `island` in the toolbar's shape. It has a line round it in each, to be seen or not, so the toolbar needs the same room.
     fn shaped<E: Styled>(&self, island: E, t: &Tokens, cx: &App) -> E {
         let quiet = match self.style.shape {
             BarShape::Floating => t.stroke,
             BarShape::Flat | BarShape::Strip => transparent_black(),
         };
+        // A theme's frame round the toolbar is its line.
+        let framed = self.style.shape == BarShape::Floating && crate::art::has_frame(crate::art::Frame::Bar, cx);
+        let quiet = if framed { transparent_black() } else { quiet };
         let island = island.border_color(if self.is_carried() { t.primary } else { quiet });
+        let island = island.cut_as(theme::Cornered::Bar, cx);
         match self.style.shape {
-            BarShape::Floating => island
-                .shadow(theme::elevation::raised(cx))
-                .pane(Pane::Bar, bar_fill(cx), cx),
+            BarShape::Floating => {
+                island
+                    .ruled(cx)
+                    .shadow(theme::elevation::raised(cx))
+                    .pane(Pane::Bar, bar_fill(cx).under_picture(), cx)
+            }
             // In a color of its own it is to be seen, without a strip there to have it.
             BarShape::Flat if Region::now() == Region::Bar => island.bg(t.ground),
             BarShape::Flat | BarShape::Strip => island,
@@ -1131,6 +1152,7 @@ impl Render for CommandBar {
         let id = cx.entity_id();
         let menu = self.menu_popup();
         let drawer = self.drawer_popup(window, cx);
+        let (under, frame) = self.island_layers(cx);
         // The island: a raised pill holding the two groups, as wide as they are.
         let island = row_start()
             .id("command-bar")
@@ -1160,6 +1182,8 @@ impl Render for CommandBar {
             .rounded(theme::size::RADIUS_BAR)
             .border_1()
             .map(|island| self.shaped(island, &t, cx))
+            .children(under)
+            .children(frame)
             .child(left)
             .children(starts.then(|| divider(&t)))
             .child(right)

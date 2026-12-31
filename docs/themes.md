@@ -32,7 +32,7 @@ Only what isn't the default is written, so a file says what somebody chose and n
 - **What is behind and over everything**: `backdropFx` (`style/shader.rs`) is a picture worked out for each dot, one of Glint's by name or the theme's own as at most 32 steps for a machine of eight registers, with no loops and no jumps; `postFx` (`style/postfx.rs`) is done to the picture of the whole window (an old screen, print, few colors, bloom, grain, a vignette); `emitters` (`style/emitter.rs`) are up to 8 kinds of specks that fall, rise or drift, 900 specks in all, each where it is from the time alone.
 - **Other looks at other times and places**: `cycle` (`style/cycle.rs`) has two to six times of day with the colors the theme has then, and `moods` (`style/mood.rs`) has what is different in a kind of place (`pictures`, `music`, `code`, `recycle`…), which is what a place is for and never where it is. `Style::in_place` gives the look in one.
 
-The window draws the fills of `sheet`, `card`, `panel` and `line` as one color, and has yet to draw what the last four of these say and the marks, buttons and motions that came with them: a theme can say them, and Glint keeps, mixes and writes them.
+Where the window draws something else than a theme says: a `card`, a `panel` and a `line` that are blends are drawn in the one color half way through them (`Ground::middle`), since they are small and many. Tabs of another shape than `plain` are no part of the sheet (`Style::tabs_are_joined`). `headTracking` leaves writing alone that joins its letters, such as Arabic, and `treeGuides` a sidebar that opens under the pointer, whose rows move. A frame is drawn in the place of its part's own line. In the pictures of a window (`components/miniature/`) a backdrop stands still, nothing is done to the whole picture, and a name in a gradient is plain.
 
 A color can be named by what it is for (`Role`: accent, text, folder…), so that a sticker or a drawing goes with whatever colors the theme has.
 
@@ -50,13 +50,17 @@ A color can be named by what it is for (`Role`: accent, text, folder…), so tha
 
 **Regions.** A part of the window can have colors of its own, such as a dark sidebar beside light files. `theme::region::on(Region::Rail, || …)` wraps what is drawn in that part, and `tokens(cx)` answers with the part's colors inside it, while its elements are made, laid out and painted. The vendored GPUI and gpui-component know of the region too, so the kit's buttons and boxes follow. What floats over the window (menus, tooltips, dialogs) always has the colors of the sheet. A new part that should be able to have its own colors is a new `Region` and a new field of `Palette`.
 
-**What lies behind the window**, from the back to the front (`workspace/chrome/behind.rs`): the ground or a wallpaper, the light, the scene, the pattern, the weather, the stickers that are behind everything. The files' sheet lies on that (`workspace/chrome/sheet.rs`), the stickers under the files on the sheet (those at its top as wide as the folder's head goes, which they often go on from, so not over the preview beside the files), the files, then the stickers on top and the film over everything. The sidebar has stickers of its own under its rows (`workspace/chrome/layout.rs`). What goes out of a head is drawn twice: on the head with the others there, and over it after the panes (`art::out_of_head`). The pointer goes through all of it.
+**What lies behind the window**, from the back to the front (`workspace/chrome/behind.rs`): the ground or a wallpaper, the light, the backdrop that is worked out, the scene, the pattern, the weather, the specks and the stickers that are behind everything. The files' sheet lies on that (`workspace/chrome/sheet.rs`), the stickers under the files on the sheet (those at its top as wide as the folder's head goes, which they often go on from, so not over the preview beside the files), the files, then the stickers on top and the film over everything. The sidebar has stickers of its own under its rows (`workspace/chrome/layout.rs`). What goes out of a head is drawn twice: on the head with the others there, and over it after the panes (`art::out_of_head`). The pointer goes through all of it.
 
 **Pictures** (scenes, drawings, looks of icons) are SVGs whose colors are filled in for the theme and drawn to `RenderImage`s of the size they are shown at, off the UI thread where they are large, and kept in an LRU (`art/`). Scenes and patterns are faded, color by color, as far as the text on them needs. What is behind a folder's head is faded only as far as its words go (`art::Lettering`), and beyond them it is as it was drawn.
 
 **Glass** (`theme/glass.rs`) shows what the window has painted beneath it, blurred and bent at its edges. A part of the window that can be made of it says which `Pane` it is with `.pane(Pane::Bar, fill, cx)`, in place of its fill, its line and its shadow, or `.floats(cx)` for what floats over the window. The kit's own menus and dialogs take it from `Theme::glass`. Text is read on every kind of glass whatever is behind it: black and white are brought closer together there (`Range`). With Windows' "Transparency effects" off, or in a contrast theme, all of it is filled as in a theme without glass. It is drawn by the vendored GPUI ([what was changed there](gpui/VENDOR.md)), with the optics of [rust-glass](https://github.com/MasterKPG/rust-glass).
 
-**What moves**, the weather (`art/weather.rs`) and the stickers that do (`Sticker::moved`), follows from the time alone and keeps nothing. All of it goes by one clock, which stands still while the window isn't in front, and when Windows' animations are off.
+**Carving** (`theme/sculpt.rs`). What corners are cut as is the window's own (`Window::set_corner_shape`), so nothing asks for it one by one; a thing that a theme can cut another way says which it is with `.cut_as(Cornered::Rows, cx)`. `.ruled(cx)` draws a part's lines as the theme draws lines, and as wide. A frame of the theme's (`art::frame(Frame::Card, cx)`, `art/frame.rs`) is put into its part over all of it, in nine slices, and lets the pointer through; the part leaves its own line out then. gpui-component's buttons, fields and menus get their cut and their frames through `Theme::carved`, which the kit fills when a theme is put on and which is empty for a theme that says none.
+
+**The backdrop and the whole picture** (`art/backdrop.rs`). A backdrop's steps run on the graphics card, for every dot of the window, and never plainer than the text on the window allows (`as_much`). What is done to the whole picture (`art::post_effects`) is one pass over the finished frame, put into a window once. Neither is there while Windows has its transparency effects off or a contrast theme on, and a backdrop stands still while Windows' animations are off. Specks (`art/particles.rs`) are drawn per part of the window (`StickOn`), each where it is from which one it is and from the time alone.
+
+**What moves**, the weather (`art/weather.rs`), the specks and the stickers that do (`Sticker::moved`), follows from the time alone and keeps nothing. All of it goes by one clock, which stands still while the window isn't in front, and when Windows' animations are off.
 
 **A view that draws its own marks** takes them from the theme, so that all lists agree:
 
@@ -65,7 +69,11 @@ A color can be named by what it is for (`Role`: accent, text, folder…), so tha
 | What is selected | `theme::selected_mark(away, cx)` |
 | The tab, folder or place shown | `theme::here_mark(cx)` |
 | The fill of a card or a part of the window | `kit::joined::{sheet_fill, part_fill, body_fill}` |
-| Corners | the radii of `theme::size`, which are as round as was chosen |
+| Corners | the radii of `theme::size`, which are as round as was chosen, and `.cut_as(Cornered::…, cx)` where the theme can cut the thing another way |
+| Lines round a part | `.ruled(cx)` after its borders, or `art::frame(Frame::…, cx)` in their place |
+| Room between cards | `theme::card_gap(cx)` |
+| A bar that fills up | `kit::meter` |
+| Numbers | `.numbers(cx)`, which sets them in the font chosen for them |
 | Heights of rows | `Style::density` through `Density::row` |
 | Shadows | `theme::elevation::{raised, floating}` |
 | What can be of glass | `.pane(…)` and `.floats(cx)` of `theme::glass` |
@@ -130,7 +138,7 @@ $env:GLINT_THEMES = "http://127.0.0.1:8137"; .\Glint.exe
 1. Add the choice to `style.rs` with `choice!` (or a field to an existing struct), its key to the lenient reader, and its words with `english!`. The first rule above decides whether it belongs there, and the second what its default is. Say in `style/parts.rs` which part of a theme it goes with.
 2. Read it in one place in `glint-kit` (a getter in `theme.rs`, or the module that draws it). Views ask the kit.
 3. Add one `Knob` to `components/style/knobs.rs`. A choice that is better seen than named gets a sample in `components/style/samples.rs`.
-4. If it changes the shape of the window, draw it in the pictures of it (`components/miniature/`), so that the gallery shows it. What a theme changes is told by the same `Knob`s; a new section of them is named in `theme_gallery/changes.rs`.
+4. If it changes the shape of the window, draw it in the pictures of it (`components/miniature/`), so that the gallery shows it. What a theme changes is told by the same `Knob`s; a new section of them is named in `theme_gallery/changes.rs` and put on a page of Settings in `settings/pages.rs`, and what has no `Knob` (a list, numbers within limits) is told in `changes.rs` itself (`beyond_knobs`).
 5. Let the theme maker use it where it suits a family (`style/make/cuts.rs`).
 6. In `glint-themes`, describe it in `scripts/format.mjs` and run `node scripts/describe.mjs`, which writes the schema and the tables of `OPTIONS.md` again. With `GLINT_SOURCE` set to this folder, a test there fails while the two differ.
 7. Look at it in the dark and the light theme (**Settings → Appearance → Theme switch in the title bar** has a button for that), in Arabic, in a narrow window, with a compact and a roomy density, and with a theme that has gradients and a scene.

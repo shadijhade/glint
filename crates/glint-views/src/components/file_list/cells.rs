@@ -43,7 +43,9 @@ use marks::{RowMarks, comment_cell, ghost_name, label_cell, note_mark, tags_cell
 pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
 pub(super) use values::header_count;
-use values::{added_cell, date_cell, found_at, hit_parts, place_of, said_cell, size_cell, taken_cell, text_cell};
+use values::{
+    added_cell, date_cell, found_at, hit_parts, number_cell, place_of, said_cell, size_cell, taken_cell, text_cell,
+};
 
 /// The height of a line, 2 rem (32 px at the usual size): a 30 px highlight with a pixel of air above and below, so rows
 /// selected together read as rows, not as one slab. A line that is a card is higher, by the gap to the next.
@@ -445,6 +447,7 @@ impl FileList {
             .px(px(5.))
             .gap(space(3.))
             .rounded(theme::size::RADIUS_ROW)
+            .cut_as(theme::Cornered::Rows, cx)
             .border_1()
             .border_color(hsla(0., 0., 0., 0.))
             .text_size(theme::size::SM)
@@ -932,6 +935,9 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
     let RowCtx { frame, entry, i, t, .. } = *row;
     let (media, marked) = (&read.media, read.marked.as_ref());
     let mut added = frame.added.iter().zip(&read.added);
+    // The family that was chosen for sizes, dates and counts, where one was.
+    let numbers = theme::number_font(cx);
+    let numbers = numbers.as_ref();
     for track in &frame.tracks {
         fill = match *track {
             Track::Name => fill,
@@ -971,18 +977,19 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                     text.date_text.clone(),
                     (entry.modified, frame.source.recycled()),
                     text.hot,
+                    numbers,
                     t,
                 ),
                 ColumnId::Type => said_cell(("file-list-type", i), width, type_label(entry), t),
                 // What photos, videos and songs say about themselves, empty until read.
-                ColumnId::Taken => taken_cell(i, width, media, t),
-                ColumnId::Dimensions => text_cell(width, media.dimensions.clone(), false, t),
-                ColumnId::Duration => text_cell(width, media.duration.clone(), true, t),
-                ColumnId::FrameRate => text_cell(width, media.frame_rate.clone(), true, t),
+                ColumnId::Taken => taken_cell(i, width, media, numbers, t),
+                ColumnId::Dimensions => number_cell(width, media.dimensions.clone(), false, numbers, t),
+                ColumnId::Duration => number_cell(width, media.duration.clone(), true, numbers, t),
+                ColumnId::FrameRate => number_cell(width, media.frame_rate.clone(), true, numbers, t),
                 ColumnId::Artist => said_cell(("file-list-artist", i), width, media.artist.clone(), t),
                 ColumnId::Album => said_cell(("file-list-album", i), width, media.album.clone(), t),
-                ColumnId::Size => size_cell(width, text.size_text.clone(), text.percent, t),
-                ColumnId::OnDisk => size_cell(width, text.on_disk_text.clone(), 0, t),
+                ColumnId::Size => size_cell(width, text.size_text.clone(), text.percent, numbers, t),
+                ColumnId::OnDisk => size_cell(width, text.on_disk_text.clone(), 0, numbers, t),
                 // The marks', drawn only for an item whose marks are read and not empty.
                 ColumnId::Label => label_cell(i, width, marked, t, cx),
                 // `box_px` is 1.25 rem: the text size's rem, for the chips' estimated widths.
@@ -1032,6 +1039,7 @@ fn row_state(fill: Stateful<Div>, row: &RowCtx, cx: &App) -> Stateful<Div> {
             .when_some(card.filter(|_| eases), Styled::bg)
             .hover(move |style| style.bg(over))
             .children(mark.line.map(|line| edge_line(line, LineAt::Start)))
+            .children(mark.trim(theme::size::RADIUS_ROW.now(), cx))
     } else {
         let over = t.accent;
         let ground = match frame.apart {

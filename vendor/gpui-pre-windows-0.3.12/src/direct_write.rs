@@ -31,6 +31,9 @@ struct FontInfo {
     features: IDWriteTypography,
     fallbacks: Option<IDWriteFontFallback>,
     font_collection: IDWriteFontCollection1,
+    /// Glint: how much further from the next each letter is set than the font has it, as a share of the font's size
+    /// (`FontFeatures::tracking`).
+    tracking: f32,
 }
 
 pub(crate) struct DirectWriteTextSystem {
@@ -419,6 +422,7 @@ impl DirectWriteState {
                     features: direct_write_features,
                     fallbacks,
                     font_collection: collection.clone(),
+                    tracking: features.tracking_em(),
                 };
                 Some(font_info)
             });
@@ -566,6 +570,7 @@ impl DirectWriteState {
                     length: current_text_utf16_length,
                 };
                 layout.SetTypography(&font_info.features, text_range)?;
+                set_tracking(&layout, font_info.tracking, font_size, text_range)?;
                 utf16_offset += current_text_utf16_length;
 
                 layout
@@ -604,6 +609,7 @@ impl DirectWriteState {
                 text_layout.SetFontStyle(font_info.font_face.GetStyle(), text_range)?;
                 text_layout.SetFontWeight(font_info.font_face.GetWeight(), text_range)?;
                 text_layout.SetTypography(&font_info.features, text_range)?;
+                set_tracking(&text_layout, font_info.tracking, px(font_size), text_range)?;
 
                 break_ligatures = !break_ligatures;
             }
@@ -1701,6 +1707,24 @@ fn font_face_to_font(font_face: &IDWriteFontFace3, locale: &HSTRING) -> Option<F
     })
 }
 
+/// Glint: sets each letter of `range` in `layout` `tracking` of `font_size` further from the next than its font
+/// has it. Nothing is asked of DirectWrite for letters that are as their font has them.
+fn set_tracking(
+    layout: &IDWriteTextLayout,
+    tracking: f32,
+    font_size: Pixels,
+    range: DWRITE_TEXT_RANGE,
+) -> Result<()> {
+    if tracking == 0. {
+        return Ok(());
+    }
+    let layout: IDWriteTextLayout1 = layout.cast()?;
+    // After each letter, and none of them narrower than nothing.
+    // SAFETY: `layout` is a live text layout that this thread made, and the call keeps nothing of what it is given.
+    unsafe { layout.SetCharacterSpacing(0., tracking * font_size.as_f32(), 0., range)? };
+    Ok(())
+}
+
 // https://learn.microsoft.com/en-us/windows/win32/api/dwrite/ne-dwrite-dwrite_font_feature_tag
 fn apply_font_features(
     direct_write_features: &IDWriteTypography,
@@ -1725,6 +1749,10 @@ fn apply_font_features(
         }
         if tag.as_str() == "calt" && *value == 0 {
             feature_calt.parameter = 0;
+            continue;
+        }
+        // Glint: no font has this one. It says how far apart the letters are, and `set_tracking` sees to that.
+        if tag.as_str() == FontFeatures::TRACKING {
             continue;
         }
 

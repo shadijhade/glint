@@ -54,7 +54,10 @@ pub use marks::{
 pub use outfit::{Outfit, Wearing, wearing};
 pub use palette::{Dress, as_color, of_color};
 pub use region::Region;
-pub use sculpt::{Cornered, Sculpted, corner_shape, corner_shape_of, line, line_width, shape_window};
+pub use sculpt::{
+    Cornered, Sculpted, card_gap, corner_shape, corner_shape_of, crumb_style, head_tracking, line, line_width,
+    meter_style, rail_style, shape_window, tab_shape, tree_guides,
+};
 use turn::Colors;
 
 /// Windows 11's UI font; Segoe UI before it.
@@ -483,6 +486,8 @@ pub struct Looks {
     pub head_font: SharedString,
     /// The family code is written in. Empty for Glint's own.
     pub code_font: SharedString,
+    /// The family sizes, dates and counts are written in. Empty for `font`.
+    pub number_font: SharedString,
     /// How much of the picture behind the window the panes cover. `None` while no picture is to show there.
     pub picture: Option<Percent>,
     /// The colors, the corners and the rest that a style says, but not where the window's parts stand ([`Style::dress`]).
@@ -500,6 +505,7 @@ impl From<&Settings> for Looks {
             font: settings.font.clone().into(),
             head_font: settings.head_font.clone().into(),
             code_font: settings.code_font.clone().into(),
+            number_font: settings.number_font.clone().into(),
             picture: settings.wallpaper.cover(),
             style: settings.style.dress(),
         }
@@ -521,6 +527,8 @@ pub struct GlintTheme {
     rem: Pixels,
     /// The family of the folder's name over its files, while it is another than everything else has.
     head_font: Option<SharedString>,
+    /// The family of sizes, dates and counts, while it is another than everything else has.
+    number_font: Option<SharedString>,
 }
 
 impl GlintTheme {
@@ -535,6 +543,7 @@ impl GlintTheme {
             backdrop: None,
             windows_accent: None,
             head_font: None,
+            number_font: None,
         }
     }
 }
@@ -810,6 +819,7 @@ pub struct TextLook {
     weight: TextWeight,
     font: SharedString,
     code_font: SharedString,
+    number_font: SharedString,
 }
 
 /// How text is drawn now. What keeps a width or a height that it measured keeps this with it, and measures again once
@@ -821,6 +831,7 @@ pub fn text_look(cx: &App) -> TextLook {
         weight: looks.map_or_else(TextWeight::default, |looks| looks.text_weight),
         font: looks.map_or_else(SharedString::default, |looks| looks.font.clone()),
         code_font: looks.map_or_else(SharedString::default, |looks| looks.code_font.clone()),
+        number_font: looks.map_or_else(SharedString::default, |looks| looks.number_font.clone()),
     }
 }
 
@@ -1044,6 +1055,11 @@ fn families(looks: &Looks, cx: &mut App) -> Families {
 /// The family of the folder's name over its files, where one was chosen that is installed.
 fn head_family(looks: &Looks, cx: &App) -> Option<SharedString> {
     family_of(&looks.head_font, cx)
+}
+
+/// The family of sizes, dates and counts, where one was chosen that is installed.
+fn number_family(looks: &Looks, cx: &App) -> Option<SharedString> {
+    family_of(&looks.number_font, cx)
 }
 
 /// How many times [`apply`] has run in this app (tests check that a change the theme doesn't read leaves it).
@@ -1405,6 +1421,7 @@ fn apply_to(cx: &mut App, gently: bool) {
     cx.set_global(GlintTheme {
         rem: pixels_of(looks.font_size),
         head_font: None,
+        number_font: None,
         looks,
         worn: style,
         place,
@@ -1425,8 +1442,9 @@ fn dress(cx: &mut App) {
         (theme.looks.clone(), theme.rem)
     };
     let Families { text, code } = families(&looks, cx);
-    let head = head_family(&looks, cx);
-    cx.global_mut::<GlintTheme>().head_font = head;
+    let (head, numbers) = (head_family(&looks, cx), number_family(&looks, cx));
+    let theme = cx.global_mut::<GlintTheme>();
+    (theme.head_font, theme.number_font) = (head, numbers);
     let colors = turn::shown(cx).clone();
     // gpui-component loads its registered theme for the mode, and only then are colors edited (its docs:
     // "edit colors in a second update after switching mode").
@@ -1469,9 +1487,11 @@ fn wear(cx: &mut App, colors: &Colors, edit: impl FnOnce(&mut Theme)) {
     let (sheet, bars, dim) = (&colors.dress.sheet, colors.bars, colors.dim);
     let glass = floating_glass(style(cx), sheet).map(|glass| glass::lit(glass, cx));
     let foot = fields_have_a_foot(cx);
+    let carved = sculpt::carved(style(cx), sheet.dark);
     Theme::update(cx, |theme| {
         edit(theme);
         theme.glass = glass;
+        theme.carved = carved;
         theme.field_foot = foot;
         map_colors(theme, sheet, bars, dim);
     });
@@ -1927,6 +1947,32 @@ pub fn head_font(cx: &App) -> SharedString {
 pub fn mono_font(cx: &App) -> SharedString {
     Theme::global(cx).mono_font_family.clone()
 }
+
+/// The family that sizes, dates and counts are written in, where one was chosen for them. `None`: as what is round them.
+pub fn number_font(cx: &App) -> Option<SharedString> {
+    cx.try_global::<GlintTheme>()
+        .and_then(|theme| theme.number_font.clone())
+}
+
+/// What says a size, a date or a count.
+pub trait Numbers: Styled + Sized {
+    /// In the family that was chosen for numbers, where one was ([`number_font`]).
+    #[must_use]
+    fn numbers(self, cx: &App) -> Self {
+        self.in_numbers(number_font(cx).as_ref())
+    }
+
+    /// [`Self::numbers`] for what was asked which `family` that is already.
+    #[must_use]
+    fn in_numbers(self, family: Option<&SharedString>) -> Self {
+        match family {
+            Some(family) => self.font_family(family.clone()),
+            None => self,
+        }
+    }
+}
+
+impl<E: Styled> Numbers for E {}
 
 #[cfg(test)]
 mod tests;

@@ -1,8 +1,8 @@
 //! What a theme changes, in words: everything it has otherwise than Glint comes, as the Studio calls it.
 
 use crate::components::style::knobs::{
-    self, CORNERS, FILES, HEADER, ICONS, Kind, Knob, LAYOUT, LIGHT, Own, PARTS_COLORS, PATTERN, SCENE, SIGN_COLORS,
-    SURFACES, TEXT_COLORS, TOOLBAR, WEATHER,
+    self, BACKDROP, CORNERS, EFFECTS, FILES, HEADER, ICONS, Kind, Knob, LAYOUT, LIGHT, Own, PARTS_COLORS, PATTERN,
+    SCENE, SIGN_COLORS, SURFACES, TEXT_COLORS, TOOLBAR, WEATHER,
 };
 use crate::i18n::{self, Separator};
 use crate::kit::{ltr_unit, prelude::*};
@@ -33,7 +33,7 @@ pub(super) struct Told {
 /// Everything that can be chosen in `part`, what is seen first before the rest.
 const fn sections(part: Part) -> &'static [&'static knobs::Section] {
     const COLORS: &[&knobs::Section] = &[&PARTS_COLORS, &TEXT_COLORS, &SIGN_COLORS];
-    const BACKGROUND: &[&knobs::Section] = &[&SCENE, &WEATHER, &PATTERN, &LIGHT];
+    const BACKGROUND: &[&knobs::Section] = &[&SCENE, &BACKDROP, &WEATHER, &PATTERN, &LIGHT, &EFFECTS];
     const SHAPES: &[&knobs::Section] = &[&CORNERS, &SURFACES];
     const OF_FILES: &[&knobs::Section] = &[&ICONS, &FILES];
     const BARS: &[&knobs::Section] = &[&HEADER, &TOOLBAR, &LAYOUT];
@@ -81,7 +81,11 @@ fn how(knob: &Knob, s: &Settings, dark: bool) -> Option<SharedString> {
     match &knob.kind {
         // It is for a window that is read from the right, whatever is in it.
         Kind::Pick(_) if knob.slot == "mirrors" => None,
-        Kind::Pick(pick) => (pick.names)().into_iter().nth((pick.get)(s, dark)),
+        // What is none of the options is the theme's own: steps of its own for a backdrop, its own specks.
+        Kind::Pick(pick) => {
+            let named = (pick.names)().into_iter().nth((pick.get)(s, dark));
+            Some(named.unwrap_or_else(|| t!("Its own")))
+        }
         // For translators: whether a theme has what is named before it: "Folder picture: Yes".
         Kind::Flag { get, .. } => Some(if get(s) { t!("Yes") } else { t!("No") }),
         Kind::Level { get, .. } => Some(ltr_unit(format!("{}%", get(s).get()))),
@@ -113,11 +117,56 @@ fn of_text(theme: &ThemeFile) -> Vec<Change> {
     });
     let all = [
         font(t!("Font of titles"), &theme.head_font),
+        font(t!("Font of numbers"), &theme.number_font),
         font(t!("Font"), &theme.font),
         font(t!("Font for code"), &theme.code_font),
         weight,
     ];
     all.into_iter().flatten().collect()
+}
+
+/// What `theme` says of `part` that nothing in Settings chooses: the times of day it is another at, what it says
+/// for kinds of places, and what the glass of single parts is made of.
+fn beyond_knobs(theme: &ThemeFile, part: Part) -> Vec<Change> {
+    let style = &theme.style;
+    let mut all = Vec::new();
+    match part {
+        Part::Background => {
+            if let Some(cycle) = &style.cycle {
+                all.push(Change {
+                    what: t!("Times of day"),
+                    how: format_count(cycle.stops().len()).into(),
+                });
+            }
+            if !style.moods.is_empty() {
+                let places: Vec<String> = style
+                    .moods
+                    .iter()
+                    .map(|(kind, _)| i18n::translate(kind.name()).to_string())
+                    .collect();
+                all.push(Change {
+                    what: t!("Places with a look of their own"),
+                    how: i18n::join(&places.iter().map(String::as_str).collect::<Vec<_>>(), Separator::Comma).into(),
+                });
+            }
+        }
+        Part::Shapes => {
+            let numbers = glint_model::style::MaterialSpec {
+                bevel_profile: None,
+                finish: None,
+                light_mode: None,
+                ..style.material
+            };
+            if !numbers.is_empty() || !style.materials.is_empty() {
+                all.push(Change {
+                    what: t!("Glass"),
+                    how: t!("Its own"),
+                });
+            }
+        }
+        Part::Colors | Part::Files | Part::Bars | Part::Text | Part::Stickers => {}
+    }
+    all
 }
 
 impl Told {
@@ -141,6 +190,7 @@ impl Told {
                 })
                 .collect(),
         };
+        all.extend(beyond_knobs(theme, part));
         let palette = theme.style.palette(dark);
         let mut colors: Vec<(SharedString, Fill)> = Vec::new();
         for knob in changed {
@@ -253,5 +303,122 @@ mod tests {
         // Of what it says nothing of, nothing is said.
         let bars = Told::of(&theme, Part::Bars, false);
         assert_eq!((bars.short.as_ref(), bars.all.len()), ("", 0));
+    }
+
+    /// What `theme` says of `part` in the light, each thing with how it is.
+    fn said(theme: &ThemeFile, part: Part) -> Vec<(String, String)> {
+        let told = Told::of(theme, part, false);
+        let pair = |change: &Change| (change.what.to_string(), change.how.to_string());
+        told.all.iter().map(pair).collect()
+    }
+
+    #[test]
+    fn what_a_theme_carves_and_what_it_has_behind_and_over_everything_is_said_too() {
+        use glint_model::style::{
+            BackdropFx, BackdropPreset, BackdropSource, Bloom, CardGap, CornerShape, CrumbStyle, HeadEffect, LineStyle,
+            MeterStyle, RailStyle, TabShape, TreeGuides,
+        };
+
+        let mut style = Style {
+            shape: CornerShape::Chamfer,
+            line_style: LineStyle::Dashed,
+            meter: MeterStyle::Segmented,
+            card_gap: CardGap::Airy,
+            rail: RailStyle::Floating,
+            guides: TreeGuides::Curved,
+            tab_shape: TabShape::Pills,
+            crumbs: CrumbStyle::Slashes,
+            backdrop: Some(BackdropFx::new(BackdropSource::Preset(BackdropPreset::Nebula))),
+            ..Style::default()
+        };
+        style.head.effect = HeadEffect::Glow;
+        style.post.bloom = Some(Bloom::default());
+        let theme = ThemeFile {
+            style,
+            ..ThemeFile::default()
+        };
+        let named = |part: Part| said(&theme, part).into_iter().map(|(what, _)| what).collect::<Vec<_>>();
+        assert_eq!(
+            named(Part::Shapes),
+            ["Cut of the corners", "How lines are drawn", "Bars that fill up"]
+        );
+        assert_eq!(
+            named(Part::Background),
+            ["Living backdrop", "Light round what is bright"],
+            "what is behind the window, and what is done to all of it"
+        );
+        assert_eq!(
+            named(Part::Bars),
+            [
+                "Round the name's letters",
+                "Shape of tabs",
+                "How the sidebar stands",
+                "Lines of the folder tree",
+                "Room between the window's parts",
+                "Between the folders of the address"
+            ]
+        );
+        let how = |part: Part, what: &str| {
+            let all = said(&theme, part);
+            all.into_iter().find(|(name, _)| name == what).map(|(_, how)| how)
+        };
+        assert_eq!(how(Part::Background, "Living backdrop").as_deref(), Some("Nebula"));
+        assert_eq!(
+            how(Part::Background, "Light round what is bright").as_deref(),
+            Some("Yes")
+        );
+        // A theme as it comes says none of it.
+        for part in [Part::Shapes, Part::Background, Part::Bars] {
+            assert_eq!(said(&ThemeFile::default(), part), [], "{part:?}");
+        }
+    }
+
+    #[test]
+    fn what_nothing_in_settings_chooses_is_said_as_the_themes_own() {
+        use glint_model::style::{
+            BackdropFx, BackdropPreset, BackdropSource, CycleStop, DayCycle, Emitter, MaterialSpec, MoodOverride, Mote,
+            Motif, PlaceKind,
+        };
+
+        let steps = BackdropPreset::Aurora.program().clone();
+        let mut style = Style {
+            // Steps of its own for the backdrop, and specks that are a sign of its own.
+            backdrop: Some(BackdropFx::new(BackdropSource::Custom(steps))),
+            emitters: [Emitter::new(Mote::Motif(Motif::parse("cat").expect("a sign")))]
+                .into_iter()
+                .collect(),
+            material: MaterialSpec {
+                blur: Some(40),
+                ..MaterialSpec::default()
+            },
+            ..Style::default()
+        };
+        let mood = MoodOverride {
+            accent: Some(Fill::plain(Color([200, 30, 90]))),
+            ..MoodOverride::default()
+        };
+        style.moods = style.moods.with(PlaceKind::Pictures, Some(mood.clone()));
+        style.moods = style.moods.with(PlaceKind::Music, Some(mood));
+        let at = |hour: u16| CycleStop {
+            minute: hour * 60,
+            ..CycleStop::default()
+        };
+        style.cycle = DayCycle::new([6, 12, 20].map(at)).map(Box::new);
+        let theme = ThemeFile {
+            style,
+            ..ThemeFile::default()
+        };
+        let background = said(&theme, Part::Background);
+        let how = |what: &str| {
+            background
+                .iter()
+                .find(|(name, _)| name == what)
+                .map(|(_, how)| how.as_str())
+        };
+        assert_eq!(how("Living backdrop"), Some("Its own"));
+        assert_eq!(how("Drifting over the window"), Some("Its own"));
+        assert_eq!(how("Times of day"), Some("3"));
+        assert_eq!(how("Places with a look of their own"), Some("Pictures, Music"));
+        assert_eq!(said(&theme, Part::Shapes), [("Glass".to_owned(), "Its own".to_owned())]);
     }
 }

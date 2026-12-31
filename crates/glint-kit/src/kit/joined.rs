@@ -12,8 +12,6 @@ use gpui_kit::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// The room between a card and the window's edges, and between two cards.
-pub const CARD_GAP: Pixels = px(8.);
 /// How thick the line round a card is.
 const LINE: Pixels = px(1.);
 /// How deep the line is left out: more than it is thick, as it is drawn on whole pixels of the screen.
@@ -183,9 +181,11 @@ impl JoinedTabs {
         let tabs = self.clone();
         canvas(
             |_, _, _| (),
-            move |card, (), window, _| {
-                // A corner of it fades into what is inside: none of its own color, and not black.
-                let line = quad(card, round, color.opacity(0.), widths, color, BorderStyle::default());
+            move |card, (), window, cx| {
+                // A corner of it fades into what is inside: none of its own color, and not black. It is cut as the theme
+                // cuts the sheet, and is the plain line that the tabs' own are, which it goes on into.
+                let line = quad(card, round, color.opacity(0.), widths, color, BorderStyle::default())
+                    .corner_shape(theme::corner_shape_of(theme::Cornered::Sheet, cx));
                 // In a picture of a window the line is thicker than it is there: it is a pixel of the screen at least.
                 let deep = LEFT_OUT.max(px(1.5 / window.scale_factor()));
                 masked(tabs.around(card, deep, Grid::of(window)), window, |window| {
@@ -205,8 +205,9 @@ impl JoinedTabs {
         let tabs = self.clone();
         canvas(
             |_, _, _| (),
-            move |card, (), window, _| {
-                let reach = card.left() - CARD_GAP / 2.0..card.right() + CARD_GAP / 2.0;
+            move |card, (), window, cx| {
+                let gap = theme::card_gap(cx);
+                let reach = card.left() - gap / 2.0..card.right() + gap / 2.0;
                 for tab in tabs.0.borrow().iter() {
                     let is_on_it =
                         (tab.seen.bottom() - card.top()).abs() < LEFT_OUT && reach.contains(&tab.seen.center().x);
@@ -331,8 +332,9 @@ pub fn tab_line(round: Pixels, line: Hsla, ring: Option<TabRing>) -> impl IntoEl
     let foot = foot();
     canvas(
         |_, _, _| (),
-        move |tab, (), window, _| {
+        move |tab, (), window, cx| {
             let line = ring.map_or(line, |ring| ring.over(line, window));
+            let shape = theme::corner_shape_of(theme::Cornered::Tabs, cx);
             let corners = Corners {
                 top_left: round,
                 top_right: round,
@@ -342,7 +344,7 @@ pub fn tab_line(round: Pixels, line: Hsla, ring: Option<TabRing>) -> impl IntoEl
                 bottom: px(0.),
                 ..Edges::all(LINE)
             };
-            let line = quad(tab, corners, line.opacity(0.), widths, line, BorderStyle::default());
+            let line = quad(tab, corners, line.opacity(0.), widths, line, BorderStyle::default()).corner_shape(shape);
             let top_of_foot = Grid::of(window).top_of_foot(tab.bottom(), foot);
             let above = Bounds::from_corners(tab.origin, point(tab.right(), top_of_foot - WITHIN));
             let top_of_foot = top_of_foot + WITHIN;
@@ -420,13 +422,24 @@ pub fn sheet_fill(cx: &App) -> Hsla {
     }
 }
 
+/// [`sheet_fill`], with all the colors of a sheet that has more than one: for what draws the sheet as a whole. As
+/// much of them is seen as of the one color.
+pub fn sheet_ground(cx: &App) -> Ground {
+    let (fill, own) = (sheet_fill(cx), Region::Sheet.within(|| theme::tokens(cx).ground));
+    if own.is_plain() {
+        Ground::plain(fill)
+    } else {
+        own.opacity(fill.a)
+    }
+}
+
 /// What a card is filled with, in the part of the window it is made in: that part's own fill, or else the sheet's.
 pub fn part_fill(cx: &App) -> Ground {
     let region = Region::now();
     if region != Region::Sheet && theme::stands_apart(region, cx) {
         theme::tokens(cx).ground
     } else {
-        Ground::plain(sheet_fill(cx))
+        sheet_ground(cx)
     }
 }
 

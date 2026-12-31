@@ -182,6 +182,8 @@ pub(crate) const GIVEN_ICON: &str = "folder-given-icon";
 pub struct Face {
     kind: &'static Kind,
     pub(super) windows: Option<WindowsIcon>,
+    /// What its name ends in, where the theme has a drawing for the files that end so alone.
+    ending: Option<gpui_kit::SharedString>,
 }
 
 impl Face {
@@ -215,6 +217,7 @@ impl Face {
         Self {
             kind: folder_kind(),
             windows: given.and_then(|icon| crate::art::of_folder(icon, square, room, cx)),
+            ending: None,
         }
     }
 
@@ -228,7 +231,9 @@ impl Face {
     fn with(kind: &'static Kind, extension: &str, square: Pixels, cx: &App) -> Self {
         let windows = crate::state::settings(cx).windows_icons.has(extension);
         let windows = windows.then(|| crate::art::of_type(extension, square, cx)).flatten();
-        Self { kind, windows }
+        // What a theme has drawn for files that end so alone.
+        let ending = crate::art::has_own_ending(extension, cx).then(|| extension.to_lowercase().into());
+        Self { kind, windows, ending }
     }
 
     /// Whether it is Windows' icon.
@@ -241,7 +246,10 @@ impl Face {
     /// picture has there.
     pub fn drawn(&self, across: Pixels, bottom: bool, cx: &App) -> Div {
         let Some(icon) = &self.windows else {
-            return crate::art::kind(self.kind, across, cx);
+            return match &self.ending {
+                Some(ending) => crate::art::kind_ending(self.kind, ending, across, cx),
+                None => crate::art::kind(self.kind, across, cx),
+            };
         };
         let icon = own_icon((&icon.picture, icon.size), self.kind, across, bottom, cx);
         icon.when(self.kind.icon == KindIcon::Folder, |icon| {

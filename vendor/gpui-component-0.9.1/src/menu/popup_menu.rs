@@ -1615,6 +1615,8 @@ impl Render for PopupMenu {
             .text_color(cx.theme().popover_foreground)
             .relative()
             .occlude()
+            // Glint: the frame a theme has round a panel.
+            .children(crate::Carved::frame(cx.theme().carved.panel.as_ref(), cx))
             .child(
                 v_flex()
                     .id("items")

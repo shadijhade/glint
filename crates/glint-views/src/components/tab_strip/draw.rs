@@ -19,7 +19,8 @@ use crate::theme::glass::{OnPane as _, Pane, is_glass};
 use crate::theme::{self, Ground, Region, Tokens, region};
 use crate::{drops, i18n, state, t};
 use glint_model::mosaic::Side;
-use glint_model::style::TabsAt;
+use glint_model::style::{TabShape, TabsAt};
+use gpui_kit::CornerShape;
 use gpui_kit::base::Scrollbar;
 
 /// The room under a tab that is not a part of the sheet, where the one shown is.
@@ -28,6 +29,8 @@ const OFF_THE_SHEET: Pixels = px(4.);
 const EDGE: Pixels = px(1.);
 /// The room that a tab's × takes from the name, in units of [`space`].
 const CLOSE_ROOM: f32 = 5.5;
+/// How much of a corner is cut from a tab that is cut at its top, or hangs from it.
+const SLANT: Pixels = px(10.);
 
 /// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round that. Its
 /// `ring` is that line.
@@ -196,11 +199,19 @@ impl TabStrip {
         let lit = sprung && (!selected || d.drop_into.is_some());
         let loading_bar = sprung && !selected;
         let across = self.across;
+        // Tabs that are set as print is: no fills, a number before each, and a line under the one that is shown.
+        let editorial = theme::tab_shape(cx) == TabShape::Editorial;
+        let (accent, pressed) = if editorial {
+            (transparent_black(), transparent_black())
+        } else {
+            (accent, pressed)
+        };
         let fill = row_start()
             .id(SharedString::from(format!("tab-fill-{}", id.0)))
             .relative()
             .size_full()
             .rounded(theme::size::RADIUS_TAB)
+            .cut_as(theme::Cornered::Tabs, cx)
             .border_1()
             .border_color(transparent_black())
             .text_size(theme::size::SM)
@@ -210,7 +221,10 @@ impl TabStrip {
             .when_some(joined, |d, under| {
                 on_the_sheet(d, current, under, self.ring_of(id, cx), cx)
             })
-            .when(current && joined.is_none(), |d| {
+            .when(current && editorial, |d| {
+                d.font_weight(FontWeight::MEDIUM).child(edge_line(primary, edge))
+            })
+            .when(current && joined.is_none() && !editorial, |d| {
                 let d = d.border_color(here.edge).font_weight(FontWeight::MEDIUM);
                 let d = if is_pane {
                     d.pane(Pane::Field, Ground::plain(own_glass), cx)
@@ -218,6 +232,7 @@ impl TabStrip {
                     d.bg(here.fill)
                 };
                 d.children(here.line.map(|line| edge_line(line, edge)))
+                    .children(here.trim(theme::size::RADIUS_TAB.now(), cx))
             })
             .when(passive_selected && joined.is_none(), move |d| d.bg(accent))
             .when(!selected, {
@@ -234,6 +249,11 @@ impl TabStrip {
             .when(loading_bar, move |d| d.child(spring_bar(("tab-spring", id.0), primary)))
             // Where a dragged tab would land: a line above this one, or below the last.
             .when_some(mark, move |d, edge| d.child(Self::drop_line(edge, across, primary)));
+        let fill = if joined.is_some() {
+            fill
+        } else {
+            Self::shaped(fill, across, cx)
+        };
         let along = Along {
             // In a list the icons are under the first letter of its head.
             start: if across { 2.5 } else { 1.75 },
@@ -241,17 +261,8 @@ impl TabStrip {
             gap: 1.5,
             end: 1.,
         };
-        // The name has the room of a × that isn't in sight (#168).
-        let name = div()
-            .id(SharedString::from(format!("tab-name-{}", id.0)))
-            .test_support()
-            .flex_1()
-            .min_w_0()
-            .when(has_close, |name| name.me(CLOSE_ROOM))
-            .truncate()
-            .child(d.shown.clone());
         let close = close.map(|close| slim::at_end(None, 0., cx).child(close));
-        let words = row_start().relative().flex_1().min_w_0().child(name).children(close);
+        let words = Self::tab_words(d, editorial.then_some(seat.index + 1), has_close, t, cx).children(close);
         // A list that scrolls has its tabs beside its scrollbar.
         let beside = if seat.count > self.room.shown() {
             beside_scrollbar(cx)
@@ -270,6 +281,48 @@ impl TabStrip {
             fill,
             Arrival::from(away, 0.).over(theme::motion::BASE),
         )
+    }
+
+    /// What a tab says: its name, with the `number` of its place in its list before it where tabs are set as print is,
+    /// as a page has its number. The name has the room of a × that isn't in sight (#168).
+    fn tab_words(d: &TabData, number: Option<usize>, has_close: bool, t: &Tokens, cx: &App) -> Div {
+        let number = number.map(|number| {
+            div()
+                .id(SharedString::from(format!("tab-number-{}", d.id.0)))
+                .test_support()
+                .flex_none()
+                .font_family(theme::mono_font(cx))
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(SharedString::from(format!("{number:02}")))
+        });
+        let name = div()
+            .id(SharedString::from(format!("tab-name-{}", d.id.0)))
+            .test_support()
+            .flex_1()
+            .min_w_0()
+            .when(has_close, |name| name.me(CLOSE_ROOM))
+            .truncate()
+            .child(d.shown.clone());
+        row_start()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .when(number.is_some(), |words| words.gap(space(1.5)))
+            .children(number)
+            .child(name)
+    }
+
+    /// `fill` in the shape that the theme has its tabs in, for a tab that is no part of the sheet. In a list the tabs
+    /// are one under the other, with no top to be cut at or to hang from.
+    fn shaped(fill: Stateful<Div>, across: bool, cx: &App) -> Stateful<Div> {
+        match theme::tab_shape(cx) {
+            TabShape::Pills => fill.rounded_full(),
+            TabShape::Angled if across => fill.rounded_none().rounded_t(SLANT).corner_shape(CornerShape::Chamfer),
+            TabShape::Ribbons if across => fill.rounded_none().rounded_b(SLANT).corner_shape(CornerShape::Chamfer),
+            TabShape::Plain | TabShape::Angled | TabShape::Ribbons => fill,
+            TabShape::Editorial => fill.rounded_none(),
+        }
     }
 
     /// A tab that isn't the one shown says what its folder holds when the pointer rests on it, in a card that

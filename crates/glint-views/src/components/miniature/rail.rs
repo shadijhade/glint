@@ -8,10 +8,9 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Place, Region, Tokens};
 use crate::{art, t};
 use glint_model::paths::KnownId;
-use glint_model::style::{SheetShape, StickOn, TabsAt};
+use glint_model::style::{RailStyle, SheetShape, StickOn, TabsAt};
 
 /// The room round the sidebar's own card.
-const GAP: f32 = 8.;
 /// How large a place's picture is.
 const PICTURE: f32 = 16.;
 /// And that of a button at the foot, without its name.
@@ -71,18 +70,21 @@ struct Rail {
 
 /// The sidebar: a part of the window, or a card of its own.
 pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
-    let is_card = theme::sheet(brush.cx) == SheetShape::Islands;
+    // A sidebar that floats is a card whatever the files are on.
+    let floats = theme::rail_style(brush.cx) == RailStyle::Floating;
+    let is_card = theme::sheet(brush.cx) == SheetShape::Islands || floats;
+    let gap = f32::from(theme::card_gap(brush.cx));
     let (first, last) = if plan.rail_first {
-        (GAP, GAP / 2.)
+        (gap, gap / 2.)
     } else {
-        (GAP / 2., GAP)
+        (gap / 2., gap)
     };
     let (x, right) = if is_card {
         (plan.rail + first, plan.rail + plan.rail_wide - last)
     } else {
         (plan.rail, plan.rail + plan.rail_wide)
     };
-    let (top, bottom) = (plan.over, brush.high - GAP);
+    let (top, bottom) = (plan.over, brush.high - gap);
     Region::Rail.within(|| {
         if is_card {
             card(brush, Area::new(x, top, right, bottom), None);
@@ -132,6 +134,11 @@ impl Rail {
             .sized(12.)
             .heavy(FontWeight::SEMIBOLD);
         brush.say(text, (self.x + 16., self.y + off), &words);
+        // Ruled as a column of print is.
+        if theme::rail_style(brush.cx) == RailStyle::Ruled {
+            let wide = self.right - self.x - 24.;
+            brush.rule((self.x + 12., self.y + off + 10.), wide, self.t.stroke);
+        }
     }
 
     /// Words as its rows have them: what isn't shown at the moment stands back a little.
@@ -145,7 +152,9 @@ impl Rail {
         let high = row_of(1.75);
         let open = Area::at((self.x + 8., self.y), self.right - self.x - 16., high);
         let mark = theme::tab_mark(brush.cx);
-        brush.mark(open, theme::size::RADIUS_TAB.now(), mark, LineAt::Start);
+        brush.cut(theme::Cornered::Tabs, |brush| {
+            brush.mark(open, theme::size::RADIUS_TAB.now(), &mark, LineAt::Start);
+        });
         on_open_tab(brush.cx).within(|| {
             let (t, middle) = (brush.tokens(), open.middle());
             let folder = art::folder(px(PICTURE), theme::folder_tone(brush.cx), None, brush.cx);
@@ -278,7 +287,7 @@ impl Rail {
     /// Plugins, Themes and Settings at its foot, side by side. None where there is no room for them.
     fn foot(&self, brush: &mut Brush<'_>, bottom: f32) {
         let high = row_of(2.);
-        let top = bottom - GAP - high;
+        let top = bottom - 8. - high;
         if self.y + 6. > top {
             return;
         }

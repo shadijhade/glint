@@ -4573,6 +4573,7 @@ msgstr "עם קו מפריד"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "None"
 msgstr "ללא"
 
@@ -5172,6 +5173,8 @@ msgid "Falling code"
 msgstr "קוד נופל"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Old screen"
 msgstr "מסך ישן"
 
@@ -5319,6 +5322,7 @@ msgid "Your own frame"
 msgstr "מסגרת משלך"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Glass"
 msgstr "זכוכית"
 
@@ -15612,6 +15616,12 @@ msgstr "גופן הכותרות"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Font of numbers"
+msgstr "גופן המספרים"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/text.rs
 msgid "Text size"
 msgstr "גודל טקסט"
 
@@ -15759,6 +15769,42 @@ msgstr "מעל הכול"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "Living backdrop"
+msgstr "רקע חי"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Drifting over the window"
+msgstr "מרחף מעל החלון"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Printed"
+msgstr "מודפס"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Few colors"
+msgstr "מעט צבעים"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Light round what is bright"
+msgstr "הילה סביב מה שבהיר"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Film grain"
+msgstr "גרעיניות סרט"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Shaded corners"
+msgstr "פינות כהות יותר"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Mark on the open tab"
 msgstr "סימון הכרטיסייה הפתוחה"
 
@@ -15811,6 +15857,61 @@ msgstr "פינות התפריטים ותיבות הדו-שיח"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the toolbar"
 msgstr "פינות סרגל הכלים"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of the corners"
+msgstr "צורת הפינות"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How lines are drawn"
+msgstr "אופן ציור הקווים"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Width of lines"
+msgstr "רוחב הקווים"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Shape of tabs"
+msgstr "צורת הכרטיסיות"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How the sidebar stands"
+msgstr "אופן הצגת סרגל הצד"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Lines of the folder tree"
+msgstr "קווי עץ התיקיות"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Room between the window's parts"
+msgstr "המרווח בין חלקי החלון"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Between the folders of the address"
+msgstr "בין התיקיות שבכתובת"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Bars that fill up"
+msgstr "פסים שמתמלאים"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Room between the name's letters"
+msgstr "המרווח בין אותיות השם"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Round the name's letters"
+msgstr "סביב אותיות השם"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -16018,11 +16119,6 @@ msgstr "גוון הדגשה"
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Faded edges"
 msgstr "קצוות דהויים"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Film grain"
-msgstr "גרעיניות סרט"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
@@ -17852,6 +17948,62 @@ msgid "What the whole window is seen through"
 msgstr "מה שדרכו נראה החלון כולו"
 
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "A picture behind the window that is worked out, and can move"
+msgstr "תמונה מחושבת מאחורי החלון, שיכולה לנוע"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Strength of the backdrop"
+msgstr "עוצמת הרקע"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Speed of the backdrop"
+msgstr "מהירות הרקע"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "At nothing it stands still"
+msgstr "באפס הוא עומד במקום"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Size of its shapes"
+msgstr "גודל הצורות שלו"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Specks that fall, rise or drift over everything"
+msgstr "חלקיקים שנופלים, עולים או מרחפים מעל הכול"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Effects over the whole window"
+msgstr "אפקטים על החלון כולו"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "What a corner is where it isn't square"
+msgstr "איך נראית פינה כשאינה ישרה"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of the window's parts"
+msgstr "צורת פינות חלקי החלון"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of files and rows"
+msgstr "צורת פינות הקבצים והשורות"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of tabs"
+msgstr "צורת פינות הכרטיסיות"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of buttons and boxes"
+msgstr "צורת פינות הלחצנים והתיבות"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of menus and dialogs"
+msgstr "צורת פינות התפריטים ותיבות הדו-שיח"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of the toolbar"
+msgstr "צורת פינות סרגל הכלים"
+
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Surfaces"
 msgstr "משטחים"
 
@@ -17866,6 +18018,26 @@ msgstr "מראה את מה שמאחוריה, מטושטש ומעוקל בשול�
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of its own color it has"
 msgstr "כמה צבע משלה יש לה"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Edge of the glass"
+msgstr "שפת הזכוכית"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "As its kind has it"
+msgstr "כמו בסוג הזכוכית"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Surface of the glass"
+msgstr "פני הזכוכית"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Light on the glass"
+msgstr "האור על הזכוכית"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How full a drive is, and how far a copy has come"
+msgstr "כמה כונן מלא וכמה התקדמה העתקה"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Every other row a little darker"
@@ -17914,6 +18086,10 @@ msgstr "מה שכבוי כאן נשאר בתפריטי סרגל הכלים וב�
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "A list in the sidebar, or a row over the files or in the title bar"
 msgstr "רשימה בסרגל הצד, או שורה מעל הקבצים או בשורת הכותרת"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "From a folder of the sidebar to what is in it"
+msgstr "מתיקייה בסרגל הצד אל מה שבתוכה"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -18276,20 +18452,28 @@ msgstr "סגור כרטיסיות אחרות"
 msgid "{names} +{n}"
 msgstr "{names} ועוד {n}"
 
-#. of the toolbar's parts: the theme leaves out some of its buttons.
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Some left out"
-msgstr "חלקם מוסתרים"
-
 #. of the emblem in the window's corner or the sign on its folders: the theme has one of its own.
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Its own"
 msgstr "משלה"
 
+#. of the toolbar's parts: the theme leaves out some of its buttons.
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Some left out"
+msgstr "חלקם מוסתרים"
+
 #. of the light and the dark mode: each has a scene and weather of its own.
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Each its own"
 msgstr "לכל אחד משלו"
+
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Times of day"
+msgstr "שעות היום"
+
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Places with a look of their own"
+msgstr "מקומות עם מראה משלהם"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/theme_gallery/changes.rs

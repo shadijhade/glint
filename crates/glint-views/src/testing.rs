@@ -40,7 +40,7 @@ use glint_core::thumbs::{FolderIcon, Pixels as IconPixels};
 use glint_model::entries::{FileEntry, attr};
 use glint_model::store::AppState;
 #[cfg(test)]
-use glint_model::style::Color;
+use glint_model::style::{Color, Style};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, AppContext as _, ClipboardItem, TestAppContext, VisualTestContext};
 #[cfg(test)]
@@ -193,6 +193,17 @@ pub fn color_drive_bars(cx: &mut VisualTestContext) -> Hsla {
         theme::apply(cx);
     });
     theme::of_color(own)
+}
+
+/// Has the window wear what `change` makes of the style there is, as a theme does that is put on.
+#[cfg(test)]
+pub fn restyle(cx: &mut VisualTestContext, change: impl FnOnce(&mut Style)) {
+    cx.update(|_, cx| {
+        state::update(cx, |s| change(&mut s.style));
+        theme::set_looks(cx, theme::Looks::from(state::settings(cx)));
+        theme::apply(cx);
+    });
+    cx.run_until_parked();
 }
 
 /// Renders a frame, then gives each plain color that something inside the element `id` is filled with.

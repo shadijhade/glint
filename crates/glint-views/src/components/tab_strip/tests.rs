@@ -532,6 +532,41 @@ fn at_the_end(cx: &mut VisualTestContext, id: u32) -> (Pixels, Pixels) {
     }
 }
 
+/// Tabs that are set as print is say the number of their place before their name, whichever way one reads, and tabs of
+/// any other shape say none.
+#[gpui_kit::test]
+fn tabs_that_are_set_as_print_is_have_the_number_of_their_place_before_their_name(cx: &mut TestAppContext) {
+    use glint_model::style::TabShape;
+
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut cx, _) = open(cx, rtl);
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+        let part = |part: &str, id: u32| SharedString::from(format!("tab-{part}-{id}"));
+        for &shape in TabShape::ALL {
+            testing::restyle(&mut cx, |style| style.tab_shape = shape);
+            for id in [1, 2] {
+                let numbered = testing::has_id(&mut cx, part("number", id));
+                assert_eq!(numbered, shape == TabShape::Editorial, "{shape:?}, tab {id}, rtl {rtl}");
+            }
+        }
+        testing::restyle(&mut cx, |style| style.tab_shape = TabShape::Editorial);
+        for id in [1, 2] {
+            let number = testing::by_id(&mut cx, part("number", id)).bounds();
+            let name = testing::by_id(&mut cx, part("name", id)).bounds();
+            let before = if rtl {
+                number.left() >= name.right() - px(0.5)
+            } else {
+                number.right() <= name.left() + px(0.5)
+            };
+            assert!(before, "tab {id}, rtl {rtl}: {number:?} before {name:?}");
+            assert!(number.size.width > px(4.), "{number:?}");
+        }
+        testing::restyle(&mut cx, |style| style.tab_shape = TabShape::default());
+    }
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn a_name_has_the_room_of_its_x_until_that_is_in_sight(cx: &mut TestAppContext) {
     let _guard = testing::lock();

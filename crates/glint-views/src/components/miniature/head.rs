@@ -10,13 +10,14 @@ use crate::components::pane_head::CHIPS;
 use crate::components::pane_head::band::{shares, tone};
 use crate::components::pane_head::cover::{region, washed};
 use crate::components::pane_head::draw::{Looks, cased};
+use crate::components::pane_head::title::ROUND;
 use crate::components::status_bar::summary::Category;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{art, t};
 use glint_model::format::format_count;
 use glint_model::num::nearest_f32;
-use glint_model::style::{Head as Style, HeadAlign, HeadCover, HeadSize};
+use glint_model::style::{Head as Style, HeadAlign, HeadCover, HeadEffect, HeadSize};
 use gpui_kit::{linear_color_stop, linear_gradient};
 
 /// The room at either end of it.
@@ -213,13 +214,13 @@ impl Head {
 
     /// What is behind it and the `facts` under its name, over all of its `area`.
     fn behind(&self, brush: &mut Brush<'_>, area: Area, round: Corners<Pixels>, facts: SharedString) {
-        let ground = self.t.ground.paint();
+        let ground = self.t.ground;
         match self.cover {
             HeadCover::None => {}
-            HeadCover::Block => brush.fill(area, round, ground),
+            HeadCover::Block => brush.ground(area, round, ground),
             HeadCover::Card => {
                 brush.shadow(area, round.top_left);
-                brush.fill(area, round, ground);
+                brush.ground(area, round, ground);
             }
             HeadCover::Scene if art::has_banner(brush.cx) => {
                 let (chosen, second) = (theme::scene(brush.cx), theme::second(brush.cx));
@@ -236,6 +237,7 @@ impl Head {
                 brush.fill(area, round, down);
             }
         }
+        brush.frame(area, art::Frame::Head);
     }
 
     fn title(&self, brush: &Brush<'_>) -> Words {
@@ -243,6 +245,25 @@ impl Head {
             .sized(self.sizes.title)
             .heavy(self.heft)
             .in_font(theme::head_font(brush.cx))
+            .spaced(theme::head_tracking(&self.name, brush.cx))
+    }
+
+    /// The folder's name at `at`, written as `title` says, with what the theme has under and round the letters of a
+    /// head. Colors that run along a name are for the window itself: in a picture of it the name has one.
+    fn say_name(&self, brush: &mut Brush<'_>, at: (f32, f32), title: &Words) {
+        let (color, far, ways): (Hsla, f32, &[(f32, f32)]) = match theme::head(brush.cx).effect {
+            HeadEffect::None | HeadEffect::Gradient => (self.t.foreground, 0., &[]),
+            HeadEffect::Shadow => (black().opacity(0.4), 2., &[(0.4, 1.)]),
+            HeadEffect::Glow => (self.t.primary.opacity(0.2), 2., &ROUND),
+            HeadEffect::Outline => (self.t.background.opacity(1.), 1., &ROUND),
+        };
+        let copy = title.clone().colored(color);
+        for (across, down) in ways {
+            // What is read from the right has what is at its right at its left here.
+            let across = if brush.mirrored { -across } else { *across };
+            brush.say(self.name.clone(), (at.0 + across * far, at.1 + down * far), &copy);
+        }
+        brush.say(self.name.clone(), at, title);
     }
 
     fn facts(&self) -> Words {
@@ -269,7 +290,7 @@ impl Head {
             y += picture + 8.;
         }
         let title = self.title(brush).to(To::Middle).within(to - from);
-        brush.say(self.name.clone(), (middle, y + line / 2.), &title);
+        self.say_name(brush, (middle, y + line / 2.), &title);
         let words = self.facts().to(To::Middle).within(to - from);
         brush.say(world.facts.clone(), (middle, y + line + facts / 2. + 2.), &words);
         if self.style.chips {
@@ -303,14 +324,14 @@ impl Head {
         let x = start + before;
         let title = title.within(to - x);
         if self.one_line {
-            brush.say(self.name.clone(), (x, middle), &title);
+            self.say_name(brush, (x, middle), &title);
             let (at, room) = (x + name_wide + 10., to - x - name_wide - 10.);
             if room > 60. {
                 brush.say(world.facts.clone(), (at, middle + 1.5), &quiet.within(room));
             }
         } else {
             let top = middle - self.block() / 2.;
-            brush.say(self.name.clone(), (x, top + line / 2.), &title);
+            self.say_name(brush, (x, top + line / 2.), &title);
             brush.say(
                 world.facts.clone(),
                 (x, top + line + facts / 2. + 2.),

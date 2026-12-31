@@ -16,6 +16,7 @@ use crate::{state, t, theme};
 use glint_model::format::{format_size, plural};
 use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
+use glint_model::style::RailStyle;
 use theme::{Region, Tokens, region};
 
 /// How wide and high the place of a label's sign is (`space`).
@@ -294,6 +295,7 @@ impl Sidebar {
             .pb(space(0.5))
             .px(space(2.))
             .rounded(theme::size::RADIUS_ROW)
+            .cut_as(theme::Cornered::Rows, cx)
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             // A title that folders are pinned by.
             .when(drop::target_of(row).is_some(), |line| {
@@ -314,11 +316,22 @@ impl Sidebar {
             .when_some(slim, |line, slim| slim.uncover(line));
         // The first is under the line that parts the places from the tabs.
         let rule = slim.filter(|_| !*first).map(|slim| slim.rule(t));
+        // A theme's sidebar can be a column of print: each title has a line under it, as wide as the column.
+        let ruled = (slim.is_none() && theme::rail_style(cx) == RailStyle::Ruled).then(|| {
+            div()
+                .id(("heading-rule", ix))
+                .test_support()
+                .mx(space(2.))
+                .mb(space(1.))
+                .h(theme::line_width(cx))
+                .bg(t.stroke)
+        });
         div()
             .relative()
             .w_full()
             .pt(title_gap(*first))
             .child(line)
+            .children(ruled)
             .children(rule)
             .into_any_element()
     }
@@ -603,7 +616,11 @@ impl Sidebar {
             .and_then(|(total, free)| capacity_bar(total, free, space(1.), CapacityTone::Quiet, cx))
             .or_else(|| holds_place.then(|| div().h(space(1.)).w_full().rounded_full().bg(t.pressed)));
         let name = Self::place_name(label, p.tile);
-        let quiet = div().text_size(theme::size::XS).text_color(t.muted_foreground);
+        // How much room a drive has left, and how much the bin holds.
+        let quiet = div()
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .numbers(cx);
         let line = row_start().items_center().gap(space(2.));
         let line = match (&p.glyph, p.capacity, self.bin.held) {
             // A drive says how much room it has left at the end of its line, where the rail is wide enough for its
@@ -719,6 +736,7 @@ impl Sidebar {
             .w_full()
             .py(row_pad())
             .rounded(theme::size::RADIUS_ROW)
+            .cut_as(theme::Cornered::Rows, cx)
             .border_1()
             .cursor_pointer()
             .text_color(t.foreground.opacity(0.9))
@@ -821,6 +839,7 @@ impl Sidebar {
             .w_full()
             .py(space(1.))
             .rounded(theme::size::RADIUS_ROW)
+            .cut_as(theme::Cornered::Rows, cx)
             .border_1()
             .cursor_pointer()
             .text_size(TREE_TEXT)
@@ -863,7 +882,18 @@ impl Sidebar {
             None => button,
         };
 
-        let mut cell = div().group("row").relative().w_full().pb(space(0.25)).child(button);
+        // The lines of the tree are under the row, and not in a sidebar that opens on hover: its rows move.
+        let lines = slim
+            .is_none()
+            .then(|| super::guides::guides(f.depth, super::guides::depth_of(self.rows.get(ix + 1)), cx))
+            .flatten();
+        let mut cell = div()
+            .group("row")
+            .relative()
+            .w_full()
+            .pb(space(0.25))
+            .children(lines)
+            .child(button);
         cell = cell.children(self.opening_bar(ix, t));
         if has_arrow {
             let opens = rows::Opens {
@@ -955,6 +985,7 @@ impl Sidebar {
             .w_full()
             .py(row_pad())
             .rounded(theme::size::RADIUS_ROW)
+            .cut_as(theme::Cornered::Rows, cx)
             .border_1()
             .border_color(ring(t, look.focused))
             .cursor_pointer()
@@ -1189,6 +1220,7 @@ impl Sidebar {
             .mb(space(0.25))
             .py(row_pad())
             .rounded(theme::size::RADIUS_ROW)
+            .cut_as(theme::Cornered::Rows, cx)
             .border_1()
             .border_color(ring(t, look.focused))
             .cursor_pointer()

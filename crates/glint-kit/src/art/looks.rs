@@ -78,6 +78,17 @@ pub(super) fn own_file(ending: &str, kind: KindIcon, cx: &App) -> Option<Drawing
     }
 }
 
+/// Whether the theme has a drawing for the files whose names end in `ending` alone.
+pub(super) fn has_own_ending(ending: &str, cx: &App) -> bool {
+    let has = |drawings: &Drawings, dark: bool| {
+        !drawings.is_empty() && Drawings::of_ending(ending).is_some_and(|name| drawings.in_mode(&name, dark).is_some())
+    };
+    match worn() {
+        Some(worn) => has(&worn.style.drawings, worn.dark),
+        None => has(theme::drawings(cx), theme::mode_is_dark(cx)),
+    }
+}
+
 /// The theme's own drawing of a half of an open folder: the one in `front` of what is in it, or the one behind it. It is
 /// that of the folder of `place`, or else that of every folder.
 pub(super) fn own_pocket(place: Option<KnownId>, front: bool, cx: &App) -> Option<Drawing> {

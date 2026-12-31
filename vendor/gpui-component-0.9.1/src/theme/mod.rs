@@ -3,8 +3,8 @@ use crate::{
     scroll::ScrollbarMode, sheet::SheetSettings,
 };
 use gpui::{
-    App, GlassMaterial, Global, Hsla, IsZero as _, Pixels, SharedString, Window, WindowAppearance,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, CornerShape, GlassMaterial, Global, Hsla, IsZero as _, Pixels, SharedString,
+    Window, WindowAppearance, prelude::FluentBuilder as _, px,
 };
 pub use gpui_base::{
     ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
@@ -158,6 +158,44 @@ fn scrollbar_motion(mode: ScrollbarMode) -> gpui_base::ScrollbarMotion {
         })
 }
 
+/// Glint: makes the frame that a theme has round a thing, to be put in it over all of it. `None`: nothing to draw.
+pub type PartFrame = Rc<dyn Fn(&App) -> Option<AnyElement>>;
+
+/// Glint: what a theme carves this crate's own buttons, fields and panels as, where that is another way than
+/// everything in the window is carved. Nothing of it at first.
+#[derive(Clone, Default)]
+pub struct Carved {
+    /// What the corners of buttons and fields are cut as. `None`: as everything in the window.
+    pub controls: Option<CornerShape>,
+    /// What the corners of menus and of the other panels that float are cut as. `None`: as everything in the window.
+    pub panels: Option<CornerShape>,
+    /// The frame round a button that looks like one.
+    pub button: Option<PartFrame>,
+    /// The frame round a field to write in.
+    pub field: Option<PartFrame>,
+    /// The frame round a menu or another panel that floats.
+    pub panel: Option<PartFrame>,
+}
+
+impl std::fmt::Debug for Carved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Carved")
+            .field("controls", &self.controls)
+            .field("panels", &self.panels)
+            .field("button", &self.button.is_some())
+            .field("field", &self.field.is_some())
+            .field("panel", &self.panel.is_some())
+            .finish()
+    }
+}
+
+impl Carved {
+    /// The frame `of` a thing, made for one that is drawn now.
+    pub fn frame(of: Option<&PartFrame>, cx: &App) -> Option<AnyElement> {
+        of.and_then(|frame| frame(cx))
+    }
+}
+
 /// The global theme configuration.
 ///
 /// Construct with [`Theme::default`] and assign fields; new fields may be
@@ -211,6 +249,9 @@ pub struct Theme {
     /// Glint: the glass that menus, dialogs, notices and tooltips are made of. Without it they are filled.
     #[serde(skip)]
     pub glass: Option<GlassMaterial>,
+    /// Glint: what a theme carves buttons, fields and panels as.
+    #[serde(skip)]
+    pub carved: Carved,
     /// Whether focused controls draw a ring outside their border, default true.
     ///
     /// The ring is painted outside the element, so any ancestor that clips its
@@ -836,6 +877,7 @@ impl From<&ThemeColor> for Theme {
             window_radius: px(0.),
             shadow: true,
             glass: None,
+            carved: Carved::default(),
             focus_ring: true,
             field_foot: false,
             scrollbar_mode: ScrollbarMode::default(),

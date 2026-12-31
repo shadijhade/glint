@@ -8,13 +8,25 @@ use crate::kit::rtl_line;
 use crate::theme::glass::{self, Pane};
 use crate::theme::{self, Outfit, Region, Tokens, region};
 use crate::{art, i18n};
-use gpui_kit::{GlassMaterial, Result, ShapedLine, TextRun, TransformationMatrix, TruncateFrom, quad};
+use gpui_kit::{
+    CornerShape, FontFeatures, GlassMaterial, Result, ShapedLine, TextRun, TransformationMatrix, TruncateFrom, quad,
+};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::mem;
 use std::sync::Arc;
 
-type ShapedKey = (SharedString, SharedString, u32, u32, [u32; 4], Option<u32>, u32, bool);
+type ShapedKey = (
+    SharedString,
+    SharedString,
+    u32,
+    u32,
+    [u32; 4],
+    Option<u32>,
+    u32,
+    bool,
+    u32,
+);
 
 const MAX_SHAPED: usize = 1024;
 
@@ -84,6 +96,8 @@ pub(super) struct Words {
     /// How wide they are at the most: what is longer ends in "…".
     room: Option<f32>,
     to: To,
+    /// How far apart their letters are set, where that is another way than the font has it.
+    spaced: Option<FontFeatures>,
 }
 
 impl Words {
@@ -96,7 +110,18 @@ impl Words {
             font: None,
             room: None,
             to: To::Start,
+            spaced: None,
         }
+    }
+
+    /// With their letters as far apart as `spaced` says ([`theme::head_tracking`]).
+    pub(super) fn spaced(self, spaced: Option<FontFeatures>) -> Self {
+        Self { spaced, ..self }
+    }
+
+    /// In another `color`.
+    pub(super) fn colored(self, color: Hsla) -> Self {
+        Self { color, ..self }
     }
 
     pub(super) fn sized(self, size: f32) -> Self {
@@ -195,6 +220,8 @@ pub(super) struct Brush<'a> {
     pub(super) mirrored: bool,
     /// How many pixels of the screen one of its own is.
     pub(super) scale: f32,
+    /// What the corners of what is drawn now are cut as.
+    shape: CornerShape,
     strokes: Vec<Stroke>,
 }
 
@@ -202,6 +229,7 @@ impl<'a> Brush<'a> {
     pub(super) fn new(outfit: &'a Outfit, window: &'a mut Window, cx: &'a mut App) -> Self {
         let room = window.viewport_size();
         let scale = window.scale_factor();
+        let shape = theme::corner_shape(cx);
         Self {
             outfit,
             window,
@@ -210,8 +238,23 @@ impl<'a> Brush<'a> {
             high: room.height.into(),
             mirrored: i18n::is_rtl(),
             scale,
+            shape,
             strokes: Vec::with_capacity(256),
         }
+    }
+
+    /// Draws what `draw` draws with its corners cut as the theme cuts those of `thing`.
+    pub(super) fn cut<R>(&mut self, thing: theme::Cornered, draw: impl FnOnce(&mut Self) -> R) -> R {
+        let shape = theme::corner_shape_of(thing, self.cx);
+        self.shaped_as(shape, draw)
+    }
+
+    /// Draws what `draw` draws with its corners cut as `shape`, whatever the theme cuts them as.
+    pub(super) fn shaped_as<R>(&mut self, shape: CornerShape, draw: impl FnOnce(&mut Self) -> R) -> R {
+        let was = mem::replace(&mut self.shape, shape);
+        let drawn = draw(self);
+        self.shape = was;
+        drawn
     }
 
     /// All that was drawn.
@@ -300,11 +343,49 @@ impl<'a> Brush<'a> {
         widths: Edges<Pixels>,
         line: Hsla,
     ) {
+        self.quad(area, round.into(), fill.into(), (widths, line), BorderStyle::default());
+    }
+
+    /// The line round a part of the window, at the sides that `widths` says: drawn as the theme draws its lines, and as
+    /// wide as those are.
+    pub(super) fn ruled(&mut self, area: Area, round: impl Into<Corners<Pixels>>, widths: Edges<Pixels>, line: Hsla) {
+        let wide = theme::line_width(self.cx);
+        let widths = widths.map(|own| if *own > px(0.) { (*own).max(wide) } else { *own });
+        let style = theme::line(self.cx);
+        self.quad(area, round.into(), line.opacity(0.).into(), (widths, line), style);
+    }
+
+    fn quad(
+        &mut self,
+        area: Area,
+        round: Corners<Pixels>,
+        fill: Background,
+        (widths, line): (Edges<Pixels>, Hsla),
+        style: BorderStyle,
+    ) {
         let place = self.place(area);
-        let round = self.turned(round.into()).clamp_radii_for_quad_size(place.size);
+        let round = self.turned(round).clamp_radii_for_quad_size(place.size);
         let (widths, line) = (self.turned_edges(widths), self.thin(line));
-        let quad = quad(place, round, fill, widths, line, BorderStyle::default());
+        let quad = quad(place, round, fill, widths, line, style).corner_shape(self.shape);
         self.strokes.push(Stroke::Fill(quad));
+    }
+
+    /// `ground` over all of `area`: its color, and over that all the colors of one that has many.
+    pub(super) fn ground(&mut self, area: Area, round: impl Into<Corners<Pixels>>, ground: theme::Ground) {
+        let round = round.into();
+        self.fill(area, round, ground.under_picture().paint());
+        if let Some(picture) = ground.picture(self.turned(round)) {
+            self.put(area, picture);
+        }
+    }
+
+    /// The frame that the theme has for `frame`, round all of `area`. Says whether it has one.
+    pub(super) fn frame(&mut self, area: Area, frame: art::Frame) -> bool {
+        let Some(made) = art::frame(frame, self.cx) else {
+            return false;
+        };
+        self.put(area, made);
+        true
     }
 
     /// A line across, `wide` from its start on.
@@ -342,7 +423,8 @@ impl<'a> Brush<'a> {
     /// The mark of an item that is selected, or of the tab and the place that are shown. The line that can be a part of
     /// it is
     /// `at` its edge.
-    pub(super) fn mark(&mut self, area: Area, round: Pixels, mark: theme::Mark, at: LineAt) {
+    pub(super) fn mark(&mut self, area: Area, round: impl Into<Corners<Pixels>>, mark: &theme::Mark, at: LineAt) {
+        let round = round.into();
         if mark.edge.a > 0. {
             self.lined(area, round, mark.fill.paint(), mark.edge);
         } else {
@@ -350,6 +432,10 @@ impl<'a> Brush<'a> {
         }
         if let Some(line) = mark.line {
             self.edge_line(area, line, at);
+        }
+        let roundest = round.top_left.max(round.top_right).max(round.bottom_left);
+        if let Some(trim) = mark.trim(roundest, self.cx) {
+            self.put(area, trim);
         }
     }
 
@@ -395,11 +481,16 @@ impl<'a> Brush<'a> {
             words.room.map(f32::to_bits),
             self.scale.to_bits(),
             self.mirrored,
+            words.spaced.as_ref().map_or(0., FontFeatures::tracking_em).to_bits(),
         );
         if let Some(cached) = SHAPED.with_borrow(|cache| cache.get(&key).cloned()) {
             return cached;
         }
-        let font = Font { weight, ..font(family) };
+        let font = Font {
+            weight,
+            features: words.spaced.clone().unwrap_or_default(),
+            ..font(family)
+        };
         let size = px(words.size);
         let run = |text: &SharedString| TextRun {
             len: text.len(),

@@ -81,7 +81,7 @@ paints! {
     /// The sidebar.
     Sidebar "color-sidebar" blend (sidebar) t!("Sidebar color"), None;
     /// What the files lie on.
-    Sheet "color-sheet" flat (sheet) t!("File list color"), Some(t!("What the files lie on"));
+    Sheet "color-sheet" blend (sheet) t!("File list color"), Some(t!("What the files lie on"));
     /// The head over the files.
     Head "color-head" blend (head) t!("Header color"), Some(t!("Behind the folder's name"));
     /// The toolbar.

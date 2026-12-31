@@ -19,6 +19,7 @@ mod edit;
 mod files;
 mod foot;
 pub mod groups;
+mod guides;
 pub mod hidden;
 mod interact;
 mod keys;
@@ -152,6 +153,7 @@ pub(super) fn shown_here<E: Styled + ParentElement>(row: E, cx: &App) -> E {
     row.bg(mark.fill)
         .border_color(mark.edge)
         .children(mark.line.map(|line| edge_line(line, LineAt::Start)))
+        .children(mark.trim(theme::size::RADIUS_ROW.now(), cx))
 }
 
 /// The rail's width, in rems, from which a drive's line has room for how much is free on it after its whole name

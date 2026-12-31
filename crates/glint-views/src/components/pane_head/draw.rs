@@ -128,11 +128,12 @@ impl Looks {
             return self;
         }
         let style = theme::head(cx);
+        let text = cased(title, style.case);
         let font = Font {
             weight: heft(style.weight),
+            features: theme::head_tracking(&text, cx).unwrap_or_default(),
             ..font(theme::head_font(cx))
         };
-        let text = cased(title, style.case);
         let size = rems(self.title).to_pixels(window.rem_size());
         let run = TextRun {
             len: text.len(),
@@ -585,8 +586,10 @@ impl PaneHead {
             .font_family(theme::head_font(cx))
             .text_size(rems(looks.title))
             .line_height(rems(looks.line))
-            .font_weight(looks.heft(cx))
-            .child(isolate(cased(&head.title, theme::head(cx).case)));
+            .font_weight(looks.heft(cx));
+        let name = isolate(cased(&head.title, theme::head(cx).case));
+        let title = title.when_some(theme::head_tracking(&name, cx), Styled::font_features);
+        let title = super::title::written(title, &name, t, cx);
         // What plugins say of the folder stands behind its name.
         let title = row_start()
             .min_w_0()
@@ -603,6 +606,7 @@ impl PaneHead {
             .test_support()
             .max_w_full()
             .truncate()
+            .numbers(cx)
             .text_size(looks.facts)
             // A line high even when empty (before the listing is in), so the head doesn't grow when words arrive.
             .h(looks.facts + rems(0.25))

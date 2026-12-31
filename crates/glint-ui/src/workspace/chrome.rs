@@ -53,6 +53,7 @@ impl Workspace {
             .border_b_0()
             .text_color(theme::tokens(cx).foreground)
             .dots(theme::button_dots(cx))
+            .signs(crate::art::window_signs(cx))
     }
 
     pub(super) fn mark_nodes() -> Vec<Node> {
@@ -277,12 +278,31 @@ impl Workspace {
     }
 }
 
+impl Workspace {
+    /// Tells the theme what kind of place the pane with the keyboard shows, for one that is another in some: the
+    /// window in front does, and the others are as that one is.
+    fn follow_place(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if !window.is_window_active() {
+            return;
+        }
+        let explorer = explorer::explorer(cx).read(cx);
+        let kind = explorer
+            .active_tab()
+            .and_then(|tab| self.known_place.kind(tab, explorer.known_folders()));
+        if theme::place(cx) != kind {
+            // Once this frame is drawn: the theme is not to change under it.
+            cx.defer(move |cx| theme::set_place(cx, kind));
+        }
+    }
+}
+
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("workspace");
         parts::begin(window);
         self.cue_stages(window, cx);
         self.follow_active_pane(cx);
+        self.follow_place(window, cx);
         self.follow_slim(window, cx);
         // Its room changes with the window's width and with what else is in it.
         self.sync_preview(window, cx);
@@ -316,7 +336,7 @@ impl Render for Workspace {
             .track_focus(&self.focus)
             .relative()
             .size_full()
-            .bg(theme::window_ground(cx))
+            .ground(theme::window_ground(cx), Corners::default())
             .text_color(t.foreground)
             .text_size(theme::size::SM)
             // Text starts at the reading direction's start edge (text alignment is inherited by everything below).
@@ -366,7 +386,14 @@ impl Render for Workspace {
                 crate::art::stickers(theme::stickers(cx), StickOn::Top, Corners::default(), cx)
                     .map(|stuck| self.beside_docked(stuck, window).bottom(self.trial_high(cx))),
             )
+            .children(
+                crate::art::emitters(theme::emitters(cx), StickOn::Top, cx)
+                    .map(|specks| self.beside_docked(specks, window).bottom(self.trial_high(cx))),
+            )
             .children(crate::art::film(theme::film(cx), Corners::default(), cx))
+            // What is done to the picture of the whole window, and what has its glass lit from where the pointer is.
+            .children(crate::art::post_effects(cx))
+            .children(theme::glass::follows_pointer(cx))
             .children(self.docked_overlay(window, cx))
             .children(self.trial_bar(cx))
             .into_any_element()

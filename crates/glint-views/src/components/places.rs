@@ -3,14 +3,16 @@
 
 use crate::components::address_bar::{Root, RootKind, roots};
 use crate::components::menus::{Entry, Node, Run};
-use crate::explorer::{Explorer, KnownFolder, NavOptions};
+use crate::explorer::{Explorer, KnownFolder, NavOptions, Tab};
 use crate::kit::prelude::*;
 use crate::kit::{drive_icon, known_icon};
 use crate::{t, theme};
 use glint_core::fsx::DriveKind;
+use glint_model::entries::FileEntry;
 use glint_model::format::format_size;
 use glint_model::location::{Location, Place};
 use glint_model::paths::{KnownId, into_text};
+use glint_model::style::PlaceKind;
 use std::sync::Arc;
 
 /// The deepest known folder a folder is, or is in, kept until the folder or the list of known folders changes. Who draws
@@ -21,6 +23,9 @@ pub struct KnownPlace {
     /// newer list, which would then look like this one.
     asked: Option<(Location, Arc<[KnownFolder]>)>,
     answer: Option<KnownId>,
+    /// The list of files that was last asked whether programs are written in its folder, and the answer. Holding the
+    /// list keeps its allocation from being reused by a newer one.
+    code: Option<(Arc<[FileEntry]>, bool)>,
 }
 
 impl KnownPlace {
@@ -49,6 +54,97 @@ impl KnownPlace {
         };
         Some(theme::place_light(place, cx))
     }
+
+    /// What kind of place `tab` shows, for a theme that is another in some: what a search found, the inside of an
+    /// archive, a place of Glint's own, a folder that programs are written in, or the nearest of the `known` folders
+    /// it is in. None for any other.
+    pub fn kind(&mut self, tab: &Tab, known: &Arc<[KnownFolder]>) -> Option<PlaceKind> {
+        if tab.find.is_some() {
+            return Some(PlaceKind::Search);
+        }
+        match &tab.location {
+            Location::Place(Place::ThisPc | Place::Plugin(_)) | Location::Device(_) => None,
+            Location::Place(Place::RecycleBin) => Some(PlaceKind::Recycle),
+            Location::Place(Place::Recent) => Some(PlaceKind::Recent),
+            Location::Place(Place::Gallery) => Some(PlaceKind::Gallery),
+            Location::Archive { .. } => Some(PlaceKind::Archive),
+            Location::Disk(_) => {
+                if self.is_of_code(tab) {
+                    return Some(PlaceKind::Code);
+                }
+                Some(match self.of(&tab.location, known)? {
+                    KnownId::Home => PlaceKind::Home,
+                    KnownId::Desktop => PlaceKind::Desktop,
+                    KnownId::Documents => PlaceKind::Documents,
+                    KnownId::Downloads => PlaceKind::Downloads,
+                    KnownId::Pictures => PlaceKind::Pictures,
+                    KnownId::Music => PlaceKind::Music,
+                    KnownId::Videos => PlaceKind::Videos,
+                })
+            }
+        }
+    }
+
+    /// Whether programs are written in the folder that `tab` shows: it has what such a folder has. Its files are gone
+    /// through once for each list of them.
+    fn is_of_code(&mut self, tab: &Tab) -> bool {
+        let Some(listing) = &tab.listing else {
+            return false;
+        };
+        match &self.code {
+            Some((asked, answer)) if Arc::ptr_eq(asked, &listing.entries) => *answer,
+            _ => {
+                let answer = listing
+                    .entries
+                    .iter()
+                    .any(|entry| is_of_a_project(&entry.name, entry.dir));
+                self.code = Some((Arc::clone(&listing.entries), answer));
+                answer
+            }
+        }
+    }
+}
+
+/// The files that say of the folder they are in that programs are written there, the endings of others that do, and the
+/// folders of programs that keep versions.
+const PROJECT_FILES: [&str; 14] = [
+    "cargo.toml",
+    "package.json",
+    "pyproject.toml",
+    "go.mod",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "cmakelists.txt",
+    "makefile",
+    "gemfile",
+    "composer.json",
+    "pubspec.yaml",
+    "deno.json",
+    "requirements.txt",
+];
+const PROJECT_ENDINGS: [&str; 3] = [".sln", ".csproj", ".vcxproj"];
+const PROJECT_FOLDERS: [&str; 3] = [".git", ".hg", ".svn"];
+
+/// Whether what is called `name` says so: the folder of a program that keeps versions, or a file that says what a
+/// program is built from.
+fn is_of_a_project(name: &str, folder: bool) -> bool {
+    // A tree that is checked out beside its versions has a file of that name.
+    if PROJECT_FOLDERS.iter().any(|kept| name.eq_ignore_ascii_case(kept)) {
+        return true;
+    }
+    !folder
+        && (PROJECT_FILES.iter().any(|file| name.eq_ignore_ascii_case(file))
+            || PROJECT_ENDINGS.iter().any(|ending| ends_with(name, ending)))
+}
+
+/// Whether `name` ends with `ending`, in any case.
+fn ends_with(name: &str, ending: &str) -> bool {
+    name.len() > ending.len()
+        && name.is_char_boundary(name.len() - ending.len())
+        && name
+            .get(name.len() - ending.len()..)
+            .is_some_and(|end| end.eq_ignore_ascii_case(ending))
 }
 
 /// The deepest of `known` that `folder` is, or is in.
@@ -157,5 +253,32 @@ mod tests {
         // Another folder is looked up in the same list.
         let moved_taxes = Location::parse("D:\\Documents\\Taxes");
         assert_eq!(place.of(&moved_taxes, &moved), Some(KnownId::Documents));
+    }
+
+    #[test]
+    fn a_folder_that_programs_are_written_in_is_known_by_what_is_in_it() {
+        let says_so = [
+            (".git", true),
+            (".GIT", false),
+            ("Cargo.toml", false),
+            ("package.json", false),
+            ("Glint.sln", false),
+            ("größe.csproj", false),
+            ("Makefile", false),
+        ];
+        for (name, folder) in says_so {
+            assert!(is_of_a_project(name, folder), "{name}");
+        }
+        let says_nothing = [
+            ("Cargo.toml", true),
+            ("notes.txt", false),
+            (".sln", false),
+            ("sln", false),
+            ("git", true),
+            ("日本語", false),
+        ];
+        for (name, folder) in says_nothing {
+            assert!(!is_of_a_project(name, folder), "{name}");
+        }
     }
 }

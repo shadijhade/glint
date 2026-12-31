@@ -27,6 +27,8 @@ enum Written {
     Text,
     /// The names of folders and pages, over what is in them.
     Head,
+    /// Sizes, dates and counts.
+    Numbers,
     Code,
 }
 
@@ -36,6 +38,7 @@ impl Written {
         match self {
             Written::Text => &s.font,
             Written::Head => &s.head_font,
+            Written::Numbers => &s.number_font,
             Written::Code => &s.code_font,
         }
     }
@@ -45,6 +48,7 @@ impl Written {
             let chosen = match self {
                 Written::Text => &mut s.font,
                 Written::Head => &mut s.head_font,
+                Written::Numbers => &mut s.number_font,
                 Written::Code => &mut s.code_font,
             };
             family.clone_into(chosen);
@@ -57,7 +61,7 @@ impl Written {
         match self {
             Written::Text => own.text,
             // As all text is.
-            Written::Head => theme::ui_font(cx),
+            Written::Head | Written::Numbers => theme::ui_font(cx),
             Written::Code => own.code,
         }
     }
@@ -112,7 +116,7 @@ fn faces(written: Written, families: Option<&[Family]>, chosen: &str, cx: &mut A
     let mut faces = vec![Face {
         family: SharedString::default(),
         written_in: own.clone(),
-        title: if written == Written::Head {
+        title: if matches!(written, Written::Head | Written::Numbers) {
             t!("The font of the text")
         } else {
             t!("Default ({font})", font = own.clone())
@@ -155,13 +159,13 @@ pub(crate) struct TextPanel {
     /// The fonts installed, once they are read.
     families: Option<Vec<Family>>,
     reading: Task<()>,
-    lists: [(Written, Entity<Faces>); 3],
+    lists: [(Written, Entity<Faces>); 4],
     _subscriptions: Vec<Subscription>,
 }
 
 impl TextPanel {
     pub(crate) fn new(backend: &Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let lists = [Written::Text, Written::Head, Written::Code].map(|written| {
+        let lists = [Written::Text, Written::Head, Written::Numbers, Written::Code].map(|written| {
             let list = cx.new(|cx| SelectState::new(SearchableVec::new(Vec::new()), None, window, cx).searchable(true));
             (written, list)
         });
@@ -277,6 +281,7 @@ impl TextPanel {
         let own = Settings::default();
         let changed = !s.font.is_empty()
             || !s.head_font.is_empty()
+            || !s.number_font.is_empty()
             || !s.code_font.is_empty()
             || s.font_size != own.font_size
             || s.text_weight != own.text_weight;
@@ -286,6 +291,7 @@ impl TextPanel {
                     state::update(cx, |s| {
                         let own = Settings::default();
                         (s.font, s.head_font, s.code_font) = (own.font, own.head_font, own.code_font);
+                        s.number_font = own.number_font;
                         (s.font_size, s.text_weight) = (own.font_size, own.text_weight);
                     });
                 })
@@ -302,6 +308,7 @@ impl Render for TextPanel {
             Self::sample(&t, cx),
             self.list(Written::Text, "settings-font", t!("Font"), &t),
             self.list(Written::Head, "settings-head-font", t!("Font of titles"), &t),
+            self.list(Written::Numbers, "settings-number-font", t!("Font of numbers"), &t),
             SettingsView::choice(
                 named("font-size", t!("Text size"), None),
                 &s.font_size,

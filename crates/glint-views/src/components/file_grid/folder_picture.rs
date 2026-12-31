@@ -175,8 +175,9 @@ impl Render for FolderPicture {
         }
         let readable = on_this_disk(&self.folder);
         let label = readable.then(|| label_of(&self.folder.path, cx)).flatten();
-        // This large, a theme's own drawing is to be seen, and not what is stuck on it.
-        if art::has_own_folder(cx) {
+        // This large, a theme's own drawing is to be seen, and not what is stuck on it: it has no pocket, but where
+        // the theme has drawn it open too.
+        if !art::folder_opens(None, cx) {
             return labeled_folder(label, &[], across, cx);
         }
         let size = PrintSize {

@@ -137,6 +137,11 @@ impl Knobs {
             // All of it is seen where the window has no color of its own.
             "desktop" => theme::backdrop_on(cx) && style.palette(dark).window.is_some(),
             "color-accent" => style.accent == style::AccentFrom::Own,
+            "backdrop-strength" | "backdrop-speed" | "backdrop-scale" => style.backdrop.is_some(),
+            // What glass is like is chosen where something is made of it.
+            "glass-edge" | "glass-finish" | "glass-light" => {
+                style.glass.on != style::GlassOn::None || !style.materials.is_empty()
+            }
             slot if slot.starts_with("head-") && slot != "head-size" => style.head.size != style::HeadSize::Hidden,
             _ => true,
         }

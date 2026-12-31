@@ -11,6 +11,7 @@ use crate::components::preview::{FoundAt, Passage, Quoted, SheetRow};
 use crate::explorer::Hit;
 use crate::i18n::Separator;
 use crate::plugins::draw::{is_at_its_end, on_a_line};
+use crate::theme::Numbers as _;
 use glint_core::doctext::Place;
 use glint_model::num::usize_from_u64;
 use glint_model::quote::Quote;
@@ -172,10 +173,22 @@ pub(in crate::components::file_list) fn header_count(count: usize, size: Option<
 
 /// A plain column cell: a clipped line of small muted text; numbers that compare by their ends sit at the end.
 pub(super) fn text_cell(width: Pixels, text: String, end: bool, t: &Tokens) -> AnyElement {
+    number_cell(width, text, end, None, t)
+}
+
+/// [`text_cell`] for what says a number, in the family that was chosen for `numbers`.
+pub(super) fn number_cell(
+    width: Pixels,
+    text: String,
+    end: bool,
+    numbers: Option<&SharedString>,
+    t: &Tokens,
+) -> AnyElement {
     let cell = div()
         .w(width)
         .flex_none()
         .truncate()
+        .in_numbers(numbers)
         .text_size(theme::size::XS)
         .text_color(t.muted_foreground);
     let cell = if end { cell.text_end() } else { cell.text_start() };
@@ -184,7 +197,13 @@ pub(super) fn text_cell(width: Pixels, text: String, end: bool, t: &Tokens) -> A
 
 /// When it was taken: the date the file says in text close to the foreground's, else (for a picture or video that
 /// doesn't say) its modified date, dimmer. The tooltip says which.
-pub(super) fn taken_cell(i: usize, width: Pixels, media: &MediaCells, t: &Tokens) -> AnyElement {
+pub(super) fn taken_cell(
+    i: usize,
+    width: Pixels,
+    media: &MediaCells,
+    numbers: Option<&SharedString>,
+    t: &Tokens,
+) -> AnyElement {
     let color = if media.taken_says {
         t.foreground.opacity(0.8)
     } else {
@@ -195,6 +214,7 @@ pub(super) fn taken_cell(i: usize, width: Pixels, media: &MediaCells, t: &Tokens
         .w(width)
         .flex_none()
         .truncate()
+        .in_numbers(numbers)
         .text_start()
         .text_size(theme::size::XS)
         .text_color(color)
@@ -287,6 +307,7 @@ pub(super) fn date_cell(
     text: SharedString,
     title: (i64, bool),
     hot: bool,
+    numbers: Option<&SharedString>,
     t: &Tokens,
 ) -> AnyElement {
     row_start()
@@ -295,6 +316,7 @@ pub(super) fn date_cell(
         .flex_none()
         .gap(space(1.5))
         .overflow_hidden()
+        .in_numbers(numbers)
         .text_size(theme::size::XS)
         .text_color(t.muted_foreground)
         .when(hot, |this| {
@@ -319,7 +341,13 @@ pub(super) fn date_cell(
 }
 
 /// The size: at the end of its cell, over a bar showing its share of the biggest here.
-pub(super) fn size_cell(width: Pixels, text: String, percent: u32, t: &Tokens) -> AnyElement {
+pub(super) fn size_cell(
+    width: Pixels,
+    text: String,
+    percent: u32,
+    numbers: Option<&SharedString>,
+    t: &Tokens,
+) -> AnyElement {
     let bar = (percent > 0).then(|| {
         let bar = div()
             .absolute()
@@ -341,6 +369,7 @@ pub(super) fn size_cell(width: Pixels, text: String, percent: u32, t: &Tokens) -
         .overflow_hidden()
         .rounded(theme::size::RADIUS_SM)
         .px(space(1.))
+        .in_numbers(numbers)
         .text_size(theme::size::XS)
         .text_color(t.muted_foreground)
         .children(bar)

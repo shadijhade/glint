@@ -23,6 +23,7 @@ mod edit_menu;
 mod follows;
 mod ground;
 pub mod joined;
+pub mod meter;
 pub mod parts;
 mod presence;
 
@@ -78,6 +79,7 @@ pub mod prelude {
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
     pub use crate::theme::glass::Floats as _;
+    pub use crate::theme::{Grounded as _, Numbers as _, Sculpted as _};
     pub use gpui_kit::prelude::*;
     pub use gpui_kit::*;
     // With gpui-kit's test-support, `gpui_kit::*` brings GPUI's own `test` macro, which would shadow Rust's
@@ -298,22 +300,14 @@ pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx:
     } else {
         tone.fill(t)
     };
-    Some(
-        row_start()
-            .h(height)
-            .w_full()
-            .overflow_hidden()
-            .rounded_full()
-            // See-through, so the empty part shows on the chrome as well as on the sheet.
-            .bg(t.pressed)
-            .child(
-                div()
-                    .h_full()
-                    .w(gpui_kit::relative(glint_model::num::nearest_f32(used)))
-                    .rounded_full()
-                    .bg(fill),
-            ),
-    )
+    // The empty part is see-through, so it shows on the chrome as well as on the sheet.
+    Some(meter::meter(
+        glint_model::num::nearest_f32(used),
+        height,
+        t.pressed,
+        fill,
+        cx,
+    ))
 }
 
 /// A thin bar that says something is being read: the glint sweeping from the start edge to the end, again and

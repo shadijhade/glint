@@ -4,7 +4,7 @@
 use super::palette::{as_color, of_color};
 use glint_model::style::Fill;
 use gpui_kit::prelude::*;
-use gpui_kit::{Background, Corners, Div, Hsla, Pixels, Stateful, div, linear_color_stop, linear_gradient};
+use gpui_kit::{Background, Corners, Div, Hsla, Pixels, div, linear_color_stop, linear_gradient};
 
 /// A fill as it is drawn, on its way to another one too. [`Fill`] is one as it is chosen.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -141,6 +141,22 @@ impl Ground {
         }
     }
 
+    /// Whether what is under it is seen through its picture, where it has one.
+    fn is_seen_through(self) -> bool {
+        self.rich.is_some_and(|rich| rich.seen < 1.)
+    }
+
+    /// What is to be under its picture, for what puts that there itself ([`Self::picture`]): this, or nothing where the
+    /// picture is seen through, so that it is there once.
+    #[must_use]
+    pub fn under_picture(self) -> Self {
+        if self.is_seen_through() {
+            Self::plain(self.from.opacity(0.))
+        } else {
+            self
+        }
+    }
+
     /// Its picture, over all of what it fills, whose corners are `round`: there for a fill of more than two colors, or
     /// of colors that go another way than along a line, and for no other. It is the first thing in what it fills, over
     /// [`Self::paint`] and under all else ([`Grounded::ground`] puts both there).
@@ -186,15 +202,18 @@ pub trait Grounded: Sized {
     fn ground(self, ground: Ground, round: impl Into<Corners<Pixels>>) -> Self;
 }
 
-impl Grounded for Div {
-    fn ground(self, ground: Ground, round: impl Into<Corners<Pixels>>) -> Self {
-        self.bg(ground.paint()).children(ground.picture(round))
+/// `it` filled with `ground`, its corners `round`.
+fn grounded<E: Styled + ParentElement>(it: E, ground: Ground, round: Corners<Pixels>) -> E {
+    match ground.picture(round) {
+        // What is seen through is there once: its picture alone, with no color under it that would be seen through it.
+        Some(picture) if ground.is_seen_through() => it.child(picture),
+        picture => it.bg(ground.paint()).children(picture),
     }
 }
 
-impl Grounded for Stateful<Div> {
+impl<E: Styled + ParentElement> Grounded for E {
     fn ground(self, ground: Ground, round: impl Into<Corners<Pixels>>) -> Self {
-        self.bg(ground.paint()).children(ground.picture(round))
+        grounded(self, ground, round.into())
     }
 }
 

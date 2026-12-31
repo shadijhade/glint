@@ -20,6 +20,7 @@ use crate::kit::isolate_name;
 use crate::kit::prelude::*;
 use crate::plugins::Signs;
 use crate::plugins::draw::{sign, sign_words};
+use crate::theme::glass::{OnPane as _, Pane, is_glass};
 use crate::theme::{self, Ground, Region, region};
 use crate::{i18n, t};
 use glint_model::entries::{
@@ -576,7 +577,9 @@ fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> Any
     let (square, status) = badges(frame, i, entry, square, (plate, corners), cx);
     let (square, seen, comment) = marks_corner(frame, i, entry, square, (plate, corners), cx);
     let square = scrub_and_lego(frame, i, entry, square, cx);
-    let line = line_of(frame, entry);
+    let (line, counted) = line_of(frame, entry);
+    // A size and a count are set as numbers are, and where an item is found is words.
+    let numbers = counted.then(|| theme::number_font(cx)).flatten();
     // A folder read ahead says what it holds on the line where a file says its size: while the pointer is on its
     // tile, and on the tile the keyboard is on. One whose size was measured keeps saying that.
     let peek = (entry.dir && line.is_empty())
@@ -629,7 +632,7 @@ fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> Any
                     let ghost = frame.rest.as_ref().and_then(|rest| rest.name_of(&entry.path));
                     tile.child(words(match ghost {
                         Some(name) => ghost_line(i, name, t),
-                        None => peek_line(i, shown_focus, peek, line, t),
+                        None => peek_line(i, shown_focus, peek, line, numbers.as_ref(), t),
                     }))
                 }),
         );
@@ -637,17 +640,19 @@ fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> Any
     in_its_place(frame, i, entry, cell, picture, cx)
 }
 
-/// The line under the name of `entry`: where it is, in a list of items from many folders, or else its size.
-fn line_of(frame: &Frame, entry: &FileEntry) -> String {
+/// The line under the name of `entry`: where it is, in a list of items from many folders, or else its size. And
+/// whether it is the size, or stands where that would.
+fn line_of(frame: &Frame, entry: &FileEntry) -> (String, bool) {
     let location = if frame.place.located() && !frame.place.gallery() {
         where_of(&frame.scope, entry)
     } else {
         String::new()
     };
     if location.is_empty() {
-        size_text(entry, frame.place.located(), frame.sizes.as_deref(), frame.measuring)
+        let size = size_text(entry, frame.place.located(), frame.sizes.as_deref(), frame.measuring);
+        (size, true)
     } else {
-        location
+        (location, false)
     }
 }
 
@@ -754,6 +759,12 @@ fn picture_square(frame: &Frame, spot: Spot, entry: &FileEntry, cx: &App) -> (Di
         // The icon that a folder was given in Windows, before all that Glint would draw it as.
         _ if entry.dir && face.is_of_windows() => {
             lowered_by(face.lowered(thumb, icon_px, cx), face.drawn(px(icon_px), true, cx))
+        }
+        // A place's folder that the theme has drawn open holds its pictures as any other does.
+        (Some(known), [front, behind @ ..]) if crate::art::has_own_pocket(Some(known), cx) => {
+            let tone = theme::place_tone(theme::Place::Known(known), cx);
+            let open = crate::art::folder_holding(Some(known), px(icon_px), tone, front, behind.first(), cx);
+            framed(open).child(div().id(("file-grid-prints", i)).test_support().absolute().inset_0())
         }
         // Documents, Pictures…: the folder in the place's own color, its sign on it.
         (Some(known), _) => framed(crate::art::known_folder(known, px(icon_px), cx)),
@@ -1088,6 +1099,15 @@ fn tile_box(
     } else {
         theme::size::RADIUS_TILE.now()
     };
+    // A theme's frame round a card is the line of one that isn't marked.
+    let card = (theme::tiles(cx) == style::Tiles::Card)
+        .then(|| crate::art::frame(crate::art::Frame::Card, cx))
+        .flatten();
+    let border = if card.is_some() && !selected && fill != Fill::Dropping {
+        border.opacity(0.)
+    } else {
+        border
+    };
     option(i, paint, aria, line)
         .flex()
         .flex_col()
@@ -1095,11 +1115,17 @@ fn tile_box(
         .px(space(1.5))
         .pt(space(2.))
         .rounded(round)
+        .cut_as(theme::Cornered::Rows, cx)
         .border_1()
         .border_color(border)
         .bg(background)
         .text_color(theme::tokens(cx).foreground)
         .when(on_paper, |tile| tile.shadow(theme::elevation::raised(cx)))
+        // Of the material a theme says cards are made of.
+        .when(is_card(cx) && is_glass(Pane::Card, cx), |tile| {
+            tile.pane(Pane::Card, background, cx)
+        })
+        .children(card)
         .when(fill == Fill::Easing, |tile| {
             tile.child(crate::components::file_list::calm::easing_fill(
                 ("file-grid-select", (frame.fresh_turn << 24) | i),
@@ -1114,6 +1140,11 @@ fn tile_box(
             mark.line
                 .filter(|_| selected && fill != Fill::Dropping)
                 .map(|line| edge_line(line, LineAt::Foot)),
+        )
+        .children(
+            (selected && fill != Fill::Dropping)
+                .then(|| mark.trim(round, cx))
+                .flatten(),
         )
         .when(fill == Fill::Dropping && frame.opening.is_some(), |tile| {
             let color = theme::tokens(cx).primary;
@@ -1196,8 +1227,16 @@ fn ghost_line(i: usize, name: &Arc<str>, t: &theme::Tokens) -> AnyElement {
         .into_any_element()
 }
 
-/// The line under the name: what a folder read ahead holds, or the size or place.
-fn peek_line(i: usize, shown_focus: bool, peek: Option<&Peek>, line: String, t: &theme::Tokens) -> AnyElement {
+/// The line under the name: what a folder read ahead holds, or the size or place. In the font for `numbers`, where it
+/// says any and one was chosen.
+fn peek_line(
+    i: usize,
+    shown_focus: bool,
+    peek: Option<&Peek>,
+    line: String,
+    numbers: Option<&SharedString>,
+    t: &theme::Tokens,
+) -> AnyElement {
     let under = div()
         .h(space(4.))
         .w_full()
@@ -1206,7 +1245,8 @@ fn peek_line(i: usize, shown_focus: bool, peek: Option<&Peek>, line: String, t: 
         .whitespace_nowrap()
         .text_ellipsis()
         .text_size(theme::size::XXS)
-        .text_color(t.muted_foreground);
+        .text_color(t.muted_foreground)
+        .in_numbers(numbers);
     match peek {
         Some(peek) => {
             let under = under

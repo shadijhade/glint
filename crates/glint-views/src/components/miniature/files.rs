@@ -137,19 +137,21 @@ fn line(brush: &mut Brush<'_>, row: Area, (nth, file): (usize, &File), columns: 
     let (t, round) = (brush.tokens(), theme::size::RADIUS_ROW.now());
     let selected = nth == SELECTED;
     let rows = theme::rows(brush.cx);
-    match rows {
-        // What marks a card lies on the card.
-        Rows::Cards if selected => brush.fill(row, round, t.card),
-        Rows::Cards => brush.lined(row, round, t.card, t.stroke),
-        Rows::Plain | Rows::Ruled if look.stripes && nth % 2 == 1 && !selected => {
-            brush.fill(row, round, theme::stripe(&t));
+    brush.cut(theme::Cornered::Rows, |brush| {
+        match rows {
+            // What marks a card lies on the card.
+            Rows::Cards if selected => brush.fill(row, round, t.card),
+            Rows::Cards => brush.lined(row, round, t.card, t.stroke),
+            Rows::Plain | Rows::Ruled if look.stripes && nth % 2 == 1 && !selected => {
+                brush.fill(row, round, theme::stripe(&t));
+            }
+            Rows::Plain | Rows::Ruled => {}
         }
-        Rows::Plain | Rows::Ruled => {}
-    }
-    if selected {
-        let mark = theme::selected_mark(false, brush.cx);
-        brush.mark(row, round, mark, LineAt::Start);
-    }
+        if selected {
+            let mark = theme::selected_mark(false, brush.cx);
+            brush.mark(row, round, &mark, LineAt::Start);
+        }
+    });
     if rows == Rows::Ruled {
         brush.rule((row.x, row.bottom), row.wide(), theme::ruling(&t));
     }
@@ -283,20 +285,28 @@ fn tile(brush: &mut Brush<'_>, grid: &Grid, cell: Area, file: &File, (print, sel
     } else {
         theme::size::RADIUS_TILE.now()
     };
-    if on_paper {
-        brush.shadow(area, round);
-    }
-    if is_card(brush.cx) {
-        brush.lined(area, round, t.card, t.stroke);
-    }
-    if selected {
-        let mark = theme::selected_mark(false, brush.cx);
-        let edge = if mark.edge.a > 0. {
-            mark.edge
-        } else {
-            t.primary.opacity(0.38)
-        };
-        brush.mark(area, round, theme::Mark { edge, ..mark }, LineAt::Foot);
+    // A theme's frame round a card is the line of one that isn't marked.
+    let framed = theme::tiles(brush.cx) == Tiles::Card && art::has_frame(art::Frame::Card, brush.cx);
+    brush.cut(theme::Cornered::Rows, |brush| {
+        if on_paper {
+            brush.shadow(area, round);
+        }
+        if is_card(brush.cx) {
+            let line = if framed { t.stroke.opacity(0.) } else { t.stroke };
+            brush.lined(area, round, t.card, line);
+        }
+        if selected {
+            let mark = theme::selected_mark(false, brush.cx);
+            let edge = if mark.edge.a > 0. {
+                mark.edge
+            } else {
+                t.primary.opacity(0.38)
+            };
+            brush.mark(area, round, &theme::Mark { edge, ..mark }, LineAt::Foot);
+        }
+    });
+    if framed {
+        brush.frame(area, art::Frame::Card);
     }
     let on = if selected { marked(brush.cx) } else { Region::now() };
     on.within(|| what_is_in(brush, grid, (cell, area.wide() - 14.), file, print));

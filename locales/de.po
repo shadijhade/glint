@@ -4699,6 +4699,7 @@ msgstr "Mit Linie abgesetzt"
 
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "None"
 msgstr "Keine"
 
@@ -5298,6 +5299,8 @@ msgid "Falling code"
 msgstr "Fallender Code"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Old screen"
 msgstr "Alter Bildschirm"
 
@@ -5445,6 +5448,7 @@ msgid "Your own frame"
 msgstr "Eigener Rahmen"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Glass"
 msgstr "Glas"
 
@@ -15759,6 +15763,12 @@ msgstr "Schriftart der Titel"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Font of numbers"
+msgstr "Schriftart der Zahlen"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/text.rs
 msgid "Text size"
 msgstr "Textgröße"
 
@@ -15906,6 +15916,42 @@ msgstr "Über allem"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "Living backdrop"
+msgstr "Lebendiger Hintergrund"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Drifting over the window"
+msgstr "Was über das Fenster treibt"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Printed"
+msgstr "Gedruckt"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Few colors"
+msgstr "Wenige Farben"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Light round what is bright"
+msgstr "Lichtschein um Helles"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Film grain"
+msgstr "Filmkorn"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Shaded corners"
+msgstr "Dunklere Ecken"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Mark on the open tab"
 msgstr "Markierung der offenen Registerkarte"
 
@@ -15958,6 +16004,61 @@ msgstr "Ecken von Menüs und Dialogen"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the toolbar"
 msgstr "Ecken der Symbolleiste"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of the corners"
+msgstr "Form der Ecken"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How lines are drawn"
+msgstr "Wie Linien gezeichnet werden"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Width of lines"
+msgstr "Breite der Linien"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Shape of tabs"
+msgstr "Form der Registerkarten"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How the sidebar stands"
+msgstr "Wie die Seitenleiste steht"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Lines of the folder tree"
+msgstr "Linien des Ordnerbaums"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Room between the window's parts"
+msgstr "Abstand zwischen den Fensterteilen"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Between the folders of the address"
+msgstr "Zwischen den Ordnern der Adresse"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Bars that fill up"
+msgstr "Balken, die sich füllen"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Room between the name's letters"
+msgstr "Abstand zwischen den Buchstaben des Namens"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Round the name's letters"
+msgstr "Um die Buchstaben des Namens"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -16165,11 +16266,6 @@ msgstr "Akzenttönung"
 #: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Faded edges"
 msgstr "Verblassende Ränder"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Film grain"
-msgstr "Filmkorn"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
@@ -17963,6 +18059,62 @@ msgid "What the whole window is seen through"
 msgstr "Wodurch das ganze Fenster zu sehen ist"
 
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "A picture behind the window that is worked out, and can move"
+msgstr "Ein berechnetes Bild hinter dem Fenster, das sich bewegen kann"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Strength of the backdrop"
+msgstr "Stärke des Hintergrunds"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Speed of the backdrop"
+msgstr "Tempo des Hintergrunds"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "At nothing it stands still"
+msgstr "Bei null steht er still"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Size of its shapes"
+msgstr "Größe seiner Formen"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Specks that fall, rise or drift over everything"
+msgstr "Teilchen, die über allem fallen, steigen oder treiben"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Effects over the whole window"
+msgstr "Effekte über dem ganzen Fenster"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "What a corner is where it isn't square"
+msgstr "Wie eine Ecke aussieht, wo sie nicht eckig ist"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of the window's parts"
+msgstr "Eckenform der Fensterteile"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of files and rows"
+msgstr "Eckenform von Dateien und Zeilen"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of tabs"
+msgstr "Eckenform der Registerkarten"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of buttons and boxes"
+msgstr "Eckenform von Schaltflächen und Feldern"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of menus and dialogs"
+msgstr "Eckenform von Menüs und Dialogen"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Cut of the toolbar"
+msgstr "Eckenform der Symbolleiste"
+
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Surfaces"
 msgstr "Flächen"
 
@@ -17977,6 +18129,26 @@ msgstr "Es zeigt, was dahinter ist, unscharf und an den Rändern gebogen"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of its own color it has"
 msgstr "Wie viel eigene Farbe es hat"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Edge of the glass"
+msgstr "Kante des Glases"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "As its kind has it"
+msgstr "Wie bei dieser Glasart"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Surface of the glass"
+msgstr "Oberfläche des Glases"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Light on the glass"
+msgstr "Licht auf dem Glas"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How full a drive is, and how far a copy has come"
+msgstr "Wie voll ein Laufwerk ist und wie weit eine Kopie ist"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Every other row a little darker"
@@ -18031,6 +18203,10 @@ msgid "A list in the sidebar, or a row over the files or in the title bar"
 msgstr ""
 "Eine Liste in der Seitenleiste oder eine Reihe über den Dateien oder in der "
 "Titelleiste"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "From a folder of the sidebar to what is in it"
+msgstr "Von einem Ordner der Seitenleiste zu dem, was darin ist"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -18397,20 +18573,28 @@ msgstr "Andere Registerkarten schließen"
 msgid "{names} +{n}"
 msgstr "{names} +{n}"
 
-#. of the toolbar's parts: the theme leaves out some of its buttons.
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Some left out"
-msgstr "Einige ausgeblendet"
-
 #. of the emblem in the window's corner or the sign on its folders: the theme has one of its own.
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Its own"
 msgstr "Eigenes"
 
+#. of the toolbar's parts: the theme leaves out some of its buttons.
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Some left out"
+msgstr "Einige ausgeblendet"
+
 #. of the light and the dark mode: each has a scene and weather of its own.
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Each its own"
 msgstr "Unterschiedlich"
+
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Times of day"
+msgstr "Tageszeiten"
+
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Places with a look of their own"
+msgstr "Orte mit eigenem Aussehen"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/theme_gallery/changes.rs

@@ -474,8 +474,8 @@ impl FileGrid {
             scope: RelativeTo::new(&pane.searched),
             lane: pane.lane,
             thumbs: self.thumbs.clone(),
-            // A theme's own drawing of a folder has no pocket for them.
-            covers: (state::settings(cx).grid.folder_pictures && !crate::art::has_own_folder(cx))
+            // A theme's own drawing of a folder has no pocket for them, but where it has drawn one open too.
+            covers: (state::settings(cx).grid.folder_pictures && crate::art::some_folder_opens(cx))
                 .then(|| self.covers.clone()),
             facts: self.facts.clone(),
             facts_key: pane.view_key,

@@ -5,7 +5,7 @@
 //! where it is over them, and not covered: what the window is made of (Mica, the light, a wallpaper) goes on under the
 //! sidebar as it always does.
 
-use super::sheet::{CARD_GAP, Sheet};
+use super::sheet::Sheet;
 use crate::components::slim::{self, Slim};
 use crate::components::tab_strip::menu as tab_menu;
 use crate::components::{menus, preview};
@@ -13,7 +13,7 @@ use crate::kit::prelude::*;
 use crate::state;
 use crate::theme::{self, motion};
 use crate::workspace::{SIDEBAR_GRIP, Workspace};
-use glint_model::style::{SheetShape, SidebarAt, TabsAt};
+use glint_model::style::{RailStyle, SheetShape, SidebarAt, TabsAt};
 use gpui_kit::base::{SignedDuration, Transition, transition};
 use gpui_kit::{Background, DispatchPhase, Hitbox, HitboxBehavior, Task};
 use std::cell::Cell;
@@ -209,8 +209,9 @@ impl Workspace {
         let open = transition("sidebar-opens", to, way, window, cx).clamp(0., 1.);
         let style = &state::settings(cx).style;
         // The room round the card that it is on, and the line round that: before what is in it, and in all.
-        let (before, round) = if style.sheet == SheetShape::Islands {
-            (CARD_GAP + px(1.), CARD_GAP * 1.5 + px(2.))
+        let floats = theme::rail_style(cx) == RailStyle::Floating;
+        let (before, round) = if style.sheet == SheetShape::Islands || floats {
+            (theme::card_gap(cx) + px(1.), theme::card_gap(cx) * 1.5 + px(2.))
         } else {
             (px(0.), px(0.))
         };
@@ -245,7 +246,7 @@ impl Workspace {
         let Drawn { strip, now, slim, .. } = drawn;
         // Between two cards the gap is the files' too, so that the sidebar's card lies on them.
         let gap = if sheet.shape == SheetShape::Islands {
-            CARD_GAP / 2.
+            theme::card_gap(cx) / 2.
         } else {
             px(0.)
         };
@@ -387,11 +388,11 @@ fn beyond(sheet: Sheet, from: Pixels) -> Div {
 /// What parts the open sidebar from the files that it is over from `wide` on: its line, and its shadow on them. A card has a
 /// line of its own.
 fn edge(slim: Slim, wide: Pixels, sheet: Sheet, cx: &App) -> Div {
-    let is_card = sheet.shape == SheetShape::Islands;
+    let is_card = sheet.rail_is_card();
     let strip = |reach: Pixels, fill: Background| {
         let strip = div().absolute().top_0().w(reach).bg(fill);
         let strip = if is_card {
-            strip.bottom(CARD_GAP)
+            strip.bottom(theme::card_gap(cx))
         } else {
             strip.bottom_0()
         };

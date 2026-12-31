@@ -3,7 +3,6 @@
 //! shown is a part of these rows. Everything else is under them.
 
 use super::layout::FLAT_BAR_HEIGHT;
-use super::sheet::CARD_GAP;
 use crate::components::pane_head;
 use crate::components::tab_strip::{self, TabStrip};
 use crate::kit::joined::rows_fill;
@@ -55,7 +54,7 @@ impl Workspace {
     /// The room between the rows and what is under them.
     fn under_rows(&self, cx: &App) -> Pixels {
         match self.sheet(cx).shape {
-            SheetShape::Card | SheetShape::Islands if self.has_rows(cx) => CARD_GAP,
+            SheetShape::Card | SheetShape::Islands if self.has_rows(cx) => theme::card_gap(cx),
             _ => px(0.),
         }
     }

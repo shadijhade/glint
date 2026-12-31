@@ -7,7 +7,7 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Region};
 use crate::workspace::{LIGHT_TURNS_IN, Workspace};
 use crate::{explorer, state};
-use glint_model::style::{GlowFrom, SheetShape, StickOn};
+use glint_model::style::{GlowFrom, RailStyle, SheetShape, StickOn};
 use std::time::Instant;
 
 /// The light behind the window, and while it turns, the one it is leaving.
@@ -74,15 +74,19 @@ impl Workspace {
     pub(super) fn behind(&mut self, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         crate::art::set_scale(window.scale_factor());
         let light = self.light(window, cx);
-        let (light, scene) = match wallpaper::backdrop(window, cx) {
-            Some(picture) => (picture, None),
-            None => (light, crate::art::scene(window, cx)),
+        // A picture of the person's own is not drawn over by one that a theme works out.
+        let (light, scene, backdrop) = if let Some(picture) = wallpaper::backdrop(window, cx) {
+            (picture, None, None)
+        } else {
+            let backdrop = Region::Window.within(|| crate::art::backdrop(Corners::default(), cx));
+            (light, crate::art::scene(window, cx), backdrop)
         };
-        let (pattern, weather, stuck) = Region::Window.within(|| {
+        let (pattern, weather, specks, stuck) = Region::Window.within(|| {
             let (ink, t) = (theme::texture_color(cx), theme::settled(cx));
             (
                 crate::art::pattern(theme::texture(cx), ink, t, 1., Corners::default(), cx),
                 crate::art::weather(theme::sky(cx), 1., cx),
+                crate::art::emitters(theme::emitters(cx), StickOn::Window, cx),
                 crate::art::stickers(theme::stickers(cx), StickOn::Window, Corners::default(), cx),
             )
         });
@@ -90,9 +94,11 @@ impl Workspace {
         layer()
             .child(parts::probe(Part::Window))
             .child(light)
+            .children(backdrop)
             .children(scene)
             .children(pattern)
             .children(weather)
+            .children(specks)
             .children(self.rail_ground(window, cx))
             .children(stuck)
     }
@@ -110,7 +116,7 @@ impl Workspace {
                     part.left_0()
                 }
             };
-            let whole = || at_edge(div()).w(self.sidebar_width).bg(ground);
+            let whole = || at_edge(div()).w(self.sidebar_width).ground(ground, Corners::default());
             let over = self.over_body(cx);
             let from = if self.has_tabs_in_title(cx) { over } else { px(0.) };
             let Some(slim) = self.slim_now() else {
@@ -134,7 +140,9 @@ impl Workspace {
 
     /// Whether the sidebar is a part of the window that has a color of its own from its top to its foot.
     pub(super) fn rail_stands_apart(cx: &App) -> bool {
-        theme::stands_apart(Region::Rail, cx) && state::settings(cx).style.sheet != SheetShape::Islands
+        let on_card =
+            state::settings(cx).style.sheet == SheetShape::Islands || theme::rail_style(cx) == RailStyle::Floating;
+        theme::stands_apart(Region::Rail, cx) && !on_card
     }
 
     /// The light: fullest where it was chosen to come from, and under everything (the sheet is a veil over it, so nothing cuts

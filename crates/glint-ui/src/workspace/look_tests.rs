@@ -14,7 +14,9 @@ use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::store::Backdrop;
 use glint_model::style::{
-    BarEdge, BarShape, Lines, Motif, SheetShape, SidebarAt, Spot, StickOn, Sticker, Style, TabsAt,
+    BarEdge, BarShape, Buttons, CardGap, CornerShape, CrumbStyle, HeadEffect, HeadTracking, LineStyle, LineWidth,
+    Lines, Marks, MeterStyle, Motif, RailStyle, SheetShape, SidebarAt, Spot, StickOn, Sticker, Style, TabShape, TabsAt,
+    TreeGuides,
 };
 use gpui_kit::component::Theme;
 use gpui_kit::test::TestWindowExt as _;
@@ -141,6 +143,169 @@ fn every_shape_of_the_window_has_all_its_parts_where_they_were_put(cx: &mut Test
             testing::set_rtl(false);
         }
     }
+}
+
+/// A frame as a theme draws one, for `color`.
+fn frame(color: &str) -> String {
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22"
+        fill="none" stroke="{color}" stroke-width="2"/><rect id="slice" x="8" y="8" width="8" height="8"/></svg>"#
+    )
+}
+
+/// A style that has at once what a theme can carve and what it can have behind, on and over the window: frames round
+/// every part, buttons and pockets of its own, glass, a backdrop, specks and what is done to the whole picture.
+fn everything_at_once() -> Style {
+    let sign = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></svg>"#;
+    let frames = ["sheet", "card", "panel", "head", "bar", "selected", "field", "button"];
+    let mut drawings: serde_json::Map<String, serde_json::Value> = frames
+        .iter()
+        .map(|part| (format!("frame-{part}"), frame("@accent").into()))
+        .collect();
+    for own in [
+        "btn-min",
+        "btn-max",
+        "btn-close",
+        "folder-back",
+        "folder-front",
+        "ext-txt",
+    ] {
+        drawings.insert(own.to_owned(), sign.into());
+    }
+    let style = serde_json::json!({
+        "cornerShape": "notch", "cornerShapeTabs": "step", "cornerShapeControls": "chamfer",
+        "cornerShapePanels": "squircle", "cornerShapeBar": "chamfer", "cornerShapeRows": "squircle",
+        "lineStyle": "double", "lineWidth": "thick", "cardGap": "wide", "railStyle": "floating",
+        "treeGuides": "curved", "tabShape": "angled", "tabs": "top", "meterStyle": "striped", "crumbStyle": "ribbons",
+        "headTracking": "wide", "headEffect": "outline", "headCover": "card", "buttons": "own", "sheet": "card",
+        "marks": "frame", "tiles": "card", "glass": "all",
+        "material": {"bevelProfile": "doubleRidge", "finish": "linen", "rimIntensity": 200},
+        "materials": {"cards": {"blur": 0}, "head": {"finish": "brushedMetal"}},
+        "backdropFx": "nebula", "emitters": [{"draw": "spark"}, {"draw": "ring", "on": "files"}],
+        "postFx": {"crt": true, "bloom": true, "grain": true, "vignette": true},
+        "drawings": drawings,
+    });
+    serde_json::from_value(style).expect("a style")
+}
+
+/// Styles that carve the window as a theme can: every way of each such choice once with the rest as it comes, those that
+/// move the window's parts in every shape that goes with them, and one that has everything at once.
+fn carved() -> Vec<Style> {
+    let mut all = vec![everything_at_once()];
+    let mut one = |change: &dyn Fn(&mut Style)| {
+        let mut style = Style::default();
+        change(&mut style);
+        all.push(style);
+    };
+    for &shape in CornerShape::ALL {
+        one(&|style| style.shape = shape);
+    }
+    for &line in LineStyle::ALL {
+        one(&|style| (style.line_style, style.line_width, style.lines) = (line, LineWidth::Thick, Lines::Bold));
+    }
+    for &rail in RailStyle::ALL {
+        for &sheet in SheetShape::ALL {
+            for gap in [CardGap::Compact, CardGap::Airy] {
+                one(&|style| (style.rail, style.sheet, style.card_gap) = (rail, sheet, gap));
+            }
+        }
+    }
+    for &shape in TabShape::ALL {
+        for &tabs in TabsAt::ALL {
+            one(&|style| (style.tab_shape, style.tabs) = (shape, tabs));
+        }
+    }
+    for &guides in TreeGuides::ALL {
+        one(&|style| style.guides = guides);
+    }
+    for &meter in MeterStyle::ALL {
+        one(&|style| style.meter = meter);
+    }
+    for &crumbs in CrumbStyle::ALL {
+        one(&|style| style.crumbs = crumbs);
+    }
+    for &tracking in HeadTracking::ALL {
+        for &effect in HeadEffect::ALL {
+            one(&|style| (style.head.tracking, style.head.effect) = (tracking, effect));
+        }
+    }
+    for &buttons in Buttons::ALL {
+        one(&|style| style.buttons = buttons);
+    }
+    for &marks in Marks::ALL {
+        one(&|style| (style.marks, style.tab_marks) = (marks, Some(marks)));
+    }
+    all
+}
+
+#[gpui_kit::test]
+fn a_window_that_a_theme_carves_has_all_its_parts_where_they_were_put(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace(cx);
+    visual.simulate_resize(size(px(1280.), px(800.)));
+    for rtl in [false, true] {
+        testing::set_rtl(rtl);
+        for style in carved() {
+            look_at(&mut visual, &style, rtl);
+        }
+    }
+    testing::set_rtl(false);
+    // And none of it is in the way of drawing a window that is narrow and low.
+    visual.simulate_resize(size(px(420.), px(320.)));
+    for style in carved() {
+        let shape = (style.shape, style.rail, style.tab_shape, style.tabs, style.sheet);
+        wear(&mut visual, style);
+        assert!(parts_of(&mut visual).contains_key(&Part::Files), "{shape:?}: no files");
+    }
+}
+
+/// A sidebar that floats is a card of its own under every sheet: it stands off the window's edge by the room there is
+/// between cards, at the side where one begins to read.
+#[gpui_kit::test]
+fn a_sidebar_that_floats_stands_off_the_windows_edge_by_the_room_between_cards(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace(cx);
+    let window = size(px(1280.), px(800.));
+    visual.simulate_resize(window);
+    // How far it is from the edge it stands at, and from the window's foot.
+    let off = |visual: &mut VisualTestContext, rtl: bool| {
+        let sidebar = parts_of(visual)[&Part::Sidebar];
+        let aside = if rtl {
+            window.width - sidebar.right()
+        } else {
+            sidebar.left()
+        };
+        (aside, window.height - sidebar.bottom())
+    };
+    wear(&mut visual, Style::default());
+    let (aside, under) = off(&mut visual, false);
+    assert!(
+        aside <= px(1.) && under <= px(1.),
+        "as it comes it is the window's edge: {aside:?}, {under:?}"
+    );
+    for rtl in [false, true] {
+        testing::set_rtl(rtl);
+        for &sheet in SheetShape::ALL {
+            for &gap in CardGap::ALL {
+                let style = Style {
+                    rail: RailStyle::Floating,
+                    sheet,
+                    card_gap: gap,
+                    ..Style::default()
+                };
+                wear(&mut visual, style);
+                let (apart, (aside, under)) = (px(gap.px()), off(&mut visual, rtl));
+                for side in [aside, under] {
+                    let is_apart = side >= apart && side <= apart + px(4.);
+                    assert!(
+                        is_apart,
+                        "{sheet:?} {gap:?}, rtl {rtl}: {aside:?} and {under:?} for {apart:?}"
+                    );
+                }
+            }
+        }
+    }
+    testing::set_rtl(false);
 }
 
 /// What Windows moves the window by where the pointer is, or what else of the window's frame is there.

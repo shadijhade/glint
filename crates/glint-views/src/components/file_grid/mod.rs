@@ -854,6 +854,11 @@ impl FileGrid {
         self.follow_focus(&pane, &measured);
         self.look_again(&pane, &mut measured, cx);
         self.track_scroll(&pane, &measured, cx);
+        // What is stuck on the window can go a little of the way the files go: those of the pane the keyboard is in.
+        if !pane.inactive {
+            let by = self.scroll.0.borrow().base_handle.offset();
+            crate::art::files_scrolled(by, window, cx);
+        }
 
         // Files dragged over the grid light the folder tile they would go into, or the whole grid; a drag that has
         // ended (or left the window) lights nothing, whatever was last seen.

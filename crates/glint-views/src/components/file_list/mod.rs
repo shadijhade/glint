@@ -1494,6 +1494,11 @@ impl FileList {
     ) -> impl IntoElement + use<> {
         let measure = self.width_probe(cx);
         let thumb = Thumb::of(&self.scroll, window, cx);
+        // What is stuck on the window can go a little of the way the files go: those of the pane the keyboard is in.
+        if !frame.inactive {
+            let by = self.scroll.0.borrow().base_handle.offset();
+            crate::art::files_scrolled(by, window, cx);
+        }
         let (first, page) = self.in_view(&frame.rows, window);
         let whereabouts = thumb.label(&frame.rows, first, page, view.sort.key, cx);
         let (gone, along) = frame

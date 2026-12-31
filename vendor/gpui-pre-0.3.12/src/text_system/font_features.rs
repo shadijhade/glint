@@ -8,9 +8,35 @@ use schemars::{JsonSchema, json_schema};
 pub struct FontFeatures(pub Arc<Vec<(String, u32)>>);
 
 impl FontFeatures {
+    /// Glint: what says, among a font's features, how far apart its letters are set. No font has a feature of this
+    /// name: the text system takes it out and spaces the letters itself. Its value is [`Self::TRACKING_NONE`] for
+    /// letters as the font has them, and one more for each thousandth of the font's size that is put after a letter.
+    pub const TRACKING: &'static str = "trak";
+
+    /// Glint: the value of [`Self::TRACKING`] that changes nothing.
+    pub const TRACKING_NONE: u32 = 1000;
+
     /// Disables `calt`.
     pub fn disable_ligatures() -> Self {
         Self(Arc::new(vec![("calt".into(), 0)]))
+    }
+
+    /// Glint: features that set each letter `em` of the font's size further from the next than the font has it, or
+    /// nearer where that is below zero. Between half the size nearer and the whole size further.
+    pub fn tracking(em: f32) -> Self {
+        let thousandths = (em.clamp(-0.5, 1.) * 1000.).round() as i32;
+        let value = (Self::TRACKING_NONE as i32 + thousandths) as u32;
+        Self(Arc::new(vec![(Self::TRACKING.into(), value)]))
+    }
+
+    /// Glint: how much further from the next each letter is set than the font has it, as a share of the font's size.
+    pub fn tracking_em(&self) -> f32 {
+        self.0
+            .iter()
+            .find(|(feature, _)| feature == Self::TRACKING)
+            .map_or(0., |(_, value)| {
+                (*value as f32 - Self::TRACKING_NONE as f32) / 1000.
+            })
     }
 
     /// Get the tag name list of the font OpenType features

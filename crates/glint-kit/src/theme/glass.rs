@@ -6,14 +6,14 @@
 //! far it blurs and bends, what its edge is cut as, what its surface is, where its light comes from. What it makes of
 //! black and of white behind it stays what its kind has, whatever a theme says: that is what text is read on.
 
-use super::{Ground, Tokens, apply, elevation, style, tokens};
+use super::{Cornered, Ground, Grounded, Sculpted as _, Tokens, apply, elevation, style, tokens};
 use glint_model::style::{
     BevelProfile, Depth, Finish, GlassKind, GlassOn, LightMode, MaterialSpec, Pane as Part, Style,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, DispatchPhase, GlassFinish, GlassLight, GlassMaterial, GlassProfile, Hsla, MouseMoveEvent, Pixels, Styled,
-    canvas, px, transparent_black,
+    App, Corners, DispatchPhase, GlassFinish, GlassLight, GlassMaterial, GlassProfile, Hsla, MouseMoveEvent, Pixels,
+    Styled, canvas, px, transparent_black,
 };
 use std::cell::Cell;
 
@@ -432,21 +432,47 @@ pub trait OnPane: Styled + Sized {
 
 impl<E: Styled> OnPane for E {}
 
-/// Something that floats over the window.
-pub trait Floats: OnPane {
-    /// What a menu has: a line round it, its colors and its shadow, or the glass it is made of. Its corners are its own.
+/// A part of the window that things are put in: filled, with all the colors of a fill that has many, or made of glass.
+pub trait OnRichPane: OnPane + Grounded {
+    /// [`OnPane::pane`], with the picture of a fill that has one, whose corners are `round`. It is asked for before
+    /// anything is put in: the picture is under all of that.
     #[must_use]
-    fn floats(self, cx: &App) -> Self {
-        let t = tokens(cx);
-        self.border_1()
-            .border_color(t.stroke)
-            .text_color(t.popover_foreground)
-            .shadow(elevation::floating(cx))
-            .pane(Pane::Floating, Ground::plain(t.popover), cx)
+    fn rich_pane(self, pane: Pane, fill: Ground, round: impl Into<Corners<Pixels>>, cx: &App) -> Self {
+        if is_glass(pane, cx) {
+            self.pane(pane, fill, cx)
+        } else {
+            self.ground(fill, round)
+        }
     }
 }
 
-impl<E: OnPane> Floats for E {}
+impl<E: OnPane + Grounded> OnRichPane for E {}
+
+/// Something that floats over the window.
+pub trait Floats: OnPane + ParentElement {
+    /// What a menu has: a line round it, its colors and its shadow, or the glass it is made of. Its corners are its own,
+    /// cut as the theme cuts panels, and the theme's frame for a panel is round it where it has one: that is its line then.
+    #[must_use]
+    fn floats(self, cx: &App) -> Self {
+        let t = tokens(cx);
+        let frame = crate::art::frame(crate::art::Frame::Panel, cx);
+        let line = if frame.is_some() {
+            t.stroke.opacity(0.)
+        } else {
+            t.stroke
+        };
+        self.border_1()
+            .border_color(line)
+            .ruled(cx)
+            .cut_as(Cornered::Panels, cx)
+            .text_color(t.popover_foreground)
+            .shadow(elevation::floating(cx))
+            .pane(Pane::Floating, Ground::plain(t.popover), cx)
+            .children(frame)
+    }
+}
+
+impl<E: OnPane + ParentElement> Floats for E {}
 
 #[cfg(test)]
 mod tests {

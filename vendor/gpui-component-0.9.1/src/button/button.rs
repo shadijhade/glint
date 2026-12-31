@@ -643,6 +643,16 @@ impl RenderOnce for Button {
             _ => self.size,
         });
         let has_content = self.icon.is_some() || self.label.is_some() || !children.is_empty();
+        // Glint: cut as the theme cuts controls, and in the frame it has for a button where this looks like one: the
+        // frame is its line then.
+        let cut = cx.theme().carved.controls;
+        let frame = (!style.no_padding() && !style.is_ghost())
+            .then(|| crate::Carved::frame(cx.theme().carved.button.as_ref(), cx))
+            .flatten();
+        let line = {
+            let framed = frame.is_some();
+            move |color: Hsla| if framed { color.opacity(0.) } else { color }
+        };
         // Only borderless variants use this; the others tint their border.
         let focus_line = if style.no_padding() {
             FocusLine::Outside
@@ -730,8 +740,9 @@ impl RenderOnce for Button {
                     .when(self.border_edges.top, |this| this.border_t_1())
                     .when(self.border_edges.bottom, |this| this.border_b_1())
             })
+            .when_some(cut, |this, cut| this.corner_shape(cut))
             .when(!self.disabled && !selected, |this| {
-                this.border_color(normal_style.border)
+                this.border_color(line(normal_style.border))
                     .bg(normal_style.bg)
                     .text_color(normal_style.fg)
                     .when(normal_style.underline, |this| this.text_decoration_1())
@@ -742,7 +753,7 @@ impl RenderOnce for Button {
                             let active_style = style.active(self.outline, cx);
                             let this = this
                                 .bg(active_style.bg)
-                                .border_color(active_style.border)
+                                .border_color(line(active_style.border))
                                 .text_color(active_style.fg);
                             // Glint: a button gives under a press (drawn a little small while
                             // held; paint only, so nothing around it moves).
@@ -768,7 +779,7 @@ impl RenderOnce for Button {
                 }
                 let hover_style = style.hovered(self.outline, cx);
                 this.bg(hover_style.bg)
-                    .border_color(hover_style.border)
+                    .border_color(line(hover_style.border))
                     .text_color(hover_style.fg)
             })
             .line_height(relative(1.25))
@@ -838,7 +849,7 @@ impl RenderOnce for Button {
                 .selected(|style| {
                     style
                         .bg(selected_style.bg)
-                        .border_color(selected_style.border)
+                        .border_color(line(selected_style.border))
                         .text_color(selected_style.fg)
                         .refine_style(&instance_style)
                 })
@@ -846,7 +857,7 @@ impl RenderOnce for Button {
                     style
                         .bg(disabled_style.bg)
                         .text_color(disabled_style.fg)
-                        .border_color(disabled_style.border)
+                        .border_color(line(disabled_style.border))
                         .shadow_none()
                         .refine_style(&instance_style)
                 })
@@ -868,6 +879,7 @@ impl RenderOnce for Button {
         .tab_index(self.tab_index)
         .tab_stop(self.tab_stop)
         .child(content)
+        .children(frame)
         // Fade the whole button while loading, so every variant is dimmed by
         // the same amount. Fading `bg`, `border` and `fg` one by one instead
         // only shows up on variants that have a background to begin with:

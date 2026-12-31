@@ -191,11 +191,17 @@ impl<T: Styled + Sized> ThemeStyled for T {
         let theme = cx.theme();
         // No border: the edge is the ring inside `popover_shadow`, which is how
         // shadcn draws it and the only way the shadow can show through it.
-        self.bg(theme.popover)
+        // Glint: cut as the theme cuts panels.
+        let panel = self
+            .bg(theme.popover)
             .text_color(theme.popover_foreground)
             .shadow(popover_shadow(popover_ring(cx), 1.))
-            .rounded(theme.radius)
-            .glass_style(cx)
+            .rounded(theme.radius);
+        match theme.carved.panels {
+            Some(cut) => panel.corner_shape(cut),
+            None => panel,
+        }
+        .glass_style(cx)
     }
 
     fn glass_style(self, cx: &App) -> Self {

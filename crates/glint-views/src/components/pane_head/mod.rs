@@ -45,6 +45,7 @@ mod rest;
 #[cfg(test)]
 mod tests;
 mod tiled;
+pub(crate) mod title;
 mod written;
 
 pub use band::shares;

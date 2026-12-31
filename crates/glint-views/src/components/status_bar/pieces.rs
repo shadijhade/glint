@@ -167,6 +167,7 @@ impl StatusBar {
                     .role(Role::Status)
                     .aria_label(crate::kit::spoken(text))
                     .test_support()
+                    .numbers(cx)
                     // Words longer than the room beside the island end in an ellipsis.
                     .when(wide.side > 0., |counts| counts.max_w(px(wide.side)).overflow_hidden())
                     .when(line.lift != px(0.), |counts| counts.relative().top(line.lift))

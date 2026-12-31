@@ -207,6 +207,8 @@ impl RenderOnce for NumberInput {
             .flex_1()
             .input_h(self.size)
             .rounded(cx.theme().radius)
+            // Glint: cut as the theme cuts controls.
+            .when_some(cx.theme().carved.controls, |this, cut| this.corner_shape(cut))
             .when(self.appearance, |this| {
                 this.bg(bg)
                     .border_1()

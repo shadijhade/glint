@@ -45,6 +45,7 @@ pub struct TitleBar {
     children: SmallVec<[AnyElement; 1]>,
     on_close_window: Option<Rc<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>>,
     dots: Option<WindowDots>,
+    signs: Option<WindowSigns>,
 }
 
 /// Glint: the colors of the window's buttons drawn as dots.
@@ -55,6 +56,19 @@ pub struct WindowDots {
     pub close: Hsla,
 }
 
+/// Glint: one of the window's buttons, for whoever draws its sign.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowSign {
+    Minimize,
+    Maximize,
+    /// The one that makes a window that is as large as the screen as it was again.
+    Restore,
+    Close,
+}
+
+/// Glint: draws the sign of one of the window's buttons in place of the one this draws. `None`: this draws its own.
+pub type WindowSigns = Rc<dyn Fn(WindowSign, &mut Window, &mut App) -> Option<AnyElement>>;
+
 impl TitleBar {
     /// Create a new TitleBar.
     pub fn new() -> Self {
@@ -63,7 +77,15 @@ impl TitleBar {
             children: SmallVec::new(),
             on_close_window: None,
             dots: None,
+            signs: None,
         }
+    }
+
+    /// Glint: has `signs` draw the signs of the window's buttons. What is pressed for each stays as it was, and so does
+    /// what shows that the pointer is on it.
+    pub fn signs(mut self, signs: Option<WindowSigns>) -> Self {
+        self.signs = signs;
+        self
     }
 
     /// Glint: draws the window's buttons as dots of these colors, each with its sign while the pointer is over them. What
@@ -209,6 +231,16 @@ impl ControlIcon {
         }
     }
 
+    /// Glint: which of the buttons it is, for whoever draws its sign.
+    fn sign(&self) -> WindowSign {
+        match self {
+            Self::Minimize => WindowSign::Minimize,
+            Self::Restore => WindowSign::Restore,
+            Self::Maximize => WindowSign::Maximize,
+            Self::Close { .. } => WindowSign::Close,
+        }
+    }
+
     /// Glint: the color of its dot.
     fn dot(&self, dots: WindowDots) -> Hsla {
         match self {
@@ -219,16 +251,20 @@ impl ControlIcon {
     }
 }
 
-/// Glint: one of the window's buttons, and its color where they are dots.
+/// Glint: one of the window's buttons, its color where they are dots, and who draws its sign where another does.
 #[derive(IntoElement)]
-struct Control(ControlIcon, Option<WindowDots>);
+struct Control(ControlIcon, Option<WindowDots>, Option<WindowSigns>);
 
 /// Glint: the group the three are, whose dots show their signs together.
 const CONTROLS: &str = "window-controls";
 
 impl RenderOnce for Control {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self(this, dots) = self;
+        let Self(this, dots, signs) = self;
+        // Glint: a sign of another's, where the buttons are no dots.
+        let own = signs
+            .filter(|_| dots.is_none())
+            .and_then(|signs| signs(this.sign(), window, cx));
         // Glint: gray while another window is in front, and square where corners are.
         let dot = dots.map(|dots| {
             let resting = cx.theme().foreground.opacity(0.22);
@@ -255,12 +291,12 @@ impl RenderOnce for Control {
                         .child(sign),
                 )
         });
-        this.render(dot, cx)
+        this.render(dot, own, cx)
     }
 }
 
 impl ControlIcon {
-    fn render(self, dot: Option<gpui::Div>, cx: &mut App) -> impl IntoElement {
+    fn render(self, dot: Option<gpui::Div>, own: Option<AnyElement>, cx: &mut App) -> impl IntoElement {
         let is_linux = cfg!(target_os = "linux");
         let is_windows = cfg!(target_os = "windows");
         let hover_fg = self.hover_fg(cx);
@@ -310,9 +346,10 @@ impl ControlIcon {
                     }
                 })
             })
-            .map(|this| match dot {
-                Some(dot) => this.child(dot),
-                None => this.child(Icon::new(self.icon()).small()),
+            .map(|this| match (dot, own) {
+                (Some(dot), _) => this.child(dot),
+                (None, Some(own)) => this.child(own),
+                (None, None) => this.child(Icon::new(self.icon()).small()),
             })
     }
 }
@@ -321,6 +358,7 @@ impl ControlIcon {
 struct WindowControls {
     on_close_window: Option<Rc<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>>,
     dots: Option<WindowDots>,
+    signs: Option<WindowSigns>,
 }
 
 impl RenderOnce for WindowControls {
@@ -347,7 +385,7 @@ impl RenderOnce for WindowControls {
         // compositor may support neither minimize nor maximize. Close is
         // always ours to offer.
         let supported = window.window_controls();
-        let dots = self.dots;
+        let (dots, signs) = (self.dots, self.signs);
 
         h_flex()
             .id("window-controls")
@@ -359,7 +397,7 @@ impl RenderOnce for WindowControls {
             // Glint: none for a window that can't be minimized, which gpui-pre-windows already leaves out of the
             // hit tests and of the window's style.
             .when(supported.minimize && window.is_minimizable(), |this| {
-                this.child(Control(ControlIcon::minimize(), dots))
+                this.child(Control(ControlIcon::minimize(), dots, signs.clone()))
             })
             .when(supported.maximize, |this| {
                 let icon = if window.is_maximized() {
@@ -367,9 +405,9 @@ impl RenderOnce for WindowControls {
                 } else {
                     ControlIcon::maximize()
                 };
-                this.child(Control(icon, dots))
+                this.child(Control(icon, dots, signs.clone()))
             })
-            .child(Control(ControlIcon::close(self.on_close_window), dots))
+            .child(Control(ControlIcon::close(self.on_close_window), dots, signs))
     }
 }
 
@@ -485,6 +523,7 @@ impl RenderOnce for TitleBar {
                 .child(WindowControls {
                     on_close_window: self.on_close_window,
                     dots: self.dots,
+                    signs: self.signs,
                 }),
         )
     }

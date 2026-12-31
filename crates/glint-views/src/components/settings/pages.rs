@@ -230,7 +230,7 @@ impl Page {
                 "file-look",
                 "icons",
             ],
-            Page::Scenery => &["scene", "pattern", "weather", "glow"],
+            Page::Scenery => &["scene", "pattern", "weather", "glow", "backdrop", "effects"],
             Page::Wallpaper => &["wallpaper"],
             Page::Files => &[
                 "files",
@@ -369,6 +369,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Appearance,
         glint_model::english!("Font of titles"),
         "heading header font family typeface letters",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Font of numbers"),
+        "digits figures sizes dates counts font family typeface tabular",
     ),
     entry(
         Page::Appearance,
@@ -555,6 +560,46 @@ pub const SEARCH: &[Entry] = &[
         glint_model::english!("Over everything"),
         "scanlines film grain vignette crt",
     ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Living backdrop"),
+        "aurora nebula mesh waves grid contour shader animated moving background",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Drifting over the window"),
+        "particles specks snow dust sparks rings streaks falling",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Old screen"),
+        "crt scanlines retro curved tube",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Printed"),
+        "halftone risograph dots paper ink",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Few colors"),
+        "dither pixels retro bayer palette",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Light round what is bright"),
+        "bloom glow halo",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Film grain"),
+        "noise speckle analog texture",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Shaded corners"),
+        "vignette edges shade lens",
+    ),
     // Layout
     entry(
         Page::Layout,
@@ -636,6 +681,61 @@ pub const SEARCH: &[Entry] = &[
         Page::Layout,
         glint_model::english!("Corners of the toolbar"),
         "rounded square radius pill command bar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Cut of the corners"),
+        "squircle chamfer notch step bevel shape cut",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("How lines are drawn"),
+        "borders dashed dotted double bevel raised sunken ridge glow",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Width of lines"),
+        "borders thick thin hairline",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Shape of tabs"),
+        "pills angled trapezoid ribbons bookmark editorial numbers",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("How the sidebar stands"),
+        "rail floating detached pill ruled column",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Lines of the folder tree"),
+        "guides indent hairline dotted curved tree",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Room between the window's parts"),
+        "gap cards spacing compact wide airy",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Between the folders of the address"),
+        "breadcrumbs chevrons slashes pills ribbons tags",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Bars that fill up"),
+        "capacity drive copy meter segmented striped thin blocks leds",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Room between the name's letters"),
+        "tracking letter spacing title header tight wide",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Round the name's letters"),
+        "title header gradient shadow glow outline effect",
     ),
     entry(
         Page::Layout,

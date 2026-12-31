@@ -570,15 +570,7 @@ impl AddressBar {
                         this.peek.update(cx, PeekHost::hide);
                         this.open_flyout(at, Items::Of(folder.clone()), active_child.clone(), window, cx);
                     }))
-                    // It points along the path: right in English, left in Arabic.
-                    .child(
-                        icon(if i18n::is_rtl() {
-                            IconName::ChevronLeft
-                        } else {
-                            IconName::ChevronRight
-                        })
-                        .size_3p5(),
-                    ),
+                    .child(super::between_folders(space(3.5), None, cx)),
             )
             .children(menu)
     }

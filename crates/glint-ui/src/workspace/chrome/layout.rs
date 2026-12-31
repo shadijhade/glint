@@ -1,7 +1,7 @@
 //! The window's parts below the bar: a pane, the sheet, the rail, the dock and the sidebar's handle.
 
 use super::dragged_preview_width;
-use super::sheet::{CARD_GAP, Sheet, card, stuck};
+use super::sheet::{Sheet, card, stuck};
 use crate::components::command_bar::ISLAND_EDGE;
 use crate::components::menus::tooltip_under;
 use crate::components::mosaic::{MosaicEvent, TileIsland, TileZone, mosaic, shuts};
@@ -343,9 +343,9 @@ impl Workspace {
         let beside = if sheet.shape == SheetShape::Islands {
             // The cards are on the window, and so is what is over them and under them.
             let (near, far) = if rail_right {
-                (CARD_GAP, CARD_GAP / 2.)
+                (theme::card_gap(cx), theme::card_gap(cx) / 2.)
             } else {
-                (CARD_GAP / 2., CARD_GAP)
+                (theme::card_gap(cx) / 2., theme::card_gap(cx))
             };
             let beside = beside.pl(near).pr(far);
             // A tab that is a part of the files' card is right over it.
@@ -360,8 +360,8 @@ impl Workspace {
             let on_sheet = sheet.holding(on_sheet, joined, &self.files_at, cx);
             let room = div().flex_1().min_h_0().child(on_sheet);
             let room = match sheet.shape {
-                SheetShape::Card if rail_right => room.pb(CARD_GAP).pl(CARD_GAP),
-                SheetShape::Card => room.pb(CARD_GAP).pr(CARD_GAP),
+                SheetShape::Card if rail_right => room.pb(theme::card_gap(cx)).pl(theme::card_gap(cx)),
+                SheetShape::Card => room.pb(theme::card_gap(cx)).pr(theme::card_gap(cx)),
                 SheetShape::Joined | SheetShape::Islands | SheetShape::Open => room,
             };
             // The tabs, when they are over the files, are on the chrome the sheet starts under.
@@ -406,7 +406,7 @@ impl Workspace {
         let (left, right, foot) = if joined {
             // A card ends before the row does, at the side where the window does.
             let gap = if sheet.shape == SheetShape::Card {
-                CARD_GAP
+                theme::card_gap(cx)
             } else {
                 px(0.)
             };
@@ -446,12 +446,16 @@ impl Workspace {
                     .window_control_area(WindowControlArea::Drag)
                     .flex_none()
                     .w_full()
-                    .text_color(theme::tokens(cx).foreground)
-                    .child(self.command_bar.clone());
+                    .text_color(theme::tokens(cx).foreground);
+                let bar = self.command_bar.clone();
                 match style.bar.shape {
-                    BarShape::Floating => over.h(DOCK_HEIGHT),
-                    BarShape::Flat => over.h(FLAT_BAR_HEIGHT),
-                    BarShape::Strip => sheet.strip(over.h(FLAT_BAR_HEIGHT), true, cx),
+                    BarShape::Floating => over.h(DOCK_HEIGHT).child(bar),
+                    BarShape::Flat => over.h(FLAT_BAR_HEIGHT).child(bar),
+                    BarShape::Strip => {
+                        let (under, frame) = sheet.strip_layers(true, cx);
+                        let strip = sheet.strip(over.h(FLAT_BAR_HEIGHT), true, cx).relative();
+                        strip.children(under).child(bar).children(frame)
+                    }
                 }
             })
             .into_any_element()
@@ -574,8 +578,8 @@ impl Workspace {
             let room = div().size_full();
             let room = match at_left {
                 None => room,
-                Some(true) => room.pr(CARD_GAP / 2.),
-                Some(false) => room.pl(CARD_GAP / 2.),
+                Some(true) => room.pr(theme::card_gap(cx) / 2.),
+                Some(false) => room.pl(theme::card_gap(cx) / 2.),
             };
             let on = files.then_some(StickOn::Files);
             room.child(card(content, tabs.cloned(), on, cx)).into_any_element()
@@ -658,8 +662,8 @@ impl Workspace {
 
     /// The rail at the start edge (left in English, right in Arabic): on the chrome, or on a card of its own.
     fn rail(&self, sheet: Sheet, window: &Window, cx: &App) -> AnyElement {
-        if sheet.shape == SheetShape::Islands {
-            let (outer, inner) = (CARD_GAP, CARD_GAP / 2.);
+        if sheet.rail_is_card() {
+            let (outer, inner) = (theme::card_gap(cx), theme::card_gap(cx) / 2.);
             let (left, right) = if sheet.rail_right {
                 (inner, outer)
             } else {
@@ -681,7 +685,7 @@ impl Workspace {
                 .w(slim.map_or(self.sidebar_width, |drawn| drawn.now))
                 .pl(left)
                 .pr(right)
-                .pb(CARD_GAP)
+                .pb(theme::card_gap(cx))
                 .child(rail)
                 .into_any_element();
         }
@@ -708,9 +712,11 @@ impl Workspace {
     fn kept_clear(&self, sheet: Sheet, window: &Window, cx: &App) -> (Pixels, Pixels) {
         let high = window.viewport_size().height - self.over_body(cx);
         // As large as the card is, where it has one of its own.
-        let large = match sheet.shape {
-            SheetShape::Islands => size(self.sidebar_width - CARD_GAP * 1.5, high - CARD_GAP),
-            _ => size(self.sidebar_width, high),
+        let gap = theme::card_gap(cx);
+        let large = if sheet.rail_is_card() {
+            size(self.sidebar_width - gap * 1.5, high - gap)
+        } else {
+            size(self.sidebar_width, high)
         };
         crate::art::kept_clear(theme::stickers(cx), large, cx)
     }
@@ -926,6 +932,11 @@ impl Workspace {
         // The pill that is left of a hidden toolbar is on what the words are on.
         let bars = if at.is_none() { on } else { bars };
         region::on(on, || {
+            let (under, frame) = if strip {
+                sheet.strip_layers(false, cx)
+            } else {
+                (None, None)
+            };
             let dock = div()
                 .id("dock")
                 .test_support()
@@ -934,11 +945,13 @@ impl Workspace {
                 .flex_none()
                 .w_full()
                 .text_color(theme::tokens(cx).foreground)
+                .children(under)
                 .child(words)
                 .when(docked, |dock| {
                     let bar = region::on(bars, || self.command_bar.clone());
                     dock.child(div().absolute().inset_0().child(bar))
-                });
+                })
+                .children(frame);
             match at {
                 Some(BarAt::UnderFiles) if strip => sheet.strip(dock.h(FLAT_BAR_HEIGHT), false, cx),
                 Some(BarAt::UnderFiles) => dock.h(DOCK_HEIGHT),
