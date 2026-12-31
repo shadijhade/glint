@@ -307,7 +307,7 @@ impl DetailsCard {
                     .opacity(0.)
                     .group_hover(hovered, |s| s.opacity(1.))
                     // Never an invisible button with the keyboard on it.
-                    .in_focus(|s| s.opacity(1.))
+                    .focus_within(|s| s.opacity(1.))
                     .child(copy.xsmall()),
             )
     }

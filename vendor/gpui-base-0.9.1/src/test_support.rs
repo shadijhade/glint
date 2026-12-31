@@ -29,6 +29,8 @@ pub struct ElementSnapshot {
     value: Option<SharedString>,
     bounds: Bounds<Pixels>,
     visible: bool,
+    /// Glint: along with that of all it is in.
+    opacity: f32,
     focused: Option<bool>,
     focus_action: bool,
     disabled: Option<bool>,
@@ -60,6 +62,7 @@ impl fmt::Debug for ElementSnapshot {
             .field("value", &self.value)
             .field("bounds", &self.bounds)
             .field("visible", &self.visible)
+            .field("opacity", &self.opacity)
             .field("focused", focused)
             .field("focus_action", &self.focus_action)
             .field("disabled", &self.disabled)
@@ -101,6 +104,11 @@ impl ElementSnapshot {
     pub fn visible(&self) -> bool {
         self.visible
     }
+    /// Glint: whether it can be seen. [`visible`](Self::visible) looks at the element alone: it holds also of a button
+    /// whose place is see-through until the pointer comes, and which can be clicked all the same.
+    pub fn in_sight(&self) -> bool {
+        self.visible && self.opacity > 0.
+    }
     /// Whether the tracked focus scope contains the current keyboard focus.
     /// For a component with an explicit semantic owner, this is the owner's
     /// focus scope, not the frame's independently focusable addon controls.
@@ -114,6 +122,11 @@ impl ElementSnapshot {
             self.path
         );
         self.focused
+    }
+    /// Glint: whether the keyboard is known to be on it or on something in it. Other than [`focused`](Self::focused) it
+    /// can be asked of every element.
+    pub fn has_keyboard(&self) -> bool {
+        self.focused == Some(true)
     }
     /// `None` means the native element does not expose a disabled flag.
     /// Absence is not evidence that a control accepts input.
@@ -217,6 +230,7 @@ impl Registration {
             path: facts.path.clone(),
             bounds: facts.bounds,
             visible: facts.visible,
+            opacity: facts.opacity,
             role: semantics.role,
             checked: semantics.checked,
             indeterminate: semantics.indeterminate,
@@ -505,6 +519,7 @@ impl<E: Element<PrepaintState = Option<Hitbox>> + InteractiveElement> Element fo
             value: node.value().map(|value| value.to_owned().into()),
             bounds,
             visible: false,
+            opacity: 0.,
             focused: None,
             focus_action: node.supports_action(gpui::accesskit::Action::Focus),
             disabled: node.is_disabled().then_some(true),
@@ -570,8 +585,10 @@ impl<E: Element<PrepaintState = Option<Hitbox>> + InteractiveElement> Element fo
             .intersect(&Bounds::new(Default::default(), window.viewport_size()));
         {
             let mut facts = paint.1.facts.borrow_mut();
+            let opacity = style.opacity.unwrap_or(1.);
+            facts.opacity = opacity * window.element_opacity();
             facts.visible = style.visibility != Visibility::Hidden
-                && style.opacity.unwrap_or(1.) > 0.
+                && opacity > 0.
                 && clipped.size.width > px(0.)
                 && clipped.size.height > px(0.);
             facts.focused = self

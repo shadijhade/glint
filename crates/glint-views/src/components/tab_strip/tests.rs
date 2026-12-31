@@ -568,6 +568,17 @@ fn tabs_that_are_set_as_print_is_have_the_number_of_their_place_before_their_nam
 }
 
 #[gpui_kit::test]
+fn the_x_of_a_tab_and_the_new_tab_button_come_with_the_keyboard_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    for button in ["tab-close-1", "tab-close-2", "new-tab-0"] {
+        testing::assert_comes_with_tab(&mut cx, button, |cx| testing::by_id(cx, button));
+    }
+}
+
+#[gpui_kit::test]
 fn a_name_has_the_room_of_its_x_until_that_is_in_sight(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     for rtl in [false, true] {

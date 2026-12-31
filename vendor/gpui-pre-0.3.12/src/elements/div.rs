@@ -1385,6 +1385,17 @@ fn without_direction_controls(text: SharedString) -> SharedString {
 /// A trait for elements that want to use the standard GPUI interactivity features
 /// that require state.
 pub trait StatefulInteractiveElement: InteractiveElement {
+    /// Glint: the styles that this element has while the keyboard is on it or on something in it, as with CSS's
+    /// `:focus-within`. It is the other way round with [`in_focus`](InteractiveElement::in_focus), which is for an element
+    /// that is in the one with the keyboard. This one needn't be focusable, and a press on it moves no focus.
+    fn focus_within(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self
+    where
+        Self: Sized,
+    {
+        self.interactivity().focus_within_style = Some(Box::new(f(StyleRefinement::default())));
+        self
+    }
+
     /// Set the accessible role for this element.
     ///
     /// See the [accessibility guide](crate::_accessibility) for an overview.
@@ -2266,6 +2277,10 @@ pub struct Interactivity {
     pub base_style: Box<StyleRefinement>,
     pub(crate) focus_style: Option<Box<StyleRefinement>>,
     pub(crate) in_focus_style: Option<Box<StyleRefinement>>,
+    /// Glint: the style while the keyboard is on the element or on something in it (see `focus_within`).
+    pub(crate) focus_within_style: Option<Box<StyleRefinement>>,
+    /// Glint: what tells so of an element that tracks no focus itself.
+    pub(crate) focus_scope: Option<FocusHandle>,
     pub(crate) focus_visible_style: Option<Box<StyleRefinement>>,
     pub(crate) hover_style: Option<Box<StyleRefinement>>,
     pub(crate) group_hover_style: Option<GroupStyle>,
@@ -2383,6 +2398,17 @@ impl Interactivity {
                     self.tracked_focus_handle = Some(handle);
                 }
 
+                // Glint: it is only around what is in the element, and never has the focus itself.
+                if self.focus_within_style.is_some()
+                    && self.tracked_focus_handle.is_none()
+                    && let Some(element_state) = element_state.as_mut()
+                {
+                    let scope = element_state
+                        .focus_handle
+                        .get_or_insert_with(|| cx.focus_handle());
+                    self.focus_scope = Some(scope.clone());
+                }
+
                 if let Some(scroll_handle) = self.tracked_scroll_handle.as_ref() {
                     let scroll_handle_state = scroll_handle.0.borrow();
                     self.scroll_offset = Some(scroll_handle_state.offset.clone());
@@ -2459,6 +2485,8 @@ impl Interactivity {
                         .note_focus_without_node(focus_handle.id, "it has no element id");
                 }
             }
+        } else if let Some(scope) = self.focus_scope.as_ref() {
+            window.set_focus_handle(scope, cx);
         }
 
         if self.report_active_descendant_focus && window.a11y.is_active() {
@@ -3604,6 +3632,17 @@ impl Interactivity {
         let hover_fade = HOVER_FADE
             .with(Cell::get)
             .filter(|_| hitbox.is_some() && !cx.reduce_motion());
+
+        // Glint: see `focus_within`.
+        if let Some(focus_within_style) = self.focus_within_style.as_ref()
+            && let Some(scope) = self
+                .tracked_focus_handle
+                .as_ref()
+                .or(self.focus_scope.as_ref())
+            && scope.contains_focused(window, cx)
+        {
+            style.refine(focus_within_style);
+        }
 
         if let Some(focus_handle) = self.tracked_focus_handle.as_ref() {
             if let Some(in_focus_style) = self.in_focus_style.as_ref()

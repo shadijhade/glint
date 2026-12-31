@@ -641,6 +641,22 @@ fn reveal_is_offered_for_what_is_still_there_and_never_for_the_bin(cx: &mut Test
     assert!(!has(&mut visual, "now in C:\\$Recycle.Bin\\S-1"));
 }
 
+#[gpui_kit::test]
+fn the_button_of_a_change_comes_with_the_keyboard_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut visual = window(cx);
+    let changes = ["C:\\docs\\a.txt", "C:\\docs\\b.txt"].map(|path| event(Kind::Deleted, path));
+    let fake = Fake::new(Ok(answer(changes.to_vec())));
+    visual.update(|window, cx| open_with(window, cx, fake.source(), ""));
+    settle(&mut visual, |cx| has(cx, "Deleted: b.txt, C:\\docs"));
+    for row in 0..2_usize {
+        testing::assert_comes_with_tab(&mut visual, &format!("the button of change {row}"), |cx| {
+            testing::by_id(cx, ("history-open", row))
+        });
+    }
+}
+
 /// A row that has moved on since sets where it was apart from where it is now by the separator the language words,
 /// not by a " · " written in the code.
 #[test]

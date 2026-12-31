@@ -83,8 +83,8 @@ impl PaneHead {
     }
 
     /// While there are several panes, the buttons at the head's end: always there on the pane with the keyboard, and on
-    /// another while the pointer is on its head. In a `narrow` pane the name has the room of the ones that aren't always
-    /// there, and they come over its end.
+    /// another while the pointer is on its head, or Tab has come to one of them. In a `narrow` pane the name has the room of
+    /// the ones that aren't always there, and they come over its end.
     pub(super) fn tile_buttons(&self, narrow: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let pane = self.pane;
         let (active, zoomed) = {
@@ -131,7 +131,7 @@ impl PaneHead {
             .gap(space(0.5))
             .opacity(if active { 1. } else { 0. })
             .group_hover(self.group(), |buttons| buttons.opacity(1.))
-            .in_focus(|buttons| buttons.opacity(1.))
+            .focus_within(|buttons| buttons.opacity(1.))
             .when(narrow && !active, |buttons| {
                 let over = theme::tokens(cx).popover;
                 let buttons = buttons.absolute().rounded(theme::size::RADIUS).bg(over);

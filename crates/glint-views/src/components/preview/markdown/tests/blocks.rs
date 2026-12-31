@@ -93,6 +93,23 @@ fn each_code_block_and_each_table_is_copied_by_its_own_button(cx: &mut TestAppCo
     assert_eq!(copied(&mut visual, "Copy table"), ["a", "b\r\nc"]);
 }
 
+/// Each by itself, also with another one like it in the document.
+#[gpui_kit::test]
+fn the_buttons_of_code_and_tables_come_with_the_keyboard_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let text = "```\none\n```\n\n```\ntwo\n```\n\n| a |\n| - |\n\n";
+    let (_view, mut visual) = opened(cx, text);
+    for (button, nth) in [("Copy code", 0), ("Copy code", 1), ("Copy table", 0)] {
+        testing::assert_comes_with_tab(&mut visual, &format!("{button} ({nth})"), |cx| {
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                window.find_all_by_label(button).swap_remove(nth)
+            })
+        });
+    }
+}
+
 #[gpui_kit::test]
 fn code_is_colored_before_it_is_drawn_and_only_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();

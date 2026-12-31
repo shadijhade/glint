@@ -52,20 +52,55 @@ fn unnamed(cx: &mut VisualTestContext) -> Vec<String> {
             .into_iter()
             .filter(|element| element.role().is_some_and(|role| INTERACTIVE.contains(&role)))
             .filter(|element| element.label().is_none_or(|label| label.trim().is_empty()))
-            .map(|element| {
-                let b = element.bounds();
-                format!(
-                    "{:?} at {:.0},{:.0} ({:.0}x{:.0}) {:?}",
-                    element.role(),
-                    f32::from(b.origin.x),
-                    f32::from(b.origin.y),
-                    f32::from(b.size.width),
-                    f32::from(b.size.height),
-                    element.path()
-                )
-            })
+            .map(|element| place_of(&element))
             .collect()
     })
+}
+
+/// What `element` is and where, for the message of a test: "Role at x, y (w x h) path".
+fn place_of(element: &ElementSnapshot) -> String {
+    let b = element.bounds();
+    format!(
+        "{:?} at {:.0},{:.0} ({:.0}x{:.0}) {:?}",
+        element.role(),
+        f32::from(b.origin.x),
+        f32::from(b.origin.y),
+        f32::from(b.size.width),
+        f32::from(b.size.height),
+        element.path()
+    )
+}
+
+/// Goes round the window with Tab, and fails with the list of what has the keyboard on the way and can't be seen.
+#[track_caller]
+fn assert_tab_stays_in_sight(cx: &mut VisualTestContext, view: &str) {
+    /// More than there are controls in any window of the tests.
+    const MANY: usize = 200;
+    let focused = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx));
+    // From the window's first control on.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    let first = focused(cx);
+    let mut unseen = Vec::new();
+    let is_round = (0..MANY).any(|_| {
+        let on = cx.update(|window, cx| {
+            window.render_frame(cx);
+            let around = window.elements().into_iter().filter(ElementSnapshot::has_keyboard);
+            around.max_by_key(|element| element.path().len())
+        });
+        unseen.extend(on.filter(|on| !on.in_sight()).map(|on| place_of(&on)));
+        testing::press(cx, "tab");
+        focused(cx) == first
+    });
+    assert!(is_round, "{view}: Tab doesn't come back to where it began");
+    assert!(
+        unseen.is_empty(),
+        "{view}: {} control(s) out of sight with the keyboard on them:\n{}",
+        unseen.len(),
+        unseen.join("\n")
+    );
 }
 
 /// How many elements with an interactive role are on screen: a sweep that sees none proves nothing.
@@ -376,6 +411,7 @@ fn the_preview_of_a_picture_has_every_control_named(cx: &mut TestAppContext) {
     select(&mut visual, &workspace, &files, &["pic.bmp"]);
     assert!(has(&mut visual, "preview-entry"), "the picture's preview is on screen");
     sweep(&mut visual, "the preview pane with a picture", 20);
+    assert_tab_stays_in_sight(&mut visual, "the preview pane with a picture");
     testing::set_rtl(false);
 }
 
@@ -414,6 +450,7 @@ fn the_columns_view_and_dual_panes_have_every_control_named(cx: &mut TestAppCont
         })
     });
     sweep(&mut visual, "two panes", 20);
+    assert_tab_stays_in_sight(&mut visual, "two panes");
     testing::set_rtl(false);
 }
 
@@ -437,6 +474,7 @@ fn a_second_tab_has_every_control_named(cx: &mut TestAppContext) {
         cx.update(|_, cx| explorer::explorer(cx).read(cx).tabs().count() == 2)
     });
     sweep(&mut visual, "two tabs", 20);
+    assert_tab_stays_in_sight(&mut visual, "two tabs");
     testing::set_rtl(false);
 }
 

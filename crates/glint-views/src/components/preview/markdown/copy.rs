@@ -32,7 +32,7 @@ fn shown_over(block: &'static str, copy: CopyButton, cx: &App) -> AnyElement {
         .opacity(0.)
         .group_hover(block, |shown| shown.opacity(1.))
         // Never an invisible button with the keyboard on it.
-        .in_focus(|shown| shown.opacity(1.))
+        .focus_within(|shown| shown.opacity(1.))
         .rounded(theme::size::RADIUS)
         // It hides what it is over.
         .bg(theme::tokens(cx).muted)

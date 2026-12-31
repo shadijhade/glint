@@ -127,7 +127,7 @@ impl TabStrip {
             .track_focus(&self.close_focus[&id])
             .opacity(if selected { 1. } else { 0. })
             .group_hover(group.clone(), |s| s.opacity(1.))
-            .in_focus(|s| s.opacity(1.))
+            .focus_within(|s| s.opacity(1.))
             // Pressing × must not activate (and so re-read) the tab that is about to go.
             .on_mouse_down(
                 MouseButton::Left,
@@ -906,7 +906,7 @@ impl TabStrip {
                     .opacity(if dragging { 1. } else { 0. })
                     .group_hover(group, |s| s.opacity(1.))
                     // Never an invisible button with the keyboard on it.
-                    .in_focus(|s| s.opacity(1.))
+                    .focus_within(|s| s.opacity(1.))
                     .child(new_tab),
             );
         row_start()

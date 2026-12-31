@@ -477,6 +477,19 @@ fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut Te
     }
 }
 
+#[gpui_kit::test]
+fn the_button_that_copies_a_detail_comes_with_the_keyboard_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_details();
+    env.select("notes.txt");
+    for button in ["Copy Type", "Copy Location"] {
+        testing::assert_comes_with_tab(&mut env.visual, button, |cx| {
+            testing::element(cx, button).expect(button)
+        });
+    }
+}
+
 /// The folder the active tab is in, and what is selected there.
 pub(super) fn at(env: &Env) -> (String, Vec<String>) {
     env.explorer.read_with(&env.visual, |explorer, _| {

@@ -109,6 +109,15 @@ fn a_fact_can_be_copied(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_button_that_copies_a_fact_comes_with_the_keyboard_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = page(cx, r#"[{"facts": [["Name", "a.txt"], ["Size", "3 MB"]]}]"#);
+    for button in ["Copy Name", "Copy Size"] {
+        testing::assert_comes_with_tab(&mut visual, button, |cx| testing::element(cx, button).expect(button));
+    }
+}
+
+#[gpui_kit::test]
 fn a_long_fact_goes_on_in_the_next_line(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let long = "Khronos glTF Blender I/O ".repeat(12);

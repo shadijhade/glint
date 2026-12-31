@@ -77,6 +77,7 @@ impl HistoryDialog {
     /// keyboard on it.
     fn jump_button(index: usize, jump: Option<Jump>, quiet: bool) -> impl IntoElement {
         row_start()
+            .id(("history-open-place", index))
             .w(space(7.))
             .flex_none()
             .pack_end()
@@ -84,7 +85,7 @@ impl HistoryDialog {
                 button
                     .opacity(0.)
                     .group_hover(ROW_GROUP, |button| button.opacity(1.))
-                    .in_focus(|button| button.opacity(1.))
+                    .focus_within(|button| button.opacity(1.))
             })
             .children(jump.map(|jump| {
                 Button::new(("history-open", index))

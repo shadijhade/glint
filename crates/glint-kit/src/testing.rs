@@ -295,6 +295,41 @@ pub fn tab_reaches(cx: &mut VisualTestContext, focus: &FocusHandle) -> bool {
     })
 }
 
+/// Checks that `what`, a button that comes with the pointer, comes with the keyboard as well: it is out of sight until Tab
+/// gets to it, and again once Tab has gone on. `find` gives it as it is on screen, and it is the last of those that come
+/// together. Of several, each can be checked after the one before it: Tab may be on it already.
+///
+/// # Panics
+/// When it doesn't, or when Tab doesn't get to it.
+#[track_caller]
+pub fn assert_comes_with_tab(
+    cx: &mut VisualTestContext,
+    what: &str,
+    mut find: impl FnMut(&mut VisualTestContext) -> gpui_kit::test::ElementSnapshot,
+) {
+    /// More than there are controls in any window of the tests.
+    const MANY: usize = 200;
+    let now = find(cx);
+    assert!(now.has_keyboard() || !now.in_sight(), "{what} is in sight before");
+    // In a window just opened nothing has the keyboard, and a key goes nowhere.
+    cx.update(|window, cx| {
+        if window.focused(cx).is_none() {
+            window.focus_next(cx);
+        }
+    });
+    let reached = (0..MANY).any(|_| {
+        let is_on = find(cx).has_keyboard();
+        if !is_on {
+            press(cx, "tab");
+        }
+        is_on
+    });
+    assert!(reached, "Tab doesn't get to {what}");
+    assert!(find(cx).in_sight(), "{what} has the keyboard, and isn't in sight");
+    press(cx, "tab");
+    assert!(!find(cx).in_sight(), "{what} stays in sight");
+}
+
 /// Renders a frame, then gives the element with this accessible name, if any.
 pub fn element(cx: &mut VisualTestContext, label: &str) -> Option<gpui_kit::test::ElementSnapshot> {
     cx.update(|window, cx| {

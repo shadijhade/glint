@@ -646,7 +646,7 @@ fn fact(
                     .opacity(0.)
                     .group_hover(hovered, |place| place.opacity(1.))
                     // Never an invisible button with the keyboard on it.
-                    .in_focus(|place| place.opacity(1.))
+                    .focus_within(|place| place.opacity(1.))
                     .child(copy.xsmall()),
             )
         })
