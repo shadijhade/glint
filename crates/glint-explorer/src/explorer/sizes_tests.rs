@@ -527,4 +527,13 @@ fn the_size_on_disk_is_a_column_and_a_sort_only_while_settings_wants_it(cx: &mut
     assert!(!shown(&h, cx).0);
     h.run(cx, |e, cx| e.set_columns(vec![ColumnId::Size, ColumnId::OnDisk], cx));
     assert!(shown(&h, cx).0);
+    // While it can't show, a change to the columns that do leaves it chosen.
+    want_on_disk(cx, false);
+    h.run(cx, |e, cx| {
+        e.set_columns(vec![ColumnId::Size, ColumnId::Modified], cx);
+    });
+    assert!(!shown(&h, cx).0);
+    want_on_disk(cx, true);
+    let columns = h.read(cx, |e| e.active_tab().expect("a tab").columns.clone());
+    assert_eq!(columns, [ColumnId::Size, ColumnId::OnDisk, ColumnId::Modified]);
 }
