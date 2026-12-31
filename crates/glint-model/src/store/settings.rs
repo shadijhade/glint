@@ -400,6 +400,8 @@ pub struct Settings {
     pub right_click: RightClickSettings,
     /// What previews show of videos.
     pub videos: VideoSettings,
+    /// What previews let a person do with a text.
+    pub texts: TextSettings,
     /// How the two panes look side by side.
     pub panes: PanesSettings,
     /// What new tabs show, and when they are in front.
@@ -630,6 +632,13 @@ pub struct VideoSettings {
     /// Whether one shows its cover until it is played, off by default. Quick Look shows the video itself while it plays
     /// what it opens ([`QuickLookSettings::plays`]).
     pub covers: bool,
+}
+
+/// What previews let a person do with a text.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TextSettings {
+    /// Whether it can be changed and saved there, off by default.
+    pub edited: bool,
 }
 
 /// How the two panes look side by side.
@@ -1043,6 +1052,7 @@ impl Default for Settings {
             properties: PropertiesSettings { own_window: true },
             right_click: RightClickSettings::default(),
             videos: VideoSettings::default(),
+            texts: TextSettings::default(),
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),
             this_pc: ThisPcSettings { folders: true },
@@ -1191,6 +1201,7 @@ impl Settings {
             self.right_click.extended,
             self.right_click.past_window,
             self.videos.covers,
+            self.texts.edited,
             self.panes.paths,
             self.tabs.new_in_front,
             is_chosen(&self.tabs.opens_at),
@@ -1324,6 +1335,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "quickLookWindow", &self.quick_look.own_window)?;
         write_switched_off(&mut out, "ownProperties", self.properties.own_window)?;
         write_chosen(&mut out, "videoCovers", &self.videos.covers)?;
+        write_chosen(&mut out, "textsEdited", &self.texts.edited)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
         write_chosen(&mut out, "newTabsInFront", &self.tabs.new_in_front)?;
         write_chosen(&mut out, "newTabsOpen", &self.tabs.opens_at)?;
@@ -1506,6 +1518,7 @@ lenient_deserialize!(Settings {
     "quickLookWindow" => quick_look.own_window,
     "ownProperties" => properties.own_window,
     "videoCovers" => videos.covers,
+    "textsEdited" => texts.edited,
     "panePaths" => panes.paths,
     "newTabsInFront" => tabs.new_in_front,
     "newTabsOpen" => tabs.opens_at,

@@ -66,7 +66,7 @@ pub struct Start {
     /// The file goes on after `lines`.
     pub(super) more: bool,
     /// One of `lines` is too long to be shown whole.
-    cut: bool,
+    pub(super) cut: bool,
     pub(super) read_as: Option<ReadAs>,
     /// How much was asked for.
     pub(super) extent: Extent,

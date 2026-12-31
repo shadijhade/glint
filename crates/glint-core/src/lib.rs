@@ -71,6 +71,7 @@ pub mod startup;
 pub mod tags;
 #[cfg(test)]
 mod testing;
+pub mod text_edit;
 mod text_search;
 pub mod textenc;
 pub mod themes;

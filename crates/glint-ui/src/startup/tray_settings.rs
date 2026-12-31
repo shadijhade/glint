@@ -1,7 +1,8 @@
 //! The tray icon, the quick search shortcut and Start with Windows, as Settings says.
 
 use super::{
-    App, AppContext as _, Arc, Global, Notification, SharedString, notify, quick_search, reveal_main, state, t, tray,
+    App, AppContext as _, Arc, Global, Notification, SharedString, notify, quick_search, quit_from_tray, reveal_main,
+    state, t, tray,
 };
 use crate::unheard::{Unheard, unheard};
 use async_channel::Sender;
@@ -71,7 +72,7 @@ pub(super) fn start_tray(cx: &mut App, in_tray: bool) {
         while let Ok(ask) = heard.recv().await {
             match ask {
                 TrayAsk::QuickSearch => cx.update(quick_search),
-                TrayAsk::Quit => cx.update(|cx| cx.quit()),
+                TrayAsk::Quit => cx.update(quit_from_tray),
             }
         }
     })

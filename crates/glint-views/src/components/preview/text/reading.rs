@@ -118,6 +118,9 @@ impl TextPreview {
     /// Shows the file as it is now that it was written since, `entry` in its listing.
     pub(super) fn read_anew(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
         self.entry = entry.clone();
+        if self.editing.is_some() {
+            return self.follow_file(window, cx);
+        }
         match &mut self.reading {
             // What is being read is wanted still. And a log written all the time would never be read to the end.
             Some(reading) => reading.again = true,
@@ -125,7 +128,7 @@ impl TextPreview {
         }
     }
 
-    fn renew_shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn renew_shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let renews = Ask {
             renews: true,
             ..self.as_shown()
@@ -147,6 +150,10 @@ impl TextPreview {
 
     /// Reads `ask` instead of what is being read.
     fn read(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
+        // Nothing takes the place of what somebody changes. All of the text is there then.
+        if self.editing.is_some() {
+            return;
+        }
         let path = self.entry.path.clone();
         let read = cx.spawn_in(window, async move |this, cx| {
             let read = read_on(&path, &ask, cx).await;

@@ -679,6 +679,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "preview-edits-text",
+                t!("Edit text files in the preview"),
+                Some(t!(
+                    "An Edit button over the text, in the preview pane and in Quick Look. Ctrl+S saves"
+                )),
+                s.texts.edited,
+                |s, v| s.texts.edited = v,
+                t,
+            ),
+            Self::flag(
                 "video-covers",
                 t!("Show covers for videos"),
                 Some(t!(

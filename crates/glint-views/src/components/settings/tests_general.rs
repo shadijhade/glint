@@ -601,16 +601,32 @@ fn the_switch_for_other_programs_copies_and_deletes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_switch_for_quick_looks_own_window(cx: &mut TestAppContext) {
+fn the_switches_for_editing_texts_and_for_quick_looks_own_window(cx: &mut TestAppContext) {
+    type Read = fn(&Settings) -> bool;
     let _guard = testing::lock();
     let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
-    go_to(&mut visual, "quick-look");
-    let switch = testing::by_id(&mut visual, "settings-switch-quick-look-window");
-    let label = "Open Quick Look in its own window";
-    assert_eq!((switch.role(), switch.label()), (Some(Role::Switch), Some(label)));
-    assert!(!settings(&mut visual).quick_look.own_window);
-    click(&mut visual, "settings-switch-quick-look-window");
-    assert!(settings(&mut visual).quick_look.own_window);
+    let switches: [(&str, &str, &str, Read); 2] = [
+        (
+            "preview",
+            "settings-switch-preview-edits-text",
+            "Edit text files in the preview",
+            |s| s.texts.edited,
+        ),
+        (
+            "quick-look",
+            "settings-switch-quick-look-window",
+            "Open Quick Look in its own window",
+            |s| s.quick_look.own_window,
+        ),
+    ];
+    for (section, id, label, is_on) in switches {
+        go_to(&mut visual, section);
+        let switch = testing::by_id(&mut visual, id);
+        assert_eq!((switch.role(), switch.label()), (Some(Role::Switch), Some(label)));
+        assert!(!is_on(&settings(&mut visual)), "{label}: off at first");
+        click(&mut visual, id);
+        assert!(is_on(&settings(&mut visual)), "{label}");
+    }
 }
 
 #[gpui_kit::test]

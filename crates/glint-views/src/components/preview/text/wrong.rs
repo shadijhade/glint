@@ -36,7 +36,7 @@ impl TextPreview {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.wrong.leads |= self.wrong.line.is_none();
+        self.wrong.leads |= self.wrong.line.is_none() && self.editing.is_none();
         self.wrong.line = line;
         // Else what is shown is the file as it was.
         if self.reading.is_none() {

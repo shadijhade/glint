@@ -125,7 +125,7 @@ impl TextPreview {
     }
 
     /// What the text is taken for: its language, its encoding and its line endings.
-    fn taken_for(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn taken_for(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let opens =
             |menu| cx.listener(move |this, event: &ClickEvent, window, cx| this.open_menu(menu, event, window, cx));
         let is_open = |menu| self.menu.as_ref().is_some_and(|(open, _)| *open == menu);
@@ -144,6 +144,8 @@ impl TextPreview {
         let label = read_as.map(|read| read.label.as_str());
         let guessed = read_as.is_some_and(|read| read.guessed);
         let encoding = encoding_button("text-encoding", label, guessed, is_open(Menu::Encoding), t)
+            // The file would be read again, without what was typed.
+            .disabled(self.editing.is_some())
             .on_click(opens(Menu::Encoding));
 
         let ends = self.start.ends.map(|ends| {
@@ -165,9 +167,13 @@ impl TextPreview {
     }
 
     /// The line.
-    pub(super) fn status(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn status(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(editing) = &self.editing {
+            return self.edit_status(editing, cx).into_any_element();
+        }
         foot("text-status", theme::tokens(cx))
             .child(self.how_much(cx))
             .child(self.taken_for(cx))
+            .into_any_element()
     }
 }

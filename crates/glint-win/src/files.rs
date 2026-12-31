@@ -18,7 +18,7 @@ pub use attributes::{
     Dates, Identity, LongIdentity, Metadata, attributes, dates, identity, is_on_disk, links, long_identity, metadata,
     set_attributes, set_dates,
 };
-pub use copy::{copy, copy_new, copy_reporting, move_no_replace, move_replacing, replace};
+pub use copy::{copy, copy_new, copy_reporting, move_no_replace, move_replacing, replace, replace_whole};
 pub use final_path::final_path;
 pub use junction::make_junction;
 pub use on_disk::{SizedEntry, SizedScan, on_disk};

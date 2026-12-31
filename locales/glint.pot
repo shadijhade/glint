@@ -916,7 +916,7 @@ msgstr ""
 msgid "Shared folders are added, renamed and removed on {server} itself"
 msgstr ""
 
-#: crates/glint-core/src/fsx.rs
+#: crates/glint-core/src/fsx.rs crates/glint-core/src/text_edit.rs
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "This file doesn't exist (anymore)."
 msgstr ""
@@ -1863,6 +1863,59 @@ msgstr ""
 msgid "The sizes measured couldn't be read: {error}"
 msgstr ""
 
+#: crates/glint-core/src/text_edit.rs crates/glint-core/src/textenc.rs
+#: crates/glint-views/src/components/preview/text/reading.rs
+msgid "It isn't a text file"
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "It's too large to be edited here."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid ""
+"Some of it can't be read as {encoding}, and saving would change that. "
+"Another encoding may fit."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "It's read-only. You can turn that off in its Properties."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "You don't have permission to change this file."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "Files on a server can't be edited here."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "Files in an archive can't be edited here."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid ""
+"This file has several names (hard links), and saving here would keep only "
+"one."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "Another app has changed this file since you opened it."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "“{letter}” can't be written as {encoding}, which this file is saved in."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "This folder allows no new files, and saving safely needs one."
+msgstr ""
+
+#: crates/glint-core/src/text_edit.rs
+msgid "Another app is using this file, so it can't be saved right now."
+msgstr ""
+
 #: crates/glint-core/src/text_search.rs
 msgid "Can't find “{path}”. Check the folder path and try again."
 msgstr ""
@@ -1877,11 +1930,6 @@ msgstr ""
 
 #: crates/glint-core/src/textenc.rs
 msgid "Glint doesn't know the encoding “{encoding}”"
-msgstr ""
-
-#: crates/glint-core/src/textenc.rs
-#: crates/glint-views/src/components/preview/text/reading.rs
-msgid "It isn't a text file"
 msgstr ""
 
 #: crates/glint-core/src/textenc.rs
@@ -9595,6 +9643,8 @@ msgstr ""
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/dialogs/comment.rs
@@ -9634,6 +9684,7 @@ msgstr ""
 #: crates/glint-views/src/components/copy_queue/mod.rs
 #: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/operations/mod.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/transfer.rs
 #: crates/glint-views/src/dialogs/mod.rs
@@ -11017,6 +11068,7 @@ msgstr ""
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/plugin.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
@@ -11520,6 +11572,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
 #: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} line"
@@ -11529,6 +11582,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
 #: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} lines"
@@ -13193,6 +13247,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
 msgid "Saved"
 msgstr ""
 
@@ -14695,6 +14750,30 @@ msgstr ""
 msgid "{files} not converted"
 msgstr ""
 
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "This file can't be edited here"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Edit"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Save ({keys})"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Stop editing"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Saving…"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Not saved yet"
+msgstr ""
+
 #: crates/glint-views/src/components/preview/text/go_to.rs
 msgid "Go to line"
 msgstr ""
@@ -14758,6 +14837,50 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/text/status.rs
 msgid "Both Windows and Unix line endings (CRLF and LF)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save {name} anyway?"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save anyway"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save {name} as UTF-8?"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save as UTF-8"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Couldn't save {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save the changes to {name}?"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "You changed its text in the preview."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Keep editing"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Don't save"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save your changes first?"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Changed in the preview and not saved: {names}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/text.rs
@@ -15994,6 +16117,17 @@ msgstr ""
 msgid ""
 "For the files Glint doesn't show itself, such as older Office documents and "
 "fonts, as File Explorer's preview pane does"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Edit text files in the preview"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"An Edit button over the text, in the preview pane and in Quick Look. Ctrl+S "
+"saves"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs

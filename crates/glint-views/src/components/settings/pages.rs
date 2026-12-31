@@ -1101,6 +1101,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Preview,
+        glint_model::english!("Edit text files in the preview"),
+        "change write save editor notepad txt code ctrl+s quick look",
+    ),
+    entry(
+        Page::Preview,
         glint_model::english!("Show covers for videos"),
         "thumbnail poster art picture embedded film movie clip play autoplay file explorer",
     ),

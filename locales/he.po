@@ -954,7 +954,7 @@ msgstr ""
 msgid "Shared folders are added, renamed and removed on {server} itself"
 msgstr "הוספה, שינוי שם והסרה של תיקיות משותפות נעשים ב-{server} עצמו"
 
-#: crates/glint-core/src/fsx.rs
+#: crates/glint-core/src/fsx.rs crates/glint-core/src/text_edit.rs
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "This file doesn't exist (anymore)."
 msgstr "קובץ זה אינו קיים (יותר)."
@@ -1971,6 +1971,61 @@ msgstr "לא ניתן לקרוא את הגדלים."
 msgid "The sizes measured couldn't be read: {error}"
 msgstr "לא ניתן לקרוא את הגדלים שנמדדו: {error}"
 
+#: crates/glint-core/src/text_edit.rs crates/glint-core/src/textenc.rs
+#: crates/glint-views/src/components/preview/text/reading.rs
+msgid "It isn't a text file"
+msgstr "זה אינו קובץ טקסט"
+
+#: crates/glint-core/src/text_edit.rs
+msgid "It's too large to be edited here."
+msgstr "הקובץ גדול מדי לעריכה כאן."
+
+#: crates/glint-core/src/text_edit.rs
+msgid ""
+"Some of it can't be read as {encoding}, and saving would change that. "
+"Another encoding may fit."
+msgstr ""
+"אי אפשר לקרוא חלק ממנו בקידוד {encoding}, ושמירה תשנה את החלק הזה. אולי "
+"קידוד אחר יתאים."
+
+#: crates/glint-core/src/text_edit.rs
+msgid "It's read-only. You can turn that off in its Properties."
+msgstr "הקובץ לקריאה בלבד. אפשר לבטל זאת במאפיינים שלו."
+
+#: crates/glint-core/src/text_edit.rs
+msgid "You don't have permission to change this file."
+msgstr "אין לך הרשאה לשנות את הקובץ הזה."
+
+#: crates/glint-core/src/text_edit.rs
+msgid "Files on a server can't be edited here."
+msgstr "אי אפשר לערוך כאן קבצים שנמצאים בשרת."
+
+#: crates/glint-core/src/text_edit.rs
+msgid "Files in an archive can't be edited here."
+msgstr "אי אפשר לערוך כאן קבצים שבתוך ארכיון."
+
+#: crates/glint-core/src/text_edit.rs
+msgid ""
+"This file has several names (hard links), and saving here would keep only "
+"one."
+msgstr "לקובץ הזה יש כמה שמות (קישורים קשיחים), ושמירה כאן תשאיר רק אחד מהם."
+
+#: crates/glint-core/src/text_edit.rs
+msgid "Another app has changed this file since you opened it."
+msgstr "יישום אחר שינה את הקובץ מאז שפתחת אותו."
+
+#: crates/glint-core/src/text_edit.rs
+msgid "“{letter}” can't be written as {encoding}, which this file is saved in."
+msgstr "אי אפשר לכתוב את „{letter}” בקידוד {encoding}, שבו הקובץ הזה שמור."
+
+#: crates/glint-core/src/text_edit.rs
+msgid "This folder allows no new files, and saving safely needs one."
+msgstr "התיקייה הזו אינה מאפשרת קבצים חדשים, ושמירה בטוחה דורשת קובץ חדש."
+
+#: crates/glint-core/src/text_edit.rs
+msgid "Another app is using this file, so it can't be saved right now."
+msgstr "יישום אחר משתמש בקובץ, ולכן אי אפשר לשמור אותו כרגע."
+
 #: crates/glint-core/src/text_search.rs
 msgid "Can't find “{path}”. Check the folder path and try again."
 msgstr "לא ניתן למצוא את \"{path}\". בדוק את נתיב התיקייה ונסה שוב."
@@ -1986,11 +2041,6 @@ msgstr "Windows לא הצליח להפעיל את תהליכון החיפוש: {
 #: crates/glint-core/src/textenc.rs
 msgid "Glint doesn't know the encoding “{encoding}”"
 msgstr "Glint אינו מכיר את הקידוד \"{encoding}\""
-
-#: crates/glint-core/src/textenc.rs
-#: crates/glint-views/src/components/preview/text/reading.rs
-msgid "It isn't a text file"
-msgstr "זה אינו קובץ טקסט"
 
 #: crates/glint-core/src/textenc.rs
 msgid "It's UTF-8 already"
@@ -9807,6 +9857,8 @@ msgstr "בחר תיקייה"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/dialogs/comment.rs
@@ -9846,6 +9898,7 @@ msgstr "חלונית תצוגה מקדימה ({0})"
 #: crates/glint-views/src/components/copy_queue/mod.rs
 #: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/operations/mod.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
 #: crates/glint-views/src/components/settings/keyboard.rs
 #: crates/glint-views/src/components/settings/transfer.rs
 #: crates/glint-views/src/dialogs/mod.rs
@@ -11276,6 +11329,7 @@ msgstr "לא ניתן למפות את \"{title}\""
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/plugin.rs
+#: crates/glint-views/src/components/preview/text/unsaved.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
@@ -11809,6 +11863,7 @@ msgstr "{lines} ב-{files}"
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
 #: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} line"
@@ -11819,6 +11874,7 @@ msgstr "שורה אחת"
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
 #: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} lines"
@@ -13648,6 +13704,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/preview/text/edit.rs
 msgid "Saved"
 msgstr "נשמר"
 
@@ -15240,6 +15297,30 @@ msgstr "הסימונים של {files} לא הועברו"
 msgid "{files} not converted"
 msgstr "לא הומרו: {files}"
 
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "This file can't be edited here"
+msgstr "אי אפשר לערוך את הקובץ הזה כאן"
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Edit"
+msgstr "עריכה"
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Save ({keys})"
+msgstr "שמור ({keys})"
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Stop editing"
+msgstr "סיום העריכה"
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Saving…"
+msgstr "שומר…"
+
+#: crates/glint-views/src/components/preview/text/edit.rs
+msgid "Not saved yet"
+msgstr "עדיין לא נשמר"
+
 #: crates/glint-views/src/components/preview/text/go_to.rs
 msgid "Go to line"
 msgstr "עבור לשורה"
@@ -15310,6 +15391,50 @@ msgstr "סיומות שורה של Mac ישן (CR)"
 #: crates/glint-views/src/components/preview/text/status.rs
 msgid "Both Windows and Unix line endings (CRLF and LF)"
 msgstr "סיומות שורה של Windows ושל Unix (CRLF ו-LF)"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save {name} anyway?"
+msgstr "לשמור את {name} בכל זאת?"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save anyway"
+msgstr "שמור בכל זאת"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save {name} as UTF-8?"
+msgstr "לשמור את {name} בקידוד UTF-8?"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save as UTF-8"
+msgstr "שמור בקידוד UTF-8"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Couldn't save {name}"
+msgstr "לא ניתן היה לשמור את {name}"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save the changes to {name}?"
+msgstr "לשמור את השינויים ב־{name}?"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "You changed its text in the preview."
+msgstr "הטקסט שלו השתנה בתצוגה המקדימה."
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Keep editing"
+msgstr "המשך עריכה"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Don't save"
+msgstr "אל תשמור"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Save your changes first?"
+msgstr "לשמור קודם את השינויים שלך?"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Changed in the preview and not saved: {names}"
+msgstr "השתנה בתצוגה המקדימה ולא נשמר: {names}"
 
 #: crates/glint-views/src/components/preview/text.rs
 msgid "Wrap long lines"
@@ -16631,6 +16756,18 @@ msgid ""
 msgstr ""
 "עבור קבצים ש-Glint אינו מציג בעצמו, כמו מסמכי Office ישנים וגופנים, כמו "
 "חלונית התצוגה המקדימה בסייר הקבצים"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Edit text files in the preview"
+msgstr "עריכת קובצי טקסט בתצוגה המקדימה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"An Edit button over the text, in the preview pane and in Quick Look. Ctrl+S "
+"saves"
+msgstr ""
+"לחצן „עריכה” מעל הטקסט, בחלונית התצוגה המקדימה ובהצצה המהירה. Ctrl+S שומר"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

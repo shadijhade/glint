@@ -9,7 +9,7 @@ use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
     COPY_FILE_COPY_SYMLINK, COPY_FILE_FAIL_IF_EXISTS, COPYFILE_FLAGS, COPYPROGRESSROUTINE_PROGRESS, CopyFileExW,
     LPPROGRESS_ROUTINE_CALLBACK_REASON, MOVE_FILE_FLAGS, MOVEFILE_REPLACE_EXISTING, MoveFileExW, PROGRESS_CANCEL,
-    PROGRESS_CONTINUE, REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW,
+    PROGRESS_CONTINUE, REPLACE_FILE_FLAGS, REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW,
 };
 use windows::core::PCWSTR;
 
@@ -138,6 +138,24 @@ pub fn move_replacing(from: &Path, to: &Path) -> io::Result<()> {
 /// When Windows can't replace the file. After `ERROR_UNABLE_TO_MOVE_REPLACEMENT`, `replaced` is gone and
 /// `replacement` keeps its own name.
 pub fn replace(replaced: &Path, replacement: &Path) -> io::Result<()> {
+    replace_with(replaced, replacement, REPLACEFILE_IGNORE_MERGE_ERRORS)
+}
+
+/// [`replace`], but where `replacement` can't be given all that `replaced` had besides its bytes, nothing is replaced.
+///
+/// # Errors
+///
+/// As [`replace`], and when an attribute, a permission or a stream can't be kept.
+pub fn replace_whole(replaced: &Path, replacement: &Path) -> io::Result<()> {
+    replace_with(replaced, replacement, REPLACE_FILE_FLAGS(0))
+}
+
+/// Puts `replacement` in the place of `replaced` as `flags` say.
+///
+/// # Errors
+///
+/// As [`replace`].
+fn replace_with(replaced: &Path, replacement: &Path, flags: REPLACE_FILE_FLAGS) -> io::Result<()> {
     let (replaced, replacement) = (wide_path(replaced), wide_path(replacement));
     // SAFETY: both paths end in a zero and outlive the call; no backup name is given.
     unsafe {
@@ -145,7 +163,7 @@ pub fn replace(replaced: &Path, replacement: &Path) -> io::Result<()> {
             PCWSTR(replaced.as_ptr()),
             PCWSTR(replacement.as_ptr()),
             PCWSTR::null(),
-            REPLACEFILE_IGNORE_MERGE_ERRORS,
+            flags,
             None,
             None,
         )

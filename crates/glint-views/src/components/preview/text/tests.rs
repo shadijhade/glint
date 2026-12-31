@@ -9,6 +9,7 @@ use gpui_kit::test::{ElementSnapshot, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 mod converting;
+mod editing;
 mod going;
 mod reading;
 mod status;

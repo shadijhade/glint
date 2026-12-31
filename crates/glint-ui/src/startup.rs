@@ -7,6 +7,7 @@
 //! `SetForegroundWindow` send GPUI's window procedure messages at once, and its handlers take the app, which every
 //! GPUI callback already holds, so called from one they panic. A posted job runs from the message pump, outside them.
 
+use crate::components::preview::text::unsaved;
 use crate::components::quick_search;
 use crate::components::settings::tools::describe_progress;
 use crate::components::settings::{CoreBackend, Fetch, Fut as SettingsFut};
@@ -210,6 +211,7 @@ fn open_main(cx: &mut App, on_close: fn(&mut Window, &mut App)) -> bool {
     };
     glint_core::startup::mark("window opened");
     cx.set_global(MainWindow(window));
+    unsaved::ask_in(window, cx);
     cx.set_global(MainWorkspace(main_workspace));
     let set_up = window.update(cx, |_, window, cx| {
         launch::set_main_window(window);
@@ -500,39 +502,66 @@ pub(crate) fn reveal_main() {
 /// copy or move short; hidden in the tray, that goes on, but what plays pauses and what is measured stops, and the
 /// tabs close where Settings don't have them reopened.
 fn close_to_tray(window: &mut Window, cx: &mut App) {
-    window.on_window_should_close(cx, |window, cx| {
-        let Some(hwnd) = core_bridge::hwnd_of(window) else {
-            return true;
-        };
-        // GetWindowPlacement sends the window nothing, so this is safe inside the callback.
-        window_state::save_hwnd(hwnd);
-        if !tray::keep_running() {
-            if copying(cx) {
-                ask_before_quitting(window, cx, Rc::new(quit_now));
-                return false;
+    window.on_window_should_close(cx, closes);
+}
+
+/// Whether the main window, which was asked to close, does: [`close_to_tray`].
+fn closes(window: &mut Window, cx: &mut App) -> bool {
+    let Some(hwnd) = core_bridge::hwnd_of(window) else {
+        return true;
+    };
+    // GetWindowPlacement sends the window nothing, so this is safe inside the callback.
+    window_state::save_hwnd(hwnd);
+    // What was typed in a preview is asked about first.
+    if unsaved::is_any(cx) {
+        let again: AfterYes = Rc::new(|window, cx| {
+            if closes(window, cx) {
+                window.remove_window();
             }
-            // Quitting: the hidden windows of Quick Search and of the menus go too, or they would keep the app alive.
-            quick_search::close(cx);
-            crate::components::menus::sheet::close(cx);
-            return true;
-        }
-        // Nothing plays on, or keeps the disk busy, where nobody could stop it.
-        if let Some(main) = main_workspace(cx) {
-            main.update(cx, |main, cx| main.put_away(cx));
-        }
-        let (hidden, is_hidden) = async_channel::bounded(1);
-        core_bridge::post_to_ui(move || {
-            hwnd.show(Show::Hidden);
-            unheard(hidden.try_send(()), Unheard::Left);
         });
-        cx.spawn(async move |cx| {
-            if is_hidden.recv().await.is_ok() {
-                cx.update(|cx| explorer::explorer(cx).update(cx, Explorer::start_over));
-            }
-        })
-        .detach();
-        false
+        unsaved::ask_before(window, cx, again);
+        return false;
+    }
+    if !tray::keep_running() {
+        if copying(cx) {
+            ask_before_quitting(window, cx, Rc::new(quit_now));
+            return false;
+        }
+        // Quitting: the hidden windows of Quick Search and of the menus go too, or they would keep the app alive.
+        quick_search::close(cx);
+        crate::components::menus::sheet::close(cx);
+        return true;
+    }
+    // Nothing plays on, or keeps the disk busy, where nobody could stop it.
+    if let Some(main) = main_workspace(cx) {
+        main.update(cx, |main, cx| main.put_away(cx));
+    }
+    let (hidden, is_hidden) = async_channel::bounded(1);
+    core_bridge::post_to_ui(move || {
+        hwnd.show(Show::Hidden);
+        unheard(hidden.try_send(()), Unheard::Left);
     });
+    cx.spawn(async move |cx| {
+        if is_hidden.recv().await.is_ok() {
+            cx.update(|cx| explorer::explorer(cx).update(cx, Explorer::start_over));
+        }
+    })
+    .detach();
+    false
+}
+
+/// Quits, as the tray's menu asks. What was typed in a preview and isn't saved is asked about first, in the main window.
+fn quit_from_tray(cx: &mut App) {
+    match main_window(cx) {
+        Some(main) if unsaved::is_any(cx) => {
+            core_bridge::post_to_ui(reveal_main);
+            main.update(cx, |_, window, cx| {
+                unsaved::ask_before(window, cx, Rc::new(|_, cx| cx.quit()));
+            })
+            .ok();
+        }
+        _ => cx.quit(),
+    }
 }
 
 /// A copy, move or other file operation is running, here or in the copy queue.
@@ -559,7 +588,10 @@ fn once_nothing_copies(cx: &mut App, then: impl FnOnce(&mut App) + 'static) {
 type AfterYes = Rc<dyn Fn(&mut Window, &mut App)>;
 
 fn ask_before_quitting(window: &mut Window, cx: &mut App, then: AfterYes) {
-    if copying(cx) {
+    if unsaved::is_any(cx) {
+        let then: AfterYes = Rc::new(move |window, cx| ask_before_quitting(window, cx, then.clone()));
+        unsaved::ask_before(window, cx, then);
+    } else if copying(cx) {
         crate::dialogs::confirm(
             window,
             cx,
