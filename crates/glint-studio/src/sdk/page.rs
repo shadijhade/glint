@@ -80,6 +80,7 @@ pub struct Leaf {
 }
 
 /// Something that stands on a page.
+#[derive(Clone)]
 pub enum Block {
     /// Nothing: what isn't there just now.
     Nothing,
@@ -138,6 +139,7 @@ impl<B: Into<Self>> From<Option<B>> for Block {
 }
 
 /// A button.
+#[derive(Clone)]
 pub struct Button {
     label: String,
     press: Option<Rc<dyn Fn() -> Going<Done>>>,
@@ -196,6 +198,7 @@ impl From<Button> for Block {
 }
 
 /// A field: something that the person fills in, moves or chooses.
+#[derive(Clone)]
 pub struct Field {
     kind: &'static str,
     id: Option<String>,
@@ -307,6 +310,7 @@ impl From<Field> for Block {
 }
 
 /// Tabs.
+#[derive(Clone)]
 pub struct Tabs {
     open: usize,
     each: Vec<(String, Option<String>)>,
@@ -314,6 +318,7 @@ pub struct Tabs {
 }
 
 /// What is called with the files that are dropped on the page.
+#[derive(Clone)]
 pub struct Dropped {
     label: String,
     types: Option<Vec<String>>,
@@ -345,6 +350,7 @@ pub enum Pick {
 }
 
 /// A tile as it is drawn.
+#[derive(Clone)]
 struct Tile {
     picture: Option<Seen>,
     title: Option<String>,
@@ -352,6 +358,7 @@ struct Tile {
 }
 
 /// An entry in the menu of a tile.
+#[derive(Clone)]
 struct Entry {
     label: String,
     icon: Option<String>,
@@ -362,6 +369,7 @@ struct Entry {
 }
 
 /// Tiles, whatever they stand for.
+#[derive(Clone)]
 pub struct Tiles {
     id: Option<String>,
     each: Vec<Tile>,
@@ -549,6 +557,7 @@ pub struct Handle {
 }
 
 /// A picture on a page, and what is called when the person moves something in it.
+#[derive(Clone)]
 pub struct Pictured {
     id: Option<String>,
     picture: Rc<dyn Fn(bool) -> Seen>,
@@ -636,6 +645,7 @@ pub struct WheelHandle {
 /// The wheel that the colors of a look are chosen on, which Glint draws and moves itself, and what is called when
 /// the person has moved something on it. A handle follows their hand at once, and so do the colors of the look that
 /// it sets: what is called hears of it afterwards, and the page that is drawn then says where the handles are.
+#[derive(Clone)]
 pub struct Wheeled {
     id: Option<String>,
     handles: Vec<WheelHandle>,

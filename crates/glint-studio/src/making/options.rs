@@ -1,7 +1,9 @@
 //! What a theme can say beside its colors: each key of its `style`, what can stand there, and which part of a theme
 //! it is in. The first of a choice is how Glint comes unless `usual` says another.
 
+use super::js;
 use super::theme::Part;
+use serde_json::Value as Json;
 use std::sync::LazyLock;
 
 /// What something is when a theme says nothing.
@@ -13,6 +15,18 @@ pub enum Usual {
     Level(f64),
     /// Yes or no.
     Flag(bool),
+}
+
+impl Usual {
+    /// As a theme would say it.
+    #[must_use]
+    pub fn said(self) -> Json {
+        match self {
+            Self::Text(text) => Json::from(text),
+            Self::Level(level) => js::num(level),
+            Self::Flag(flag) => Json::from(flag),
+        }
+    }
 }
 
 /// One thing that can be chosen.
@@ -185,7 +199,7 @@ mod tests {
             .map(|(key, option)| {
                 let usual = match option.usual {
                     Usual::Text(text) => text.to_owned(),
-                    Usual::Level(level) => crate::making::js::text(level),
+                    Usual::Level(level) => js::text(level),
                     Usual::Flag(flag) => flag.to_string(),
                 };
                 let of = option.of.as_ref().map(|of| of.join(" ")).unwrap_or_default();

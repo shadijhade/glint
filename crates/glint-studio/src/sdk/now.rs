@@ -61,8 +61,12 @@ pub struct Call {
     pub tidies: Rc<RefCell<Vec<run::Later<()>>>>,
 }
 
+/// What notes what went wrong.
+type Logs = Rc<dyn Fn(&Fault)>;
+
 thread_local! {
     static APP: RefCell<App> = RefCell::default();
+    static LOGS: RefCell<Option<Logs>> = const { RefCell::new(None) };
     static TALK: RefCell<Option<Rc<Talk>>> = const { RefCell::new(None) };
     static CALL: RefCell<Option<Rc<Call>>> = const { RefCell::new(None) };
 }
@@ -83,6 +87,11 @@ pub fn set_app(app: App) {
 pub fn connect(talk: Rc<Talk>) {
     TALK.with(|held| *held.borrow_mut() = Some(talk));
     CALL.with(|held| *held.borrow_mut() = None);
+}
+
+/// From now on `logs` notes what goes wrong in [`goes_on`].
+pub fn connect_log(logs: Logs) {
+    LOGS.with(|held| *held.borrow_mut() = Some(logs));
 }
 
 /// The call that the code which runs is for, if it is for one.
@@ -211,6 +220,19 @@ pub async fn tidy<T: 'static>(work: impl Future<Output = T> + 'static) -> T {
     let end = within(timed, work).await;
     tidied.give(());
     end
+}
+
+/// Does `work` by itself, still for the call that the code which runs is for. Nobody waits for it, so what goes wrong in
+/// it is only in the log.
+pub fn goes_on(work: impl Future<Output = Done> + 'static) {
+    let call = call().map(|call| (*call).clone()).unwrap_or_default();
+    run::spawn(within(call, async move {
+        let Err(fault) = work.await else { return };
+        let logs = LOGS.with(|logs| logs.borrow().clone());
+        if let Some(logs) = logs.filter(|_| fault != Fault::Stopped) {
+            logs(&fault);
+        }
+    }));
 }
 
 #[cfg(test)]

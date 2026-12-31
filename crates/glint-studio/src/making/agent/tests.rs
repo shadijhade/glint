@@ -37,24 +37,25 @@ struct Held {
 
 impl Held {
     fn new(theme: &Theme, is_dark: bool) -> Self {
+        let theme = Rc::new(theme.clone());
         let first = Change {
-            theme: theme.clone(),
+            theme: Rc::clone(&theme),
             is_dark,
             label: "As it was".into(),
             at: 0.0,
             joins: None,
         };
         Self {
-            theme: RefCell::new(Rc::new(theme.clone())),
             is_dark: Cell::new(is_dark),
-            sides: RefCell::new(Rc::new(sides_of(theme))),
+            sides: RefCell::new(Rc::new(sides_of(&theme))),
+            theme: RefCell::new(theme),
             history: RefCell::new(Rc::new(begun(first))),
         }
     }
 
-    fn wears(&self, theme: Theme, is_dark: bool) {
+    fn wears(&self, theme: Rc<Theme>, is_dark: bool) {
         *self.sides.borrow_mut() = Rc::new(sides_of(&theme));
-        *self.theme.borrow_mut() = Rc::new(theme);
+        *self.theme.borrow_mut() = theme;
         self.is_dark.set(is_dark);
     }
 
@@ -63,7 +64,7 @@ impl Held {
     }
 
     fn turn(&self, is_dark: bool) {
-        self.wears((*self.theme()).clone(), is_dark);
+        self.wears(self.theme(), is_dark);
         let otherwise = Otherwise {
             is_dark: Some(is_dark),
             ..Otherwise::default()
@@ -112,12 +113,12 @@ impl Hands for Held {
 
     fn change(&self, label: &str, make: Make, is_dark: Option<bool>) -> Going<Done> {
         let is_dark = is_dark.unwrap_or_else(|| self.is_dark());
-        self.wears(make(&self.theme()), is_dark);
+        self.wears(Rc::new(make(&self.theme())), is_dark);
         let (theme, history) = (self.theme(), self.history());
         let here = here_in(&history).expect("a moment");
         if !is_same(&here.theme, &theme) || here.is_dark != is_dark {
             let change = Change {
-                theme: (*theme).clone(),
+                theme,
                 is_dark,
                 label: label.into(),
                 at: 0.0,
@@ -136,11 +137,12 @@ impl Hands for Held {
                 None => theme.shift_remove(key),
             };
         }
+        let theme = Rc::new(theme);
         let otherwise = Otherwise {
-            theme: Some(theme.clone()),
+            theme: Some(Rc::clone(&theme)),
             ..Otherwise::default()
         };
-        *self.theme.borrow_mut() = Rc::new(theme);
+        *self.theme.borrow_mut() = theme;
         self.keeps(with_here(&self.history(), &otherwise));
     }
 
@@ -148,7 +150,7 @@ impl Hands for Held {
         self.keeps(went_to(&self.history(), id));
         let history = self.history();
         let here = here_in(&history).expect("a moment");
-        self.wears(here.theme.clone(), here.is_dark);
+        self.wears(Rc::clone(&here.theme), here.is_dark);
         Box::pin(ready(Ok(())))
     }
 }

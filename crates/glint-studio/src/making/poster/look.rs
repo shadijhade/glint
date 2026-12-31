@@ -6,7 +6,7 @@ use crate::making::js;
 use crate::making::kept;
 use crate::making::math;
 use crate::making::modes::{of, says};
-use crate::making::options::{OPTIONS, Usual};
+use crate::making::options::OPTIONS;
 use crate::making::record::Record;
 use crate::making::theme::{Seen, Theme, palette_of, side_of, style_of};
 use glint_model::num::nearest_f64;
@@ -134,15 +134,10 @@ pub(in crate::making) fn number_of(said: &Json) -> f64 {
 
 /// The options as Glint comes.
 static USUAL: LazyLock<Map<String, Json>> = LazyLock::new(|| {
-    let usual = OPTIONS.iter().map(|(key, setting)| {
-        let value = match setting.usual {
-            Usual::Text(text) => Json::from(text),
-            Usual::Level(level) => js::num(level),
-            Usual::Flag(flag) => Json::from(flag),
-        };
-        ((*key).to_owned(), value)
-    });
-    usual.collect()
+    let usual = OPTIONS.iter();
+    usual
+        .map(|(key, setting)| ((*key).to_owned(), setting.usual.said()))
+        .collect()
 });
 
 /// What there is to know of a theme to draw one side of it.

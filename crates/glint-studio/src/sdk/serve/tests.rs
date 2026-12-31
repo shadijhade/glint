@@ -445,7 +445,7 @@ fn a_place_that_fails_says_why_and_one_that_asks_gets_its_answer() {
         })
         .place("asks", |given: Stay| async move {
             let now = looks::now().await?;
-            let name = now["theme"]["name"].as_str().unwrap_or_default().to_owned();
+            let name = now.theme["name"].as_str().unwrap_or_default().to_owned();
             crate::sdk::store::set("last", &json!(name)).await?;
             let view: View = Rc::new(move || ui::page(name.clone(), vec![ui::text("It is worn")]));
             given.show(Rc::clone(&view))?;

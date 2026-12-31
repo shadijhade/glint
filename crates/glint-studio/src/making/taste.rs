@@ -3,12 +3,13 @@
 
 use super::color::{lch_of, middle};
 use super::fits::{chosen, style_on, tags_for};
-use super::js::{larger, smaller};
+use super::js::{self, larger, smaller};
 use super::math;
 use super::modes::of;
 use super::record::Record;
 use super::theme::{Seen, Theme};
 use glint_model::num::nearest_f64;
+use serde_json::{Map, Value as Json, json};
 use std::f64::consts::PI;
 use std::sync::LazyLock;
 
@@ -24,6 +25,34 @@ pub struct Taste {
     pub asked: Traits,
     /// How many answers it comes from.
     pub answers: usize,
+}
+
+impl Taste {
+    /// As it is kept until the next time.
+    #[must_use]
+    pub fn to_json(&self) -> Json {
+        let told = |traits: &Traits| -> Map<String, Json> {
+            let each = traits.iter().map(|(name, much)| (name.to_owned(), js::num(*much)));
+            each.collect()
+        };
+        json!({ "likes": told(&self.likes), "asked": told(&self.asked), "answers": self.answers })
+    }
+
+    /// What was kept so. That is the taste of somebody who has said nothing yet where nothing was.
+    #[must_use]
+    pub fn of_json(kept: &Json) -> Self {
+        let read = |key: &str| -> Traits {
+            let each = kept.get(key).and_then(Json::as_object).into_iter().flatten();
+            each.filter_map(|(name, much)| Some((name.as_str(), much.as_f64()?)))
+                .collect()
+        };
+        let answers = kept.get("answers").and_then(Json::as_u64);
+        Self {
+            likes: read("likes"),
+            asked: read("asked"),
+            answers: answers.and_then(|answers| usize::try_from(answers).ok()).unwrap_or(0),
+        }
+    }
 }
 
 /// The taste of somebody who has said nothing yet.
@@ -203,7 +232,6 @@ mod tests {
     use crate::making::fits::TAGS;
     use crate::making::garden::{How, children};
     use crate::making::hour::{Moment, theme_at};
-    use crate::making::js;
     use crate::making::seen::seen_of;
     use crate::making::theme::Theme;
     use glint_model::num::saturating_usize;

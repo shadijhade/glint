@@ -152,7 +152,7 @@ fn clamp(value: f64, least: f64, most: f64) -> f64 {
 }
 
 /// The color that `key` names in `all`, which is no text at all where it names none.
-pub(super) fn of<'all>(all: &'all Record<String>, key: &str) -> &'all str {
+pub(crate) fn of<'all>(all: &'all Record<String>, key: &str) -> &'all str {
     all.get(key).map_or("", String::as_str)
 }
 
@@ -1058,7 +1058,7 @@ pub fn with_scene(theme: &Theme, is_dark_side: bool, good: bool, window: &str) -
 }
 
 /// Whether a value of a theme says something: it is there, and neither empty nor nothing nor "no".
-pub(super) fn says(value: &Json) -> bool {
+pub(crate) fn says(value: &Json) -> bool {
     match value {
         Json::Null => false,
         Json::Bool(flag) => *flag,
@@ -1107,7 +1107,7 @@ pub fn swapped(theme: &Theme) -> Theme {
 /// `text` in the letters of English alone, every other sign as JSON can write it: the lists that the tests compare
 /// with are written so, and no editor takes a sign in them for the end of a line.
 #[cfg(test)]
-pub(super) fn plainly(text: &str) -> String {
+pub(crate) fn plainly(text: &str) -> String {
     use std::fmt::Write as _;
     let mut plain = String::new();
     for unit in text.encode_utf16() {

@@ -1,10 +1,14 @@
 //! The look of Glint's window: what the studio knows of it, how it changes that, and what of it stands on a page.
 
-use super::fault::Done;
+use super::fault::{Done, Fault};
 use super::now::{ask, page};
 use super::page::{Block, WheelHandle, Wheeled};
 use super::picture::Seen;
+use crate::making::js;
 use serde_json::{Map, Value as Json, json};
+
+/// A theme, or a part of one, as its file has it.
+type Said = Map<String, Json>;
 
 /// What Glint says to `what`, which is for the page that somebody looks at.
 async fn said(what: &str, params: Json) -> Done<Json> {
@@ -16,13 +20,62 @@ async fn said(what: &str, params: Json) -> Done<Json> {
     Ok(ask(&format!("look.{what}"), Json::Object(all)).await?.answer)
 }
 
-/// The look that the window has: `{ theme, isDark }`.
+/// What Glint says to `what`, which is a list of things of one kind. Whatever isn't of that kind is left out.
+async fn listed<Of>(what: &str, params: Json, of: impl FnMut(Json) -> Option<Of>) -> Done<Vec<Of>> {
+    let said = said(what, params).await?;
+    let Json::Array(all) = said else {
+        return Err(Fault::broken(format!("Glint has no list for `look.{what}`")));
+    };
+    Ok(all.into_iter().filter_map(of).collect())
+}
+
+/// `value`, if it is a theme.
+fn theme_in(value: Json) -> Option<Said> {
+    match value {
+        Json::Object(theme) => Some(theme),
+        _ => None,
+    }
+}
+
+/// `value`, if it is a text.
+fn text_in(value: Json) -> Option<String> {
+    match value {
+        Json::String(text) => Some(text),
+        _ => None,
+    }
+}
+
+/// What `said` has as `key`, which it hasn't any more then.
+fn taken(said: &mut Json, key: &str) -> Json {
+    said.get_mut(key).map_or(Json::Null, Json::take)
+}
+
+/// The texts in the list `value`.
+fn texts_in(value: &Json) -> Vec<String> {
+    let texts = value.as_array().into_iter().flatten().filter_map(Json::as_str);
+    texts.map(str::to_owned).collect()
+}
+
+/// The look that the window has.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Now {
+    /// All of it, as the file of a theme has it.
+    pub theme: Said,
+    /// Whether its dark side is seen.
+    pub is_dark: bool,
+}
+
+/// The look that the window has.
 ///
 /// # Errors
 ///
 /// When Glint doesn't say: the plugin may not see the look.
-pub async fn now() -> Done<Json> {
-    said("now", json!({})).await
+pub async fn now() -> Done<Now> {
+    let mut said = said("now", json!({})).await?;
+    Ok(Now {
+        is_dark: said["isDark"].as_bool().unwrap_or(false),
+        theme: theme_in(taken(&mut said, "theme")).unwrap_or_default(),
+    })
 }
 
 /// Has the window look like `theme`, on its dark side or its light one if `is_dark` says which.
@@ -30,7 +83,7 @@ pub async fn now() -> Done<Json> {
 /// # Errors
 ///
 /// When Glint can't read the theme.
-pub async fn wear(theme: &Json, is_dark: Option<bool>) -> Done {
+pub async fn wear(theme: &Said, is_dark: Option<bool>) -> Done {
     said("wear", json!({ "theme": theme, "dark": is_dark }))
         .await
         .map(|_| ())
@@ -41,8 +94,26 @@ pub async fn wear(theme: &Json, is_dark: Option<bool>) -> Done {
 /// # Errors
 ///
 /// When Glint can't read the theme.
-pub async fn colors(theme: &Json, is_dark: bool) -> Done<Json> {
-    said("colors", json!({ "theme": theme, "dark": is_dark })).await
+pub async fn colors(theme: &Said, is_dark: bool) -> Done<Said> {
+    let said = said("colors", json!({ "theme": theme, "dark": is_dark })).await?;
+    Ok(theme_in(said).unwrap_or_default())
+}
+
+/// One thing that can be chosen about the look, as Glint's settings have it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Choice {
+    /// Its name among the [`rows`].
+    pub id: String,
+    /// What it is called, in the person's language.
+    pub label: String,
+    /// What there is to say of it.
+    pub hint: String,
+    /// The section that it is in, which [`section`] draws.
+    pub section: String,
+    /// What that is called.
+    pub section_label: String,
+    /// What can be chosen, for one of a few.
+    pub of: Vec<String>,
 }
 
 /// All that can be chosen about a look, as Glint's own settings have it.
@@ -50,8 +121,21 @@ pub async fn colors(theme: &Json, is_dark: bool) -> Done<Json> {
 /// # Errors
 ///
 /// When Glint doesn't say.
-pub async fn options() -> Done<Json> {
-    said("options", json!({})).await
+pub async fn options() -> Done<Vec<Choice>> {
+    listed("options", json!({}), |mut said| {
+        let of = taken(&mut said, "of");
+        let mut text = |key: &str| text_in(taken(&mut said, key)).unwrap_or_default();
+        let id = text("id");
+        (!id.is_empty()).then(|| Choice {
+            id,
+            label: text("label"),
+            hint: text("hint"),
+            section: text("section"),
+            section_label: text("sectionLabel"),
+            of: texts_in(&of),
+        })
+    })
+    .await
 }
 
 /// The themes that the person has saved.
@@ -59,17 +143,18 @@ pub async fn options() -> Done<Json> {
 /// # Errors
 ///
 /// When Glint doesn't say.
-pub async fn saved() -> Done<Json> {
-    said("saved", json!({})).await
+pub async fn saved() -> Done<Vec<Said>> {
+    listed("saved", json!({}), theme_in).await
 }
 
-/// Saves `theme`, over the one that is called `over` if that is said. The answer is what it is called now.
+/// Saves `theme`, and says what it is called now. Another one with its name stays, unless this is to go `over` it.
 ///
 /// # Errors
 ///
 /// When Glint can't save it.
-pub async fn save(theme: &Json, over: Option<&str>) -> Done<Json> {
-    said("save", json!({ "theme": theme, "over": over })).await
+pub async fn save(theme: &Said, over: bool) -> Done<String> {
+    let said = said("save", json!({ "theme": theme, "over": over })).await?;
+    text_in(said).ok_or_else(|| Fault::broken("Glint didn't say what the theme is called now"))
 }
 
 /// Forgets the saved theme that is called `name`.
@@ -86,17 +171,42 @@ pub async fn forget(name: &str) -> Done {
 /// # Errors
 ///
 /// When Glint doesn't say.
-pub async fn shared() -> Done<Json> {
-    said("shared", json!({})).await
+pub async fn shared() -> Done<Vec<Said>> {
+    listed("shared", json!({}), theme_in).await
 }
 
-/// Themes that Glint thinks up for what is `wanted`: `{ count, seed, words, colors, dark }`.
+/// What themes are to be like that Glint thinks up.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Ideas {
+    /// How many there are to be, up to 24.
+    pub count: usize,
+    /// What chance begins with. The same gives the same.
+    pub seed: f64,
+    /// What they are to be like, as somebody types it.
+    pub words: Option<String>,
+    /// The colors that they are made from.
+    pub colors: Option<Vec<String>>,
+    /// The side that they are for, if not for any.
+    pub is_dark: Option<bool>,
+}
+
+/// Themes that Glint thinks up for what is `wanted`.
 ///
 /// # Errors
 ///
 /// When Glint doesn't say.
-pub async fn ideas(wanted: Json) -> Done<Json> {
-    said("ideas", wanted).await
+pub async fn ideas(wanted: Ideas) -> Done<Vec<Said>> {
+    let Ideas {
+        count,
+        seed,
+        words,
+        colors,
+        is_dark,
+    } = wanted;
+    let params = json!({
+        "count": count, "seed": js::num(seed), "words": words, "colors": colors, "dark": is_dark,
+    });
+    listed("ideas", params, theme_in).await
 }
 
 /// The theme that `text` is as a theme's file, which is called `name` where it doesn't say.
@@ -104,8 +214,9 @@ pub async fn ideas(wanted: Json) -> Done<Json> {
 /// # Errors
 ///
 /// For the reason that the person reads, when it is none.
-pub async fn read(text: &str, name: &str) -> Done<Json> {
-    said("read", json!({ "text": text, "name": name })).await
+pub async fn read(text: &str, name: Option<&str>) -> Done<Said> {
+    let said = said("read", json!({ "text": text, "name": name })).await?;
+    theme_in(said).ok_or_else(|| Fault::broken("Glint didn't say which theme that is"))
 }
 
 /// The text of the file of `theme`.
@@ -113,8 +224,9 @@ pub async fn read(text: &str, name: &str) -> Done<Json> {
 /// # Errors
 ///
 /// When Glint can't read the theme.
-pub async fn write(theme: &Json) -> Done<Json> {
-    said("write", json!({ "theme": theme })).await
+pub async fn write(theme: &Said) -> Done<String> {
+    let said = said("write", json!({ "theme": theme })).await?;
+    text_in(said).ok_or_else(|| Fault::broken("Glint didn't say what is in the theme's file"))
 }
 
 /// Writes the file of `theme` where the person says.
@@ -122,7 +234,7 @@ pub async fn write(theme: &Json) -> Done<Json> {
 /// # Errors
 ///
 /// When Glint can't.
-pub async fn export(theme: &Json) -> Done {
+pub async fn export(theme: &Said) -> Done {
     said("export", json!({ "theme": theme })).await.map(|_| ())
 }
 
@@ -131,59 +243,94 @@ pub async fn export(theme: &Json) -> Done {
 /// # Errors
 ///
 /// When Glint can't.
-pub async fn share(theme: &Json) -> Done {
+pub async fn share(theme: &Said) -> Done {
     said("share", json!({ "theme": theme })).await.map(|_| ())
 }
 
-/// The strongest colors of the picture behind the desktop.
+/// The strongest colors of the picture that the person has behind the window, or else of the one behind their desktop.
 ///
 /// # Errors
 ///
 /// When Glint doesn't say.
-pub async fn wallpaper() -> Done<Json> {
-    said("wallpaper", json!({})).await
+pub async fn wallpaper() -> Done<Vec<String>> {
+    listed("wallpaper", json!({}), text_in).await
 }
 
-/// Has the person press a part of the window, and says which it was: `{ label, options }`, or null.
+/// A part of the window that the person has pointed at.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Pointed {
+    /// What it is called.
+    pub label: String,
+    /// The ids of what can be chosen about it.
+    pub options: Vec<String>,
+}
+
+/// Has the person press a part of the window, and says which it was. `None` when they press none.
 ///
 /// # Errors
 ///
 /// When Glint doesn't say.
-pub async fn point() -> Done<Json> {
-    said("point", json!({})).await
+pub async fn point() -> Done<Option<Pointed>> {
+    let said = said("point", json!({})).await?;
+    let label = said.get("label").and_then(Json::as_str);
+    Ok(label.map(|label| Pointed {
+        label: label.to_owned(),
+        options: texts_in(&said["options"]),
+    }))
 }
 
-/// A small window that looks like `theme`, which only Glint can draw. `shows` says what is in it, if not the usual.
-#[must_use]
-pub fn picture(theme: &Json, is_dark: Option<bool>, shows: Option<&str>) -> Seen {
-    let mut drawn = Map::new();
-    drawn.insert("look".into(), theme.clone());
-    if let Some(is_dark) = is_dark {
-        drawn.insert("dark".into(), json!(is_dark));
+/// What there is in a small window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Shows {
+    /// Files, one to a line.
+    #[default]
+    List,
+    /// Files as tiles.
+    Tiles,
+    /// Only what there is over the files: the name in large letters.
+    Cover,
+}
+
+impl Shows {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::List => "list",
+            Self::Tiles => "tiles",
+            Self::Cover => "cover",
+        }
     }
-    if let Some(shows) = shows {
-        drawn.insert("shows".into(), json!(shows));
+}
+
+/// A small window that looks like `theme`, which only Glint can draw. `shows` says what is in it.
+#[must_use]
+pub fn picture(theme: &Said, is_dark: bool, shows: Shows) -> Seen {
+    let mut drawn = Map::new();
+    drawn.insert("look".into(), Json::Object(theme.clone()));
+    drawn.insert("dark".into(), json!(is_dark));
+    if shows != Shows::List {
+        drawn.insert("shows".into(), json!(shows.name()));
     }
     Seen::Drawn(Json::Object(drawn))
 }
 
 /// One of Glint's signs, in a `color` and as a `theme` draws it if those are said.
 #[must_use]
-pub fn sign(sign: &str, color: Option<&str>, theme: Option<&Json>) -> Seen {
+pub fn sign(sign: &str, color: Option<&str>, theme: Option<&Said>) -> Seen {
     let mut drawn = Map::new();
     drawn.insert("sign".into(), json!(sign));
     if let Some(color) = color {
         drawn.insert("color".into(), json!(color));
     }
     if let Some(theme) = theme {
-        drawn.insert("look".into(), theme.clone());
+        drawn.insert("look".into(), Json::Object(theme.clone()));
     }
     Seen::Drawn(Json::Object(drawn))
 }
 
 /// Glint's own controls for these options of the look, by their names.
 #[must_use]
-pub fn rows(options: &[&str]) -> Block {
+pub fn rows<Name: AsRef<str>>(options: &[Name]) -> Block {
+    let options: Vec<&str> = options.iter().map(AsRef::as_ref).collect();
     Block::Other(json!({ "rows": options }))
 }
 

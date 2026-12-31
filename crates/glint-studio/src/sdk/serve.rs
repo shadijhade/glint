@@ -84,7 +84,7 @@ pub struct Served {
     plugin: Plugin,
     times: Times,
     /// Notes what went wrong, for who writes the studio.
-    log: Box<dyn Fn(&Fault)>,
+    log: Rc<dyn Fn(&Fault)>,
     /// What went wrong last.
     logged: RefCell<Option<Fault>>,
     /// The pages of the commands that somebody waits for or looks at, by their numbers.
@@ -98,11 +98,13 @@ pub struct Served {
 impl Served {
     /// Serves `plugin` over `talk`, which is the conversation with Glint from now on.
     pub fn new(talk: &Rc<Talk>, plugin: Plugin, times: Times, log: impl Fn(&Fault) + 'static) -> Rc<Self> {
+        let log: Rc<dyn Fn(&Fault)> = Rc::new(log);
+        now::connect_log(Rc::clone(&log));
         let served = Rc::new(Self {
             talk: Rc::clone(talk),
             plugin,
             times,
-            log: Box::new(log),
+            log,
             logged: RefCell::new(None),
             pages: RefCell::default(),
             offers: Rc::default(),
@@ -640,6 +642,8 @@ impl Page {
         for end in running {
             end.seen().await;
         }
+        // What the page can call has this page itself in it, by way of the `Stay` that all functions get.
+        self.states.borrow_mut().clear();
     }
 
     /// Calls the function for a change of the field `id`, unless the plugin knows already that this is `held` there.

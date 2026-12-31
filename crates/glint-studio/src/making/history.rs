@@ -4,7 +4,7 @@
 use super::js;
 use super::theme::Theme;
 use serde_json::Value as Json;
-use std::sync::Arc;
+use std::rc::Rc;
 
 /// A look that there was.
 #[derive(Debug, Clone, PartialEq)]
@@ -14,7 +14,7 @@ pub struct Moment {
     /// The one that it was made from. The first has none, nor has one that the studio found when it was opened.
     pub from: Option<u64>,
     /// The look.
-    pub theme: Theme,
+    pub theme: Rc<Theme>,
     /// Whether it was the dark side that was seen.
     pub is_dark: bool,
     /// What was done, as the person reads it.
@@ -36,7 +36,7 @@ impl Moment {
     pub fn to_json(&self) -> Json {
         let whole = |number: Option<u64>| number.map(Json::from);
         Json::Object(js::object([
-            ("theme", Some(Json::Object(self.theme.clone()))),
+            ("theme", Some(Json::Object((*self.theme).clone()))),
             ("isDark", Some(Json::from(self.is_dark))),
             ("label", Some(Json::from(self.label.as_str()))),
             ("at", Some(js::num(self.at))),
@@ -56,7 +56,7 @@ impl Moment {
         Some(Self {
             id: whole("id")?,
             from: whole("from"),
-            theme: kept.get("theme")?.as_object()?.clone(),
+            theme: Rc::new(kept.get("theme")?.as_object()?.clone()),
             is_dark: kept.get("isDark")?.as_bool()?,
             label: kept.get("label")?.as_str()?.to_owned(),
             at: kept.get("at")?.as_f64()?,
@@ -71,7 +71,7 @@ impl Moment {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct History {
     /// The moments. One that stays as it is through a change stays the same one.
-    pub moments: Vec<Arc<Moment>>,
+    pub moments: Vec<Rc<Moment>>,
     /// The `id` of the one that is seen.
     pub here: u64,
 }
@@ -80,7 +80,7 @@ pub struct History {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
     /// The look.
-    pub theme: Theme,
+    pub theme: Rc<Theme>,
     /// Whether it is the dark side that is seen.
     pub is_dark: bool,
     /// What was done, as the person reads it.
@@ -96,7 +96,7 @@ pub struct Change {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Otherwise {
     /// The look.
-    pub theme: Option<Theme>,
+    pub theme: Option<Rc<Theme>>,
     /// Whether it is the dark side that is seen.
     pub is_dark: Option<bool>,
     /// What was done, as the person reads it.
@@ -131,7 +131,7 @@ const SOON: f64 = 1_500.0;
 const MOST: usize = 100;
 
 /// The moment that `change` is with this `id`, made from the one that is known by `from`.
-fn moment_of(change: Change, id: u64, from: Option<u64>) -> Arc<Moment> {
+fn moment_of(change: Change, id: u64, from: Option<u64>) -> Rc<Moment> {
     let Change {
         theme,
         is_dark,
@@ -139,7 +139,7 @@ fn moment_of(change: Change, id: u64, from: Option<u64>) -> Arc<Moment> {
         at,
         joins,
     } = change;
-    Arc::new(Moment {
+    Rc::new(Moment {
         id,
         from,
         theme,
@@ -161,20 +161,20 @@ pub fn begun(change: Change) -> History {
     }
 }
 
-fn with_id(history: &History, id: Option<u64>) -> Option<&Arc<Moment>> {
+fn with_id(history: &History, id: Option<u64>) -> Option<&Rc<Moment>> {
     let id = id?;
     history.moments.iter().find(|moment| moment.id == id)
 }
 
 /// The one that is seen. Only a history without any moment has none.
 #[must_use]
-pub fn here_in(history: &History) -> Option<&Arc<Moment>> {
+pub fn here_in(history: &History) -> Option<&Rc<Moment>> {
     with_id(history, Some(history.here)).or_else(|| history.moments.first())
 }
 
 /// The first of those that led to the one that is seen.
 #[must_use]
-pub fn first_in(history: &History) -> Option<&Arc<Moment>> {
+pub fn first_in(history: &History) -> Option<&Rc<Moment>> {
     let (mut first, mut from) = (here_in(history)?, before(history));
     // No way back is longer than all moments together, unless it leads round in a ring.
     for _ in 0..history.moments.len() {
@@ -199,14 +199,14 @@ pub fn comes_from(history: &History, id: u64) -> bool {
 
 /// The one that "Undo" leads to.
 #[must_use]
-pub fn before(history: &History) -> Option<&Arc<Moment>> {
+pub fn before(history: &History) -> Option<&Rc<Moment>> {
     with_id(history, here_in(history)?.from)
 }
 
 /// The one that "Redo" leads to: the one that "Undo" came from, or the newest that was made from the one that is
 /// seen.
 #[must_use]
-pub fn after(history: &History) -> Option<&Arc<Moment>> {
+pub fn after(history: &History) -> Option<&Rc<Moment>> {
     let onward = here_in(history).and_then(|here| with_id(history, here.onward));
     onward.or_else(|| history.moments.iter().rfind(|moment| moment.from == Some(history.here)))
 }
@@ -241,8 +241,8 @@ fn with_new(history: &History, change: Change, from: Option<u64>) -> History {
 /// `history` where the one that is seen is otherwise.
 #[must_use]
 pub fn with_here(history: &History, change: &Otherwise) -> History {
-    let changed = |moment: &Arc<Moment>| {
-        Arc::new(Moment {
+    let changed = |moment: &Rc<Moment>| {
+        Rc::new(Moment {
             id: moment.id,
             from: moment.from,
             theme: change.theme.as_ref().unwrap_or(&moment.theme).clone(),
@@ -258,7 +258,7 @@ pub fn with_here(history: &History, change: &Otherwise) -> History {
         if moment.id == history.here {
             changed(moment)
         } else {
-            Arc::clone(moment)
+            Rc::clone(moment)
         }
     });
     History {
@@ -292,12 +292,12 @@ pub fn went_to(history: &History, id: u64) -> History {
 pub fn keeping(history: &History, id: u64, is_kept: bool) -> History {
     let moments = history.moments.iter().map(|moment| {
         if moment.id == id {
-            Arc::new(Moment {
+            Rc::new(Moment {
                 is_kept: Some(is_kept),
                 ..Moment::clone(moment)
             })
         } else {
-            Arc::clone(moment)
+            Rc::clone(moment)
         }
     });
     History {
@@ -312,14 +312,14 @@ fn shortened(mut history: History) -> History {
     while history.moments.len() > MOST {
         let first = first_in(&history);
         let goes = history.moments.iter().find(|moment| {
-            let is_first = first.is_some_and(|first| Arc::ptr_eq(moment, first));
+            let is_first = first.is_some_and(|first| Rc::ptr_eq(moment, first));
             moment.is_kept != Some(true) && !is_first && moment.id != history.here
         });
         let Some(goes) = goes.cloned() else { break };
-        history.moments.retain(|moment| !Arc::ptr_eq(moment, &goes));
+        history.moments.retain(|moment| !Rc::ptr_eq(moment, &goes));
         for moment in &mut history.moments {
             if moment.from == Some(goes.id) {
-                *moment = Arc::new(Moment {
+                *moment = Rc::new(Moment {
                     from: goes.from,
                     ..Moment::clone(moment)
                 });
@@ -338,7 +338,7 @@ mod tests {
 
     fn change(label: &str, at: f64, joins: Option<&str>) -> Change {
         Change {
-            theme: plain(label),
+            theme: Rc::new(plain(label)),
             is_dark: false,
             label: label.to_owned(),
             at,
@@ -350,7 +350,7 @@ mod tests {
         history.moments.iter().map(|moment| moment.label.as_str()).collect()
     }
 
-    fn label_of(moment: Option<&Arc<Moment>>) -> Option<&str> {
+    fn label_of(moment: Option<&Rc<Moment>>) -> Option<&str> {
         moment.map(|moment| moment.label.as_str())
     }
 
@@ -448,7 +448,7 @@ mod tests {
     #[test]
     fn a_way_back_that_leads_round_in_a_ring_comes_to_an_end() {
         let mut history = added(&begun(change("First", 0.0, None)), change("Red", 10.0, None));
-        history.moments[0] = Arc::new(Moment {
+        history.moments[0] = Rc::new(Moment {
             from: Some(2),
             ..Moment::clone(&history.moments[0])
         });
@@ -459,7 +459,7 @@ mod tests {
         assert_eq!(added(&History::default(), change("First", 0.0, None)).here, 1);
     }
 
-    fn id_of(moment: Option<&Arc<Moment>>) -> String {
+    fn id_of(moment: Option<&Rc<Moment>>) -> String {
         moment.map_or_else(|| "none".to_owned(), |moment| moment.id.to_string())
     }
 

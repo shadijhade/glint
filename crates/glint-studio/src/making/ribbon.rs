@@ -7,7 +7,7 @@ use super::modes::of;
 use super::poster::look::{disc, filled, lined, n, rect};
 use super::theme::{Seen, palette_of};
 use glint_model::num::{nearest_f64, saturating_usize};
-use std::sync::Arc;
+use std::rc::Rc;
 
 /// How large the ribbon is, how far a bar is from its edges, and how much of a bar has the color of the accent.
 const WIDE: f64 = 320.0;
@@ -21,7 +21,7 @@ const DARK: [&str; 2] = ["#1a1a1e", "#ec4699"];
 
 /// `moments` beside each other. The one that is seen, whose `id` is `here`, is higher than the others.
 #[must_use]
-pub fn ribbon_of(moments: &[Arc<Moment>], here: u64, seen: &Seen, is_from_right: bool) -> String {
+pub fn ribbon_of(moments: &[Rc<Moment>], here: u64, seen: &Seen, is_from_right: bool) -> String {
     let wide = WIDE / nearest_f64(moments.len());
     let gap = (wide * 0.2).min(3.0);
     let (across, round) = (wide - gap, (wide / 4.0).min(4.0));
@@ -91,11 +91,11 @@ mod tests {
     }
 
     /// So many moments, each with the next theme from the first on. Every third is dark, and every fourth is kept.
-    fn moments_of(count: usize, first: usize) -> Vec<Arc<Moment>> {
+    fn moments_of(count: usize, first: usize) -> Vec<Rc<Moment>> {
         let moment = |at: usize| Moment {
             id: u64::try_from(at + 1).expect("a name"),
             from: None,
-            theme: THEMES[(first + at) % THEMES.len()].clone(),
+            theme: Rc::new(THEMES[(first + at) % THEMES.len()].clone()),
             is_dark: at % 3 == 2,
             label: String::new(),
             at: 0.0,
@@ -107,7 +107,7 @@ mod tests {
             },
             onward: None,
         };
-        (0..count).map(|at| Arc::new(moment(at))).collect()
+        (0..count).map(|at| Rc::new(moment(at))).collect()
     }
 
     #[test]

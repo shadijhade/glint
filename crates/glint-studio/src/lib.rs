@@ -19,6 +19,9 @@ pub mod pages;
 pub mod sdk;
 
 use glint_model::plugins::wire::{GREETING, Message};
+use pages::of_picture::of_picture;
+use pages::studio::{Covers, Over, Tab, studio};
+use sdk::files::Item;
 use sdk::run;
 use sdk::serve::{Plugin, Served, Times};
 use sdk::talk::Talk;
@@ -29,7 +32,20 @@ use std::thread;
 /// What the plugin is: the functions that its `plugin.json` names.
 #[must_use]
 pub fn plugin() -> Plugin {
-    Plugin::default().place("studio", pages::studio::studio)
+    Plugin::default()
+        .place("studio", |given| studio(given, None, None))
+        .command("picture", |given| async move {
+            let covers = given.items.first().map(Item::read).map(|item| -> Covers {
+                Box::new(|studio| {
+                    Box::pin(async move {
+                        let title = item.name.clone();
+                        let side = of_picture(&studio, item).await?;
+                        Ok(Over { title, side })
+                    })
+                })
+            });
+            studio(given, Some(Tab::Start), covers).await
+        })
 }
 
 /// Talks to Glint over the standard input and output until the input ends.

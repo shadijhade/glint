@@ -1,12 +1,22 @@
 //! Glint, for the tests: it starts the studio on this thread, says what a person would do on its pages, and answers
 //! what the studio asks for as a test says. Every page that the studio shows is read as Glint reads it.
 
+mod files;
+mod held;
+mod look;
+mod window;
+
+pub use files::{File, Files, Pixels};
+pub use look::Look;
+pub use window::{Around, List, Page, Window, keeps};
+
 use super::fault::Fault;
 use super::run;
 use super::serve::{Plugin, Served, Times};
 use super::talk::Talk;
-use glint_model::plugins::page::Page;
+use glint_model::plugins::page::Page as Read;
 use glint_model::plugins::wire::{Failure, Message, Said};
+use held::Held;
 use serde_json::{Map, Value as Json, json};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -31,6 +41,8 @@ pub struct Glint {
     pub shown: RefCell<HashMap<u64, (u64, Json)>>,
     /// How often each page was drawn.
     pub draws: RefCell<HashMap<u64, usize>>,
+    /// The bytes of the pictures on each page.
+    pub pictures: RefCell<HashMap<u64, Arc<[u8]>>>,
     /// What else the studio told: "notify", "progress", "close".
     pub told: RefCell<Vec<(String, Json)>>,
     /// All that the studio asked for, in order.
@@ -41,19 +53,27 @@ pub struct Glint {
     pub store: RefCell<Map<String, Json>>,
     /// What went wrong, as the log has it.
     pub logged: Rc<RefCell<Vec<Fault>>>,
+    /// What the person has in front of them on each page beside what the studio says.
+    held: RefCell<HashMap<u64, Held>>,
 }
 
 impl Glint {
     /// Starts `plugin`, in English, at a clock that stands still.
     #[must_use]
     pub fn start(plugin: Plugin) -> Rc<Self> {
+        Self::start_with(plugin, Times::default(), json!({}))
+    }
+
+    /// The same with other `times`, and with what Glint says `about` itself: its `language`, its `region`.
+    #[must_use]
+    pub fn start_with(plugin: Plugin, times: Times, about: Json) -> Rc<Self> {
         run::stand_still(1_700_000_000_000.0);
         let sent = Rc::new(RefCell::new(VecDeque::new()));
         let goes = Rc::clone(&sent);
         let talk = Talk::new(move |message| goes.borrow_mut().push_back(message));
         let logged = Rc::new(RefCell::new(Vec::new()));
         let logs = Rc::clone(&logged);
-        let served = Served::new(&talk, plugin, Times::default(), move |fault| {
+        let served = Served::new(&talk, plugin, times, move |fault| {
             logs.borrow_mut().push(fault.clone());
         });
         let glint = Rc::new(Self {
@@ -65,16 +85,21 @@ impl Glint {
             answered: RefCell::default(),
             shown: RefCell::default(),
             draws: RefCell::default(),
+            pictures: RefCell::default(),
             told: RefCell::default(),
             asked: RefCell::default(),
             open: RefCell::default(),
             store: RefCell::default(),
             logged,
+            held: RefCell::default(),
         });
-        let start = json!({
+        let mut start = json!({
             "protocol": 1, "glint": "1.3.0", "language": "en", "isRightToLeft": false, "region": "en-US",
             "decimal": ".", "group": ",",
         });
+        if let (Json::Object(start), Json::Object(about)) = (&mut start, about) {
+            start.extend(about);
+        }
         glint.call("start", start);
         glint
     }
@@ -90,15 +115,25 @@ impl Glint {
 
     /// Calls the studio, and lets it do what it can. The number of the call.
     pub fn call(&self, method: &str, params: Json) -> u64 {
+        let id = self.next();
+        self.call_as(id, method, params);
+        id
+    }
+
+    /// The number of the call that comes next.
+    fn next(&self) -> u64 {
         let id = self.last.get() + 1;
         self.last.set(id);
+        id
+    }
+
+    fn call_as(&self, id: u64, method: &str, params: Json) {
         self.talk.hear(Message::new(Said::Call {
             id,
             method: method.into(),
             params,
         }));
         self.settle();
-        id
     }
 
     /// Tells the studio something, and lets it do what it can.
@@ -125,17 +160,7 @@ impl Glint {
 
     /// The blocks of a page, with those in its columns.
     pub fn blocks(&self, page: u64) -> Vec<Json> {
-        fn all(blocks: &Json, flat: &mut Vec<Json>) {
-            for block in blocks.as_array().into_iter().flatten() {
-                flat.push(block.clone());
-                for column in block.get("columns").and_then(Json::as_array).into_iter().flatten() {
-                    all(column, flat);
-                }
-            }
-        }
-        let mut flat = Vec::new();
-        all(&self.page(page)["blocks"], &mut flat);
-        flat
+        flat(&self.page(page)["blocks"])
     }
 
     /// The texts and notes on a page, one after another.
@@ -173,6 +198,12 @@ impl Glint {
 
     /// Presses what the page calls by this name, as on the state of the page that is shown. The number of the call.
     pub fn press(&self, page: u64, name: &str, more: Json) -> u64 {
+        let press = self.next();
+        self.press_as(press, page, name, more);
+        press
+    }
+
+    fn press_as(&self, press: u64, page: u64, name: &str, more: Json) {
         let version = self.shown.borrow().get(&page).map_or(0, |(version, _)| *version);
         let mut params = Map::new();
         params.insert("page".into(), json!(page));
@@ -183,7 +214,18 @@ impl Glint {
         if let Json::Object(more) = more {
             params.extend(more);
         }
-        self.call("press", Json::Object(params))
+        if let Some(held) = self.held.borrow_mut().get_mut(&page) {
+            held.presses.push(press);
+        }
+        self.call_as(press, "press", Json::Object(params));
+    }
+
+    /// Whether a function runs for the page: what shows it, or what was pressed there.
+    fn is_running(&self, page: u64) -> bool {
+        let answered = self.answered.borrow();
+        let held = self.held.borrow();
+        let presses = held.get(&page).map(|held| held.presses.iter());
+        !answered.contains_key(&page) || presses.into_iter().flatten().any(|press| !answered.contains_key(press))
     }
 
     /// Presses the button with this label.
@@ -199,41 +241,53 @@ impl Glint {
 
     /// Has the field with this id hold `value`, as if the person had put it there.
     pub fn fill(&self, page: u64, id: &str, value: Json) -> u64 {
-        let mut fields = self.held(page);
+        let fields = self.held(page);
         assert!(fields.get(id).is_some(), "no field \"{id}\" on the page: {fields}");
-        fields[id] = value;
-        self.press(page, "change", json!({ "fields": fields }))
+        self.changes(page, id, |held| held.fill(id, value))
     }
 
     /// Ticks the rows with these numbers in the list with this id, and no others there.
     pub fn tick(&self, page: u64, id: &str, numbers: &[usize]) -> u64 {
-        let mut ticked = self.ticked(page);
-        ticked[id] = json!(numbers);
-        self.press(page, "change", json!({ "picked": ticked }))
+        self.changes(page, id, |held| held.tick(id, numbers))
+    }
+
+    /// The person changes something in the field or the list `id`, and the studio is told of it.
+    fn changes(&self, page: u64, id: &str, does: impl FnOnce(&mut Held)) -> u64 {
+        let press = self.next();
+        {
+            let mut held = self.held.borrow_mut();
+            let held = held.get_mut(&page).expect("the page is shown");
+            does(held);
+            held.changes(id, press);
+        }
+        self.press_as(press, page, "change", json!({}));
+        press
+    }
+
+    /// The person puts the tiles of the list `id` in this `order`.
+    fn orders(&self, page: u64, id: &str, order: &[usize]) {
+        if let Some(held) = self.held.borrow_mut().get_mut(&page) {
+            held.order(id, order);
+        }
     }
 
     /// What is in the fields of a page, by their ids.
-    fn held(&self, page: u64) -> Json {
-        let held = self.fields(page).into_iter().filter_map(|field| {
-            Some((
-                field.get("id")?.as_str()?.to_owned(),
-                field.get("value").cloned().unwrap_or(Json::Null),
-            ))
-        });
-        Json::Object(held.collect())
+    pub fn held(&self, page: u64) -> Json {
+        self.of_held(page, |held| Json::Object(held.fields()))
     }
 
     /// What is ticked among the tiles of a page, by their ids.
-    fn ticked(&self, page: u64) -> Json {
-        let ticked = self.blocks(page).into_iter().filter_map(|block| {
-            let tiles = block.get("tiles")?;
-            tiles.get("pick")?;
-            Some((
-                block.get("id")?.as_str()?.to_owned(),
-                tiles.get("picked").cloned().unwrap_or(json!([])),
-            ))
-        });
-        Json::Object(ticked.collect())
+    pub fn ticked(&self, page: u64) -> Json {
+        self.of_held(page, |held| Json::Object(held.ticked()))
+    }
+
+    /// The ids of the tiles of a page.
+    pub fn lists(&self, page: u64) -> Vec<String> {
+        self.of_held(page, Held::lists)
+    }
+
+    fn of_held<Of: Default>(&self, page: u64, of: impl FnOnce(&Held) -> Of) -> Of {
+        self.held.borrow().get(&page).map(of).unwrap_or_default()
     }
 
     /// Lets `milliseconds` pass.
@@ -309,11 +363,30 @@ impl Glint {
             .unwrap_or_else(|| panic!("a page without a number: {params}"));
         let version = params["version"].as_u64().unwrap_or(0);
         let shown = params["shown"].clone();
-        if let Err(wrong) = Page::read(shown.clone(), bytes) {
-            let written: String = shown.to_string().chars().take(1_500).collect();
-            panic!("Glint can't read the page: {wrong:?}\n{written}");
+        match Read::read(shown.clone(), Arc::clone(&bytes)) {
+            Ok(read) => {
+                let mut held = self.held.borrow_mut();
+                let answered = self.answered.borrow();
+                let is_over = |press: u64| answered.contains_key(&press);
+                held.entry(page).or_default().takes(&shown, &read, is_over);
+            }
+            Err(wrong) => {
+                let written: String = shown.to_string().chars().take(1_500).collect();
+                panic!("Glint can't read the page: {wrong:?}\n{written}");
+            }
         }
         self.shown.borrow_mut().insert(page, (version, shown));
+        self.pictures.borrow_mut().insert(page, bytes);
         *self.draws.borrow_mut().entry(page).or_default() += 1;
     }
+}
+
+/// These `blocks` with those in their columns.
+fn flat(blocks: &Json) -> Vec<Json> {
+    let each = blocks.as_array().into_iter().flatten();
+    let with_columns = each.flat_map(|block| {
+        let columns = block.get("columns").and_then(Json::as_array).into_iter().flatten();
+        std::iter::once(block.clone()).chain(columns.flat_map(flat))
+    });
+    with_columns.collect()
 }

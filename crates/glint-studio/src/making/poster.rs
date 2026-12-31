@@ -14,7 +14,7 @@ pub mod signs;
 pub mod stickers;
 pub mod strip;
 #[cfg(test)]
-pub(super) mod tests;
+pub(crate) mod tests;
 pub mod tunes;
 pub mod window;
 pub mod words;

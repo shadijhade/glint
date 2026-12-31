@@ -18,7 +18,6 @@ use serde_json::{Map, Value as Json, json};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::Arc;
 
 /// The most bytes of the pictures in one answer: Glint takes 5 MB.
 const MOST_BYTES: usize = 4_800_000;
@@ -61,7 +60,7 @@ pub struct Bench {
     /// The moments of the history that the agent has made.
     own: RefCell<HashSet<u64>>,
     /// The moment that there was at the end of its last call.
-    left: RefCell<Option<Arc<Moment>>>,
+    left: RefCell<Option<Rc<Moment>>>,
     /// What the person has said after a tool had stopped waiting for it.
     late: RefCell<Vec<String>>,
 }
@@ -106,7 +105,7 @@ impl Bench {
 
     /// What there is now is what the agent knows of from here on.
     pub fn leaves(&self) {
-        let here = here_in(&self.work().history()).map(Arc::clone);
+        let here = here_in(&self.work().history()).map(Rc::clone);
         *self.left.borrow_mut() = here;
     }
 
@@ -166,7 +165,7 @@ impl Bench {
         let work = self.work();
         let history = work.history();
         let mut undone = Vec::new();
-        let mut at = here_in(&history).map(Arc::clone);
+        let mut at = here_in(&history).map(Rc::clone);
         while let Some(moment) = at.clone().filter(|_| undone.len() < steps) {
             let Some(from) = moment.from.filter(|_| self.own.borrow().contains(&moment.id)) else {
                 break;
@@ -176,7 +175,7 @@ impl Bench {
                 here: from,
                 ..(*history).clone()
             };
-            at = here_in(&before).map(Arc::clone);
+            at = here_in(&before).map(Rc::clone);
         }
         if let Some(at) = at.filter(|_| !undone.is_empty()) {
             work.go_to(at.id).await?;
