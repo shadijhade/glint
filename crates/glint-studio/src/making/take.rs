@@ -1,7 +1,9 @@
 //! The colors of a theme for other programs: the text of a file for each of them, ready to be put where it belongs.
 
 use super::check::ink_on;
-use super::color::{Fill, Lch, READ, changed, colors_of, contrast, each_of, fill_of, middle, mixed, readable, rgb_of};
+use super::color::{
+    Fill, Lch, READ, changed, colors_of, contrast, each_of, fill_of, grounds_in, middle, mixed, readable, rgb_of,
+};
 use super::js;
 use super::letters;
 use super::modes::{names, of};
@@ -201,7 +203,7 @@ fn stronger(color: &str, is_dark: bool, step: f64) -> String {
 
 /// The text that is read on `ground`, light or dark.
 fn on(ground: &str, seen: &Seen) -> String {
-    readable(of(seen, ink_on(seen, ground)), &colors_of(ground), READ)
+    readable(of(seen, ink_on(seen, ground)), &grounds_in(ground), READ)
 }
 
 /// `color` with so much of it that something behind it is still seen, from 0 to 1.

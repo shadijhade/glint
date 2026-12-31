@@ -4,12 +4,15 @@
 use super::parts::name_of_part;
 use super::shelf::{Shelf, Told};
 use crate::making::agent::desk::{Hands, Make};
-use crate::making::color::mixed;
+use crate::making::along::{code_in, whole_key};
+use crate::making::color::{colors_of, middle, mixed};
 use crate::making::history::{
     self, Change, History, Moment, Otherwise, added, anew, begun, first_in, here_in, keeping, went_to, with_here,
 };
 pub use crate::making::theme::Sides;
-use crate::making::theme::{Seen, Theme, differs, drawings_of, is_same, palette_of, style_of, with_style};
+use crate::making::theme::{
+    PAPERS, Seen, Theme, differs, drawings_of, is_same, palette_of, side_of, style_of, with_style,
+};
 use crate::sdk::fault::{Done, Fault};
 use crate::sdk::looks;
 use crate::sdk::run::{self, Turns, both};
@@ -55,7 +58,8 @@ impl How {
     }
 }
 
-/// All colors of one side of `theme`, with those that Glint works out.
+/// All colors of one side of `theme`, with those that Glint works out. A paper that goes from one color to another is
+/// told by the one in the middle, and by all of them as "sheetFill" and the like.
 ///
 /// # Errors
 ///
@@ -63,7 +67,19 @@ impl How {
 pub async fn seen_of(theme: &Theme, is_dark: bool) -> Done<Seen> {
     // No color comes from a drawing, and those are large.
     let small = with_style(theme, [("drawings", None), ("stickers", None)]);
-    Ok(Seen::of_texts(&looks::colors(&small, is_dark).await?))
+    let mut seen = Seen::of_texts(&looks::colors(&small, is_dark).await?);
+    for (key, whole) in PAPERS.into_iter().filter_map(|key| Some((key, whole_key(key)?))) {
+        let paper = seen.get(key).filter(|paper| colors_of(paper).len() > 1).cloned();
+        if let Some(paper) = paper {
+            seen.set(key, middle(&paper));
+            seen.set(whole, paper);
+        }
+    }
+    // Glint says no color of code. Those that the look names are seen all the same.
+    for (key, color) in code_in(side_of(theme, is_dark)) {
+        seen.set(key, color);
+    }
+    Ok(seen)
 }
 
 /// The same of both sides.

@@ -1,7 +1,7 @@
 //! Small drawings of what is hard to see in a look: words and signs in their own colors, as they stand in the window.
 
 use super::check::Pair;
-use super::color::{READ, colors_of, contrast, middle, readable};
+use super::color::{READ, contrast, grounds_in, middle, readable};
 use super::js;
 use super::modes::of;
 use super::poster::look::{Look, Room, clipped, cornered, disc, filled, lined, look_of, painted, path, rect, round_of};
@@ -111,7 +111,7 @@ pub fn sample_of(pair: &Pair, theme: &Theme, [now, then]: [&Seen; 2], words: Wor
         let (ink, past) = if shown.is_empty() {
             (of(seen, pair.text).to_owned(), 0.0)
         } else {
-            let ink = readable(of(seen, "text"), &colors_of(ground), READ);
+            let ink = readable(of(seen, "text"), &grounds_in(ground), READ);
             (ink, nearest_f64(shown.len()) * 18.0 + 4.0)
         };
         [

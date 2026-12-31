@@ -6,6 +6,7 @@
 //! shield or a drawing has to come out as it did there, [`js`], [`math`] and [`letters`] have what behaves the same.
 
 pub mod agent;
+pub mod along;
 pub mod arms;
 pub mod chance;
 pub mod check;
@@ -15,6 +16,8 @@ pub mod effects;
 pub mod eyes;
 pub mod famous;
 pub mod fits;
+#[cfg(test)]
+mod full;
 pub mod garden;
 pub mod harmony;
 pub mod history;
@@ -38,10 +41,12 @@ pub mod schemes;
 pub mod screens;
 #[cfg(test)]
 pub(crate) mod seen;
+pub mod signs;
 pub mod take;
 pub mod taste;
 pub mod theme;
 pub mod wheel;
+pub mod wholes;
 
 #[cfg(test)]
 mod tests {

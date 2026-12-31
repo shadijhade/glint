@@ -3,6 +3,7 @@
 
 use super::brought::{HALF, brought};
 use super::legible::legible;
+use crate::making::along::blend_between;
 use crate::making::color::{Fill, Lch, changed, each_of, fill_of, is_dark, lch_of, middle, mixed, text_of, way_round};
 use crate::making::js;
 use crate::making::theme::{Palette, SIGNS, Seen, Sides, Theme, palette_of, side_of, style_of, with_colors};
@@ -322,6 +323,9 @@ fn between(one: &str, other: &str, far: f64, way: Option<fn(&str, &str, f64) -> 
         return other.to_owned();
     }
     let way = way.unwrap_or(mixed);
+    if let Some(blend) = blend_between(one, other, far, way) {
+        return blend;
+    }
     let (from, to) = (fill_of(one), fill_of(other));
     if from.to.is_none() && to.to.is_none() {
         return way(&from.from, &to.from, far);

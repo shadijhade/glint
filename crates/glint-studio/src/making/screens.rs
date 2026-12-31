@@ -2,7 +2,7 @@
 //! to the program, so what is seen here is what one has there.
 
 use super::check::ink_on;
-use super::color::{Fill, READ, colors_of, contrast, fill_of, hex_of, middle, readable};
+use super::color::{Fill, READ, contrast, fill_of, grounds_in, hex_of, middle, readable};
 use super::js;
 use super::letters::{is_space, is_word, trimmed};
 use super::modes::of;
@@ -363,7 +363,7 @@ fn website(seen: &Seen) -> String {
     let [title, window, sheet] = ["title", "window", "sheet"].map(|key| of(seen, key));
     let [text, quiet, line] = ["text", "quiet", "line"].map(|key| of(seen, key));
     let accent = middle(of(seen, "accent"));
-    let on = |ground: &str| readable(of(seen, ink_on(seen, ground)), &colors_of(ground), READ);
+    let on = |ground: &str| readable(of(seen, ink_on(seen, ground)), &grounds_in(ground), READ);
     let ink = on(window);
     let card = |at: f64, sign: &str| {
         let inside = [

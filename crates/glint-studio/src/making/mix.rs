@@ -1,14 +1,13 @@
 //! Two themes become one: each part from either of them, and the colors as far on the way from the first to the second
 //! as the person wants.
 
+use super::along::blend_between;
 use super::check;
 use super::color::{Fill, Lch, color_of, fill_of, lch_of, text_of, way_round};
 use super::garden::bud::clamp;
-use super::modes::{legible, of, other_side, repainted, says, sides_of, whole_of, with_scene};
-use super::theme::{
-    PARTS, Palette, Part, Seen, Theme, drawings_of, palette_of, part_of_drawing, style_of, taken, with_one, with_style,
-};
-use serde_json::Value as Json;
+use super::modes::{legible, names, of, other_side, repainted, sides_of, whole_of, with_scene};
+use super::signs::joined;
+use super::theme::{PARTS, Palette, Part, Seen, Theme, is_later, palette_of, style_of, taken, with_one};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -91,83 +90,6 @@ fn unsmeared(theme: Theme, parts: &[Part]) -> Theme {
     }
 }
 
-/// `parts` of `theme` and the rest of `base`, each with the drawings that its signs show.
-#[must_use]
-pub fn joined(base: &Theme, theme: &Theme, parts: &[Part]) -> Theme {
-    // A theme with parts of itself is only itself, with its drawings in the order that they have.
-    let is_itself = std::ptr::eq(base, theme);
-    let made = taken(base, theme, if is_itself { &[] } else { parts });
-    let mut all = drawings_of(&made).clone();
-    for name in own_signs_of(theme, parts) {
-        if let Some(drawing) = drawings_of(theme).get(name).filter(|drawing| !drawing.is_null()) {
-            all.insert(name.to_owned(), drawing.clone());
-        }
-    }
-    let mut brought = |sign: &Json, part: Part| -> Json {
-        let drawings = drawings_of(if parts.contains(&part) { theme } else { base });
-        let drawn = own_of(sign).and_then(|name| Some((name, drawings.get(name).filter(|drawing| says(drawing))?)));
-        let Some((name, drawing)) = drawn else {
-            return sign.clone();
-        };
-        // What is taken keeps its name, and so the base can have another drawing by it.
-        let mut free = name.to_owned();
-        let mut nth = 2;
-        while all.get(&free).is_some_and(|there| says(there) && there != drawing) {
-            free = format!("{name}-{nth}");
-            nth += 1;
-        }
-        let sign = Json::from(format!("own:{free}"));
-        all.insert(free, drawing.clone());
-        sign
-    };
-    let style = style_of(&made);
-    let emblem = style.get("emblem").map(|sign| brought(sign, Part::Bars));
-    let folder_sign = style.get("folderSign").map(|sign| brought(sign, Part::Files));
-    let stickers = style.get("stickers").cloned().map(|mut stickers| {
-        for draw in stickers
-            .as_array_mut()
-            .into_iter()
-            .flatten()
-            .filter_map(|sticker| sticker.get_mut("draw"))
-        {
-            *draw = brought(draw, Part::Stickers);
-        }
-        stickers
-    });
-    let signed = with_style(
-        &made,
-        [("emblem", emblem), ("folderSign", folder_sign), ("stickers", stickers)],
-    );
-    let shown = own_signs_of(&signed, &PARTS);
-    let before = [base, theme].map(|from| own_signs_of(from, &PARTS)).concat();
-    all.retain(|name, _| {
-        let name = name.as_str();
-        part_of_drawing(name) != Part::Stickers || shown.contains(&name) || !before.contains(&name)
-    });
-    with_style(&signed, [("drawings", (!all.is_empty()).then_some(Json::Object(all)))])
-}
-
-/// The name of the theme's own drawing that a sign shows, if it shows one.
-pub(super) fn own_of(sign: &Json) -> Option<&str> {
-    sign.as_str()?.strip_prefix("own:")
-}
-
-/// The names of its own drawings that a theme shows as signs in these `parts` of it.
-fn own_signs_of<'theme>(theme: &'theme Theme, parts: &[Part]) -> Vec<&'theme str> {
-    let style = style_of(theme);
-    let signs = parts.iter().flat_map(|part| match part {
-        Part::Bars => style.get("emblem").into_iter().collect(),
-        Part::Files => style.get("folderSign").into_iter().collect(),
-        Part::Stickers => {
-            let stickers = style.get("stickers").and_then(Json::as_array);
-            let draws = stickers.into_iter().flatten().filter_map(|sticker| sticker.get("draw"));
-            draws.collect()
-        }
-        _ => Vec::new(),
-    });
-    signs.filter_map(own_of).collect()
-}
-
 /// The colors of one side of both themes, so far on their way from the first to the second.
 fn palette_between(
     one: &Theme,
@@ -189,8 +111,11 @@ fn palette_between(
             named.set(key, String::new());
         }
     }
+    // What only one of them says, and Glint works out for the other, is worked out for what is between them.
+    let is_there = |key: &str| !is_later(key) || [&from, &to].iter().all(|side| names(&side.all, key));
     named
         .keys()
+        .filter(|key| is_there(key))
         .map(|key| (key, fill_between(of(&from.all, key), of(&to.all, key), far)))
         .collect()
 }
@@ -222,6 +147,9 @@ fn side_for(theme: &Theme, is_dark_side: bool, seen: &dyn Fn(&Theme, bool) -> Se
 }
 
 fn fill_between(one: &str, other: &str, far: f64) -> String {
+    if let Some(blend) = blend_between(one, other, far, color_between) {
+        return blend;
+    }
     let (from, to) = (fill_of(one), fill_of(other));
     let start = from.at.or(to.at).unwrap_or(0.0);
     let end = to.at.or(from.at).unwrap_or(0.0);
@@ -253,9 +181,11 @@ mod tests {
     use crate::making::garden::likeness;
     use crate::making::garden::tests::{lines_of, look_by, parts_in, told};
     use crate::making::js;
+    use crate::making::options::before;
     use crate::making::seen::seen_of;
-    use crate::making::theme::{SIGNS, is_same, plain, theme_of, with_colors};
-    use serde_json::json;
+    use crate::making::signs::own_of;
+    use crate::making::theme::{SIGNS, drawings_of, is_same, plain, theme_of, with_colors};
+    use serde_json::{Value as Json, json};
 
     fn drawn(color: &str) -> String {
         format!(
@@ -478,6 +408,7 @@ mod tests {
 
     #[test]
     fn what_becomes_of_two_looks_and_how_alike_they_are_is_what_it_always_was() {
+        let _before = before::go_back();
         for (tag, gold) in lines_of(include_str!("gold/garden_mix.txt")) {
             assert_eq!(made_of(tag), gold, "{tag}");
         }

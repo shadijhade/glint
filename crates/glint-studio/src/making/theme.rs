@@ -2,10 +2,12 @@
 //! what is taken out of it is as Glint comes again. Nothing here changes the theme that it is given: each gives a
 //! new one.
 
+use super::along::{Moved, code_in, goes_along, has_others, is_of_code, put, said_for};
 use super::color::each_of;
 use super::js;
-use super::options::option;
+use super::options::place_of;
 use super::record::Record;
+use glint_model::style::{Drawings, Part as Drawn};
 use serde_json::{Map, Value as Json, json};
 use std::sync::LazyLock;
 
@@ -121,25 +123,50 @@ pub const PLAIN: [&str; 17] = [
     "weatherColor",
 ];
 
+/// The colors that no Glint had to choose before blends could be more than two colors.
+const LATER: [&str; 1] = ["driveBar"];
+
+/// The papers and the lines. A theme can say them as a blend too, and says the color half way through it for who reads
+/// only one.
+pub const PAPERS: [&str; 4] = ["sheet", "panel", "card", "line"];
+
 /// The colors of the signs, in the order of the wheel.
 pub const SIGNS: [&str; 8] = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"];
 
 /// The colors that belong to what is behind the window.
-const BEHIND: [&str; 6] = ["glow", "patternColor", "weatherColor", "scene", "pattern", "weather"];
+const BEHIND: [&str; 7] = [
+    "glow",
+    "glowFill",
+    "patternColor",
+    "weatherColor",
+    "scene",
+    "pattern",
+    "weather",
+];
 
 /// The keys beside the style, and the part that each is in.
-const BESIDE: [(&str, Part); 7] = [
+const BESIDE: [(&str, Part); 8] = [
     ("mode", Part::Colors),
     ("backdrop", Part::Background),
     ("font", Part::Text),
     ("headFont", Part::Text),
     ("codeFont", Part::Text),
+    ("numberFont", Part::Text),
     ("textWeight", Part::Text),
     ("stripes", Part::Files),
 ];
 
-fn is_color_key(key: &str) -> bool {
-    FILLS.contains(&key) || PLAIN.contains(&key)
+/// Whether `key` is a color that Glint works out from the others as well as anybody could: that of the bars that show
+/// how full a drive is, and those of code.
+#[must_use]
+pub fn is_later(key: &str) -> bool {
+    LATER.contains(&key) || is_of_code(key)
+}
+
+/// Whether `key` is a color of a side: one of a part of the window, or one of code, as "syntax.keyword".
+#[must_use]
+pub fn is_color_key(key: &str) -> bool {
+    FILLS.contains(&key) || PLAIN.contains(&key) || is_later(key)
 }
 
 static NOTHING: LazyLock<Map<String, Json>> = LazyLock::new(Map::new);
@@ -173,13 +200,21 @@ pub fn drawings_of(theme: &Theme) -> &Map<String, Json> {
     object_in(style_of(theme), "drawings")
 }
 
-/// The colors that `theme` has chosen for the light or the dark.
+/// The colors that `theme` has chosen for the light or the dark, those of code after all others.
 #[must_use]
 pub fn palette_of(theme: &Theme, is_dark: bool) -> Palette {
-    let colors = side_of(theme, is_dark).iter().filter(|(key, _)| is_color_key(key));
-    colors
-        .filter_map(|(key, color)| Some((key.clone(), color.as_str()?.to_owned())))
-        .collect()
+    let side = side_of(theme, is_dark);
+    let named = side.keys().filter(|key| is_color_key(key));
+    let named = named.filter_map(|key| Some((key.clone(), said_for(side, key)?.to_owned())));
+    named.chain(code_in(side)).collect()
+}
+
+/// The names of all colors that `theme` says for the light or the dark, whether they are colors or not.
+#[must_use]
+pub fn color_keys(theme: &Theme, is_dark: bool) -> Vec<String> {
+    let side = side_of(theme, is_dark);
+    let named = side.keys().filter(|key| is_color_key(key)).cloned();
+    named.chain(code_in(side).map(|(key, _)| key)).collect()
 }
 
 /// `theme` with these keys of its style. One that is `None` is as Glint comes.
@@ -208,7 +243,27 @@ pub fn with_one(theme: &Theme, key: &str, value: impl Into<Json>) -> Theme {
     with_style(theme, [(key, Some(value.into()))])
 }
 
-/// `theme` with these colors on one side of it. One that is `None` is Glint's own.
+/// `theme` with this said for one side of it alone. What is `None` there is as it is on both sides.
+#[must_use]
+pub fn with_side<Key: Into<String>>(
+    theme: &Theme,
+    is_dark: bool,
+    all: impl IntoIterator<Item = (Key, Option<Json>)>,
+) -> Theme {
+    let mut side = side_of(theme, is_dark).clone();
+    for (key, value) in all {
+        let key = key.into();
+        match value {
+            Some(value) => side.insert(key, value),
+            None => side.shift_remove(&key),
+        };
+    }
+    let side = (!side.is_empty()).then_some(Json::Object(side));
+    with_style(theme, [(side_key(is_dark), side)])
+}
+
+/// `theme` with these colors on one side of it. One that is `None` is Glint's own. What the theme says of other times
+/// of day and of kinds of places goes along with them.
 #[must_use]
 pub fn with_colors<Key: Into<String>>(
     theme: &Theme,
@@ -216,19 +271,26 @@ pub fn with_colors<Key: Into<String>>(
     colors: impl IntoIterator<Item = (Key, Option<String>)>,
 ) -> Theme {
     let mut side = side_of(theme, is_dark).clone();
+    let has_others = has_others(style_of(theme));
+    let mut moved = Vec::new();
     for (key, color) in colors {
         let key = key.into();
-        match color {
-            Some(color) => {
-                side.insert(key, Json::from(color));
-            }
-            None => {
-                side.shift_remove(&key);
-            }
+        if let Some(to) = color.as_ref().filter(|_| has_others && is_color_key(&key)) {
+            let from = said_for(&side, &key).map(str::to_owned);
+            moved.push(Moved {
+                key: key.clone(),
+                from,
+                to: to.clone(),
+            });
         }
+        put(&mut side, &key, color.as_deref());
     }
     let side = (!side.is_empty()).then_some(Json::Object(side));
-    with_style(theme, [(side_key(is_dark), side)])
+    let mut made = with_style(theme, [(side_key(is_dark), side)]);
+    if let Some(style) = made.get_mut("style").and_then(Json::as_object_mut) {
+        goes_along(style, is_dark, &moved);
+    }
+    made
 }
 
 /// `theme` with each color that it has chosen changed. `change` hears what it is for and on which side.
@@ -261,8 +323,10 @@ pub fn part_of_drawing(name: &str) -> Part {
         Part::Background
     } else if is_one(&["head"]) {
         Part::Bars
-    } else if ["folder", "file", "place"].contains(&first) {
+    } else if ["folder", "file", "place"].contains(&first) || Drawings::is_of_ending(name) {
         Part::Files
+    } else if Drawn::of_drawing(name) == Drawn::Shapes {
+        Part::Shapes
     } else {
         Part::Stickers
     }
@@ -271,9 +335,21 @@ pub fn part_of_drawing(name: &str) -> Part {
 /// Which part of a theme the `key` of its style is in. The two sides are in more than one.
 #[must_use]
 pub fn part_of(key: &str) -> Option<Part> {
-    option(key)
-        .map(|option| option.part)
+    place_of(key)
+        .map(|(part, _)| part)
         .or_else(|| (key == "stickers").then_some(Part::Stickers))
+}
+
+/// Which part of a theme something is in that is said for the light or the dark alone.
+#[must_use]
+pub fn part_of_side(key: &str) -> Part {
+    if BEHIND.contains(&key) {
+        return Part::Background;
+    }
+    place_of(key).map_or(
+        Part::Colors,
+        |(part, has_sides)| if has_sides { part } else { Part::Colors },
+    )
 }
 
 /// `parts` of `theme`, and all the rest as `base` has it. It is called what `base` is.
@@ -296,12 +372,7 @@ pub fn taken(base: &Theme, theme: &Theme, parts: &[Part]) -> Theme {
     for is_dark in [false, true] {
         let mut side = Map::new();
         for key in side_of(base, is_dark).keys().chain(side_of(theme, is_dark).keys()) {
-            let part = if BEHIND.contains(&key.as_str()) {
-                Part::Background
-            } else {
-                Part::Colors
-            };
-            if let Some(value) = side_of(of(Some(part)), is_dark)
+            if let Some(value) = side_of(of(Some(part_of_side(key))), is_dark)
                 .get(key)
                 .filter(|_| !side.contains_key(key))
             {

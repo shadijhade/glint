@@ -2,8 +2,8 @@
 
 use super::super::stickers::{MOST_STICKERS, sticker_in};
 use super::super::told::{all_options, keys_of, values_by};
-use super::{BAR_PARTS, COLORS, OF_SIDES, Reading, motif, nearest, read, read_fill};
-use crate::making::options::OPTIONS;
+use super::{BAR_PARTS, COLORS, Reading, motif, nearest, of_sides, read, read_fill};
+use crate::making::options::{before, options};
 use crate::making::poster::tests::{compare, print_of};
 use crate::making::theme::Part;
 use serde_json::{Value as Json, json};
@@ -29,9 +29,10 @@ fn one_of<'list>(lists: &'list [Vec<&'list str>], nth: &Json) -> &'list [&'list 
 
 #[test]
 fn what_is_said_of_an_option_is_taken_as_the_script_took_it() {
+    let _before = before::go_back();
     let lists = [
         COLORS.clone(),
-        OPTIONS.iter().map(|(key, _)| *key).collect(),
+        options().iter().map(|(key, _)| *key).collect(),
         vec!["still", "floats", "drifts", "glows", "passes"],
         vec!["folder", "folder-music", "folder-pictures", "file", "file-image"],
         vec!["", "a", "ab"],
@@ -45,7 +46,7 @@ fn what_is_said_of_an_option_is_taken_as_the_script_took_it() {
     let named = |names: &[&str]| -> Vec<String> { names.iter().map(|name| (*name).to_owned()).collect() };
     let text = |said: &Json| said.as_str().expect("a text").to_owned();
     compare(GOLD, |tag, asked| match tag {
-        "lists" => json!([*COLORS, *OF_SIDES, BAR_PARTS, MOST_STICKERS]),
+        "lists" => json!([*COLORS, of_sides(), BAR_PARTS, MOST_STICKERS]),
         "nearest" => json!(nearest(&text(&asked[1]), one_of(&lists, &asked[0]))),
         "fill" => read_as(read_fill(&text(&asked[0]), &asked[1])),
         "motif" => read_as(motif(&asked[1], &named(one_of(&drawn, &asked[0])))),

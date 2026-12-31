@@ -2,17 +2,17 @@
 //! it can have a black bar, a yellow sheet, or signs that are all green. So each of its colors goes along with the one
 //! of the five that it is like, by as much as that is moved, and what is like none of them stays as it is.
 
+use crate::making::along::along;
 use crate::making::color::{
-    Fill, Lch, color_of, colors_of, contrast, distance, fill_of, lch_of, light, text_of, way_round,
+    Fill, Lch, color_of, colors_of, contrast, distance, each_of, fill_of, grounds_in, is_blend, lch_of, light, text_of,
+    way_round,
 };
 use crate::making::harmony::Five;
 use crate::making::js::{larger, smaller};
-use crate::making::math::{atan2, cos, hypot2, sin};
 use crate::making::modes::{of, under_files, whole_of};
-use crate::making::palette::{Wish, palette_from, room_for};
+use crate::making::palette::{Wish, palette_from};
 use crate::making::record::Record;
 use crate::making::theme::{Palette, SIGNS, Seen, Theme, palette_of};
-use std::f64::consts::PI;
 
 /// The colors that a look has of its own, and the five that come the nearest to them.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,8 +25,8 @@ pub struct Own {
     seen: Seen,
     /// What the five alone would make.
     made: Seen,
-    /// Which of the five the two ends of each go along with, if any.
-    leaders: Record<[Option<usize>; 2]>,
+    /// Which of the five the two ends of each go along with, if any, and in a blend each of its colors.
+    leaders: Record<Vec<Option<usize>>>,
     inks: Vec<Ink>,
 }
 
@@ -96,16 +96,13 @@ const RELATED: f64 = 60.0;
 /// From this distance on, a sidebar has a color of its own.
 const APART: f64 = 0.05;
 
-/// A color that is as near as this to one of the five is that color.
-const SAME: f64 = 0.1;
-
 /// In steps of so much lightness, a color is looked for that can be read, and in so many of them.
 const STEP: f64 = 0.04;
 const STEPS: u32 = 25;
 
-/// `value`, but neither less than 0 nor more than 1.
-fn clamp(value: f64) -> f64 {
-    smaller(1.0, larger(0.0, value))
+/// The end that the color at `nth` of `many` in a blend is nearer to.
+fn end_by(nth: usize, many: usize) -> usize {
+    usize::from(nth * 2 >= many)
 }
 
 /// The color at one end of a fill. One that has a single color has it at both.
@@ -137,7 +134,7 @@ pub fn own_of(theme: &Theme, five: &Five, wish: Wish) -> Own {
             "sidebar" if has_sidebar => Some([THIRD, THIRD]),
             _ => MADE_OF.iter().find(|(name, _)| *name == key).map(|(_, of)| *of),
         };
-        let leader = |end: usize| {
+        let leader = |color: &str, end: usize| {
             if is_sign && !are_one {
                 return None;
             }
@@ -148,14 +145,23 @@ pub fn own_of(theme: &Theme, five: &Five, wish: Wish) -> Own {
                 all[GROUND] = ground;
             }
             let own = made_of.map_or(GROUND, |made_of| made_of[end]);
-            leader_of(lch_of(&end_of(fill, end)), own, &all)
+            leader_of(lch_of(color), own, &all)
         };
+        if is_blend(fill) {
+            let all = colors_of(fill);
+            let ends = all
+                .iter()
+                .enumerate()
+                .map(|(nth, color)| (color, end_by(nth, all.len())));
+            return ends.map(|(color, end)| leader(color, end)).collect();
+        }
+        let leader = |end: usize| leader(&end_of(fill, end), end);
         // A part of one color stays that, but for a light that goes to the second color.
         let is_plain = colors_of(fill).len() == 1 && made_of.is_none_or(|[from, to]| from == to);
         if is_plain {
-            [leader(0); 2]
+            vec![leader(0); 2]
         } else {
-            [leader(0), leader(1)]
+            vec![leader(0), leader(1)]
         }
     };
     let leaders = seen.iter().map(|(key, fill)| (key, leaders_of(key, fill))).collect();
@@ -235,18 +241,25 @@ pub fn carried(own: &Own, now: &Five, wish: Wish) -> Palette {
     let made = made_by(now, wish);
     let mut all = Seen::new();
     for (key, fill) in own.seen.iter() {
-        let leaders = own.leaders.get(key).copied().unwrap_or_default();
-        let end = |end: usize| {
-            let color = end_of(fill, end);
-            match leaders[end] {
-                None => color,
-                Some(GROUND) => {
-                    let [was, is] = [&own.made, &made].map(|made| lch_of(&end_of(of(made, key), end)));
-                    along(&color, was, is, true)
-                }
-                Some(leader) => along(&color, own.five[leader], now[leader], leader == THIRD),
+        let leaders = own.leaders.get(key).map(Vec::as_slice).unwrap_or_default();
+        let one = |color: &str, nth: usize, end: usize| match leaders.get(nth).copied().flatten() {
+            None => color.to_owned(),
+            Some(GROUND) => {
+                let [was, is] = [&own.made, &made].map(|made| lch_of(&end_of(of(made, key), end)));
+                along(color, was, is, true)
             }
+            Some(leader) => along(color, own.five[leader], now[leader], leader == THIRD),
         };
+        if is_blend(fill) {
+            let mut nth = 0;
+            let moved = each_of(fill, |color| {
+                nth += 1;
+                one(color, nth - 1, end_by(nth - 1, leaders.len()))
+            });
+            all.set(key, moved);
+            continue;
+        }
+        let end = |end: usize| one(&end_of(fill, end), end, end);
         let fill = Fill {
             from: end(0),
             to: Some(end(1)),
@@ -263,7 +276,7 @@ pub fn carried(own: &Own, now: &Five, wish: Wish) -> Palette {
         }
     }
     for Ink { key, on, least } in others {
-        let grounds: Vec<String> = on.iter().flat_map(|ground| colors_of(of(&all, ground))).collect();
+        let grounds: Vec<String> = on.iter().flat_map(|ground| grounds_in(of(&all, ground))).collect();
         let read = read_on(of(&all, key), &grounds, *least);
         all.set(*key, read);
     }
@@ -275,48 +288,9 @@ pub fn carried(own: &Own, now: &Five, wish: Wish) -> Palette {
     named.map(|(key, fill)| (key, fill.clone())).collect()
 }
 
-/// `color` moved as another was moved, from `was` to `is`: turned by as much on the wheel, and as much stronger or
-/// paler. One that is only of the same kind doesn't get as much lighter or darker.
-fn along(color: &str, was: Lch, is: Lch, is_ground: bool) -> String {
-    if was == is {
-        return color.to_owned();
-    }
-    let own = lch_of(color);
-    let has_place = was.c >= GRAY;
-    let part = if distance(color, &color_of(was)) < SAME {
-        1.0
-    } else {
-        0.3
-    };
-    let less = if has_place { smaller(1.0, is.c / was.c) } else { 1.0 };
-    let more = larger(0.0, is.c - was.c) * if has_place { smaller(1.0, own.c / was.c) } else { 1.0 };
-    let turn = if has_place && is.c >= GRAY {
-        way_round(was.h, is.h)
-    } else {
-        0.0
-    };
-    let [from, to] = [own.h + turn, is.h].map(|h| h * PI / 180.0);
-    let a = own.c * less * cos(from) + more * cos(to);
-    let b = own.c * less * sin(from) + more * sin(to);
-    let mut moved = Lch {
-        l: clamp(own.l + (is.l - was.l) * part),
-        c: hypot2(a, b),
-        h: atan2(b, a) * 180.0 / PI,
-    };
-    if is_ground {
-        moved.l = room_for(moved);
-    }
-    color_of(moved)
-}
-
 /// `fill` with each of its colors as [`readable`] has it.
 fn read_on<Ground: AsRef<str>>(fill: &str, others: &[Ground], least: f64) -> String {
-    let Fill { from, to, at } = fill_of(fill);
-    text_of(&Fill {
-        from: readable(&from, others, least),
-        to: to.map(|to| readable(&to, others, least)),
-        at,
-    })
+    each_of(fill, |color| readable(color, others, least))
 }
 
 /// The color nearest to `color` that can be told from all `others` so well, also where some are light and some dark.

@@ -5,7 +5,7 @@ use super::drawings::{Use, drawing_for, placed};
 use super::folders::{folder, toned};
 use super::look::{Look, Room, filled, ink_of, lined, moved, painted, path, rect};
 use super::signs::{Sign, sign};
-use crate::making::color::{colors_of, fill_of, mixed, readable};
+use crate::making::color::{fill_of, grounds_in, mixed, readable};
 use crate::making::letters::{is_space, is_word};
 
 const PAGE: &str =
@@ -97,7 +97,7 @@ pub fn place(look: &Look, x: f64, y: f64, size: f64, place: Place, ground: &str)
         };
         return placed(look, own, Room::even(x, y, size), used);
     }
-    let color = readable(&color, &colors_of(ground), 3.0);
+    let color = readable(&color, &grounds_in(ground), 3.0);
     sign(mark, x + size / 2.0, y + size / 2.0, size, &color, 1.0, 2.1)
 }
 

@@ -5,7 +5,7 @@ use super::options::{BESIDE, number_of, value_of};
 use crate::making::color::{distance, middle};
 use crate::making::js;
 use crate::making::modes::{of, sides_of};
-use crate::making::options::{OPTIONS, option};
+use crate::making::options::{option, options};
 use crate::making::theme::{Seen, Theme};
 use glint_model::num::nearest_f64;
 
@@ -72,7 +72,7 @@ fn colors_alike(one: &Seen, other: &Seen) -> f64 {
 
 fn options_alike(one: &Theme, other: &Theme) -> f64 {
     let mut far = 0.0;
-    let keys = OPTIONS.iter().map(|(key, _)| *key).chain(BESIDE.map(|(key, _)| key));
+    let keys = options().iter().map(|(key, _)| *key).chain(BESIDE.map(|(key, _)| key));
     for key in keys {
         let (first, second) = (value_of(one, key), value_of(other, key));
         if js::same(&first, &second) {

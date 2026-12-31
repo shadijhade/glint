@@ -1,12 +1,15 @@
 //! The look of a theme while a poster of it is drawn, and the few shapes that all of the poster is made of.
 
+use super::blend::blended;
 use crate::making::check::{ink_on, text_of};
-use crate::making::color::{Fill, READ, colors_of, contrast, fill_of, hex_of, is_dark, middle, readable, rgb_of};
+use crate::making::color::{
+    Fill, READ, blend_of, colors_of, contrast, fill_of, grounds_in, hex_of, is_dark, middle, readable, rgb_of,
+};
 use crate::making::js;
 use crate::making::kept;
 use crate::making::math;
 use crate::making::modes::{of, says};
-use crate::making::options::OPTIONS;
+use crate::making::options::{options, place_of};
 use crate::making::record::Record;
 use crate::making::theme::{Seen, Theme, palette_of, side_of, style_of};
 use glint_model::num::nearest_f64;
@@ -14,7 +17,6 @@ use serde_json::{Map, Value as Json};
 use std::cell::RefCell;
 use std::f64::consts::PI;
 use std::rc::Rc;
-use std::sync::LazyLock;
 
 /// What is drawn once and then called by its name, such as the way from one color to another. A look and all that are
 /// made from it have the same.
@@ -133,25 +135,25 @@ pub(in crate::making) fn number_of(said: &Json) -> f64 {
 }
 
 /// The options as Glint comes.
-static USUAL: LazyLock<Map<String, Json>> = LazyLock::new(|| {
-    let usual = OPTIONS.iter();
+fn usual() -> Map<String, Json> {
+    let usual = options().iter();
     usual
         .map(|(key, setting)| ((*key).to_owned(), setting.usual.said()))
         .collect()
-});
+}
 
 /// What there is to know of a theme to draw one side of it.
 #[must_use]
 pub fn look_of(theme: &Theme, seen: &Seen) -> Look {
     let is_dark_side = is_dark_in(theme, seen);
-    let mut style = USUAL.clone();
+    let mut style = usual();
     for (key, value) in style_of(theme) {
         style.insert(key.clone(), value.clone());
     }
-    // A side can have a scene and a pattern of its own.
-    for key in ["scene", "pattern"] {
-        if let Some(own) = side_of(theme, is_dark_side).get(key) {
-            style.insert(key.to_owned(), own.clone());
+    // A side can have much for itself.
+    for (key, own) in side_of(theme, is_dark_side) {
+        if place_of(key).is_some_and(|(_, has_sides)| has_sides) {
+            style.insert(key.clone(), own.clone());
         }
     }
     Look {
@@ -241,7 +243,7 @@ pub fn stroked(color: &str, wide: f64, much: f64) -> String {
     )
 }
 
-fn clear(of: &str, much: f64) -> String {
+pub(super) fn clear(of: &str, much: f64) -> String {
     if much < 1.0 {
         format!(r#" {of}-opacity="{}""#, js::text(js::round(much * 1000.0) / 1000.0))
     } else {
@@ -348,9 +350,12 @@ pub type Stop<'color> = (f64, &'color str, f64);
 /// Which way a ground of two colors goes, and what [`shaded`] has when nobody says another: down.
 pub const DOWN: f64 = 180.0;
 
-/// What to paint with where a ground has one color or two.
+/// What to paint a ground with.
 #[must_use]
 pub fn painted(look: &Look, fill: &str, much: f64) -> String {
+    if let Some(blend) = blend_of(fill) {
+        return blended(look, blend, much);
+    }
     let Fill { from, to, at } = fill_of(fill);
     match to {
         Some(to) => shaded(look, &[(0.0, &from, much), (1.0, &to, much)], at.unwrap_or(DOWN)),
@@ -422,7 +427,7 @@ pub fn look_of_tabs(look: &Look) -> Look {
 /// The color of what is written on `ground`.
 #[must_use]
 pub fn ink_of(look: &Look, ground: &str) -> String {
-    readable(look.color(ink_on(&look.seen, ground)), &colors_of(ground), READ)
+    readable(look.color(ink_on(&look.seen, ground)), &grounds_in(ground), READ)
 }
 
 /// The ground of what is selected, as Glint has it: as much of its color as leaves what is written there readable.
@@ -451,7 +456,7 @@ pub fn selection_of(look: &Look) -> String {
 #[must_use]
 pub fn name_fill(look: &Look) -> String {
     let (accent, window) = (look.color("accent"), look.color("window"));
-    let (colors, grounds) = (colors_of(accent), colors_of(window));
+    let (colors, grounds) = (colors_of(accent), grounds_in(window));
     let reads = colors
         .iter()
         .all(|color| grounds.iter().all(|ground| contrast(color, ground) > 3.0));
@@ -617,6 +622,7 @@ fn softened(look: &Look, room: Room, round: f64, soft: f64, much: f64) -> String
 mod tests {
     use super::super::tests::{compare, print_of, theme_in};
     use super::*;
+    use crate::making::options::before;
     use crate::making::seen::seen_of;
     use crate::making::theme::plain;
     use serde_json::json;
@@ -795,6 +801,7 @@ mod tests {
 
     #[test]
     fn a_look_and_its_shapes_are_what_the_script_makes_of_the_same() {
+        let _before = before::go_back();
         compare(GOLD, |tag, asked| {
             if ["look", "style", "is", "colors", "round", "card"].contains(&tag) {
                 of_theme(tag, asked)

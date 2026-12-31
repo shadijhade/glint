@@ -1,6 +1,7 @@
 //! A theme as a poster to show around: its name, a window in its look and its colors, on a ground of its own art. Or
 //! only that window.
 
+pub mod blend;
 pub mod drawings;
 pub mod files;
 pub mod folders;

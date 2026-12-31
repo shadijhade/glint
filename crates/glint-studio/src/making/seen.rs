@@ -2,7 +2,7 @@
 //! follow from. In the studio they come from Glint.
 
 use super::check::{pairs, ready};
-use super::color::{colors_of, middle, mixed, readable};
+use super::color::{grounds_in, middle, mixed, readable};
 use super::theme::{Seen, Theme, palette_of};
 
 const LIGHT: [(&str, &str); 13] = [
@@ -69,7 +69,7 @@ pub(crate) fn seen_of(theme: &Theme, is_dark_side: bool) -> Seen {
         all.set("sheet", mixed(&ground, "#ffffff", 0.06));
     }
     let sheet = of(&all, "sheet");
-    all.set("text", readable(&of(&all, "text"), &colors_of(&sheet), 4.5));
+    all.set("text", readable(&of(&all, "text"), &grounds_in(&sheet), 4.5));
     let (window, text, accent) = (of(&all, "window"), of(&all, "text"), of(&all, "accent"));
     let rest: Seen = [
         ("title", window.clone()),

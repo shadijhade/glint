@@ -13,8 +13,9 @@ pub mod together;
 use super::chance::{Dice, dice, dice_of};
 use super::color::{lch_of, middle, way_round};
 use super::js;
-use super::mix::{Mix, Which, blended, joined, own_of};
+use super::mix::{Mix, Which, blended};
 use super::modes::{legible, of, other_side, says, sides_of, under_files};
+use super::signs::{joined, own_of};
 use super::theme::{
     PARTS, Part, Seen, Theme, drawings_of, side_key, side_of, style_of, taken, with_colors, with_style,
 };

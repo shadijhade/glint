@@ -4,12 +4,15 @@
 use super::drawing::checked;
 use super::names::{NAMES, is_name, named_by};
 use super::stickers::{MOST_STICKERS, sticker_in};
-use super::values::{BESIDE, COLORS, OF_SIDES, Reading, beside, nearest, read, read_fill};
+use super::values::{COLORS, Reading, all_beside, beside, nearest, of_sides, read, read_fill};
+use super::wholes::{Whole, otherwise, read_whole};
+use crate::making::along::color_of_whole;
 use crate::making::check::text_of;
 use crate::making::js;
-use crate::making::options::{OPTIONS, Setting, Usual, option};
+use crate::making::options::{Setting, Usual, option, options, place_of, wholes};
 use crate::making::record::Record;
-use crate::making::theme::{Theme, drawings_of, side_key, side_of, with_colors, with_style};
+use crate::making::theme::{Theme, drawings_of, side_key, side_of, style_of, with_colors, with_side, with_style};
+use crate::making::wholes::{self, Takes};
 use serde_json::{Map, Value as Json};
 
 /// Gives a theme with one thing otherwise.
@@ -66,11 +69,25 @@ pub fn with_drawing(theme: &Theme, name: &str, svg: Option<&str>) -> Theme {
     with_style(theme, [("drawings", drawings)])
 }
 
+/// What stands in what a theme says as one of the names that are more than one choice: "blur" in "material".
+fn whole_with(key: &str) -> Option<&'static str> {
+    let has = |whole: &str| match wholes::what(whole) {
+        Some(Takes::Object(object)) => object.at(key).is_some(),
+        _ => false,
+    };
+    wholes().iter().map(|(whole, ..)| *whole).find(|whole| has(whole))
+}
+
+/// Whether `key` is said for the light or the dark and never for both, as a color is.
+fn is_of_a_side(key: &str) -> bool {
+    COLORS.contains(&key) || (option(key).is_none() && wholes::color(key).is_some())
+}
+
 /// What to say of an option that there isn't, or not there.
 fn unknown(key: &str, side: Option<&str>) -> String {
-    let is_option = option(key).is_some() || beside(key).is_some();
+    let is_option = place_of(key).is_some() || beside(key).is_some();
     let what = match side {
-        None if COLORS.contains(&key) => {
+        None if is_of_a_side(key) => {
             return format!(
                 "{key}: a color belongs to a side, {{ \"light\": {{ \"{key}\": … }}, \"dark\": {{ \"{key}\": … }} }}"
             );
@@ -83,15 +100,20 @@ fn unknown(key: &str, side: Option<&str>) -> String {
         None => "option",
         Some(_) => "color",
     };
+    let sided = wholes().iter().filter(|(.., has_sides)| *has_sides || side.is_none());
+    let sided = sided.map(|(key, ..)| *key);
     let all: Vec<&str> = if side.is_some() {
-        COLORS.iter().chain(OF_SIDES.iter()).copied().collect()
+        COLORS.iter().copied().chain(of_sides()).chain(sided).collect()
     } else {
-        let options = OPTIONS.iter().map(|(key, _)| *key);
-        let beside = BESIDE.iter().map(|(key, _)| *key);
-        options.chain(beside).chain(["stickers", "drawings"]).collect()
+        let options = options().iter().map(|(key, _)| *key);
+        let beside = all_beside().iter().map(|(key, _)| *key);
+        let all = options.chain(beside).chain(["stickers", "drawings"]);
+        all.chain(sided.filter(|key| !is_of_a_side(key))).collect()
     };
     let instead = if NAMES.contains(&named_by(key).base) {
         ". Make that with `draw`".to_owned()
+    } else if let Some(whole) = whole_with(key) {
+        format!(". It is a part of `{whole}`: {{ \"{whole}\": {{ \"{key}\": … }} }}")
     } else {
         nearest(key, &all).map_or_else(String::new, |near| format!(". The nearest is \"{near}\""))
     };
@@ -198,7 +220,33 @@ impl Taking<'_> {
                     with_style(theme, [(own.as_str(), said)])
                 });
             }
-            None => self.refuse(unknown(key, None)),
+            None => match wholes::what(key).filter(|_| place_of(key).is_some() && !is_of_a_side(key)) {
+                Some(takes) => self.take_whole(own, key, takes, value, None),
+                None => self.refuse(unknown(key, None)),
+            },
+        }
+    }
+
+    /// Takes what is more than one choice, for both sides or for the one that is dark or light.
+    fn take_whole(&mut self, at: String, key: &str, takes: &'static Takes, value: &Json, side: Option<bool>) {
+        let own = key.to_owned();
+        let put = move |theme: &Theme, said: Option<&Json>| {
+            let was = side.map_or_else(|| style_of(theme), |is_dark| side_of(theme, is_dark));
+            let made = said.and_then(|said| otherwise(was.get(&own), takes, said));
+            let made = [(own.as_str(), made)];
+            match side {
+                Some(is_dark) => with_side(theme, is_dark, made),
+                None => with_style(theme, made),
+            }
+        };
+        if value.is_null() {
+            return self.does(at, move |theme| put(theme, None));
+        }
+        let Whole { value, notes, refused } = read_whole(&at, key, takes, value, &self.names());
+        self.taken.notes.extend(notes);
+        self.taken.refused.extend(refused);
+        if let Some(value) = value {
+            self.does(at, move |theme| put(theme, Some(&value)));
         }
     }
 
@@ -222,7 +270,7 @@ impl Taking<'_> {
         if value.is_null() {
             let keys: Vec<String> = side_of(self.theme, is_dark).keys().cloned().collect();
             return self.does(side.into(), move |theme| {
-                with_colors(theme, is_dark, keys.iter().map(|key| (key.as_str(), None)))
+                with_side(theme, is_dark, keys.iter().map(|key| (key.as_str(), None)))
             });
         }
         let Some(colors) = value.as_object() else {
@@ -230,23 +278,43 @@ impl Taking<'_> {
                 "{side}: write {{ \"window\": \"#1b2430\", \"accent\": \"#f6a878\" }}"
             ));
         };
-        for (key, color) in colors {
-            let (at, own) = (format!("{side}.{key}"), key.clone());
-            let is_color = COLORS.contains(&key.as_str());
-            if !is_color && !OF_SIDES.contains(&key.as_str()) {
-                self.refuse(unknown(key, Some(side)));
-            } else if color.is_null() {
-                self.does(at, move |theme| with_colors(theme, is_dark, [(own.as_str(), None)]));
-            } else {
-                let reads = if is_color {
-                    read_fill(key, color)
-                } else {
-                    read(key, color, &self.names())
-                };
-                self.says(at, reads, move |theme, value| {
-                    with_colors(theme, is_dark, [(own.as_str(), Some(text_of(&value)))])
-                });
+        // A file says a blend twice, and what is said of it by its own name is more than the color beside it.
+        let is_blend = |key: &str| color_of_whole(key).is_some();
+        let (blends, plain): (Vec<_>, Vec<_>) = colors.iter().partition(|(key, _)| is_blend(key));
+        for (key, value) in plain.into_iter().chain(blends) {
+            self.take_of_side(is_dark, key, value);
+        }
+    }
+
+    /// Takes what is said as `key` for the light or the dark alone.
+    fn take_of_side(&mut self, is_dark: bool, key: &str, value: &Json) {
+        let side = side_key(is_dark);
+        let at = format!("{side}.{key}");
+        let color = color_of_whole(key).unwrap_or(key);
+        if COLORS.contains(&color) {
+            let own = color.to_owned();
+            if value.is_null() {
+                return self.does(at, move |theme| with_colors(theme, is_dark, [(own.as_str(), None)]));
             }
+            return self.says(at, read_fill(color, value), move |theme, value| {
+                with_colors(theme, is_dark, [(own.as_str(), Some(text_of(&value)))])
+            });
+        }
+        if of_sides().contains(&key) {
+            let own = key.to_owned();
+            if value.is_null() {
+                return self.does(at, move |theme| with_side(theme, is_dark, [(own.as_str(), None)]));
+            }
+            let reads = read(key, value, &self.names());
+            return self.says(at, reads, move |theme, value| {
+                with_side(theme, is_dark, [(own.as_str(), Some(value))])
+            });
+        }
+        let has_sides = place_of(key).is_some_and(|(_, has_sides)| has_sides);
+        let takes = wholes::color(key).or_else(|| wholes::what(key).filter(|_| has_sides));
+        match takes {
+            Some(takes) => self.take_whole(at, key, takes, value, Some(is_dark)),
+            None => self.refuse(unknown(key, Some(side))),
         }
     }
 

@@ -80,17 +80,100 @@ fn flag(part: Part, usual: bool) -> Setting {
     }
 }
 
-fn sided(setting: Setting) -> Setting {
-    Setting {
-        has_sides: true,
-        ..setting
+const CORNERS: &str = "square slight soft round full";
+const CUTS: &str = "round squircle chamfer notch step";
+
+/// What the light or the dark can have for itself alone, beside its colors. Where the parts of the window are is the
+/// same on both sides: nothing is to move when the light is switched.
+const OF_SIDES: [&str; 33] = [
+    "pattern",
+    "scene",
+    "weather",
+    "sceneStrength",
+    "patternStrength",
+    "weatherStrength",
+    "glowFrom",
+    "glowShape",
+    "glowStrength",
+    "seeThrough",
+    "desktop",
+    "film",
+    "glass",
+    "glassKind",
+    "glassTint",
+    "lines",
+    "lineStyle",
+    "lineWidth",
+    "depth",
+    "corners",
+    "cornerShape",
+    "marks",
+    "tabMarks",
+    "rows",
+    "tiles",
+    "icons",
+    "tones",
+    "names",
+    "strokes",
+    "headCover",
+    "headWeight",
+    "emblem",
+    "folderSign",
+];
+
+/// What a theme can say that is more than one choice, the part that it is in, and whether the light or the dark can
+/// have it for itself alone. What is of colors alone is said for a side only.
+const WHOLES: [(&str, Part, bool); 9] = [
+    ("material", Part::Shapes, true),
+    ("materials", Part::Shapes, false),
+    ("backdropFx", Part::Background, true),
+    ("postFx", Part::Background, true),
+    ("emitters", Part::Background, false),
+    ("moods", Part::Background, false),
+    ("cycle", Part::Colors, false),
+    ("syntax", Part::Colors, true),
+    ("treemap", Part::Colors, true),
+];
+
+/// All that can be chosen, by its key in a theme's style.
+pub type Options = Vec<(&'static str, Setting)>;
+
+/// Everything that can be chosen.
+#[must_use]
+pub fn options() -> &'static Options {
+    static ALL: LazyLock<Options> = LazyLock::new(|| with_sides(first().into_iter().chain(later()), &OF_SIDES));
+    #[cfg(test)]
+    if is_before() {
+        return before::options();
     }
+    &ALL
 }
 
-const CORNERS: &str = "square slight soft round full";
+/// Whether there is only what the studio's script knew. That is so for a test that compares with it.
+#[cfg(not(test))]
+#[must_use]
+pub const fn is_before() -> bool {
+    false
+}
 
-/// Everything that can be chosen, by its key in a theme's style and in the order of the script's table.
-pub static OPTIONS: LazyLock<Vec<(&'static str, Setting)>> = LazyLock::new(|| {
+/// Whether there is only what the studio's script knew. That is so for a test that compares with it.
+#[cfg(test)]
+#[must_use]
+pub fn is_before() -> bool {
+    before::is_on()
+}
+
+/// `all` where the light and the dark can each have these for itself.
+fn with_sides(all: impl Iterator<Item = (&'static str, Setting)>, of_sides: &[&str]) -> Options {
+    let sided = |(key, setting): (&'static str, Setting)| {
+        let has_sides = of_sides.contains(&key);
+        (key, Setting { has_sides, ..setting })
+    };
+    all.map(sided).collect()
+}
+
+/// What could be chosen from the beginning.
+fn first() -> Options {
     use Part::{Background, Bars, Colors, Files, Shapes};
     vec![
         ("accentFrom", choice(Colors, "own windows")),
@@ -101,27 +184,27 @@ pub static OPTIONS: LazyLock<Vec<(&'static str, Setting)>> = LazyLock::new(|| {
         ("desktop", level(Background, 18.0)),
         (
             "pattern",
-            sided(choice(
+            choice(
                 Background,
                 "none dots grid lines hatch crosses checks waves honeycomb hills stars leaves confetti own",
-            )),
+            ),
         ),
         ("patternStrength", level(Background, 50.0)),
         (
             "scene",
-            sided(choice(
+            choice(
                 Background,
                 "none peaks dunes forest meadow sea reef clouds blossom city rooftops planets sunset rays shapes ribbons \
                  circuit own",
-            )),
+            ),
         ),
         ("sceneStrength", level(Background, 70.0)),
         (
             "weather",
-            sided(choice(
+            choice(
                 Background,
                 "none snow rain petals leaves fireflies bubbles embers stars code",
-            )),
+            ),
         ),
         ("weatherStrength", level(Background, 50.0)),
         ("film", choice(Background, "none scan grain vignette")),
@@ -176,25 +259,115 @@ pub static OPTIONS: LazyLock<Vec<(&'static str, Setting)>> = LazyLock::new(|| {
         ("density", choice_as(Bars, "compact regular roomy", "regular")),
         ("emblem", choice_as(Bars, "", "")),
     ]
-});
+}
+
+/// How parts are cut and lined, and what the bars look like: what came with the engine that draws all of it.
+fn later() -> Options {
+    use Part::{Bars, Shapes};
+    vec![
+        ("cornerShape", choice(Shapes, CUTS)),
+        ("cornerShapeRows", choice_as(Shapes, CUTS, "")),
+        ("cornerShapeTabs", choice_as(Shapes, CUTS, "")),
+        ("cornerShapeControls", choice_as(Shapes, CUTS, "")),
+        ("cornerShapePanels", choice_as(Shapes, CUTS, "")),
+        ("cornerShapeSheet", choice_as(Shapes, CUTS, "")),
+        ("cornerShapeBar", choice_as(Shapes, CUTS, "")),
+        (
+            "lineStyle",
+            choice(Shapes, "solid double dashed dotted bevelRaised bevelSunken ridge glow"),
+        ),
+        ("lineWidth", choice(Shapes, "hairline medium thick bold")),
+        ("cardGap", choice_as(Shapes, "compact regular wide airy", "regular")),
+        ("meterStyle", choice(Shapes, "smooth segmented striped thin")),
+        ("railStyle", choice(Bars, "flush floating ruled")),
+        ("treeGuides", choice(Bars, "none hairline dotted curved")),
+        ("tabShape", choice(Bars, "plain pills angled ribbons editorial")),
+        ("crumbStyle", choice(Bars, "chevrons slashes pills ribbons")),
+        ("headTracking", choice_as(Bars, "tight normal wide editorial", "normal")),
+        ("headEffect", choice(Bars, "none gradient shadow glow outline")),
+    ]
+}
+
+/// What a theme can say that is more than one choice, with the part that it is in, and whether the light or the dark can
+/// have it for itself alone.
+#[must_use]
+pub fn wholes() -> &'static [(&'static str, Part, bool)] {
+    if is_before() { &[] } else { &WHOLES }
+}
 
 /// What can be chosen as `key`, if that is something.
 #[must_use]
 pub fn option(key: &str) -> Option<&'static Setting> {
-    OPTIONS
+    options()
         .iter()
         .find(|(name, _)| *name == key)
         .map(|(_, setting)| setting)
 }
 
+/// The part that what is said as `key` is in, and whether the light or the dark can have it for itself alone. It can
+/// be one choice, or more than that.
+#[must_use]
+pub fn place_of(key: &str) -> Option<(Part, bool)> {
+    let whole = || wholes().iter().find(|(name, ..)| *name == key);
+    let one = option(key).map(|setting| (setting.part, setting.has_sides));
+    one.or_else(|| whole().map(|(_, part, has_sides)| (*part, *has_sides)))
+}
+
+/// For a test that compares with what the script made: there is only what that knew.
+#[cfg(test)]
+pub(crate) mod before {
+    use super::{Options, first, with_sides};
+    use std::cell::Cell;
+    use std::sync::LazyLock;
+
+    thread_local! {
+        static IS_ON: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// What the light and the dark could each have for itself.
+    pub(super) const OF_SIDES: [&str; 3] = ["pattern", "scene", "weather"];
+
+    pub(super) fn options() -> &'static Options {
+        static ALL: LazyLock<Options> = LazyLock::new(|| with_sides(first().into_iter(), &OF_SIDES));
+        &ALL
+    }
+
+    /// Whether there is only what the script knew.
+    pub(crate) fn is_on() -> bool {
+        IS_ON.get()
+    }
+
+    /// As long as it is kept, there is only what the script knew.
+    #[must_use]
+    pub(crate) struct Before(bool);
+
+    /// Goes back to what the script knew, until what it gives is dropped.
+    pub(crate) fn go_back() -> Before {
+        Before(IS_ON.replace(true))
+    }
+
+    impl Drop for Before {
+        fn drop(&mut self) {
+            IS_ON.set(self.0);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::style::Style;
+    use serde_json::json;
+
+    fn style(said: Json) -> Style {
+        serde_json::from_value(said).expect("a style")
+    }
 
     #[test]
     fn each_thing_to_choose_is_as_the_script_has_it() {
         // What the script's table says: `scratchpad/gold/options.ts` under Deno.
-        let written: Vec<String> = OPTIONS
+        let _before = before::go_back();
+        let written: Vec<String> = options()
             .iter()
             .map(|(key, option)| {
                 let usual = match option.usual {
@@ -237,5 +410,39 @@ mod tests {
         assert_eq!(option("emblem").and_then(|emblem| emblem.of.clone()), Some(vec![""]));
         assert_eq!(option("headBand").map(|flag| flag.usual), Some(Usual::Flag(true)));
         assert_eq!(option("nothing"), None);
+    }
+
+    #[test]
+    fn what_can_be_chosen_is_all_that_glint_reads() {
+        for (key, setting) in options() {
+            for value in setting.of.iter().flatten().filter(|value| !value.is_empty()) {
+                let said = json!({ (*key): value });
+                let read = style(said.clone());
+                let is_usual = Usual::Text(value) == setting.usual;
+                assert_eq!(read == Style::default(), is_usual, "{key}: {value}");
+                let written = serde_json::to_value(&read).expect("a text");
+                assert!(is_usual || written == said, "{key}: {value} is written as {written}");
+            }
+            if let Usual::Level(level) = setting.usual {
+                let at = |level: f64| style(json!({ (*key): js::num(level) }));
+                assert_eq!(at(level), Style::default(), "{key}");
+                assert_ne!(at(level + 1.0), Style::default(), "{key}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_side_has_for_itself_what_glint_reads_there() {
+        for (key, setting) in options() {
+            let value = match (&setting.of, setting.usual) {
+                (Some(of), usual) => of.iter().find(|one| Usual::Text(one) != usual).map(|one| json!(one)),
+                (None, Usual::Level(level)) => Some(js::num(level + 1.0)),
+                (None, usual) => Some(json!(usual != Usual::Flag(true))),
+            };
+            let value = value.unwrap_or_else(|| json!("own:leaf"));
+            let read = style(json!({ "dark": { (*key): value.clone() } }));
+            // The head, the sheet and the sidebar have a color there, which those words are not.
+            assert_eq!(read != Style::default(), setting.has_sides, "{key}: {value}");
+        }
     }
 }

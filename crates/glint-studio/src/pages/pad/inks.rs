@@ -2,7 +2,7 @@
 
 use super::beside::{WIDE, free_beside, on_drawn, on_picture};
 use crate::english;
-use crate::making::color::{READ, colors_of, distance, fill_of, is_dark, middle, mixed, readable};
+use crate::making::color::{READ, distance, fill_of, grounds_in, is_dark, middle, mixed, readable};
 use crate::making::js::{self, smaller};
 use crate::making::pixels::pad::{Ink, Pad};
 use crate::making::theme::{Palette, Seen, palette_of};
@@ -91,7 +91,7 @@ pub(super) fn colors_in(own: &Palette, mut seen: Seen) -> impl Fn(&str) -> Strin
     let mut grounds = if is_turned {
         Vec::new()
     } else {
-        colors_of(&of("window"))
+        grounds_in(&of("window"))
     };
     grounds.extend([of("sheet"), of("panel")]);
     let is_own = ["accent", "window", "sheet", "panel", "text", "quiet"]

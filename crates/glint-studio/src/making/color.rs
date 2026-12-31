@@ -1,10 +1,12 @@
 //! Colors as people see them. In OKLCH, equal steps look equally large: `l` is how light a color is, `c` how strong,
 //! and `h` which one it is on the wheel. A theme writes its colors as "#rrggbb", and a ground as one or as two with a
-//! way between them: "#1b2430 to #402040 at 90".
+//! way between them: "#1b2430 to #402040 at 90". A ground can be a blend of more of them too, along a line, out of a
+//! point, round one or across a grid: "oklch(#1b1030, #7a2060 45%, #ff4d8d) at 135". Those are the model's own.
 
 use super::js;
 use super::letters;
 use super::math;
+use glint_model::style::{Color, Fill as Blend};
 use std::f64::consts::PI;
 
 /// A color by its light (0 to 1), its strength (0 to about 0.37) and its place on the wheel (0 to 360).
@@ -48,9 +50,39 @@ pub fn is_color(text: &str) -> bool {
     text.len() == 7 && text.starts_with('#') && text.bytes().skip(1).all(|digit| digit.is_ascii_hexdigit())
 }
 
-/// The red, green and blue of "#rrggbb".
+/// Whether `text` is a color as a theme writes it, or a blend of some.
+#[must_use]
+pub fn is_fill(text: &str) -> bool {
+    let is_one = |after: &&str| {
+        let digits = after.bytes().take_while(u8::is_ascii_hexdigit).count();
+        digits == 6
+    };
+    // Glint also reads a color without its sign or with three digits. What it writes itself has all of them.
+    let named = text.split('#').skip(1).filter(is_one).count();
+    is_color(text)
+        || (text.contains([' ', '(']) && Blend::parse(text).is_some_and(|blend| blend.colors().len() == named))
+}
+
+/// The blend that `text` writes, where that is more than one color or two with a way between them.
+#[must_use]
+pub fn blend_of(text: &str) -> Option<Blend> {
+    let blend = text.contains('(').then(|| Blend::parse(text)).flatten();
+    blend.filter(|blend| blend.is_rich())
+}
+
+/// Whether `text` is a ground of more than one color or two with a way between them, which not every Glint draws.
+#[must_use]
+pub fn is_blend(text: &str) -> bool {
+    blend_of(text).is_some()
+}
+
+/// The red, green and blue of "#rrggbb", or of the first color that a ground names.
 #[must_use]
 pub fn rgb_of(color: &str) -> Rgb {
+    let color = match color.find('#') {
+        Some(at) if at > 0 => color.get(at..).unwrap_or_default(),
+        _ => color,
+    };
     let all = js::to_uint32(js::parse_hex(color.get(1..).unwrap_or_default()));
     let part = |shift: u32| f64::from((all >> shift) & 255) / 255.0;
     [part(16), part(8), part(0)]
@@ -281,9 +313,17 @@ pub fn readable<Ground: AsRef<str>>(color: &str, on: &[Ground], least: f64) -> S
     }
 }
 
-/// The ground that is written in `text`.
+/// The ground that is written in `text`. A blend of more colors is what is nearest to it of those that go from one to
+/// another.
 #[must_use]
 pub fn fill_of(text: &str) -> Fill {
+    if let Some(blend) = blend_of(text) {
+        return Fill {
+            from: blend.first().hex(),
+            to: blend.second().map(Color::hex),
+            at: blend.second().map(|_| f64::from(blend.angle())),
+        };
+    }
     let mut words = text.split(letters::is_space).filter(|word| !word.is_empty());
     let from = words.next().unwrap_or_default().to_owned();
     let to = words.nth(1).filter(|to| is_color(to));
@@ -314,16 +354,35 @@ pub fn text_of(fill: &Fill) -> String {
     }
 }
 
-/// The colors of a ground: one or two.
+/// The colors of a ground: one, two, or all of a blend.
 #[must_use]
 pub fn colors_of(fill: &str) -> Vec<String> {
+    if let Some(blend) = blend_of(fill) {
+        return blend.colors().into_iter().map(Color::hex).collect();
+    }
     let Fill { from, to, .. } = fill_of(fill);
     std::iter::once(from).chain(to).collect()
+}
+
+/// Every color of a ground that what is written there has to be read on: those that it names, and in a blend also what
+/// is half way between two that are beside each other, which can be lighter or darker than both.
+#[must_use]
+pub fn grounds_in(fill: &str) -> Vec<String> {
+    match blend_of(fill) {
+        Some(blend) => blend.extremes().into_iter().map(Color::hex).collect(),
+        None => colors_of(fill),
+    }
 }
 
 /// The ground `fill` with each of its colors changed.
 #[must_use]
 pub fn each_of(fill: &str, mut change: impl FnMut(&str) -> String) -> String {
+    if let Some(blend) = blend_of(fill) {
+        let all = blend.colors().into_iter().enumerate();
+        let changed = all.map(|(nth, color)| (nth, Color::parse(&change(&color.hex())).unwrap_or(color)));
+        let made = changed.fold(blend, |blend, (nth, color)| blend.with_color(nth, color));
+        return made.text();
+    }
     let Fill { from, to, at } = fill_of(fill);
     let from = change(&from);
     let to = to.map(|to| change(&to));
@@ -333,6 +392,9 @@ pub fn each_of(fill: &str, mut change: impl FnMut(&str) -> String) -> String {
 /// The one color that is most like a ground: what is in the middle of it.
 #[must_use]
 pub fn middle(fill: &str) -> String {
+    if let Some(blend) = blend_of(fill) {
+        return blend.middle().hex();
+    }
     let Fill { from, to, .. } = fill_of(fill);
     match to {
         Some(to) => mixed(&from, &to, 0.5),
@@ -421,6 +483,44 @@ mod tests {
         );
         assert_eq!(middle("#abcdef"), "#abcdef");
         assert_eq!(colors_of("#1b2430 to #402040 at 90"), ["#1b2430", "#402040"]);
+    }
+
+    #[test]
+    fn grounds_of_more_colors_keep_their_shape() {
+        let dusk = "oklch(#1b1030, #7a2060 45%, #ff4d8d) at 135";
+        let lamp = "radial(#ff4d8d, #1b1030 at 25% 20% ellipse in oklab)";
+        assert!([dusk, lamp].into_iter().all(|text| is_blend(text) && is_fill(text)));
+        let nearest = Fill {
+            from: "#1b1030".into(),
+            to: Some("#ff4d8d".into()),
+            at: Some(135.0),
+        };
+        assert_eq!(fill_of(dusk), nearest);
+        assert_eq!(colors_of(dusk), ["#1b1030", "#7a2060", "#ff4d8d"]);
+        let gray = each_of(dusk, |color| {
+            if color == "#7a2060" {
+                "#777777".into()
+            } else {
+                color.to_owned()
+            }
+        });
+        assert_eq!(gray, "oklch(#1b1030, #777777 45%, #ff4d8d) at 135");
+        assert!(is_color(&middle(lamp)));
+        assert_eq!(grounds_in(dusk).len(), 5);
+        assert_eq!(grounds_in("#1b1030 to #ff4d8d"), ["#1b1030", "#ff4d8d"]);
+        // Two colors with a straight way between them are what every Glint draws.
+        assert!(!is_blend("#1b1030 to #ff4d8d at 135") && is_fill("#1b1030 to #ff4d8d at 135"));
+        for text in [
+            "",
+            "#abc",
+            "1b1030",
+            "#1b1030 to",
+            "#1b1030 to #abc",
+            "radial(#1b1030)",
+            "blend(#1b1030, #ff4d8d)",
+        ] {
+            assert!(!is_fill(text), "{text}");
+        }
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 use super::brought::HALF;
 use super::filter::color_in;
-use crate::making::color::{colors_of, contrast, each_of, is_dark, middle, readable};
+use crate::making::color::{colors_of, contrast, each_of, grounds_in, is_dark, middle, readable};
 use crate::making::theme::{Palette, SIGNS, Seen};
 use std::sync::LazyLock;
 
@@ -39,7 +39,7 @@ pub fn legible(colors: &Palette, seen: &Seen, far: f64, goals: &Palette) -> Pale
     for key in MAIN {
         let fill = color_in(colors, key);
         let most = if is_dark(&middle(fill)) { "#ffffff" } else { "#000000" };
-        let least = enough(worst(most, &colors_of(color_in(seen, key))), 9.0);
+        let least = enough(worst(most, &grounds_in(color_in(seen, key))), 9.0);
         all.set(key, each_of(fill, |part| readable(part, &[most], least)));
     }
     // Beside dark files, a light sidebar has a text of its own.
@@ -51,14 +51,14 @@ pub fn legible(colors: &Palette, seen: &Seen, far: f64, goals: &Palette) -> Pale
     for (key, on, least) in READ.iter() {
         let grounds = |from: &Palette| -> Vec<String> {
             let like = on.iter().filter(|ground| alike(ground));
-            like.flat_map(|ground| colors_of(color_in(from, ground))).collect()
+            like.flat_map(|ground| grounds_in(color_in(from, ground))).collect()
         };
         let (before, now) = (grounds(seen), grounds(&all));
         let need = enough(worst(color_in(seen, key), &before), *least);
         all.set(*key, each_of(color_in(colors, key), |part| readable(part, &now, need)));
     }
     for key in BESIDE.into_iter().filter(|key| colors.has(key)) {
-        let read = |from: &Palette, ink: &str| worst(color_in(from, ink), &colors_of(color_in(from, key)));
+        let read = |from: &Palette, ink: &str| worst(color_in(from, ink), &grounds_in(color_in(from, key)));
         let (ink, other) = if read(seen, "text") >= read(seen, "sheet") {
             ("text", "sheet")
         } else {

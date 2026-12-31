@@ -4,10 +4,11 @@ use super::bud::{Change, Options, World};
 use crate::making::check::text_of;
 use crate::making::color::{Lch, changed, color_of, colors_of, contrast, each_of, is_dark, lch_of, middle, way_round};
 use crate::making::js;
-use crate::making::mix::{is_smeared, joined};
+use crate::making::mix::is_smeared;
 use crate::making::modes::{of, says, sides_of, whole_of};
 use crate::making::options::{Usual, option};
 use crate::making::record::Record;
+use crate::making::signs::joined;
 use crate::making::theme::{
     Part, Theme, drawings_of, part_of, part_of_drawing, side_of, style_of, with_colors, with_one, with_style,
 };
@@ -60,7 +61,7 @@ pub fn number_of(value: &Json) -> f64 {
 }
 
 /// How round each part of the window is by itself.
-const CORNERS: [&str; 6] = [
+pub const CORNERS: [&str; 6] = [
     "cornerRows",
     "cornerTabs",
     "cornerControls",
@@ -396,7 +397,15 @@ fn moved_into(theme: &Theme, world: &World, free: &[Part]) -> Theme {
 /// What a theme says for one side of it, in another world.
 fn side_into(theme: &Theme, is_dark_side: bool, world: &World, has_own_weather: bool) -> Option<Options> {
     let mut made = side_of(theme, is_dark_side).clone();
-    for key in ["scene", "pattern", "weather", "patternColor", "weatherColor", "glow"] {
+    for key in [
+        "scene",
+        "pattern",
+        "weather",
+        "patternColor",
+        "weatherColor",
+        "glow",
+        "glowFill",
+    ] {
         made.shift_remove(key);
     }
     if has_own_weather {

@@ -2,10 +2,11 @@
 //! and here is what to say of it.
 
 use crate::making::agent::told::{keys_of, values_by};
+use crate::making::options::is_before;
 use crate::making::theme::Part;
 
 /// What each option does, for somebody who can't try it.
-const DOES: [(&str, &str); 56] = [
+const DOES: [(&str, &str); 67] = [
     (
         "glowFrom",
         "where the light behind the window has its color from: another one for each folder, the accent, or `glow`",
@@ -98,6 +99,24 @@ const DOES: [(&str, &str); 56] = [
     ),
     ("motion", "how things come and go"),
     (
+        "cornerShape",
+        "how those corners are cut, as large as `corners` says: round, squircle as on a phone, chamfer cut off straight \
+         for machines and gems, notch scooped out as of a ticket, step for pixels",
+    ),
+    (
+        "lineStyle",
+        "what those lines are: the bevels as on old machines, ridge as cut into wood, glow as a neon tube",
+    ),
+    (
+        "lineWidth",
+        "1, 1.5, 2 or 3 pixels. double, bevels and ridge need thick or bold",
+    ),
+    ("cardGap", "how far a sheet that is a card, and islands, are apart"),
+    (
+        "meterStyle",
+        "bars of full drives and of copying: even, blocks as the lights of a machine, slanted stripes, or thin",
+    ),
+    (
         "buttons",
         "minimize, maximize and close as Windows has them, or as three dots",
     ),
@@ -141,6 +160,11 @@ const DOES: [(&str, &str); 56] = [
     ("headAlign", "whether the name stands at the left or in the middle"),
     ("headCase", "the name as it is, IN CAPITALS or in small letters"),
     ("headWeight", "how heavy the name is"),
+    ("headTracking", "how far apart its letters are. wide goes with capitals"),
+    (
+        "headEffect",
+        "two colors of the accent, a shadow, light round it, or only its outline, which needs a large and heavy name",
+    ),
     (
         "headCover",
         "what is behind the header: nothing, a wash of color, a block or a card in the color `head`, or your drawing \
@@ -166,6 +190,16 @@ const DOES: [(&str, &str); 56] = [
         "how the open tab is marked, where that is to be otherwise than the selected row",
     ),
     ("sidebar", "which side the sidebar is on"),
+    (
+        "railStyle",
+        "a part of the window, a card that floats, or a column with lines as in a newspaper",
+    ),
+    ("treeGuides", "lines that show how deep a folder is"),
+    (
+        "tabShape",
+        "a pill, slanted as on paper folders, a ribbon that hangs from the top, or words with their number as in a \
+         magazine",
+    ),
     ("bar", "the toolbar under the files or over them"),
     ("barAlign", "where the toolbar is along that edge"),
     ("barWords", "words and signs, or signs alone"),
@@ -181,6 +215,10 @@ const DOES: [(&str, &str); 56] = [
     (
         "address",
         "the address field: a box, a pill, words over a line, or only words",
+    ),
+    (
+        "crumbStyle",
+        "what is between its folders: arrows, slashes, or each is a pill or a pointed tag",
     ),
     ("density", "how high rows are"),
     (
@@ -217,6 +255,9 @@ itself. What you don't name stays.
 - accentFrom (own|windows): "windows" has the accent that the person has chosen in Windows take the place of yours. Only
   for a look that is to be a part of Windows."#;
 
+/// What the studio's script didn't have among them.
+const NUMBERS: &str = "\n- numberFont: the font of dates, sizes and counts, such as Bahnschrift.";
+
 /// And what goes with what, after them.
 const SETS: &str = "## Sets that go together
 - Paper and print: depth none, lines clear, marks line, rows ruled, strokes thin, film grain, glowStrength 0, corners
@@ -232,6 +273,24 @@ const SETS: &str = "## Sets that go together
   lines soft, depth soft, address pill, barShape floating, backdrop solid.
 - Calm and wide: head huge, headAlign start, lines none, address plain, barShape flat, barWords icons, density roomy.";
 
+/// The shape of all corners. What begins with its name is the same of one kind of thing alone.
+const CORNERS: &str = "cornerShape";
+
+/// Those in one line: they all take what that takes.
+fn line_of_corners(keys: &[&str]) -> Option<String> {
+    let alone: Vec<&str> = keys
+        .iter()
+        .copied()
+        .filter(|key| *key != CORNERS && key.starts_with(CORNERS))
+        .collect();
+    (!alone.is_empty()).then(|| {
+        format!(
+            "- {}: the same for one kind of thing alone. Rows are tiles too, and panels are menus and dialogs",
+            alone.join(", ")
+        )
+    })
+}
+
 fn line_of(key: &str) -> String {
     let does = DOES.iter().find(|(name, _)| *name == key);
     let does = does.map(|(_, does)| format!(": {does}")).unwrap_or_default();
@@ -242,8 +301,15 @@ fn line_of(key: &str) -> String {
 #[must_use]
 pub fn options() -> String {
     let parts = TITLES.map(|(part, title)| {
-        let lines: Vec<String> = keys_of(&[part]).into_iter().map(line_of).collect();
+        let keys = keys_of(&[part]);
+        let lines = keys.iter().flat_map(|key| match *key {
+            CORNERS => [Some(line_of(key)), line_of_corners(&keys)],
+            key if key.starts_with(CORNERS) => [None, None],
+            key => [Some(line_of(key)), None],
+        });
+        let lines: Vec<String> = lines.flatten().collect();
         format!("## {title}\n{}", lines.join("\n"))
     });
-    format!("{INTRO}\n\n{}\n\n{SETS}", parts.join("\n\n"))
+    let numbers = if is_before() { "" } else { NUMBERS };
+    format!("{INTRO}{numbers}\n\n{}\n\n{SETS}", parts.join("\n\n"))
 }

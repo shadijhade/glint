@@ -57,6 +57,24 @@ fn is_role(ink: &str) -> bool {
     INKS.contains(&ink) && !["color", "light", "dark"].contains(&ink)
 }
 
+/// A color of the window by its name, or one that is always the same.
+///
+/// # Errors
+///
+/// Why it is neither.
+pub fn ink(value: &Json) -> Result<Json, String> {
+    let said = text_of(value);
+    let color = said.strip_prefix('@').unwrap_or(&said);
+    if is_color(color) || is_role(color) {
+        return Ok(color.into());
+    }
+    let roles = INKS.iter().copied().filter(|ink| is_role(ink));
+    Err(format!(
+        "it is \"#rrggbb\" or one of {}",
+        roles.collect::<Vec<_>>().join(", ")
+    ))
+}
+
 fn value_of(key: &str, value: &Json, drawings: &[String]) -> Result<Json, String> {
     if key == "draw" {
         return motif(value, drawings).map(|read| read.value);
@@ -78,18 +96,10 @@ fn value_of(key: &str, value: &Json, drawings: &[String]) -> Result<Json, String
             .then(|| value.clone())
             .ok_or_else(|| "it is true or false".into());
     }
-    let said = text_of(value);
     if key == "color" {
-        let color = said.strip_prefix('@').unwrap_or(&said);
-        if is_color(color) || is_role(color) {
-            return Ok(color.into());
-        }
-        let roles = INKS.iter().copied().filter(|ink| is_role(ink));
-        return Err(format!(
-            "it is \"#rrggbb\" or one of {}",
-            roles.collect::<Vec<_>>().join(", ")
-        ));
+        return ink(value);
     }
+    let said = text_of(value);
     let Some(all) = named(key) else {
         return Err(format!("a sticker has no \"{key}\", but {ALL}"));
     };

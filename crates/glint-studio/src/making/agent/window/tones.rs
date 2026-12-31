@@ -1,7 +1,7 @@
 //! The colors of each part of a window, as Glint works them out from the few that a theme names: what is written on a
 //! part, how plain its lines and marks are, and how much is seen through what lies on it.
 
-use crate::making::color::{colors_of, contrast, fill_of, hex_of, light, rgb_of};
+use crate::making::color::{colors_of, contrast, fill_of, grounds_in, hex_of, is_blend, light, middle, rgb_of};
 use crate::making::poster::look::Look;
 use crate::making::theme::{Palette, palette_of, side_of};
 use serde_json::Value as Json;
@@ -107,6 +107,9 @@ pub fn toward(from: &str, to: &str, share: f64) -> String {
 
 /// The color in the middle of a ground.
 fn mid_of(fill: &str) -> String {
+    if is_blend(fill) {
+        return middle(fill);
+    }
     let fill = fill_of(fill);
     match fill.to {
         Some(to) => toward(&fill.from, &to, 0.5),
@@ -117,7 +120,7 @@ fn mid_of(fill: &str) -> String {
 /// How well `color` is read on a ground where that is hardest.
 #[must_use]
 pub fn worst(fill: &str, color: &str) -> f64 {
-    let all = colors_of(fill).into_iter().map(|ground| contrast(color, &ground));
+    let all = grounds_in(fill).into_iter().map(|ground| contrast(color, &ground));
     all.fold(f64::INFINITY, f64::min)
 }
 
@@ -344,7 +347,7 @@ fn files_in(look: &Look, palette: &Palette, is_turned: bool) -> Tone {
     let panel = ground_of(look.color("panel"), is_dark);
     let mut grounds = vec![sheet.clone(), panel.clone()];
     if !is_turned {
-        grounds.extend(colors_of(&window));
+        grounds.extend(grounds_in(&window));
     }
     let harder = |one: String, other: String| {
         if (light(&one) > light(&other)) == is_dark {

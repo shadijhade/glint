@@ -3,6 +3,7 @@
 use super::{drawings_in, taken, with_drawing};
 use crate::making::chance::hash_of;
 use crate::making::js::{stringify, tidy};
+use crate::making::options::before;
 use crate::making::poster::tests::compare;
 use crate::making::record::Record;
 use crate::making::theme::Theme;
@@ -25,6 +26,7 @@ fn read_of(changes: &Map<String, Json>) -> Record<String> {
 
 #[test]
 fn what_an_agent_wants_to_have_otherwise_is_taken_as_the_script_took_it() {
+    let _before = before::go_back();
     let bases = bases();
     let base_of = |nth: &Json| {
         let nth = nth.as_u64().and_then(|nth| usize::try_from(nth).ok());

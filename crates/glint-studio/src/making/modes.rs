@@ -2,12 +2,12 @@
 //! paper trade places in it: the grounds get what was the color of the words, and the words that of the grounds.
 
 use super::color::{
-    Fill, Lch, STRONGEST, color_of, colors_of, contrast, distance, fill_of, is_dark, lch_of, middle, mixed, readable,
-    strongest, text_of, turned, way_round,
+    Lch, STRONGEST, color_of, colors_of, contrast, distance, each_of, grounds_in, is_dark, lch_of, middle, mixed,
+    readable, strongest, turned, way_round,
 };
 use super::record::Record;
 use super::theme::{
-    FILLS, PLAIN, Palette, SIGNS, Seen, Theme, drawings_of, palette_of, side_key, side_of, style_of, with_colors,
+    Palette, SIGNS, Seen, Theme, color_keys, drawings_of, palette_of, side_key, side_of, style_of, with_colors,
     with_style,
 };
 use glint_model::cut::Cut;
@@ -285,7 +285,7 @@ pub fn legible(theme: &Theme, is_dark_side: bool) -> Theme {
     // What is on a block of another kind has a color that Glint works out.
     let own = |keys: &[&str]| {
         let mut found: Vec<String> = Vec::new();
-        for color in keys.iter().flat_map(|key| colors_of(of(&whole, key))) {
+        for color in keys.iter().flat_map(|key| grounds_in(of(&whole, key))) {
             if !found.contains(&color) {
                 found.push(color);
             }
@@ -318,13 +318,10 @@ fn change<Ground: AsRef<str>>(colors: &mut Palette, key: &str, on: &[Ground], le
     if !names(colors, key) {
         return;
     }
-    let Fill { from, to, at } = fill_of(of(colors, key));
-    let read = Fill {
-        from: readable(&from, on, least),
-        to: to.map(|to| readable(&to, on, second)),
-        at,
-    };
-    colors.set(key, text_of(&read));
+    let read = each_by_end(of(colors, key), |color, is_second| {
+        readable(color, on, if is_second { second } else { least })
+    });
+    colors.set(key, read);
 }
 
 /// Whether a sign as Glint has it is harder to see on `ground` than on Glint's own sheet, for which it was chosen.
@@ -741,13 +738,19 @@ fn crossed(colors: &Palette, seen: &Seen, to_dark: bool) -> Palette {
 }
 
 fn made_by(maker: Maker, fill: &str, way: &Way) -> String {
-    let Fill { from, to, at } = fill_of(fill);
     let whole = middle(fill);
-    let change = |color: &str, is_second: bool| color_of(maker.made(lch_of(color), way, &whole, is_second));
-    text_of(&Fill {
-        from: change(&from, false),
-        to: to.map(|to| change(&to, true)),
-        at,
+    each_by_end(fill, |color, is_second| {
+        color_of(maker.made(lch_of(color), way, &whole, is_second))
+    })
+}
+
+/// `fill` with each of its colors changed. `change` hears whether there was another before it.
+fn each_by_end(fill: &str, change: impl Fn(&str, bool) -> String) -> String {
+    let mut is_second = false;
+    each_of(fill, |color| {
+        let made = change(color, is_second);
+        is_second = true;
+        made
     })
 }
 
@@ -763,13 +766,9 @@ fn are_alike(one: &str, other: &str) -> bool {
 /// `theme` with these colors on one side of it, and none of those that it had there.
 #[must_use]
 pub fn repainted(theme: &Theme, is_dark_side: bool, colors: &Palette) -> Theme {
-    let is_color_key = |key: &str| FILLS.contains(&key) || PLAIN.contains(&key);
-    let old: Vec<&String> = side_of(theme, is_dark_side)
-        .keys()
-        .filter(|key| is_color_key(key))
-        .collect();
+    let old = color_keys(theme, is_dark_side);
     // A color that was there keeps its place, and a new one comes after all that there is.
-    let kept = old.iter().map(|key| ((*key).clone(), colors.get(key).cloned()));
+    let kept = old.iter().map(|key| (key.clone(), colors.get(key).cloned()));
     let new = colors.iter().filter(|(key, _)| !old.iter().any(|old| old == key));
     let all: Vec<(String, Option<String>)> = kept
         .chain(new.map(|(key, color)| (key.to_owned(), Some(color.clone()))))

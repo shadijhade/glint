@@ -2,13 +2,14 @@
 //! What is only written in another way is taken as it is meant.
 
 use crate::making::check::text_of;
-use crate::making::color::{hex_of, is_color};
+use crate::making::color::{colors_of, hex_of, is_color, is_fill};
 use crate::making::js;
 use crate::making::letters::{is_letter, is_space, is_word, trimmed};
-use crate::making::options::{OPTIONS, Setting, option};
+use crate::making::options::{Setting, is_before, option, options};
 use crate::making::poster::words::parted;
-use crate::making::theme::{FILLS, PLAIN};
+use crate::making::theme::{FILLS, PAPERS, PLAIN};
 use glint_model::num::nearest_f64;
+use glint_model::style::Fill as Blend;
 use serde_json::Value as Json;
 use std::sync::LazyLock;
 
@@ -23,7 +24,7 @@ pub struct Read {
 
 impl Read {
     /// What is taken as it is meant.
-    fn of(value: impl Into<Json>) -> Self {
+    pub(super) fn of(value: impl Into<Json>) -> Self {
         Self {
             value: value.into(),
             note: None,
@@ -56,20 +57,31 @@ pub enum Beside {
     Flag,
 }
 
-/// The options that stand beside a theme's style, and what each can be.
-pub const BESIDE: [(&str, Beside); 6] = [
+/// The options that stand beside a theme's style, and what each can be. The last is one that the studio's script didn't
+/// have.
+static BESIDE: [(&str, Beside); 7] = [
     ("backdrop", Beside::Of(&["mica", "solid"])),
     ("font", Beside::Font),
     ("headFont", Beside::Font),
     ("codeFont", Beside::Font),
     ("textWeight", Beside::Of(&["regular", "semibold", "bold"])),
     ("stripes", Beside::Flag),
+    ("numberFont", Beside::Font),
 ];
+
+/// The options that stand beside a theme's style, and what each can be.
+#[must_use]
+pub fn all_beside() -> &'static [(&'static str, Beside)] {
+    match BESIDE.split_last() {
+        Some((_, first)) if is_before() => first,
+        _ => &BESIDE,
+    }
+}
 
 /// What the option `key` beside a theme's style can be, if there is one.
 #[must_use]
 pub fn beside(key: &str) -> Option<Beside> {
-    BESIDE.iter().find(|(name, _)| *name == key).map(|(_, of)| *of)
+    all_beside().iter().find(|(name, _)| *name == key).map(|(_, of)| *of)
 }
 
 /// What the toolbar can be without.
@@ -79,10 +91,11 @@ pub const BAR_PARTS: [&str; 7] = ["new", "paste", "tools", "views", "disk", "pal
 pub static COLORS: LazyLock<Vec<&'static str>> = LazyLock::new(|| [&FILLS[..], &PLAIN].concat());
 
 /// The options that a side can have for itself alone.
-pub static OF_SIDES: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    let sided = OPTIONS.iter().filter(|(_, option)| option.has_sides);
+#[must_use]
+pub fn of_sides() -> Vec<&'static str> {
+    let sided = options().iter().filter(|(_, option)| option.has_sides);
     sided.map(|(key, _)| *key).collect()
-});
+}
 
 /// The longest name of a font, and the longest words that are drawn.
 const LONGEST_FONT: usize = 64;
@@ -129,7 +142,7 @@ pub fn nearest<'one, One: AsRef<str>>(word: &str, all: &'one [One]) -> Option<&'
 }
 
 /// A value as an answer names it.
-fn quoted(value: &Json) -> String {
+pub(super) fn quoted(value: &Json) -> String {
     let text = js::stringify(value);
     if js::length(&text) > 60 {
         format!("{}…", js::first(&text, 57))
@@ -139,7 +152,7 @@ fn quoted(value: &Json) -> String {
 }
 
 /// One of a few words.
-fn one_of(value: &Json, of: &[&str]) -> Reading {
+pub(super) fn one_of(value: &Json, of: &[&str]) -> Reading {
     let said = text_of(value);
     if of.contains(&said.as_str()) {
         return Ok(Read::of(value.clone()));
@@ -152,7 +165,8 @@ fn one_of(value: &Json, of: &[&str]) -> Reading {
     Err(format!("{} isn't one of {}{near}", quoted(value), of.join(", ")))
 }
 
-fn flag(value: &Json) -> Reading {
+/// Yes or no.
+pub(super) fn flag(value: &Json) -> Reading {
     match value {
         Json::Bool(_) => Ok(Read::of(value.clone())),
         Json::String(text) if text == "true" || text == "false" => Ok(Read::of(text == "true")),
@@ -160,20 +174,26 @@ fn flag(value: &Json) -> Reading {
     }
 }
 
-fn level(value: &Json) -> Reading {
+/// A whole number that goes from `least` to `most`.
+pub(super) fn whole(value: &Json, least: f64, most: f64) -> Reading {
     let number = match value {
         Json::String(text) if !trimmed(text).is_empty() => js::number(text),
         _ => value.as_f64().unwrap_or(f64::NAN),
     };
+    let goes = format!("from {} to {}", js::text(least), js::text(most));
     if number.is_nan() {
-        return Err(format!("{} is no number from 0 to 100", quoted(value)));
+        return Err(format!("{} is no number {goes}", quoted(value)));
     }
-    let held = js::round(number.clamp(0.0, 100.0));
+    let held = js::round(number.clamp(least, most));
     if (held - number).abs() > 0.0 {
-        let note = format!("it goes from 0 to 100, so it is {}", js::text(held));
+        let note = format!("it goes {goes}, so it is {}", js::text(held));
         return Ok(Read::noted(js::num(held), note));
     }
     Ok(Read::of(js::num(held)))
+}
+
+fn level(value: &Json) -> Reading {
+    whole(value, 0.0, 100.0)
 }
 
 /// The digits at the beginning of `text`, of which there are one to three, as a part of a color, and what is after them.
@@ -252,28 +272,52 @@ fn way_in(text: &str) -> Option<(&str, f64)> {
     is_whole.then(|| (color, js::number(digits)))
 }
 
-/// What the color `key` of a side is told to be: one, or for a ground two and the way from one to the other.
+/// Whether `key` can be more than one color.
+fn is_ground(key: &str) -> bool {
+    FILLS.contains(&key) || (PAPERS.contains(&key) && !is_before())
+}
+
+/// The blend that is written in `said`, as a theme has it.
+fn blend_in(said: &str) -> Option<String> {
+    let blend = Blend::parse(said)
+        .filter(|_| said.contains('(') && !is_before())?
+        .text();
+    is_fill(&blend).then_some(blend)
+}
+
+/// What the color `key` of a side is told to be: one, or for a ground two and the way from one to the other, or a blend
+/// of more.
 ///
 /// # Errors
 ///
 /// Why it is no color.
 pub fn read_fill(key: &str, value: &Json) -> Reading {
     let wrong = || {
-        let two = if FILLS.contains(&key) {
-            r##", or "#1b2430 to #402040 at 90" for two"##
-        } else {
-            ""
+        let two = r##", or "#1b2430 to #402040 at 90" for two"##;
+        let more = r#", or "oklch(#1b1030, #7a2060 45%, #ff4d8d) at 135" for more"#;
+        let ways = match (is_ground(key), is_before()) {
+            (false, _) => String::new(),
+            (true, true) => two.to_owned(),
+            (true, false) => [two, more].concat(),
         };
-        format!(r##"{} is no color. Write it as "#1b2430"{two}"##, quoted(value))
+        format!(r##"{} is no color. Write it as "#1b2430"{ways}"##, quoted(value))
     };
     let said = value.as_str().ok_or_else(wrong)?;
+    if let Some(blend) = blend_in(said) {
+        if is_ground(key) {
+            return Ok(Read::of(blend));
+        }
+        let first = colors_of(&blend).into_iter().next().unwrap_or_default();
+        let note = format!("it can only be one color, so it is {first}");
+        return Ok(Read::noted(first, note));
+    }
     let Some((from, rest)) = around(said, "to") else {
         return Ok(Read::of(color_of(said).ok_or_else(wrong)?));
     };
     let (to, way) = way_in(rest).map_or((rest, None), |(to, way)| (to, Some(way)));
     let from = color_of(from).ok_or_else(wrong)?;
     let to = color_of(to).ok_or_else(wrong)?;
-    if PLAIN.contains(&key) {
+    if !is_ground(key) {
         let note = format!("it can only be one color, so it is {from}");
         return Ok(Read::noted(from, note));
     }

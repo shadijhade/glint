@@ -13,7 +13,7 @@ use crate::making::check::text_of;
 use crate::making::color::{Lch, color_of, colors_of, contrast, is_dark};
 use crate::making::js;
 use crate::making::modes::{of, plainly, sides_of};
-use crate::making::options::{OPTIONS, option};
+use crate::making::options::{before, option, options};
 use crate::making::seen::seen_of;
 use crate::making::theme::{
     FILLS, PARTS, Palette, Part, SIGNS, Theme, drawings_of, is_same, palette_of, plain, style_of, taken, text_of_look,
@@ -363,7 +363,7 @@ fn any_side(throws: &mut Dice) -> Palette {
 /// Some of what a style can say, and signs with their drawings.
 fn any_style(throws: &mut Dice) -> Options {
     let mut style = Options::new();
-    for (key, setting) in OPTIONS.iter() {
+    for (key, setting) in options() {
         if throws.does(0.4) {
             let said = match &setting.of {
                 _ if setting.is_level => js::num(throws.whole(0.0, 100.0)),
@@ -433,6 +433,7 @@ fn any_theme(seed: &str) -> Theme {
 
 #[test]
 fn a_theme_of_any_colors_is_the_same_for_the_same_seed() {
+    let _before = before::go_back();
     for seed in 1..=4 {
         let made = any_theme(&seed.to_string());
         assert_eq!(told(&made, true), told(&look_by(&format!("any{seed}")), true));
@@ -463,6 +464,7 @@ fn brood(tag: &str) -> String {
 
 #[test]
 fn children_are_what_they_always_were() {
+    let _before = before::go_back();
     for (tag, gold) in lines_of(include_str!("../gold/garden_children.txt")) {
         assert_eq!(brood(tag), gold, "{tag}");
     }
@@ -574,7 +576,8 @@ fn what_is_thrown_of_a_text_is_what_it_always_was() {
 
 #[test]
 fn what_a_look_says_and_shows_is_what_it_always_was() {
-    let options = OPTIONS.iter().map(|(key, _)| *key).chain(BESIDE.map(|(key, _)| key));
+    let _before = before::go_back();
+    let options = options().iter().map(|(key, _)| *key).chain(BESIDE.map(|(key, _)| key));
     let keys: Vec<&str> = options
         .chain(["stickers", "drawings", "nothing", "mode", "light"])
         .collect();
@@ -843,6 +846,7 @@ fn any_world(throws: &mut Dice) -> Option<World> {
 
 #[test]
 fn what_a_look_becomes_with_other_options_is_what_it_always_was() {
+    let _before = before::go_back();
     let mut count = 0;
     for (tag, gold) in lines_of(include_str!("../gold/garden_steps.txt")) {
         let is_whole = tag.starts_with("dressed whole ");
@@ -871,6 +875,7 @@ fn what_a_look_becomes_with_other_options_is_what_it_always_was() {
 /// Themes of any colors, and some that have exactly one thing that can't be together with another one.
 #[test]
 fn what_cannot_be_together_goes_as_it_always_went() {
+    let _before = before::go_back();
     let (mut count, plain) = (0, plain(""));
     let mut broken: HashMap<&str, Theme> = HashMap::new();
     for (tag, gold) in lines_of(include_str!("../gold/garden_steps.txt")) {

@@ -16,6 +16,7 @@ pub mod stickers;
 pub mod told;
 pub mod tools;
 pub mod values;
+pub mod wholes;
 pub mod window;
 
 #[cfg(test)]

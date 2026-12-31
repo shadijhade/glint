@@ -2,9 +2,9 @@
 
 use super::GUIDE;
 use crate::making::agent::drawing::checked;
-use crate::making::agent::values::{BESIDE, COLORS};
+use crate::making::agent::values::{COLORS, all_beside};
 use crate::making::letters::is_word;
-use crate::making::options::OPTIONS;
+use crate::making::options::options;
 
 fn text_of(name: &str) -> String {
     let topic = GUIDE.iter().find(|topic| topic.name == name);
@@ -39,14 +39,14 @@ fn a_topic_of_the_guide_can_be_read_at_once_and_each_drawing_in_it_is_one_that_g
             rest = after;
         }
     }
-    let [options, colors] = ["options", "colors"].map(text_of);
-    for key in OPTIONS
+    let [told, colors] = ["options", "colors"].map(text_of);
+    for key in options()
         .iter()
         .map(|(key, _)| key)
-        .chain(BESIDE.iter().map(|(key, _)| key))
+        .chain(all_beside().iter().map(|(key, _)| key))
     {
         let is_told = |after: &str| after.lines().next().is_some_and(|line| line.contains(": "));
-        assert!(found(&options, key).any(|(_, after)| is_told(after)), "{key}");
+        assert!(found(&told, key).any(|(_, after)| is_told(after)), "{key}");
     }
     for color in COLORS.iter() {
         assert!(found(&colors, color).next().is_some(), "{color}");

@@ -8,6 +8,7 @@ use crate::making::agent::programs::{PROGRAMS, Way};
 use crate::making::chance::hash_of;
 use crate::making::drawn::dressed::Side;
 use crate::making::js::length;
+use crate::making::options::before;
 use crate::making::poster::tests::compare;
 use crate::making::theme::plain;
 use serde_json::{Value as Json, json};
@@ -37,6 +38,7 @@ fn around(asked: &Json) -> Around {
 
 #[test]
 fn an_agent_is_told_what_the_script_told_it() {
+    let _before = before::go_back();
     let tools = tools_for(Rc::new(Table::new(&plain(""), false)));
     let text = |asked: &Json| asked.as_str().expect("a text").to_owned();
     compare(GOLD, |tag, asked| match tag {

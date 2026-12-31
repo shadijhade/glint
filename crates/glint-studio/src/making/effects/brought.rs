@@ -2,13 +2,13 @@
 //! thing after another, and whatever the theme draws itself stays.
 
 use super::filter::{Brought, Recipe};
+use crate::making::garden::options::CORNERS;
 use crate::making::js;
-use crate::making::options::{OPTIONS, Usual, option};
+use crate::making::options::{Usual, option, options};
 use crate::making::record::Record;
-use crate::making::theme::{Part, Theme, drawings_of, part_of_drawing, side_of, style_of, with_colors, with_style};
+use crate::making::theme::{Part, Theme, drawings_of, part_of_drawing, side_of, style_of, with_side, with_style};
 use glint_model::num::nearest_f64;
-use serde_json::Value as Json;
-use std::sync::LazyLock;
+use serde_json::{Map, Value as Json};
 
 /// From here on there is more than colors.
 pub const HALF: f64 = 0.5;
@@ -25,19 +25,10 @@ const BEHIND: [(&str, &str); 4] = [
 ];
 
 /// The options that say how strong something is.
-static LEVELS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    let levels = OPTIONS.iter().filter(|(_, option)| option.is_level);
-    levels.map(|(key, _)| *key).collect()
-});
-
-/// The corners that a theme can choose apart from all others.
-static CORNERS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    let is_one = |key: &str| {
-        let part = key.strip_prefix("corner").and_then(|part| part.chars().next());
-        part.is_some_and(|first| first.is_ascii_uppercase())
-    };
-    OPTIONS.iter().map(|(key, _)| *key).filter(|key| is_one(key)).collect()
-});
+fn levels() -> impl Iterator<Item = &'static str> {
+    let levels = options().iter().filter(|(_, option)| option.is_level);
+    levels.map(|(key, _)| *key)
+}
 
 /// How the head is laid out. A theme that draws something for its head has chosen this to go with it.
 const HEAD: [&str; 4] = ["head", "headAlign", "headCover", "headPicture"];
@@ -49,7 +40,7 @@ pub fn brought(theme: &Theme, recipe: &Recipe, far: f64) -> Theme {
         .brings
         .iter()
         .copied()
-        .filter(|(key, _)| !LEVELS.contains(key))
+        .filter(|(key, _)| option(key).is_none_or(|option| !option.is_level))
         .collect();
     let coming: Vec<(&str, Brought)> = things
         .iter()
@@ -71,40 +62,81 @@ pub fn brought(theme: &Theme, recipe: &Recipe, far: f64) -> Theme {
         }
     }
     if comes.contains(&"corners") {
-        for key in CORNERS.iter() {
+        for key in CORNERS {
             if !style.has(key) {
-                style.set(*key, None);
+                style.set(key, None);
             }
         }
     }
-    for key in LEVELS.iter() {
+    for key in levels() {
         if let Some(level) = level_of(theme, key, recipe, far, &comes) {
-            style.set(*key, Some(js::num(js::round(level))));
+            style.set(key, Some(js::num(js::round(level))));
         }
     }
     // What came for both sides isn't covered by what one of them had.
-    let own = comes
+    let own: Vec<&str> = comes
         .iter()
-        .filter(|key| option(key).is_some_and(|option| option.has_sides));
-    [false, true]
+        .copied()
+        .filter(|key| option(key).is_some_and(|option| option.has_sides))
+        .collect();
+    let mut made = [false, true]
         .into_iter()
         .fold(with_style(&beside, style), |next, is_dark| {
-            with_colors(&next, is_dark, own.clone().map(|key| (*key, None)))
-        })
+            with_side(&next, is_dark, own.iter().map(|key| (*key, None)))
+        });
+    if let Some(style) = made.get_mut("style").and_then(Json::as_object_mut) {
+        apart_along(style, &own, |key, was| level_from(was, theme, key, recipe, far, &comes));
+    }
+    made
+}
+
+/// Has what a style says for one side alone and for times of day go along: how strong something is there, by what
+/// `level` makes of that, and what `came` for all of them.
+fn apart_along(style: &mut Map<String, Json>, came: &[&str], level: impl Fn(&str, f64) -> Option<f64>) {
+    let along = |said: &mut Map<String, Json>| {
+        for key in levels() {
+            if let Some(own) = said.get_mut(key)
+                && let Some(level) = level(key, number_of(own))
+            {
+                *own = js::num(js::round(level));
+            }
+        }
+    };
+    let sides = ["light", "dark"];
+    for side in sides {
+        if let Some(side) = style.get_mut(side).and_then(Json::as_object_mut) {
+            along(side);
+        }
+    }
+    let stops = style.get_mut("cycle").and_then(|cycle| cycle.get_mut("stops"));
+    let stops = stops.and_then(Json::as_array_mut).into_iter().flatten();
+    for stop in stops.filter_map(Json::as_object_mut) {
+        along(stop);
+        for side in sides {
+            if let Some(side) = stop.get_mut(side).and_then(Json::as_object_mut) {
+                side.retain(|key, _| !came.contains(&key.as_str()));
+            }
+        }
+    }
 }
 
 /// The level of `key` so far on the way. What is new goes with the effect, and all else goes on from what it was.
 fn level_of(theme: &Theme, key: &str, recipe: &Recipe, far: f64, coming: &[&str]) -> Option<f64> {
-    let keeps = recipe.keeps.unwrap_or(1.0);
-    let thing = BEHIND.iter().find(|(level, _)| *level == key).map(|(_, thing)| *thing);
     let was = match style_of(theme).get(key) {
         Some(said) if !said.is_null() => number_of(said),
         _ => usual_of(key),
     };
+    level_from(was, theme, key, recipe, far, coming)
+}
+
+/// The same where it was as strong as `was`.
+fn level_from(was: f64, theme: &Theme, key: &str, recipe: &Recipe, far: f64, coming: &[&str]) -> Option<f64> {
+    let keeps = recipe.keeps.unwrap_or(1.0);
+    let thing = BEHIND.iter().find(|(level, _)| *level == key).map(|(_, thing)| *thing);
     let along = |end: f64| was + (end - was) * far;
     let has = thing.map_or_else(Vec::new, |thing| all_of(theme, thing));
     if let Some(thing) = thing
-        && option(thing).is_some_and(|option| option.has_sides)
+        && thing != "glowFrom"
         && !has.is_empty()
         && !coming.contains(&thing)
     {

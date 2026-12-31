@@ -1,10 +1,10 @@
 //! A theme as others see it: those who see fewer colors, and everybody whose screen stands in the sun.
 
-use super::color::{Rgb, distance, each_of, hex_of, is_color, light, middle, rgb_of};
+use super::color::{Rgb, distance, each_of, hex_of, is_fill, light, middle, rgb_of};
 use super::letters;
 use super::math;
 use super::modes::{has_at, is_word, of, says};
-use super::theme::{SIGNS, Seen, Theme, side_of, style_of, with_colors};
+use super::theme::{SIGNS, Seen, Theme, side_of, style_of, with_colors, with_style};
 use crate::english;
 use glint_model::cut::Cut;
 use serde_json::Value as Json;
@@ -200,13 +200,20 @@ pub fn seen_through(theme: &Theme, eye: &str, light: &Seen, dark: &Seen) -> Them
     let mut painted = theme.clone();
     let style = Json::Object(style_of(theme).clone());
     painted.insert("style".into(), repainted(&style, &see));
-    with_colors(&with_colors(&painted, false, colors_on(false)), true, colors_on(true))
+    let made = with_colors(&with_colors(&painted, false, colors_on(false)), true, colors_on(true));
+    // The colors of other times of day and of kinds of places are changed already, and don't go along once more.
+    with_style(
+        &made,
+        ["cycle", "moods"].map(|key| (key, style_of(&painted).get(key).cloned())),
+    )
 }
 
 /// `value` with each color in it changed: one that stands alone, and those that drawings are painted in.
 fn repainted(value: &Json, change: &impl Fn(&str) -> String) -> Json {
     match value {
-        Json::String(text) if is_color(text) => Json::from(change(text)),
+        Json::String(text) if is_fill(text) && !text.starts_with(' ') && !text.ends_with(' ') => {
+            Json::from(each_of(text, change))
+        }
         Json::String(text) => Json::from(repainted_text(text, change)),
         Json::Array(list) => list.iter().map(|one| repainted(one, change)).collect(),
         Json::Object(all) => {
@@ -335,6 +342,44 @@ mod tests {
             .replacen("#ff0000", "#6d5f00", 1)
             .replacen("white", "#ffffff", 1);
         assert_eq!(style["drawings"]["a"], drawing);
+    }
+
+    #[test]
+    fn blends_the_colors_of_code_and_other_times_of_day_go_through_an_eye_once() {
+        let dusk = "oklch(#1b1030, #ff0000 45%, #ff4d8d) at 135";
+        let lamp = with_colors(
+            &plain("Lamp"),
+            true,
+            [
+                ("window", Some(dusk.to_owned())),
+                ("syntax.keyword", Some("#ff0000".to_owned())),
+            ],
+        );
+        let day = json!({ "stops": [
+            { "hour": 6, "dark": { "window": "#ff0000", "windowFill": dusk } },
+            { "hour": 20, "light": { "accent": "#ff0000" } },
+        ] });
+        let theme = with_style(
+            &lamp,
+            [
+                ("cycle", Some(day)),
+                ("moods", Some(json!({ "music": { "accent": "#ff0000" } }))),
+            ],
+        );
+        let (light, dark) = (seen_of(&theme, false), seen_of(&theme, true));
+        let result = seen_through(&theme, "no-red", &light, &dark);
+        let style = &result["style"];
+        let seen = each_of(dusk, |color| through("no-red", color));
+        assert_eq!(style["dark"]["windowFill"], json!(seen));
+        assert_eq!(style["dark"]["syntax"], json!({ "keyword": "#6d5f00" }));
+        assert_eq!(
+            style["cycle"]["stops"],
+            json!([
+                { "hour": 6, "dark": { "window": "#6d5f00", "windowFill": seen } },
+                { "hour": 20, "light": { "accent": "#6d5f00" } },
+            ])
+        );
+        assert_eq!(style["moods"], json!({ "music": { "accent": "#6d5f00" } }));
     }
 
     #[test]

@@ -1,16 +1,17 @@
 //! Whether a theme can be read, what to change where it can't, and what it still lacks before others get it.
 
-use super::color::{colors_of, contrast, distance, each_of, is_color, is_dark, light, middle, mixed, readable};
+use super::color::{colors_of, contrast, distance, each_of, grounds_in, is_dark, light, middle, mixed, readable};
 use super::js;
 use super::letters;
 use super::modes::{is_word, names, next_of, of, under_files, whole_of as side_of_all};
-use super::options::{Setting, Usual, option};
+use super::options::{Setting, Usual, option, place_of};
 use super::record::Record;
 use super::theme::{
     FILLS, PLAIN, Palette, SIGNS, Seen, Theme, is_same, palette_of, plain, side_key, style_of, with_colors,
 };
+use super::wholes;
 use crate::english;
-use glint_model::cut::{Cut, after_prefix};
+use glint_model::cut::Cut;
 use serde_json::{Map, Value as Json};
 
 /// Something that is read, and what it is read on.
@@ -142,7 +143,7 @@ fn grounds_of(under: &str) -> Vec<(&'static str, &'static str)> {
 /// The colors of a ground on which words have to be read: where it goes from one to another, what is between them too.
 fn whole_of(ground: &str) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
-    for color in colors_of(ground).into_iter().chain([middle(ground)]) {
+    for color in grounds_in(ground).into_iter().chain([middle(ground)]) {
         if !all.contains(&color) {
             all.push(color);
         }
@@ -620,23 +621,41 @@ fn has_its_sides(theme: &Theme) -> bool {
     }
 }
 
+/// The options of a theme that Glint doesn't know, or that say what it can't read: "corners", "dark.material".
+#[must_use]
+pub fn unknown(theme: &Theme) -> Vec<String> {
+    let is_on_side = |key: &str, value: &Json| match (place_of(key), option(key)) {
+        (Some((_, true)), Some(setting)) => can_be(setting, value),
+        (Some((_, true)), None) => wholes::is_known(key, value),
+        _ => wholes::color(key).is_some_and(|takes| takes.knows(value)),
+    };
+    let is_there = |key: &str, value: &Json| match option(key) {
+        Some(setting) => can_be(setting, value),
+        // What is of colors alone is said for a side.
+        None => place_of(key).is_some() && wholes::color(key).is_none() && wholes::is_known(key, value),
+    };
+    let mut all = Vec::new();
+    for (key, value) in style_of(theme) {
+        match (key.as_str(), value) {
+            ("stickers" | "drawings", _) => {}
+            ("light" | "dark", Json::Object(side)) => {
+                let others = side.iter().filter(|(key, value)| !is_on_side(key, value));
+                all.extend(others.map(|(own, _)| format!("{key}.{own}")));
+            }
+            // A side that is no list of colors says nothing that is known, unless it says nothing at all.
+            ("light" | "dark", side) => {
+                let is_empty = side.as_str().is_some_and(str::is_empty) || side.as_array().is_some_and(Vec::is_empty);
+                let says = side.is_string() || side.is_array();
+                all.extend((says && !is_empty).then(|| key.clone()));
+            }
+            (_, value) => all.extend((!is_there(key, value)).then(|| key.clone())),
+        }
+    }
+    all
+}
+
 fn is_known(theme: &Theme) -> bool {
-    let is_on_side = |key: &str, value: &Json| match option(key) {
-        Some(setting) if setting.has_sides => can_be(Some(setting), value),
-        _ => is_fill(key, value),
-    };
-    // A side that is no list of colors says nothing that is known, unless it says nothing at all.
-    let is_side_known = |is_dark: bool| match style_of(theme).get(side_key(is_dark)) {
-        Some(Json::Object(side)) => side.iter().all(|(key, value)| is_on_side(key, value)),
-        Some(Json::String(side)) => side.is_empty(),
-        Some(Json::Array(side)) => side.is_empty(),
-        _ => true,
-    };
-    let beside = ["light", "dark", "stickers", "drawings"];
-    let mut options = style_of(theme)
-        .iter()
-        .filter(|(key, _)| !beside.contains(&key.as_str()));
-    is_side_known(false) && is_side_known(true) && options.all(|(key, value)| can_be(option(key), value))
+    unknown(theme).is_empty()
 }
 
 /// A value of a theme as a text, as it is compared with what can stand there.
@@ -656,33 +675,8 @@ pub(super) fn text_of(value: &Json) -> String {
     }
 }
 
-/// Whether `text` is two colors with a way between them: "#1b2430 to #402040 at 90".
-fn is_two(text: &str) -> bool {
-    fn color(text: &str) -> Option<&str> {
-        let (color, rest) = text.split_at_checked(7)?;
-        is_color(color).then_some(rest)
-    }
-    let Some(rest) = color(text).and_then(|rest| after_prefix(rest, " to ")).and_then(color) else {
-        return false;
-    };
-    let is_way = |at: &str| (1..=3).contains(&at.len()) && at.bytes().all(|digit| digit.is_ascii_digit());
-    rest.is_empty() || after_prefix(rest, " at ").is_some_and(is_way)
-}
-
-/// Whether `value` is one for the color `key`: a color, or for some of them two with a way between.
-fn is_fill(key: &str, value: &Json) -> bool {
-    let is_one = value.as_str().is_some_and(is_color);
-    if PLAIN.contains(&key) {
-        return is_one;
-    }
-    FILLS.contains(&key) && (is_one || is_two(&text_of(value)))
-}
-
 /// Whether `value` is one for `setting`. What a sign is, or which parts are hidden, can be said in many ways.
-fn can_be(setting: Option<&Setting>, value: &Json) -> bool {
-    let Some(setting) = setting else {
-        return false;
-    };
+fn can_be(setting: &Setting, value: &Json) -> bool {
     if setting.is_level {
         let is_whole = |level: f64| level.fract() == 0.0 && (0.0..=100.0).contains(&level);
         return value.as_f64().is_some_and(is_whole);
@@ -782,6 +776,7 @@ mod tests {
     use crate::making::chance::{Dice, dice, hash_of};
     use crate::making::color::{Lch, color_of};
     use crate::making::modes::plainly;
+    use crate::making::options::before;
     use crate::making::seen::seen_of;
     use crate::making::theme::with_style;
     use serde_json::json;
@@ -1015,14 +1010,28 @@ mod tests {
         format!("{} {}", prints.join(" "), undone(&theme).join(","))
     }
 
+    /// Colors that the script took and Glint doesn't read, or the other way round, and what is lacking with them here.
+    const AS_GLINT_READS: [(&str, &str); 7] = [
+        (r##"{"light":{"window":"#aaaaaa to #BBBBBB AT 9"}}"##, "known"),
+        (r##"{"light":{"window":"#aaaaaa to #bbbbbb at 1000"}}"##, ""),
+        (r##"{"light":{"window":"#aaaaaa  to #bbbbbb"}}"##, ""),
+        (r##"{"light":{"window":"#aaaaaa to #bbbbbb "}}"##, ""),
+        (r##"{"light":{"sheet":"#aaaaaa to #bbbbbb"}}"##, ""),
+        (r##"{"light":{"window":["#aaaaaa to #bbbbbb"]}}"##, "known"),
+        (r##"{"dark":{"glow":"#101010 TO #202020"}}"##, "known"),
+    ];
+
     #[test]
     fn a_theme_is_checked_and_mended_as_the_script_does_it() {
+        let _before = before::go_back();
         let gold = include_str!("gold/basex_check.txt").replace("\r\n", "\n");
         let (mut theme, mut sound) = (Theme::new(), Theme::new());
         let mut taken: Vec<String> = Vec::new();
         for (nth, line) in gold.trim_end_matches('\n').split('\n').enumerate() {
             let parts: Vec<&str> = line.split('\t').collect();
             let (tag, gold) = (parts[0], parts[parts.len() - 1]);
+            let own = AS_GLINT_READS.iter().find(|(asked, _)| *asked == parts[1]);
+            let gold = own.map_or(gold, |(_, lacks)| *lacks);
             let asked = || serde_json::from_str::<Json>(parts[1]).expect("what was asked about");
             let lacks = |theme: &Theme| lacking(theme, &seen_of(&sound, false), &seen_of(&sound, true), &[]).join(" ");
             let words: Vec<&str> = tag.split(' ').collect();
