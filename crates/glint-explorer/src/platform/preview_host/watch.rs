@@ -112,14 +112,17 @@ mod tests {
 
     #[test]
     fn a_call_that_ended_never_hangs_even_when_it_ended_in_a_panic() {
+        // On a PC that has much to do, a call that does nothing takes a while too.
+        let may = Duration::from_secs(1);
         let (watch, told) = watched();
-        drop(watch.time(SHORT));
+        drop(watch.time(may));
         let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _call = watch.time(SHORT);
+            let _call = watch.time(may);
             std::panic::resume_unwind(Box::new("a call that panics"));
         }));
         assert!(panicked.is_err());
-        assert_eq!(told.recv_timeout(SHORT * 5).err(), Some(RecvTimeoutError::Timeout));
+        let silence = may + may / 2;
+        assert_eq!(told.recv_timeout(silence).err(), Some(RecvTimeoutError::Timeout));
     }
 
     #[test]

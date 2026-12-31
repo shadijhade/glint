@@ -304,8 +304,7 @@ fn the_old_preview_stays_in_quick_look_until_the_next_one_is_ready(cx: &mut Test
     );
     assert!(env.has("Quick Look: a.bmp"));
     release.try_send(()).expect("the gate opens");
-    env.visual.run_until_parked();
-    assert_eq!(env.looked_at().as_deref(), Some("b.bmp"));
+    env.until("the next picture", |env| env.looked_at().as_deref() == Some("b.bmp"));
     assert!(env.has("Quick Look: b.bmp"));
 }
 

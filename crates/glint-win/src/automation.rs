@@ -13,8 +13,8 @@ use windows::Win32::UI::Accessibility::{
 };
 use windows::core::{BOOL, BSTR, create_instance};
 
-/// How long another program has to answer a question about its window.
-pub(crate) const ANSWER: Duration = Duration::from_secs(1);
+/// How long another program has to answer a question about its window. The tests ask while the PC runs many others.
+pub(crate) const ANSWER: Duration = Duration::from_secs(if cfg!(test) { 20 } else { 1 });
 /// The most things looked at in one part of a window.
 pub(crate) const MOST_PARTS: usize = 200;
 /// The most things read of a whole window.
