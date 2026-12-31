@@ -96,6 +96,18 @@ pub(crate) fn from_explorer(text: &str) -> Option<Result<String, fsx::Error>> {
     Some(path.ok_or_else(|| fsx::Error::NotFound(text.to_owned())))
 }
 
+/// What Windows says of the devices, for a report of what is wrong.
+pub(crate) fn told() -> String {
+    match in_sta(device::counts) {
+        Ok(Ok((plugged_in, listed))) => {
+            let plugged_in = plugged_in.map_or_else(|| "?".to_owned(), |count| count.to_string());
+            format!("{plugged_in} plugged in, {listed} on This PC")
+        }
+        Ok(Err(error)) => error.to_string(),
+        Err(error) => error.to_string(),
+    }
+}
+
 /// Makes a folder, or a file with `contents` in it, in the folder `parent`, on a device, as [`fsx::create_numbered`] makes
 /// one on a disk.
 ///

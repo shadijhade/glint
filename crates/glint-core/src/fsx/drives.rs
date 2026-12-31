@@ -146,9 +146,11 @@ pub(super) fn devices(late: &(impl Fn(Late) + Clone + Send + 'static)) -> Vec<Dr
     }
     /// The paths of those that Windows finds.
     fn find() -> Vec<String> {
-        let found = Sta::enter()
-            .and_then(|_apartment| device::devices())
-            .unwrap_or_default();
+        let found = Sta::enter().and_then(|_apartment| device::devices());
+        let found = found.unwrap_or_else(|error| {
+            crate::crash::note(format_args!("phones can't be listed: {error}"));
+            Vec::new()
+        });
         found.into_iter().map(into_text).collect()
     }
     let come = {

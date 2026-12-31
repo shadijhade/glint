@@ -40,6 +40,7 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinErro
             };
             let _ = writeln!(out, "{}: {version} ({from})", tool.name);
         }
+        let _ = writeln!(out, "Phones and cameras: {}", crate::device::told());
         let index = index::info();
         let _ = write!(out, "Instant search: {:?}", index.state);
         if let Some(service) = &index.version {

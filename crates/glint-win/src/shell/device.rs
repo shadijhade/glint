@@ -19,6 +19,7 @@ use crate::window::Hwnd;
 use glint_num::size_u32;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
+use std::os::windows::ffi::OsStringExt as _;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
@@ -30,7 +31,7 @@ use windows::Win32::System::SystemServices::{SFGAO_FOLDER, SFGAO_STREAM};
 use windows::Win32::UI::Shell::{
     FOLDERID_ComputerFolder, IShellItem, IShellItem2, IShellItemArray, KF_FLAG_DEFAULT,
     SHCreateShellItemArrayFromDataObject, SHGetKnownFolderItem, SIGDN_DESKTOPABSOLUTEEDITING,
-    SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_PARENTRELATIVEFORADDRESSBAR, SIGDN_PARENTRELATIVEPARSING,
+    SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEFORADDRESSBAR, SIGDN_PARENTRELATIVEPARSING,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     DBT_DEVTYP_DEVICEINTERFACE, DEV_BROADCAST_DEVICEINTERFACE_W, DEVICE_NOTIFY_WINDOW_HANDLE, HDEVNOTIFY,
@@ -178,6 +179,8 @@ pub struct DeviceItem {
 struct Known {
     /// The devices that were there when they were last looked for.
     devices: Vec<Device>,
+    /// How many threads look for them right now.
+    looking: usize,
     /// The folders on them that were gone to, the latest last.
     folders: Vec<(PathBuf, Arc<Folder>)>,
     /// Folders on the disk that stand for devices in tests.
@@ -233,6 +236,7 @@ impl Known {
 fn known() -> MutexGuard<'static, Known> {
     static KNOWN: Mutex<Known> = Mutex::new(Known {
         devices: Vec::new(),
+        looking: 0,
         folders: Vec::new(),
         #[cfg(any(test, feature = "test-support"))]
         staged: Vec::new(),
@@ -257,14 +261,52 @@ pub fn devices() -> Result<Vec<PathBuf>, CallError> {
     Ok(found.iter().map(|device| path_to(&[&device.name])).collect())
 }
 
+/// Whether a device is plugged in that This PC didn't have when the devices were last looked for: Windows says that one came
+/// as soon as its driver runs, and the shell can take a while longer to list it. Never while they are looked for.
+#[must_use]
+pub fn is_one_to_come() -> bool {
+    let plugged_in = plugged_in().unwrap_or_default();
+    let known = known();
+    let is_listed = |interface: &OsString| known.devices.iter().any(|device| is_for(&device.id, interface));
+    known.looking == 0 && !plugged_in.iter().all(is_listed)
+}
+
+/// How many devices are plugged in, where Windows says it, and how many This PC lists, for a report of what is wrong.
+///
+/// # Errors
+///
+/// When Windows can't list This PC.
+pub fn counts() -> Result<(Option<usize>, usize), CallError> {
+    let listed = found_devices()?.len();
+    Ok((plugged_in().map(|interfaces| interfaces.len()), listed))
+}
+
+/// A thread looks for the devices, as long as this lives.
+struct Looking;
+
+impl Looking {
+    fn begun() -> Self {
+        known().looking += 1;
+        Self
+    }
+}
+
+impl Drop for Looking {
+    fn drop(&mut self) {
+        known().looking -= 1;
+    }
+}
+
 /// Looks for the devices, and keeps those found.
 ///
 /// # Errors
 ///
 /// When Windows can't list This PC.
 fn found_devices() -> Result<Vec<Device>, CallError> {
+    let _looking = Looking::begun();
     let mut found = Vec::new();
-    if any_portable() {
+    // Where Windows doesn't say, This PC does.
+    if plugged_in().is_none_or(|interfaces| !interfaces.is_empty()) {
         for item in items_in(&this_pc()?)? {
             let Some(id) = display_name(&item, SIGDN_DESKTOPABSOLUTEPARSING).filter(|id| is_portable(id)) else {
                 continue;
@@ -311,9 +353,9 @@ fn named(found: Vec<(OsString, OsString, IdList)>, before: &[Device]) -> Vec<Dev
     found.into_iter().zip(kept).map(device).collect()
 }
 
-/// Whether any portable device is plugged in, which Windows says at once and without the extensions that listing This PC
-/// loads.
-fn any_portable() -> bool {
+/// The interfaces of the portable devices that are plugged in, which Windows gives at once and without the extensions that
+/// listing This PC loads. None where it doesn't say. A drive with a letter isn't among them.
+fn plugged_in() -> Option<Vec<OsString>> {
     let (present, mut length, mut names) = (CM_GET_DEVICE_INTERFACE_LIST_PRESENT, 0, Vec::new());
     // SAFETY: the number is a local that the call writes, the class is a static, and no device is named.
     let mut asked = unsafe { CM_Get_Device_Interface_List_SizeW(&raw mut length, &PORTABLE, PCWSTR::null(), present) };
@@ -322,20 +364,28 @@ fn any_portable() -> bool {
         // SAFETY: as above, and the names go into a buffer whose length the call is told.
         asked = unsafe { CM_Get_Device_Interface_ListW(&PORTABLE, PCWSTR::null(), &mut names, present) };
     }
-    // Where Windows doesn't say, This PC does.
-    asked != CR_SUCCESS || any_without_a_letter(&names)
+    (asked == CR_SUCCESS).then(|| without_a_letter(&names))
 }
 
-/// Whether one of the interfaces in `names`, each ending in a zero, is that of a device without a drive letter. Windows
-/// gives drives with one, such as a USB stick, an interface of the same class (`WpdBusEnum`).
-fn any_without_a_letter(names: &[u16]) -> bool {
+/// Those of the interfaces in `names`, each ending in a zero, that are of a device without a drive letter. Windows gives
+/// drives with one, such as a USB stick, an interface of the same class (`WpdBusEnum`).
+fn without_a_letter(names: &[u16]) -> Vec<OsString> {
     let of_a_drive = |name: &[u16]| {
         let name = String::from_utf16(name).unwrap_or_default();
         name.to_ascii_uppercase().contains("#WPDBUSENUM#")
     };
+    let names = names.split(|&unit| unit == 0);
     names
-        .split(|&unit| unit == 0)
-        .any(|name| !name.is_empty() && !of_a_drive(name))
+        .filter(|name| !name.is_empty() && !of_a_drive(name))
+        .map(OsString::from_wide)
+        .collect()
+}
+
+/// Whether `id`, the name that the shell parses for a device, is of the one with this `interface`. The shell writes it in
+/// lowercase, and Windows doesn't.
+fn is_for(id: &OsStr, interface: &OsStr) -> bool {
+    let (id, interface) = (id.to_ascii_lowercase(), interface.to_ascii_lowercase());
+    id.as_encoded_bytes().ends_with(interface.as_encoded_bytes())
 }
 
 /// Whether `id`, a name that the shell parses for an item on This PC, is a portable device's.
@@ -347,7 +397,9 @@ fn is_portable(id: &OsStr) -> bool {
 
 /// What `item` is called, with its extension, whatever File Explorer is set to show, as it is written in a path.
 fn shown_name(item: &IShellItem) -> Option<OsString> {
-    display_name(item, SIGDN_PARENTRELATIVEFORADDRESSBAR).map(|name| in_a_path(&name))
+    let name = display_name(item, SIGDN_PARENTRELATIVEFORADDRESSBAR);
+    let name = name.or_else(|| display_name(item, SIGDN_NORMALDISPLAY))?;
+    Some(in_a_path(&name))
 }
 
 /// `name` for a path: a name on a device may have a separator in it, which a phone's own system allows.
@@ -899,6 +951,12 @@ mod tests {
         let phone = r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\?\usb#vid_18d1&pid_4ee1#1a2b#{6AC27878-A6FA-4155-BA85-F98F491D4F33}";
         assert!(is_portable(OsStr::new(phone)));
         assert!(!is_portable(OsStr::new(r"C:\")));
+        let interface = |serial| OsString::from(format!(r"\\?\USB#VID_18D1&PID_4EE1#{serial}#{PORTABLE_IN_NAMES}"));
+        assert!(is_for(OsStr::new(phone), &interface("1A2B")));
+        assert!(
+            !is_for(OsStr::new(phone), &interface("1A2C")),
+            "another of the same make"
+        );
     }
 
     #[test]
@@ -909,9 +967,9 @@ mod tests {
             let ended = names.iter().flat_map(|name| name.encode_utf16().chain(Some(0)));
             ended.chain(Some(0)).collect::<Vec<u16>>()
         };
-        assert!(!any_without_a_letter(&list(&[])));
-        assert!(!any_without_a_letter(&list(&[stick])));
-        assert!(any_without_a_letter(&list(&[stick, phone])));
+        assert_eq!(without_a_letter(&list(&[])), [""; 0]);
+        assert_eq!(without_a_letter(&list(&[stick])), [""; 0]);
+        assert_eq!(without_a_letter(&list(&[stick, phone])), [phone]);
     }
 
     #[test]
