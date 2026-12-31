@@ -1,6 +1,7 @@
 //! The sidebar of a window: the open tabs, the places, two disks, a few tags, and Settings at its foot.
 
 use super::frame::Frame;
+use super::frames::edge_at;
 use super::glass::{Part, glass_in, is_glass};
 use super::layout::{GAP, Words, row_of, sheet_round, weights_of, wide_in, write_at};
 use super::pictures::{folder_at, place_at, sized_sign_at};
@@ -70,7 +71,7 @@ pub fn rail_in(frame: &Frame, room: Room, air: impl Fn(&Tone, Room) -> String) -
             ]
             .concat()
         };
-        [card, line_round(inner, round, &tone.line)].concat()
+        [card, edge_at(look, tone, "card", inner, round, &tone.line)].concat()
     } else if is_own {
         let from = if look.chosen("tabs") == "title" { room.y } else { 0.0 };
         let paint = painted(look, &tone.fill, 1.0);

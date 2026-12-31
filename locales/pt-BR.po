@@ -6915,6 +6915,14 @@ msgid "Draws the icons in the sidebar"
 msgstr "Desenha os ícones da barra lateral"
 
 #: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the frames"
+msgstr "Desenha as molduras"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the window's buttons"
+msgstr "Desenha os botões da janela"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
 msgid "Draws a sticker"
 msgstr "Desenha um adesivo"
 

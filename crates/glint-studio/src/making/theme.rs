@@ -5,9 +5,9 @@
 use super::along::{Moved, code_in, goes_along, has_others, is_of_code, put, said_for};
 use super::color::each_of;
 use super::js;
-use super::options::place_of;
+use super::options::{is_before, place_of};
 use super::record::Record;
-use glint_model::style::{Drawings, Part as Drawn};
+use glint_model::style::{Drawings, Part as Drawn, Stickers};
 use serde_json::{Map, Value as Json, json};
 use std::sync::LazyLock;
 
@@ -19,6 +19,18 @@ pub type Palette = Record<String>;
 
 /// All colors as they are seen, with those that Glint works out where the theme names none.
 pub type Seen = Record<String>;
+
+/// The most drawings that a theme can have.
+#[must_use]
+pub fn most_drawings() -> usize {
+    if is_before() { 64 } else { Drawings::MOST }
+}
+
+/// The most stickers that a theme can have.
+#[must_use]
+pub fn most_stickers() -> usize {
+    if is_before() { 24 } else { Stickers::MOST }
+}
 
 /// All colors of both sides of a theme, as they are seen.
 #[derive(Debug, Clone, PartialEq, Default)]

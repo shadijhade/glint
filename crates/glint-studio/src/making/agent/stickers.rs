@@ -2,10 +2,14 @@
 
 use super::drawing::INKS;
 use super::values::{motif, nearest};
+use super::wholes::{otherwise, read_whole};
 use crate::making::check::text_of;
 use crate::making::color::is_color;
 use crate::making::js;
+use crate::making::options::is_before;
 use crate::making::poster::look::number_of;
+use crate::making::wholes::{self, Takes};
+use glint_model::style::Moves;
 use serde_json::{Map, Value as Json};
 
 /// Where a sticker can keep to.
@@ -24,33 +28,57 @@ pub const SPOTS: [&str; 9] = [
 pub const LAYERS: [&str; 6] = ["window", "files", "head", "breakout", "sidebar", "top"];
 
 /// How a sticker can move.
-pub const MOVES: [&str; 5] = ["still", "floats", "drifts", "glows", "passes"];
-
-/// The most stickers that a theme has.
-pub const MOST_STICKERS: usize = 24;
+#[must_use]
+pub fn moves() -> Vec<&'static str> {
+    let most = if is_before() { 5 } else { Moves::ALL.len() };
+    Moves::ALL.iter().take(most).map(|moves| moves.slot()).collect()
+}
 
 /// The numbers of a sticker: from which to which they go, and what they are where nothing is said.
-pub const NUMBERS: [(&str, [f64; 3]); 6] = [
+const NUMBERS: [(&str, [f64; 3]); 6] = [
     ("x", [-4000.0, 4000.0, 24.0]),
     ("y", [-4000.0, 4000.0, 24.0]),
-    ("size", [12.0, 1000.0, 120.0]),
+    ("size", [8.0, 2400.0, 120.0]),
     ("turn", [-360.0, 360.0, 0.0]),
     ("strength", [0.0, 100.0, 100.0]),
     ("room", [0.0, 4000.0, 0.0]),
 ];
 
+/// From which to which the number `key` of a sticker goes, and what it is where nothing is said. It is nothing for what
+/// is no number.
+#[must_use]
+pub fn numbers_of(key: &str) -> Option<[f64; 3]> {
+    if key == "size" && is_before() {
+        return Some([12.0, 1000.0, 120.0]);
+    }
+    let found = NUMBERS.iter().find(|(name, _)| *name == key);
+    found.map(|(_, numbers)| *numbers)
+}
+
 /// What a sticker says with one of a few names.
-fn named(key: &str) -> Option<&'static [&'static str]> {
+fn named(key: &str) -> Option<Vec<&'static str>> {
     match key {
-        "at" => Some(&SPOTS),
-        "on" => Some(&LAYERS),
-        "moves" => Some(&MOVES),
+        "at" => Some(SPOTS.to_vec()),
+        "on" => Some(LAYERS.to_vec()),
+        "moves" => Some(moves()),
         _ => None,
     }
 }
 
+/// What a sticker says of the drawings that it shows one after another, of how it moves, and of the mode that it is in.
+fn of_motion(key: &str) -> Option<&'static Takes> {
+    wholes::sticker(key).filter(|_| !is_before())
+}
+
 /// All that a sticker can say, in words.
-const ALL: &str = "draw, at, on, x, y, size, turn, flip, color, strength, moves, mirrors, room and keepsClear";
+fn all() -> &'static str {
+    if is_before() {
+        "draw, at, on, x, y, size, turn, flip, color, strength, moves, mirrors, room and keepsClear"
+    } else {
+        "draw, at, on, x, y, size, turn, flip, color, strength, moves, speed, reach, pivot, parallax, frames, fps, \
+         pingPong, mode, mirrors, room and keepsClear"
+    }
+}
 
 /// Whether a color of a drawing by its name is one that a sticker can have too.
 fn is_role(ink: &str) -> bool {
@@ -79,16 +107,12 @@ fn value_of(key: &str, value: &Json, drawings: &[String]) -> Result<Json, String
     if key == "draw" {
         return motif(value, drawings).map(|read| read.value);
     }
-    if let Some((_, [least, most, _])) = NUMBERS.iter().find(|(name, _)| *name == key) {
+    if let Some([least, most, _]) = numbers_of(key) {
         let number = number_of(value);
         if value.as_str() == Some("") || number.is_nan() {
-            return Err(format!(
-                "it is a number from {} to {}",
-                js::text(*least),
-                js::text(*most)
-            ));
+            return Err(format!("it is a number from {} to {}", js::text(least), js::text(most)));
         }
-        return Ok(js::num(js::round(number.clamp(*least, *most))));
+        return Ok(js::num(js::round(number.clamp(least, most))));
     }
     if ["flip", "mirrors", "keepsClear"].contains(&key) {
         let is_flag = value.is_boolean();
@@ -101,12 +125,12 @@ fn value_of(key: &str, value: &Json, drawings: &[String]) -> Result<Json, String
     }
     let said = text_of(value);
     let Some(all) = named(key) else {
-        return Err(format!("a sticker has no \"{key}\", but {ALL}"));
+        return Err(format!("a sticker has no \"{key}\", but {}", all()));
     };
     if all.contains(&said.as_str()) {
         return Ok(value.clone());
     }
-    let near = nearest(&said, all).map(|near| format!(". The nearest is \"{near}\""));
+    let near = nearest(&said, &all).map(|near| format!(". The nearest is \"{near}\""));
     Err(format!("it is one of {}{}", all.join(", "), near.unwrap_or_default()))
 }
 
@@ -116,6 +140,13 @@ pub fn sticker_in(given: &Map<String, Json>, drawings: &[String]) -> (Option<Map
     let mut refused = Vec::new();
     let mut sticker = Map::new();
     for (key, value) in given.iter().filter(|(_, value)| !value.is_null()) {
+        if let Some(takes) = of_motion(key) {
+            let read = read_whole(key, key, takes, value, drawings);
+            refused.extend(read.refused);
+            let made = read.value.and_then(|value| otherwise(None, takes, &value));
+            sticker.extend(made.map(|made| (key.clone(), made)));
+            continue;
+        }
         match value_of(key, value, drawings) {
             Ok(value) => {
                 sticker.insert(key.clone(), value);

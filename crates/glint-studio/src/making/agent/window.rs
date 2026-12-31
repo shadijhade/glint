@@ -8,6 +8,7 @@ pub mod behind;
 pub mod emblems;
 pub mod files;
 pub mod frame;
+pub mod frames;
 pub mod glass;
 pub mod head;
 pub mod hues;

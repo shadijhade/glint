@@ -5,6 +5,7 @@ pub mod blend;
 pub mod drawings;
 pub mod files;
 pub mod folders;
+pub mod frames;
 pub mod ground;
 pub mod head;
 pub mod icons;

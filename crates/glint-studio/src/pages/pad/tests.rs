@@ -12,6 +12,7 @@ use super::uses::{
 use crate::making::chance::{Dice, dice};
 use crate::making::js;
 use crate::making::modes::plainly;
+use crate::making::options::before;
 use crate::making::pixels::begins::BEGINS;
 use crate::making::pixels::drawing::svg_of;
 use crate::making::pixels::pad::{Pad, SIZES, empty_pad, is_alike, resized};
@@ -103,6 +104,7 @@ fn does(chance: &mut Dice, theme: &mut Theme, signs: &[Drawing], step: usize) ->
 
 #[test]
 fn a_look_has_a_drawing_after_each_deed_as_the_script_has_it() {
+    let _before = before::go_back();
     let (signs, state) = (signs(), RefCell::new((dice(0.0), plain(""))));
     compare(&lines("deed"), |_, asked| {
         let (run, step) = (number(&asked[0]), number(&asked[1]));

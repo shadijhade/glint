@@ -4,6 +4,7 @@ use super::air::weather_in;
 use super::bars::head_fill;
 use super::behind::{ground_in, pattern_in, scene_in};
 use super::frame::Frame;
+use super::frames::frame_at;
 use super::glass::{Part, glass_in, is_glass};
 use super::layout::{Layout, Words, behind_head, row_of, sheet_round, weights_of, write_at};
 use super::light::light_in;
@@ -109,7 +110,14 @@ pub fn sheet_in(frame: &Frame, layout: &Layout, air: &str) -> String {
     // What is behind the window is seen through glass, so it isn't drawn on it again. It has an edge of its own too.
     if is_glass(look, Part::Sheet) {
         let own = seen_in(tone, &tone.sheet);
-        return [glass_in(frame, Part::Sheet, room, corners, &own, true), stuck, row].concat();
+        let edge = frame_at(look, tone, "sheet", sheet).unwrap_or_default();
+        return [
+            glass_in(frame, Part::Sheet, room, corners, &own, true),
+            stuck,
+            edge,
+            row,
+        ]
+        .concat();
     }
     let way = sheet_way(room, corners, tab);
     let ground = if is_card {
@@ -121,7 +129,9 @@ pub fn sheet_in(frame: &Frame, layout: &Layout, air: &str) -> String {
     drawn += &clipped(look, "sheet", &cornered(sheet, corners), air);
     drawn += &stuck;
     let (ink, plain) = &tone.line;
-    if *plain > 0.0 {
+    if let Some(own) = frame_at(look, tone, "sheet", sheet) {
+        drawn += &own;
+    } else if *plain > 0.0 {
         // Rows over it have a line at their foot.
         let edge = if has_rows(look) && !is_card {
             let x = if sheet.x > 0.0 { sheet.x } else { sheet.wide };

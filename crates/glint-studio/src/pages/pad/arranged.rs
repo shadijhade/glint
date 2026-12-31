@@ -1,11 +1,11 @@
 //! Several stickers at once, put on the window as somebody with an eye for it would: along its foot, in a corner,
 //! scattered over it or beside the name of the folder. Chance deals out what a way leaves open.
 
-use super::uses::{MOST_STICKERS, with};
+use super::uses::with;
 use crate::english;
 use crate::making::chance::{Dice, dice};
 use crate::making::js::{self, larger, smaller};
-use crate::making::theme::{Theme, style_of};
+use crate::making::theme::{Theme, most_stickers, style_of};
 use glint_model::num::nearest_f64;
 use serde_json::{Map, Value as Json, json};
 
@@ -225,7 +225,7 @@ pub fn arranged(theme: &Theme, way: &Way, signs: &Signs, seed: f64) -> Theme {
     let made = made.into_iter().map(|sticker| sticker.said(way.on));
     let mut stickers = others_than(theme, way);
     stickers.extend(made);
-    stickers.truncate(MOST_STICKERS);
+    stickers.truncate(most_stickers());
     // A small head has no room for a sticker.
     let head = style_of(theme).get("head").and_then(Json::as_str);
     let is_in_the_way = ["head", "breakout"].contains(&way.on) && matches!(head, Some("small" | "hidden"));

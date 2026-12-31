@@ -5,6 +5,7 @@
 //! `handover/golden/walk.ts` has written the list. With `WALK_GOLD=<file>` another list of its is gone through, and
 //! with `WALK_OUT=<folder>` that has what there was where something differs: it says there what the script had too.
 
+use crate::making::options::before;
 use crate::sdk::test::{State, Walk, World};
 use serde_json::Value as Json;
 use std::cell::Cell;
@@ -94,6 +95,7 @@ fn the_studio_goes_wherever_its_script_went() {
         let (world, walks) = (&world, &walks);
         let works = (0..many).map(|first| {
             scope.spawn(move || {
+                let _before = before::go_back();
                 let own = walks.iter().skip(first).step_by(many);
                 own.filter_map(|steps| goes_along(world, steps).err())
                     .collect::<Vec<_>>()

@@ -7,7 +7,7 @@ use super::told::said_of;
 use super::values::{Read, Reading, flag, motif, nearest, one_of, quoted, read_fill, whole};
 use crate::making::js;
 use crate::making::wholes::{Object, Takes, is_known};
-use glint_model::style::{Mote, ShaderProgram, Speck};
+use glint_model::style::{Motif, ShaderProgram, Speck};
 use serde_json::{Map, Value as Json};
 
 /// What was taken of what an agent said.
@@ -85,12 +85,16 @@ fn mote(said: &Json, drawings: &[String]) -> Reading {
     if is_shape {
         return Ok(Read::of(said.clone()));
     }
-    let also = || format!(". Glint has {} too, in any color", shapes.join(", "));
-    let read = motif(said, drawings).map_err(|why| [why, also()].concat())?;
-    let is_drawn = read.value.as_str().and_then(Mote::parse).is_some();
+    shown(said, drawings).map_err(|why| format!("{why}. Glint has {} too, in any color", shapes.join(", ")))
+}
+
+/// What a sticker shows.
+fn shown(said: &Json, drawings: &[String]) -> Reading {
+    let read = motif(said, drawings)?;
+    let is_drawn = read.value.as_str().and_then(Motif::parse).is_some();
     is_drawn
         .then_some(read)
-        .ok_or_else(|| format!("{} is nothing to draw{}", quoted(said), also()))
+        .ok_or_else(|| format!("{} is nothing to draw", quoted(said)))
 }
 
 /// One of the theme's own drawings.
@@ -146,6 +150,7 @@ impl Reads<'_> {
             Takes::Fill => read_fill("window", said),
             Takes::Ink => ink(said).map(Read::of),
             Takes::Mote => mote(said, self.drawings),
+            Takes::Motif => shown(said, self.drawings),
             Takes::Drawing => drawing(said, self.drawings),
             Takes::Steps => steps(said),
             Takes::Row(all) => return self.row(at, all, said),

@@ -41,6 +41,7 @@ pub mod schemes;
 pub mod screens;
 #[cfg(test)]
 pub(crate) mod seen;
+pub mod shown;
 pub mod signs;
 pub mod take;
 pub mod taste;

@@ -6,6 +6,7 @@ use crate::making::agent::desk::{Reply, Shown};
 use crate::making::chance::{dice, hash_of};
 use crate::making::history::here_in;
 use crate::making::js::{length, stringify};
+use crate::making::options::before;
 use crate::making::photo::Main;
 use crate::making::poster::tests::{THEMES, compare};
 use crate::making::theme::{Theme, plain, with_colors};
@@ -120,6 +121,7 @@ fn print_of(Told { text, pictures }: Told) -> Json {
 
 #[test]
 fn an_agent_hears_and_sees_what_the_script_told_and_showed_it() {
+    let _before = before::go_back();
     let talk: RefCell<Option<Agent>> = RefCell::default();
     compare(GOLD, |tag, asked| {
         if tag == "begin" {

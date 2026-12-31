@@ -1,6 +1,7 @@
 //! The guide's topic about small drawings: folders, files and places.
 
 use crate::making::agent::names::Use;
+use crate::making::options::is_before;
 
 const TEXT: &str = r#"# Folders, files and places
 
@@ -58,6 +59,21 @@ A place that is an enamel sign:
 "ink" for paper, "neon" for the night, "block" for toys. Use that for an idea that is about grounds and light, and say
 what a folder looks like only if you can make it better."#;
 
+/// What there is beside that by now.
+const MORE: &str = r#"
+
+## A folder that stands open
+In large tiles a folder with pictures in it shows two of them. A folder of yours does that once you have drawn its two
+halves, "folder-back" and "folder-front", in the same box and the same place as "folder": the back is the wall behind the
+pictures with the tab on it, the front is the pocket before them, from about 23 down to 41. The pictures stand between
+the two, from 7 to 41 across and from 5 down, so the back is no higher than 8 there. One half alone does nothing. A
+wagon is good for it: the pictures are its load. "folder-music-back" and "folder-music-front" are for that folder alone.
+
+## Files by how their names end
+"ext-rs" is all files that end in .rs, over what "file" and "file-code" say: a crab for rs, a snake for py, a coffee cup
+for java. They have a `mark` as "file" does, or are a picture of their own. Up to 16 small letters and digits after
+"ext-". Draw the three or four that the person has the most of, if they told you."#;
+
 /// What stands behind a use for one kind alone, with what that is where its name doesn't say so.
 fn kinds_of(used: Use) -> String {
     let name = used.name();
@@ -79,7 +95,8 @@ pub fn icons() -> String {
         ("{files}", Use::File),
         ("{places}", Use::Place),
     ];
-    holes.into_iter().fold(TEXT.to_owned(), |text, (hole, used)| {
+    let more = if is_before() { "" } else { MORE };
+    holes.into_iter().fold([TEXT, more].concat(), |text, (hole, used)| {
         text.replace(hole, &kinds_of(used))
     })
 }

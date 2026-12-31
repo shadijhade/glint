@@ -564,11 +564,16 @@ pub fn shadow(look: &Look, room: Room, round: f64, over: &Over) -> String {
         _ => over.soft,
     };
     let much = if look.is_dark { dark } else { light };
-    softened(look, Room { y: y + down, ..room }, round.max(down), soft, much)
+    lit(look, Room { y: y + down, ..room }, round.max(down), soft, much, BLACK)
 }
 
-/// Black all round a room, and less and less of it further out. Its middle is left out, as nobody would see it.
-fn softened(look: &Look, room: Room, round: f64, soft: f64, much: f64) -> String {
+/// What a shadow is made of.
+const BLACK: &str = "#000000";
+
+/// So `much` of a color all round a room, and less and less of it further out. The middle of the room is left out, as
+/// that is behind something.
+#[must_use]
+pub fn lit(look: &Look, room: Room, round: f64, soft: f64, much: f64, color: &str) -> String {
     let Room { x, y, wide, high } = room;
     let inner = round.min(wide / 2.0).min(high / 2.0).floor();
     let outer = js::round(soft * 2.2);
@@ -580,7 +585,7 @@ fn softened(look: &Look, room: Room, round: f64, soft: f64, much: f64) -> String
         } else {
             0.0
         };
-        stop_of((far / 10.0, "#000000", 1.0 - math::pow(1.0 - much, share)))
+        stop_of((far / 10.0, color, 1.0 - math::pow(1.0 - much, share)))
     });
     let stops: String = stops.collect();
     // Its start, its middle and its end, where one goes to the right or down: where each begins and how long it is.
@@ -590,6 +595,11 @@ fn softened(look: &Look, room: Room, round: f64, soft: f64, much: f64) -> String
             (start + inner, long - inner * 2.0),
             (start + long - inner, size),
         ]
+    };
+    let name = if color == BLACK {
+        "dark"
+    } else {
+        color.trim_start_matches('#')
     };
     let mut drawn = String::new();
     for (column, (left, across)) in (0..3_u32).zip(parts(x, wide)) {
@@ -605,7 +615,7 @@ fn softened(look: &Look, room: Room, round: f64, soft: f64, much: f64) -> String
                 let [cx, cy] = [from_x, from_y].map(js::text);
                 ("radial", format!(r#"cx="{cx}" cy="{cy}" r="1""#))
             };
-            let id = format!("dark-{}-{}-{}-{column}-{row}", n(inner), n(soft), n(much));
+            let id = format!("{name}-{}-{}-{}-{column}-{row}", n(inner), n(soft), n(much));
             look.defs.set(
                 id.as_str(),
                 format!(r#"<{kind}Gradient id="{id}" {way}>{stops}</{kind}Gradient>"#),

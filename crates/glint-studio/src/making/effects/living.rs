@@ -3,7 +3,7 @@
 
 use crate::making::js;
 use crate::making::record::Record;
-use crate::making::theme::{Theme, drawings_of, style_of, with_style};
+use crate::making::theme::{Theme, drawings_of, most_drawings, most_stickers, style_of, with_style};
 use glint_model::num::{nearest_f64, saturating_usize};
 use serde_json::{Map, Value as Json};
 
@@ -189,12 +189,6 @@ pub struct Alive {
     pub things: Vec<Living>,
 }
 
-/// The most stickers that a theme can have.
-const MOST_STICKERS: f64 = 24.0;
-
-/// The most drawings that a theme can have.
-const MOST_DRAWINGS: usize = 64;
-
 /// What a sticker says that shows the drawing `name`.
 fn own(name: &str) -> String {
     format!("own:{name}")
@@ -219,13 +213,13 @@ pub fn enlivened(theme: &Theme, alive: &Alive, strength: f64) -> Theme {
     // `max` and `min` would count one thing for a strength that is no number. Compared, none of them is there then.
     let wanted = js::round(nearest_f64(things.len()) * far);
     let wanted = if wanted < 1.0 { 1.0 } else { wanted };
-    let room = MOST_STICKERS - nearest_f64(others.len());
+    let room = nearest_f64(most_stickers()) - nearest_f64(others.len());
     let count = if room < wanted { room } else { wanted };
     let mut all = drawings_of(theme).clone();
     for (name, drawing) in drawings.iter() {
         all.insert(name.to_owned(), Json::from(drawing.as_str()));
     }
-    if count <= 0.0 || all.len() > MOST_DRAWINGS {
+    if count <= 0.0 || all.len() > most_drawings() {
         return theme.clone();
     }
     let first = things.iter().take(saturating_usize(count));
@@ -264,6 +258,7 @@ fn sticker_of(thing: &Living, far: f64) -> Json {
 mod tests {
     use super::*;
     use crate::making::chance::hash_of;
+    use crate::making::options::before;
     use crate::making::theme::plain;
     use serde_json::json;
 
@@ -353,6 +348,7 @@ mod tests {
 
     #[test]
     fn what_lives_on_a_window_is_what_the_script_made_of_it() {
+        let _before = before::go_back();
         let pond = pond();
         // A theme that is full of stickers or drawings is long: its hash and its length stand for it.
         let printed = |theme: &Theme| {

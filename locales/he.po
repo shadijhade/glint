@@ -6854,6 +6854,14 @@ msgid "Draws the icons in the sidebar"
 msgstr "מצייר את הסמלים בסרגל הצד"
 
 #: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the frames"
+msgstr "מצייר את המסגרות"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the window's buttons"
+msgstr "מצייר את לחצני החלון"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
 msgid "Draws a sticker"
 msgstr "מצייר מדבקה"
 

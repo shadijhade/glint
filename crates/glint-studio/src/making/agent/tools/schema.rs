@@ -1,5 +1,7 @@
 //! How the tools say what they take, as JSON schema. Each part has a type: some agents leave out a tool otherwise.
 
+use crate::making::agent::told::said_of;
+use crate::making::wholes::{Object, Takes};
 use serde_json::{Map, Value as Json, json};
 
 /// A text.
@@ -46,7 +48,7 @@ pub fn list(description: &str, items: &Json, least: usize, most: usize) -> Json 
 
 /// An object with these keys, of which some are always needed.
 #[must_use]
-pub fn takes<const COUNT: usize>(properties: [(&str, Json); COUNT], required: &[&str]) -> Json {
+pub fn takes<'key>(properties: impl IntoIterator<Item = (&'key str, Json)>, required: &[&str]) -> Json {
     let properties: Map<String, Json> = properties
         .into_iter()
         .map(|(key, value)| (key.to_owned(), value))
@@ -57,6 +59,68 @@ pub fn takes<const COUNT: usize>(properties: [(&str, Json); COUNT], required: &[
     }
     takes["additionalProperties"] = json!(false);
     takes
+}
+
+/// The kinds of values that something can be written as. A slip in it is mended where it is read, so a number can be a
+/// text here, and one thing can stand where there can be several.
+fn kinds_of(takes: &Takes) -> Vec<&'static str> {
+    match takes {
+        Takes::Word(_) | Takes::Color | Takes::Fill | Takes::Ink | Takes::Mote | Takes::Motif | Takes::Drawing => {
+            vec!["string"]
+        }
+        Takes::Whole(..) | Takes::Hour => vec!["number", "string"],
+        Takes::Flag => vec!["boolean", "string"],
+        Takes::Steps | Takes::Row(_) => vec!["array"],
+        Takes::List(..) => vec!["array", "object", "string"],
+        Takes::Object(object) if object.fields.len() == 1 => vec!["object", "array"],
+        Takes::Object(_) => vec!["object"],
+        Takes::Effect(_) => vec!["object", "boolean"],
+        Takes::Either(ways) => {
+            let mut all: Vec<&str> = Vec::new();
+            for kind in ways.iter().flat_map(kinds_of) {
+                if !all.contains(&kind) {
+                    all.push(kind);
+                }
+            }
+            all
+        }
+    }
+}
+
+/// What `object` has by names, down to things that are `deep` in each other.
+fn parts_of(object: &Object, deep: usize) -> Map<String, Json> {
+    let all = object.fields.iter();
+    all.map(|(name, takes)| ((*name).to_owned(), loosely(takes, deep)))
+        .collect()
+}
+
+/// What can stand in one place of a theme that is more than one choice. What is wrong in it is said by the tool, and so
+/// this turns nothing away but what is of another kind altogether. What is more than `deep` in each other is only named.
+#[must_use]
+pub fn loosely(takes: &Takes, deep: usize) -> Json {
+    let kinds: Vec<&str> = kinds_of(takes).into_iter().chain(["null"]).collect();
+    let mut schema = json!({ "type": kinds });
+    let inside = match (takes, deep.checked_sub(1)) {
+        (Takes::Object(object) | Takes::Effect(object), Some(deep)) => parts_of(object, deep),
+        (Takes::Either(ways), Some(deep)) => {
+            let objects = ways.iter().filter_map(|way| match way {
+                Takes::Object(object) => Some(parts_of(object, deep)),
+                _ => None,
+            });
+            objects.flatten().collect()
+        }
+        (Takes::List(of, ..), Some(_)) if matches!(**of, Takes::Object(_)) => {
+            schema["items"] = loosely(of, deep);
+            Map::new()
+        }
+        _ => Map::new(),
+    };
+    if inside.is_empty() {
+        schema["description"] = said_of(takes).into();
+    } else {
+        schema["properties"] = Json::Object(inside);
+    }
+    schema
 }
 
 /// What the person reads of a change.

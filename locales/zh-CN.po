@@ -6708,6 +6708,14 @@ msgid "Draws the icons in the sidebar"
 msgstr "正在画侧边栏的图标"
 
 #: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the frames"
+msgstr "正在画边框"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the window's buttons"
+msgstr "正在画窗口按钮"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
 msgid "Draws a sticker"
 msgstr "正在画贴纸"
 

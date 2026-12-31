@@ -6898,6 +6898,14 @@ msgid "Draws the icons in the sidebar"
 msgstr "Kenar çubuğundaki simgeleri çiziyor"
 
 #: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the frames"
+msgstr "Çerçeveleri çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the window's buttons"
+msgstr "Pencerenin düğmelerini çiziyor"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
 msgid "Draws a sticker"
 msgstr "Bir çıkartma çiziyor"
 

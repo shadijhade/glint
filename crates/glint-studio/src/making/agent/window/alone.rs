@@ -4,18 +4,23 @@
 use super::Sides;
 use super::behind::{FROM_CENTER, FROM_START};
 use super::frame::{Frame, HIGH, WIDE as WINDOW, frame_of, look_in};
+use super::frames::frame_at;
 use super::head;
 use super::layout::{Words, layout_of, write_at};
-use super::pictures::{folder_at, page_at, place_at};
+use super::pictures::{button_at, ending_at, folder_at, open_folder_at, page_at, place_at};
 use super::several::apart;
+use super::shapes::fill_with;
 use super::stickers::{Kind, Motif, Spot, motif_at, wide_of_motif};
 use super::tones::Tone;
-use crate::making::agent::names::{Named, Use as For};
+use super::top::OWN_BUTTON;
+use crate::making::agent::names::{HALVES, Named, Use as For};
 use crate::making::js;
 use crate::making::poster::drawings::{Use, box_of, drawing_for, placed};
-use crate::making::poster::look::{Room, clipped, cornered, filled, lined, n, painted, path, rect};
+use crate::making::poster::look::{ANY, Room, clipped, cornered, filled, lined, n, painted, path, rect, round_of};
+use crate::making::poster::words::At;
 use crate::making::theme::Theme;
 use glint_model::num::nearest_f64;
+use glint_model::style::Drawings;
 use std::fmt::Write as _;
 
 /// How wide the picture is, and how far things are from its edges and from each other.
@@ -27,8 +32,9 @@ const LARGE: f64 = 176.0;
 /// How high one is in a window: beside a file, a place and anything else.
 const fn sizes_of(used: For) -> &'static [f64] {
     match used {
-        For::Folder | For::File => &[96.0, 48.0, 18.0],
+        For::Folder | For::File | For::Ending => &[96.0, 48.0, 18.0],
         For::Place => &[24.0, 16.0],
+        For::Button => &[28.0, OWN_BUTTON],
         _ => &[96.0, 48.0, 24.0],
     }
 }
@@ -85,6 +91,8 @@ fn half_in(frame: &Frame, name: &str, named: &Named) -> Half {
         For::Scene => scene_in(frame),
         For::Head => head_in(frame),
         For::Pattern => tiles_in(frame),
+        For::Frame => rooms_in(frame, named.kind.as_deref().unwrap_or_default()),
+        For::Folder if folder_of(name).is_some() => half_of(frame, name),
         _ => small_in(frame, name, named),
     }
 }
@@ -218,6 +226,107 @@ fn tiles_in(frame: &Frame) -> Half {
     }
 }
 
+/// How wide and how high the rooms are that a frame goes round in a window, as far as there is so much width.
+fn rooms_of(part: &str, wide: f64) -> &'static [[f64; 2]] {
+    match part {
+        "sheet" => &[[472.0, 210.0], [260.0, 130.0]],
+        "card" => &[[130.0, 150.0], [250.0, 210.0]],
+        "panel" => &[[230.0, 190.0], [190.0, 90.0]],
+        "head" if wide > WINDOW / 2.0 => &[[720.0, 100.0], [472.0, 74.0]],
+        "head" => &[[472.0, 100.0], [472.0, 74.0]],
+        "bar" => &[[472.0, 44.0], [300.0, 40.0]],
+        "field" => &[[472.0, 34.0], [180.0, 28.0]],
+        "button" => &[[130.0, 32.0], [80.0, 28.0], [32.0, 32.0]],
+        // What is selected: a row in a list, and a tile.
+        _ => &[[472.0, 30.0], [130.0, 150.0]],
+    }
+}
+
+/// A frame round rooms as large as those that it goes round in a window. In each stands how large it is.
+fn rooms_in(frame: &Frame, part: &str) -> Half {
+    let Frame { look, tones, .. } = frame;
+    let files = &tones.files;
+    // What it is on, the colors of what is in it, and what it lies over there.
+    let (ground, tone, under) = match part {
+        "sheet" => (&tones.window.round, files, fill_with(&files.sheet)),
+        "card" => (&files.ground, &tones.card, filled(&tones.card.card, 1.0)),
+        "panel" => (&files.ground, files, filled(&files.panel, 1.0)),
+        "head" => {
+            let head = tones.head.as_ref().unwrap_or(files);
+            (&files.ground, head, painted(look, &head.fill, 1.0))
+        }
+        "bar" => (&files.ground, &tones.bar, filled(&tones.bar.panel, 1.0)),
+        "field" => (&tones.title.round, &tones.title, fill_with(&tones.title.glass)),
+        "button" => (&files.ground, files, fill_with(&files.hover)),
+        // An own frame marks what is selected by itself.
+        _ => (&files.ground, files, filled(&files.ground, 1.0)),
+    };
+    let round = round_of(look, if part == "field" { "Controls" } else { "Panels" }, 6.0, ANY);
+    let (mut x, mut y, mut tall) = (AIR, AIR, 0.0_f64);
+    let mut all = String::new();
+    for [wide, high] in rooms_of(part, frame.wide) {
+        if x > AIR && x + wide > frame.wide - AIR {
+            (x, y, tall) = (AIR, y + tall + AIR, 0.0);
+        }
+        let room = Room {
+            x,
+            y,
+            wide: *wide,
+            high: *high,
+        };
+        let said = Words {
+            size: 11.0,
+            at: At::Middle,
+            ..Words::of(&tone.quiet)
+        };
+        let words = format!("{} × {}", js::text(*wide), js::text(*high));
+        // One that is too small for the words has none.
+        let words = if *wide > 70.0 {
+            write_at(frame, &words, x + wide / 2.0, y + high / 2.0, said)
+        } else {
+            String::new()
+        };
+        all += &rect(x, y, *wide, *high, round, &under);
+        all += &frame_at(look, tone, part, room).unwrap_or_default();
+        all += &words;
+        x += wide + AIR;
+        tall = tall.max(*high);
+    }
+    let high = y + tall + AIR;
+    Half {
+        drawn: [rect(0.0, 0.0, frame.wide, high, 0.0, &filled(ground, 1.0)), all].concat(),
+        high,
+    }
+}
+
+/// The folder that `name` is a half of, if it is one of an open folder: "folder" for "folder-back".
+fn folder_of(name: &str) -> Option<&str> {
+    let base = Drawings::of_both(name);
+    HALVES
+        .iter()
+        .find_map(|(half, _)| base.strip_suffix(half)?.strip_suffix('-'))
+}
+
+/// One half of an open folder, and the whole one where the theme has the other half too.
+fn half_of(frame: &Frame, name: &str) -> Half {
+    let tone = &frame.tones.files;
+    let folder = folder_of(name).unwrap_or_default();
+    let alone = folder_at(frame, tone, AIR, AIR, LARGE, Drawings::of_both(name));
+    let open = [(LARGE, AIR * 2.0 + LARGE), (96.0, AIR * 3.0 + LARGE * 2.0)];
+    let open =
+        open.map(|(size, x)| open_folder_at(frame, tone, x, AIR + LARGE - size, size, folder).unwrap_or_default());
+    let high = LARGE + AIR * 2.0;
+    Half {
+        drawn: [
+            rect(0.0, 0.0, frame.wide, high, 0.0, &filled(&tone.ground, 1.0)),
+            alone,
+            open.concat(),
+        ]
+        .concat(),
+        high,
+    }
+}
+
 /// A small drawing in each size that it has somewhere.
 #[expect(clippy::float_cmp, reason = "the first size is the large one")]
 fn small_in(frame: &Frame, name: &str, named: &Named) -> Half {
@@ -225,7 +334,11 @@ fn small_in(frame: &Frame, name: &str, named: &Named) -> Half {
     let wide = frame.wide;
     let used = named.used;
     let kind = named.kind.as_deref().unwrap_or_default();
-    let tone = if used == For::Place { &tones.rail } else { &tones.files };
+    let tone = match used {
+        For::Place => &tones.rail,
+        For::Button => &tones.title,
+        _ => &tones.files,
+    };
     let motif = Motif {
         kind: Kind::Own,
         name: name.to_owned(),
@@ -234,6 +347,8 @@ fn small_in(frame: &Frame, name: &str, named: &Named) -> Half {
         For::Folder => folder_at(frame, tone, x, y, size, name),
         For::File => page_at(frame, tone, x, y, size, kind),
         For::Place => place_at(frame, tone, x, y, size, kind, None),
+        For::Ending => ending_at(frame, tone, x, y, size, kind).unwrap_or_default(),
+        For::Button => button_at(frame, tone, kind, x, y, size).unwrap_or_default(),
         _ => {
             let spot = Spot {
                 x: x + wide_of_motif(frame, &motif, size) / 2.0,
@@ -273,7 +388,7 @@ fn small_in(frame: &Frame, name: &str, named: &Named) -> Half {
         all += &words;
     }
     // Folders and files lie on the sheet, and all others on the window.
-    let ground = if matches!(used, For::Folder | For::File) {
+    let ground = if matches!(used, For::Folder | For::File | For::Ending) {
         &tone.ground
     } else {
         &tone.round

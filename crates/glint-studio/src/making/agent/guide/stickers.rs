@@ -1,7 +1,8 @@
 //! The guide's topic about what is stuck on the window, and the small signs of a theme.
 
-use crate::making::agent::stickers::MOST_STICKERS;
 use crate::making::agent::window::MARKS;
+use crate::making::options::is_before;
+use crate::making::theme::most_stickers;
 
 /// The drawings that come with Glint.
 const ART: &str = "astronaut bonsai bookshelf cactus cassette cat-peeking cat-sitting cat-sleeping computer crane-origami \
@@ -73,16 +74,30 @@ In a list of your own there can be {most}, and the first is the furthest back. `
 - `folderSign` is on every folder that has no drawing of its own kind, where folders are large. With a drawing
   "folder" of yours it stands at its `mark`."#;
 
+/// What there is beside that by now.
+const MORE: &str = r#"
+
+## More that they do
+- More ways to move: "swings" to and fro round its `pivot`, which is "top" for a lantern on a chain and "bottom" for
+  grass; "breathes", for who is asleep; "orbits", for a moon; "bobs", for a boat: it tilts too. `speed` and `reach` (0 to
+  100, 50 by itself) say how fast and how far. Under 40 is calm.
+- `parallax`: { "pointerX": 12, "pointerY": 8, "scrollY": 20 }, each from -100 to 100. It goes that far with the
+  pointer and with the files as they are scrolled. Three layers of a landscape with 5, 12 and 25 have depth.
+- `frames`: up to eight more drawings that are shown after its own one, `fps` (0 to 24) of them in a second, and with
+  `pingPong` back again: an eye that closes, a flame, a tail. All in the same viewBox. 2 to 6 are enough.
+- `mode` "dark" or "light": it is there on that side alone."#;
+
 /// What the topic says.
 #[must_use]
 pub fn stickers() -> String {
+    let more = if is_before() { "" } else { MORE };
     let marks: Vec<&str> = MARKS.iter().map(|(name, _)| *name).collect();
     let holes = [
         ("{art}", ART),
         ("{marks}", &marks.join(", ")),
-        ("{most}", &MOST_STICKERS.to_string()),
+        ("{most}", &most_stickers().to_string()),
     ];
     holes
         .into_iter()
-        .fold(TEXT.to_owned(), |text, (hole, said)| text.replace(hole, said))
+        .fold([TEXT, more].concat(), |text, (hole, said)| text.replace(hole, said))
 }

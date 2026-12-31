@@ -56,6 +56,7 @@ pub fn said_of(takes: &Takes) -> String {
             let shapes: Vec<&str> = Speck::ALL.iter().map(|speck| speck.slot()).collect();
             format!("{}, or a motif such as \"own:leaf\"", shapes.join("|"))
         }
+        Takes::Motif => r#"a motif such as "own:leaf""#.into(),
         Takes::Drawing => r#"one of the theme's drawings, "own:head-music""#.into(),
         Takes::Steps => "a list of steps".into(),
         Takes::Row(all) => format!("[{}]", each(all, ", ")),

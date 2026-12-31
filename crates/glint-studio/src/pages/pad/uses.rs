@@ -8,7 +8,7 @@ use crate::making::js;
 use crate::making::pixels::drawing::svg_of;
 use crate::making::pixels::pad::{Pad, is_alike};
 use crate::making::pixels::read;
-use crate::making::theme::{Theme, drawings_of, style_of, with_style};
+use crate::making::theme::{Theme, drawings_of, most_stickers, style_of, with_style};
 use crate::pages::icons::{FILES, FOLDERS, Icon};
 use crate::sdk::fault::{Done, Fault};
 use crate::sdk::words::plural_sentence;
@@ -52,9 +52,6 @@ pub fn icons() -> impl Iterator<Item = &'static Icon> {
 
 /// What the names begin with that drawings of the pad have in a look.
 const DRAWN: &str = "drawn-";
-
-/// How many stickers a look can have.
-pub const MOST_STICKERS: usize = 24;
 
 /// Where a sticker is that says nothing of it, and how large.
 const AT: &str = "bottom-end";
@@ -314,11 +311,12 @@ impl Spot {
 /// `theme` with a sticker so many pixels high that shows its drawing `name`, beside the others.
 fn with_sticker(theme: &Theme, name: &str, size: f64) -> Done<Theme> {
     let mut stickers = stickers_of(theme).to_vec();
-    if stickers.len() >= MOST_STICKERS {
+    let most = most_stickers();
+    if stickers.len() >= most {
         return Err(Fault::Said(no_room()));
     }
     let corner: Vec<Spot> = stickers.iter().filter_map(Spot::of).collect();
-    let mut spots = (0..=MOST_STICKERS).map(|number| Spot {
+    let mut spots = (0..=most).map(|number| Spot {
         x: USUAL.x + nearest_f64(number % 4) * (size + APART),
         y: USUAL.y + nearest_f64(number / 4) * (size + APART),
         size,
@@ -339,7 +337,7 @@ fn with_sticker(theme: &Theme, name: &str, size: f64) -> Done<Theme> {
 #[must_use]
 pub fn no_room() -> String {
     plural_sentence(
-        MOST_STICKERS,
+        most_stickers(),
         "There is room for one sticker",
         "There is room for {n} stickers",
         &[],

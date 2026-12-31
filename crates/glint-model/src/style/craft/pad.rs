@@ -22,7 +22,9 @@ pub use steps::Steps;
 pub use symmetry::{Copied, Symmetry};
 
 use super::super::drawing::short;
-use super::super::{Buttons, Color, Drawing, DrawingError, Drawings, HeadCover, Pattern, Scene, Style};
+use super::super::{
+    Apart, Buttons, Color, Drawing, DrawingError, Drawings, HeadCover, Marks, Pattern, Scene, SheetShape, Style, Tiles,
+};
 
 /// How finely numbers are written: a step is no more than this part of the longer side.
 const FINE: f64 = 2000.;
@@ -254,16 +256,44 @@ impl Shape {
     }
 }
 
+/// Chooses `one` for the modes that the drawing `name` is for: in what the `style` says for both, and in what it says for a
+/// mode alone where the drawing is for that one, or where that would go before what is said for both.
+fn choose<Of: Copy + PartialEq>(
+    style: &mut Style,
+    name: &str,
+    one: Of,
+    both: fn(&mut Style) -> &mut Of,
+    alone: fn(&mut Apart) -> &mut Option<Of>,
+) {
+    let (common, is_for_both) = (*both(style), Drawings::of_both(name) == name);
+    for dark in [false, true] {
+        let own = alone(style.apart.of_mut(dark));
+        let is_for_it = Drawings::is_of_mode(name, dark);
+        if is_for_both && own.is_some() || is_for_it && own.unwrap_or(common) != one {
+            *own = Some(one);
+        }
+    }
+    if is_for_both {
+        *both(style) = one;
+    }
+}
+
 /// Has `style` show its drawing `name`, where one of that name isn't seen before it is chosen: a scene, a pattern, what is
-/// behind the head, and the window's own buttons.
+/// behind the head, the window's own buttons, and the frames of what is selected and of cards.
 pub fn show(style: &mut Style, name: &str) {
     let both = Drawings::of_both(name);
     match both {
-        Drawings::HEAD => style.head.cover = HeadCover::Scene,
+        Drawings::HEAD => choose(
+            style,
+            name,
+            HeadCover::Scene,
+            |style| &mut style.head.cover,
+            |apart| &mut apart.head_cover,
+        ),
         Drawings::SCENE | Drawings::PATTERN => {
             let is_scene = both == Drawings::SCENE;
             for dark in [false, true] {
-                let is_for_it = Drawings::of_mode(both, dark) == name;
+                let is_for_it = Drawings::is_of_mode(name, dark);
                 let palette = style.palette_mut(dark);
                 // What a mode has for itself goes before what is there for both.
                 if is_scene && (is_for_it || name == both && palette.scene.is_some()) {
@@ -278,6 +308,21 @@ pub fn show(style: &mut Style, name: &str) {
                 style.texture.pattern = Pattern::Own;
             }
         }
+        Drawings::FRAME_SELECTED => choose(
+            style,
+            name,
+            Marks::Frame,
+            |style| &mut style.marks,
+            |apart| &mut apart.marks,
+        ),
+        // Islands are cards as well.
+        Drawings::FRAME_CARD if style.sheet != SheetShape::Islands => choose(
+            style,
+            name,
+            Tiles::Card,
+            |style| &mut style.tiles,
+            |apart| &mut apart.tiles,
+        ),
         _ if Drawings::buttons().contains(&both) => style.buttons = Buttons::Own,
         _ => {}
     }
@@ -301,6 +346,7 @@ mod tests {
     use super::*;
     use crate::style::Role;
     use crate::wallpaper::Percent;
+    use serde_json::json;
 
     /// A shape for a test: an oval in a box.
     fn oval(from: Spot, to: Spot, dye: Dye) -> Shape {
@@ -356,6 +402,43 @@ mod tests {
         assert_eq!(
             (style.texture.pattern, style.head.cover, style.buttons),
             (Pattern::Own, HeadCover::Scene, Buttons::Own)
+        );
+    }
+
+    #[test]
+    fn what_is_drawn_for_a_part_of_the_window_is_seen_there() {
+        let shown = |name: &str, said: serde_json::Value| {
+            let mut style: Style = serde_json::from_value(said).expect("a style");
+            show(&mut style, name);
+            serde_json::to_value(&style).expect("a text")
+        };
+        assert_eq!(shown("frame-selected", json!({})), json!({ "marks": "frame" }));
+        assert_eq!(
+            shown("frame-selected-dark", json!({ "marks": "line" })),
+            json!({ "marks": "line", "dark": { "marks": "frame" } })
+        );
+        // What a mode has for itself would go before it.
+        assert_eq!(
+            shown("frame-selected", json!({ "light": { "marks": "solid" } })),
+            json!({ "marks": "frame", "light": { "marks": "frame" } })
+        );
+        assert_eq!(
+            shown("frame-selected-light", json!({ "marks": "frame" })),
+            json!({ "marks": "frame" })
+        );
+        assert_eq!(shown("frame-card", json!({})), json!({ "tiles": "card" }));
+        assert_eq!(
+            shown("frame-card-dark", json!({ "tiles": "shelf" })),
+            json!({ "tiles": "shelf", "dark": { "tiles": "card" } })
+        );
+        assert_eq!(
+            shown("frame-card", json!({ "sheet": "islands" })),
+            json!({ "sheet": "islands" })
+        );
+        assert_eq!(shown("frame-head", json!({})), json!({}));
+        assert_eq!(
+            shown("head-dark", json!({ "headCover": "wash" })),
+            json!({ "headCover": "wash", "dark": { "headCover": "scene" } })
         );
     }
 

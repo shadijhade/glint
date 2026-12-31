@@ -2,14 +2,15 @@
 
 use super::files::{FILES, File, SELECTED, ink_for, tone_for};
 use super::frame::Frame;
+use super::frames::edge_at;
 use super::glass::card_fill;
 use super::layout::{Words, write_at};
-use super::pictures::{folder_at, page_at};
+use super::pictures::{file_at, folder_at, open_folder_at, photo};
 use super::shapes::{LIES, lain, line_round, marked_at};
 use super::tones::{BLACK, WHITE, toward};
 use crate::making::js;
 use crate::making::poster::drawings::drawing_for;
-use crate::making::poster::look::{ANY, DOWN, Room, clipped, cornered, filled, n, rect, round_of, shaded};
+use crate::making::poster::look::{ANY, DOWN, Room, clipped, cornered, filled, rect, round_of, shaded};
 use crate::making::poster::words::At;
 use glint_model::num::{nearest_f64, saturating_usize};
 
@@ -93,7 +94,11 @@ fn tile_in(frame: &Frame, one: &File, nth: usize, room: Room, square: f64) -> St
             rect(x, y, wide, high, round, &paint)
         };
         if !is_selected {
-            drawn += &line_round(room, round, &on.line);
+            drawn += &if is_print {
+                line_round(room, round, &on.line)
+            } else {
+                edge_at(look, on, "card", room, round, &on.line)
+            };
         }
     }
     if is_selected {
@@ -135,27 +140,13 @@ fn picture_of(frame: &Frame, one: &File, middle: f64, y: f64, square: f64) -> St
     let lower = if is_standing { air } else { (air - LINE).max(0.0) };
     let (x, y) = (middle - across / 2.0, y + (square - across) / 2.0 + lower);
     let tone = &frame.tones.files;
-    if is_folder {
-        folder_at(frame, tone, x, y, across, "folder")
-    } else {
-        page_at(frame, tone, x, y, across, one.kind)
+    if !is_folder {
+        return file_at(frame, tone, x, y, across, one.kind, one.name);
     }
-}
-
-/// A photo, as nobody's own are in the picture: a bay in the morning.
-fn photo(x: f64, y: f64, wide: f64) -> String {
-    let at = format!(
-        r#"<svg x="{}" y="{}" width="{}" height="{}" viewBox="0 0 120 90">"#,
-        n(x),
-        n(y),
-        n(wide),
-        n(wide * 0.75)
-    );
-    let drawn = concat!(
-        r##"<path d="M0 0H120V90H0z" fill="#f3c08b"/><path d="M0 0H120V26H0z" fill="#f7d9a8"/><circle cx="82" "##,
-        r##"cy="40" r="11" fill="#fff4d6"/><path d="M0 46L22 32L44 46L64 36L92 48L120 38V60H0z" fill="#b5708a"/>"##,
-        r##"<path d="M0 54H120V90H0z" fill="#4d6d9a"/><path d="M62 60H102M70 67H96M58 74H106" stroke="#fbe3b4" "##,
-        r#"stroke-width="2" stroke-opacity=".7"/></svg>"#,
-    );
-    [at.as_str(), drawn].concat()
+    // The first one has pictures in it, so it stands open where the theme has both halves of such a folder.
+    let is_open = one.name == FILES[0].name;
+    let open = is_open
+        .then(|| open_folder_at(frame, tone, x, y, across, "folder"))
+        .flatten();
+    open.unwrap_or_else(|| folder_at(frame, tone, x, y, across, "folder"))
 }

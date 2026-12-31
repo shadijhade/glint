@@ -4,7 +4,7 @@ use super::frame::Frame;
 use super::glass::card_fill;
 use super::hues::kind_on;
 use super::layout::{Words, row_of, weights_of, wide_in, write_at};
-use super::pictures::{folder_at, page_at, sized_sign_at};
+use super::pictures::{file_at, folder_at, sized_sign_at};
 use super::shapes::{line_at, line_round, marked_at};
 use super::tones::{READS, Tone, read_on};
 use crate::making::modes::says;
@@ -267,7 +267,7 @@ fn row_in(frame: &Frame, one: &File, nth: usize, room: Room, columns: Columns) -
     drawn += &if one.kind == "folder" {
         folder_at(frame, tone, x + 6.0, middle - 9.0, 18.0, "folder")
     } else {
-        page_at(frame, tone, x + 6.0, middle - 9.0, 18.0, one.kind)
+        file_at(frame, tone, x + 6.0, middle - 9.0, 18.0, one.kind, one.name)
     };
     drawn += &write_at(frame, one.name, x + 33.0, middle, name);
     drawn += &write_at(frame, &date, dates, middle, quiet);

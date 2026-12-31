@@ -1,7 +1,11 @@
 //! The guide's topic about colors: what each is for, and how a palette holds together.
 
-/// What the topic says.
-pub const COLORS: &str = r##"# Colors
+use crate::making::agent::told::said_of;
+use crate::making::agent::values::of_sides;
+use crate::making::options::is_before;
+use crate::making::wholes::{Takes, what};
+
+const TEXT: &str = r##"# Colors
 
 Each side is an object with colors by what they are for: { "light": { "window": "#e8dcc4", … }, "dark": { … } }. Glint
 works out all that you don't name.
@@ -62,3 +66,47 @@ together, the colors won't.
 `glowFrom` "own" takes `glow` from each side, and `glowShape` says where it is: "corner" over the sidebar, "lamp"
 from the middle of the top, "horizon" from the foot, "corners" from two, "whole" everywhere. `glowStrength` 20 to 60
 is enough. For paper, cloth, print and flat things there is none: `glowStrength` 0."##;
+
+/// What there is beside that by now.
+const MORE: &str = r##"
+
+## More ways from one color to another
+`sheet` can go from one color to another too, and all ten in more ways than along a line between two:
+- "oklch(#1b1030, #7a2060 45%, #ff4d8d) at 135": two to eight colors, and where one is reached if not evenly. oklch goes
+  round the wheel, oklab as the eye mixes them, srgb as screens do, which is often gray half way.
+- "radial(#ff4d8d, #1b1030 at 25% 20%)": out of a point that is so far across and down.
+- "conic(#ff4d8d, #40c9ff, #ff4d8d at 50% 40% from 45)": round a point. Let it end as it begins.
+- "mesh(2x2: #1b1030, #402060, #0b2a3c, #30506a)": two or three rows and columns of colors that flow into each other,
+  row by row: a sky. "#402060 +10 -5" moves one by so many percent.
+A ground is still a ground: the more ways it goes, the nearer to each other are its colors.
+
+## What code and disks look like
+These three stand in `light` and in `dark`, as the colors do:
+- syntax: the colors of code in the preview, and of lines that were added, changed and removed: { "dark": { "syntax": {
+  "keyword": "#c678dd", "string": "#98c379" } } }. There are {syntax}.
+- treemap ({treemap}): the map of a disk's sizes.
+- driveBar: the bar of a drive in the sidebar and in This PC. One color.
+
+## What else a side can have for itself
+These can stand in `light` or in `dark` too, for that side alone: {sides}. And material, backdropFx and postFx, which the topic "living" has: glass by night and paper by day are one theme."##;
+
+/// What the topic says.
+#[must_use]
+pub fn colors() -> String {
+    if is_before() {
+        return TEXT.to_owned();
+    }
+    let syntax = match what("syntax") {
+        Some(Takes::Object(syntax)) => syntax
+            .fields
+            .iter()
+            .map(|(name, _)| *name)
+            .collect::<Vec<_>>()
+            .join(", "),
+        _ => String::new(),
+    };
+    let treemap = what("treemap").map(said_of).unwrap_or_default();
+    let more = MORE.replace("{syntax}", &syntax).replace("{treemap}", &treemap);
+    let more = more.replace("{sides}", &of_sides().join(", "));
+    [TEXT, &more].concat()
+}

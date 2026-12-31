@@ -123,6 +123,8 @@ impl Drawings {
     pub const FOLDER_FRONT: &'static str = "folder-front";
     /// The frame round what is selected.
     pub const FRAME_SELECTED: &'static str = "frame-selected";
+    /// The frame round what is a card: a tile, and each part of a window of islands.
+    pub const FRAME_CARD: &'static str = "frame-card";
 
     /// What the half of an open folder is called: the one in `front` of what is in it, or the one behind it. It is the
     /// one of every folder, or of the folder of `place` alone.
@@ -252,6 +254,12 @@ impl Drawings {
             (_, true) => "scene-dark",
             (_, false) => "scene-light",
         }
+    }
+
+    /// Whether a drawing that is called `name` is for the window in the `dark`, or in the light, alone.
+    #[must_use]
+    pub fn is_of_mode(name: &str, dark: bool) -> bool {
+        name.ends_with(if dark { DARK } else { LIGHT })
     }
 
     /// What a drawing is called that is for both modes, where `name` is what it is called, or its version for one of them.

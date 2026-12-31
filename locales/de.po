@@ -7008,6 +7008,14 @@ msgid "Draws the icons in the sidebar"
 msgstr "Zeichnet die Symbole der Seitenleiste"
 
 #: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the frames"
+msgstr "Zeichnet die Rahmen"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the window's buttons"
+msgstr "Zeichnet die Schaltflächen des Fensters"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
 msgid "Draws a sticker"
 msgstr "Zeichnet einen Sticker"
 

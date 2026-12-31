@@ -162,6 +162,9 @@ fn symbol_of(look: &Look, drawing: &str, id: &str, used: Use) -> String {
         if is_mark(&said, id) {
             return mark_in(&said, used.sign);
         }
+        if is_slice(&said, id) {
+            return String::new();
+        }
         format!("<{name}{}{}>", written(&said), if is_alone { "/" } else { "" })
     });
     let inside: String = inside.collect();
@@ -192,6 +195,12 @@ fn written(said: &Said) -> String {
 fn is_mark(said: &Said, id: &str) -> bool {
     said.iter()
         .any(|(key, value)| *key == "id" && value.strip_prefix(id) == Some("-mark"))
+}
+
+/// Whether this says where the middle of a frame is.
+fn is_slice(said: &Said, id: &str) -> bool {
+    said.iter()
+        .any(|(key, value)| *key == "id" && value.strip_prefix(id) == Some("-slice"))
 }
 
 fn mark_in(said: &Said, sign: &str) -> String {

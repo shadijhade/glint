@@ -1,10 +1,11 @@
 //! The toolbar of a window, and the words at its foot.
 
 use super::frame::Frame;
+use super::frames::{edge_at, frame_at};
 use super::glass::{ON_GLASS, Part, glass_in, is_glass};
 use super::layout::{Layout, Words, behind_head, sheet_round, wide_in, write_at};
 use super::pictures::{sign_at, sized_sign_at};
-use super::shapes::{FLOATS, line_at, line_round};
+use super::shapes::{FLOATS, lain, line_at};
 use super::tones::{Tone, has_bar};
 use crate::making::color::mixed;
 use crate::making::poster::look::{ANY, Room, card, cornered, filled, is_bar_in_rows, painted, path, rect, round_of};
@@ -154,7 +155,10 @@ fn ground_in(frame: &Frame, layout: &Layout, plan: &Plan) -> String {
     let glass = |room: Room, round: f64| {
         let own = if is_own { &tones.bar.round } else { &tone.panel };
         let is_on_window = is_apart || look.chosen("sheet") == "open";
-        is_glass(look, Part::Bar).then(|| glass_in(frame, Part::Bar, room, [round; 4], own, is_on_window))
+        is_glass(look, Part::Bar).then(|| {
+            let glass = glass_in(frame, Part::Bar, room, [round; 4], own, is_on_window);
+            [glass, frame_at(look, tone, "bar", room).unwrap_or_default()].concat()
+        })
     };
     let island = Room {
         x: plan.left,
@@ -168,7 +172,13 @@ fn ground_in(frame: &Frame, layout: &Layout, plan: &Plan) -> String {
     }
     if shape == "strip" && is_apart {
         let round = sheet_round(look);
-        return glass(bar, round).unwrap_or_else(|| card(look, bar, round, &painted(look, fill, 1.0), &FLOATS));
+        return glass(bar, round).unwrap_or_else(|| {
+            let paint = painted(look, fill, 1.0);
+            match frame_at(look, tone, "bar", bar) {
+                Some(own) => [lain(look, bar, round, &paint, &FLOATS), own].concat(),
+                None => card(look, bar, round, &paint, &FLOATS),
+            }
+        });
     }
     if shape == "strip" {
         let is_top = look.chosen("bar") == "top";
@@ -180,13 +190,15 @@ fn ground_in(frame: &Frame, layout: &Layout, plan: &Plan) -> String {
             ([0.0, 0.0, third, fourth], bar.y)
         };
         let strip = path(&cornered(bar, own), &painted(look, fill, much));
-        return [strip, line_at(bar.x, y, sheet.wide, 1.0, &tone.line)].concat();
+        let line = frame_at(look, tone, "bar", bar);
+        let line = line.unwrap_or_else(|| line_at(bar.x, y, sheet.wide, 1.0, &tone.line));
+        return [strip, line].concat();
     }
     if shape != "flat" {
         return glass(island, round).unwrap_or_else(|| {
             [
                 card(look, island, round, &painted(look, fill, 1.0), &FLOATS),
-                line_round(island, round, &tone.line),
+                edge_at(look, tone, "bar", island, round, &tone.line),
             ]
             .concat()
         });

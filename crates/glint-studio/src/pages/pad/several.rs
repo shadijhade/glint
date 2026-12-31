@@ -2,11 +2,11 @@
 
 use super::arranged::{Signs, WAYS, Way, arranged, cleared, seed_of, signs_by_chance};
 use super::desk::Desk;
-use super::uses::{Drawing, MOST_STICKERS, having, no_room, swept};
+use super::uses::{Drawing, having, no_room, swept};
 use crate::does;
 use crate::making::chance::new_seed;
 use crate::making::js::{self, larger};
-use crate::making::theme::{Theme, drawings_of, is_same, style_of, with_style};
+use crate::making::theme::{Theme, drawings_of, is_same, most_stickers, style_of, with_style};
 use crate::pages::studio::Studio;
 use crate::sdk::fault::Done;
 use crate::sdk::looks::{self, Shows};
@@ -114,7 +114,7 @@ impl Several {
         // It is no error: that would come again with each press, for as long as the tile is ticked.
         let theme = self.studio.work().theme();
         let stickers = style_of(&theme).get("stickers").and_then(Json::as_array);
-        if stickers.is_some_and(|stickers| stickers.len() == MOST_STICKERS) {
+        if stickers.is_some_and(|stickers| stickers.len() == most_stickers()) {
             self.studio.given().notify(&no_room());
         }
         Ok(())

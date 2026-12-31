@@ -7,11 +7,11 @@ use crate::making::agent::bench::Bench;
 use crate::making::agent::names::{Use, named_by};
 use crate::making::agent::reading::lost;
 use crate::making::agent::said::{hard, listed, moved, together};
-use crate::making::agent::values::OWN;
 use crate::making::check::{mended, ready};
 use crate::making::drawn::dressed::SIDES;
 use crate::making::eyes::{EYES, alike};
-use crate::making::theme::{Sides, Theme, drawings_of, style_of};
+use crate::making::signs::shown_in;
+use crate::making::theme::{PARTS, Sides, Theme, drawings_of};
 use crate::sdk::agents::{Caller, Tool};
 use serde_json::Value as Json;
 use std::rc::Rc;
@@ -33,13 +33,7 @@ fn to_do(id: &str) -> Option<&'static str> {
 
 /// The own drawings of a theme that nothing shows.
 fn unused(theme: &Theme) -> Vec<&str> {
-    let style = style_of(theme);
-    let marks = ["emblem", "folderSign"].into_iter().filter_map(|key| style.get(key));
-    let stickers = style.get("stickers").and_then(Json::as_array).into_iter().flatten();
-    let shown: Vec<&str> = marks
-        .chain(stickers.filter_map(|sticker| sticker.get("draw")))
-        .filter_map(|draw| draw.as_str()?.strip_prefix(OWN))
-        .collect();
+    let shown = shown_in(theme, &PARTS);
     let is_unused = |name: &&str| {
         let named = named_by(name);
         named.used == Use::Sticker && !shown.contains(name) && !shown.contains(&named.base.as_str())

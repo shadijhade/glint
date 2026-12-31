@@ -3,7 +3,7 @@
 use super::{Table, tools_for};
 use crate::making::agent::about::{ABOUT, Around, wish_of};
 use crate::making::agent::deeds::deed_of;
-use crate::making::agent::guide::GUIDE;
+use crate::making::agent::guide::topics;
 use crate::making::agent::programs::{PROGRAMS, Way};
 use crate::making::chance::hash_of;
 use crate::making::drawn::dressed::Side;
@@ -43,7 +43,7 @@ fn an_agent_is_told_what_the_script_told_it() {
     let text = |asked: &Json| asked.as_str().expect("a text").to_owned();
     compare(GOLD, |tag, asked| match tag {
         "topic" => {
-            let topic = GUIDE.iter().find(|topic| *asked == topic.name).expect("a topic");
+            let topic = topics().find(|topic| *asked == topic.name).expect("a topic");
             let text = topic.text();
             let parts: Vec<u32> = text.split("\n\n").map(hash_of).collect();
             json!([topic.when, length(&text), hash_of(&text), parts])

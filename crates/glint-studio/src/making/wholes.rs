@@ -7,8 +7,9 @@ use super::color::{is_color, is_fill};
 use super::theme::{FILLS, PAPERS};
 use glint_model::style::{
     BackdropPreset, BevelProfile, Bloom, Crt, CycleStop, DayCycle, Dither, DitherKind, Emitter, Emitters, FadeCurve,
-    Finish, Ink, Inks, LightMode, MaterialSpec, Materials, ModeFilter, MoodOverride, Mote, Motif, Palette, Pattern,
-    PlaceKind, PrintKind, Scene, ShaderProgram, SpawnEdge, StickOn, SyntaxColors, TreemapTone, Weather,
+    Finish, Frames, Ink, Inks, LightMode, MaterialSpec, Materials, ModeFilter, MoodOverride, Mote, Motif, Palette,
+    Parallax, Pattern, PlaceKind, PrintKind, Scene, ShaderProgram, SpawnEdge, Spot, StickOn, Sticker, SyntaxColors,
+    TreemapTone, Weather,
 };
 use serde_json::Value as Json;
 use std::sync::LazyLock;
@@ -32,6 +33,8 @@ pub enum Takes {
     Ink,
     /// What a speck is: one of a few shapes, or what a sticker can show.
     Mote,
+    /// What a sticker can show: one of the theme's drawings, a sign, an emoji or words.
+    Motif,
     /// One of the theme's drawings by its name: "own:head-music".
     Drawing,
     /// The steps that a picture is made in.
@@ -100,6 +103,7 @@ impl Takes {
             Self::Fill => is_text(is_fill),
             Self::Ink => is_text(|text| Ink::parse(text).is_some()),
             Self::Mote => is_text(|text| Mote::parse(text).is_some()),
+            Self::Motif => is_text(|text| Motif::parse(text).is_some()),
             Self::Drawing => is_text(|text| matches!(Motif::parse(text), Some(Motif::Own(_)))),
             Self::Steps => ShaderProgram::read(said).is_ok(),
             Self::Row(all) => said
@@ -305,6 +309,25 @@ pub fn color(key: &str) -> Option<&'static Takes> {
     ALL.at(key)
 }
 
+/// What a sticker can say for `key` of the drawings that it shows one after another, of how it moves, and of the mode
+/// that it is there in.
+#[must_use]
+pub fn sticker(key: &str) -> Option<&'static Takes> {
+    static ALL: LazyLock<Object> = LazyLock::new(|| {
+        object(vec![
+            ("frames", Takes::List(Box::new(Takes::Motif), 0, Frames::MOST)),
+            ("fps", up_to(Sticker::FASTEST)),
+            ("pingPong", Takes::Flag),
+            ("pivot", words!(Spot)),
+            ("speed", LEVEL),
+            ("reach", LEVEL),
+            ("parallax", Takes::Object(each(Parallax::FIELDS, |_| either_way(100)))),
+            ("mode", words!(ModeFilter)),
+        ])
+    });
+    ALL.at(key)
+}
+
 /// Whether Glint knows all that a theme says as `key`, where that is more than one choice.
 #[must_use]
 pub fn is_known(key: &str, said: &Json) -> bool {
@@ -353,6 +376,7 @@ pub(crate) mod thrown {
             Takes::Fill => json!(dice.one(&FILLS)),
             Takes::Ink => json!(dice.one(&["#102030", "#ff4d8d", "accent", "second", "folder"])),
             Takes::Mote => named(dice, &["disk", "ring", "streak", "spark", "cat", "words:Hello", "🌸"]),
+            Takes::Motif => named(dice, &["cat", "words:Hello", "🌸"]),
             Takes::Drawing => named(dice, &[]),
             Takes::Steps => dice.one_of(&steps()).cloned().unwrap_or_default(),
             Takes::Row(all) => all.iter().map(|takes| thrown(takes, dice, own)).collect(),
@@ -572,6 +596,7 @@ mod tests {
     fn one(takes: &Takes, nth: usize) -> Json {
         match takes {
             Takes::Ink => json!(format!("#00000{nth}")),
+            Takes::Motif => json!(format!("words:{nth}")),
             Takes::Object(object) if object.needs.contains(&"hour") => json!({ "hour": nth }),
             _ => json!({ "draw": "ring", "amount": nth }),
         }
@@ -631,6 +656,7 @@ mod tests {
             ),
             Takes::Ink => Tried::new(texts(&["#102030", "text", "second"]), texts(&["bright"])),
             Takes::Mote => Tried::new(texts(&["ring", "own:leaf", "words:Hello", "cat"]), texts(&["Own leaf"])),
+            Takes::Motif => Tried::new(texts(&["own:leaf", "words:Hello", "cat", "🌸"]), texts(&["Own leaf"])),
             Takes::Drawing => Tried::new(texts(&["own:moon", "own:head-music"]), texts(&["own:The Moon"])),
             Takes::Steps => Tried::new(
                 vec![
@@ -746,6 +772,37 @@ mod tests {
         assert_eq!(what("nothing"), None);
         assert!(Palette::FIELDS.iter().all(|key| color(key).is_some()));
         assert_eq!(color("corners"), None);
+    }
+
+    #[test]
+    fn what_a_sticker_says_of_how_it_moves_is_what_glint_reads_there() {
+        let read = |key: &str, said: &Json| {
+            let all = json!({ "stickers": [{ "draw": "moon", "size": 130, (key): said }] });
+            let read: Style = serde_json::from_value(all).expect("a style");
+            read
+        };
+        for key in [
+            "frames", "fps", "pingPong", "pivot", "speed", "reach", "parallax", "mode",
+        ] {
+            let takes = sticker(key).expect("a table");
+            let usual = read("size", &json!(130));
+            for tried in tries(takes) {
+                let at = format!("{key}{}", tried.at);
+                let unread = tried.apart.iter().filter(|said| read(key, said) == usual).count();
+                assert!(unread <= 1, "{at}: {unread} say nothing");
+                for said in &tried.apart {
+                    assert!(takes.knows(said), "{at}: {said}");
+                    let style = serde_json::to_value(read(key, said)).expect("a text");
+                    let written = style.pointer(&format!("/stickers/0/{key}")).unwrap_or(said);
+                    let is_there = written == said;
+                    assert!(is_there, "{at}: {said} is written as {written}");
+                }
+                for said in &tried.beyond {
+                    assert!(!takes.knows(said), "{at}: {said}");
+                }
+            }
+        }
+        assert_eq!(sticker("draw"), None);
     }
 
     #[test]

@@ -89,7 +89,12 @@ pub fn frame_of(theme: &Theme, is_dark: bool, seen: &Seen, wide: f64, high: f64)
 /// The look of `frame` with the colors of one part of the window, for what is drawn on it.
 #[must_use]
 pub fn look_in(frame: &Frame, tone: &Tone) -> Look {
-    let look = &frame.look;
+    look_on(&frame.look, tone)
+}
+
+/// `look` with the colors of one part of the window.
+#[must_use]
+pub fn look_on(look: &Look, tone: &Tone) -> Look {
     let second = look
         .color("accent")
         .split(" to ")

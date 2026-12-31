@@ -1,9 +1,10 @@
 //! The picture of a window is what the script drew of the same theme, on each side of it and in each view.
 
 use super::{OnSide, Sides, View, drawing_in, moved_on, sheet_of, shown_in, unsaid_in};
-use crate::making::agent::names::{NAMES, is_name, named_by};
+use crate::making::agent::names::{is_name, named_by, names};
 use crate::making::chance::hash_of;
 use crate::making::js::{num, text};
+use crate::making::options::before;
 use crate::making::poster::tests::{THEMES, compare, print_of, theme_in};
 use crate::making::seen::seen_of;
 use crate::making::theme::{Seen, Theme};
@@ -79,9 +80,10 @@ fn lines_of(tags: &[&str]) -> String {
 
 #[test]
 fn what_a_name_stands_for_is_what_it_is_in_the_script() {
+    let _before = before::go_back();
     compare(&lines_of(&["names", "named"]), |tag, asked| {
         if tag == "names" {
-            return json!([NAMES.len(), hash_of(&NAMES.join(","))]);
+            return json!([names().len(), hash_of(&names().join(","))]);
         }
         let name = asked.as_str().expect("a name");
         let named = named_by(name);

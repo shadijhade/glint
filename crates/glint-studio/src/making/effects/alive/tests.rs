@@ -7,8 +7,9 @@ use crate::making::chance::hash_of;
 use crate::making::effects::living::{Alive, Living, More};
 use crate::making::effects::{EFFECTS, Effect, Group, Sides};
 use crate::making::js;
+use crate::making::options::before;
 use crate::making::seen::seen_of;
-use crate::making::theme::{Theme, drawings_of, plain, style_of, theme_of, with_style};
+use crate::making::theme::{Theme, drawings_of, most_drawings, most_stickers, plain, style_of, theme_of, with_style};
 use serde_json::{Map, Value as Json, json};
 use std::collections::HashSet;
 
@@ -232,12 +233,15 @@ fn glint_can_read_all_that_is_said_of_them() {
 
 #[test]
 fn a_theme_that_has_no_room_for_more_stays_as_it_is() {
-    let cats: Json = (0..22).map(|nth| json!({ "draw": "cat", "x": nth, "y": 0 })).collect();
+    let (stickers, drawings) = (most_stickers(), most_drawings());
+    let cats: Json = (2..stickers)
+        .map(|nth| json!({ "draw": "cat", "x": nth, "y": 0 }))
+        .collect();
     let full = with_style(&plain("Full"), [("stickers", Some(cats))]);
-    let drawn: Json = (0..64).map(|nth| (format!("a{nth}"), json!("<svg/>"))).collect();
+    let drawn: Json = (0..drawings).map(|nth| (format!("a{nth}"), json!("<svg/>"))).collect();
     let crowded = with_style(&plain("Crowded"), [("drawings", Some(drawn))]);
     for Alive { id, .. } in ALIVE.iter() {
-        assert_eq!(stuck(&made(id, &full, 100.0)).len(), 24, "{id}");
+        assert_eq!(stuck(&made(id, &full, 100.0)).len(), stickers, "{id}");
         assert!(same(&made(id, &crowded, 100.0), &crowded), "{id}");
     }
 }
@@ -284,6 +288,7 @@ fn each_effect_is_called_placed_and_drawn_as_the_script_has_it() {
 
 #[test]
 fn each_effect_makes_of_each_theme_what_the_script_made_of_it() {
+    let _before = before::go_back();
     // What the script made of the same: `scratchpad/gold/alive_made.ts` under Deno. A line for each effect, theme and
     // strength with a number that stands for the theme that comes of it and how long that is, and one for some of the
     // effect put on again over all of itself.
@@ -335,6 +340,7 @@ fn each_effect_makes_of_each_theme_what_the_script_made_of_it() {
 
 #[test]
 fn the_whole_of_what_an_effect_makes_is_what_the_script_made() {
+    let _before = before::go_back();
     // What the script made of the same: `scratchpad/gold/alive_whole.ts` under Deno. All of each effect on the theme
     // with a cat, and of the four whose things say the most also some of it over all of itself on a theme with odd
     // stickers, and some of it on one with little room.

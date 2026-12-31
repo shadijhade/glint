@@ -2,6 +2,7 @@
 
 use super::behind::{Line, Worded, far_for, scene_in, under_lines, veiled};
 use super::frame::{Frame, look_in};
+use super::frames::frame_at;
 use super::hues::kind_on;
 use super::layout::{Words, behind_head, has_banner, pill_of, sheet_round, weights_of, wide_in, write_at};
 use super::pictures::{folder_at, sized_sign_at};
@@ -251,6 +252,8 @@ pub fn head_in(frame: &Frame, from: Room) -> Head {
         far_for(plan.is_stacked, share / room.wide)
     };
     let mut drawn = behind(frame, cover, Worded { room, far }, tone);
+    // One that the theme has drawn is round the head whatever is behind that.
+    drawn += &frame_at(look, tone, "head", room).unwrap_or_default();
     if !is_small {
         let letters = plan.title * 0.9;
         let line = |y: f64, high: f64, color| Line {

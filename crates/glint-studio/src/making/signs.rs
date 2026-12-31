@@ -56,7 +56,8 @@ fn places_of(theme: &Theme) -> Vec<(Part, String)> {
 }
 
 /// The names of its own drawings that a theme shows as signs in these `parts` of it.
-fn shown_in<'theme>(theme: &'theme Theme, parts: &[Part]) -> Vec<&'theme str> {
+#[must_use]
+pub fn shown_in<'theme>(theme: &'theme Theme, parts: &[Part]) -> Vec<&'theme str> {
     let places = places_of(theme);
     let of = |part: &Part| {
         let own = places.iter().filter(|(of, _)| of == part);

@@ -2,8 +2,8 @@
 //! the nearest that it takes.
 
 use super::drawing::checked;
-use super::names::{NAMES, is_name, named_by};
-use super::stickers::{MOST_STICKERS, sticker_in};
+use super::names::{Use, is_name, named_by};
+use super::stickers::sticker_in;
 use super::values::{COLORS, Reading, all_beside, beside, nearest, of_sides, read, read_fill};
 use super::wholes::{Whole, otherwise, read_whole};
 use crate::making::along::color_of_whole;
@@ -11,7 +11,9 @@ use crate::making::check::text_of;
 use crate::making::js;
 use crate::making::options::{Setting, Usual, option, options, place_of, wholes};
 use crate::making::record::Record;
-use crate::making::theme::{Theme, drawings_of, side_key, side_of, style_of, with_colors, with_side, with_style};
+use crate::making::theme::{
+    Theme, drawings_of, most_stickers, side_key, side_of, style_of, with_colors, with_side, with_style,
+};
 use crate::making::wholes::{self, Takes};
 use serde_json::{Map, Value as Json};
 
@@ -110,7 +112,7 @@ fn unknown(key: &str, side: Option<&str>) -> String {
         let all = options.chain(beside).chain(["stickers", "drawings"]);
         all.chain(sided.filter(|key| !is_of_a_side(key))).collect()
     };
-    let instead = if NAMES.contains(&named_by(key).base) {
+    let instead = if named_by(key).used != Use::Sticker {
         ". Make that with `draw`".to_owned()
     } else if let Some(whole) = whole_with(key) {
         format!(". It is a part of `{whole}`: {{ \"{whole}\": {{ \"{key}\": … }} }}")
@@ -336,11 +338,12 @@ impl Taking<'_> {
         if !wrong.is_empty() {
             return self.taken.refused.extend(wrong);
         }
-        if stickers.len() > MOST_STICKERS {
+        let most = most_stickers();
+        if stickers.len() > most {
             self.taken
                 .notes
-                .push(format!("stickers: there can be {MOST_STICKERS}, and the rest is gone"));
-            stickers.truncate(MOST_STICKERS);
+                .push(format!("stickers: there can be {most}, and the rest is gone"));
+            stickers.truncate(most);
         }
         let stickers = (!stickers.is_empty()).then_some(Json::Array(stickers));
         self.does("stickers".into(), move |theme| {

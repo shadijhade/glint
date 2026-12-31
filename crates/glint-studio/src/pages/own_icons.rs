@@ -192,7 +192,7 @@ impl Side for OwnIcons {
 #[cfg(test)]
 mod tests {
     use crate::making::agent::drawing::{MOST_BYTES, MOST_IN_ALL};
-    use crate::making::agent::names::NAMES;
+    use crate::making::agent::names::names;
     use crate::making::theme::{Theme, drawings_of, plain, with_style};
     use crate::pages::begun::begun;
     use crate::pages::icons::{FILES, FOLDERS, Icon};
@@ -258,9 +258,11 @@ mod tests {
     fn there_is_a_tile_for_each_icon_of_folders_and_files_that_a_theme_can_have() {
         let is_one = |name: &&str| {
             let mut words = name.split('-');
-            matches!(words.next(), Some("folder" | "file"))
+            let is_half = matches!(words.next_back(), Some("back" | "front"));
+            !is_half && (matches!(*name, "folder" | "file") || matches!(words.next(), Some("folder" | "file")))
         };
-        let mut those: Vec<&str> = NAMES.iter().map(String::as_str).filter(is_one).collect();
+        let all = names();
+        let mut those: Vec<&str> = all.iter().map(String::as_str).filter(is_one).collect();
         let mut here: Vec<&str> = FOLDERS.iter().chain(&FILES).map(|icon| icon.name).collect();
         those.sort_unstable();
         here.sort_unstable();

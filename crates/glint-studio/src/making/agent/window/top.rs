@@ -2,13 +2,14 @@
 //! from one side of the window to the other.
 
 use super::frame::Frame;
+use super::frames::{edge_at, frame_at};
 use super::glass::{Part, glass_in, is_glass};
 use super::hues::told_on;
 use super::layout::{
     ADDRESS, BEFORE_TABS, Layout, RAIL, Words, part_of, pill_of, row_of, sheet_round, weights_of, wide_in, write_at,
 };
-use super::pictures::{sign_at, sized_sign_at};
-use super::shapes::{LIES, Tab, fill_with, lain, line_at, line_round, sheet_way};
+use super::pictures::{button_at, sign_at, sized_sign_at};
+use super::shapes::{LIES, Tab, fill_with, lain, line_at, sheet_way};
 use super::sheet::{Joined, Row, TAB, outline, tab_round, tabs_in};
 use super::stickers::{Spot, motif_at, motif_of, wide_of_motif};
 use super::tones::{Tone, has_bar, seen_in};
@@ -213,7 +214,7 @@ fn field_in(frame: &Frame, tone: &Tone, room: Room, round: f64) -> String {
         let Room { x, y, wide, high } = room;
         return [
             rect(x, y, wide, high, round, &fill_with(&tone.glass)),
-            line_round(room, round, &tone.line),
+            edge_at(look, tone, "field", room, round, &tone.line),
         ]
         .concat();
     }
@@ -224,21 +225,51 @@ fn field_in(frame: &Frame, tone: &Tone, room: Room, round: f64) -> String {
         frame.tones.title.id == "window"
     };
     let own = seen_in(tone, &tone.glass);
-    glass_in(frame, Part::Field, room, [round.min(17.0); 4], &own, is_on_window)
+    let glass = glass_in(frame, Part::Field, room, [round.min(17.0); 4], &own, is_on_window);
+    [glass, frame_at(look, tone, "field", room).unwrap_or_default()].concat()
 }
 
-/// The buttons of the window: signs, or three dots.
+/// How large a button of the window is that the theme has drawn itself.
+pub const OWN_BUTTON: f64 = 14.0;
+
+/// The buttons of the window: Windows' signs, three dots, a line with a square and a diamond, or the theme's own
+/// drawings.
 fn buttons_in(frame: &Frame, tone: &Tone, middle: f64) -> String {
     let [low, large, close] = [84.8, 51.2, 17.6].map(|off| frame.wide - off);
-    if frame.look.chosen("buttons") == "dots" {
-        let dots = [(low, "#febc2e"), (large, "#28c840"), (close, "#ff5f57")];
-        let dots = dots.map(|(x, color)| disc(x, middle, 6.5, &filled(&told_on(frame, tone, color), 1.0)));
-        return dots.concat();
-    }
     let way = [
         format!("M{} {}h10", n(low - 5.0), n(middle)),
         format!("M{} {}h9v9h-9z", n(large - 4.5), n(middle - 4.5)),
         format!("M{} {}l10 10m0-10l-10 10", n(close - 5.0), n(middle - 5.0)),
     ];
-    path(&way.concat(), &lined(&tone.text, 1.1, 1.0))
+    let windows = |way: &str| path(way, &lined(&tone.text, 1.1, 1.0));
+    match frame.look.chosen("buttons") {
+        "dots" => {
+            let dots = [(low, "#febc2e"), (large, "#28c840"), (close, "#ff5f57")];
+            let dots = dots.map(|(x, color)| disc(x, middle, 6.5, &filled(&told_on(frame, tone, color), 1.0)));
+            dots.concat()
+        }
+        "geometric" => {
+            let way = format!(
+                "M{} {}h10M{} {}h8.5v8.5h-8.5zM{} {}l5 5l-5 5l-5-5z",
+                n(low - 5.0),
+                n(middle),
+                n(large - 4.25),
+                n(middle - 4.25),
+                n(close),
+                n(middle - 5.0)
+            );
+            path(&way, &lined(&tone.text, 1.5, 1.0))
+        }
+        "own" => {
+            let half = OWN_BUTTON / 2.0;
+            let all = [("min", low), ("max", large), ("close", close)].into_iter().zip(&way);
+            let all = all.map(|((which, x), way)| {
+                let own = button_at(frame, tone, which, x - half, middle - half, OWN_BUTTON);
+                // Windows' own stands for one that the theme hasn't drawn.
+                own.unwrap_or_else(|| windows(way))
+            });
+            all.collect()
+        }
+        _ => windows(&way.concat()),
+    }
 }

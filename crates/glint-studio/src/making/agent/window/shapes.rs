@@ -1,5 +1,6 @@
 //! The few shapes that the parts of a window are made of: what is filled with a paint, the lines on it, and its shadow.
 
+use super::frames::{frame_at, light_at, ticks_at};
 use super::tones::{Paint, Tone};
 use crate::making::poster::look::{Corners, Look, Over, Room, card, cornered, filled, lined, n, painted, rect};
 
@@ -105,17 +106,25 @@ pub fn sheet_way(room: Room, corners: Corners, tab: Option<Tab>) -> String {
     .concat()
 }
 
-/// What marks a room as the one that is chosen: its fill alone, an outline, or a line at its edge, which is the foot of
-/// a tab. It is on a part in the colors of `tone`, and `mark` has those of what is marked with a whole color.
+/// What marks a room as the one that is chosen: its fill alone, an outline, a line at its edge, which is the foot of a
+/// tab, ticks at its corners, a light behind it, or the theme's own frame. It is on a part in the colors of `tone`, and
+/// `mark` has those of what is marked with a whole color.
 #[must_use]
 pub fn marked_at(look: &Look, room: Room, [tone, mark]: [&Tone; 2], paint: &Paint, round: f64, is_tab: bool) -> String {
     let Room { x, y, wide, high } = room;
     let marks = look.chosen("marks");
-    if marks == "solid" {
-        return rect(x, y, wide, high, round, &painted(look, &mark.fill, 1.0));
-    }
-    if marks == "outline" {
-        return thick_round(room, round, &(tone.accent.clone(), 1.0), 1.25);
+    let outline = || thick_round(room, round, &(tone.accent.clone(), 1.0), 1.25);
+    match marks {
+        "solid" => return rect(x, y, wide, high, round, &painted(look, &mark.fill, 1.0)),
+        "outline" => return outline(),
+        "brackets" => return ticks_at(room, round, &tone.accent),
+        // A theme that has no such frame has an outline there.
+        "frame" => return frame_at(look, tone, "selected", room).unwrap_or_else(outline),
+        "glow" => {
+            let fill = rect(x, y, wide, high, round, &fill_with(paint));
+            return [light_at(look, room, round, &tone.accent), fill].concat();
+        }
+        _ => {}
     }
     let is_line = marks == "line";
     let much = paint.1 * if is_line { 0.55 } else { 1.0 };

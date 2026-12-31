@@ -11,7 +11,7 @@ use crate::making::history::{
 };
 pub use crate::making::theme::Sides;
 use crate::making::theme::{
-    PAPERS, Seen, Theme, differs, drawings_of, is_same, palette_of, side_of, style_of, with_style,
+    PAPERS, Seen, Theme, differs, drawings_of, is_same, most_drawings, palette_of, side_of, style_of, with_style,
 };
 use crate::sdk::fault::{Done, Fault};
 use crate::sdk::looks;
@@ -22,9 +22,6 @@ use serde_json::{Value as Json, json};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
-
-/// How many drawings a look can have.
-const MOST_DRAWINGS: usize = 64;
 
 /// What there is to say of a theme beside its look.
 const WORDS: [&str; 4] = ["name", "author", "about", "tags"];
@@ -336,7 +333,7 @@ impl Work {
         }
         let now = self.theme();
         let theme = make(&now)?;
-        if drawings_of(&theme).len() > MOST_DRAWINGS {
+        if drawings_of(&theme).len() > most_drawings() {
             // Glint would leave out the last ones by their names. It is no error: that would come again with each press.
             (self.0.tells)(&t!("There is no room for more drawings"));
             return Ok(());

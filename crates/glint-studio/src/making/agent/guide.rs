@@ -4,7 +4,9 @@ pub mod colors;
 pub mod drawing;
 pub mod example;
 pub mod figures;
+pub mod frames;
 pub mod icons;
+pub mod living;
 pub mod masterpiece;
 pub mod options;
 pub mod railway;
@@ -15,15 +17,18 @@ pub mod stickers;
 #[cfg(test)]
 mod tests;
 
-use self::colors::COLORS;
+use self::colors::colors;
 use self::drawing::DRAWING;
 use self::example::{example, night};
 use self::figures::FIGURES;
+use self::frames::frames;
 use self::icons::icons;
+use self::living::living;
 use self::masterpiece::masterpiece;
 use self::options::options;
 use self::start::START;
 use self::stickers::stickers;
+use crate::making::options::is_before;
 
 /// A topic: what it is called, when it is to be read, and what it says.
 pub struct Topic {
@@ -42,8 +47,18 @@ impl Topic {
     }
 }
 
+/// The topics about what the studio's script couldn't say.
+const LATER: [&str; 2] = ["living", "frames"];
+
+/// All topics that there are, in the order in which they are needed.
+pub fn topics() -> impl Iterator<Item = &'static Topic> {
+    GUIDE
+        .iter()
+        .filter(|topic| !is_before() || !LATER.contains(&topic.name))
+}
+
 /// All topics, in the order in which they are needed.
-pub static GUIDE: [Topic; 10] = [
+static GUIDE: [Topic; 12] = [
     Topic {
         name: "start",
         when: "first of all: what the window is made of, how to find an idea, and in which order to work",
@@ -52,7 +67,7 @@ pub static GUIDE: [Topic; 10] = [
     Topic {
         name: "colors",
         when: "before the first colors: what each is for, and how a palette holds together",
-        text: || COLORS.to_owned(),
+        text: colors,
     },
     Topic {
         name: "options",
@@ -78,6 +93,16 @@ pub static GUIDE: [Topic; 10] = [
         name: "stickers",
         when: "before you put something on the window, or make its emblem",
         text: stickers,
+    },
+    Topic {
+        name: "living",
+        when: "for what lives and shines: moving backdrops, glass, specks that fall, other places and hours, old screens",
+        text: living,
+    },
+    Topic {
+        name: "frames",
+        when: "before you draw frames round parts of the window or its buttons, and for how edges are cut and lined",
+        text: frames,
     },
     Topic {
         name: "example",

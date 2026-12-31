@@ -7023,6 +7023,14 @@ msgid "Draws the icons in the sidebar"
 msgstr "يرسم أيقونات الشريط الجانبي"
 
 #: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the frames"
+msgstr "يرسم الإطارات"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the window's buttons"
+msgstr "يرسم أزرار النافذة"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
 msgid "Draws a sticker"
 msgstr "يرسم ملصقًا"
 

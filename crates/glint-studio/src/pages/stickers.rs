@@ -378,12 +378,12 @@ mod tests {
     #[test]
     fn the_person_hears_of_it_when_no_more_stickers_or_drawings_have_room() {
         let look = |key: &str, value: Json| -> Theme { with_style(&plain(""), [(key, Some(value))]) };
-        let many = json!(vec![json!({ "draw": "heart", "on": "panel" }); 22]);
+        let many = json!(vec![json!({ "draw": "heart", "on": "panel" }); 62]);
         let (window, page) = begun(Look::of(look("stickers", many)), Some(Tab::Stickers));
         page.list("ways").tick(way_on("files"));
-        assert_eq!(count(&window), 24);
-        assert_eq!(page.notices(), ["There is room for 24 stickers"]);
-        let drawings = (0..64).map(|at| (format!("drawing-{at}"), json!("<svg/>")));
+        assert_eq!(count(&window), 64);
+        assert_eq!(page.notices(), ["There is room for 64 stickers"]);
+        let drawings = (0..192).map(|at| (format!("drawing-{at}"), json!("<svg/>")));
         let theme = look("drawings", Json::Object(drawings.collect()));
         let (window, page) = begun(Look::of(theme.clone()), Some(Tab::Stickers));
         page.press("Stick it on");

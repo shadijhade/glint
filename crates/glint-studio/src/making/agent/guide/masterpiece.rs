@@ -1,6 +1,6 @@
 //! The guide's topic for who is given all the time that they need: how a theme becomes the most that it can be.
 
-use crate::making::agent::stickers::MOST_STICKERS;
+use crate::making::theme::{most_drawings, most_stickers};
 
 const TEXT: &str = r#"# The most that a theme can be
 
@@ -67,11 +67,12 @@ Then `check_theme`, both sides once more, and `finish`. In your last words tell 
 third day only by a hint.
 
 ## How much there can be
-64 KB for one drawing, 440 KB for all, 64 drawings, {most} stickers. One digit behind the point, <use> for what
+64 KB for one drawing, 440 KB for all, {drawings} drawings, {most} stickers. One digit behind the point, <use> for what
 repeats. A painting of 30 KB takes you a few minutes to write: that is what the time is for."#;
 
 /// What the topic says.
 #[must_use]
 pub fn masterpiece() -> String {
-    TEXT.replace("{most}", &MOST_STICKERS.to_string())
+    TEXT.replace("{drawings}", &most_drawings().to_string())
+        .replace("{most}", &most_stickers().to_string())
 }

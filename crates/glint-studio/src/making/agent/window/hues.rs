@@ -5,6 +5,7 @@ use super::frame::Frame;
 use super::tones::Tone;
 use crate::making::color::{hex_of, rgb_of};
 use crate::making::theme::palette_of;
+use glint_model::file_types::Kind;
 
 /// What is said about each hue of a theme: up to where on the wheel it goes, in degrees.
 const HUES: [(f64, &str); 9] = [
@@ -31,6 +32,36 @@ const KINDS: [(&str, [&str; 2]); 9] = [
     ("slides", ["#f97316", "#f97316"]),
     ("code", ["#10b981", "#10b981"]),
 ];
+/// The colors that Glint has for the kinds of files, by the names that it calls them.
+const NAMED: [(&str, &str); 25] = [
+    ("amber-400", "#fbbf24"),
+    ("amber-500", "#f59e0b"),
+    ("amber-600", "#d97706"),
+    ("amber-700", "#b45309"),
+    ("blue-400", "#60a5fa"),
+    ("blue-600", "#2563eb"),
+    ("cyan-400", "#22d3ee"),
+    ("cyan-600", "#0891b2"),
+    ("emerald-400", "#34d399"),
+    ("emerald-500", "#10b981"),
+    ("emerald-600", "#059669"),
+    ("green-500", "#22c55e"),
+    ("green-600", "#16a34a"),
+    ("indigo-500", "#6366f1"),
+    ("orange-500", "#f97316"),
+    ("pink-500", "#ec4899"),
+    ("red-500", "#ef4444"),
+    ("rose-500", "#f43f5e"),
+    ("sky-500", "#0ea5e9"),
+    ("slate-400", "#94a3b8"),
+    ("slate-500", "#64748b"),
+    ("teal-400", "#2dd4bf"),
+    ("teal-600", "#0d9488"),
+    ("violet-500", "#8b5cf6"),
+    ("yellow-500", "#eab308"),
+];
+/// The two of these that are only for the light.
+const DEEP: [(&str, &str); 2] = [("yellow-600", "#ca8a04"), ("yellow-700", "#a16207")];
 /// The color of each place.
 const PLACES: [(&str, &str); 11] = [
     ("home", "#e5a02c"),
@@ -120,6 +151,22 @@ pub fn kind_on(frame: &Frame, tone: &Tone, kind: &str) -> String {
     told_on(frame, tone, usual.unwrap_or(&tone.quiet))
 }
 
+/// The color that Glint has for this kind of files, in the light or in the dark. `None` for one in the color of quiet
+/// words.
+fn usual_of(kind: &Kind, is_dark: bool) -> Option<&'static str> {
+    let said = |first: &str| kind.tone.split(' ').find_map(|said| said.strip_prefix(first));
+    let dark = said("dark:text-").filter(|_| is_dark);
+    let name = dark.or_else(|| said("text-"))?;
+    let known = NAMED.iter().chain(&DEEP).find(|(one, _)| *one == name);
+    known.map(|(_, color)| *color)
+}
+
+/// The color of files of one of all kinds that Glint knows.
+#[must_use]
+pub fn files_on(frame: &Frame, tone: &Tone, kind: &Kind) -> String {
+    told_on(frame, tone, usual_of(kind, tone.is_dark).unwrap_or(&tone.quiet))
+}
+
 /// The color of a place.
 #[must_use]
 pub fn place_on(frame: &Frame, tone: &Tone, place: &str) -> String {
@@ -155,4 +202,42 @@ pub fn body_of(color: &str) -> String {
     }
     let most = if (36.0..=72.0).contains(&turn) { 0.47 } else { 0.56 };
     of_hsl([turn, much.clamp(0.62, 0.92), light.max(0.46).min(most)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glint_model::file_types::kind_of_name;
+
+    #[test]
+    fn the_files_of_each_kind_have_the_color_that_glint_has_for_them() {
+        let of = |name: &str| {
+            let kind = kind_of_name(name);
+            [false, true].map(|is_dark| usual_of(kind, is_dark))
+        };
+        for (kind, name) in [
+            ("image", "a.png"),
+            ("video", "a.mp4"),
+            ("audio", "a.mp3"),
+            ("archive", "a.zip"),
+            ("pdf", "a.pdf"),
+            ("document", "a.docx"),
+            ("sheet", "a.xlsx"),
+            ("slides", "a.pptx"),
+        ] {
+            let known = KINDS.iter().find(|(one, _)| *one == kind);
+            let known = known.map(|(_, colors)| colors.map(Some));
+            assert_eq!(Some(of(name)), known, "{name}");
+        }
+        assert_eq!(of("a.txt"), [None, None]);
+        // Each one has a color that is known here, or that of quiet words.
+        for ending in
+            "rs ts js py json toml html css md log svg psd ttf db iso pem lnk exe dll bat epub csv sql c go".split(' ')
+        {
+            let kind = kind_of_name(&format!("a.{ending}"));
+            let is_quiet = kind.tone.contains("muted");
+            assert_eq!(usual_of(kind, true).is_none(), is_quiet, "{ending}: {}", kind.tone);
+            assert_eq!(usual_of(kind, false).is_none(), is_quiet, "{ending}: {}", kind.tone);
+        }
+    }
 }

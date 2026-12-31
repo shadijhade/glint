@@ -1,23 +1,77 @@
 //! The tools with which an agent changes what a theme says, and takes back what it has changed.
 
 use super::looking::view_by;
-use super::schema::{VIEWS, flag, number, one_of, step, takes};
+use super::schema::{VIEWS, flag, loosely, number, one_of, step, takes};
 use crate::does;
 use crate::making::agent::bench::{Bench, Sight};
 use crate::making::agent::changes::Taken;
 use crate::making::agent::said::{listed, quoted_all, together, troubles};
-use crate::making::agent::stickers::{LAYERS, MOVES, SPOTS};
+use crate::making::agent::stickers::{LAYERS, SPOTS, moves};
 use crate::making::agent::told::all_options;
 use crate::making::agent::values::COLORS;
 use crate::making::drawn::dressed::{SIDES, Side};
-use crate::making::theme::{Theme, drawings_of};
+use crate::making::options::{is_before, wholes};
+use crate::making::theme::{Theme, drawings_of, most_drawings};
+use crate::making::wholes::{Object, Takes, color, what};
 use crate::sdk::agents::{Caller, Told, Tool};
 use glint_model::num::saturating_usize;
 use serde_json::{Map, Value as Json, json};
 use std::rc::Rc;
 
-/// The most drawings that a theme can have.
-const MOST_DRAWINGS: usize = 64;
+/// The names that an object has.
+fn names_of(object: &Object) -> String {
+    let all: Vec<&str> = object.fields.iter().map(|(name, _)| *name).collect();
+    all.join(", ")
+}
+
+/// How deep in each other the parts are told of what a theme says as `key`.
+fn depth_of(key: &str) -> usize {
+    match key {
+        "postFx" | "cycle" => 2,
+        _ => 1,
+    }
+}
+
+/// One of the things in a theme that are more than one choice, as an agent can say it.
+fn larger(key: &str, takes: &Takes) -> Json {
+    // Two of these say the same for each of many: that would be all of the schema.
+    match (key, takes) {
+        ("materials", Takes::Object(parts)) => json!({
+            "type": ["object", "null"],
+            "description": format!("The same as `material`, for one part alone: {}.", names_of(parts)),
+        }),
+        ("moods", Takes::Object(places)) => {
+            let mood = match places.fields.first() {
+                Some((_, Takes::Object(mood))) => names_of(mood),
+                _ => String::new(),
+            };
+            let said = format!(
+                "What is otherwise in one kind of place: {}. Each is an object with some of {mood}.",
+                names_of(places)
+            );
+            json!({ "type": ["object", "null"], "description": said })
+        }
+        _ => loosely(takes, depth_of(key)),
+    }
+}
+
+/// How a sticker is written, by all that it can say.
+fn sticker() -> String {
+    let more = if is_before() {
+        ""
+    } else {
+        ", \"speed\": 50, \"reach\": 50, \"pivot\": \"top\", \"parallax\": { \"pointerX\": 0, \"pointerY\": 0, \
+         \"scrollX\": 0, \"scrollY\": 0 }, \"frames\": [], \"fps\": 0, \"pingPong\": false, \"mode\": \"both|dark|light\""
+    };
+    format!(
+        "{{ \"draw\": \"own:moon\", \"on\": \"{}\", \"at\": \"{}\", \"x\": 24, \"y\": 24, \"size\": 120, \"turn\": 0, \
+         \"flip\": false, \"color\": \"accent\", \"strength\": 100, \"moves\": \"{}\", \"mirrors\": true, \"room\": 0, \
+         \"keepsClear\": false{more} }}",
+        LAYERS.join("|"),
+        SPOTS.join("|"),
+        moves().join("|"),
+    )
+}
 
 /// What an agent wants to have otherwise, as a schema that takes everything: what is wrong in it is said by the tool.
 #[must_use]
@@ -25,26 +79,44 @@ pub fn changes() -> Json {
     let description = format!(
         "Only the options that are to be other than they are now. All others stay. null takes one away, and it is as \
          Glint comes. The colors of each side stand in `light` and `dark`, all else beside them. In brackets is what \
-         Glint has by itself.\n{}.\nstickers: a list that takes the place of all that there are, each \
-         {{ \"draw\": \"own:moon\", \"on\": \"{}\", \"at\": \"{}\", \"x\": 24, \"y\": 24, \"size\": 120, \"turn\": 0, \
-         \"flip\": false, \"color\": \"accent\", \"strength\": 100, \"moves\": \"{}\", \"mirrors\": true, \"room\": 0, \
-         \"keepsClear\": false }}.\ndrawings: {{ \"name\": \"<svg …>\" }}, for many small ones at once.",
+         Glint has by itself.\n{}.\nstickers: a list that takes the place of all that there are, each {}.\ndrawings: \
+         {{ \"name\": \"<svg …>\" }}, for many small ones at once.{}",
         all_options(),
-        LAYERS.join("|"),
-        SPOTS.join("|"),
-        MOVES.join("|"),
+        sticker(),
+        if is_before() { "" } else { LARGER },
     );
-    changes_as(&description)
+    let mut changes = changes_as(&description);
+    let all = wholes().iter().filter_map(|(key, ..)| Some((*key, what(key)?)));
+    let all = all.map(|(key, takes)| (key.to_owned(), larger(key, takes)));
+    let (of_sides, of_both): (Vec<_>, Vec<_>) = all.partition(|(key, _)| color(key).is_some());
+    if let Some(properties) = changes["properties"].as_object_mut() {
+        if !of_sides.is_empty() {
+            for (_, side) in properties.iter_mut() {
+                side["properties"] = Json::Object(of_sides.iter().cloned().collect());
+            }
+        }
+        properties.extend(of_both);
+    }
+    changes
 }
+
+/// What to say of what is more than one choice.
+const LARGER: &str = "\nmaterial, materials, backdropFx, postFx, emitters, moods, cycle: what is more than one choice. The \
+     topic \"living\" of `read_guide` says what each does, with examples.";
+
+/// What to say of the ways that colors go over into each other.
+const BLENDS: &str = " sheet too, and all of them through several colors, out of a point, round one or as a mesh: the topic \
+     \"colors\" has how.";
 
 /// The same where something else is said of it.
 pub(super) fn changes_as(description: &str) -> Json {
     let sides = SIDES.map(|side| {
         let colors = format!(
             "Colors of the {} side as \"#rrggbb\": {}. window, title, sidebar, head, toolbar, preview, accent, \
-             selection and glow can go from one to another: \"#1b2430 to #402040 at 90\".",
+             selection and glow can go from one to another: \"#1b2430 to #402040 at 90\".{}",
             side.name(),
-            COLORS.join(", ")
+            COLORS.join(", "),
+            if is_before() { "" } else { BLENDS }
         );
         let side_of = json!({ "type": "object", "description": colors, "additionalProperties": true });
         (side.name().to_owned(), side_of)
@@ -70,10 +142,10 @@ pub fn outcome(Taken { refused, notes, .. }: &Taken) -> String {
 /// What there is to say where a theme would have more drawings than it can.
 #[must_use]
 pub fn too_many(theme: &Theme) -> Option<String> {
-    let many = drawings_of(theme).len();
-    (many > MOST_DRAWINGS).then(|| {
+    let (many, most) = (drawings_of(theme).len(), most_drawings());
+    (many > most).then(|| {
         format!(
-            "A theme can have {MOST_DRAWINGS} drawings, and these would be {many}. Take some away first: \
+            "A theme can have {most} drawings, and these would be {many}. Take some away first: \
              {{ \"drawings\": {{ \"name\": null }} }}."
         )
     })

@@ -227,6 +227,20 @@ const DOES: [(&str, &str); 67] = [
     ),
 ];
 
+/// What those do that have more ways by now.
+const MORE: [(&str, &str); 2] = [
+    (
+        "buttons",
+        "minimize, maximize and close: Windows' own, dots, a line with a square and a diamond, or drawn by you (topic \
+         \"frames\")",
+    ),
+    (
+        "marks",
+        "how the selected row and the open tab are marked: a soft fill, the whole color, an outline, a line at the \
+         edge (the field one types in has one at its foot), ticks at the corners, light, or a frame that you draw",
+    ),
+];
+
 /// The parts of a theme that have options, and what stands over each.
 const TITLES: [(Part, &str); 4] = [
     (Part::Background, "Behind the window"),
@@ -256,7 +270,8 @@ itself. What you don't name stays.
   for a look that is to be a part of Windows."#;
 
 /// What the studio's script didn't have among them.
-const NUMBERS: &str = "\n- numberFont: the font of dates, sizes and counts, such as Bahnschrift.";
+const NUMBERS: &str = "\n- numberFont: the font of dates, sizes and counts, such as Bahnschrift.\n\nMore \
+     than one choice each: the topic \"living\". What one side can have alone: \"colors\".";
 
 /// And what goes with what, after them.
 const SETS: &str = "## Sets that go together
@@ -292,7 +307,8 @@ fn line_of_corners(keys: &[&str]) -> Option<String> {
 }
 
 fn line_of(key: &str) -> String {
-    let does = DOES.iter().find(|(name, _)| *name == key);
+    let more = MORE.iter().filter(|_| !is_before());
+    let does = more.chain(&DOES).find(|(name, _)| *name == key);
     let does = does.map(|(_, does)| format!(": {does}")).unwrap_or_default();
     format!("- {key} ({}){does}", values_by(key))
 }

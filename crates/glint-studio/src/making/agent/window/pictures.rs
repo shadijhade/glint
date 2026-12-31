@@ -2,14 +2,17 @@
 //! are the theme's own drawings, or else Glint's in the look that the theme has chosen.
 
 use super::frame::{Frame, look_in};
-use super::hues::{kind_on, place_on};
+use super::hues::{files_on, kind_on, place_on};
 use super::looks::{Paints, SMALL, page_of, place_of, scale_of};
 use super::signs::strokes_of;
 use super::stickers::{Kind, Spot, motif_at, motif_of};
 use super::tones::{Tone, WHITE};
 use crate::making::poster::drawings::{Use, drawing_for, placed};
 use crate::making::poster::folders::folder;
-use crate::making::poster::look::{Look, Room, lined, moved, n, path};
+use crate::making::poster::look::{Look, Room, clipped, cornered, filled, lined, moved, n, path, rect};
+use glint_model::cut::Cut as _;
+use glint_model::file_types::{Kind as Sort, kind_of_name};
+use glint_model::style::Drawings;
 
 /// How thick lines are, how they end and how they meet. Windows' own signs are Glint's here, as fine as those are.
 fn lines_of(look: &Look) -> (f64, &'static str, &'static str) {
@@ -85,6 +88,61 @@ pub fn folder_at(frame: &Frame, tone: &Tone, x: f64, y: f64, size: f64, name: &s
     }
 }
 
+/// Where the picture stands that is in an open folder: how far from its start and its top, and how wide it is, of 48.
+const PRINT: [f64; 3] = [7.5, 5.2, 33.0];
+
+/// A folder as large tiles have one with pictures in it, called `name`: both halves that the theme has of an open one,
+/// and a picture between them. `None` where it hasn't both.
+#[must_use]
+pub fn open_folder_at(frame: &Frame, tone: &Tone, x: f64, y: f64, size: f64, name: &str) -> Option<String> {
+    let look = look_in(frame, tone);
+    let half = |end: &str| {
+        let named = [name, "-", end].concat();
+        let own = own_for(&look, &named, &["folder-", end].concat())?;
+        let used = Use {
+            name: &format!("{}-{named}", tone.id),
+            color: &tone.folder,
+            ..Use::default()
+        };
+        Some(placed(&look, own, Room::even(x, y, size), used))
+    };
+    let (back, front) = (half("back")?, half("front")?);
+    let unit = size / 48.0;
+    let [left, top, wide] = PRINT.map(|part| part * unit);
+    let paper = Room {
+        x: x + left,
+        y: y + top,
+        wide,
+        high: wide * 0.75,
+    };
+    let edge = unit;
+    let print = [
+        rect(paper.x, paper.y, wide, paper.high, unit * 1.8, &filled(WHITE, 1.0)),
+        photo(paper.x + edge, paper.y + edge, wide - edge * 2.0),
+    ];
+    let print = clipped(&look, "print", &cornered(paper, [unit * 1.8; 4]), &print.concat());
+    Some([back, print, front].concat())
+}
+
+/// A photo, as nobody's own are in the picture: a bay in the morning.
+#[must_use]
+pub fn photo(x: f64, y: f64, wide: f64) -> String {
+    let at = format!(
+        r#"<svg x="{}" y="{}" width="{}" height="{}" viewBox="0 0 120 90">"#,
+        n(x),
+        n(y),
+        n(wide),
+        n(wide * 0.75)
+    );
+    let drawn = concat!(
+        r##"<path d="M0 0H120V90H0z" fill="#f3c08b"/><path d="M0 0H120V26H0z" fill="#f7d9a8"/><circle cx="82" "##,
+        r##"cy="40" r="11" fill="#fff4d6"/><path d="M0 46L22 32L44 46L64 36L92 48L120 38V60H0z" fill="#b5708a"/>"##,
+        r##"<path d="M0 54H120V90H0z" fill="#4d6d9a"/><path d="M62 60H102M70 67H96M58 74H106" stroke="#fbe3b4" "##,
+        r#"stroke-width="2" stroke-opacity=".7"/></svg>"#,
+    );
+    [at.as_str(), drawn].concat()
+}
+
 /// The color of a sign on a folder: white where the folder is filled, and the folder's own where that is of lines.
 fn ink_on<'tone>(look: &Look, tone: &'tone Tone) -> &'tone str {
     match look.chosen("icons") {
@@ -128,6 +186,51 @@ pub fn page_at(frame: &Frame, tone: &Tone, x: f64, y: f64, size: f64, kind: &str
     }
     let paints = paints_on(tone, color, size, strokes);
     moved(x, y, size / 48.0, &page_of(&look, &paints), 0.0)
+}
+
+/// The kind that is called so in these windows of what Glint knows as this one: "code".
+fn sort_of(kind: &Sort) -> &'static str {
+    let name = Drawings::of_kind(kind.icon).and_then(|name| name.strip_prefix("file-"));
+    name.unwrap_or("text")
+}
+
+/// The theme's own drawing for the files whose names end in `ending`, such as "rs". `None` where it has none.
+#[must_use]
+pub fn ending_at(frame: &Frame, tone: &Tone, x: f64, y: f64, size: f64, ending: &str) -> Option<String> {
+    let look = look_in(frame, tone);
+    let name = Drawings::of_ending(ending)?;
+    let own = drawing_for(&look, &name).filter(|own| !own.is_empty())?;
+    let kind = kind_of_name(&["x.", ending].concat());
+    let (sign, _) = kind_of(sort_of(kind));
+    let used = Use {
+        name: &format!("{}-{name}", tone.id),
+        color: &files_on(frame, tone, kind),
+        sign: strokes_of(sign).unwrap_or_default(),
+        fit: "",
+    };
+    Some(placed(&look, own, Room::even(x, y, size), used))
+}
+
+/// A file of a kind by its `name`: what the theme has drawn for its ending, or else for its kind.
+#[must_use]
+pub fn file_at(frame: &Frame, tone: &Tone, x: f64, y: f64, size: f64, kind: &str, name: &str) -> String {
+    let ending = name.rfind('.').map(|at| name.cut(at + 1..));
+    let own = ending.and_then(|ending| ending_at(frame, tone, x, y, size, ending));
+    own.unwrap_or_else(|| page_at(frame, tone, x, y, size, kind))
+}
+
+/// The theme's own drawing for a button of the window: "min", "max" or "close". `None` where it has none.
+#[must_use]
+pub fn button_at(frame: &Frame, tone: &Tone, which: &str, x: f64, y: f64, size: f64) -> Option<String> {
+    let look = look_in(frame, tone);
+    let name = ["btn-", which].concat();
+    let own = drawing_for(&look, &name).filter(|own| !own.is_empty())?;
+    let used = Use {
+        name: &format!("{}-{name}", tone.id),
+        color: &tone.text,
+        ..Use::default()
+    };
+    Some(placed(&look, own, Room::even(x, y, size), used))
 }
 
 /// What a picture is drawn with that is on `tone`.

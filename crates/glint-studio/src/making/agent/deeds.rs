@@ -12,8 +12,10 @@ const fn draws(used: Use) -> &'static str {
         Use::Head => english!("Draws the header"),
         Use::Pattern => english!("Draws a pattern"),
         Use::Folder => english!("Draws the folders"),
-        Use::File => english!("Draws the files"),
+        Use::File | Use::Ending => english!("Draws the files"),
         Use::Place => english!("Draws the icons in the sidebar"),
+        Use::Frame => english!("Draws the frames"),
+        Use::Button => english!("Draws the window's buttons"),
         Use::Sticker => english!("Draws a sticker"),
     }
 }

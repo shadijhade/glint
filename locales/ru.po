@@ -7003,6 +7003,14 @@ msgid "Draws the icons in the sidebar"
 msgstr "Рисует значки боковой панели"
 
 #: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the frames"
+msgstr "Рисует рамки"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
+msgid "Draws the window's buttons"
+msgstr "Рисует кнопки окна"
+
+#: crates/glint-studio/src/making/agent/deeds.rs
 msgid "Draws a sticker"
 msgstr "Рисует наклейку"
 

@@ -83,6 +83,13 @@ fn flag(part: Part, usual: bool) -> Setting {
 const CORNERS: &str = "square slight soft round full";
 const CUTS: &str = "round squircle chamfer notch step";
 
+/// What some that could be chosen from the beginning can be since the engine that draws all of it.
+const MORE: [(&str, &str); 3] = [
+    ("buttons", "geometric own"),
+    ("marks", "brackets glow frame"),
+    ("tabMarks", "brackets glow frame"),
+];
+
 /// What the light or the dark can have for itself alone, beside its colors. Where the parts of the window are is the
 /// same on both sides: nothing is to move when the light is switched.
 const OF_SIDES: [&str; 33] = [
@@ -141,7 +148,10 @@ pub type Options = Vec<(&'static str, Setting)>;
 /// Everything that can be chosen.
 #[must_use]
 pub fn options() -> &'static Options {
-    static ALL: LazyLock<Options> = LazyLock::new(|| with_sides(first().into_iter().chain(later()), &OF_SIDES));
+    static ALL: LazyLock<Options> = LazyLock::new(|| {
+        let all = first().into_iter().map(grown).chain(later());
+        with_sides(all, &OF_SIDES)
+    });
     #[cfg(test)]
     if is_before() {
         return before::options();
@@ -261,6 +271,15 @@ fn first() -> Options {
     ]
 }
 
+/// One of those with all that it can be now.
+fn grown((key, mut setting): (&'static str, Setting)) -> (&'static str, Setting) {
+    let more = MORE.iter().find(|(name, _)| *name == key);
+    if let (Some(of), Some((_, more))) = (&mut setting.of, more) {
+        of.extend(more.split(' '));
+    }
+    (key, setting)
+}
+
 /// How parts are cut and lined, and what the bars look like: what came with the engine that draws all of it.
 fn later() -> Options {
     use Part::{Bars, Shapes};
@@ -356,7 +375,13 @@ pub(crate) mod before {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::style::Style;
+    use glint_model::style::{
+        AccentFrom, Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, CardGap, CornerShape, Corners,
+        CrumbStyle, Density, Depth, Film, GlassKind, GlassOn, GlowFrom, GlowShape, HeadAlign, HeadCase, HeadCover,
+        HeadEffect, HeadSize, HeadTracking, HeadWeight, Icons, LineStyle, LineWidth, Lines, Marks, MeterStyle, Mirrors,
+        Motion, Names, Pattern, RailStyle, Rows, Scene, SheetShape, SidebarAt, Strokes, Style, TabShape, TabsAt, Tiles,
+        Tones, TreeGuides, Weather,
+    };
     use serde_json::json;
 
     fn style(said: Json) -> Style {
@@ -427,6 +452,36 @@ mod tests {
                 let at = |level: f64| style(json!({ (*key): js::num(level) }));
                 assert_eq!(at(level), Style::default(), "{key}");
                 assert_ne!(at(level + 1.0), Style::default(), "{key}");
+            }
+        }
+    }
+
+    /// All words that something in a style can be.
+    fn words() -> Vec<&'static str> {
+        macro_rules! all {
+            ($($of:ty)+) => {
+                [$(<$of>::ALL.iter().map(|one| one.slot()).collect::<Vec<_>>(),)+].concat()
+            };
+        }
+        all!(
+            AccentFrom Address BarAlign BarEdge BarFill BarShape BarWords Buttons CardGap CornerShape Corners CrumbStyle
+            Density Depth Film GlassKind GlassOn GlowFrom GlowShape HeadAlign HeadCase HeadCover HeadEffect HeadSize
+            HeadTracking HeadWeight Icons LineStyle LineWidth Lines Marks MeterStyle Mirrors Motion Names Pattern
+            RailStyle Rows Scene SheetShape SidebarAt Strokes TabShape TabsAt Tiles Tones TreeGuides Weather
+        )
+    }
+
+    #[test]
+    fn all_that_glint_reads_can_be_chosen() {
+        let words = words();
+        // A sign and the parts of a toolbar are no choice of a few words.
+        let is_choice = |setting: &Setting| setting.of.as_ref().is_some_and(|of| of.len() > 1);
+        for (key, setting) in options().iter().filter(|(_, setting)| is_choice(setting)) {
+            for word in &words {
+                let said = json!({ (*key): word });
+                let is_read = serde_json::to_value(style(said.clone())).expect("a text") == said;
+                let is_there = setting.of.iter().flatten().any(|one| one == word);
+                assert!(is_there || !is_read, "{key} can be {word} too");
             }
         }
     }

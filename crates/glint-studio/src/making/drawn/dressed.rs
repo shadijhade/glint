@@ -2,7 +2,7 @@
 //! of them gets a drawing, the other is told to stay as it was.
 
 use super::maker::Use;
-use crate::making::theme::{Theme, side_of, style_of, with_colors, with_style};
+use crate::making::theme::{Theme, side_of, style_of, with_colors, with_side, with_style};
 use serde_json::{Map, Value as Json};
 
 /// The light or the dark side of a theme.
@@ -68,7 +68,7 @@ pub fn dressed(theme: &Theme, what: Use, svg: &str, side: Option<Side>) -> Theme
             drawings.shift_remove(&format!("{}-{}", what.name(), one.name()));
         }
     }
-    match what {
+    let made = match what {
         Use::Head => with_head(theme, drawings, side),
         Use::Scene => with_ground(&without_cover(theme, drawings, side), what, side),
         Use::Pattern => with_ground(
@@ -76,7 +76,24 @@ pub fn dressed(theme: &Theme, what: Use, svg: &str, side: Option<Side>) -> Theme
             what,
             side,
         ),
-    }
+    };
+    unhidden(made, what, side)
+}
+
+/// `theme` where nothing that a side says for itself alone hides `what` was put there: on both sides, or on one.
+fn unhidden(theme: Theme, what: Use, side: Option<Side>) -> Theme {
+    let sides = SIDES.into_iter().filter(|one| side.is_none_or(|side| side == *one));
+    sides.fold(theme, |theme, side| {
+        let own = side_of(&theme, side.is_dark());
+        let strength = format!("{}Strength", what.name());
+        let is_none = own.get(&strength).and_then(Json::as_i64) == Some(0);
+        let (key, said) = match what {
+            Use::Head if own.contains_key("headCover") => ("headCover", Some("scene".into())),
+            Use::Scene | Use::Pattern if is_none => (strength.as_str(), None),
+            _ => return theme,
+        };
+        with_side(&theme, side.is_dark(), [(key, said)])
+    })
 }
 
 /// Whether a drawing called so is among `drawings`. One without anything in it is none.
