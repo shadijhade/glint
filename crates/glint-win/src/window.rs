@@ -916,6 +916,14 @@ impl Hwnd {
         Ok(answer)
     }
 
+    /// The first window of the class `class` that isn't in another one, whichever program made it.
+    #[must_use]
+    pub fn of_class(class: &str) -> Option<Hwnd> {
+        // SAFETY: the class is an `HSTRING` that lives until the call returns.
+        let window = unsafe { FindWindowExW(None, None, &HSTRING::from(class), PCWSTR::null()) };
+        window.ok().map(Hwnd::from)
+    }
+
     /// The window's first child of the class `class`, such as `#32770` for the page of a wizard.
     #[must_use]
     pub fn first_child_of_class(self, class: &str) -> Option<Hwnd> {

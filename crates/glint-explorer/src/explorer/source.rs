@@ -12,6 +12,7 @@ use super::errors::{
     MountError, NewMenuError, OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, SizesError,
     VersionError,
 };
+use super::everything::Beside;
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::folder_icons::Reach;
 use super::inside::InsideRequest;
@@ -256,6 +257,10 @@ pub trait Source {
     fn keep_recent(&self, on: bool);
     /// Says whether listings and folder sizes tell what is taken up on the disk too, as Settings has it.
     fn want_on_disk(&self, on: bool);
+    /// Says whether searches by name and folder sizes ask an installed Everything first, as Settings has it.
+    fn want_everything(&self, on: bool);
+    /// What Everything answers for. `None` while it doesn't.
+    fn everything(&self) -> Fut<Option<Beside>>;
     /// How many files Glint's own list of recent files has.
     fn count_recent(&self) -> Fut<usize>;
     /// Takes Glint's own list of recent files along with what was renamed or moved.

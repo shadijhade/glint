@@ -1,16 +1,17 @@
-//! Named pipes that no other user's programs get to, and none on another PC.
+//! Named pipes that no other user's programs get to, and none on another PC, and whose a pipe is that another program
+//! serves.
 
 use crate::error::{CallError, Named};
 use crate::security::{Descriptor, user_sid};
 use crate::text::wide;
 use glint_num::size_u32;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use windows::Win32::Foundation::{HANDLE, INVALID_HANDLE_VALUE};
 use windows::Win32::Security::SECURITY_ATTRIBUTES;
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_DUPLEX};
 use windows::Win32::System::Pipes::{
-    CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+    CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeServerProcessId, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS,
+    PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 use windows::core::PCWSTR;
 
@@ -73,6 +74,19 @@ fn instance(name: &str, security: &str) -> Result<OwnedHandle, CallError> {
     }
     // SAFETY: a handle just made, which nothing else owns or closes.
     Ok(unsafe { OwnedHandle::from_raw_handle(pipe.0) })
+}
+
+/// The number of the process that serves `pipe`, which this process has opened as a client.
+///
+/// # Errors
+///
+/// When it isn't an open pipe.
+pub fn server_of(pipe: impl AsHandle) -> Result<u32, CallError> {
+    let mut process = 0;
+    // SAFETY: the pipe is open as long as `pipe`, and `process` is a live local that the call fills in.
+    unsafe { GetNamedPipeServerProcessId(HANDLE(pipe.as_handle().as_raw_handle()), &raw mut process) }
+        .named("GetNamedPipeServerProcessId")?;
+    Ok(process)
 }
 
 #[cfg(test)]

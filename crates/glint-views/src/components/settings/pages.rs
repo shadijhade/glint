@@ -252,7 +252,7 @@ impl Page {
             Page::Shortcuts => &["shortcuts"],
             Page::History => &["history"],
             Page::Cleanup => &["cleanup"],
-            Page::Instant => &["instant-search"],
+            Page::Instant => &["instant-search", "everything"],
             Page::Find => &["find-files-by-name", "search-text-ripgrep", "text-search-skips"],
             Page::Quick => &["quick-search", "background"],
             Page::Tools => &["tools"],
@@ -1435,7 +1435,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Instant,
         glint_model::english!("Instant search"),
-        "index indexing everything drives ntfs mft service fast search",
+        "index indexing everything voidtools drives ntfs mft service fast search",
     ),
     entry(
         Page::Shortcuts,

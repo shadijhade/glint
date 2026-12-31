@@ -535,7 +535,7 @@ impl QuickSearch {
     fn apply(&mut self, found: Found, heard: &mut Heard) {
         match found {
             Found::Started { engine } => {
-                self.progress.instant = engine == glint_core::find::Engine::Index;
+                self.progress.instant = engine.is_instant();
                 heard.engine = Some(engine);
             }
             Found::Results(results) => {

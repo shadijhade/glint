@@ -16,7 +16,7 @@ use glint_core::host::{self, Manager as _};
 use glint_core::index::{VolumeSource, VolumeState};
 pub(super) use glint_core::proc::Origin;
 use glint_core::themes::OfferError;
-use glint_core::{openers, verbs};
+use glint_core::{everything, openers, verbs};
 use glint_model::style::{Listed, ThemeFile};
 use glint_win::fonts::{self, Family};
 use glint_win::window::Hwnd;
@@ -178,6 +178,10 @@ pub trait Backend: Send + Sync + 'static {
         Box::pin(async { Err(IndexError::Unavailable) })
     }
     fn index_disable(&self) -> Fut<IndexInfo, CallError>;
+    /// How an Everything on this PC does. A backend that knows of none has none.
+    fn everything_status(&self) -> Fut<everything::Info, JoinError> {
+        Box::pin(async { Ok(everything::Info::default()) })
+    }
     // Tools.
     fn tools_status(&self) -> Fut<Vec<ToolInfo>, JoinError>;
     fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<(), CallError>;
@@ -319,6 +323,10 @@ impl Backend for CoreBackend {
                 .map(IndexInfo::from)
                 .map_err(CallError::new)
         })
+    }
+
+    fn everything_status(&self) -> Fut<everything::Info, JoinError> {
+        core_bridge::call(everything::status())
     }
 
     fn tools_status(&self) -> Fut<Vec<ToolInfo>, JoinError> {

@@ -888,6 +888,30 @@ msgstr ""
 "El documento está protegido con contraseña o tiene un formato antiguo de "
 "Office."
 
+#: crates/glint-core/src/everything.rs
+msgid "Everything isn't running"
+msgstr "Everything no se está ejecutando"
+
+#: crates/glint-core/src/everything.rs
+msgid "Windows doesn't let Glint talk to it"
+msgstr "Windows no permite que Glint se comunique con él"
+
+#: crates/glint-core/src/everything.rs
+msgid "another account's program answers in its place"
+msgstr "un programa de otra cuenta responde en su lugar"
+
+#: crates/glint-core/src/everything.rs
+msgid "it doesn't answer"
+msgstr "no responde"
+
+#: crates/glint-core/src/everything.rs
+msgid "it answered with error {code}"
+msgstr "respondió con el error {code}"
+
+#: crates/glint-core/src/everything.rs
+msgid "Glint can't read its answer"
+msgstr "Glint no puede leer su respuesta"
+
 #: crates/glint-core/src/file_lego.rs
 msgid "Only a file has a checksum, and this item isn't one."
 msgstr "Solo un archivo tiene suma de comprobación, y este elemento no lo es."
@@ -951,6 +975,10 @@ msgstr ""
 msgid "The search stopped partway because instant search failed: {error}"
 msgstr ""
 "La búsqueda se detuvo a mitad porque falló la búsqueda instantánea: {error}"
+
+#: crates/glint-core/src/find.rs
+msgid "The search stopped partway because Everything failed: {error}"
+msgstr "La búsqueda se detuvo a medias porque Everything falló: {error}"
 
 #: crates/glint-core/src/find.rs
 msgid "Glint's search stopped on an error of its own (see panics.log)"
@@ -16254,6 +16282,66 @@ msgstr "En los menús contextuales y la paleta de comandos"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Right-click menu"
 msgstr "Menú contextual"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything isn't running. Until it is, Glint searches without it"
+msgstr "Everything no se está ejecutando. Hasta entonces, Glint busca sin él"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Glint can ask Everything 1.5 and later, and the one that runs is older. "
+"Glint searches without it"
+msgstr ""
+"Glint puede consultar Everything 1.5 y posteriores, y el que se está "
+"ejecutando es anterior. Glint busca sin él"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Everything {version} still reads its index. Until it has, Glint searches "
+"without it"
+msgstr ""
+"Everything {version} todavía está leyendo su índice. Hasta que termine, "
+"Glint busca sin él"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything can't be asked: {error}. Glint searches without it"
+msgstr "No se puede consultar Everything: {error}. Glint busca sin él"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything {version} knows none of this PC's drives"
+msgstr "Everything {version} no conoce ninguna unidad de este PC"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Everything {version} is running. It can find names and tell folder sizes in "
+"place of Glint's own index"
+msgstr ""
+"Everything {version} se está ejecutando. Puede buscar nombres e indicar el "
+"tamaño de las carpetas en lugar del índice de Glint"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Names and folder sizes on {drives} come from Everything {version}"
+msgstr ""
+"Los nombres y los tamaños de las carpetas de {drives} provienen de "
+"Everything {version}"
+
+#. "Index folder size" is a check box in Everything's own options, in its language.
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Names on {drives} come from Everything {version}. It tells no folder sizes "
+"until “Index folder size” is on in its own options"
+msgstr ""
+"Los nombres de {drives} provienen de Everything {version}. No indica el "
+"tamaño de las carpetas hasta que se active en sus propias opciones la "
+"indexación del tamaño de carpeta (Index folder size)"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Search with Everything"
+msgstr "Buscar con Everything"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "It is asked at {path}"
+msgstr "Se consulta {path}"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 #: crates/glint-views/src/components/settings/pages.rs

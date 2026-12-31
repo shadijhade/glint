@@ -854,6 +854,30 @@ msgid ""
 "The document is locked with a password, or in an older format of Office."
 msgstr "המסמך נעול בסיסמה, או בפורמט ישן יותר של Office."
 
+#: crates/glint-core/src/everything.rs
+msgid "Everything isn't running"
+msgstr "Everything אינו פועל"
+
+#: crates/glint-core/src/everything.rs
+msgid "Windows doesn't let Glint talk to it"
+msgstr "Windows אינו מאפשר ל-Glint לתקשר איתו"
+
+#: crates/glint-core/src/everything.rs
+msgid "another account's program answers in its place"
+msgstr "תוכנית של חשבון אחר עונה במקומו"
+
+#: crates/glint-core/src/everything.rs
+msgid "it doesn't answer"
+msgstr "הוא אינו עונה"
+
+#: crates/glint-core/src/everything.rs
+msgid "it answered with error {code}"
+msgstr "הוא ענה בשגיאה {code}"
+
+#: crates/glint-core/src/everything.rs
+msgid "Glint can't read its answer"
+msgstr "Glint אינו יכול לקרוא את תשובתו"
+
 #: crates/glint-core/src/file_lego.rs
 msgid "Only a file has a checksum, and this item isn't one."
 msgstr "רק לקובץ יש סכום ביקורת, ופריט זה אינו קובץ."
@@ -913,6 +937,10 @@ msgstr ""
 #: crates/glint-core/src/find.rs
 msgid "The search stopped partway because instant search failed: {error}"
 msgstr "החיפוש נעצר באמצע כי החיפוש המיידי נכשל: {error}"
+
+#: crates/glint-core/src/find.rs
+msgid "The search stopped partway because Everything failed: {error}"
+msgstr "החיפוש נעצר באמצע כי Everything נכשל: {error}"
 
 #: crates/glint-core/src/find.rs
 msgid "Glint's search stopped on an error of its own (see panics.log)"
@@ -16227,6 +16255,62 @@ msgstr "בתפריטי הלחיצה הימנית ובלוח הפקודות"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Right-click menu"
 msgstr "תפריט לחיצה ימנית"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything isn't running. Until it is, Glint searches without it"
+msgstr "Everything אינו פועל. עד שיפעל, Glint מחפש בלעדיו"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Glint can ask Everything 1.5 and later, and the one that runs is older. "
+"Glint searches without it"
+msgstr ""
+"Glint יכול לשאול את Everything 1.5 ואילך, וזה שפועל ישן יותר. Glint מחפש "
+"בלעדיו"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Everything {version} still reads its index. Until it has, Glint searches "
+"without it"
+msgstr ""
+"Everything {version} עדיין קורא את האינדקס שלו. עד שיסיים, Glint מחפש בלעדיו"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything can't be asked: {error}. Glint searches without it"
+msgstr "אי אפשר לשאול את Everything: {error}. Glint מחפש בלעדיו"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything {version} knows none of this PC's drives"
+msgstr "Everything {version} אינו מכיר אף אחד מכונני המחשב הזה"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Everything {version} is running. It can find names and tell folder sizes in "
+"place of Glint's own index"
+msgstr ""
+"Everything {version} פועל. הוא יכול למצוא שמות ולומר מה גודל התיקיות במקום "
+"האינדקס של Glint"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Names and folder sizes on {drives} come from Everything {version}"
+msgstr "השמות וגודלי התיקיות ב-{drives} מגיעים מ-Everything {version}"
+
+#. "Index folder size" is a check box in Everything's own options, in its language.
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Names on {drives} come from Everything {version}. It tells no folder sizes "
+"until “Index folder size” is on in its own options"
+msgstr ""
+"השמות ב-{drives} מגיעים מ-Everything {version}. הוא לא יאמר מה גודל התיקיות "
+"עד שתופעל באפשרויות שלו הוספת גודל התיקייה לאינדקס (Index folder size)"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Search with Everything"
+msgstr "חיפוש באמצעות Everything"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "It is asked at {path}"
+msgstr "התוכנית שנשאלת: {path}"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -380,6 +380,13 @@ impl SettingsView {
                 vec![self.instant.clone().into_any_element()],
                 t,
             ),
+            "everything" => {
+                if !self.everything.read(cx).is_offered(cx) {
+                    return None;
+                }
+                let rows = vec![self.everything.clone().into_any_element()];
+                widgets::section("everything", "Everything".into(), None, rows, t)
+            }
             "find-files-by-name" => self.find(&s, t, cx),
             "quick-search" => self.quick_search(&s, t, cx),
             "background" => Self::background(&s, t),

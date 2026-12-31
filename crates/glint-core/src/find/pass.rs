@@ -1,15 +1,17 @@
-//! One pass of a search: an archive's list, or the index then fd, with the threads that check what they find.
+//! One pass of a search: an archive's list, or Everything, the index and then fd, with the threads that check what they find.
 
 use super::fd::{fd_side, openable, search_fd};
 use super::index::{Ask, search_index};
 use super::marks::MarkedBy;
 use super::{Engine, Error, FindEvent, FindOptions, IndexCancel, Out, Run, tell};
+use crate::everything;
 use crate::fsx::Entry;
 use crate::host::ipc::Channel;
 use crate::marks::searched::LedgerReach;
 use crate::media::PropFilters;
 use crate::proc::Slot;
 use glint_model::paths::{into_text, path_key};
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError, mpsc};
@@ -113,6 +115,8 @@ pub(super) struct Pass<'a> {
     pub(super) wanted: Option<usize>,
     pub(super) run: &'a Run,
     pub(super) on_event: &'a Channel<FindEvent>,
+    /// How Everything is asked.
+    pub(super) everything: everything::Search,
     /// How the index service is asked.
     pub(super) ask: Ask,
 }
@@ -194,13 +198,39 @@ impl Pass<'_> {
         Some(limited)
     }
 
-    /// Asks the index, then fd for what it left. Whether it hit the limit, and whether the index looked again
-    /// with typos allowed.
+    /// Asks Everything for the roots it knows, where Settings wants that. `None` when it takes on none of them.
     ///
     /// # Errors
     ///
-    /// [`Error::IndexStopped`] when the index fails once it has taken on some of the roots; fd isn't asked then. fd's
-    /// failure ([`search_fd`]).
+    /// [`Error::EverythingStopped`] when it fails once it has taken on some of the roots.
+    fn ask_everything(&self, options: &FindOptions, out: &mut Out<'_>) -> Result<Option<everything::Answered>, Error> {
+        let wanted = everything::Wanted {
+            hidden: options.hidden,
+            exclude: &options.exclude,
+            most: options.max_results,
+            best: options.index.rank,
+        };
+        // It is told who is there before the first result, which comes after that.
+        let out = RefCell::new(out);
+        let mut begin = |skipped: &[String]| {
+            out.borrow_mut().started(if skipped.is_empty() {
+                Engine::Everything
+            } else {
+                Engine::EverythingAndOthers
+            });
+        };
+        let mut push = |entry| out.borrow_mut().push(entry);
+        (self.everything)(self.roots, self.query, wanted, &self.run.stop, &mut begin, &mut push)
+            .map_err(Error::EverythingStopped)
+    }
+
+    /// Asks Everything, the index for what it left, then fd for the rest. Whether it hit the limit, and whether the index
+    /// looked again with typos allowed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::EverythingStopped`] and [`Error::IndexStopped`] when Everything or the index fails once it has taken on
+    /// some of the roots; the next isn't asked then. fd's failure ([`search_fd`]).
     fn index_then_fd(
         &self,
         options: FindOptions,
@@ -211,16 +241,25 @@ impl Pass<'_> {
         let (stop, slot) = (&self.run.stop, &self.run.fd);
         let mut fd_roots = self.roots.to_vec();
         let (mut limited, mut fuzzy) = (false, false);
-        // .gitignore rules are fd's alone; anything else goes to the index first.
-        if !options.respect_ignore
-            && index_reads
-            && let Some(answered) =
-                search_index(self.roots, self.query, &options, stop, self.ask, &self.run.index, out)?
-        {
-            (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
-        }
         let most = options.max_results.filter(|&m| m > 0);
         let left = |count: usize| most.map(|m| m.saturating_sub(count));
+        // .gitignore rules are fd's alone; anything else goes to an index first.
+        if !options.respect_ignore
+            && let Some(answered) = self.ask_everything(&options, out)?
+        {
+            (fd_roots, limited) = (answered.skipped, answered.limited);
+        }
+        if !options.respect_ignore && index_reads && !fd_roots.is_empty() && left(out.count) != Some(0) {
+            let options = FindOptions {
+                max_results: left(out.count),
+                ..options.clone()
+            };
+            if let Some(answered) = search_index(&fd_roots, self.query, &options, stop, self.ask, &self.run.index, out)?
+            {
+                fd_roots = answered.skipped;
+                (limited, fuzzy) = (limited | answered.limited, answered.fuzzy);
+            }
+        }
         if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left(out.count) != Some(0) {
             out.started(Engine::Fd);
             // fd doesn't read marks: it gets the rest of the query, and what it finds is checked.

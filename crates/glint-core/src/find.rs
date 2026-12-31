@@ -1,6 +1,6 @@
-//! Find files by name: from the instant search index when its service runs (whole drives in
-//! milliseconds), otherwise with the bundled fd, which also covers what the index can't (drives it
-//! doesn't index, .gitignore rules). Results stream in either way, each with its size, date and
+//! Find files by name: from Everything where Settings wants that, from the instant search index when its
+//! service runs (whole drives in milliseconds), otherwise with the bundled fd, which also covers what the index
+//! can't (drives it doesn't index, .gitignore rules). Results stream in either way, each with its size, date and
 //! attributes.
 
 mod fd;
@@ -9,6 +9,7 @@ mod marks;
 mod pass;
 
 use crate::AppState;
+use crate::everything;
 use crate::fsx::{Entry, ms_since};
 use crate::host::State;
 use crate::host::ipc::Channel;
@@ -89,6 +90,15 @@ pub enum Error {
         )
     )]
     IndexStopped(#[source] glint_index::client::Error),
+    /// Everything failed once it had taken on some of the folders. What the search found is not all there is.
+    #[error(
+        "{}",
+        said(
+            english!("The search stopped partway because Everything failed: {error}"),
+            &[("error", &.0.to_string())]
+        )
+    )]
+    EverythingStopped(#[source] everything::Failure),
     /// The search's thread panicked; `panics.log` has what it said.
     #[error("{}", said(english!("Glint's search stopped on an error of its own (see panics.log)"), &[]))]
     Panicked,
@@ -132,8 +142,20 @@ pub enum Engine {
     Fd,
     /// The index for the folders it covers, fd for the rest.
     IndexAndFd,
+    /// Everything, voidtools' own index.
+    Everything,
+    /// Everything for the folders it knows, the index or fd for the rest.
+    EverythingAndOthers,
     /// A folder in an archive: the archive's own list of entries, by its format ("zip", "7z"…).
     Archive(&'static str),
+}
+
+impl Engine {
+    /// Whether an index answers all of it, in milliseconds.
+    #[must_use]
+    pub fn is_instant(self) -> bool {
+        matches!(self, Self::Index | Self::Everything)
+    }
 }
 
 /// Its name as a status line writes it: never translated.
@@ -143,6 +165,8 @@ impl std::fmt::Display for Engine {
             Engine::Index => "index",
             Engine::Fd => "fd",
             Engine::IndexAndFd => "index + fd",
+            Engine::Everything => "Everything",
+            Engine::EverythingAndOthers => "Everything + Glint",
             Engine::Archive(format) => format,
         })
     }
@@ -376,6 +400,8 @@ struct Search {
     wanted_marks: Wanted,
     marks_only: bool,
     options: FindOptions,
+    /// How Everything is asked.
+    everything: everything::Search,
     /// How the index service is asked.
     ask: Ask,
     /// Whether the running index service reads all of the query ([`service_reads`]); a test answers in its place.
@@ -411,6 +437,7 @@ impl Search {
             wanted_marks,
             marks_only,
             options,
+            everything: everything::search,
             ask: index::ask_service,
             reads: service_reads,
         })
@@ -428,6 +455,7 @@ impl Search {
             wanted_marks,
             marks_only,
             options,
+            everything,
             ask,
             reads,
         } = self;
@@ -464,6 +492,7 @@ impl Search {
             wanted,
             run,
             on_event,
+            everything,
             ask,
         };
         let checker = Checker {

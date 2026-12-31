@@ -22,6 +22,7 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
+use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
 use windows::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetCurrentProcess, GetProcessTimes, OpenProcess, PROCESS_INFORMATION,
@@ -82,6 +83,18 @@ pub fn package_path(name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// The session of Windows that this process is in: everybody who is signed in has one of their own.
+///
+/// # Errors
+///
+/// When Windows doesn't say.
+pub fn session() -> Result<u32, CallError> {
+    let mut session = 0;
+    // SAFETY: `session` is a live local that the call fills in.
+    unsafe { ProcessIdToSessionId(std::process::id(), &raw mut session) }.named("ProcessIdToSessionId")?;
+    Ok(session)
 }
 
 /// The path of the program process `pid` runs. `None` when the process has ended or Windows won't say.

@@ -89,6 +89,8 @@ windows = { workspace = true, features = [
     "Win32_System_JobObjects",
     # Pipes that only the user's own programs open (pipes.rs), as glint-index makes them.
     "Win32_System_Pipes",
+    # Which session a process is in (process.rs): Everything's pipe is named after it.
+    "Win32_System_RemoteDesktop",
     # Which window comes to the front (window.rs: FrontHook), which glint-core's file dialog keys heard before.
     "Win32_UI_Accessibility",
     # What the internet connection costs (network/cost.rs) and the processes running (process.rs).

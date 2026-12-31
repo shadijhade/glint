@@ -2,16 +2,18 @@
 //! switches.
 
 use super::backend::{IndexState, Origin, Volume};
+use super::everything::{EverythingCard, hint};
 use super::instant::{describe_volume, state_hint};
 use super::tests::*;
 use super::*;
 use crate::components::status_bar::index::{self, Index, IndexError, IndexModel};
 use crate::core_bridge::CallError;
 use crate::{plugins, testing};
+use glint_core::everything::{Failure, Info, State};
 use glint_core::index::VolumeState;
 use glint_core::tools::ENGINE;
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -381,6 +383,71 @@ fn the_icons_settings_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext)
     ] {
         let path = name.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
+    }
+}
+
+/// An Everything as it is once it has read its index.
+fn everything() -> Info {
+    Info {
+        state: State::Ready,
+        version: Some("1.5.0.1423".into()),
+        program: Some(r"C:\Everything\Everything.exe".into()),
+        drives: vec!["C:".into(), "D:".into()],
+        knows_sizes: true,
+    }
+}
+
+#[gpui_kit::test]
+fn everything_is_offered_while_one_runs_and_stays_once_it_was_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "instant-search");
+    assert!(!has(&mut visual, "Search with Everything"), "there is none");
+    *lock(&fake.everything) = everything;
+    visual.update(|window, _| window.activate_window());
+    let card = visual.update(|_, cx| view.read(cx).everything.clone());
+    settle(&mut visual, |cx| cx.update(|_, cx| card.read(cx).is_offered(cx)));
+    let line = |visual: &mut VisualTestContext| {
+        frame(visual);
+        testing::by_id(visual, "settings-switch-ask-everything")
+            .label()
+            .map(str::to_owned)
+    };
+    assert_eq!(line(&mut visual).as_deref(), Some("Search with Everything"));
+    assert!(!settings(&mut visual).instant.everything, "off at first");
+    click(&mut visual, "settings-switch-ask-everything");
+    assert!(settings(&mut visual).instant.everything);
+    // It is closed, and the switch is still there to turn it off.
+    *lock(&fake.everything) = Info::default;
+    visual.update(|_, cx| card.update(cx, EverythingCard::refresh));
+    visual.run_until_parked();
+    assert!(has(&mut visual, "Search with Everything"));
+    click(&mut visual, "settings-switch-ask-everything");
+    assert!(!has(&mut visual, "Search with Everything"));
+}
+
+#[test]
+fn the_line_under_everything_says_where_names_and_sizes_come_from() {
+    let said = |info: &Info, is_on| hint(info, is_on).to_string();
+    let mut info = everything();
+    assert!(said(&info, false).contains("1.5.0.1423 is running"));
+    assert_eq!(
+        said(&info, true),
+        "Names and folder sizes on C:, D: come from Everything 1.5.0.1423"
+    );
+    info.knows_sizes = false;
+    assert!(said(&info, true).starts_with("Names on C:, D: come from Everything 1.5.0.1423."));
+    info.drives.clear();
+    assert!(said(&info, true).contains("knows none"));
+    for (state, words) in [
+        (State::Away, "isn't running"),
+        (State::TooOld, "is older"),
+        (State::Reading, "still reads its index"),
+        (State::Failed(Failure::Silent), "can't be asked: it doesn't answer."),
+    ] {
+        info.state = state;
+        assert!(said(&info, true).contains(words), "{info:?}");
     }
 }
 

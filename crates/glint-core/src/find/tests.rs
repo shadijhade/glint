@@ -615,6 +615,110 @@ fn leaves_the_rest(
     Ok(())
 }
 
+/// Stands in for an Everything that knows the first folder alone, and has a file there.
+///
+/// # Errors
+///
+/// Never.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it answers as Everything does, through `everything::Search`"
+)]
+fn knows_the_first(
+    roots: &[String],
+    _: &str,
+    _: everything::Wanted<'_>,
+    _: &AtomicBool,
+    begin: &mut dyn FnMut(&[String]),
+    push: &mut dyn FnMut(Entry),
+) -> Result<Option<everything::Answered>, everything::Failure> {
+    let (known, skipped) = roots.split_at(1);
+    begin(skipped);
+    push(entry(&format!(r"{}\report.txt", known[0])));
+    Ok(Some(everything::Answered {
+        skipped: skipped.to_vec(),
+        limited: false,
+    }))
+}
+
+/// Stands in for an Everything that is closed once it has begun.
+///
+/// # Errors
+///
+/// Always: it is gone.
+fn stops_after_it_began(
+    _: &[String],
+    _: &str,
+    _: everything::Wanted<'_>,
+    _: &AtomicBool,
+    begin: &mut dyn FnMut(&[String]),
+    push: &mut dyn FnMut(Entry),
+) -> Result<Option<everything::Answered>, everything::Failure> {
+    begin(&[]);
+    push(entry(r"C:\known\report.txt"));
+    Err(everything::Failure::Silent)
+}
+
+/// A file as Everything gives one.
+fn entry(path: &str) -> Entry {
+    Entry {
+        name: Path::new(path).file_name().unwrap().to_owned(),
+        path: Some(path.into()),
+        ..Entry::default()
+    }
+}
+
+#[test]
+fn the_index_is_asked_only_for_what_everything_does_not_know() {
+    let roots = vec![r"C:\known".to_string(), r"D:\indexed".to_string()];
+    let (channel, events) = listener();
+    let mut search = Search::new(roots, "report".into(), options()).unwrap();
+    search.everything = knows_the_first;
+    search.ask = leaves_the_rest;
+    search.run(&Run::default(), &channel);
+    let events = events();
+    assert!(
+        matches!(
+            events.first(),
+            Some(FindEvent::Started {
+                engine: Engine::EverythingAndOthers
+            })
+        ),
+        "{events:?}"
+    );
+    let found = events.iter().filter_map(|event| match event {
+        FindEvent::Found(found) => Some(found),
+        _ => None,
+    });
+    let paths: Vec<_> = found.flatten().filter_map(|entry| entry.path.as_deref()).collect();
+    assert_eq!(
+        paths,
+        [Path::new(r"C:\known\report.txt"), Path::new(r"D:\indexed\report.txt")]
+    );
+    assert!(matches!(events.last(), Some(FindEvent::Finished { .. })), "{events:?}");
+}
+
+#[test]
+fn a_search_whose_everything_is_closed_says_so_and_nobody_else_is_asked() {
+    let (channel, events) = listener();
+    let mut search = Search::new(vec![r"C:\known".into()], "report".into(), options()).unwrap();
+    search.everything = stops_after_it_began;
+    search.ask = leaves_the_rest;
+    search.run(&Run::default(), &channel);
+    let events = events();
+    let [
+        FindEvent::Started {
+            engine: Engine::Everything,
+        },
+        FindEvent::Found(found),
+        FindEvent::Error(Error::EverythingStopped(everything::Failure::Silent)),
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}")
+    };
+    assert_eq!(found.len(), 1);
+}
+
 /// The threads that check what the index found hold it until they are done. fd's failure comes after it, and nothing
 /// follows.
 #[test]

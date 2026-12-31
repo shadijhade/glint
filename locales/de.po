@@ -893,6 +893,30 @@ msgstr ""
 "Das Dokument ist mit einem Kennwort geschützt oder hat ein älteres "
 "Office-Format."
 
+#: crates/glint-core/src/everything.rs
+msgid "Everything isn't running"
+msgstr "Everything läuft nicht"
+
+#: crates/glint-core/src/everything.rs
+msgid "Windows doesn't let Glint talk to it"
+msgstr "Windows lässt Glint nicht mit ihm sprechen"
+
+#: crates/glint-core/src/everything.rs
+msgid "another account's program answers in its place"
+msgstr "ein Programm eines anderen Kontos antwortet an seiner Stelle"
+
+#: crates/glint-core/src/everything.rs
+msgid "it doesn't answer"
+msgstr "es antwortet nicht"
+
+#: crates/glint-core/src/everything.rs
+msgid "it answered with error {code}"
+msgstr "es hat mit Fehler {code} geantwortet"
+
+#: crates/glint-core/src/everything.rs
+msgid "Glint can't read its answer"
+msgstr "Glint kann seine Antwort nicht lesen"
+
 #: crates/glint-core/src/file_lego.rs
 msgid "Only a file has a checksum, and this item isn't one."
 msgstr "Nur eine Datei hat eine Prüfsumme, und dieses Element ist keine."
@@ -955,6 +979,11 @@ msgid "The search stopped partway because instant search failed: {error}"
 msgstr ""
 "Die Suche wurde vorzeitig beendet, weil die Sofortsuche fehlgeschlagen ist: "
 "{error}"
+
+#: crates/glint-core/src/find.rs
+msgid "The search stopped partway because Everything failed: {error}"
+msgstr ""
+"Die Suche wurde mittendrin beendet, weil Everything versagt hat: {error}"
 
 #: crates/glint-core/src/find.rs
 msgid "Glint's search stopped on an error of its own (see panics.log)"
@@ -16342,6 +16371,64 @@ msgstr "In den Kontextmenüs und der Befehlspalette"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Right-click menu"
 msgstr "Kontextmenü"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything isn't running. Until it is, Glint searches without it"
+msgstr "Everything läuft nicht. Bis es läuft, sucht Glint ohne es"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Glint can ask Everything 1.5 and later, and the one that runs is older. "
+"Glint searches without it"
+msgstr ""
+"Glint kann Everything ab 1.5 fragen, und das laufende ist älter. Glint sucht "
+"ohne es"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Everything {version} still reads its index. Until it has, Glint searches "
+"without it"
+msgstr ""
+"Everything {version} liest noch seinen Index. Bis es fertig ist, sucht Glint "
+"ohne es"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything can't be asked: {error}. Glint searches without it"
+msgstr "Everything kann nicht gefragt werden: {error}. Glint sucht ohne es"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Everything {version} knows none of this PC's drives"
+msgstr "Everything {version} kennt keines der Laufwerke dieses PCs"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Everything {version} is running. It can find names and tell folder sizes in "
+"place of Glint's own index"
+msgstr ""
+"Everything {version} läuft. Es kann statt des eigenen Index von Glint Namen "
+"finden und Ordnergrößen nennen"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Names and folder sizes on {drives} come from Everything {version}"
+msgstr "Namen und Ordnergrößen auf {drives} kommen von Everything {version}"
+
+#. "Index folder size" is a check box in Everything's own options, in its language.
+#: crates/glint-views/src/components/settings/everything.rs
+msgid ""
+"Names on {drives} come from Everything {version}. It tells no folder sizes "
+"until “Index folder size” is on in its own options"
+msgstr ""
+"Namen auf {drives} kommen von Everything {version}. Ordnergrößen nennt es "
+"erst, wenn in seinen eigenen Optionen „Ordnergröße indizieren“ (Index folder "
+"size) an ist"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "Search with Everything"
+msgstr "Mit Everything suchen"
+
+#: crates/glint-views/src/components/settings/everything.rs
+msgid "It is asked at {path}"
+msgstr "Gefragt wird {path}"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 #: crates/glint-views/src/components/settings/pages.rs

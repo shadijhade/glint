@@ -409,6 +409,16 @@ fn columns_that_do_not_fit_are_left_out_until_they_are_kept() {
 }
 
 #[test]
+fn everything_is_asked_only_once_it_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("askEverything"));
+    state.settings.instant.everything = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""askEverything":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn sizes_on_disk_are_off_and_kept_with_their_column_once_they_were_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.list.on_disk);

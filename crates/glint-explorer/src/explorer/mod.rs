@@ -92,6 +92,7 @@
 //! | `into_folder.rs` | Put in a new folder (F7), and Take everything out of a folder |
 //! | `view.rs` | focus, marquee selection, columns, the address bar's editing flag, eject |
 //! | `view_mode.rs` | list, grid or columns: the folder's own, or the tab's |
+//! | `everything.rs` | which drives an installed Everything answers for, while Settings wants it asked |
 //! | `find_types.rs` | searching's types: `FindOptions`, `Found`, [`Wider`], `SearchIndex`, [`FindNotice`] |
 //! | `find.rs` | searching by name: run, as typed, stop, leave, clear, saved searches |
 //! | `inside.rs` | searching inside files in a search: the engines, core's events, the files and their matching lines |
@@ -112,6 +113,7 @@ mod compare;
 mod core_source;
 mod create;
 mod errors;
+mod everything;
 mod find;
 mod find_types;
 mod folder_icons;
@@ -171,6 +173,8 @@ mod compare_tests;
 mod core_source_tests;
 #[cfg(test)]
 mod device_tests;
+#[cfg(test)]
+mod everything_tests;
 /// A fake disk for tests: views' tests use it too (`crate::explorer::fake::{FakeDisk, file, folder}`).
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
@@ -224,6 +228,7 @@ pub use archive_types::*;
 pub use choose::Choosing;
 pub use compare::{Alike, Comparison};
 pub use core_source::CoreSource;
+pub use everything::Beside;
 #[cfg(any(test, feature = "test-support"))]
 pub use find_types::Found;
 pub use find_types::{FindEngine, FindNotice, SearchIndex, Wider};

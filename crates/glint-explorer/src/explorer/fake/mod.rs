@@ -4,6 +4,7 @@
 
 use super::actions_types::{Measured, PinState, QuarterTurn};
 use super::archive_types::{AddRequest, CompressRequest, OpenHow, StagePurpose};
+use super::everything::Beside;
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::folder_icons::Reach;
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
@@ -236,6 +237,11 @@ struct ActionFake {
     recent_kept: Vec<bool>,
     /// Each time it was told whether listings and folder sizes say what is taken up on the disk.
     on_disk_wanted: Vec<bool>,
+    /// Each time it was told whether Everything is asked for names and folder sizes.
+    everything_wanted: Vec<bool>,
+    /// What Everything answers for, and how many times that was asked.
+    everything: Option<Beside>,
+    everything_asked: usize,
     /// What Glint's own list of recent files was to follow.
     recent_followed: Vec<glint_model::location::Moves>,
     /// What that list holds, as far as clearing it and putting it back go.

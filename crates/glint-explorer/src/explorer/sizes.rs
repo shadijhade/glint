@@ -178,18 +178,27 @@ impl Explorer {
                 }),
                 cx,
             );
-        } else if self.indexed_location(&shown.location) {
-            self.size_folder(tab, Asks::Listing, cx);
+        } else {
+            if self.sized_at_once(&shown.location) {
+                self.size_folder(tab, Asks::Listing, cx);
+            }
+            self.look_at_everything_again(cx);
         }
     }
 
-    /// The folders on screen and whether the index has each one's drive: taken before instant search's state
-    /// changes, to tell a folder whose drive just became ready.
-    pub(super) fn indexed_on_screen(&self) -> Vec<(TabId, Location, bool)> {
+    /// Whether the sizes of the folders in `location` are there without measuring: the index has its drive, or Everything
+    /// knows them.
+    fn sized_at_once(&self, location: &Location) -> bool {
+        self.indexed_location(location) || self.everything_sizes(&location.text())
+    }
+
+    /// The folders on screen and whether each one's sizes are there without measuring: taken before that changes, to tell
+    /// a folder whose drive just became ready.
+    pub(super) fn sized_on_screen(&self) -> Vec<(TabId, Location, bool)> {
         self.visible_tabs()
             .into_iter()
             .filter_map(|id| self.tabs.get(&id))
-            .map(|tab| (tab.id, tab.location.clone(), self.indexed_location(&tab.location)))
+            .map(|tab| (tab.id, tab.location.clone(), self.sized_at_once(&tab.location)))
             .collect()
     }
 
@@ -200,7 +209,7 @@ impl Explorer {
         for (tab, location, was) in before {
             let still_there = self.tabs.get(&tab).is_some_and(|t| t.location.same(&location));
             let is_due = !was || self.size_run(&location).is_none();
-            if is_due && still_there && self.indexed_location(&location) {
+            if is_due && still_there && self.sized_at_once(&location) {
                 self.size_folder(tab, Asks::Listing, cx);
             }
         }

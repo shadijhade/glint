@@ -7,6 +7,7 @@ mod on_disk;
 
 use crate::AppState;
 use crate::archive::Failure;
+use crate::everything;
 use crate::fsx::{ms_since, wants_on_disk};
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
@@ -68,7 +69,7 @@ pub struct FolderSizes {
     pub on_disk: Option<SizesOnDisk>,
     /// How long the measuring took, in milliseconds.
     pub elapsed: f64,
-    /// "index", "pdu" or "Glint", or the archive's format ("zip", "7z") for a folder in one.
+    /// "Everything", "index", "pdu" or "Glint", or the archive's format ("zip", "7z") for a folder in one.
     pub engine: &'static str,
 }
 
@@ -389,10 +390,23 @@ pub async fn folder_sizes(
     }
     let asked = path.clone();
     let on_disk = wants_on_disk();
-    let indexed = spawn_blocking(move || index_sizes(&asked, on_disk)).await?;
+    let indexed = spawn_blocking(move || {
+        // Everything doesn't say what is taken up on the disk.
+        let known = if on_disk { None } else { everything::sizes_of(&asked) };
+        let known = known.map(|known| Found {
+            total: known.total,
+            sizes: known.folders,
+            on_disk: None,
+        });
+        known
+            .map(|found| (found, "Everything"))
+            .or_else(|| index_sizes(&asked, on_disk).map(|found| (found, "index")))
+    })
+    .await?;
     // A service from before sizes on the disk leaves them to the worker, once it isn't the index alone that is asked.
-    let is_enough = |found: &Found| !on_disk || found.on_disk.is_some() || index_only == Some(true);
-    if let Some(Found { total, sizes, on_disk }) = indexed.filter(is_enough) {
+    let is_enough = |(found, _): &(Found, &str)| !on_disk || found.on_disk.is_some() || index_only == Some(true);
+    if let Some((found, engine)) = indexed.filter(is_enough) {
+        let Found { total, sizes, on_disk } = found;
         // A run still going in this tab is for a folder no longer wanted.
         slot.kill();
         return Ok(FolderSizes {
@@ -401,7 +415,7 @@ pub async fn folder_sizes(
             sizes,
             on_disk,
             elapsed: ms_since(started),
-            engine: "index",
+            engine,
         });
     }
     if index_only == Some(true) {

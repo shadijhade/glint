@@ -1,6 +1,6 @@
 //! What the fake keeps for the menu actions: what it was asked, and what it answers.
 
-use super::{FakeDisk, SizeCall, State, key};
+use super::{Beside, FakeDisk, SizeCall, State, key};
 use crate::explorer::actions_types::{Measured, PinState, QuarterTurn};
 use crate::explorer::errors::SizesError;
 use std::path::PathBuf;
@@ -61,6 +61,23 @@ impl FakeDisk {
     #[must_use]
     pub fn on_disk_wanted(&self) -> Vec<bool> {
         self.state.borrow().act.on_disk_wanted.clone()
+    }
+
+    /// Each time it was told whether Everything is asked for names and folder sizes.
+    #[must_use]
+    pub fn everything_wanted(&self) -> Vec<bool> {
+        self.state.borrow().act.everything_wanted.clone()
+    }
+
+    /// What Everything answers for (`None`: it doesn't).
+    pub fn set_everything(&self, answer: Option<Beside>) {
+        self.state.borrow_mut().act.everything = answer;
+    }
+
+    /// How many times that was asked.
+    #[must_use]
+    pub fn everything_asked(&self) -> usize {
+        self.state.borrow().act.everything_asked
     }
 
     /// What Glint's own list of recent files was to follow, each time.

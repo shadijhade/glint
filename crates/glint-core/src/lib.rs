@@ -25,6 +25,7 @@ pub mod data_lens;
 mod device;
 pub mod dialogs;
 pub mod doctext;
+pub mod everything;
 pub mod file_dialog;
 pub mod file_lego;
 pub mod filediff;

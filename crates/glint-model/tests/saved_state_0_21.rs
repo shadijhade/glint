@@ -16,11 +16,11 @@ use glint_model::shortcuts::Shortcuts;
 use glint_model::store::{
     Accent, AppSettings, AppState, ArchiveSettings, Backdrop, CleanupSettings, CloudSettings, ColumnWidths,
     CompareSettings, FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings,
-    HiddenSettings, HistoryItem, InterfaceSize, ListSettings, MarkSettings, MatchOptions, Mode, NamingSettings,
-    OrderedMap, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings, QuickLookSettings,
-    RailSettings, RecentSettings, RemoteConnection, RightClickSettings, SavedSearch, SearchOptions, Session,
-    SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StatusSettings, StripSettings, TabScroll,
-    TabSettings, TextSearchSettings, TextSettings, TextWeight, Theme, ThisPcSettings, ThumbnailSettings,
+    HiddenSettings, HistoryItem, InstantSettings, InterfaceSize, ListSettings, MarkSettings, MatchOptions, Mode,
+    NamingSettings, OrderedMap, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings,
+    QuickLookSettings, RailSettings, RecentSettings, RemoteConnection, RightClickSettings, SavedSearch, SearchOptions,
+    Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StatusSettings, StripSettings,
+    TabScroll, TabSettings, TextSearchSettings, TextSettings, TextWeight, Theme, ThisPcSettings, ThumbnailSettings,
     TitleBarSettings, TransferSettings, TraySettings, TreeSettings, VideoSettings, ViewMode, WindowsIcons, Workspace,
     parse_persisted, persisted_json,
 };
@@ -157,6 +157,8 @@ fn expected() -> AppState {
             find_respect_ignore: true,
             find_max_results: Some(1000),
             find_exclusions: strings(&[".git"]),
+            // Newer than the file.
+            instant: InstantSettings::default(),
             quick_shortcut: Some("Ctrl+Shift+Space".to_string()),
             // Newer than the file.
             shortcuts: Shortcuts::default(),
