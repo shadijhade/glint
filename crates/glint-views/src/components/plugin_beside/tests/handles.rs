@@ -88,6 +88,36 @@ fn the_light_comes_from_the_right_where_that_is_the_start(cx: &mut TestAppContex
     testing::mirror(&mut w.visual, false);
 }
 
+/// A page about one thing has its handle there at once, and no buttons for the others.
+#[gpui_kit::test]
+fn a_page_can_have_the_handles_of_one_thing_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    change(&mut w, |style| {
+        style.glow.shape = GlowShape::Corner;
+        style.emitters = style
+            .emitters
+            .with(|there| *there = vec![specks::Start::Snow.emitter()]);
+    });
+    let only = |of: &str| {
+        format!(
+            r#"[{{"id": "made", "surface": {{"kind": "handles", "of": "{of}"}}}}, {{"id": "changed", "changed": "look"}}]"#
+        )
+    };
+    for (of, there, other) in [
+        ("light", "look-light", "look-wind"),
+        ("wind", "look-wind", "look-light"),
+    ] {
+        code.shows(&only(of), &mut w.visual);
+        w.settles();
+        let mut has = |id: &'static str| has_id(&mut w.visual, id) || has_id(&mut w.visual, (id, 0_usize));
+        assert!(has(there), "{of}");
+        assert!(!has(other), "{of}");
+        assert!(!has("look-grip"), "{of}");
+    }
+}
+
 #[gpui_kit::test]
 fn the_wind_is_dragged_in_the_window(cx: &mut TestAppContext) {
     let _guard = testing::lock();

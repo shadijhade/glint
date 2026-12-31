@@ -270,6 +270,7 @@ export default plugin({
                 looks.day(),
                 looks.places(),
                 looks.handles(),
+                looks.handles("light"),
                 looks.pad("scene"),
                 looks.changed(({ signal }) => signal.throwIfAborted()),
                 ui.button("Save", async () => console.log(await looks.save(theme, { over: true }))),

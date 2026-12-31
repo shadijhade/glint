@@ -139,8 +139,8 @@ impl Made {
             look::Surface::Specks => Self::Specks(cx.new(|cx| Specks::new(bench, window, cx))),
             look::Surface::Day => Self::Day(cx.new(|cx| Day::new(bench, window, cx))),
             look::Surface::Places => Self::Places(cx.new(|cx| Places::new(bench, window, cx))),
-            look::Surface::Handles => {
-                let grips = cx.new(|cx| Grips::new(bench, body, window, cx));
+            look::Surface::Handles { of } => {
+                let grips = cx.new(|cx| Grips::new(bench, body, *of, window, cx));
                 let over = cx.new(|cx| Over::new(grips.clone(), window, cx));
                 Self::Handles(grips, over)
             }
@@ -166,13 +166,13 @@ impl Made {
                 true
             }
             (Self::Fill(blend), look::Surface::Fill { of }) => blend.read(cx).is_of(of),
+            (Self::Handles(grips, _), look::Surface::Handles { of }) => grips.read(cx).is_of(*of),
             (Self::Pad { pad, .. }, look::Surface::Pad { of }) => pad.read(cx).is_of(of),
             (Self::Contrast(_), look::Surface::Contrast)
             | (Self::Blocks(_), look::Surface::Blocks)
             | (Self::Specks(_), look::Surface::Specks)
             | (Self::Day(_), look::Surface::Day)
-            | (Self::Places(_), look::Surface::Places)
-            | (Self::Handles(..), look::Surface::Handles) => true,
+            | (Self::Places(_), look::Surface::Places) => true,
             _ => false,
         }
     }

@@ -126,12 +126,13 @@ test("the scenery of a look is made with blocks that Glint draws", () => {
         looks.day(),
         looks.places(),
         looks.handles(),
+        looks.handles("light"),
         looks.pad("scene"),
     ]);
     const kinds = ["blocks", "specks", "day", "places", "handles"].map((kind) => ({ kind }));
     assert.deepEqual(
         JSON.parse(json).blocks.map(({ surface }) => surface),
-        [...kinds, { kind: "pad", of: "scene" }],
+        [...kinds, { kind: "handles", of: "light" }, { kind: "pad", of: "scene" }],
     );
 });
 

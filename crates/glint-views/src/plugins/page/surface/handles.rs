@@ -17,6 +17,7 @@ use crate::kit::prelude::*;
 use crate::plugins::settles::is_meant;
 use crate::{i18n, state, t, theme};
 use glint_model::num::nearest_f32;
+use glint_model::plugins::look::Hold;
 use glint_model::style::craft::{light, specks};
 use glint_model::style::{Emitter, Glow, GlowShape, SidebarAt};
 use std::cell::Cell;
@@ -33,27 +34,17 @@ const AWAY: Pixels = px(12.);
 const LINE: Pixels = px(2.5);
 const RIM: Pixels = px(5.);
 
-/// What is taken hold of.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Grip {
-    #[default]
-    Stickers,
-    Light,
-    Wind,
-}
+/// All that can be taken hold of.
+const HOLDS: [Hold; 3] = [Hold::Stickers, Hold::Light, Hold::Wind];
 
-impl Grip {
-    const ALL: [Self; 3] = [Self::Stickers, Self::Light, Self::Wind];
-
-    fn name(self) -> SharedString {
-        match self {
-            Self::Stickers => t!("Stickers"),
-            // For translators: one of three things to take hold of in the window: the light that shines into it from a corner
-            // or a side.
-            Self::Light => t!("The light"),
-            // For translators: one of three things to take hold of in the window: the wind that snow and leaves drift with.
-            Self::Wind => t!("The wind"),
-        }
+fn name_of(hold: Hold) -> SharedString {
+    match hold {
+        Hold::Stickers => t!("Stickers"),
+        // For translators: one of three things to take hold of in the window: the light that shines into it from a corner
+        // or a side.
+        Hold::Light => t!("The light"),
+        // For translators: one of three things to take hold of in the window: the wind that snow and leaves drift with.
+        Hold::Wind => t!("The wind"),
     }
 }
 
@@ -71,7 +62,9 @@ enum Held {
 /// The block on the page.
 pub(in crate::plugins::page) struct Grips {
     bench: Bench,
-    chosen: Grip,
+    /// The only one that there is here, or `None` where the person chooses.
+    only: Option<Hold>,
+    chosen: Hold,
     stick: Entity<Stick>,
     /// What there is to choose about the light and about the specks, once they were chosen.
     light: Option<Entity<Knobs>>,
@@ -79,64 +72,80 @@ pub(in crate::plugins::page) struct Grips {
 }
 
 impl Grips {
-    /// The one of a page that has the keyboard with `body`.
-    pub(super) fn new(bench: Bench, body: &FocusHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// The one of a page that has the keyboard with `body`, for `only` one of them if that is said.
+    pub(super) fn new(
+        bench: Bench,
+        body: &FocusHandle,
+        only: Option<Hold>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let stick = cx.new(|cx| Stick::new(body.clone(), window, cx));
-        Self {
+        let mut grips = Self {
             bench,
-            chosen: Grip::default(),
+            only,
+            chosen: Hold::Stickers,
             stick,
             light: None,
             wind: None,
-        }
+        };
+        grips.choose(only.unwrap_or(Hold::Stickers), window, cx);
+        grips
     }
 
-    fn choose(&mut self, grip: Grip, window: &mut Window, cx: &mut Context<Self>) {
-        self.chosen = grip;
-        match grip {
-            Grip::Light if self.light.is_none() => {
+    /// Whether these are the ones for `only` that.
+    pub(super) fn is_of(&self, only: Option<Hold>) -> bool {
+        self.only == only
+    }
+
+    fn choose(&mut self, hold: Hold, window: &mut Window, cx: &mut Context<Self>) {
+        self.chosen = hold;
+        match hold {
+            Hold::Light if self.light.is_none() => {
                 self.light = Some(cx.new(|cx| Knobs::new(Group::from(&LIGHT), true, window, cx)));
             }
-            Grip::Wind if self.wind.is_none() => {
+            Hold::Wind if self.wind.is_none() => {
                 let bench = self.bench.clone();
                 self.wind = Some(cx.new(|cx| Specks::new(bench, window, cx)));
             }
-            Grip::Stickers | Grip::Light | Grip::Wind => {}
+            Hold::Stickers | Hold::Light | Hold::Wind => {}
         }
         cx.notify();
     }
 
     /// The sticker that was chosen isn't any more. Whether there was one.
     pub(super) fn lets_go(&self, cx: &mut App) -> bool {
-        self.chosen == Grip::Stickers && self.stick.update(cx, Stick::let_go)
+        self.chosen == Hold::Stickers && self.stick.update(cx, Stick::let_go)
     }
 
     /// A key that nothing on the page took: some are the chosen sticker's. Whether it was one of them.
     pub(super) fn key(&self, event: &KeyDownEvent, cx: &mut App) -> bool {
-        self.chosen == Grip::Stickers && self.stick.update(cx, |stick, cx| stick.key(event, cx))
+        self.chosen == Hold::Stickers && self.stick.update(cx, |stick, cx| stick.key(event, cx))
     }
 }
 
 impl Render for Grips {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let this = cx.weak_entity();
-        let choose = move |grip: Grip, window: &mut Window, cx: &mut App| {
-            this.update(cx, |this, cx| this.choose(grip, window, cx)).ok();
+        let choose = move |hold: Hold, window: &mut Window, cx: &mut App| {
+            this.update(cx, |this, cx| this.choose(hold, window, cx)).ok();
         };
-        let all = Grip::ALL.map(|grip| (grip, grip.name()));
-        // For translators: the name of a choice for a screen reader: stickers, the light or the wind.
-        let grips = pills("look-grip", t!("What to take hold of"), self.chosen, all, choose, cx);
+        let all = HOLDS.map(|hold| (hold, name_of(hold)));
+        let grips = self.only.is_none().then(|| {
+            // For translators: the name of a choice for a screen reader: stickers, the light or the wind.
+            pills("look-grip", t!("What to take hold of"), self.chosen, all, choose, cx)
+        });
         let t = theme::tokens(cx);
         let note = |words: SharedString| widgets::note(words, t).px_0().py_0();
         let (note, rows) = match self.chosen {
-            Grip::Stickers => (None, Some(self.stick.clone().into_any_element())),
-            Grip::Light => (
+            Hold::Stickers => (None, Some(self.stick.clone().into_any_element())),
+            Hold::Light => (
                 Some(note(t!(
                     "Drag the sun in the window to where the light comes from, and the end of its arrow for how strong it is."
                 ))),
                 self.light.clone().map(IntoElement::into_any_element),
             ),
-            Grip::Wind => (
+            Hold::Wind => (
                 Some(note(t!(
                     "Drag the end of an arrow in the window to where they go: the farther, the faster."
                 ))),
@@ -147,7 +156,7 @@ impl Render for Grips {
             .w_full()
             .align_start()
             .gap(space(4.))
-            .child(grips)
+            .children(grips)
             .children(note)
             .children(rows)
     }
@@ -430,12 +439,12 @@ impl Render for Over {
         let area = self.area.clone();
         let layer = div().absolute().inset_0();
         let handles = match self.grips.read(cx).chosen {
-            Grip::Stickers => return layer.child(self.stickers.clone()),
-            Grip::Light => {
+            Hold::Stickers => return layer.child(self.stickers.clone()),
+            Hold::Light => {
                 let glow = state::settings(cx).style.glow;
                 self.light(glow, cx)
             }
-            Grip::Wind => {
+            Hold::Wind => {
                 let all = state::settings(cx).style.emitters.to_vec();
                 self.wind(&all, cx)
             }

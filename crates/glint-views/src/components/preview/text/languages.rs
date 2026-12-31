@@ -151,6 +151,8 @@ mod tests {
     use super::*;
     use crate::kit::{HighlightTheme, grammar_name, highlight_code};
     use crate::testing::entry_of;
+    use crate::theme;
+    use glint_model::style::{Color, Style, SyntaxColors};
     use std::collections::HashSet;
 
     #[test]
@@ -228,5 +230,52 @@ mod tests {
                 "the signs are as their lines"
             );
         }
+    }
+
+    /// A theme that has a color for each says all that a grammar tells apart.
+    #[test]
+    fn a_theme_colors_macros_keys_and_the_lines_of_a_diff() {
+        let color = |text: &str| Color::parse(text).expect("a color");
+        let (attr, macros) = (color("#d6acff"), color("#a4ffff"));
+        let (add, change, gone) = (color("#69ff94"), color("#ffffa5"), color("#ff6e6e"));
+        let mut style = Style::default();
+        style.palette_mut(true).syntax = Some(SyntaxColors {
+            attr: Some(attr),
+            macro_name: Some(macros),
+            diff_add: Some(add),
+            diff_mod: Some(change),
+            diff_del: Some(gone),
+            ..SyntaxColors::default()
+        });
+        let dress = theme::dress_with(true, &style);
+        let code = &dress.of(theme::Region::Sheet).code;
+        for (language, text, word, wanted) in [
+            ("json", "{\"name\": \"glint\"}\n", "name", attr),
+            ("yaml", "name: glint\n", "name", attr),
+            ("toml", "name = \"glint\"\n", "name", attr),
+            ("html", "<a href=\"x\">glint</a>\n", "href", attr),
+            ("rust", "fn main() { println!(\"glint\"); }\n", "println", macros),
+            ("diff", "@@ -1 +1 @@\n-old\n+new\n", "new", add),
+            ("diff", "@@ -1 +1 @@\n-old\n+new\n", "old", gone),
+            ("diff", "*** a\n--- b\n! other\n", "other", change),
+        ] {
+            let at = text.find(word).expect("it is in there");
+            let styles = highlight_code(language, text, code.as_ref());
+            let style = styles.iter().find(|(range, _)| range.contains(&at));
+            let shown = style.and_then(|(_, style)| style.color).map(theme::as_color);
+            assert_eq!(shown, Some(wanted), "{word} in {language}");
+        }
+        let plain = highlight_code(
+            "json",
+            "{\"name\": \"glint\"}\n",
+            HighlightTheme::default_dark().as_ref(),
+        );
+        let of = |at: usize| {
+            plain
+                .iter()
+                .find(|(range, _)| range.contains(&at))
+                .map(|(_, style)| style.color)
+        };
+        assert_eq!(of(3), of(11), "in Glint's own colors a key is a text as any other");
     }
 }

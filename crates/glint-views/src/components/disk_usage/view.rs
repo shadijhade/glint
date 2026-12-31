@@ -245,7 +245,7 @@ impl DiskUsage {
                     index: i,
                     spot: group.name,
                     name,
-                    swatch: colors.band(group),
+                    swatch: plan.swatch(group),
                     tip,
                 };
                 self.legend_entry(entry, t, cx)

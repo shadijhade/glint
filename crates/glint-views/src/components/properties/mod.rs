@@ -38,6 +38,7 @@ use glint_model::file_types::type_label;
 use glint_model::format::format_size;
 use glint_model::location::Location;
 use glint_model::paths::{into_text, parent_path};
+use glint_model::style::Rank;
 use glint_win::security::{Rights, rights};
 use glint_win::shell::DetailGroup;
 use gpui_kit::{Div, FocusHandle, KeyDownEvent, Subscription, Task, WindowControlArea};
@@ -548,15 +549,19 @@ impl Properties {
             .as_ref()
             .filter(|_| self.known.basics.has_folder())?;
         let t = theme::tokens(cx);
-        let colors = MapColors::new(t);
+        let colors = MapColors::new(t, theme::map_tones(cx));
         let all = contents.size.max(1);
-        let parts = contents.kinds.iter().map(|(kind, size)| {
+        let of = contents.kinds.len();
+        let kinds = contents.kinds.iter().enumerate();
+        // The first is the one that takes up the most.
+        let kinds = kinds.map(|(at, (kind, size))| (kind, size, colors.kind(kind, Rank { at, of })));
+        let parts = kinds.clone().map(|(_, size, color)| {
             let share = glint_model::num::nearest_f32(*size) / glint_model::num::nearest_f32(all);
-            div().h_full().w(relative(share)).bg(colors.band(kind))
+            div().h_full().w(relative(share)).bg(color)
         });
-        let legend = contents.kinds.iter().map(|(kind, size)| {
+        let legend = kinds.map(|(kind, size, color)| {
             align_row(1.5)
-                .child(div().flex_none().size_2().rounded_full().bg(colors.band(kind)))
+                .child(div().flex_none().size_2().rounded_full().bg(color))
                 .child(i18n::translate(kind.name))
                 .child(div().text_color(t.muted_foreground).child(format_size(*size)))
         });

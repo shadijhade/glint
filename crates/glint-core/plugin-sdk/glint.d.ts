@@ -810,9 +810,9 @@ export const looks: {
     /**
      * What is taken hold of in the window itself while this is on the page: the stickers, the place that the light comes
      * from and how strong it is, and the wind that things drift with. The page says which of them is chosen, and has the
-     * same in rows for the keyboard.
+     * same in rows for the keyboard. With `of` there is only that one.
      */
-    handles(): Block;
+    handles(of?: "stickers" | "light" | "wind"): Block;
     /**
      * A pad to draw on by hand, for the drawing that the look has by this name, such as "scene", "folder" or
      * "frame-card": with a brush, lines from corner to corner, figures and pixels, in the colors of the look or in any

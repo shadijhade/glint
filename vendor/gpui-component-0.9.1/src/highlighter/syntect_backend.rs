@@ -153,6 +153,11 @@ fn parse_while(syntax: &SyntaxReference, text: &str, wanted: impl Fn() -> bool) 
             .iter()
             .rev()
             .find_map(|scope| *names.entry(*scope).or_insert_with(|| semantic_name(*scope)));
+        // Glint: the key of an object is a string by itself, and tells what it is by what is round it.
+        let name = match name {
+            Some("string") if scopes.scopes.iter().any(|scope| is_key(*scope)) => Some("key"),
+            name => name,
+        };
         if let Some(name) = name {
             match highlights.last_mut() {
                 Some((last, last_name)) if last.end == range.start && *last_name == name => {
@@ -190,6 +195,12 @@ fn parse_while(syntax: &SyntaxReference, text: &str, wanted: impl Fn() -> bool) 
     highlights
 }
 
+/// Glint: whether what is in `scope` is the key of an object, as in JSON.
+fn is_key(scope: Scope) -> bool {
+    static KEY: LazyLock<Option<Scope>> = LazyLock::new(|| Scope::new("meta.mapping.key").ok());
+    KEY.is_some_and(|key| key.is_prefix_of(scope))
+}
+
 /// The theme's highlight name for a TextMate scope, or `None` to let an
 /// enclosing scope decide.
 fn semantic_name(scope: Scope) -> Option<&'static str> {
@@ -203,9 +214,11 @@ fn semantic_name(scope: Scope) -> Option<&'static str> {
 
     // Glint: the lines of a diff, first of all: their signs are punctuation, and the places of a change `meta`.
     let name = if is("markup.inserted") || is("punctuation.definition.inserted") {
-        "string"
+        "inserted"
     } else if is("markup.deleted") || is("punctuation.definition.deleted") {
         "deleted"
+    } else if is("markup.changed") || is("punctuation.definition.changed") {
+        "changed"
     } else if is("meta.diff.range") {
         "comment"
     } else if is("punctuation.definition.string")
@@ -264,6 +277,9 @@ fn semantic_name(scope: Scope) -> Option<&'static str> {
         } else {
             "type"
         }
+    } else if is("support.macro") || is("entity.name.macro") {
+        // Glint: upstream gives them no color.
+        "macro"
     } else if is("entity.name.function")
         || is("support.function")
         || is("variable.function")
@@ -281,6 +297,9 @@ fn semantic_name(scope: Scope) -> Option<&'static str> {
         || is("support.class")
     {
         "type"
+    } else if is("entity.name.tag.yaml") || is("entity.name.tag.toml") {
+        // Glint: they are the keys of these two.
+        "tag.key"
     } else if is("entity.name.tag") {
         "tag"
     } else if is("entity.other.attribute-name") {

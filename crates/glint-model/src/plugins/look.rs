@@ -442,7 +442,11 @@ pub enum Surface {
     Places,
     /// What is taken hold of in the window itself: the stickers, the place that the light comes from and how strong it is,
     /// and the wind that things drift with.
-    Handles,
+    Handles {
+        /// The only one of them that there is here. `None` for all of them, of which the person chooses.
+        #[serde(default)]
+        of: Option<Hold>,
+    },
     /// A pad to draw on by hand, for one of the look's drawings.
     Pad {
         /// The name of the drawing. One that isn't there yet begins empty.
@@ -451,6 +455,18 @@ pub enum Surface {
     /// One that this version of Glint doesn't know.
     #[serde(other)]
     Later,
+}
+
+/// What can be taken hold of in the window itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Hold {
+    /// The stickers.
+    Stickers,
+    /// The place that the light comes from, and how strong it is.
+    Light,
+    /// Where things drift to, and how fast.
+    Wind,
 }
 
 impl Surface {
@@ -488,7 +504,7 @@ impl Surface {
             | Self::Specks
             | Self::Day
             | Self::Places
-            | Self::Handles
+            | Self::Handles { .. }
             | Self::Pad { .. }
             | Self::Later => {}
         }
@@ -502,6 +518,7 @@ impl Surface {
             (Self::Fill { of }, Self::Fill { of: others }) | (Self::Pad { of }, Self::Pad { of: others }) => {
                 of == others
             }
+            (Self::Handles { of }, Self::Handles { of: others }) => of == others,
             _ => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }

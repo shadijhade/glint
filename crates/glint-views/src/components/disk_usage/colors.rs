@@ -2,11 +2,13 @@
 //! and the palette the tiles are drawn in.
 //!
 //! The hues of the file types come from `glint_model::file_types` (`TYPE_GROUPS`); the bands of age and growth are the
-//! map's own. The frames, text and outlines come from the theme's tokens, mixed a gray step per depth.
+//! map's own. What a theme makes of them is told by `glint_model::style::MapTones`. The frames, text and outlines come from
+//! the theme's tokens, mixed a gray step per depth.
 
-use crate::theme::{Tokens, hsl};
+use crate::theme::{Tokens, of_color};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{TYPE_GROUPS, TypeGroup};
+use glint_model::style::{MapTones, Rank};
 use glint_model::usage::{UsageMap, WAS_NOT_THERE, WRITTEN_SINCE};
 use gpui_kit::{Hsla, hsla};
 
@@ -215,9 +217,8 @@ fn mix(a: Hsla, b: Hsla, amount: f32) -> Hsla {
 /// The colors the map is drawn in, from the theme's tokens (`THEMES`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapColors {
-    pub dark: bool,
-    /// Lightness of file tiles, 0 to 100.
-    pub lightness: f32,
+    /// What the tiles are filled with, by what they are of.
+    pub tones: MapTones,
     pub background: Hsla,
     /// Frame fill by depth (1 is right inside the folder mapped).
     pub frames: [Hsla; 4],
@@ -244,11 +245,11 @@ pub struct MapColors {
 }
 
 impl MapColors {
-    /// The map's palette for these tokens. The tile lightness, the folder color and the label opacities are set by hand
-    /// for each theme; the grays derive from the background and foreground.
+    /// The map's palette for these tokens, with tiles in the colors of `tones`. The label opacities are set by hand for
+    /// light and for dark tiles; the grays derive from the background and foreground.
     #[must_use]
-    pub fn new(t: &Tokens) -> Self {
-        let dark = t.dark;
+    pub fn new(t: &Tokens, tones: MapTones) -> Self {
+        let (dark, light_tiles) = (t.dark, tones.are_light());
         let steps = if dark {
             [0.06, 0.10, 0.14, 0.18]
         } else {
@@ -256,60 +257,58 @@ impl MapColors {
         };
         let gray = |amount: f32| mix(t.background, t.foreground, amount);
         Self {
-            dark,
-            lightness: if dark { 43. } else { 63. },
+            tones,
             background: t.background,
             frames: steps.map(gray),
             text: t.foreground,
             muted: t.muted_foreground,
-            folder: if dark { hsl(38., 16., 33.) } else { hsl(38., 24., 70.) },
-            label: if dark {
-                hsla(0., 0., 1., 0.94)
-            } else {
+            folder: of_color(tones.folder()),
+            label: if light_tiles {
                 hsla(0., 0., 0., 0.86)
-            },
-            label_muted: if dark {
-                hsla(0., 0., 1., 0.7)
             } else {
-                hsla(0., 0., 0., 0.6)
+                hsla(0., 0., 1., 0.94)
             },
+            label_muted: if light_tiles {
+                hsla(0., 0., 0., 0.6)
+            } else {
+                hsla(0., 0., 1., 0.7)
+            },
+            // It goes round frames too, which are as dark as the window.
             hover: if dark {
                 hsla(0., 0., 1., 0.95)
             } else {
                 hsla(0., 0., 0., 0.85)
             },
-            hover_fill: hsla(0., 0., 1., if dark { 0.14 } else { 0.3 }),
+            hover_fill: hsla(0., 0., 1., if light_tiles { 0.3 } else { 0.14 }),
             selected: t.primary,
             rest: gray(0.15),
             stripe: gray(0.23),
-            shine: hsla(0., 0., 1., if dark { 0.2 } else { 0.35 }),
-            shade: hsla(0., 0., 0., if dark { 0.28 } else { 0.16 }),
+            shine: hsla(0., 0., 1., if light_tiles { 0.35 } else { 0.2 }),
+            shade: hsla(0., 0., 0., if light_tiles { 0.16 } else { 0.28 }),
             dim: t.background.opacity(if dark { 0.64 } else { 0.66 }),
         }
     }
 
-    /// The fill of a band or group at this theme's lightness (a legend swatch, an age or growth tile).
+    /// The fill of a band of ages or of growth, in its tiles and in the legend.
     #[must_use]
     pub fn band(&self, group: &TypeGroup) -> Hsla {
-        hsl(
-            glint_model::num::nearest_f32(group.hue),
-            glint_model::num::nearest_f32(group.sat),
-            self.lightness,
-        )
+        of_color(self.tones.band(group))
     }
 
-    /// A file's tile color: its group's, or for a file of a type nobody listed, a muted color of its own from its
-    /// extension.
+    /// The fill of a kind of files that stands at `rank` in the map, in its tiles and in the legend.
     #[must_use]
-    pub fn tile(&self, entry: &FileEntry, group: &TypeGroup) -> Hsla {
+    pub fn kind(&self, group: &TypeGroup, rank: Rank) -> Hsla {
+        of_color(self.tones.kind(group, rank))
+    }
+
+    /// A file's tile color: that of its kind, which stands at `rank` in the map, or for a file of a type nobody listed, a
+    /// muted color of its own from its extension.
+    #[must_use]
+    pub fn tile(&self, entry: &FileEntry, group: &TypeGroup, rank: Rank) -> Hsla {
         if *group == TYPE_GROUPS.other && !entry.ext().is_empty() {
-            hsl(
-                glint_model::num::nearest_f32(extension_hue(entry.ext())),
-                22.,
-                self.lightness,
-            )
+            of_color(self.tones.unlisted(extension_hue(entry.ext()), rank))
         } else {
-            self.band(group)
+            self.kind(group, rank)
         }
     }
 }
@@ -318,7 +317,15 @@ impl MapColors {
 mod tests {
     use super::*;
     use glint_model::num::saturating_i64;
+    use glint_model::style::{Color, TreemapTone};
     use glint_model::usage::{SizedBy, UsageEngine, UsageGrowth};
+
+    /// The colors of a map in Glint's own window with tiles in this `tone`.
+    fn colors(tone: TreemapTone, dark: bool) -> MapColors {
+        let t = if dark { Tokens::dark() } else { Tokens::light() };
+        let accent = Color([0xec, 0x48, 0x99]);
+        MapColors::new(&t, MapTones { tone, accent, dark })
+    }
 
     fn map_with(previous: Vec<f64>, size: Vec<f64>) -> UsageMap {
         UsageMap {
@@ -411,8 +418,8 @@ mod tests {
 
     #[test]
     fn where_the_light_and_dark_palettes_differ() {
-        let (light, dark) = (MapColors::new(&Tokens::light()), MapColors::new(&Tokens::dark()));
-        assert_eq!((light.lightness, dark.lightness), (63., 43.));
+        let (light, dark) = (colors(TreemapTone::Kinds, false), colors(TreemapTone::Kinds, true));
+        assert!(light.label.l < 0.1 && dark.label.l > 0.9);
         // Frames get further from the background with depth in both themes.
         assert!((dark.frames[3].l - dark.background.l).abs() > (dark.frames[0].l - dark.background.l).abs());
         assert!((light.frames[3].l - light.background.l).abs() > (light.frames[0].l - light.background.l).abs());
@@ -421,20 +428,34 @@ mod tests {
 
     #[test]
     fn an_unlisted_type_gets_a_color_of_its_own_and_listed_ones_their_groups() {
-        let colors = MapColors::new(&Tokens::dark());
+        let colors = colors(TreemapTone::Kinds, true);
         let file = |name: &str| crate::explorer::fake::file("C:\\x", name, 1, 1);
+        let rank = Rank { at: 0, of: 2 };
         let unlisted = file("data.qqq");
-        let other = colors.tile(&unlisted, &TYPE_GROUPS.other);
-        assert_eq!(
-            other,
-            hsl(glint_model::num::nearest_f32(extension_hue("qqq")), 22., 43.)
-        );
+        let other = colors.tile(&unlisted, &TYPE_GROUPS.other, rank);
+        assert_eq!(other, of_color(colors.tones.unlisted(extension_hue("qqq"), rank)));
+        assert_ne!(other, colors.band(&TYPE_GROUPS.other));
         let plain = file("README");
-        assert_eq!(colors.tile(&plain, &TYPE_GROUPS.other), colors.band(&TYPE_GROUPS.other));
+        assert_eq!(
+            colors.tile(&plain, &TYPE_GROUPS.other, rank),
+            colors.band(&TYPE_GROUPS.other)
+        );
         let picture = file("a.png");
         assert_eq!(
-            colors.tile(&picture, &TYPE_GROUPS.images),
+            colors.tile(&picture, &TYPE_GROUPS.images, rank),
             colors.band(&TYPE_GROUPS.images)
         );
+    }
+
+    #[test]
+    fn light_tiles_have_dark_words_in_a_dark_window() {
+        for tone in [TreemapTone::Neon, TreemapTone::Pastel] {
+            let (dark, light) = (colors(tone, true), colors(tone, false));
+            assert_eq!([dark.label, dark.label_muted], [light.label, light.label_muted]);
+            assert!(
+                dark.text.l > 0.8,
+                "a frame is as dark as the window, and so are its words light"
+            );
+        }
     }
 }

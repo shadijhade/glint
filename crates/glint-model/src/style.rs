@@ -42,6 +42,7 @@ mod sticker;
 mod syntax;
 #[cfg(test)]
 mod tests;
+mod treemap;
 
 pub use apart::{Apart, Aparts};
 pub use colors::{Colors, Usual, Written};
@@ -69,7 +70,8 @@ pub use shader::{
 pub use shelf::{Facts, Found, Offers, Order, Shelf, Sought};
 pub use space::ColorSpace;
 pub use sticker::{Frames, ModeFilter, Motif, Moved, Moves, Parallax, Spot, StickOn, Sticker, Stickers, kept_clear};
-pub use syntax::{SyntaxColors, TreemapTone};
+pub use syntax::SyntaxColors;
+pub use treemap::{MapTones, Rank, TreemapTone};
 
 /// A color, as `#rrggbb` in a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

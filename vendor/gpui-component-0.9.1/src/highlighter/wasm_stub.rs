@@ -156,6 +156,17 @@ pub struct ThemeStyle {
     pub font_weight: Option<FontWeightContent>,
 }
 
+/// Glint: a style that is a color alone.
+impl From<gpui::Hsla> for ThemeStyle {
+    fn from(color: gpui::Hsla) -> Self {
+        Self {
+            color: Some(color),
+            font_style: None,
+            font_weight: None,
+        }
+    }
+}
+
 impl From<ThemeStyle> for HighlightStyle {
     fn from(style: ThemeStyle) -> Self {
         HighlightStyle {
@@ -242,6 +253,17 @@ pub struct SyntaxColors {
     #[serde(rename = "variable.special")]
     pub variable_special: Option<ThemeStyle>,
     pub variant: Option<ThemeStyle>,
+    /// Glint: the names of macros. A function's while it is none.
+    #[serde(rename = "macro")]
+    pub macro_: Option<ThemeStyle>,
+    /// Glint: the keys of an object. A text's in JSON and a tag's in YAML and TOML while it is none.
+    pub key: Option<ThemeStyle>,
+    /// Glint: the lines of a diff that are new. A text's while it is none.
+    pub inserted: Option<ThemeStyle>,
+    /// Glint: the lines of a diff that are gone. The theme's own for what is deleted while it is none.
+    pub deleted: Option<ThemeStyle>,
+    /// Glint: the lines of a diff that are others than they were.
+    pub changed: Option<ThemeStyle>,
 }
 
 impl SyntaxColors {
@@ -292,6 +314,12 @@ impl SyntaxColors {
             "variable" => self.variable,
             "variable.special" => self.variable_special,
             "variant" => self.variant,
+            "macro" => self.macro_.or(self.function),
+            "key" => self.key.or(self.string),
+            "tag.key" => self.key.or(self.tag),
+            "inserted" => self.inserted.or(self.string),
+            "deleted" => self.deleted,
+            "changed" => self.changed,
             _ => None,
         }
         .map(|s| s.into());
@@ -483,12 +511,13 @@ impl HighlightTheme {
 
 impl gpui_base::input::HighlightStyleResolver for HighlightTheme {
     fn style(&self, name: &str) -> Option<HighlightStyle> {
-        // Glint: the colors of code have none for what is gone. (What is new is a `string`: `created` is too light a green
-        // for text.)
+        // Glint: the kit's colors of code have none for what is gone. (What is new is a `string` there: `created` is too
+        // light a green for text.)
+        let style = self.style.syntax.style(name);
         if name == "deleted" {
-            return self.style.status.deleted.map(HighlightStyle::color);
+            return style.or_else(|| self.style.status.deleted.map(HighlightStyle::color));
         }
-        self.style.syntax.style(name)
+        style
     }
 }
 

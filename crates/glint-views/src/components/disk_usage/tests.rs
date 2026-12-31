@@ -15,6 +15,7 @@ use glint_model::entries::attr;
 use glint_model::format::format_size;
 use glint_model::location::{Location, Place};
 use glint_model::paths::join_path;
+use glint_model::style::TreemapTone;
 use glint_model::usage::{NO_PARENT, SizedBy, UsageEngine, UsageGrowth, UsageMap, WAS_NOT_THERE};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -1747,6 +1748,37 @@ fn the_pdu_maps_kept_to_show_again_are_the_last_four_one_per_folder(cx: &mut Tes
 }
 
 mod sizes;
+
+/// A theme's own colors are those of the tiles and of the legend, and are put on a map that is there already.
+#[gpui_kit::test]
+fn a_theme_says_how_the_map_is_colored(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
+    env.show_map();
+    let before = env.plan();
+    assert_eq!(before.colors.tones.tone, TreemapTone::Kinds);
+    for tone in [TreemapTone::Monochrome, TreemapTone::Pastel, TreemapTone::Thermal] {
+        testing::restyle(&mut env.visual, |style| {
+            (style.light.treemap, style.dark.treemap) = (Some(tone), Some(tone));
+        });
+        env.settle_until("the map in other colors", |env| env.plan().colors.tones.tone == tone);
+        let plan = env.plan();
+        assert_eq!(plan.legend, before.legend, "what is in the folder is the same");
+        let movie = env.node("C:\\data\\movie.mp4");
+        let videos = plan.legend.iter().find(|(group, _)| group.name == "Videos");
+        let (videos, _) = videos.expect("there is a video");
+        assert_eq!(plan.fills[movie], plan.swatch(videos), "{tone:?}");
+        assert_ne!(plan.fills[movie], before.fills[movie], "{tone:?}");
+        let swatches: Vec<_> = plan.legend.iter().map(|(group, _)| plan.swatch(group)).collect();
+        for (at, swatch) in swatches.iter().enumerate() {
+            assert!(
+                !swatches[..at].contains(swatch),
+                "each kind can be told apart, {tone:?}"
+            );
+        }
+    }
+    assert_eq!(env.fake.asked_paths(), ["C:\\data"], "it isn't measured again");
+}
 
 #[gpui_kit::test]
 fn the_explorer_s_events_reach_the_model_once_a_listing_changes_folder(cx: &mut TestAppContext) {

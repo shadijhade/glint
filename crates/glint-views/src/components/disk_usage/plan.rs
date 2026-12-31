@@ -16,7 +16,8 @@ use glint_model::file_types::{TypeGroup, type_group};
 use glint_model::format::format_size;
 use glint_model::i18n::Language;
 use glint_model::num::saturating_u64;
-use glint_model::usage::{FRAME, Hit, UsageLayout, hit_test, is_folder, layout_usage};
+use glint_model::style::Rank;
+use glint_model::usage::{FRAME, Hit, UsageLayout, UsageMap, hit_test, is_folder, layout_usage};
 use gpui_kit::{
     App, BorderStyle, Bounds, ContentMask, Edges, FontWeight, Hsla, Pixels, Point, ShapedLine, TextAlign, TextRun,
     Window, fill, linear_color_stop, linear_gradient, pattern_slash, point, px, quad, size,
@@ -103,6 +104,8 @@ pub struct Plan {
     pub growing: bool,
     /// The legend: bytes per kind (or age band, or growth band) among the files (tiles) shown.
     pub legend: Vec<(TypeGroup, f64)>,
+    /// The kinds of files there are, the one that takes up the most first. None are told apart by age or growth.
+    kinds: Vec<TypeGroup>,
     /// Some folder is drawn whole (too deep or too small to show inside), so the legend has "Folders".
     pub whole_folders: bool,
     /// Non-root frames, in drawing order.
@@ -113,6 +116,33 @@ pub struct Plan {
     pub blocks: Vec<u32>,
     /// Nodes that get a name (and a size): frames with a header, tiles big enough.
     pub labels: Vec<u32>,
+}
+
+/// The bytes of each group among the `nodes`, each of which is in one, in the order they are come upon.
+fn totals(map: &UsageMap, nodes: impl Iterator<Item = (usize, TypeGroup)>) -> Vec<(TypeGroup, f64)> {
+    let mut totals: Vec<(TypeGroup, f64)> = Vec::new();
+    for (i, group) in nodes {
+        let bytes = map.size.get(i).copied().unwrap_or(0.);
+        match totals.iter_mut().find(|(g, _)| *g == group) {
+            Some((_, sum)) => *sum += bytes,
+            None => totals.push((group, bytes)),
+        }
+    }
+    totals
+}
+
+/// The bytes of each of the `groups` that the nodes are in, the biggest first.
+fn by_size(map: &UsageMap, groups: &[Option<TypeGroup>]) -> Vec<(TypeGroup, f64)> {
+    let nodes = groups.iter().enumerate();
+    let mut totals = totals(map, nodes.filter_map(|(i, group)| Some((i, (*group)?))));
+    totals.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    totals
+}
+
+/// Where `group` stands among `kinds`, which begin with the one that takes up the most.
+fn rank_in(kinds: &[TypeGroup], group: &TypeGroup) -> Option<Rank> {
+    let at = kinds.iter().position(|kind| kind == group)?;
+    Some(Rank { at, of: kinds.len() })
 }
 
 impl Plan {
@@ -139,12 +169,16 @@ impl Plan {
                 }
             })
             .collect();
+        let kinds: Vec<TypeGroup> = if growing || want.mode == ColorMode::Age {
+            Vec::new()
+        } else {
+            by_size(map, &groups).into_iter().map(|(group, _)| group).collect()
+        };
         let fills: Vec<Hsla> = entries
             .iter()
             .zip(&groups)
             .map(|(e, group)| match group {
-                Some(g) if growing || want.mode == ColorMode::Age => want.colors.band(g),
-                Some(g) => want.colors.tile(e, g),
+                Some(g) => rank_in(&kinds, g).map_or_else(|| want.colors.band(g), |rank| want.colors.tile(e, g, rank)),
                 None => want.colors.folder,
             })
             .collect();
@@ -188,6 +222,7 @@ impl Plan {
             fills,
             growing,
             legend,
+            kinds,
             whole_folders,
             frames,
             rests,
@@ -200,41 +235,31 @@ impl Plan {
     /// shown.
     fn legend(want: &Want, growing: bool, groups: &[Option<TypeGroup>], blocks: &[u32]) -> Vec<(TypeGroup, f64)> {
         let map = &want.shown.map;
-        let mut totals: Vec<(TypeGroup, f64)> = Vec::new();
-        let mut add = |group: TypeGroup, bytes: f64| match totals.iter_mut().find(|(g, _)| *g == group) {
-            Some((_, sum)) => *sum += bytes,
-            None => totals.push((group, bytes)),
-        };
         if growing {
-            for &node in blocks {
-                let i = node as usize;
-                if let Some(group) = groups.get(i).copied().flatten() {
-                    add(group, map.size.get(i).copied().unwrap_or(0.));
-                }
-            }
-        } else {
-            for (i, group) in groups.iter().enumerate() {
-                if let Some(group) = group {
-                    add(*group, map.size.get(i).copied().unwrap_or(0.));
-                }
-            }
-        }
-        if growing {
+            let of_block = |&node: &u32| Some((node as usize, groups.get(node as usize).copied().flatten()?));
+            let totals = totals(map, blocks.iter().filter_map(of_block));
             GROWTH_ORDER
                 .iter()
                 .filter_map(|band| totals.iter().find(|(g, _)| g == band).copied())
                 .collect()
         } else if want.mode == ColorMode::Age {
+            let totals = by_size(map, groups);
             AGE_BANDS
                 .iter()
                 .filter_map(|band| totals.iter().find(|(g, _)| *g == band.group).copied())
                 .collect()
         } else {
-            // A stable sort, biggest first, the first six.
-            totals.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            let mut totals = by_size(map, groups);
             totals.truncate(6);
             totals
         }
+    }
+
+    /// The fill of the tiles of `group`, for the legend.
+    #[must_use]
+    pub fn swatch(&self, group: &TypeGroup) -> Hsla {
+        let rank = rank_in(&self.kinds, group);
+        rank.map_or_else(|| self.colors.band(group), |rank| self.colors.kind(group, rank))
     }
 
     /// What is under the point (`x`, `y`) in the map's own pixels, mirrored in Arabic.

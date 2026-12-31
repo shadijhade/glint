@@ -1,5 +1,5 @@
 use super::super::form::{Choice, Input};
-use super::super::look::{Options, Shows, Surface};
+use super::super::look::{Hold, Options, Shows, Surface};
 use super::super::picture::{Size, Source, Step};
 use super::read::{MOST_BLOCKS, MOST_COLUMNS, MOST_TEXT};
 use super::*;
@@ -206,7 +206,7 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
         ("surface 5", "Specks"),
         ("surface 6", "Day"),
         ("surface 7", "Places"),
-        ("surface 8", "Handles"),
+        ("surface 8", "Handles { of: None }"),
         ("surface 9", r#"Pad { of: "scene" }"#),
         ("changed", "then changed"),
         ("dropped", r#"["json", "yaml"] Read it then dropped"#),
@@ -373,7 +373,13 @@ fn a_page_has_what_the_look_is_made_with_by_hand() {
         Surface::Fill { of: "window".into() }
     );
     assert_eq!(surface(json!({"kind": "contrast"})), Surface::Contrast);
-    assert_eq!(surface(json!({"kind": "handles"})), Surface::Handles);
+    assert_eq!(surface(json!({"kind": "handles"})), Surface::Handles { of: None });
+    let light = surface(json!({"kind": "handles", "of": "light"}));
+    assert_eq!(light, Surface::Handles { of: Some(Hold::Light) });
+    assert!(
+        !light.is_like(&Surface::Handles { of: None }),
+        "it is another thing on the page"
+    );
     let pad = |name: &str| surface(json!({"kind": "pad", "of": name}));
     assert_eq!(pad("scene"), Surface::Pad { of: "scene".into() });
     assert!(pad("scene").is_like(&pad("scene")) && !pad("scene").is_like(&pad("folder")));

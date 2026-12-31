@@ -49,6 +49,27 @@ pub struct TypeGroups {
     pub other: TypeGroup,
 }
 
+impl TypeGroups {
+    /// Every group, in the order they are listed in above.
+    #[must_use]
+    pub const fn all(&self) -> [&TypeGroup; 12] {
+        [
+            &self.images,
+            &self.video,
+            &self.audio,
+            &self.archives,
+            &self.documents,
+            &self.code,
+            &self.programs,
+            &self.system,
+            &self.disks,
+            &self.data,
+            &self.fonts,
+            &self.other,
+        ]
+    }
+}
+
 const fn group(name: &'static str, hue: u32, sat: u32) -> TypeGroup {
     TypeGroup { name, hue, sat }
 }

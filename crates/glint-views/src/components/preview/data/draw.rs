@@ -379,7 +379,7 @@ fn row_key(row: &Row, many: bool, t: &theme::Tokens) -> Option<AnyElement> {
         Some(KeyText::Name(name)) => Some(
             row_start()
                 .flex_none()
-                .child(div().text_color(t.tk_function).child(name.clone()))
+                .child(div().text_color(t.tk_key).child(name.clone()))
                 .child(div().text_color(muted).child(": "))
                 .into_any_element(),
         ),

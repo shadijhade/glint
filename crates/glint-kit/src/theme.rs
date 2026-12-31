@@ -19,20 +19,22 @@ use crate::unheard::{Unheard, unheard};
 use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
 use glint_model::style::{
     AccentFrom, Address, Backcloth, BackdropFx, Buttons, Color, DayCycle, Drawings, Drawn, Emitters, Film, Glow,
-    GlowShape, Head, HeadCover, Mirrors, Motif, Names, PlaceKind, PostFx, Rows, SheetShape, Sky, StickOn, Stickers,
-    Strokes, Style, Texture, Tiles, Tones,
+    GlowShape, Head, HeadCover, MapTones, Mirrors, Motif, Names, PlaceKind, PostFx, Rows, SheetShape, Sky, StickOn,
+    Stickers, Strokes, Style, Texture, Tiles, Tones,
 };
 use glint_model::wallpaper::Percent;
 use gpui_kit::base::Root;
+use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{Theme, ThemeMode, WindowDots};
 use gpui_kit::{
     Anchor, App, Global, Hsla, Pixels, SharedString, Styled, Task, Window, WindowAppearance,
     WindowBackgroundAppearance, hsla, px, rgb, transparent_black,
 };
 use std::borrow::Cow;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
+mod code;
 pub mod elevation;
 pub mod glass;
 mod ground;
@@ -188,6 +190,10 @@ pub struct Tokens {
     pub tk_tag: Hsla,
     /// Markup attribute names.
     pub tk_attr: Hsla,
+    /// The keys of an object, in a tree of its values.
+    pub tk_key: Hsla,
+    /// What code is written in on this ground.
+    pub code: Arc<HighlightTheme>,
 }
 
 /// The ground of every other row in a striped list: half of what the pointer adds, so a row under the pointer still
@@ -258,6 +264,8 @@ impl Tokens {
             tk_function: hex(0x006f_42c1),
             tk_tag: hex(0x0022_863a),
             tk_attr: hex(0x00e3_6209),
+            tk_key: hex(0x006f_42c1),
+            code: code::usual(false),
         }
     }
 
@@ -311,6 +319,8 @@ impl Tokens {
             tk_function: hex(0x00d2_a8ff),
             tk_tag: hex(0x007e_e787),
             tk_attr: hex(0x00ff_a657),
+            tk_key: hex(0x00d2_a8ff),
+            code: code::usual(true),
         }
     }
 
@@ -1237,6 +1247,16 @@ pub(crate) fn sky_color(cx: &App) -> Option<Color> {
     palette_on(cx).weather_color
 }
 
+/// The colors that a map of the disk has, as they were chosen for the mode the window is in.
+pub fn map_tones(cx: &App) -> MapTones {
+    let t = settled(cx);
+    MapTones {
+        tone: palette_on(cx).treemap.unwrap_or_default(),
+        accent: as_color(t.primary),
+        dark: t.dark,
+    }
+}
+
 /// The color chosen for cards and shelves.
 pub fn card_color(cx: &App) -> Option<Color> {
     palette_on(cx).card.map(glint_model::style::Fill::middle)
@@ -1591,6 +1611,7 @@ fn in_colors(theme: &Theme, t: &Tokens, colors: &Colors, edit: impl FnOnce(&mut 
 fn map_colors(theme: &mut Theme, t: &Tokens, chrome: Hsla, dim: Hsla) {
     let hover = t.accent;
     let pressed = t.pressed;
+    theme.highlight_theme = t.code.clone();
     let c = &mut theme.colors;
     c.background = t.background;
     c.foreground = t.foreground;
