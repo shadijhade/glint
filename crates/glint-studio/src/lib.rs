@@ -13,6 +13,7 @@
     reason = "whatever asks Glint for something fails when Glint says so or the person stops it: `sdk::fault::Fault`"
 )]
 
+pub mod making;
 pub mod pages;
 pub mod sdk;
 

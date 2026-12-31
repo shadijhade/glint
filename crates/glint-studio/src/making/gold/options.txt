@@ -1,0 +1,57 @@
+accentFrom|colors|own windows|own|false|false
+glowFrom|background|place accent own|place|false|false
+glowShape|background|corner lamp horizon corners whole|corner|false|false
+glowStrength|background||50|true|false
+seeThrough|background||50|true|false
+desktop|background||18|true|false
+pattern|background|none dots grid lines hatch crosses checks waves honeycomb hills stars leaves confetti own|none|false|true
+patternStrength|background||50|true|false
+scene|background|none peaks dunes forest meadow sea reef clouds blossom city rooftops planets sunset rays shapes ribbons circuit own|none|false|true
+sceneStrength|background||70|true|false
+weather|background|none snow rain petals leaves fireflies bubbles embers stars code|none|false|true
+weatherStrength|background||50|true|false
+film|background|none scan grain vignette|none|false|false
+mirrors|background|scenes all none|scenes|false|false
+corners|shapes|square slight soft round full|soft|false|false
+cornerRows|shapes|square slight soft round full||false|false
+cornerTabs|shapes|square slight soft round full||false|false
+cornerControls|shapes|square slight soft round full||false|false
+cornerPanels|shapes|square slight soft round full||false|false
+cornerSheet|shapes|square slight soft round full||false|false
+cornerBar|shapes|square slight soft round full||false|false
+lines|shapes|none soft clear bold|soft|false|false
+depth|shapes|none soft deep hard|soft|false|false
+glass|shapes|none floats panels all|none|false|false
+glassKind|shapes|clear soft thick acrylic|soft|false|false
+glassTint|shapes||30|true|false
+sheet|shapes|joined card islands open|joined|false|false
+motion|shapes|quick usual slow springy|usual|false|false
+buttons|shapes|windows dots|windows|false|false
+marks|files|fill solid outline line|fill|false|false
+rows|files|plain ruled cards|plain|false|false
+tiles|files|plain card polaroid shelf|plain|false|false
+icons|files|glint flat line glass block pixel sketch neon|glint|false|false
+tones|files|kinds pastel muted two one ink|kinds|false|false
+names|files|plain folders kinds|plain|false|false
+strokes|files|thin regular thick sharp windows|regular|false|false
+folderSign|files|||false|false
+head|bars|hidden small regular large huge poster|regular|false|false
+headAlign|bars|start center|start|false|false
+headCase|bars|plain upper lower|plain|false|false
+headWeight|bars|thin regular semibold heavy|semibold|false|false
+headCover|bars|none wash block card scene|none|false|false
+headPicture|bars||true|false|false
+headChips|bars||true|false|false
+headBand|bars||true|false|false
+tabs|bars|sidebar top folder title|sidebar|false|false
+tabMarks|bars|fill solid outline line||false|false
+sidebar|bars|start end|start|false|false
+bar|bars|top bottom|bottom|false|false
+barAlign|bars|start center end|center|false|false
+barWords|bars|auto icons|auto|false|false
+barShape|bars|floating flat strip|floating|false|false
+barFill|bars|panel ink accent|panel|false|false
+barHides|bars|||false|false
+address|bars|box pill line plain|box|false|false
+density|bars|compact regular roomy|regular|false|false
+emblem|bars|||false|false
