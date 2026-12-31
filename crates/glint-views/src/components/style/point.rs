@@ -1,10 +1,19 @@
-//! Pointing at a part of the window to change it: the part under the pointer is outlined and named, and a press on it shows
-//! what there is to choose about it.
+//! Pointing at a part of the window to change it: the part under the pointer is outlined and named, with how well words are
+//! read on it, and a press on it shows what there is to choose about it.
+//!
+//! What is taken hold of in the window is made of the same few pieces: a layer that knows where it begins ([`begins_at`]),
+//! a [`dot`] to drag, and what follows the pointer while it does ([`holds`]).
 
 use super::knobs::Group;
+use super::paint::Paint;
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
+use crate::theme::{Ground, Grounded, Region};
+use crate::{i18n, state, t, theme};
+use glint_model::format::format_decimal;
+use glint_model::style::Fill;
+use glint_model::style::craft::Sight;
+use glint_model::style::craft::read::{self, Need};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -21,12 +30,74 @@ pub(crate) struct Pointing {
 
 impl EventEmitter<Pointed> for Pointing {}
 
+/// What a part of the window is filled with, and whose words are on it.
+fn ground_of(part: Part, cx: &App) -> (Paint, Region) {
+    let part = match part {
+        Part::Tabs if state::settings(cx).style.tabs.are_over_files() => Part::Window,
+        _ => part,
+    };
+    match part {
+        Part::Window => (Paint::Window, Region::Window),
+        Part::Title | Part::Tabs | Part::Address | Part::Mark => (Paint::Title, Region::Title),
+        Part::Sidebar => (Paint::Sidebar, Region::Rail),
+        Part::Header => (Paint::Head, Region::Cover),
+        Part::Files => (Paint::Sheet, Region::Sheet),
+        Part::Toolbar => (Paint::Toolbar, Region::Bar),
+        Part::Preview => (Paint::Preview, Region::Preview),
+    }
+}
+
 impl Pointing {
-    /// The name of the part, on a chip in the outline's corner, inside it where there is no room over it.
-    fn chip(part: Part, place: Bounds<Pixels>, t: &theme::Tokens) -> Div {
+    /// A piece of the part with words on it, and by how many times the two differ.
+    fn swatch(part: Part, name: &SharedString, cx: &App) -> AnyElement {
+        let (paint, region) = ground_of(part, cx);
+        let (ground, dress) = (paint.now(cx), theme::dress_in(theme::is_dark(cx), cx));
+        let ink = theme::as_color(dress.of(region).foreground);
+        let ratio = read::ratio(Fill::plain(ink), ground, Sight::default());
+        let (said, is_met) = (format_decimal(ratio, 1), Need::Words.is_met(ratio));
+        let (what, ratio) = (t!("Text"), said.clone());
+        let label = if is_met {
+            t!(
+                "{what} on {part}: {ratio} to 1",
+                what = what,
+                part = name,
+                ratio = ratio
+            )
+        } else {
+            t!(
+                "{what} on {part}: {ratio} to 1, hard to read",
+                what = what,
+                part = name,
+                ratio = ratio
+            )
+        };
+        let piece = div()
+            .px(space(1.))
+            .rounded(theme::size::RADIUS_SM)
+            .ground(Ground::from(ground), theme::size::RADIUS_SM.now())
+            .text_color(theme::of_color(ink))
+            .child("Aa");
+        row_start()
+            .id("look-pointed-read")
+            .role(Role::Label)
+            .aria_label(label)
+            .test_support()
+            .gap(space(1.))
+            .child(piece)
+            .child(said)
+            .children((!is_met).then(|| icon(IconName::TriangleAlert).size_3()))
+            .into_any_element()
+    }
+
+    /// The name of the part and how well it is read, on a chip in the outline's corner, inside it where there is no room
+    /// over it.
+    fn chip(part: Part, place: Bounds<Pixels>, t: &theme::Tokens, cx: &App) -> Div {
         let fits_over = place.top() > px(34.);
-        let chip = div()
+        let name = Group::of_part(part).title();
+        let swatch = Self::swatch(part, &name, cx);
+        let chip = row_start()
             .absolute()
+            .gap(space(2.))
             .px(space(2.))
             .py(space(0.75))
             .rounded(theme::size::RADIUS)
@@ -35,7 +106,8 @@ impl Pointing {
             .text_size(theme::size::XS)
             .font_weight(FontWeight::MEDIUM)
             .whitespace_nowrap()
-            .child(Group::of_part(part).title());
+            .child(name)
+            .child(swatch);
         let chip = if fits_over {
             chip.top(px(-28.))
         } else {
@@ -50,7 +122,7 @@ impl Pointing {
     }
 
     /// The outline of what is under the pointer.
-    fn outline(&self, t: &theme::Tokens) -> Option<AnyElement> {
+    fn outline(&self, t: &theme::Tokens, cx: &App) -> Option<AnyElement> {
         let (part, place) = self.under?;
         let from = self.from.get();
         let place = Bounds::new(place.origin - from, place.size);
@@ -64,7 +136,7 @@ impl Pointing {
             .border_2()
             .border_color(t.primary)
             .bg(t.primary.opacity(0.08))
-            .child(Self::chip(part, place, t));
+            .child(Self::chip(part, place, t, cx));
         Some(outline.into_any_element())
     }
 
@@ -78,11 +150,74 @@ impl Pointing {
 }
 
 /// Notes in `from` where the box this is put in begins.
-pub(super) fn begins_at(from: &Rc<Cell<Point<Pixels>>>) -> impl IntoElement + use<> {
+pub(crate) fn begins_at(from: &Rc<Cell<Point<Pixels>>>) -> impl IntoElement + use<> {
     let from = from.clone();
     canvas(move |bounds, _, _| from.set(bounds.origin), |_, (), _, _| {})
         .absolute()
         .inset_0()
+}
+
+/// How large a [`dot`] is.
+pub(crate) const DOT: f32 = 14.;
+
+/// A dot over the window that something is dragged by, which is called `name`.
+pub(crate) fn dot(id: impl Into<ElementId>, name: SharedString, cursor: CursorStyle, cx: &App) -> Stateful<Div> {
+    let t = theme::tokens(cx);
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(name)
+        .absolute()
+        .size(px(DOT))
+        .rounded_full()
+        .bg(t.background)
+        .border_2()
+        .border_color(t.primary)
+        .shadow(theme::elevation::raised(cx))
+        .occlude()
+        .cursor(cursor)
+}
+
+/// While something `is_held`, tells the view how it is `dragged`, by every move in the window and before anything under the
+/// pointer hears of that, and when the pointer `lets_go`.
+pub(crate) fn holds<V: 'static>(
+    is_held: bool,
+    dragged: fn(&mut V, &MouseMoveEvent, &mut Context<V>),
+    lets_go: fn(&mut V, &mut Window, &mut Context<V>),
+    cx: &Context<V>,
+) -> impl IntoElement + use<V> {
+    let this = cx.weak_entity();
+    canvas(
+        |_, _, _| {},
+        move |_, (), window, _| {
+            if !is_held {
+                return;
+            }
+            let up = this.clone();
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture {
+                    return;
+                }
+                let moved = this.update(cx, |this, cx| {
+                    if event.pressed_button == Some(MouseButton::Left) {
+                        dragged(this, event, cx);
+                    } else {
+                        // A button let go outside the window never said so.
+                        lets_go(this, window, cx);
+                    }
+                });
+                moved.ok();
+                cx.stop_propagation();
+            });
+            window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture {
+                    up.update(cx, |this, cx| lets_go(this, window, cx)).ok();
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_full()
 }
 
 impl Render for Pointing {
@@ -110,6 +245,6 @@ impl Render for Pointing {
                 }),
             )
             .child(begins_at(&self.from))
-            .children(self.outline(&t))
+            .children(self.outline(&t, cx))
     }
 }

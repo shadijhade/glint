@@ -222,7 +222,8 @@ impl PluginPage {
         }
     }
 
-    /// Escape: no part of the window is pressed, or the sticker that was chosen isn't any more. Whether there was either.
+    /// Escape: no part of the window is pressed, or the sticker or what else was chosen on the page isn't any more. Whether
+    /// there was any of it.
     pub(super) fn lets_go_of_look(&mut self, cx: &mut Context<Self>) -> bool {
         if let Some(points) = self.looks.pointing.take() {
             points.answer.give(Ok(LookAnswer::Nothing));
@@ -235,14 +236,14 @@ impl PluginPage {
         })
     }
 
-    /// What lies over the rest of the window: what outlines the part of it under the pointer, or the handles of the
-    /// stickers.
-    pub(crate) fn overlay(&self) -> Option<AnyElement> {
+    /// What lies over the rest of the window: what outlines the part of it under the pointer, or the handles of what is
+    /// taken hold of there, or a drawing that is made large.
+    pub(crate) fn overlay(&self, cx: &App) -> Option<AnyElement> {
         if let Some(points) = &self.looks.pointing {
             return Some(points.view.clone().into_any_element());
         }
         self.parts.values().find_map(|part| match part {
-            Part::Look(options) => options.overlay(),
+            Part::Look(options) => options.overlay(cx),
             _ => None,
         })
     }
@@ -354,7 +355,8 @@ impl Options {
             look::Options::Rows(slots) => Group::of_slots(slots),
             look::Options::Section(slot) => Section::called(slot).map(Group::from),
             look::Options::Surface(surface) => {
-                let what = Controls::Surface(Made::new(surface, looks.bench(window, cx), window, cx)?);
+                let made = Made::new(surface, body, looks.bench(window, cx), window, cx)?;
+                let what = Controls::Surface(made);
                 return Some(Self { of, what });
             }
         };
@@ -399,18 +401,20 @@ impl Options {
         }
     }
 
-    /// The handles of the stickers, which lie over the window.
-    fn overlay(&self) -> Option<AnyElement> {
+    /// What of it lies over the window: the handles of the stickers, say.
+    fn overlay(&self, cx: &App) -> Option<AnyElement> {
         match &self.what {
             Controls::Stickers(_, handles) => Some(handles.clone().into_any_element()),
+            Controls::Surface(made) => made.overlay(cx),
             _ => None,
         }
     }
 
-    /// The sticker that is chosen isn't any more. Whether there was one.
+    /// What is chosen on it isn't any more. Whether there was anything.
     fn lets_go(&self, cx: &mut App) -> bool {
         match &self.what {
             Controls::Stickers(stick, _) => stick.update(cx, Stick::let_go),
+            Controls::Surface(made) => made.lets_go(cx),
             _ => false,
         }
     }
@@ -419,6 +423,7 @@ impl Options {
     pub(super) fn key(&self, event: &KeyDownEvent, cx: &mut App) -> bool {
         match &self.what {
             Controls::Stickers(stick, _) => stick.update(cx, |stick, cx| stick.key(event, cx)),
+            Controls::Surface(made) => made.key(event, cx),
             _ => false,
         }
     }

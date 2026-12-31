@@ -1,7 +1,9 @@
 //! The lines a drawing is made of: path data read and written anew, and gone along to measure it.
 
 use super::numbers::{Scan, listed, write};
-use std::f64::consts::TAU;
+use super::shape::{Loop, Way};
+use crate::num::saturating_u8;
+use std::f64::consts::{FRAC_PI_2, TAU};
 
 /// A place in a drawing: how far right and how far down.
 pub(super) type Point = (f64, f64);
@@ -239,40 +241,165 @@ fn curve(from: Point, bends: (Point, Point), to: Point, simple: bool) -> impl It
     })
 }
 
-/// The points along the arc from `from` to `to`, `numbers` being its two radii, how far it is turned, and its flags:
-/// whether it is the longer way round, and whether it goes round the clock.
+/// The points along the arc from `from` to `to`, whose `numbers` are those of [`Arc::of`].
 fn arc(from: Point, numbers: [f64; 7], to: Point) -> impl Iterator<Item = Point> {
-    let [wide, high, turned, longer, clockwise, ..] = numbers;
-    let (wide, high) = (wide.abs(), high.abs());
-    let (sin, cos) = turned.to_radians().sin_cos();
-    // On a sheet that is stretched so that the ellipse is a circle, with its radius for 1.
-    let stretched = |(x, y): Point| ((cos * x + sin * y) / wide, (cos * y - sin * x) / high);
-    let (start, end) = (stretched(from), stretched(to));
-    let half = ((end.0 - start.0) / 2., (end.1 - start.1) / 2.);
-    let reach = half.0.hypot(half.1);
-    // Without a radius it is a straight line, and between a point and itself it is nothing.
-    let round = wide > 0. && high > 0. && reach > 0.;
-    // One that is too small to reach from the one point to the other grows until it does.
-    let radius = reach.max(1.);
-    let aside = ((radius - reach) * (radius + reach)).sqrt() / reach;
-    let aside = if (longer > 0.) == (clockwise > 0.) {
-        -aside
-    } else {
-        aside
-    };
-    let middle = (start.0 + half.0 - aside * half.1, start.1 + half.1 + aside * half.0);
-    let angle = |(x, y): Point| (y - middle.1).atan2(x - middle.0);
-    let first = angle(start);
-    let turn = (angle(end) - first).rem_euclid(TAU);
-    let turn = if clockwise > 0. { turn } else { turn - TAU };
-    ways().map(move |way| {
-        if !round {
-            return to;
+    let arc = Arc::of(from, numbers, to);
+    ways().map(move |way| arc.map_or(to, |arc| arc.at(way)))
+}
+
+/// A part of an ellipse that is gone along.
+#[derive(Debug, Clone, Copy)]
+struct Arc {
+    /// How wide and how high the ellipse is, from its middle on.
+    sides: Point,
+    /// The sine and the cosine of how far it is turned.
+    turned: (f64, f64),
+    /// Its middle, on a sheet that is stretched so that the ellipse is a circle.
+    middle: Point,
+    /// How large that circle is.
+    radius: f64,
+    /// The angle it begins at, and how far it goes round from there.
+    angles: (f64, f64),
+}
+
+impl Arc {
+    /// The one from `from` to `to`, `numbers` being its two radii, how far it is turned, and its flags: whether it is
+    /// the longer way round, and whether it goes round the clock. `None` for a straight line, which one without a radius
+    /// is, and for nothing, which one between a point and itself is.
+    fn of(from: Point, numbers: [f64; 7], to: Point) -> Option<Self> {
+        let [wide, high, turned, longer, clockwise, ..] = numbers;
+        let (wide, high) = (wide.abs(), high.abs());
+        let (sin, cos) = turned.to_radians().sin_cos();
+        // On a sheet that is stretched so that the ellipse is a circle, with its radius for 1.
+        let stretched = |(x, y): Point| ((cos * x + sin * y) / wide, (cos * y - sin * x) / high);
+        let (start, end) = (stretched(from), stretched(to));
+        let half = ((end.0 - start.0) / 2., (end.1 - start.1) / 2.);
+        let reach = half.0.hypot(half.1);
+        if !(wide > 0. && high > 0. && reach > 0.) {
+            return None;
         }
-        let (sine, cosine) = (first + turn * way).sin_cos();
-        let (x, y) = ((middle.0 + radius * cosine) * wide, (middle.1 + radius * sine) * high);
+        // One that is too small to reach from the one point to the other grows until it does.
+        let radius = reach.max(1.);
+        let aside = ((radius - reach) * (radius + reach)).sqrt() / reach;
+        let aside = if (longer > 0.) == (clockwise > 0.) {
+            -aside
+        } else {
+            aside
+        };
+        let middle = (start.0 + half.0 - aside * half.1, start.1 + half.1 + aside * half.0);
+        let angle = |(x, y): Point| (y - middle.1).atan2(x - middle.0);
+        let first = angle(start);
+        let turn = (angle(end) - first).rem_euclid(TAU);
+        let turn = if clockwise > 0. { turn } else { turn - TAU };
+        Some(Self {
+            sides: (wide, high),
+            turned: (sin, cos),
+            middle,
+            radius,
+            angles: (first, turn),
+        })
+    }
+
+    /// The point on the ellipse at an angle, with so much more of the way that it goes there: 0 for the point itself.
+    fn point(self, angle: f64, more: f64) -> Point {
+        let (sine, cosine) = angle.sin_cos();
+        let (sin, cos) = self.turned;
+        let x = (self.middle.0 + self.radius * (cosine - more * sine)) * self.sides.0;
+        let y = (self.middle.1 + self.radius * (sine + more * cosine)) * self.sides.1;
         (cos * x - sin * y, sin * x + cos * y)
-    })
+    }
+
+    /// The point so much of the `way` along it, from 0 to 1.
+    fn at(self, way: f64) -> Point {
+        self.point(self.angles.0 + self.angles.1 * way, 0.)
+    }
+
+    /// It in curves, none longer than a quarter of the way round, which is as near as nobody could tell.
+    fn bends(self) -> impl Iterator<Item = [Point; 3]> {
+        let (first, turn) = self.angles;
+        let count = saturating_u8((turn.abs() / FRAC_PI_2 - 1e-9).ceil()).max(1);
+        let part = turn / f64::from(count);
+        // How far the places are along the lines that a curve leaves by and comes in by.
+        let far = 4. / 3. * (part / 4.).tan();
+        (0..count).map(move |nth| {
+            let from = first + part * f64::from(nth);
+            let to = from + part;
+            [self.point(from, far), self.point(to, -far), self.point(to, 0.)]
+        })
+    }
+}
+
+/// The lines of a path as they are gone along, each loop by itself, in nothing but straight lines and curves of two
+/// bends.
+pub(super) fn loops(steps: impl IntoIterator<Item = Step>) -> Vec<Loop> {
+    let mut all: Vec<Loop> = Vec::new();
+    let mut at = (0., 0.);
+    let mut start = at;
+    // Where the last curve came in from, by its kind.
+    let mut bend: Option<(char, Point)> = None;
+    // Whether the lines go on from the last loop there is.
+    let mut goes_on = false;
+    for (letter, numbers) in steps {
+        let kind = letter.to_ascii_lowercase();
+        let (left, top) = if letter.is_ascii_lowercase() { at } else { (0., 0.) };
+        let pair = |first: usize| (left + numbers[first], top + numbers[first + 1]);
+        let smooth = |kind: char| match bend {
+            Some((last, (x, y))) if last == kind => (2. * at.0 - x, 2. * at.1 - y),
+            _ => at,
+        };
+        // A curve with one bend is one with two that are two thirds of the way to it.
+        let simple = |bend: Point, to: Point| {
+            let toward = |from: Point| {
+                (
+                    from.0 + (bend.0 - from.0) * 2. / 3.,
+                    from.1 + (bend.1 - from.1) * 2. / 3.,
+                )
+            };
+            Way::Bent(toward(at), toward(to), to)
+        };
+        if kind == 'm' {
+            (at, start) = (pair(0), pair(0));
+            (bend, goes_on) = (None, false);
+            continue;
+        }
+        if kind == 'z' {
+            if let Some(last) = all.last_mut().filter(|_| goes_on) {
+                last.is_closed = true;
+            }
+            at = start;
+            (bend, goes_on) = (None, false);
+            continue;
+        }
+        let (ways, next) = match kind {
+            'h' => (vec![Way::Straight((left + numbers[0], at.1))], None),
+            'v' => (vec![Way::Straight((at.0, top + numbers[0]))], None),
+            'c' => (vec![Way::Bent(pair(0), pair(2), pair(4))], Some(('c', pair(2)))),
+            's' => (vec![Way::Bent(smooth('c'), pair(0), pair(2))], Some(('c', pair(0)))),
+            'q' => (vec![simple(pair(0), pair(2))], Some(('q', pair(0)))),
+            't' => (vec![simple(smooth('q'), pair(0))], Some(('q', smooth('q')))),
+            'a' => match Arc::of(at, numbers, pair(5)) {
+                Some(arc) => {
+                    let bends = arc.bends().map(|[first, second, to]| Way::Bent(first, second, to));
+                    (bends.collect(), None)
+                }
+                None => (vec![Way::Straight(pair(5))], None),
+            },
+            _ => (vec![Way::Straight(pair(0))], None),
+        };
+        if !std::mem::replace(&mut goes_on, true) {
+            all.push(Loop {
+                from: at,
+                ways: Vec::new(),
+                is_closed: false,
+            });
+        }
+        at = ways.last().map_or(at, |way| way.to());
+        bend = next;
+        if let Some(last) = all.last_mut() {
+            last.ways.extend(ways);
+        }
+    }
+    all
 }
 
 /// How far along a curve each of the lines ends that it is measured in, from more than 0 to 1.

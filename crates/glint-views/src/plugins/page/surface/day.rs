@@ -531,7 +531,7 @@ impl Day {
         let name = div().text_size(theme::size::SM).child(self.paint.label());
         let controls = col()
             .w_full()
-            .items_start()
+            .align_start()
             .gap(space(2.))
             .child(choice)
             .child(row_start().gap(space(2.)).child(name).children(forget))
@@ -626,7 +626,7 @@ impl Render for Day {
             ));
             let begin = widgets::button("day-begin", t!("Go with the day"), Some(IconName::Sun))
                 .on_click(cx.listener(|this, _, window, cx| this.begin(window, cx)));
-            return col().w_full().items_start().gap(space(3.)).child(note).child(begin);
+            return col().w_full().align_start().gap(space(3.)).child(note).child(begin);
         };
         parts.push(self.line(&cycle, window, cx));
         let goes = self.goes.is_some();
@@ -674,6 +674,6 @@ impl Render for Day {
                 .children([remove, end])
                 .into_any_element(),
         );
-        col().w_full().items_start().gap(space(3.)).children(parts)
+        col().w_full().align_start().gap(space(3.)).children(parts)
     }
 }

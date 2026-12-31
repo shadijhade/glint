@@ -20,7 +20,7 @@ folder. Delete it with the last commit of the work.
 | 3 kit | done | `fec9eff0b` |
 | 4 window | done | `cf790eff5` |
 | 5, step 1: signed native plugins | done | `089e871c3` |
-| 5, step 2: surfaces on a plugin's page | 7 of 9: wheel, fill, contrast, blocks, specks, day, places. `handles` and `pad` are missing | `3f6186b7d` `f1e20e6b7` |
+| 5, step 2: surfaces on a plugin's page | done: wheel, fill, contrast, blocks, specks, day, places, handles, pad | `3f6186b7d` `f1e20e6b7` and the commit with this line |
 | 5, step 3: `crates/glint-studio` | The SDK and all of `making/` but the agent. No pages: the studio's page only names the theme that is worn | `11f0be47f` `a97078765` `299b5562f` `8317fc628` `93fc5e61a` `205a2e126` `aa34740ba` |
 | 6 `glint-themes` and `glint-plugins` | not begun, both repositories are untouched | |
 
@@ -45,26 +45,21 @@ kind is left out.
 ### 2. The panel for stickers: done
 
 Several stickers are held at once and go to each other's lines; each has its motion, its frames, its parallax and its
-mode (`components/style/stick.rs`, `stick/window.rs`, `stick/more.rs`, `craft/snap.rs`). `craft/light.rs` came with it and
-waits for the surface `handles`.
+mode (`components/style/stick.rs`, `stick/window.rs`, `stick/more.rs`, `craft/snap.rs`).
 
-### 3. The two surfaces that are missing
+### 3. The two surfaces that were missing: done
+
+- **`handles`** (`looks.handles()`, `surface/handles.rs`): stickers, light and wind, each taken hold of in the window.
+- **`pad`** (`looks.pad(name)`, `surface/pad.rs` and `surface/pad/`): a drawing is taken apart into shapes and put
+  together again (`Drawing::apart`, `Board::drawing`, `craft/pad.rs` and `craft/pad/`). It draws with a brush, a pen,
+  lines, boxes, ovals, corners, stars, pixels and a pot of color, with a symmetry, on the page or over the whole window.
+- Every column of a surface begins with `align_start()`, never `items_start()`: that is the left in Arabic too.
 
 What a new surface touches: `glint-model/src/plugins/look.rs` (`Surface`) and `plugins/page/tests.rs`;
 `glint-views/src/plugins/page/surface.rs` (`Made`), `surface/<name>.rs`, `looks.rs`, tests in
 `components/plugin_beside/tests/`; the JS SDK in `glint-core/plugin-sdk` (`looks.js`, `glint.d.ts`,
 `test/{looks,page}.test.js`, `test/all-types.ts`, then `node test/page.test.js --write`); the studio's `sdk/looks.rs` and
 `sdk/serve/tests.rs`; `docs/themes.md`; the catalogs.
-
-- **`handles`** (`looks.handles()`): handles on the window itself. Pills for stickers, light and wind above the panel of
-  step 2. An overlay entity goes through `Made::overlay()`, which `Options::{overlay, lets_go, key}` in `looks.rs` pass
-  on. Light: a dot where it stands and an arrow as long as it is strong (`craft/light.rs`; it writes `glow.shape` and
-  `glow.strength`). Wind: an arrow for each emitter at `(nth + 1) / (count + 1)` of the width and 0.62 of the height,
-  whose tip is `specks::tip(velocity) * 90 px`. The chip of "Point at a part" gets the part's ground and text colors and
-  their contrast (`craft::read::ratio`).
-- **`pad`** (`looks.pad(name)`): plan 4.3 (2). The shapes, the symmetry and the writer of SVG go into the model
-  (`craft/pad.rs`). Colors sorted by area; `Drawing::with(from, ink)` binds one to a role. Find out first whether a
-  `<g id="pad">` survives `Drawing::read`.
 
 ### 4. The rest of the studio
 

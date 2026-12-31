@@ -178,7 +178,7 @@ pub(super) fn boxes(
 }
 
 /// Where `user` puts `what`, which it draws again.
-fn put(user: &Part, what: &Part, view: View) -> Matrix {
+pub(super) fn put(user: &Part, what: &Part, view: View) -> Matrix {
     let (width, height) = view.size;
     let corner = (
         user.long("x", width).unwrap_or_default(),

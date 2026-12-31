@@ -3024,6 +3024,7 @@ msgstr "Endgültig löschen"
 #: crates/glint-views/src/dialogs/marks_import/run.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
 #: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -3031,6 +3032,7 @@ msgstr "Rückgängig"
 #: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Redo"
 msgstr "Wiederholen"
 
@@ -3820,6 +3822,7 @@ msgstr "Typ"
 #: crates/glint-views/src/components/style/stick/window.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
 msgid "Size"
 msgstr "Größe"
 
@@ -5295,7 +5298,9 @@ msgstr "Größer oder kleiner"
 msgid "Moved aside"
 msgstr "Zur Seite gerückt"
 
+#. the toy that shows a star of colored pieces: what is drawn is there again a few times, turned and mirrored round the middle.
 #: crates/glint-model/src/style/craft/blocks.rs
+#: crates/glint-model/src/style/craft/pad/symmetry.rs
 msgid "Kaleidoscope"
 msgstr "Kaleidoskop"
 
@@ -5454,6 +5459,89 @@ msgstr "Vorhänge aus Licht"
 #: crates/glint-model/src/style/craft/blocks.rs
 msgid "Nothing yet"
 msgstr "Noch nichts"
+
+#. a tool of a drawing pad: it takes hold of shapes that are there, to move and to change them.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+msgid "Choose and move"
+msgstr "Auswählen und verschieben"
+
+#. a tool of a drawing pad: lines drawn by hand.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+msgid "Brush"
+msgstr "Pinsel"
+
+#. a tool of a drawing pad: a line from corner to corner, each of which can be round.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+msgid "Path from corner to corner"
+msgstr "Pfad von Ecke zu Ecke"
+
+#. a tool of a drawing pad.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+msgid "Straight line"
+msgstr "Gerade Linie"
+
+#. a tool of a drawing pad.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Rectangle"
+msgstr "Rechteck"
+
+#. a tool of a drawing pad: circles and ovals.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+msgid "Oval"
+msgstr "Oval"
+
+#. a tool of a drawing pad: a triangle, a hexagon and so on.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+msgid "Polygon"
+msgstr "Vieleck"
+
+#. a tool of a drawing pad.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+#: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Star"
+msgstr "Stern"
+
+#. a tool of a drawing pad: it colors small squares one by one.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+#: crates/glint-model/src/style.rs
+msgid "Pixels"
+msgstr "Pixel"
+
+#. a tool of a drawing pad: a press fills a shape with color.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+msgid "Fill with color"
+msgstr "Mit Farbe füllen"
+
+#. a tool of a drawing pad.
+#: crates/glint-model/src/style/craft/pad/hand.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Eraser"
+msgstr "Radierer"
+
+#: crates/glint-model/src/style/craft/pad/symmetry.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/keyboard.rs
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "Off"
+msgstr "Aus"
+
+#. what is drawn on one side is there on the other side too, the other way round, as in a mirror.
+#: crates/glint-model/src/style/craft/pad/symmetry.rs
+msgid "Left and right"
+msgstr "Links und rechts"
+
+#. what is drawn is there again a few times, turned round the middle as the arms of a windmill are.
+#: crates/glint-model/src/style/craft/pad/symmetry.rs
+msgid "Round the middle"
+msgstr "Um die Mitte"
+
+#. a drawing that is repeated in rows and lines without a seam between them.
+#: crates/glint-model/src/style/craft/pad/symmetry.rs
+msgid "Seamless tile"
+msgstr "Nahtlose Kachel"
 
 #. a way to look at colors: with eyes that see all of them.
 #: crates/glint-model/src/style/craft/sight.rs
@@ -5666,6 +5754,7 @@ msgstr "Symbolleiste"
 
 #: crates/glint-model/src/style/material.rs
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Round"
 msgstr "Rund"
 
@@ -5742,6 +5831,7 @@ msgstr "Kopfbereich und Leisten"
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/preview/choose.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/style/point.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Text"
@@ -5749,6 +5839,7 @@ msgstr "Text"
 
 #: crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/handles.rs
 msgid "Stickers"
 msgstr "Sticker"
 
@@ -5862,14 +5953,17 @@ msgstr "Mit Linie abgesetzt"
 #: crates/glint-model/src/style/sculpt.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "None"
 msgstr "Keine"
 
+#. what a color is for on a drawing pad: the lines round shapes, and lines by themselves.
 #: crates/glint-model/src/style/sculpt.rs
 #: crates/glint-studio/src/making/drawn/hills.rs
 #: crates/glint-studio/src/making/drawn/metro.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Lines"
 msgstr "Linien"
 
@@ -6018,6 +6112,7 @@ msgstr "Name"
 #: crates/glint-views/src/components/icon_choice.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/day.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Color"
 msgstr "Farbe"
@@ -6607,10 +6702,6 @@ msgid "Block"
 msgstr "Blockig"
 
 #: crates/glint-model/src/style.rs
-msgid "Pixels"
-msgstr "Pixel"
-
-#: crates/glint-model/src/style.rs
 msgid "Sketch"
 msgstr "Skizze"
 
@@ -6632,6 +6723,7 @@ msgid "All in color"
 msgstr "Alle farbig"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Sharp"
 msgstr "Kantig"
 
@@ -6698,6 +6790,7 @@ msgstr "Extrafett"
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Tools"
 msgstr "Tools"
 
@@ -6940,12 +7033,6 @@ msgstr "Muschel"
 #: crates/glint-studio/src/making/arms/charges.rs
 msgid "Ship"
 msgstr "Schiff"
-
-#: crates/glint-studio/src/making/arms/charges.rs
-#: crates/glint-studio/src/making/pixels/begins.rs
-#: crates/glint-views/src/components/menus/custom.rs
-msgid "Star"
-msgstr "Stern"
 
 #: crates/glint-studio/src/making/arms/charges.rs
 #: crates/glint-studio/src/making/drawn/dunes.rs
@@ -7252,6 +7339,7 @@ msgid "Colored lines with their stations"
 msgstr "Farbige Linien mit ihren Stationen"
 
 #: crates/glint-studio/src/making/drawn/metro.rs
+#: crates/glint-views/src/plugins/page/surface/pad.rs
 msgid "Thickness"
 msgstr "Dicke"
 
@@ -8283,14 +8371,6 @@ msgstr "Windrad"
 #: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Pen"
 msgstr "Stift"
-
-#: crates/glint-studio/src/making/pixels/tools.rs
-msgid "Eraser"
-msgstr "Radierer"
-
-#: crates/glint-studio/src/making/pixels/tools.rs
-msgid "Rectangle"
-msgstr "Rechteck"
 
 #: crates/glint-studio/src/making/take.rs
 msgid "Windows Terminal"
@@ -11085,6 +11165,7 @@ msgstr "Fragt Sie"
 #: crates/glint-views/src/components/sidebar/edit.rs
 #: crates/glint-views/src/dialogs/plugin/market/submit.rs
 #: crates/glint-views/src/dialogs/submit_theme.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
 msgid "Done"
 msgstr "Fertig"
 
@@ -17536,12 +17617,6 @@ msgid "Find files by name"
 msgstr "Dateien nach Namen finden"
 
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/keyboard.rs
-#: crates/glint-views/src/components/settings/overview.rs
-msgid "Off"
-msgstr "Aus"
-
-#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Keyboard shortcut"
 msgstr "Tastenkombination"
@@ -18123,6 +18198,7 @@ msgstr "Hier verwenden"
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -18159,6 +18235,7 @@ msgstr "Braun"
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/style/stick.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 #: crates/glint-views/src/plugins/page/surface/specks.rs
 msgid "Another color"
 msgstr "Andere Farbe"
@@ -19093,6 +19170,7 @@ msgstr "Stil"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
+#: crates/glint-views/src/plugins/page/surface/pad.rs
 msgid "Opacity"
 msgstr "Deckkraft"
 
@@ -21086,10 +21164,12 @@ msgid "Couldn't use the drawing"
 msgstr "Die Zeichnung konnte nicht verwendet werden"
 
 #: crates/glint-views/src/components/style/own.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Choose a file"
 msgstr "Datei auswählen"
 
 #: crates/glint-views/src/components/style/own.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
 msgid "Your drawing"
 msgstr "Ihre Zeichnung"
 
@@ -21153,6 +21233,16 @@ msgstr "Kartenfarbe"
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Rows and tiles on cards, and shelves"
 msgstr "Zeilen und Kacheln auf Karten sowie Regale"
+
+#: crates/glint-views/src/components/style/point.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "{what} on {part}: {ratio} to 1"
+msgstr "{what} auf {part}: {ratio} zu 1"
+
+#: crates/glint-views/src/components/style/point.rs
+#: crates/glint-views/src/plugins/page/surface/contrast.rs
+msgid "{what} on {part}: {ratio} to 1, hard to read"
+msgstr "{what} auf {part}: {ratio} zu 1, schwer lesbar"
 
 #: crates/glint-views/src/components/style/point.rs
 #: crates/glint-views/src/plugins/page/looks.rs
@@ -21325,6 +21415,7 @@ msgstr "Bild {n} entfernen"
 
 #: crates/glint-views/src/components/style/stick/more.rs
 #: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
 msgid "Duplicate"
 msgstr "Duplizieren"
 
@@ -21379,6 +21470,7 @@ msgstr "Sticker ziehen"
 
 #: crates/glint-views/src/components/style/stick/window.rs
 #: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
 msgid "Turn"
 msgstr "Drehen"
 
@@ -27381,14 +27473,6 @@ msgstr "Nebentext"
 msgid "Highlight"
 msgstr "Hervorhebung"
 
-#: crates/glint-views/src/plugins/page/surface/contrast.rs
-msgid "{what} on {part}: {ratio} to 1"
-msgstr "{what} auf {part}: {ratio} zu 1"
-
-#: crates/glint-views/src/plugins/page/surface/contrast.rs
-msgid "{what} on {part}: {ratio} to 1, hard to read"
-msgstr "{what} auf {part}: {ratio} zu 1, schwer lesbar"
-
 #. a title over choices: with which eyes the colors are looked at.
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "How it is seen"
@@ -27513,6 +27597,176 @@ msgstr "{rows} × {columns}"
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Points"
 msgstr "Punkte"
+
+#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "The light"
+msgstr "Das Licht"
+
+#. one of three things to take hold of in the window: the wind that snow and leaves drift with.
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "The wind"
+msgstr "Der Wind"
+
+#. the name of a choice for a screen reader: stickers, the light or the wind.
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "What to take hold of"
+msgstr "Was sich greifen lässt"
+
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid ""
+"Drag the sun in the window to where the light comes from, and the end of its "
+"arrow for how strong it is."
+msgstr ""
+"Ziehen Sie die Sonne im Fenster dorthin, wo das Licht herkommt, und das Ende "
+"ihres Pfeils so weit, wie es stark sein soll."
+
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid ""
+"Drag the end of an arrow in the window to where they go: the farther, the "
+"faster."
+msgstr ""
+"Ziehen Sie das Ende eines Pfeils im Fenster dorthin, wohin sie fliegen: je "
+"weiter, desto schneller."
+
+#. the name of a handle in the window: the sun, which is dragged to the corner or the side that the light comes from.
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "Where the light comes from"
+msgstr "Woher das Licht kommt"
+
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "How strong the light is"
+msgstr "Wie stark das Licht ist"
+
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "Where they go: {what}"
+msgstr "Wohin sie fliegen: {what}"
+
+#. what is chosen on a drawing, for a screen reader: "Shape 3 of 12".
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
+msgid "Shape {n} of {count}"
+msgstr "Form {n} von {count}"
+
+#. what is said beside the pointer while a picture file is held over a drawing pad.
+#: crates/glint-views/src/plugins/page/surface/pad/board.rs
+msgid "Draw on this"
+msgstr "Darauf zeichnen"
+
+#. a button of a drawing pad in a narrow panel: the drawing is shown as large as the window.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Draw over the whole window"
+msgstr "Über das ganze Fenster zeichnen"
+
+#. a button of a drawing pad: all that is drawn is taken away.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Take everything away"
+msgstr "Alles entfernen"
+
+#. a button of a drawing pad: the shape is drawn over the one that was in front of it.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "One forward"
+msgstr "Eine Ebene nach vorn"
+
+#. a button of a drawing pad: the shape is drawn under the one that was behind it.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "One backward"
+msgstr "Eine Ebene nach hinten"
+
+#. a button of a drawing pad: left and right of the shape change places, as in a mirror.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Mirror"
+msgstr "Spiegeln"
+
+#. a button of a drawing pad: the shape is turned by 90 degrees.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Turn by a quarter"
+msgstr "Um ein Viertel drehen"
+
+#. how many small squares there are along the longer side of a drawing that is made of them.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Pixels along the longer side"
+msgstr "Pixel entlang der längeren Seite"
+
+#. what a drawing pad does while something is drawn: it draws it again on the other side, round the middle and so on.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Symmetry"
+msgstr "Symmetrie"
+
+#. a color for a drawing of a folder: the one that each kind of folder has.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "The folder's own color"
+msgstr "Die eigene Farbe des Ordners"
+
+#. a color for a drawing of a folder: the one that each kind of folder has, but lighter.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "The folder's own color, lighter"
+msgstr "Die eigene Farbe des Ordners, heller"
+
+#. a color for a drawing of a folder: the one that each kind of folder has, but darker.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "The folder's own color, darker"
+msgstr "Die eigene Farbe des Ordners, dunkler"
+
+#. what a color is for on a drawing pad: what shapes are filled with.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Inside"
+msgstr "Innen"
+
+#. the name of a choice: whether the ends and the corners of a line are round or sharp.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Ends of lines"
+msgstr "Enden der Linien"
+
+#. a switch of a drawing pad for the picture of a folder: Glint puts a small sign on the drawing that says which folder it is, such as a note for Music.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "A place for the sign"
+msgstr "Ein Platz für das Zeichen"
+
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "What says which kind it is goes there"
+msgstr "Dorthin kommt, was zeigt, welche Art von Ordner es ist"
+
+#. a switch of a drawing pad for a frame round a part of the window: its sides are repeated where they are longer than the drawing, in place of being drawn out.
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Repeat the sides"
+msgstr "Seiten wiederholen"
+
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "What is outside of the dashed box is the frame"
+msgstr "Was außerhalb des gestrichelten Rechtecks liegt, ist der Rahmen"
+
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid ""
+"Press for each corner, and drag for a curve. A press on the first one closes "
+"the path, Enter ends it."
+msgstr ""
+"Klicken Sie für jede Ecke, und ziehen Sie für eine Kurve. Ein Klick auf die "
+"erste schließt den Pfad, Enter beendet ihn."
+
+#: crates/glint-views/src/plugins/page/surface/pad/rows.rs
+msgid "Press a shape to move it, to size it or to give it another color."
+msgstr ""
+"Klicken Sie auf eine Form, um sie zu verschieben, ihre Größe zu ändern oder "
+"ihr eine andere Farbe zu geben."
+
+#. the name of a slider: how many times what is drawn is there again, turned round the middle.
+#: crates/glint-views/src/plugins/page/surface/pad.rs
+msgid "How many times round"
+msgstr "Wie oft rundherum"
+
+#. the name of a slider: how many corners a polygon has, or how many points a star.
+#: crates/glint-views/src/plugins/page/surface/pad.rs
+msgid "How many corners"
+msgstr "Wie viele Ecken"
+
+#. the name of a slider: how round the corners of a rectangle are that is drawn.
+#: crates/glint-views/src/plugins/page/surface/pad.rs
+msgid "How round its corners are"
+msgstr "Wie rund die Ecken sind"
+
+#: crates/glint-views/src/plugins/page/surface/pad.rs
+msgid "There is no room for another drawing"
+msgstr "Für eine weitere Zeichnung ist kein Platz"
 
 #: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Kinds of places"

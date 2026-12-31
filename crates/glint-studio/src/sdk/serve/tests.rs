@@ -230,6 +230,8 @@ fn everything(has: &Rc<RefCell<Has>>, given: &Stay) -> View {
                 looks::specks(),
                 looks::day(),
                 looks::places(),
+                looks::handles(),
+                looks::pad("scene"),
             ],
         )
     })
@@ -282,7 +284,9 @@ fn a_page_with_everything_is_one_that_glint_reads() {
             "surface 3",
             "surface 4",
             "surface 5",
-            "surface 6"
+            "surface 6",
+            "surface 7",
+            "surface 8"
         ]
     );
     assert_eq!(
@@ -331,8 +335,12 @@ fn a_page_with_everything_is_one_that_glint_reads() {
             json!({"id": "surface 2", "surface": {"kind": "contrast"}})
         )
     );
-    let kinds = [3, 4, 5, 6].map(|nth| glint.block(page, &format!("surface {nth}"))["surface"]["kind"].clone());
-    assert_eq!(json!(kinds), json!(["blocks", "specks", "day", "places"]));
+    let kinds = [3, 4, 5, 6, 7].map(|nth| glint.block(page, &format!("surface {nth}"))["surface"]["kind"].clone());
+    assert_eq!(json!(kinds), json!(["blocks", "specks", "day", "places", "handles"]));
+    assert_eq!(
+        glint.block(page, "surface 8")["surface"],
+        json!({"kind": "pad", "of": "scene"})
+    );
     assert_eq!(glint.texts(page)[2], "````rust\nfn main() {}\n```\n````");
     assert!(glint.logged.borrow().is_empty());
 }

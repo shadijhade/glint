@@ -246,8 +246,13 @@ impl Specks {
         cx.notify();
     }
 
+    /// The number of the kind that is changed.
+    pub(super) const fn chosen(&self) -> usize {
+        self.chosen
+    }
+
     /// Another kind is the one that is changed.
-    fn choose(&mut self, nth: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn choose(&mut self, nth: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.chosen = nth;
         self.choosing = None;
         self.mixing = None;
@@ -376,7 +381,7 @@ impl Specks {
     }
 
     /// A small picture of what specks are.
-    fn picture(specks: &Emitter, side: f32, cx: &App) -> AnyElement {
+    pub(super) fn picture(specks: &Emitter, side: f32, cx: &App) -> AnyElement {
         let color = specks
             .inks
             .of(0)
@@ -403,7 +408,7 @@ impl Specks {
     }
 
     /// What specks are called.
-    fn name(specks: &Emitter) -> SharedString {
+    pub(super) fn name(specks: &Emitter) -> SharedString {
         match &specks.draw {
             Mote::Speck(speck) => i18n::translate(speck.name()),
             Mote::Motif(motif) => motif.text().into(),
@@ -578,7 +583,7 @@ impl Specks {
             .selected(self.mixing.is_some() || own_color(&inks).is_some())
             .on_click(cx.listener(|this, _, window, cx| this.mix(window, cx)));
         let choice = col()
-            .items_start()
+            .align_start()
             .gap(space(2.))
             .child(choice)
             .child(own)
@@ -738,6 +743,6 @@ impl Render for Specks {
             parts.push(note.into_any_element());
         }
         parts.push(Self::starts(cx));
-        col().w_full().items_start().gap(space(3.)).children(parts)
+        col().w_full().align_start().gap(space(3.)).children(parts)
     }
 }

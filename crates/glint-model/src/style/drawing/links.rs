@@ -187,7 +187,7 @@ fn again(parts: &[Part]) -> Vec<bool> {
 }
 
 /// The parts in each part.
-fn inside(parts: &[Part]) -> Vec<Vec<usize>> {
+pub(super) fn inside(parts: &[Part]) -> Vec<Vec<usize>> {
     let mut inside = vec![Vec::new(); parts.len()];
     for (index, part) in parts.iter().enumerate() {
         if let Some(within) = part.within {

@@ -269,6 +269,8 @@ export default plugin({
                 looks.specks(),
                 looks.day(),
                 looks.places(),
+                looks.handles(),
+                looks.pad("scene"),
                 looks.changed(({ signal }) => signal.throwIfAborted()),
                 ui.button("Save", async () => console.log(await looks.save(theme, { over: true }))),
                 ui.button("Point", async () => console.log((await looks.point())?.options[0])),

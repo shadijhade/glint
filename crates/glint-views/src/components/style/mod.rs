@@ -11,7 +11,7 @@ pub(crate) mod choose;
 pub(crate) mod keep;
 pub(crate) mod knobs;
 pub(crate) mod live;
-mod own;
+pub(crate) mod own;
 pub(crate) mod paint;
 pub(crate) mod point;
 pub(crate) mod rows;

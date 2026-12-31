@@ -158,10 +158,34 @@ impl Drawings {
         own.or_else(|| self.in_mode(Self::of_pocket(None, front), dark))
     }
 
+    /// Whether a drawing can be called `name`: small letters of English, digits and lines between them, beginning with a letter.
+    #[must_use]
+    pub fn can_have(name: &str) -> bool {
+        is_name(name)
+    }
+
     /// The frames that parts of the window can have, by their names.
     #[must_use]
     pub const fn frames() -> [&'static str; 8] {
         FRAMES
+    }
+
+    /// Whether `name` is that of a frame, in either mode or in both.
+    #[must_use]
+    pub fn is_frame(name: &str) -> bool {
+        FRAMES.contains(&Self::of_both(name))
+    }
+
+    /// Whether the sign of a folder or of a kind of files is drawn on the one called `name`, where that has a place for it:
+    /// it is that of all folders, or of all files, or of one kind of them.
+    #[must_use]
+    pub fn takes_sign(name: &str) -> bool {
+        let name = Self::of_both(name);
+        let of = |all: &str| {
+            name.strip_prefix(all)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+        };
+        of(Self::FOLDER) || of(Self::FILE) || Self::is_of_ending(name)
     }
 
     /// The window's own buttons: the one that puts it away, the one that makes it large, and the one that closes it.

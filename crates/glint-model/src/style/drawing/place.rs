@@ -302,6 +302,15 @@ impl Matrix {
         f64::midpoint(turned, mirrored)
     }
 
+    /// How many times as long as it is it makes every line, whichever way that goes. `None` where some get longer than
+    /// others.
+    pub(super) fn scale(self) -> Option<f64> {
+        let Self { right, down, .. } = self;
+        let (long, other) = (right.0.hypot(right.1), down.0.hypot(down.1));
+        let aslant = (right.0 * down.0 + right.1 * down.1).abs();
+        ((long - other).abs() <= 1e-5 * long && aslant <= 1e-5 * long * long).then_some(long)
+    }
+
     /// Where it brings a point.
     pub(super) fn bring(self, (x, y): Point) -> Point {
         let Self { right, down, start } = self;

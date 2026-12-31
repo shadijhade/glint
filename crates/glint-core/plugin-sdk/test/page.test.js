@@ -146,6 +146,8 @@ test("a page with each block is as Glint reads it", async () => {
             looks.specks(),
             looks.day(),
             looks.places(),
+            looks.handles(),
+            looks.pad("scene"),
             looks.changed(nothing),
             ui.dropped("Read it", nothing, { types: ["json", "Yaml"] }),
             ui.button("Undo", nothing, { icon: "undo-2", small: true, keys: "Ctrl+Z" }),

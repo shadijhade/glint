@@ -61,5 +61,7 @@ export const looks = {
     specks: () => ({ surface: { kind: "specks" } }),
     day: () => ({ surface: { kind: "day" } }),
     places: () => ({ surface: { kind: "places" } }),
+    handles: () => ({ surface: { kind: "handles" } }),
+    pad: (of) => ({ surface: { kind: "pad", of } }),
     changed: (change) => ({ changed: change }),
 };

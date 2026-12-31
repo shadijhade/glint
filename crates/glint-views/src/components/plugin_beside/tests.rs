@@ -24,6 +24,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+mod handles;
+mod pad;
 mod scenery;
 mod surfaces;
 

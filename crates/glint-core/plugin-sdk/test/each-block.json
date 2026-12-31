@@ -550,6 +550,19 @@
       }
     },
     {
+      "id": "surface 8",
+      "surface": {
+        "kind": "handles"
+      }
+    },
+    {
+      "id": "surface 9",
+      "surface": {
+        "kind": "pad",
+        "of": "scene"
+      }
+    },
+    {
       "id": "changed",
       "changed": "changed"
     },

@@ -115,7 +115,7 @@ impl PluginBeside {
     /// What the page lays over the rest of the window: what outlines the part that is pointed at, or handles.
     #[must_use]
     pub fn overlay(&self, cx: &App) -> Option<AnyElement> {
-        self.shown(cx)?.read(cx).overlay()
+        self.shown(cx)?.read(cx).overlay(cx)
     }
 
     fn shown<'a>(&self, cx: &'a App) -> Option<&'a Entity<PluginPage>> {

@@ -236,7 +236,7 @@ impl Places {
         let name = div().text_size(theme::size::SM).child(now.paint().label());
         let controls = col()
             .w_full()
-            .items_start()
+            .align_start()
             .gap(space(2.))
             .child(choice)
             .child(row_start().gap(space(2.)).child(name).children(forget))
@@ -409,6 +409,6 @@ impl Render for Places {
             }
             Some(kind) => parts.extend(self.controls(kind, cx)),
         }
-        col().w_full().items_start().gap(space(3.)).children(parts)
+        col().w_full().align_start().gap(space(3.)).children(parts)
     }
 }

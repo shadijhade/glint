@@ -3,15 +3,13 @@
 //! and the line that it is on is drawn meanwhile.
 
 use super::{Stick, all, change};
-use crate::components::style::point::begins_at;
+use crate::components::style::point::{DOT, begins_at, dot, holds};
 use crate::kit::prelude::*;
 use crate::{art, i18n, state, t, theme};
 use glint_model::num::{nearest_f64, saturating_i16, saturating_u16};
 use glint_model::style::craft::snap::{self, Frame, Snap};
 use glint_model::style::{Moves, Spot, Sticker};
 
-/// How large the dot is that a sticker is sized or turned by.
-const DOT: f32 = 14.;
 /// How far over its outline the dot is that a sticker is turned by.
 const TURN_AT: f32 = 26.;
 
@@ -100,7 +98,7 @@ impl Stick {
             .absolute()
             .inset_0()
             .child(begins_at(&self.from))
-            .child(self.follows(cx))
+            .child(holds(self.held.is_some(), Self::dragged, Self::lets_go_of, cx))
             .children(self.lines(t))
             .children(outlines)
             .children(dots)
@@ -171,42 +169,27 @@ impl Stick {
     /// The dots that the chosen ones are sized and turned by, on the box `round` all of them, and the point that one alone
     /// swings round.
     fn dots(&self, round: Bounds<Pixels>, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let (color, ground) = (t.primary, t.background);
-        let shadow = theme::elevation::raised(cx);
+        let color = t.primary;
         let is_one = self.along.is_empty();
         let chosen = self.chosen.and_then(|nth| all(cx).get(nth)).cloned();
         let turns = !is_one || chosen.as_ref().is_some_and(|sticker| art::turns(&sticker.draw));
-        let dot = |id: &'static str, name: SharedString, cursor: CursorStyle| {
-            div()
-                .id(id)
-                .role(Role::Button)
-                .aria_label(name)
-                .test_support()
-                .absolute()
-                .size(px(DOT))
-                .rounded_full()
-                .bg(ground)
-                .border_2()
-                .border_color(color)
-                .shadow(shadow.clone())
-                .occlude()
-                .cursor(cursor)
-        };
-        let sizes = dot("sticker-sizes", t!("Size"), CursorStyle::ResizeUpLeftDownRight)
+        let sizes = dot("sticker-sizes", t!("Size"), CursorStyle::ResizeUpLeftDownRight, cx)
             .right(px(-DOT / 2.))
             .bottom(px(-DOT / 2.))
-            .on_mouse_down(MouseButton::Left, Self::grab(Hold::Size, cx));
+            .on_mouse_down(MouseButton::Left, Self::grab(Hold::Size, cx))
+            .test_support();
         let turning = turns.then(|| {
-            dot("sticker-turns", t!("Turn"), CursorStyle::ClosedHand)
+            dot("sticker-turns", t!("Turn"), CursorStyle::ClosedHand, cx)
                 .left(round.size.width / 2. - px(DOT / 2.))
                 .top(px(-TURN_AT))
                 .on_mouse_down(MouseButton::Left, Self::grab(Hold::Turn, cx))
+                .test_support()
         });
         let swings = chosen.filter(|sticker| is_one && sticker.moves == Moves::Swings);
         let pivot = swings.map(|sticker| {
             let (across, down) = seen_at(sticker.pivot);
             // For translators: the name of a point on a sticker that swings: the point that it hangs from.
-            dot("sticker-pivot", t!("Hangs from"), CursorStyle::Crosshair)
+            dot("sticker-pivot", t!("Hangs from"), CursorStyle::Crosshair, cx)
                 .left(round.size.width * across - px(DOT / 2.))
                 .top(round.size.height * down - px(DOT / 2.))
                 .flex()
@@ -214,6 +197,7 @@ impl Stick {
                 .justify_center()
                 .child(div().size(px(4.)).rounded_full().bg(color))
                 .on_mouse_down(MouseButton::Left, Self::grab(Hold::Pivot, cx))
+                .test_support()
         });
         div()
             .absolute()
@@ -266,7 +250,7 @@ impl Stick {
     }
 
     /// The pointer has let go of them.
-    fn lets_go_of(&mut self, cx: &mut Context<Self>) {
+    fn lets_go_of(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         let Some(held) = self.held.take() else {
             return;
         };
@@ -278,39 +262,7 @@ impl Stick {
         cx.notify();
     }
 
-    /// Follows the pointer wherever it is while it holds a sticker.
-    fn follows(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (held, this) = (self.held.is_some(), cx.weak_entity());
-        canvas(
-            |_, _, _| {},
-            move |_, (), window, _| {
-                if !held {
-                    return;
-                }
-                let up = this.clone();
-                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Capture {
-                        this.update(cx, |this, cx| this.dragged(event, cx)).ok();
-                        cx.stop_propagation();
-                    }
-                });
-                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Capture {
-                        up.update(cx, Self::lets_go_of).ok();
-                    }
-                });
-            },
-        )
-        .absolute()
-        .size_full()
-    }
-
     fn dragged(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        if event.pressed_button != Some(MouseButton::Left) {
-            // A button let go outside the window never said so.
-            self.lets_go_of(cx);
-            return;
-        }
         let Some(held) = &mut self.held else {
             return;
         };

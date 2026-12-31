@@ -294,7 +294,7 @@ impl Composer {
         let words = col()
             .flex_1()
             .min_w_0()
-            .items_start()
+            .align_start()
             .child(div().text_size(theme::size::SM).child(name.clone()))
             .children(hint.map(|hint| {
                 div()
@@ -410,7 +410,7 @@ impl Composer {
         .selected(is_mixed.is_some() || matches!(now, Some(Source::Color(_))))
         .on_click(cx.listener(move |this, _, window, cx| this.mix(nth, window, cx)));
         let choice = col()
-            .items_start()
+            .align_start()
             .gap(space(2.))
             .child(row_start().flex_wrap().gap(space(2.)).child(choice).child(own))
             .children(is_mixed.map(|(_, mixer, _)| mixer.clone()));

@@ -10,8 +10,10 @@ use crate::theme;
 use crate::{art, core_bridge, state, t};
 use glint_model::store::Settings;
 use glint_model::style::{Color, Drawing, DrawingError, Drawings, Ink, Role};
+use gpui_kit::AsyncWindowContext;
 use std::io::Read as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// More of a file than this is no drawing for a theme.
 const MOST_READ: u64 = 2 * 1024 * 1024;
@@ -20,7 +22,7 @@ const MOST_COLORS: usize = 10;
 
 /// Why a file couldn't be taken for a drawing.
 #[derive(Debug, thiserror::Error)]
-pub(super) enum ReadError {
+enum ReadError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
@@ -32,7 +34,7 @@ pub(super) enum ReadError {
 /// # Errors
 ///
 /// When the file can't be read, or isn't a drawing.
-pub(super) fn read(path: &Path) -> Result<Drawing, ReadError> {
+fn read(path: &Path) -> Result<Drawing, ReadError> {
     let mut text = Vec::new();
     std::fs::File::open(path)?.take(MOST_READ).read_to_end(&mut text)?;
     let text = String::from_utf8(text).map_err(|_| DrawingError::NotSvg)?;
@@ -70,6 +72,17 @@ pub(super) fn ask_and(
     after: impl FnOnce(&mut App) + 'static,
 ) {
     let name = name.into();
+    pick(window, cx, move |drawing, _, cx| {
+        state::update(cx, |s| {
+            s.style.drawings = s.style.drawings.with(&name, Some(drawing));
+            then(s);
+        });
+        after(cx);
+    });
+}
+
+/// Asks for an SVG file, and has `then` take the drawing in it.
+pub(crate) fn pick(window: &mut Window, cx: &mut App, then: impl FnOnce(Drawing, &mut Window, &mut App) + 'static) {
     let options = Options::new()
         .title(t!("Choose a drawing"))
         // For translators: the kind of file that is asked for, a picture made of shapes.
@@ -78,23 +91,31 @@ pub(super) fn ask_and(
     let picked = pickers::open_file(options);
     window
         .spawn(cx, async move |cx| {
-            let Some(path) = pickers::chosen(picked, cx).await else {
-                return;
-            };
-            let drawing = cx.background_spawn(async move { read(Path::new(&path)) }).await;
-            cx.update(|window, cx| match drawing {
-                Ok(drawing) => {
-                    state::update(cx, |s| {
-                        s.style.drawings = s.style.drawings.with(&name, Some(drawing));
-                        then(s);
-                    });
-                    after(cx);
-                }
-                Err(error) => widgets::bad(window, cx, t!("Couldn't use the drawing"), error.to_string()),
-            })
-            .ok();
+            if let Some(path) = pickers::chosen(picked, cx).await {
+                takes(path.into(), then, cx).await;
+            }
         })
         .detach();
+}
+
+/// Reads the SVG file at `path`, and has `then` take the drawing in it.
+pub(crate) fn open(
+    path: PathBuf,
+    window: &mut Window,
+    cx: &mut App,
+    then: impl FnOnce(Drawing, &mut Window, &mut App) + 'static,
+) {
+    window.spawn(cx, async move |cx| takes(path, then, cx).await).detach();
+}
+
+/// Has `then` take the drawing in the file at `path`. Where there is none, the person is told why.
+async fn takes(path: PathBuf, then: impl FnOnce(Drawing, &mut Window, &mut App), cx: &mut AsyncWindowContext) {
+    let drawing = cx.background_spawn(async move { read(&path) }).await;
+    cx.update(|window, cx| match drawing {
+        Ok(drawing) => then(drawing, window, cx),
+        Err(error) => widgets::bad(window, cx, t!("Couldn't use the drawing"), error.to_string()),
+    })
+    .ok();
 }
 
 /// What there is to choose about the drawing that is used as `name`: another file for it, none where that `can_go`, and which
@@ -130,10 +151,30 @@ pub(super) fn row(name: &str, can_go: bool, s: &Settings, t: &theme::Tokens, cx:
 
 /// The colors a drawing has, each with the theme's to put in its place.
 pub(super) fn recolored(name: &SharedString, drawing: &Drawing, t: &theme::Tokens, cx: &App) -> Option<AnyElement> {
-    let colors = drawing.colors();
+    let name = name.clone();
+    let give = move |color: Color, role: Role, cx: &mut App| {
+        state::update(cx, |s| {
+            let drawings = &s.style.drawings;
+            if let Some(drawing) = drawings.get(&name) {
+                let recolored = drawing.with(color, Ink::Of(role));
+                s.style.drawings = drawings.with(&name, Some(recolored));
+            }
+        });
+    };
+    given(drawing.colors(), give, t, cx)
+}
+
+/// `colors` of a drawing, each with the theme's to `give` it to.
+pub(crate) fn given(
+    colors: Vec<Color>,
+    give: impl Fn(Color, Role, &mut App) + 'static,
+    t: &theme::Tokens,
+    cx: &App,
+) -> Option<AnyElement> {
     if colors.is_empty() {
         return None;
     }
+    let give: Give = Rc::new(give);
     let rows = colors.into_iter().take(MOST_COLORS).enumerate().map(|(nth, color)| {
         row_start()
             .flex_wrap()
@@ -148,7 +189,7 @@ pub(super) fn recolored(name: &SharedString, drawing: &Drawing, t: &theme::Token
                 .size(space(3.5))
                 .text_color(t.muted_foreground),
             )
-            .child(roles(name, nth, color, t, cx))
+            .child(roles(&give, nth, color, t, cx))
     });
     Some(stacked_row(
         t!("Colors of the drawing"),
@@ -158,15 +199,18 @@ pub(super) fn recolored(name: &SharedString, drawing: &Drawing, t: &theme::Token
     ))
 }
 
+/// Puts one of the theme's colors in the place of a drawing's.
+type Give = Rc<dyn Fn(Color, Role, &mut App)>;
+
 /// The theme's colors, to put in the place of the drawing's `color`.
-fn roles(name: &SharedString, nth: usize, color: Color, t: &theme::Tokens, cx: &App) -> Div {
+fn roles(give: &Give, nth: usize, color: Color, t: &theme::Tokens, cx: &App) -> Div {
     let ring = t.ring;
     row_start()
         .flex_wrap()
         .gap(px(2.))
         .children(Role::ALL.iter().map(|&role| {
             let label = crate::i18n::translate(role.name());
-            let (tip, name) = (label.clone(), name.clone());
+            let (tip, give) = (label.clone(), give.clone());
             div()
                 .id(widgets::id(&["look-role", &nth.to_string(), role.slot()]))
                 .role(gpui_kit::Role::Button)
@@ -181,15 +225,7 @@ fn roles(name: &SharedString, nth: usize, color: Color, t: &theme::Tokens, cx: &
                 .hover(move |style| style.border_color(ring))
                 .focus_visible(move |style| style.border_color(ring))
                 .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-                .on_click(move |_, _, cx| {
-                    state::update(cx, |s| {
-                        let drawings = &s.style.drawings;
-                        if let Some(drawing) = drawings.get(&name) {
-                            let recolored = drawing.with(color, Ink::Of(role));
-                            s.style.drawings = drawings.with(&name, Some(recolored));
-                        }
-                    });
-                })
+                .on_click(move |_, _, cx| give(color, role, cx))
                 .child(swatch(theme::as_color(theme::ink(Ink::Of(role), cx)), t).size(space(3.5)))
         }))
 }

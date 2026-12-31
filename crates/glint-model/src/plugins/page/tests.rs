@@ -206,6 +206,8 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
         ("surface 5", "Specks"),
         ("surface 6", "Day"),
         ("surface 7", "Places"),
+        ("surface 8", "Handles"),
+        ("surface 9", r#"Pad { of: "scene" }"#),
         ("changed", "then changed"),
         ("dropped", r#"["json", "yaml"] Read it then dropped"#),
         ("buttons", "4 buttons"),
@@ -371,11 +373,17 @@ fn a_page_has_what_the_look_is_made_with_by_hand() {
         Surface::Fill { of: "window".into() }
     );
     assert_eq!(surface(json!({"kind": "contrast"})), Surface::Contrast);
+    assert_eq!(surface(json!({"kind": "handles"})), Surface::Handles);
+    let pad = |name: &str| surface(json!({"kind": "pad", "of": name}));
+    assert_eq!(pad("scene"), Surface::Pad { of: "scene".into() });
+    assert!(pad("scene").is_like(&pad("scene")) && !pad("scene").is_like(&pad("folder")));
     // What a later Glint has is nothing here, and nothing is wrong with the page.
     assert_eq!(block(json!({"surface": {"kind": "hologram", "depth": 3}})), What::Later);
     let wrong = |surface: Json| Page::read(json!([{"surface": surface}]), Arc::default()).expect_err("it is wrong");
     let said = wrong(json!({"kind": "fill", "of": "sky"})).to_string();
     assert!(said.contains("`sky` is no color of a look"), "{said}");
+    let said = wrong(json!({"kind": "pad", "of": "../scene"})).to_string();
+    assert!(said.contains("`../scene` is no name of a drawing"), "{said}");
     let said = wrong(json!({"kind": "wheel", "handles": []})).to_string();
     assert!(said.contains("0 handles"), "{said}");
     let said = wrong(json!({"kind": "wheel", "handles": [handle(0.2, &["sky"])]})).to_string();

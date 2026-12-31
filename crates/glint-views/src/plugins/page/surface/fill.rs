@@ -661,7 +661,7 @@ impl Render for Blend {
         let can_go = way.has_stops() && fill.colors().len() > 2;
         let mixer = col()
             .w_full()
-            .items_start()
+            .align_start()
             .gap(space(2.))
             .child(self.mixer.clone())
             .when(can_go, |mixer| {

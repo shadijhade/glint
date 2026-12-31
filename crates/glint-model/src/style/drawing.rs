@@ -12,7 +12,11 @@
 //! - `links` follows what refers to what, cuts circles, and leaves out what is never seen,
 //! - `measure` finds how large all of it is, and refuses what would take too long to draw or too much room,
 //! - `writer` writes what is left.
+//!
+//! What is drawn by hand goes the other way too: `apart` takes a drawing apart into its shapes (`shape`), which can be
+//! changed and written as a drawing again.
 
+mod apart;
 mod kinds;
 mod links;
 mod markup;
@@ -22,6 +26,7 @@ mod outline;
 mod paint;
 mod parts;
 mod place;
+mod shape;
 mod sheet;
 #[cfg(test)]
 mod tests;
@@ -38,6 +43,10 @@ use place::View;
 use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::sync::Arc;
+
+pub use apart::{Board, Mark, Middle};
+pub(in crate::style) use shape::short;
+pub use shape::{Area, Dye, Ends, Loop, Paint, Shape, Spot, Way};
 
 /// How often what was written is read again before it has to come out as it went in. Leaving one thing out can leave
 /// another of no use, and that goes the next time.
@@ -228,11 +237,19 @@ impl Drawing {
     /// It with `ink` wherever it has the color `from`.
     #[must_use]
     pub fn with(&self, from: Color, ink: Ink) -> Self {
-        let to = match ink {
-            Ink::Of(role) => Flat::Named(Named::of(role)),
-            Ink::Is(color) => Flat::Fixed(color, 1.),
-        };
-        let changed = self.with_paint(from, to);
+        self.dyed(
+            from,
+            match ink {
+                Ink::Of(role) => Dye::of(role),
+                Ink::Is(color) => Dye::Is(color),
+            },
+        )
+    }
+
+    /// It with `dye` wherever it has the color `from`.
+    #[must_use]
+    pub fn dyed(&self, from: Color, dye: Dye) -> Self {
+        let changed = self.with_paint(from, dye.into());
         // What was read once reads again.
         changed.unwrap_or_else(|_| self.clone())
     }

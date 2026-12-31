@@ -3,7 +3,7 @@
 
 use super::super::{Emitter, FadeCurve, Ink, Mote, Motif, Role, SpawnEdge, Speck, choice};
 use crate::english;
-use crate::num::saturating_i16;
+use crate::num::{nearest_f32, nearest_f64, saturating_i16};
 use crate::wallpaper::Percent;
 use serde::{Deserialize, Serialize};
 
@@ -132,6 +132,17 @@ impl Start {
     }
 }
 
+/// How far down the window the arrows begin, over it, that say how each kind of specks goes: from 0 at its top to 1 at its
+/// foot.
+const BEGINS: f32 = 0.62;
+
+/// Where the arrow of the kind `nth` of `count` begins, over the window: from 0 at the start and the top of it to 1 at its
+/// end and its foot. They stand side by side.
+#[must_use]
+pub fn begins(nth: usize, count: usize) -> (f32, f32) {
+    (nearest_f32((nearest_f64(nth) + 1.) / (nearest_f64(count) + 1.)), BEGINS)
+}
+
 /// Where the end of the arrow is that says how specks go: how far across and down, each from -1 to 1. Slow ones have
 /// the more of the way for themselves, since that is what most are.
 #[must_use]
@@ -178,6 +189,12 @@ mod tests {
         let written = serde_json::to_value(&all).unwrap();
         let read: Emitters = serde_json::from_value(written).unwrap();
         assert_eq!(read.to_vec(), all);
+    }
+
+    #[test]
+    fn the_arrows_of_all_kinds_stand_side_by_side() {
+        let across: Vec<f32> = (0..3).map(|nth| begins(nth, 3).0).collect();
+        assert_eq!((across, begins(0, 1).0), (vec![0.25, 0.5, 0.75], 0.5));
     }
 
     #[test]

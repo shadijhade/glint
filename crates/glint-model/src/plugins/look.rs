@@ -5,7 +5,7 @@ use super::picture::Source;
 use crate::num::nearest_f32;
 use crate::store::Theme;
 use crate::style::craft::wheel::{LIGHTS, Rule};
-use crate::style::{Color, Fill, Motif, ThemeFile, make};
+use crate::style::{Color, Drawings, Fill, Motif, ThemeFile, make};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -440,6 +440,14 @@ pub enum Surface {
     Day,
     /// The kinds of places that the look can be another in.
     Places,
+    /// What is taken hold of in the window itself: the stickers, the place that the light comes from and how strong it is,
+    /// and the wind that things drift with.
+    Handles,
+    /// A pad to draw on by hand, for one of the look's drawings.
+    Pad {
+        /// The name of the drawing. One that isn't there yet begins empty.
+        of: String,
+    },
     /// One that this version of Glint doesn't know.
     #[serde(other)]
     Later,
@@ -473,12 +481,15 @@ impl Surface {
                 wheel.turns.retain(|turn| turn.is_finite());
             }
             Self::Fill { of } if !is_paint(of) => return Err(format!("`{of}` is no color of a look")),
+            Self::Pad { of } if !Drawings::can_have(of) => return Err(format!("`{of}` is no name of a drawing")),
             Self::Fill { .. }
             | Self::Contrast
             | Self::Blocks
             | Self::Specks
             | Self::Day
             | Self::Places
+            | Self::Handles
+            | Self::Pad { .. }
             | Self::Later => {}
         }
         Ok(self)
@@ -488,7 +499,9 @@ impl Surface {
     #[must_use]
     pub fn is_like(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Fill { of }, Self::Fill { of: others }) => of == others,
+            (Self::Fill { of }, Self::Fill { of: others }) | (Self::Pad { of }, Self::Pad { of: others }) => {
+                of == others
+            }
             _ => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }

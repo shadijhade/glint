@@ -12,21 +12,21 @@ use glint_model::wallpaper::Percent;
 use gpui_kit::{Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent};
 
 /// A page with this one, which hears when the look is another.
-fn page(kind: &str) -> String {
+pub(super) fn page(kind: &str) -> String {
     format!(r#"[{{"id": "made", "surface": {{"kind": "{kind}"}}}}, {{"id": "changed", "changed": "look"}}]"#)
 }
 
-fn style(w: &mut World) -> Style {
+pub(super) fn style(w: &mut World) -> Style {
     w.visual.update(|_, cx| state::settings(cx).style.clone())
 }
 
-fn change(w: &mut World, change: impl FnOnce(&mut Style)) {
+pub(super) fn change(w: &mut World, change: impl FnOnce(&mut Style)) {
     w.visual.update(|_, cx| state::update(cx, |s| change(&mut s.style)));
     w.settles();
 }
 
 /// The code is done with all that it heard.
-fn rests(w: &mut World, code: &Code) {
+pub(super) fn rests(w: &mut World, code: &Code) {
     w.settles();
     while code.is_waited_for() {
         code.ends(Ok(()), &mut w.visual);
@@ -58,7 +58,7 @@ fn brings(w: &mut World, id: &ElementId) {
 }
 
 /// A press on what is found by `id`.
-fn click(w: &mut World, code: &Code, id: impl Into<ElementId>) {
+pub(super) fn click(w: &mut World, code: &Code, id: impl Into<ElementId>) {
     let id = id.into();
     brings(w, &id);
     testing::click(&mut w.visual, id);
@@ -66,24 +66,24 @@ fn click(w: &mut World, code: &Code, id: impl Into<ElementId>) {
 }
 
 /// A press on the button that is called so in the code.
-fn button(w: &mut World, code: &Code, slot: &str) {
+pub(super) fn button(w: &mut World, code: &Code, slot: &str) {
     click(w, code, widgets::id(&["settings-button", slot]));
 }
 
-fn key(w: &mut World, code: &Code, key: &str) {
+pub(super) fn key(w: &mut World, code: &Code, key: &str) {
     press(&mut w.visual, key);
     rests(w, code);
 }
 
 /// The middle of what is found by `id`, which is seen then.
-fn middle(w: &mut World, id: impl Into<ElementId>) -> Point<Pixels> {
+pub(super) fn middle(w: &mut World, id: impl Into<ElementId>) -> Point<Pixels> {
     let id = id.into();
     brings(w, &id);
     testing::by_id(&mut w.visual, id).bounds().center()
 }
 
 /// The pointer takes what is at `from` to `to`, and lets go there.
-fn drag(w: &mut World, code: &Code, from: Point<Pixels>, to: Point<Pixels>) {
+pub(super) fn drag(w: &mut World, code: &Code, from: Point<Pixels>, to: Point<Pixels>) {
     let (left, none) = (MouseButton::Left, Modifiers::default());
     w.visual.simulate_mouse_down(from, left, none);
     testing::frames(&mut w.visual);

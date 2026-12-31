@@ -23,7 +23,7 @@ enum Source {
 
 /// A color by its name in a drawing: `@accent`, or `@accent-30` for that much of it on the window's own color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Named {
+pub struct Named {
     /// Which one it is.
     source: Source,
     /// How many hundredths of it there are. The rest is the window's color.
@@ -32,17 +32,20 @@ pub(super) struct Named {
 
 impl Named {
     /// The color of what the drawing is for.
-    const OWN: Self = Self {
-        source: Source::Own,
-        much: 100,
-    };
+    pub(super) const OWN: Self = Self::all_of(Source::Own);
+    /// That one, lighter.
+    pub(super) const LIGHT: Self = Self::all_of(Source::Light);
+    /// That one, darker.
+    pub(super) const DARK: Self = Self::all_of(Source::Dark);
+
+    /// The color itself.
+    const fn all_of(source: Source) -> Self {
+        Self { source, much: 100 }
+    }
 
     /// The one of the window that `role` is.
     pub(super) const fn of(role: Role) -> Self {
-        Self {
-            source: Source::Role(role),
-            much: 100,
-        }
+        Self::all_of(Source::Role(role))
     }
 
     /// The color `text` names in any case, which is written without its `@`.

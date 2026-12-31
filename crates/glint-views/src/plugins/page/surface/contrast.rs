@@ -172,13 +172,16 @@ impl Render for Readings {
             div()
                 .flex_1()
                 .min_w_0()
-                .truncate()
                 .text_center()
                 .text_size(theme::size::XXS)
                 .text_color(muted)
                 .child(name())
         });
-        let head = align_row(1.).w_full().child(div().w(NAMES).flex_none()).children(heads);
+        let head = align_row(1.)
+            .items_end()
+            .w_full()
+            .child(div().w(NAMES).flex_none())
+            .children(heads);
         let lines = (0..PARTS.len()).filter_map(|at| {
             let (name, ..) = PARTS.get(at)?;
             let (ground, inks) = Self::inks(at, eye, cx)?;
