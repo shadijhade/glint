@@ -15,7 +15,7 @@ mod pulse;
 mod tests;
 
 use crate::core_bridge::{self, CoreEvent};
-use crate::explorer::{self, DriveKind, ExplorerEvent};
+use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::state::{UiState, try_settings};
 pub use clip::clip_now;
@@ -445,7 +445,7 @@ impl Aware {
         Some(Roots(
             drives
                 .iter()
-                .map(|drive| (drive.path.to_lowercase(), drive.kind == DriveKind::Fixed))
+                .map(|drive| (drive.path.to_lowercase(), drive.kind.is_hard_disk()))
                 .collect(),
         ))
     }

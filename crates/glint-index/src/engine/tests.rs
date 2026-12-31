@@ -19,6 +19,7 @@ use std::path::Path;
 use std::sync::{Barrier, Condvar, PoisonError};
 
 mod disk;
+mod leaving;
 mod trim;
 mod watch;
 

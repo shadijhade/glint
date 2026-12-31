@@ -7,7 +7,7 @@
 use super::tree::{Kids, Tree};
 use crate::components::plugin_pages::Way;
 use crate::components::this_pc::{is_ejectable, portable_device};
-use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name, eject_name};
 use crate::i18n::{self, Separator};
 use crate::kit::ltr_unit;
 use crate::t;
@@ -977,6 +977,7 @@ fn section_of(kind: DriveKind) -> SidebarSection {
         DriveKind::Network => SidebarSection::Network,
         DriveKind::Wsl => SidebarSection::Linux,
         DriveKind::Fixed
+        | DriveKind::External(_)
         | DriveKind::Removable
         | DriveKind::Device
         | DriveKind::Cdrom
@@ -998,6 +999,7 @@ fn push_drive(rows: &mut Vec<Row>, i: &Inputs, d: &Drive) {
     } else {
         free
     };
+    let eject = is_ejectable(d.kind).then(|| eject_name(d, i.drives));
     let tree = if d.kind == DriveKind::Wsl {
         None
     } else {
@@ -1005,13 +1007,13 @@ fn push_drive(rows: &mut Vec<Row>, i: &Inputs, d: &Drive) {
     };
     rows.push(Row::Place(Place {
         glyph: Glyph::Drive(d.kind),
-        label: Label::Plain(name.clone().into()),
+        label: Label::Plain(name.into()),
         location: place.clone(),
         active: i.here(&place),
         detail,
         tree,
         capacity: (d.total != 0).then_some((d.total, d.free)),
-        eject: is_ejectable(d.kind).then_some(name),
+        eject,
         added: None,
         gutter: i.folder_tree,
         tile: false,

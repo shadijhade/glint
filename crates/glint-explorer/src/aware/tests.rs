@@ -5,7 +5,7 @@ use super::model::{Cache, INSIDE_FRESH, MOST_KEPT, OPENS_WITH_FRESH, Roots};
 use super::pulse::{Pulses, buckets};
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{ClipboardMode, Drive, Explorer, NavOptions};
+use crate::explorer::{ClipboardMode, Drive, DriveKind, Explorer, NavOptions};
 use crate::testing;
 use glint_model::aware::{Algo, Origin, Part, Sums, Verdict, copied_hash, verdict};
 use glint_model::entries::attr;

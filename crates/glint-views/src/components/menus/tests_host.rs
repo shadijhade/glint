@@ -913,12 +913,15 @@ fn a_folders_menu_takes_everything_out_of_it_and_a_links_does_not(cx: &mut TestA
 fn the_menu_of_a_usb_drive_ejects_it_and_no_other_place_offers_that(cx: &mut TestAppContext) {
     let _guard = english();
     let disk = host_disk();
-    let stick = Drive {
-        label: "Photos".into(),
-        kind: DriveKind::Removable,
-        ..drive("E:\\")
+    let of_kind = |path, label: &str, kind| Drive {
+        label: label.into(),
+        kind,
+        ..drive(path)
     };
-    disk.set_drives(vec![drive("C:\\"), stick]);
+    let stick = of_kind("E:\\", "Photos", DriveKind::Removable);
+    let films = of_kind("F:\\", "Films", DriveKind::External(2));
+    let music = of_kind("G:\\", "Music", DriveKind::External(2));
+    disk.set_drives(vec![drive("C:\\"), stick, films, music]);
     let mut rig = rig_on(cx, &disk, "C:\\x");
     let mut menu_of = |place: &str| {
         let (menus, place) = (rig.ui.menus.clone(), Location::parse(place));
@@ -926,11 +929,13 @@ fn the_menu_of_a_usb_drive_ejects_it_and_no_other_place_offers_that(cx: &mut Tes
             menus.update(cx, |m, cx| m.open_folder_menu(&place, at(100., 10.), window, cx));
         });
         rig.ui.frame();
-        find(&rig.ui.nodes(), "Safely eject Photos (E:)").is_some()
+        let ejects = |name: &&str| find(&rig.ui.nodes(), &format!("Safely eject {name}")).is_some();
+        ["Photos (E:)", "Films (F:) and Music (G:)"].into_iter().find(ejects)
     };
-    assert!(!menu_of("C:\\"));
-    assert!(!menu_of("E:\\2026"));
-    assert!(menu_of("E:\\"));
+    assert_eq!(menu_of("C:\\"), None);
+    assert_eq!(menu_of("E:\\2026"), None);
+    assert_eq!(menu_of("F:\\"), Some("Films (F:) and Music (G:)"));
+    assert_eq!(menu_of("E:\\"), Some("Photos (E:)"));
     rig.ui.click("Safely eject Photos (E:)");
     rig.ui.frame();
     assert_eq!(disk.ejected(), ["E:\\"]);

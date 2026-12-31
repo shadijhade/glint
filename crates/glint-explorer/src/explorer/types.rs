@@ -98,7 +98,7 @@ pub fn drive_name(drive: &Drive) -> String {
         DriveKind::Device => return drive.label.clone(),
         _ if !drive.label.is_empty() => drive.label.clone().into(),
         DriveKind::Fixed => crate::t!("Local Disk"),
-        DriveKind::Removable => crate::t!("USB Drive"),
+        DriveKind::External(_) | DriveKind::Removable => crate::t!("USB Drive"),
         DriveKind::Network => crate::t!("Network Drive"),
         DriveKind::Cdrom => crate::t!("DVD Drive"),
         DriveKind::Ram => crate::t!("RAM Disk"),
@@ -110,6 +110,17 @@ pub fn drive_name(drive: &Drive) -> String {
     } else {
         format!("{label} ({})", drive.path.strip_suffix('\\').unwrap_or(&drive.path))
     }
+}
+
+/// What goes when `drive` is ejected, by name: the drive, and with a USB hard disk the others of `drives` that are on it,
+/// as "Photos (E:) and Films (F:)".
+#[must_use]
+pub fn eject_name(drive: &Drive, drives: &[Drive]) -> String {
+    let goes_with_it = |other: &&Drive| {
+        matches!(drive.kind, DriveKind::External(_)) && other.kind == drive.kind && other.path != drive.path
+    };
+    let others = drives.iter().filter(goes_with_it).map(drive_name);
+    glint_model::i18n::list(&std::iter::once(drive_name(drive)).chain(others).collect::<Vec<_>>())
 }
 
 /// The drive whose root `location` is, in any case and with or without a closing separator.

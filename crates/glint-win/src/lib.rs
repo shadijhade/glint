@@ -18,6 +18,7 @@ pub mod delete_question;
 pub mod desktop;
 pub mod dialogs;
 mod direct3d;
+pub mod disks;
 mod error;
 pub mod file_dialog;
 pub mod files;

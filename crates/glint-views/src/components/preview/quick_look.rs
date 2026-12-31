@@ -125,7 +125,7 @@ fn go_to(path: &Path, explorer: &mut Explorer, cx: &mut Context<Explorer>) {
 
 /// Whether `path` is on a disk in this PC, or a stick: nothing is read ahead over a network.
 fn is_near(explorer: &Explorer, path: &Path) -> bool {
-    let here = |kind| matches!(kind, DriveKind::Fixed | DriveKind::Removable);
+    let here = |kind: DriveKind| kind.is_hard_disk() || kind == DriveKind::Removable;
     let mut drives = explorer.drives().iter();
     drives.any(|drive| here(drive.kind) && path.starts_with(&drive.path))
 }

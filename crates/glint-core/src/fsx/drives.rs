@@ -4,6 +4,7 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::paths::{base_name, into_text};
 use glint_win::com::Sta;
+use glint_win::disks::{self, Bus, Connection};
 use glint_win::network::mapped_share;
 use glint_win::shell::device;
 use glint_win::volumes::{self, DriveLetters, DriveType, NoDiskDialogs};
@@ -17,6 +18,9 @@ use std::time::{Duration, Instant};
 pub enum DriveKind {
     /// A fixed disk.
     Fixed,
+    /// A fixed disk to Windows that can be taken out, such as a USB hard disk or SSD, with the number that Windows has for
+    /// the disk. The drives with the same one are its partitions, and go together.
+    External(u32),
     /// A removable drive, such as a USB stick or a card.
     Removable,
     /// A mapped network drive.
@@ -31,6 +35,14 @@ pub enum DriveKind {
     Wsl,
     /// Anything else, or a drive Windows didn't answer for.
     Unknown,
+}
+
+impl DriveKind {
+    /// Whether it is on a hard disk or an SSD of this PC, one that can be taken out too.
+    #[must_use]
+    pub const fn is_hard_disk(self) -> bool {
+        matches!(self, Self::Fixed | Self::External(_))
+    }
 }
 
 /// A drive, a phone or a WSL distribution.
@@ -359,7 +371,26 @@ fn wsl_distros() -> Vec<Drive> {
     distros
 }
 
-/// What a drive says of itself. `so_far` is told its kind, for which no disk has to start.
+/// The number of the disk that the volume at `root` is on, if that disk can be taken out while the PC runs.
+pub(crate) fn external_disk(root: &Path) -> Option<u32> {
+    let disk = disks::number(root).ok()?;
+    let windows = std::env::var_os("SystemRoot")?;
+    let runs_windows = disks::number(Path::new(&windows).ancestors().last()?).is_ok_and(|number| number == disk);
+    can_be_taken_out(disks::connection(root).ok()?, runs_windows).then_some(disk)
+}
+
+/// Whether a disk that is connected so can be taken out while the PC runs. `runs_windows` is for the one with Windows on
+/// it, which a stick or a USB disk can be as well.
+///
+/// Windows' word alone isn't enough. It also expects a SATA disk in the PC to leave where the port can do that, which many
+/// mainboards say of all their ports, so only what is made for being plugged in and out counts.
+const fn can_be_taken_out(disk: Connection, runs_windows: bool) -> bool {
+    let is_plugged_in = matches!(disk.bus, Bus::Usb | Bus::FireWire | Bus::Sd);
+    is_plugged_in && disk.leaves && !runs_windows
+}
+
+/// What a drive says of itself. `so_far` is told its kind, for which no disk has to start: of a fixed one not yet whether
+/// it can be taken out, as the disk is asked for that.
 fn drive_info(letter: char, so_far: &dyn Fn(&Drive)) -> Drive {
     let mut drive = Drive::unknown(letter);
     let path = drive.path.clone();
@@ -375,6 +406,11 @@ fn drive_info(letter: char, so_far: &dyn Fn(&Drive)) -> Drive {
         DriveType::Unknown | DriveType::NoRoot => DriveKind::Unknown,
     };
     so_far(&drive);
+    if drive.kind == DriveKind::Fixed
+        && let Some(disk) = external_disk(root)
+    {
+        drive.kind = DriveKind::External(disk);
+    }
     let names = volumes::volume_names(root).unwrap_or_default();
     let space = volumes::space(root).unwrap_or_default();
     // A drive's names are shown, so they are text.
@@ -389,4 +425,29 @@ fn drive_info(letter: char, so_far: &dyn Fn(&Drive)) -> Drive {
     drive.total = space.total;
     drive.free = space.available;
     drive
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_disk_that_is_plugged_in_can_be_taken_out() {
+        let can = |bus, leaves, runs_windows| can_be_taken_out(Connection { bus, leaves }, runs_windows);
+        assert!(can(Bus::Usb, true, false), "a USB hard disk");
+        assert!(can(Bus::FireWire, true, false) && can(Bus::Sd, true, false));
+        assert!(!can(Bus::Usb, false, false), "a USB disk that is built in");
+        assert!(!can(Bus::Usb, true, true), "Windows runs from it");
+        // As Windows says of every disk at a SATA port that can be plugged while the PC runs.
+        assert!(!can(Bus::Other, true, false), "a disk in the PC");
+        assert!(!can(Bus::Other, false, false));
+    }
+
+    #[test]
+    fn windows_own_disk_stays() {
+        let windows = std::env::var_os("SystemRoot").expect("SystemRoot is set");
+        let root = Path::new(&windows).ancestors().last().expect("a root");
+        assert_eq!(external_disk(root), None);
+        assert!(DriveKind::External(1).is_hard_disk() && !DriveKind::Removable.is_hard_disk());
+    }
 }

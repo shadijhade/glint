@@ -4,9 +4,9 @@
 //! A call that reads a volume fails with an `io::Error`, as the file calls do.
 
 use crate::error::{CallError, Named};
-use crate::text::{until_zero, wide_path};
+use crate::text::{until_zero, wide, wide_path};
 use glint_num::size_u32;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::marker::PhantomData;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -205,10 +205,20 @@ pub fn keeps_named_streams(file: &impl AsHandle) -> io::Result<bool> {
 /// # Errors
 ///
 /// When `root` is no drive letter's, or Windows doesn't open the drive.
-fn open_drive(root: &Path) -> io::Result<OwnedHandle> {
+pub(crate) fn open_drive(root: &Path) -> io::Result<OwnedHandle> {
     // Without the backslash at its end it names the volume, and with it the folder at its root.
     let root = root.as_os_str().encode_wide().filter(|unit| *unit != u16::from(b'\\'));
-    let name: Vec<u16> = r"\\.\".encode_utf16().chain(root).chain([0]).collect();
+    let name: OsString = OsString::from_wide(&r"\\.\".encode_utf16().chain(root).collect::<Vec<u16>>());
+    open_device(&name)
+}
+
+/// The device called `name`, such as `\\.\C:`, opened to ask it about itself.
+///
+/// # Errors
+///
+/// When Windows doesn't open it.
+pub(crate) fn open_device(name: &OsStr) -> io::Result<OwnedHandle> {
+    let name = wide(name);
     // SAFETY: `name` ends in a zero and outlives the call. No access is asked for, which needs no administrator.
     let handle = unsafe {
         CreateFileW(

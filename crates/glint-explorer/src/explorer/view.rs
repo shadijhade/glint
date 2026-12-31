@@ -174,8 +174,8 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc. Windows shows its own messages;
-    /// the task says whether it worked, or why not.
+    /// Ejects a drive: a USB stick or hard disk made safe to remove, a mounted disc image, a disc. Windows shows messages
+    /// of its own, but none for a hard disk; the task says whether it worked, or why not.
     #[must_use = "dropping the task cancels waiting for it; `.detach()` it to let it run"]
     pub fn eject(&mut self, path: &str, cx: &mut Context<Self>) -> Task<Result<(), EjectError>> {
         let ejecting = self.source.eject(path);

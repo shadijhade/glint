@@ -1957,6 +1957,28 @@ msgstr ""
 "O Windows não conseguiu ejetar a unidade. Pode haver arquivos abertos nela"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"Something on this disk is still open. Close the files and programs that use "
+"it, then try again."
+msgstr ""
+"Algo neste disco ainda está aberto. Feche os arquivos e programas que o usam "
+"e tente novamente."
+
+#: crates/glint-core/src/shell/error.rs
+msgid "{name} is still using this disk. Close it, then try again."
+msgstr "{name} ainda está usando este disco. Feche-o e tente novamente."
+
+#: crates/glint-core/src/shell/error.rs
+msgid "Windows doesn't let this account eject the disk"
+msgstr "O Windows não permite que esta conta ejete o disco"
+
+#: crates/glint-core/src/shell/error.rs
+msgid "Windows couldn't make the disk safe to take out: {error}"
+msgstr ""
+"O Windows não conseguiu preparar o disco para ser removido com segurança: "
+"{error}"
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Image rotation failed"
 msgstr "Falha ao girar a imagem"
 

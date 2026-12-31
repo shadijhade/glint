@@ -336,7 +336,7 @@ impl ThisPc {
             .text_color(foreground)
     }
 
-    /// The quick actions of a drive: eject (removable and disc drives), then map, recent changes and duplicates
+    /// The quick actions of a drive: eject (removable drives, disks that can be taken out and disc drives), then map, recent changes and duplicates
     /// (drives with a size). Each is its own tab stop, and a click on one doesn't open the drive. They are hidden
     /// until the tile is hovered or has the focus inside it.
     fn tile_actions(
@@ -346,13 +346,11 @@ impl ThisPc {
         focus_within: bool,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let name = tile.title.clone();
         let eject_path = tile.path.clone();
-        let eject_name = name.clone();
         let usage_path = tile.path.clone();
         let recent_path = tile.path.clone();
 
-        let eject = model::is_ejectable(tile.kind).then(|| {
+        let eject = tile.eject.clone().map(|name| {
             let label = t!("Safely eject {name}", name = name.clone());
             Button::new(("this-pc-eject", index))
                 .ghost()
@@ -362,7 +360,7 @@ impl ThisPc {
                 .tooltip(label)
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
-                    super::eject(&eject_path, eject_name.clone(), window, cx);
+                    super::eject(&eject_path, name.clone(), window, cx);
                 })
         });
         let (map, recent) = if tile.total > 0 {

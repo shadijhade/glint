@@ -156,12 +156,7 @@ impl Source for CoreSource {
             let drives = running.await.ok().and_then(Result::ok).unwrap_or_default();
             drives
                 .into_iter()
-                .filter(|drive| {
-                    matches!(
-                        drive.kind,
-                        glint_core::fsx::DriveKind::Fixed | glint_core::fsx::DriveKind::Removable
-                    )
-                })
+                .filter(|drive| drive.kind.is_hard_disk() || drive.kind == glint_core::fsx::DriveKind::Removable)
                 .map(|drive| drive.path)
                 .collect()
         })

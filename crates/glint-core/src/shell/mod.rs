@@ -238,7 +238,8 @@ pub async fn windows_share(window: Window, paths: Vec<PathBuf>) -> Result<(), Er
     on_main(&window, move || imp::windows_share(owner, &paths)).await?
 }
 
-/// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
+/// Ejects a drive: a USB stick or hard disk made safe to remove, a mounted disc image, a disc. The other drives on a USB
+/// hard disk go with it.
 ///
 /// # Errors
 ///

@@ -106,9 +106,9 @@ pub(super) fn has_actions(kind: DriveKind, total: u64) -> bool {
     total > 0 || is_ejectable(kind)
 }
 
-/// Removable drives and discs can be ejected.
+/// Removable drives, disks that can be taken out and discs can be ejected.
 pub(crate) fn is_ejectable(kind: DriveKind) -> bool {
-    matches!(kind, DriveKind::Removable | DriveKind::Cdrom)
+    matches!(kind, DriveKind::Removable | DriveKind::External(_) | DriveKind::Cdrom)
 }
 
 /// Whether a drop of `paths` on the tile at `dest` is taken. Not on a CD or DVD drive (`disc`: its disc is read-only),
@@ -355,6 +355,7 @@ mod tests {
         assert!(has_actions(DriveKind::Fixed, 1));
         assert!(!has_actions(DriveKind::Fixed, 0));
         assert!(has_actions(DriveKind::Removable, 0));
+        assert!(has_actions(DriveKind::External(1), 0));
         assert!(has_actions(DriveKind::Cdrom, 0));
         assert!(!has_actions(DriveKind::Network, 0));
     }

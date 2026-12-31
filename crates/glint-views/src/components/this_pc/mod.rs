@@ -15,7 +15,9 @@ mod tests;
 
 use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::status_bar::index::{self, IndexModel, shared_model};
-use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId, drive_name};
+use crate::explorer::{
+    Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId, drive_name, eject_name,
+};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
 use crate::state::UiState;
@@ -60,6 +62,8 @@ struct DriveTile {
     path: Location,
     kind: DriveKind,
     title: SharedString,
+    /// What goes when it is ejected, if it can be.
+    eject: Option<SharedString>,
     /// The free space and size as text, or the path for a WSL distribution, or what a phone is, or the file system, or "Not
     /// ready".
     subtitle: SharedString,
@@ -72,7 +76,8 @@ struct DriveTile {
 }
 
 impl DriveTile {
-    fn new(drive: &Drive, focus: FocusHandle) -> Self {
+    /// The tile of `drive`, one of `drives`.
+    fn new(drive: &Drive, drives: &[Drive], focus: FocusHandle) -> Self {
         let subtitle: SharedString = if drive.kind == DriveKind::Wsl {
             drive.path.clone().into()
         } else if drive.kind == DriveKind::Device {
@@ -92,6 +97,7 @@ impl DriveTile {
             path: Location::parse(&drive.path),
             kind: drive.kind,
             title: drive_name(drive).into(),
+            eject: is_ejectable(drive.kind).then(|| eject_name(drive, drives).into()),
             subtitle,
             fs: drive.fs.clone(),
             total: drive.total,
@@ -222,7 +228,7 @@ impl ThisPc {
                     .get(i)
                     .cloned()
                     .unwrap_or_else(|| cx.focus_handle().tab_stop(true));
-                DriveTile::new(d, focus)
+                DriveTile::new(d, &drives, focus)
             })
             .collect();
 
@@ -763,7 +769,7 @@ fn known_name(id: KnownId) -> SharedString {
 }
 
 /// Makes a USB drive or a disc safe to take out, through the explorer, and says how it went. Then the drives are read
-/// again, so an ejected one leaves the lists.
+/// again, so an ejected one leaves the lists. `name` names all that goes (`explorer::eject_name`).
 pub(crate) fn eject(drive: &Location, name: SharedString, window: &mut Window, cx: &mut App) {
     let explorer = crate::explorer::explorer(cx);
     // A drive is ejected by its text.

@@ -24,6 +24,7 @@ use crate::{archive, said};
 pub use clouds::{CloudDrive, cloud_drives};
 pub use create::{NewItem, create_entry, create_numbered};
 pub(crate) use create::{before_extension, create_numbered_in, numbered};
+pub(crate) use drives::external_disk;
 pub use drives::{Drive, DriveKind, Late, are_awake, is_awake, list_drives};
 pub use far::look_far;
 pub use folders::{DirCounts, Subfolder, count_dir, folder_modified, folder_stamp, list_subfolders};

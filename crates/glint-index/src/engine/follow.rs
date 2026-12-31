@@ -54,7 +54,7 @@ const MAX_RECOUNT_DEFER: Duration = Duration::from_mins(5);
 const RETRY_AFTER: Duration = Duration::from_secs(30);
 
 /// A failed step of `Engine::follow` that did not stop it.
-fn retry(what: &str, e: &io::Error) -> Restart {
+pub(super) fn retry(what: &str, e: &io::Error) -> Restart {
     Restart::Retry(format!("{what}: {e}"))
 }
 
@@ -222,7 +222,9 @@ pub(super) enum Restart {
 
 impl Engine {
     pub(super) fn worker(&self, slot: &Slot) {
-        self.keep_following(slot, RETRY_AFTER_PANIC, |rescan| self.follow(slot, rescan));
+        self.keep_following(slot, RETRY_AFTER_PANIC, |rescan| {
+            self.with_volume(slot, |volume| self.follow(slot, volume, rescan))
+        });
     }
 
     /// Calls `follow` until the service stops, again after each failure. The argument tells `follow` whether to
@@ -283,23 +285,22 @@ impl Engine {
         }
     }
 
-    /// Builds the drive's index and keeps it current until stopped.
+    /// Builds the drive's index and keeps it current until it [`must_end`](Self::must_end).
     ///
     /// # Errors
     ///
-    /// `Retry` when the drive, its change journal or the disk can't be read; `Rescan` when the journal no longer
-    /// reaches back far enough to bring the index up to date.
-    fn follow(&self, slot: &Slot, rescan: bool) -> Result<(), Restart> {
-        let volume = Volume::open(slot.letter).map_err(|e| retry("can't open the drive", &e))?;
-        let journal = self.open_journal(&volume, slot.letter)?;
-        let path = self.snapshot_path(&volume, slot.letter);
+    /// `Retry` when the change journal or the disk can't be read; `Rescan` when the journal no longer reaches back far
+    /// enough to bring the index up to date.
+    fn follow(&self, slot: &Slot, volume: &Volume, rescan: bool) -> Result<(), Restart> {
+        let journal = self.open_journal(volume, slot.letter)?;
+        let path = self.snapshot_path(volume, slot.letter);
         self.load_history(slot, &path.with_extension("hist"));
         let started = Instant::now();
         let Some(Start {
             mut cursor,
             since,
             source,
-        }) = self.build_index(slot, &volume, &journal, &path, rescan, started)?
+        }) = self.build_index(slot, volume, &journal, &path, rescan, started)?
         else {
             return Ok(());
         };
@@ -311,8 +312,8 @@ impl Engine {
         } else {
             journal.next_usn
         };
-        self.catch_up_history(&volume, slot, &journal, stands_at, &mut page)?;
-        let Some(replayed) = self.replay_journal(slot, &volume, &journal, &mut cursor, since, &mut page)? else {
+        self.catch_up_history(volume, slot, &journal, stands_at, &mut page)?;
+        let Some(replayed) = self.replay_journal(slot, volume, &journal, &mut cursor, since, &mut page)? else {
             return Ok(());
         };
         self.mark_ready(slot, source, ms(started));
@@ -321,7 +322,7 @@ impl Engine {
         if source == VolumeSource::Scan {
             // A skipped page leaves the index ahead of what was read, so the snapshot keeps the
             // cursor before it and a restart reads the skipped changes again.
-            self.save_after_scan(slot, &volume, &journal, &path, cursor, &replayed);
+            self.save_after_scan(slot, volume, &journal, &path, cursor, &replayed);
         }
         // A snapshot that needed journal catch-up is saved again soon.
         let mut unsettled = Unsettled::default();
@@ -337,7 +338,7 @@ impl Engine {
             disk_began: None,
             unsettled,
         };
-        self.keep_current(slot, &volume, &journal, &path, upkeep, &mut page)
+        self.keep_current(slot, volume, &journal, &path, upkeep, &mut page)
     }
 
     /// The drive's change journal, created if it was off.
@@ -425,12 +426,13 @@ impl Engine {
         let progress = |done: u64, total: u64| {
             let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner);
             (status.progress, status.progress_total) = (done, total);
-            !self.stop.is_set()
+            drop(status);
+            !self.must_end(slot)
         };
         let what = if volume.is_refs() { "the folders" } else { "the MFT" };
         let mut tree = match volume.scan(&progress) {
             Ok(tree) => tree,
-            Err(_) if self.stop.is_set() => return Ok(None),
+            Err(_) if self.must_end(slot) => return Ok(None),
             Err(e) => return Err(retry(&format!("can't read {what}"), &e)),
         };
         if tree.left_out > 0 {
@@ -518,7 +520,7 @@ impl Engine {
             replayed.records += read.records;
             replayed.skipped = replayed.skipped.or(read.skipped);
             replayed.unsettled.extend(read.unsettled);
-            if self.stop.is_set() {
+            if self.must_end(slot) {
                 return Ok(None);
             }
         }
@@ -578,7 +580,7 @@ impl Engine {
     }
 
     /// Applies the journal as it grows, saves the snapshot periodically, and recounts folder totals,
-    /// until stopped.
+    /// until it [`must_end`](Self::must_end).
     ///
     /// # Errors
     ///
@@ -598,8 +600,9 @@ impl Engine {
             .ok()
             .and_then(|w| Watch::start(Box::new(w), self.stop.shared(), slot.letter));
         loop {
-            if self.stop.is_set() {
-                if up.dirty {
+            if self.must_end(slot) {
+                // Windows waits for a drive to be let go, and the journal has what the snapshot lacks.
+                if up.dirty && !slot.leaving.asked() {
                     self.save(slot, volume, path, Self::meta(volume, journal, up.save_at()));
                 }
                 return Ok(());
@@ -853,7 +856,7 @@ impl Engine {
             for learning in [true, false] {
                 let mut cursor = from;
                 while cursor < to {
-                    if self.stop.is_set() {
+                    if self.must_end(slot) {
                         // Leave the history at what it took, so the next start goes on from there.
                         return Ok(());
                     }

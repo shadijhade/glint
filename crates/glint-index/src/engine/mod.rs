@@ -20,6 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 mod disk;
 mod follow;
+mod leaving;
 mod log;
 mod marks;
 mod queries;
@@ -138,6 +139,8 @@ struct Slot {
     saving: AtomicBool,
     /// An app has asked what the drive's files take up on it, so that is read and kept (disk.rs).
     disk_wanted: AtomicBool,
+    /// Whether Windows wants to take the drive out (leaving.rs).
+    leaving: Arc<leaving::Leaving>,
     /// When an unreadable record was last logged. At most one is logged per [`UNREADABLE_EVERY`],
     /// because an unreadable record can be named again with every change.
     unreadable_logged: Mutex<Option<Instant>>,
@@ -162,6 +165,7 @@ impl Slot {
             counted: Mutex::new(None),
             saving: AtomicBool::new(false),
             disk_wanted: AtomicBool::new(false),
+            leaving: Arc::default(),
             unreadable_logged: Mutex::new(None),
         }
     }
@@ -298,7 +302,7 @@ impl Engine {
         slots
             .iter()
             .filter(|s| s.ready.load(Ordering::SeqCst) && !s.saving.load(Ordering::Acquire))
-            .map(|s| crate::far::drain(&s.tree, s.letter, &|| self.stop.is_set()))
+            .map(|s| crate::far::drain(&s.tree, s.letter, &|| self.must_end(s)))
             .sum()
     }
 

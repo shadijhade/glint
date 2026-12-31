@@ -4,7 +4,7 @@
 //! Only what is known is said: no pulse, no "Changing now"; no drive found for the folder, no word about
 //! space.
 
-use crate::explorer::{Drive, DriveKind};
+use crate::explorer::Drive;
 use glint_model::format::{Dated, dated, plural_sentence};
 use glint_model::since::ChangedSince;
 
@@ -49,7 +49,7 @@ pub fn insight(
         let root = drive.path.to_lowercase();
         !root.is_empty() && lower.starts_with(&root)
     })?;
-    (drive.kind == DriveKind::Fixed && nearly_full(drive))
+    (drive.kind.is_hard_disk() && nearly_full(drive))
         .then(|| Insight::NearlyFull(drive.path.trim_end_matches(['\\', '/']).to_string()))
 }
 

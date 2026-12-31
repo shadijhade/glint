@@ -2027,6 +2027,27 @@ msgid "Windows didn't eject it: something on it may still be open"
 msgstr "System Windows nie wysunął dysku: coś na nim może być wciąż otwarte"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"Something on this disk is still open. Close the files and programs that use "
+"it, then try again."
+msgstr ""
+"Coś na tym dysku jest nadal otwarte. Zamknij pliki i programy, które go "
+"używają, a potem spróbuj ponownie."
+
+#: crates/glint-core/src/shell/error.rs
+msgid "{name} is still using this disk. Close it, then try again."
+msgstr ""
+"{name} nadal używa tego dysku. Zamknij ten program, a potem spróbuj ponownie."
+
+#: crates/glint-core/src/shell/error.rs
+msgid "Windows doesn't let this account eject the disk"
+msgstr "Windows nie pozwala temu kontu wysunąć dysku"
+
+#: crates/glint-core/src/shell/error.rs
+msgid "Windows couldn't make the disk safe to take out: {error}"
+msgstr "Windows nie mógł przygotować dysku do bezpiecznego wyjęcia: {error}"
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Image rotation failed"
 msgstr "Obrót obrazu nie powiódł się"
 

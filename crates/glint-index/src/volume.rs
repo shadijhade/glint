@@ -607,6 +607,19 @@ impl Volume {
         Ok(Waiter { handle })
     }
 
+    /// Has Windows call `told` before it takes the drive out, and when that is over. Every handle on the volume that is open
+    /// when `told` returns from the first keeps the drive here.
+    ///
+    /// # Errors
+    ///
+    /// When Windows doesn't take the registration.
+    pub(crate) fn on_removal(
+        &self,
+        told: impl Fn(win::Removal) + Send + Sync + 'static,
+    ) -> io::Result<win::RemovalNotice> {
+        win::RemovalNotice::new(&self.handle, told)
+    }
+
     /// Reads journal records from `start` into `buf`; returns the bytes filled (the next USN, then
     /// records, as `usn::parse_page` takes them).
     ///

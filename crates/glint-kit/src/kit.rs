@@ -245,7 +245,7 @@ pub fn known_icon(id: glint_model::paths::KnownId) -> IconName {
 pub fn drive_icon(kind: glint_core::fsx::DriveKind) -> IconName {
     use glint_core::fsx::DriveKind as K;
     match kind {
-        K::Fixed | K::Ram | K::Unknown => IconName::HardDrive,
+        K::Fixed | K::External(_) | K::Ram | K::Unknown => IconName::HardDrive,
         K::Removable => IconName::Usb,
         K::Device => IconName::Smartphone,
         K::Network => IconName::Server,

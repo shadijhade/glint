@@ -473,6 +473,24 @@ fn a_removable_drive_without_a_size_still_offers_eject(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn a_usb_hard_disk_offers_eject_and_names_every_drive_that_goes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let drives = vec![
+        drive("C:\\", "", DriveKind::Fixed, "NTFS", 0, 0),
+        drive("E:\\", "Photos", DriveKind::External(2), "NTFS", 0, 0),
+        drive("F:\\", "Films", DriveKind::External(2), "NTFS", 0, 0),
+    ];
+    let (mut visual, _view, _explorer, _disk) = setup(cx, drives, false);
+    for name in ["Photos (E:) and Films (F:)", "Films (F:) and Photos (E:)"] {
+        assert_eq!(
+            role_of(&mut visual, &format!("Safely eject {name}")),
+            Some(Role::Button)
+        );
+    }
+    assert!(!has(&mut visual, "Safely eject Local Disk (C:)"));
+}
+
+#[gpui_kit::test]
 fn a_fixed_drive_without_a_size_has_no_actions(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let drives = vec![drive("D:\\", "", DriveKind::Fixed, "", 0, 0)];

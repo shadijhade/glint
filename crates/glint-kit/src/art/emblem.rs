@@ -94,7 +94,7 @@ impl Emblem {
     #[must_use]
     pub fn for_drive(kind: DriveKind, path: &str, nearly_full: bool) -> Self {
         match kind {
-            DriveKind::Fixed | DriveKind::Ram | DriveKind::Unknown => {
+            DriveKind::Fixed | DriveKind::External(_) | DriveKind::Ram | DriveKind::Unknown => {
                 let letter = drive_letter(path);
                 let system = letter.is_some_and(is_system_drive);
                 Self::Drive {

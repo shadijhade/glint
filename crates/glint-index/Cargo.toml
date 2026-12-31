@@ -42,6 +42,8 @@ windows = { workspace = true, features = [
     # Shadow copies' devices, found by name without an administrator (shadow.rs).
     "Wdk_Foundation",
     "Wdk_Storage_FileSystem",
+    # Letting go of a drive that Windows is about to take out (removal.rs).
+    "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Authorization",

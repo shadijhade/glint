@@ -5,7 +5,7 @@ use super::{Connection, FolderCtx, FolderView, ItemCtx, SidebarSeat, folder_menu
 use super::{custom, folder};
 use crate::components::disk_usage;
 use crate::components::this_pc::is_ejectable;
-use crate::explorer::{Tab, drive_name, same_item, try_explorer};
+use crate::explorer::{Tab, eject_name, same_item, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, persistence, plugins, state, t};
 use glint_core::shellmenu::Subject;
@@ -613,7 +613,7 @@ impl MenuHost {
             ctx.data.redo = explorer.next_redo().cloned();
             let mut drives = explorer.drives().iter().filter(|drive| is_ejectable(drive.kind));
             let drive = drives.find(|drive| Location::parse(&drive.path).same(folder));
-            ctx.eject = drive.map(|drive| drive_name(drive).into());
+            ctx.eject = drive.map(|drive| eject_name(drive, explorer.drives()).into());
             let shown = explorer.active_tab().filter(|tab| tab.location.same(folder));
             ctx.mapped = shown.is_some_and(|tab| disk_usage::visible(cx, tab.id));
         }

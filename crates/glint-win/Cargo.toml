@@ -43,8 +43,9 @@ windows = { workspace = true, features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
-    # Whether a phone or a camera is plugged in (shell/device.rs).
+    # Whether a phone or a camera is plugged in (shell/device.rs), and disks that can be taken out (disks.rs).
     "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
     # The window's calls that move here from glint-ui: the video and audio preview (Media Foundation's media engine,
     # frames copied through a Direct3D 11 texture), files dropped on the window, and the start's timings. glint-ui
     # builds them already, so the build's features don't change.

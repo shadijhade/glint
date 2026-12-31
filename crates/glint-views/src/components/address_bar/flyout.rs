@@ -323,7 +323,7 @@ impl AddressBar {
         let drive = explorer::drive_at(&self.seen.drives, &Location::from_path(here.ancestors().last()?))?;
         let rest = here.strip_prefix(marked).ok()?;
         // Among the drives themselves, each is asked by its own kind.
-        let is_near = at == At::Roots || drive.kind == explorer::DriveKind::Fixed;
+        let is_near = at == At::Roots || drive.kind.is_hard_disk();
         (is_near && !rest.as_os_str().is_empty()).then(|| rest.to_path_buf())
     }
 
@@ -343,7 +343,11 @@ impl AddressBar {
             .items
             .iter()
             .enumerate()
-            .filter(|(_, item)| matches!(item.look, Look::Folder | Look::Drive(explorer::DriveKind::Fixed)))
+            .filter(|(_, item)| match item.look {
+                Look::Folder => true,
+                Look::Drive(kind) => kind.is_hard_disk(),
+                _ => false,
+            })
             .filter_map(|(index, item)| match &item.location {
                 Location::Disk(folder) if !item.location.same(marked) => Some((index, folder.join(&rest))),
                 _ => None,

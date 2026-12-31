@@ -2019,6 +2019,30 @@ msgstr ""
 "geöffnet"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"Something on this disk is still open. Close the files and programs that use "
+"it, then try again."
+msgstr ""
+"Auf diesem Datenträger ist noch etwas geöffnet. Schließen Sie die Dateien "
+"und Programme, die ihn verwenden, und versuchen Sie es erneut."
+
+#: crates/glint-core/src/shell/error.rs
+msgid "{name} is still using this disk. Close it, then try again."
+msgstr ""
+"{name} verwendet diesen Datenträger noch. Schließen Sie das Programm, und "
+"versuchen Sie es erneut."
+
+#: crates/glint-core/src/shell/error.rs
+msgid "Windows doesn't let this account eject the disk"
+msgstr "Windows erlaubt diesem Konto nicht, den Datenträger auszuwerfen"
+
+#: crates/glint-core/src/shell/error.rs
+msgid "Windows couldn't make the disk safe to take out: {error}"
+msgstr ""
+"Windows konnte den Datenträger nicht zum sicheren Entfernen vorbereiten: "
+"{error}"
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Image rotation failed"
 msgstr "Das Drehen des Bildes ist fehlgeschlagen"
 

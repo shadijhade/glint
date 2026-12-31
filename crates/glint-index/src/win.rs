@@ -7,6 +7,7 @@ mod handle;
 mod pipes;
 mod process;
 mod registry;
+mod removal;
 mod security;
 mod services;
 mod shadow;
@@ -29,6 +30,7 @@ pub(crate) use process::{cancel_synchronous_io, high_qos, on_console_control, op
 #[cfg(test)]
 pub(crate) use process::{process_cpu_time, set_process_affinity, set_process_eco};
 pub(crate) use registry::{Key, data_dir, windows_version};
+pub(crate) use removal::{Removal, RemovalNotice};
 pub(crate) use security::{
     SecurityDescriptor, Sid, current_user_sid, enable_privilege, grant_inherited_access, interactive_user_sid,
     is_elevated, is_sid, owner_of,

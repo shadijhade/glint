@@ -193,7 +193,7 @@ async fn searched_drives() -> Result<Vec<String>, CoreError> {
         .await
         .map_err(CoreError::failed)?
         .into_iter()
-        .filter(|d| matches!(d.kind, DriveKind::Fixed | DriveKind::Removable))
+        .filter(|d| d.kind.is_hard_disk() || d.kind == DriveKind::Removable)
         .map(|d| d.path)
         .collect())
 }

@@ -3013,6 +3013,31 @@ fn how_tabs_are_named() {
     assert_eq!(TabId(7).to_string(), "tab7");
 }
 
+#[test]
+fn the_partitions_of_a_usb_disk_are_ejected_as_one() {
+    let drive = |letter: char, label: &str, kind| Drive {
+        path: format!("{letter}:\\"),
+        label: label.into(),
+        kind,
+        fs: "NTFS".into(),
+        total: 0,
+        free: 0,
+    };
+    let drives = [
+        drive('C', "", DriveKind::Fixed),
+        drive('E', "Photos", DriveKind::External(2)),
+        drive('F', "", DriveKind::External(2)),
+        drive('G', "Films", DriveKind::External(3)),
+        drive('H', "", DriveKind::Removable),
+        drive('I', "", DriveKind::Removable),
+    ];
+    let names = drives.each_ref().map(|drive| eject_name(drive, &drives));
+    assert_eq!(names[1], "Photos (E:) and USB Drive (F:)");
+    assert_eq!(names[2], "USB Drive (F:) and Photos (E:)");
+    assert_eq!(names[3], "Films (G:)", "a disk of its own");
+    assert_eq!(names[4], "USB Drive (H:)", "a stick goes alone");
+}
+
 #[gpui_kit::test]
 fn start_runs_once_and_removing_a_share_sends_its_tabs_to_this_pc(cx: &mut TestAppContext) {
     let _guard = testing::lock();

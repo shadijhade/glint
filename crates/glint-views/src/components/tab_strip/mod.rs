@@ -181,7 +181,7 @@ impl Glyph {
                 nearly_full,
             } => {
                 let mark = match kind {
-                    DriveKind::Fixed | DriveKind::Ram | DriveKind::Unknown => Emblem::Drive {
+                    DriveKind::Fixed | DriveKind::External(_) | DriveKind::Ram | DriveKind::Unknown => Emblem::Drive {
                         letter,
                         system: letter.is_some_and(is_system_drive),
                         nearly_full,

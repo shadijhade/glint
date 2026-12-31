@@ -122,6 +122,18 @@ pub enum Error {
     /// The drive was still there after Windows ejected it.
     #[error("{}", said(english!("Windows didn't eject it: something on it may still be open"), &[]))]
     NotEjected,
+    /// Something on a USB disk, or on another partition of it, is open.
+    #[error("{}", said(english!("Something on this disk is still open. Close the files and programs that use it, then try again."), &[]))]
+    DiskInUse,
+    /// The program or service of this name wouldn't let a USB disk go.
+    #[error("{}", said(english!("{name} is still using this disk. Close it, then try again."), &[("name", .0.as_str())]))]
+    DiskKeptBy(String),
+    /// Windows doesn't let this account take a USB disk out.
+    #[error("{}", said(english!("Windows doesn't let this account eject the disk"), &[]))]
+    EjectNotAllowed,
+    /// Windows couldn't take a USB disk out, for a reason nothing can be done about from here.
+    #[error("{}", said(english!("Windows couldn't make the disk safe to take out: {error}"), &[("error", &crate::fsx::words(.0))]))]
+    DiskStays(#[source] io::Error),
     /// Whether a cloud file stays on this PC couldn't be read or changed.
     #[error("“{}”: {error}", glint_model::paths::into_text(.path))]
     CloudPin {

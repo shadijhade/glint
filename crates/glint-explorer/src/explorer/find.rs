@@ -258,7 +258,7 @@ impl Explorer {
     fn searched_drives(&self) -> impl Iterator<Item = &Drive> {
         self.drives
             .iter()
-            .filter(|d| matches!(d.kind, DriveKind::Fixed | DriveKind::Removable))
+            .filter(|d| d.kind.is_hard_disk() || d.kind == DriveKind::Removable)
     }
 
     /// Whether the index has the drive `path` is on, ready to answer (`indexed`).

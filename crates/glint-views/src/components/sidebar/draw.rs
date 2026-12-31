@@ -607,10 +607,7 @@ impl Sidebar {
         // A drive whose size isn't known this moment (a refresh in between) keeps the bar's place as an empty
         // track, so the row doesn't shrink and grow back.
         let holds_place = p.capacity.is_none()
-            && matches!(
-                p.glyph,
-                Glyph::Drive(crate::explorer::DriveKind::Fixed | crate::explorer::DriveKind::Removable)
-            );
+            && matches!(p.glyph, Glyph::Drive(kind) if kind.is_hard_disk() || kind == crate::explorer::DriveKind::Removable);
         let bar = p
             .capacity
             .and_then(|(total, free)| capacity_bar(total, free, space(1.), CapacityTone::Quiet, cx))
