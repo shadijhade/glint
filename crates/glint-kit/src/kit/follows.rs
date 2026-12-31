@@ -2,11 +2,11 @@
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Element, ElementId, EntityId, GlobalElementId, InspectorElementId, LayoutId, Pixels,
-    ScrollHandle, WeakFocusHandle, Window, point, px,
+    Along as _, AnyElement, App, Axis, Bounds, Element, ElementId, EntityId, GlobalElementId, InspectorElementId,
+    LayoutId, Pixels, ScrollHandle, WeakFocusHandle, Window, px,
 };
 
-/// How much is to be seen over and under what the keyboard is on.
+/// How much is to be seen on both sides of what the keyboard is on, the way the list goes.
 const AROUND: Pixels = px(8.);
 
 /// A list that goes along with the keyboard. See [`follows_keyboard`].
@@ -14,6 +14,7 @@ pub struct FollowsKeyboard {
     list: AnyElement,
     scroll: ScrollHandle,
     view: EntityId,
+    goes: Axis,
 }
 
 /// `list`, which scrolls by `scroll`, and does so by itself once the keyboard comes to something in it that is out of
@@ -24,19 +25,31 @@ pub fn follows_keyboard(scroll: &ScrollHandle, view: EntityId, list: impl IntoEl
         list: list.into_any_element(),
         scroll: scroll.clone(),
         view,
+        goes: Axis::Vertical,
     }
 }
 
 impl FollowsKeyboard {
-    /// Scrolls until all of `item` shows, or its top and as much as fits.
+    /// The list scrolls from side to side.
+    #[must_use]
+    pub fn sideways(mut self) -> Self {
+        self.goes = Axis::Horizontal;
+        self
+    }
+
+    /// Scrolls until all of `item` shows, or where it begins and as much as fits.
     fn go_to(&self, item: Bounds<Pixels>, window: &Window) {
-        let list = self.scroll.bounds();
+        let ends = |bounds: Bounds<Pixels>| {
+            let from = bounds.origin.along(self.goes);
+            (from, from + bounds.size.along(self.goes))
+        };
+        let ((first, last), (from, to)) = (ends(self.scroll.bounds()), ends(item));
         // The list can have the keyboard itself.
-        let around = ((list.size.height - item.size.height) / 2.).max(px(0.)).min(AROUND);
-        let (top, bottom) = (item.top() - around, item.bottom() + around);
-        let by = (bottom - list.bottom()).max(px(0.)).min(top - list.top());
+        let around = ((last - first - (to - from)) / 2.).max(px(0.)).min(AROUND);
+        let by = (to + around - last).max(px(0.)).min(from - around - first);
         if by != px(0.) {
-            self.scroll.set_offset(self.scroll.offset() - point(px(0.), by));
+            let offset = self.scroll.offset();
+            self.scroll.set_offset(offset.apply_along(self.goes, |at| at - by));
             let view = self.view;
             // GPUI drops a redraw that is asked for during a draw.
             window.on_next_frame(move |_, cx| cx.notify(view));

@@ -28,6 +28,8 @@ use crate::{
 };
 // Glint: the hover fade's types.
 use crate::{Fill, Hsla};
+// Glint: which way a row goes.
+use crate::FlexDirection;
 use collections::HashMap;
 use gpui_util::ResultExt;
 use refineable::Refineable;
@@ -54,6 +56,11 @@ type StackSafe<T> = T;
 const DRAG_THRESHOLD: f64 = 2.;
 const DEFAULT_TOOLTIP_SHOW_DELAY: Duration = Duration::from_millis(500);
 const HOVERABLE_TOOLTIP_HIDE_DELAY: Duration = Duration::from_millis(500);
+
+/// Glint: whether it is a row laid out from the right. One that is too long for its box goes past the left edge.
+fn goes_to_the_left(style: &Style) -> bool {
+    style.display == Display::Flex && style.flex_direction == FlexDirection::RowReverse
+}
 
 /// The styling information for a given group.
 pub struct GroupStyle {
@@ -2666,7 +2673,12 @@ impl Interactivity {
             // were removed or the bounds became larger).
             let mut scroll_offset = scroll_offset.borrow_mut();
 
-            scroll_offset.x = scroll_offset.x.clamp(-scroll_max.x, px(0.));
+            // Glint: a row laid out from the right goes on past the left edge.
+            scroll_offset.x = if goes_to_the_left(style) {
+                scroll_offset.x.clamp(px(0.), scroll_max.x)
+            } else {
+                scroll_offset.x.clamp(-scroll_max.x, px(0.))
+            };
             if scroll_to_bottom {
                 scroll_offset.y = -scroll_max.y;
             } else {
@@ -3539,6 +3551,7 @@ impl Interactivity {
             let overflow = style.overflow;
             let allow_concurrent_scroll = style.allow_concurrent_scroll;
             let restrict_scroll_to_axis = style.restrict_scroll_to_axis;
+            let goes_to_the_left = goes_to_the_left(style);
             // Glint: a wheel's line is a third of 100 px, not the window's text line (see `wheel_glide`).
             let line_height = crate::wheel_glide::line_height(window);
             let wheel_row = self.wheel_row;
@@ -3566,7 +3579,8 @@ impl Interactivity {
                         Overflow::Scroll
                             if !restrict_scroll_to_axis && overflow.y != Overflow::Scroll =>
                         {
-                            delta.y
+                            // Glint: the wheel goes along a row, whichever way that is.
+                            if goes_to_the_left { -delta.y } else { delta.y }
                         }
                         _ => Pixels::ZERO,
                     };

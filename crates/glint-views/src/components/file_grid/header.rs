@@ -3,8 +3,8 @@
 use super::{
     Button, ButtonVariants as _, Context, DESCENDING, FileGrid, FluentBuilder as _, FontWeight, IconName,
     InteractiveElement as _, IntoElement, ParentElement as _, Role, Rows, Selectable as _, SharedString, Sizable as _,
-    Sort, SortKey, SortPlace, SortScope, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div, i18n,
-    icon, row_start, space, t, theme,
+    Sort, SortKey, SortPlace, SortScope, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div,
+    follows_keyboard, i18n, icon, row_start, space, t, theme,
 };
 use crate::plugins;
 use glint_model::columns::media_sort_label;
@@ -67,7 +67,8 @@ impl FileGrid {
     }
 
     /// The "Sort by" header (`Header`): the sort in force, and a click sorts by that. In a pane too narrow for every
-    /// key it scrolls sideways (the wheel moves it), and the sort in force is brought into view when it changes.
+    /// key it scrolls sideways (the wheel moves it), and the sort in force is brought into view when it changes, as is the
+    /// key that Tab comes to.
     pub(super) fn header(
         &mut self,
         sort: Sort,
@@ -94,7 +95,7 @@ impl FileGrid {
             }
         }
 
-        row_start()
+        let bar = row_start()
             .id("file-grid-header")
             .role(Role::Toolbar)
             .aria_label(t!("Sort by"))
@@ -134,6 +135,7 @@ impl FileGrid {
                         this.explorer
                             .update(cx, |explorer, cx| explorer.set_sort(Sort { key, desc }, cx));
                     }))
-            }))
+            }));
+        follows_keyboard(&self.sort_bar, cx.entity_id(), bar).sideways()
     }
 }

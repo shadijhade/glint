@@ -21,7 +21,7 @@ use glint_model::paths::into_text;
 use glint_model::plugins::OfPlugin;
 use gpui_kit::base::ScrollbarMode;
 use gpui_kit::component::Theme;
-use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::{ElementSnapshot, TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -583,7 +583,8 @@ fn the_header_offers_the_marks_sorts_in_a_folder_and_not_in_the_gallery_and_labe
 }
 
 /// A pane too narrow for every sort scrolls the bar sideways, and the sort in force is in view: after the pane
-/// narrows under it (the first frame can be laid out wider than the window ends up) and when another is chosen.
+/// narrows under it (the first frame can be laid out wider than the window ends up) and when another is chosen. The
+/// wheel goes along the bar. From right to left, what didn't fit was out of reach.
 #[gpui_kit::test]
 fn a_narrow_pane_keeps_the_sort_in_force_in_view_on_the_bar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -602,22 +603,84 @@ fn a_narrow_pane_keeps_the_sort_in_force_in_view_on_the_bar(cx: &mut TestAppCont
         env.visual
             .update(|_, cx| explorer.update(cx, |e, cx| e.set_sort(Sort { key, desc: false }, cx)));
     };
-    env.visual.simulate_resize(size(px(1000.), px(700.)));
-    sort_by(&mut env, SortKey::Comment);
-    assert!(
-        in_view(&mut env, "Name") && in_view(&mut env, "Size"),
-        "every sort fits a wide pane"
-    );
+    // Whether the first of the sorts is in view, and the last.
+    let ends = |env: &mut Env| {
+        env.frame();
+        env.frame();
+        env.visual.update(|window, _| {
+            let bar = window.find("file-grid-header").bounds();
+            let keys = (0..20_usize).filter_map(|n| window.try_find(("file-grid-sort", n)));
+            let seen = Vec::from_iter(keys.map(|key| {
+                let key = key.bounds();
+                key.left() >= bar.left() && key.right() <= bar.right()
+            }));
+            (seen.first().copied(), seen.last().copied())
+        })
+    };
+    for rtl in [false, true] {
+        testing::mirror(&mut env.visual, rtl);
+        env.visual.simulate_resize(size(px(1000.), px(700.)));
+        sort_by(&mut env, SortKey::Comment);
+        assert!(
+            in_view(&mut env, "Name") && in_view(&mut env, "Size"),
+            "every sort fits a wide pane"
+        );
 
-    env.visual.simulate_resize(size(px(330.), px(700.)));
-    assert!(
-        in_view(&mut env, "Comment"),
-        "the sort in force, once the pane narrowed"
-    );
-    assert!(!in_view(&mut env, "Name"), "the bar scrolled to get there");
+        env.visual.simulate_resize(size(px(330.), px(700.)));
+        assert!(
+            in_view(&mut env, "Comment"),
+            "the sort in force, once the pane narrowed"
+        );
+        assert!(!in_view(&mut env, "Name"), "the bar scrolled to get there");
 
-    sort_by(&mut env, SortKey::Name);
-    assert!(in_view(&mut env, "Name"), "a sort chosen in the narrow pane");
+        sort_by(&mut env, SortKey::Name);
+        assert!(in_view(&mut env, "Name"), "a sort chosen in the narrow pane");
+
+        let bar = testing::bounds_of(&mut env.visual, "file-grid-header").center();
+        env.visual.update(|_, cx| cx.set_reduce_motion(true));
+        for (lines, seen) in [(-30., (Some(false), Some(true))), (30., (Some(true), Some(false)))] {
+            env.wheel_at(bar, lines, Modifiers::default());
+            assert_eq!(ends(&mut env), seen, "the wheel by {lines}, {rtl}");
+        }
+        env.visual.update(|_, cx| cx.set_reduce_motion(false));
+    }
+    testing::mirror(&mut env.visual, false);
+}
+
+/// Tab went to the sorts past the pane's edge, and nobody saw where the keyboard was.
+#[gpui_kit::test]
+fn a_sort_that_tab_comes_to_is_in_sight_in_a_narrow_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    for rtl in [false, true] {
+        testing::mirror(&mut env.visual, rtl);
+        env.visual.simulate_resize(size(px(330.), px(700.)));
+        env.frame();
+        let mut seen = 0;
+        env.visual.update(Window::focus_next);
+        for _ in 0..40 {
+            testing::press(&mut env.visual, "tab");
+            env.frame();
+            env.frame();
+            let keys = env.visual.update(|window, _| {
+                let bar = window.find("file-grid-header").bounds();
+                let keys = (0..12_usize).filter_map(|n| window.try_find(("file-grid-sort", n)));
+                Vec::from_iter(
+                    keys.filter(ElementSnapshot::has_keyboard)
+                        .map(|key| (key.bounds(), bar)),
+                )
+            });
+            for (key, bar) in keys {
+                assert!(
+                    key.left() >= bar.left() && key.right() <= bar.right(),
+                    "{key:?} in {bar:?}, {rtl}"
+                );
+                seen += 1;
+            }
+        }
+        assert!(seen >= 7, "Tab came to {seen} of them");
+    }
+    testing::mirror(&mut env.visual, false);
 }
 
 #[gpui_kit::test]
