@@ -214,6 +214,16 @@ impl Rig {
             .update(|window, _| window.find_by_label(MORE).description() == Some(crate::t!("Loading…").as_ref()))
     }
 
+    /// Whether the row or button `label` is painted as one that the pointer is on.
+    fn lights_up(&mut self, label: &str) -> bool {
+        let row = self.row(label);
+        self.ui.visual.update(|window, _| {
+            let row = row.scale(window.scale_factor());
+            let mut painted = window.painted_quads().into_iter();
+            painted.any(|quad| quad.bounds == row && !quad.background.is_transparent())
+        })
+    }
+
     fn notices(&mut self) -> usize {
         self.ui.visual.update(|window, cx| window.notifications(cx).len())
     }
@@ -333,6 +343,35 @@ fn on_its_way_across_other_rows_the_pointer_keeps_it_open(cx: &mut TestAppContex
     rig.point(point(row.right() - px(20.), row.center().y));
     rig.wait(GRACE * 2);
     assert_eq!(rig.windows.asked(), [Asked::Hide]);
+}
+
+#[gpui_kit::test]
+fn a_press_in_a_submenu_over_the_menu_isnt_heard_by_the_row_under_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, &[ALPHA]);
+    rig.up();
+    rig.windows.pointer.store(true, Ordering::Relaxed);
+    rig.leave();
+    // The press takes the front from the window for a moment, and GPUI looks where the pointer is: on a row, on one that
+    // opens a flyout, on a button.
+    for under in ["Quick Look", "Compress to", "Cut"] {
+        rig.rest_on(under);
+        rig.wait(OPEN_AFTER.max(GRACE) * 2);
+        assert_eq!(rig.windows.asked(), [], "the button is still down over {under}");
+        assert_eq!(rig.expanded(), Some(true));
+        assert_eq!(rig.ui.selected().as_deref(), Some(MORE));
+        assert!(!rig.lights_up(under), "{under}");
+    }
+    // From Windows' menu onto the one that GPUI took it to be on all along.
+    rig.windows.pointer.store(false, Ordering::Relaxed);
+    rig.rest_on("Cut");
+    assert_eq!(rig.windows.asked(), [Asked::Hide]);
+    assert_eq!(rig.ui.selected().as_deref(), Some("Cut"));
+    rig.wait(OPEN_AFTER);
+    assert!(rig.lights_up("Cut"));
+    rig.rest_on("Quick Look");
+    rig.wait(OPEN_AFTER);
+    assert!(rig.lights_up("Quick Look") && !rig.lights_up("Cut"));
 }
 
 #[gpui_kit::test]

@@ -286,6 +286,8 @@ struct Pointer {
     /// Whether it has left the window since it was last on a row or a button. Neither is told that it left there, nor that
     /// it is back.
     was_away: bool,
+    /// Whether it is on Windows' menu as the frame is drawn. Then nothing here lights up under it.
+    on_windows: bool,
 }
 
 /// What the menu has said and been told: it is told it is open (tooltips under it are dismissed once), and says it
@@ -845,6 +847,9 @@ impl MenuView {
             }
             Spot::Row(lv, ix) => (lv, ix),
         };
+        if self.is_under_windows() {
+            return;
+        }
         self.cancel_timers();
         self.pointer.at = Some(position);
         self.set_at(lv, Stop::Row(ix), cx);
@@ -879,6 +884,9 @@ impl MenuView {
 
     /// The pointer is over button `j` of the strip at `ix` of column `lv`, which opens nothing: what a row had open closes.
     fn pointed_button(&mut self, lv: usize, ix: usize, j: usize, cx: &mut Context<Self>) {
+        if self.is_under_windows() {
+            return;
+        }
         self.cancel_timers();
         self.set_at(lv, Stop::Button(ix, j), cx);
         self.active = lv;
@@ -981,6 +989,7 @@ impl Render for MenuView {
             }
         }
         self.heed_window(window.is_window_hovered());
+        self.pointer.on_windows = self.windows_has_pointer();
         let typing = !self.query.is_empty();
         // Where each column's lit row is: the keyboard's, or in a column with a flyout open, the row it is from.
         self.lit = (0..self.levels.len())

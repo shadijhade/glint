@@ -189,7 +189,9 @@ impl MenuView {
             .text_start()
             .cursor_pointer()
             .when(selected, |d| d.bg(accent))
-            .when(!entry.disabled && !selected, |d| d.hover(move |style| style.bg(accent)))
+            .when(!entry.disabled && !selected && !self.pointer.on_windows, |d| {
+                d.hover(move |style| style.bg(accent))
+            })
             .when(entry.danger, |d| d.text_color(t.destructive))
             .when(entry.disabled, |d| d.opacity(0.4).cursor_default());
         if let Some(checked) = entry.check {
@@ -562,7 +564,7 @@ impl MenuView {
             .text_start()
             .cursor_pointer()
             .when(selected || opened, |d| d.bg(accent))
-            .when(!disabled && !selected && !opened, |d| {
+            .when(!disabled && !selected && !opened && !self.pointer.on_windows, |d| {
                 d.hover(move |style| style.bg(accent))
             })
             .when(disabled, |d| d.opacity(0.4).cursor_default());
@@ -661,7 +663,9 @@ impl MenuView {
                     .cursor_pointer()
                     // The keyboard's button has a ring as well as the fill.
                     .when(selected, |d| d.bg(fill).border_color(t.ring))
-                    .when(!selected && !entry.disabled, |d| d.hover(move |style| style.bg(fill)))
+                    .when(!selected && !entry.disabled && !self.pointer.on_windows, |d| {
+                        d.hover(move |style| style.bg(fill))
+                    })
                     .when(entry.disabled, |d| d.opacity(0.35).cursor_default());
                 button = self.told(button, lv, lit);
                 if !entry.disabled {

@@ -6,6 +6,11 @@
 //!
 //! This window keeps the keyboard, so the keys meant for Windows' menu are handed on to it. The pointer's moves over it
 //! are its own, and what comes back here is the pointer on one of this menu's rows, which closes it.
+//!
+//! A submenu of it that finds no room at the side lies over this menu. A press there takes the front from this window for a
+//! moment, upon which GPUI looks where the pointer is and says that it is on the row underneath. So every row and button
+//! asks [`MenuView::is_under_windows`] before it takes the pointer to be on it: closing the menu while the button is down
+//! would leave nothing chosen. Nor does any of them light up meanwhile.
 
 use super::{Level, MenuView, MenuViewEvent, OVERLAP, Stop};
 use crate::components::menus::spec::{Node, Run};
@@ -229,11 +234,26 @@ impl MenuView {
         }
     }
 
+    /// Whether Windows' menu is open and the pointer is on it, or on a submenu of it.
+    pub(super) fn windows_has_pointer(&self) -> bool {
+        self.has_windows_menu() && self.side.as_ref().is_some_and(|side| side.menu.has_pointer())
+    }
+
+    /// Whether the pointer is on Windows' menu and not on the row or button underneath, whatever GPUI takes it to be on.
+    pub(super) fn is_under_windows(&mut self) -> bool {
+        let under = self.windows_has_pointer();
+        if under {
+            self.opening = None;
+            // Nor does GPUI tell the row once the pointer really gets to it.
+            self.pointer.was_away = true;
+        }
+        under
+    }
+
     /// Whether the pointer has got to the Windows' menu that is column `lv`. The rows it crossed on its way are left for
     /// the one the menu hangs from.
     pub(super) fn reached_windows(&mut self, lv: usize, cx: &mut Context<Self>) -> bool {
-        let reached =
-            self.windows_column() == Some(lv) && self.side.as_ref().is_some_and(|side| side.menu.has_pointer());
+        let reached = self.windows_column() == Some(lv) && self.windows_has_pointer();
         if reached {
             let row = self.levels[lv].from;
             self.stand_on(lv - 1, row);
