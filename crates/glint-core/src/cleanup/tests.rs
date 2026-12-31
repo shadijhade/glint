@@ -3,6 +3,8 @@ use super::big::find_big;
 use super::empty::{below, find_empty};
 use super::junk::{Candidate, Marker, RULES, keep_junk, last_changed, names, resolve_sizes};
 use super::leftovers::{LEFTOVERS, find_leftovers, held, held_flags, leftover};
+use super::programs::{Programs, in_app_data, installed, own};
+use super::search::fd_paths;
 use super::*;
 use glint_model::num::nearest_f64;
 use std::collections::{HashMap, HashSet};
@@ -560,6 +562,198 @@ fn junk_where_clean_up_never_looks_is_left_out() {
     ]);
     assert_eq!(kept.len(), 1);
     assert!(kept[0].0.path.ends_with(r"web\node_modules"));
+}
+
+/// Bug: Clean up on the whole of C: took npm's packages and VS Code's own code for a project's junk, and neither
+/// started again.
+#[test]
+fn what_is_where_programs_are_installed_is_theirs() {
+    let mine = |path: &str| !own(&path.to_lowercase());
+    for path in [
+        r"C:\Program Files\nodejs\node_modules\npm\node_modules",
+        r"D:\Program Files (x86)\Lights\profiles\red.tmp",
+        r"C:\ProgramData\chocolatey\lib\tool\dist",
+        r"C:\Users\me\AppData\Local\Programs\Microsoft VS Code\5333c1dd67\resources\app\out",
+        r"C:\Users\me\AppData\Roaming\npm\node_modules\pnpm\dist",
+        r"C:\Users\me\.vscode\extensions\someone.tool-1.0.0\out",
+        // With a stray package.json in the profile, the folder itself has junk's name and what proves it.
+        r"C:\Users\me\.cache",
+        r"C:\Users\me\scoop\apps\python\current\Lib\__pycache__",
+        r"D:\scoop\persist\postgresql\data\pg_notify",
+        r"D:\SteamLibrary\steamapps\common\Game\build",
+        r"C:\node-v24-win-x64\node_modules\npm\node_modules",
+        r"C:\Python313\Lib\site-packages\pip\__pycache__",
+        r"C:\Users\me\go\pkg\mod\example.com\server@v1.2.0\web\dist",
+        r"C:\inetpub",
+        r"C:\PerfLogs\Admin",
+    ] {
+        assert!(!mine(path), "{path}");
+    }
+    for path in [
+        r"C:\Repos\web\node_modules",
+        r"C:\Repos\web\.next",
+        r"C:\Users\me\source\repos\App\bin",
+        r"C:\Users\me\go\src\site\web\dist",
+        r"D:\Programs of mine\web\dist",
+        // The checkouts that agents work in.
+        r"C:\Users\me\.codex\worktrees\ab12\web\node_modules",
+        r"C:\Users\me\.claude-worktrees\web\dist",
+        r"C:\Users\me\AppData\Local\Temp\build\target",
+    ] {
+        assert!(mine(path), "{path}");
+    }
+    // What is in Temp can go, not Temp itself.
+    assert!(in_app_data(r"c:\users\me\appdata\local\temp"));
+    // Programs leave temporary files all over AppData: only where they are installed is it left out for those.
+    assert!(!installed(r"c:\users\me\appdata\local\app\cache\page.tmp"));
+    assert!(installed(r"c:\users\me\appdata\local\programs\app\theme.tmp"));
+}
+
+#[test]
+fn a_program_in_any_other_place_is_told_by_a_file_of_its_own() {
+    let dir = Scratch::new("programs");
+    // Unpacked where its user likes: the file is beside the program, its code is two folders down.
+    dir.put("Tools/Editor/icudtl.dat", 1);
+    dir.put("Tools/Editor/resources/app/package.json", 1);
+    dir.mk("Tools/Editor/resources/app/out");
+    dir.mk("Tools/Editor/resources/app/node_modules");
+    dir.put("extensions/tool/.vsixmanifest", 1);
+    dir.put("extensions/tool/package.json", 1);
+    dir.mk("extensions/tool/dist");
+    // A web server with an app of its own, and a site of the person's in it.
+    dir.put("xampp/uninstall.exe", 1);
+    dir.put("xampp/phpMyAdmin/composer.json", 1);
+    dir.mk("xampp/phpMyAdmin/vendor");
+    dir.put("xampp/htdocs/shop/composer.json", 1);
+    dir.mk("xampp/htdocs/shop/vendor");
+    // A checkout in a program's folder is someone's project.
+    dir.put("Engine/unins000.exe", 1);
+    dir.put("Engine/plugins/mine/.git/HEAD", 1);
+    dir.put("Engine/plugins/mine/package.json", 1);
+    dir.mk("Engine/plugins/mine/dist");
+    // Any program's uninstaller can lie in Downloads.
+    dir.put("Downloads/uninstall.exe", 1);
+    dir.put("Downloads/web/package.json", 1);
+    dir.mk("Downloads/web/node_modules");
+    let candidates = [
+        "Tools/Editor/resources/app/out",
+        "Tools/Editor/resources/app/node_modules",
+        "extensions/tool/dist",
+        "xampp/phpMyAdmin/vendor",
+        "xampp/htdocs/shop/vendor",
+        "Engine/plugins/mine/dist",
+        "Downloads/web/node_modules",
+    ]
+    .map(|path| Candidate {
+        path: dir.0.join(path.replace('/', "\\")).to_string_lossy().into_owned(),
+        size: None,
+    });
+    let kept: Vec<String> = keep_junk(candidates.into())
+        .into_iter()
+        .map(|(c, _)| {
+            let below = c.path.strip_prefix(&dir.root()).unwrap();
+            below.trim_start_matches('\\').replace('\\', "/")
+        })
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            "Downloads/web/node_modules",
+            "Engine/plugins/mine/dist",
+            "xampp/htdocs/shop/vendor"
+        ]
+    );
+}
+
+#[test]
+fn knows_an_uninstaller_by_its_name() {
+    let dir = Scratch::new("uninstallers");
+    for (ix, (name, uninstalls)) in [
+        ("unins000.exe", true),
+        ("Uninstall.exe", true),
+        ("uninst.exe", true),
+        ("Uninstall Notion.exe", true),
+        ("Uninstall-Miniconda3.exe", true),
+        ("uninstalltool_setup.exe", false),
+        ("unins.exe", false),
+        ("uninstall.md", false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        dir.put(&format!("{ix}/{name}"), 1);
+        let part = dir.0.join(ix.to_string()).join("part");
+        assert_eq!(Programs::default().hold(&part), uninstalls, "{name}");
+    }
+}
+
+/// What the whole of a drive has, small: a program where programs go, a database elsewhere, and a project.
+#[test]
+fn no_kind_offers_a_part_of_an_installed_program() {
+    if !have_fd() {
+        return;
+    }
+    let dir = Scratch::new("drive");
+    dir.put("Program Files/nodejs/node_modules/npm/package.json", 1);
+    dir.mk("Program Files/nodejs/node_modules/npm/node_modules/left-pad");
+    dir.put("Program Files/Lights/red.tmp", 10);
+    dir.put("Program Files/Game/data.pak", 3 << 20);
+    dir.put("Program Files/Game/package.json", 1);
+    dir.mk("Program Files/Game/mods");
+    dir.put("db/data/PG_VERSION", 2);
+    dir.mk("db/data/pg_notify");
+    dir.put("db/data/state.tmp", 10);
+    dir.put("db/data/base/24576", 3 << 20);
+    dir.put("tool/venv/Lib/site-packages/torch/lib/cuda.dll", 3 << 20);
+    dir.mk("web/notes");
+    dir.put("web/old.tmp", 10);
+    dir.put("web/film.mkv", 3 << 20);
+    for (mode, mine) in [
+        (Mode::Junk, None),
+        (Mode::Empty, Some("web/notes")),
+        (Mode::Temporary, Some("web/old.tmp")),
+        (Mode::Big { at_least: 2 << 20 }, Some("web/film.mkv")),
+    ] {
+        let listed = |root: &str| {
+            let options = ScanOptions::default();
+            dir.listed(&scan(root, mode, &options, &Run::default(), false, &Reporter::none()).unwrap())
+        };
+        assert_eq!(listed(&dir.root()), Vec::from_iter(mine), "{mode:?}");
+        // Looking in a program's own folder asks for the big files there, and still for no part that it needs.
+        for (own, big) in [
+            ("Program Files/Game", "Program Files/Game/data.pak"),
+            ("db/data", "db/data/base/24576"),
+            (
+                "tool/venv/Lib/site-packages/torch",
+                "tool/venv/Lib/site-packages/torch/lib/cuda.dll",
+            ),
+        ] {
+            let there = listed(&dir.0.join(own.replace('/', "\\")).to_string_lossy());
+            let asked = matches!(mode, Mode::Big { .. }).then_some(big);
+            assert_eq!(there, Vec::from_iter(asked), "{mode:?} in {own}");
+        }
+    }
+}
+
+#[test]
+fn looks_below_more_folders_than_a_command_line_holds() {
+    if !have_fd() {
+        return;
+    }
+    let dir = Scratch::new("many-roots");
+    let names: Vec<String> = (0..350).map(|i| format!("{i:03}-{}", "long".repeat(25))).collect();
+    let roots: Vec<String> = names
+        .iter()
+        .map(|name| {
+            dir.put(&format!("{name}/found.txt"), 1);
+            format!(r"{}\{name}", dir.root())
+        })
+        .collect();
+    assert!(roots.iter().map(String::len).sum::<usize>() > 32_767);
+    let mut found = fd_paths(&["--type=file"], None, &roots, &[], &Run::default()).unwrap();
+    found.sort();
+    let files: Vec<String> = roots.iter().map(|root| format!(r"{root}\found.txt")).collect();
+    assert_eq!(found, files);
 }
 
 #[test]

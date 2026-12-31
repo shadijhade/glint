@@ -1,6 +1,7 @@
 //! Build output and package caches that a project's tools make again, told apart from folders that only share their
 //! name by the project files beside them, and dated by when their project last changed.
 
+use super::programs::{self, Programs};
 use super::search::{fd_paths, index_search, sizes};
 use super::{
     Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, ms_of, now_ms, off_limits_lower, report,
@@ -247,10 +248,10 @@ fn rule_for(path: &Path) -> Option<&'static Rule> {
         .find(|r| r.names.iter().any(|n| name.eq_ignore_ascii_case(n)) && holds(r.marker, path))
 }
 
-/// Whether the folder at `path` is developer junk by the rules above. Aware counts a folder's junk with it, so
-/// a folder's menu and Clean up agree on which folders are junk.
+/// Whether the folder at `path` is developer junk by the rules above, and not part of an installed program. Aware
+/// counts a folder's junk with it, so a folder's menu and Clean up agree on which folders are junk.
 pub(crate) fn is_junk_folder(path: &Path) -> bool {
-    rule_for(path).is_some()
+    rule_for(path).is_some() && !programs::own(&into_text(path).to_lowercase()) && !Programs::default().hold(path)
 }
 
 /// A folder found by name, with its size when what found it knows it.
@@ -264,6 +265,7 @@ pub(super) struct Candidate {
 pub(super) fn keep_junk(mut candidates: Vec<Candidate>) -> Vec<(Candidate, &'static str)> {
     candidates.sort_by_cached_key(|c| c.path.to_lowercase());
     candidates.dedup_by(|a, b| a.path.eq_ignore_ascii_case(&b.path));
+    let mut programs = Programs::default();
     let mut taken: HashSet<String> = HashSet::new();
     let mut kept = Vec::new();
     for candidate in candidates {
@@ -272,16 +274,20 @@ pub(super) fn keep_junk(mut candidates: Vec<Candidate>) -> Vec<(Candidate, &'sta
             .ancestors()
             .skip(1)
             .any(|a| a.to_str().is_some_and(|a| taken.contains(a)));
-        // Where Clean up never looks (Windows, the Recycle Bin: the index or a root inside one can
-        // still name it), a link (a worktree's node_modules, a junction to the main checkout's) frees
-        // nothing, and what it points at is found on its own.
+        // Where Clean up never looks (Windows, the Recycle Bin, where programs are: the index or a root
+        // inside one can still name it), a link (a worktree's node_modules, a junction to the main
+        // checkout's) frees nothing, and what it points at is found on its own.
         if inside
             || off_limits_lower(&lower)
+            || programs::own(&lower)
             || std::fs::symlink_metadata(&candidate.path).is_ok_and(|m| m.file_type().is_symlink())
         {
             continue;
         }
-        if let Some(rule) = rule_for(Path::new(&candidate.path)) {
+        let path = Path::new(&candidate.path);
+        if let Some(rule) = rule_for(path)
+            && !programs.hold(path)
+        {
             taken.insert(lower);
             kept.push((candidate, rule.what));
         }
@@ -445,7 +451,7 @@ pub(super) fn find_junk(
                 .is_some_and(|n| names.iter().any(|name| n.eq_ignore_ascii_case(name)))
     };
     let indexed = if use_index {
-        index_search(root, &queries, true, &[], &run.stop, |hit| {
+        index_search(root, &queries, true, programs::PLACES, &run.stop, |hit| {
             if exact(&hit) {
                 bytes = bytes.saturating_add(hit.size);
                 candidates.push(Candidate {
@@ -469,7 +475,7 @@ pub(super) fn find_junk(
             &["--hidden", "--ignore-case", "--type=directory", "--prune", "--glob"],
             Some(&pattern),
             &roots,
-            &[],
+            programs::PLACES,
             run,
         )?;
         // A folder that only has junk's name (a "build" of one's own) is looked into next.

@@ -351,6 +351,9 @@ mod tests {
         tree.put("settings.gradle", 1);
         assert!(junk(".gradle"));
         assert!(!junk("src"));
+        // With what only an installed program has beside them, they are its parts.
+        tree.put("unins000.exe", 1);
+        assert!(!junk("node_modules") && !junk("target") && !junk("__pycache__"));
     }
 
     #[test]

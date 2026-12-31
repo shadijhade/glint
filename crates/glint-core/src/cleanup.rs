@@ -6,13 +6,14 @@
 //! - Big files: everything over a size.
 //!
 //! Found from the instant search index where it answers, otherwise with fd (and sized with pdu). Windows' own folder,
-//! the Recycle Bin and System Volume Information are left out. Nothing is removed here: the UI recycles what's chosen,
-//! which Ctrl+Z takes back.
+//! the Recycle Bin and System Volume Information are left out, and so is what belongs to installed programs, which stop
+//! working without it (`programs`). Nothing is removed here: the UI recycles what's chosen, which Ctrl+Z takes back.
 
 mod big;
 mod empty;
 mod junk;
 mod leftovers;
+mod programs;
 mod search;
 
 use crate::fsx::{self, ms_since};

@@ -1,20 +1,24 @@
-//! Files over a size, less Windows' own and what programs keep in hidden folders and `AppData`.
+//! Files over a size, less Windows' own and what programs keep in hidden folders, in `AppData` and where they are
+//! installed.
 
+use super::programs::{self, Programs};
 use super::search::{fd_paths, index_search};
 use super::{Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, off_limits, report, stat_file};
 use glint_model::entries::attr::ONLINE_ONLY;
+use std::path::Path;
 use std::time::Instant;
 
 /// `FILE_ATTRIBUTE_SYSTEM`: the page file, the hibernation file…
 const SYSTEM: u32 = 0x4;
 
-/// Folders big files aren't looked for in, besides hidden ones: a profile's `AppData` holds programs'
-/// own (WSL's and Docker's disks are whole systems), even where someone has unhidden it.
-const NOT_FOR_BIG: &[&str] = &["AppData"];
+/// A folder big files aren't looked for in, besides hidden ones and those programs are installed in: a profile's
+/// `AppData` holds programs' own (WSL's and Docker's disks are whole systems), even where someone has unhidden it.
+const APP_DATA: &str = "AppData";
 
 /// Files of `at_least` bytes or more below `root`, biggest first, less Windows' own (the page file,
-/// the hibernation file: system files) and cloud files that are only online, which take no space here. Hidden
-/// folders and [`NOT_FOR_BIG`] aren't looked into: what's big there is a program's, not a file to recycle.
+/// the hibernation file: system files) and cloud files that are only online, which take no space here. Nothing in
+/// hidden folders, in [`APP_DATA`], where programs are [`programs::installed`] or in the folders of [`Programs`]
+/// anywhere else: what's big there is a program's (a game's data, a database's tables), not a file to recycle.
 ///
 /// # Errors
 ///
@@ -32,23 +36,30 @@ pub(super) fn find_big(
     let mut items = Vec::new();
     let mut bytes = 0u64;
     progress.phase(Phase::Searching, 0, 0, 0);
-    // Below `root` only: looking in a folder that's in AppData itself was asked for.
+    let skip: Vec<&str> = programs::PLACES.iter().copied().chain([APP_DATA]).collect();
+    // Below `root` only: looking in a folder that's in AppData, or in a program's, was asked for.
     let from = root.trim_end_matches('\\').len();
+    let mut programs = Programs::default();
+    let asked = programs::installed(&root.to_lowercase()) || programs.claim(Path::new(root));
     let mut keep = |path: String, size: u64, date: i64, attrs: u32| {
-        let programs = path
+        if size < at_least || attrs & (SYSTEM | ONLINE_ONLY) != 0 || off_limits(&path) {
+            return;
+        }
+        let in_place = path
             .get(from..)
             .unwrap_or_default()
             .split('\\')
-            .any(|part| NOT_FOR_BIG.iter().any(|n| part.eq_ignore_ascii_case(n)));
-        if size >= at_least && attrs & (SYSTEM | ONLINE_ONLY) == 0 && !programs && !off_limits(&path) {
-            bytes = bytes.saturating_add(size);
-            items.push(Found::new(path, size, date, ""));
-            progress.update(Phase::Searching, items.len(), 0, bytes);
+            .any(|part| skip.iter().any(|n| part.eq_ignore_ascii_case(n)));
+        if in_place || (!asked && (programs::installed(&path.to_lowercase()) || programs.hold(Path::new(&path)))) {
+            return;
         }
+        bytes = bytes.saturating_add(size);
+        items.push(Found::new(path, size, date, ""));
+        progress.update(Phase::Searching, items.len(), 0, bytes);
     };
     let query = format!("file: size:>={at_least}");
     let indexed = if use_index {
-        index_search(root, &[query], false, NOT_FOR_BIG, &run.stop, |hit| {
+        index_search(root, &[query], false, &skip, &run.stop, |hit| {
             if !hit.dir {
                 keep(hit.path, hit.size, hit.modified, hit.attrs);
             }
@@ -65,7 +76,7 @@ pub(super) fn find_big(
             &["--type=file", &format!("--size=+{at_least}b")],
             None,
             &rest,
-            NOT_FOR_BIG,
+            &skip,
             run,
         )? {
             if let Some((size, date, attrs)) = stat_file(&path) {

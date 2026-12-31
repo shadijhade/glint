@@ -23366,9 +23366,10 @@ msgstr ""
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid ""
 "Folders with nothing in them, down through their subfolders. Hidden folders "
-"aren't looked in."
+"and those of installed programs aren't looked in."
 msgstr ""
-"مجلدات لا شيء فيها، حتى مجلداتها الفرعية. لا يُبحث في المجلدات المخفية."
+"مجلدات لا شيء فيها، حتى مجلداتها الفرعية. لا يُبحث في المجلدات المخفية ولا "
+"في مجلدات البرامج المثبّتة."
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid ""
@@ -23380,10 +23381,10 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid ""
-"The biggest files, outside hidden folders and AppData (where programs keep "
-"theirs). Recycle only what you know."
+"The biggest files, outside hidden folders, AppData and the folders of "
+"installed programs. Recycle only what you know."
 msgstr ""
-"أكبر الملفات، خارج المجلدات المخفية وAppData (حيث تحفظ البرامج ملفاتها). لا "
+"أكبر الملفات، خارج المجلدات المخفية وAppData ومجلدات البرامج المثبّتة. لا "
 "تنقل إلى سلة المحذوفات إلا ما تعرفه."
 
 #. a count of one: {n} is 1
@@ -29737,6 +29738,19 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid ""
+#~ "Folders with nothing in them, down through their subfolders. Hidden "
+#~ "folders aren't looked in."
+#~ msgstr ""
+#~ "مجلدات لا شيء فيها، حتى مجلداتها الفرعية. لا يُبحث في المجلدات المخفية."
+
+#~ msgid ""
+#~ "The biggest files, outside hidden folders and AppData (where programs "
+#~ "keep theirs). Recycle only what you know."
+#~ msgstr ""
+#~ "أكبر الملفات، خارج المجلدات المخفية وAppData (حيث تحفظ البرامج ملفاتها). "
+#~ "لا تنقل إلى سلة المحذوفات إلا ما تعرفه."
 
 #~ msgid "pdu · measuring…"
 #~ msgstr "pdu · جارٍ القياس…"

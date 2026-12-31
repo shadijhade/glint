@@ -56,8 +56,9 @@ pub(super) fn index_search(
     Some(skipped.unwrap_or_default())
 }
 
-/// What fd prints for `flags` (and `pattern`) below `roots`, in one run, not looking into
-/// [`OFF_LIMITS`] or folders named as in `skip`.
+/// What fd prints for `flags` (and `pattern`) below `roots`, not looking into [`OFF_LIMITS`] or folders named as in
+/// `skip`. A run per hundred roots, as Windows starts nothing with a command line of more than 32,767 characters: a
+/// whole drive has thousands of folders that only share junk's name, and [`super::junk::find_junk`] looks into each.
 ///
 /// # Errors
 ///
@@ -69,40 +70,42 @@ pub(super) fn fd_paths(
     skip: &[&str],
     run: &Run,
 ) -> Result<Vec<String>, Error> {
-    let mut command = crate::proc::tool("fd")?;
-    command
-        .args(["--color=never", "--absolute-path", "--no-ignore"])
-        .args(flags);
-    for name in OFF_LIMITS.iter().chain(skip) {
-        // As NTFS and FAT spell it: $Recycle.Bin, $RECYCLE.BIN.
-        command
-            .arg(format!("--exclude={name}"))
-            .arg(format!("--exclude={}", name.to_uppercase()));
-    }
-    match pattern {
-        Some(pattern) => command.arg("--").arg(pattern).args(roots),
-        None => roots
-            .iter()
-            .fold(&mut command, |c, root| c.arg("--search-path").arg(root)),
-    };
-    command
-        .env_remove("MSYSTEM")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let mut child = crate::proc::spawn_tool(&mut command).map_err(Error::StartFd)?;
-    let stdout = child.stdout.take().ok_or(Error::FdOutput)?;
-    let pid = run.child.replace(child);
     let mut found = Vec::new();
-    for line in BufReader::new(stdout).lines() {
-        let Ok(line) = line else { break };
-        let path = line.trim_end_matches(['\\', '/']);
-        if !path.is_empty() {
-            found.push(path.to_string());
+    for roots in roots.chunks(100) {
+        let mut command = crate::proc::tool("fd")?;
+        command
+            .args(["--color=never", "--absolute-path", "--no-ignore"])
+            .args(flags);
+        for name in OFF_LIMITS.iter().chain(skip) {
+            // As NTFS and FAT spell it: $Recycle.Bin, $RECYCLE.BIN.
+            command
+                .arg(format!("--exclude={name}"))
+                .arg(format!("--exclude={}", name.to_uppercase()));
         }
+        match pattern {
+            Some(pattern) => command.arg("--").arg(pattern).args(roots),
+            None => roots
+                .iter()
+                .fold(&mut command, |c, root| c.arg("--search-path").arg(root)),
+        };
+        command
+            .env_remove("MSYSTEM")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        let mut child = crate::proc::spawn_tool(&mut command).map_err(Error::StartFd)?;
+        let stdout = child.stdout.take().ok_or(Error::FdOutput)?;
+        let pid = run.child.replace(child);
+        for line in BufReader::new(stdout).lines() {
+            let Ok(line) = line else { break };
+            let path = line.trim_end_matches(['\\', '/']);
+            if !path.is_empty() {
+                found.push(path.to_string());
+            }
+        }
+        let _ = run.child.finish(pid);
+        run.stopped()?;
     }
-    let _ = run.child.finish(pid);
-    run.stopped()?;
     Ok(found)
 }
 

@@ -1,10 +1,14 @@
 //! Files programs leave behind (`*.tmp`, Office's `~$` owner files, Thumbs.db…), less what a program still has
 //! open.
 
+use super::programs::{self, Programs};
 use super::search::{fd_paths, index_search};
-use super::{Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, off_limits, report, stat_file};
+use super::{
+    Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, off_limits_lower, report, stat_file,
+};
 use std::collections::HashMap;
 use std::num::NonZero;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
@@ -117,7 +121,9 @@ pub(super) fn held_flags(items: &[Found], run: &Run, progress: &Reporter) -> Vec
     flags.into_iter().map(AtomicBool::into_inner).collect()
 }
 
-/// What programs left behind below `root`, biggest first, less what a program still has open.
+/// What programs left behind below `root`, biggest first, less what a program still has open. Nothing from where
+/// programs are installed: a `.tmp` that came with one is a part of it. The rest of `AppData` is looked into, as that is
+/// where programs leave the most behind.
 ///
 /// # Errors
 ///
@@ -134,17 +140,18 @@ pub(super) fn find_leftovers(
     let mut found: HashMap<String, Found> = HashMap::new();
     let mut bytes = 0u64;
     progress.phase(Phase::Searching, 0, 0, 0);
+    let mut programs = Programs::default();
     let mut keep = |path: String, size: u64, date: i64| {
         let name = path.rsplit('\\').next().unwrap_or_default();
-        if let Some(kind) = leftover(name).filter(|_| !off_limits(&path)) {
-            // The index can hand a hit over and then fail, and fd finds the same file again.
-            if found
-                .insert(path.to_lowercase(), Found::new(path, size, date, kind))
-                .is_none()
-            {
-                bytes = bytes.saturating_add(size);
-                progress.update(Phase::Searching, found.len(), 0, bytes);
-            }
+        let Some(kind) = leftover(name) else { return };
+        let lower = path.to_lowercase();
+        if off_limits_lower(&lower) || programs::installed(&lower) || programs.hold(Path::new(&path)) {
+            return;
+        }
+        // The index can hand a hit over and then fail, and fd finds the same file again.
+        if found.insert(lower, Found::new(path, size, date, kind)).is_none() {
+            bytes = bytes.saturating_add(size);
+            progress.update(Phase::Searching, found.len(), 0, bytes);
         }
     };
     let queries: Vec<String> = LEFTOVERS
@@ -152,7 +159,7 @@ pub(super) fn find_leftovers(
         .map(|(name, _)| format!("file: \"{}\"", name.glob()))
         .collect();
     let indexed = if use_index {
-        index_search(root, &queries, true, &[], &run.stop, |hit| {
+        index_search(root, &queries, true, programs::PLACES, &run.stop, |hit| {
             if !hit.dir {
                 keep(hit.path, hit.size, hit.modified);
             }
@@ -177,7 +184,7 @@ pub(super) fn find_leftovers(
             &["--hidden", "--ignore-case", "--type=file", "--glob"],
             Some(&pattern),
             &rest,
-            &[],
+            programs::PLACES,
             run,
         )? {
             if let Some((size, date, _)) = stat_file(&path) {

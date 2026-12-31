@@ -303,13 +303,15 @@ impl Kind {
                 "Build output and package caches that a project's own tools make again, each beside its project's file."
             ),
             Kind::Empty => {
-                t!("Folders with nothing in them, down through their subfolders. Hidden folders aren't looked in.")
+                t!(
+                    "Folders with nothing in them, down through their subfolders. Hidden folders and those of installed programs aren't looked in."
+                )
             }
             Kind::Temporary => t!(
                 "What programs leave behind: .tmp files, Office's ~$ owner files, Thumbs.db, .DS_Store. What a program still has open is left out."
             ),
             Kind::Big => t!(
-                "The biggest files, outside hidden folders and AppData (where programs keep theirs). Recycle only what you know."
+                "The biggest files, outside hidden folders, AppData and the folders of installed programs. Recycle only what you know."
             ),
         }
     }

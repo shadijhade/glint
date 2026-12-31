@@ -1,7 +1,10 @@
 //! Folders that hold nothing but more empty folders, outermost only, each checked on disk.
 
+use super::programs::{self, Programs};
 use super::search::{fd_paths, index_search};
-use super::{Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, ms_of, off_limits, report};
+use super::{
+    Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, ms_of, off_limits_lower, report,
+};
 use glint_model::paths::into_text;
 use std::collections::HashSet;
 use std::path::Path;
@@ -55,7 +58,7 @@ type Dated = (String, i64);
 fn empty_from_index(root: &str, run: &Run, progress: &Reporter) -> Option<(Vec<Dated>, Vec<String>)> {
     let mut zero = Vec::new();
     // Hidden folders (AppData, .git) aren't looked into, as fd doesn't.
-    let skipped = index_search(root, &["folder:".into()], false, &[], &run.stop, |hit| {
+    let skipped = index_search(root, &["folder:".into()], false, programs::PLACES, &run.stop, |hit| {
         if hit.dir && hit.size == 0 {
             zero.push((hit.path, hit.modified));
             progress.update(Phase::Searching, 0, zero.len(), 0);
@@ -82,7 +85,13 @@ fn empty_from_index(root: &str, run: &Run, progress: &Reporter) -> Option<(Vec<D
 ///
 /// When fd fails (see [`fd_paths`]) or the run is stopped.
 fn empty_from_fd(roots: &[String], run: &Run, progress: &Reporter) -> Result<Vec<Dated>, Error> {
-    let leaves = fd_paths(&["--type=directory", "--type=empty"], None, roots, &[], run)?;
+    let leaves = fd_paths(
+        &["--type=directory", "--type=empty"],
+        None,
+        roots,
+        programs::PLACES,
+        run,
+    )?;
     let tops: Vec<String> = roots.iter().map(|r| folder_key(r)).collect();
     let mut empty: HashSet<String> = leaves.iter().map(|p| p.to_lowercase()).collect();
     let mut found = leaves.clone();
@@ -124,7 +133,8 @@ fn empty_from_fd(roots: &[String], run: &Run, progress: &Reporter) -> Result<Vec
     Ok(found.into_iter().map(|path| (path, 0)).collect())
 }
 
-/// Empty folders below `root` (not `root` itself), outermost only, each checked on disk.
+/// Empty folders below `root` (not `root` itself), outermost only, each checked on disk. Those of installed programs
+/// are left out: some don't start without an empty folder of theirs.
 ///
 /// # Errors
 ///
@@ -159,26 +169,31 @@ pub(super) fn find_empty(
         found.extend(empty_from_fd(&rest, run, progress)?);
     }
     let top = folder_key(root);
-    found.retain(|(path, _)| !off_limits(path) && folder_key(path) != top);
+    found.retain(|(path, _)| {
+        let lower = path.to_lowercase();
+        !off_limits_lower(&lower) && !programs::own(&lower) && folder_key(path) != top
+    });
     found.sort_by_cached_key(|(path, _)| path.to_lowercase());
     found.dedup_by(|a, b| a.0.eq_ignore_ascii_case(&b.0));
     // Outermost first (sorted, a folder comes before what's in it): what's in a folder taken goes
     // with it. One the index called empty but that isn't (it changed, or holds a junction) is passed
     // over, and what's in it is looked at on its own.
+    let mut programs = Programs::default();
     let mut taken: HashSet<String> = HashSet::new();
     let mut items = Vec::new();
     progress.phase(Phase::Sizing, 0, found.len(), 0);
     for (path, modified) in found {
+        run.stopped()?;
         let lower = path.to_lowercase();
         if Path::new(&lower)
             .ancestors()
             .skip(1)
             .any(|a| a.to_str().is_some_and(|a| taken.contains(a)))
             || !holds_nothing(Path::new(&path))
+            || programs.hold(Path::new(&path))
         {
             continue;
         }
-        run.stopped()?;
         let date = if modified > 0 {
             modified
         } else {
