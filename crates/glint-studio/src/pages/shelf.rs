@@ -295,6 +295,24 @@ mod tests {
     }
 
     #[test]
+    fn a_look_is_known_again_by_whatever_side_is_seen_with_its_name_and_who_made_it() {
+        let (window, page) = begun(Look::default(), Some(Tab::Files));
+        let mut theme = reef();
+        theme.insert("author".into(), json!("Ada"));
+        window.wear(&theme, None);
+        page.close();
+        // Glint has no name for what isn't a theme just as it is, and says which side its own option has.
+        let mut nameless = called("", &reef());
+        nameless.insert("mode".into(), json!("dark"));
+        window.wear(&nameless, Some(true));
+        let again = window.place("studio");
+        again.tab("Save and share");
+        assert_eq!(again.field("Made by")["hint"], "It began as “Reef” by Ada");
+        again.press("Undo");
+        assert_eq!(window.at("/style/light/accent"), Json::Null);
+    }
+
+    #[test]
     fn where_there_is_no_room_for_all_the_oldest_are_not_there_the_next_time() {
         let (window, page) = begun(Look::default(), Some(Tab::Files));
         let shapes = r#"<path d="M0 0h1"/>"#.repeat(3_000);

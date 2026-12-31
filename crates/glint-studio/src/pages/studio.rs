@@ -3,7 +3,11 @@
 use super::background::background;
 use super::bars::bars;
 use super::colors::colors;
+use super::effects::effects;
 use super::files::files;
+use super::find::find;
+use super::finish::finish;
+use super::garden::garden;
 use super::of_paste::takes_themes;
 use super::of_picture::takes_pictures;
 use super::pointed::pointed;
@@ -158,22 +162,15 @@ impl Tab {
         match self {
             Self::Start => start(studio),
             Self::Colors => colors(studio),
+            Self::Effects => effects(studio),
             Self::Background => background(studio),
             Self::Shapes => shapes(studio),
             Self::Files => files(studio),
             Self::Bars => bars(studio),
             Self::Stickers => stickers(studio),
-            _ => Rc::new(Nothing),
+            Self::Garden => garden(studio),
+            Self::Finish => finish(studio),
         }
-    }
-}
-
-/// A tab that shows nothing yet.
-struct Nothing;
-
-impl Side for Nothing {
-    fn blocks(self: Rc<Self>) -> Vec<Block> {
-        Vec::new()
     }
 }
 
@@ -386,6 +383,10 @@ impl Studio {
             does!([me] || { me.and(me.work().turn(!me.work().is_dark())).await }),
         );
         let point = ui::button(t!("Point at a part"), does!([me] || { me.points().await }));
+        let finds = ui::button(
+            t!("Find anything"),
+            does!([me] || { me.over(t!("Find anything"), find(&me)).await }),
+        );
         let save = ui::button(t!("Save…"), does!([me] || { me.go(Tab::Finish, None).await }));
         vec![
             is_over.then_some(back).into(),
@@ -394,6 +395,7 @@ impl Studio {
             only_tab(all.icon("clock-arrow-left").small()),
             turn.icon(sign).small().into(),
             only_tab(point.icon("mouse-pointer-click").small()),
+            only_tab(finds.icon("search").small().keys("Ctrl+F")),
             if self.0.tab.get() == Tab::Finish {
                 Block::Nothing
             } else {
@@ -406,9 +408,9 @@ impl Studio {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::making::theme::{plain, with_colors, with_style};
+    use crate::making::theme::{is_same, plain, with_colors, with_style};
     use crate::pages::begun::{begun, called};
-    use crate::sdk::test::Look;
+    use crate::sdk::test::{Look, Page};
     use serde_json::Value as Json;
 
     fn red() -> crate::making::theme::Theme {
@@ -486,5 +488,81 @@ mod tests {
         page.press("Undo");
         assert!(!window.is_dark());
         assert_eq!(window.at("/backdrop"), "mica");
+    }
+    #[test]
+    fn what_changes_nothing_is_no_step() {
+        let (_window, page) = begun(Look::default(), Some(Tab::Colors));
+        page.press("Swap their colors");
+        assert!(!page.can("Undo"));
+    }
+
+    /// The names of Glint's own controls on the page.
+    fn rows(page: &Page) -> Json {
+        let blocks = page.blocks().into_iter();
+        let mut rows = blocks.map(|block| block["rows"].clone()).filter(Json::is_array);
+        rows.next().unwrap_or_default()
+    }
+
+    #[test]
+    fn a_part_of_the_window_that_is_pressed_shows_its_options() {
+        let look = Look {
+            points: vec![
+                Json::Null,
+                json!({ "label": "Tabs", "options": ["corners-tabs", "tabs"] }),
+            ],
+            ..Look::default()
+        };
+        let (_window, page) = begun(look, Some(Tab::Files));
+        page.press("Point at a part");
+        assert_eq!(page.open_tab(), "Files");
+        page.press("Point at a part");
+        assert_eq!(page.title(), "Tabs");
+        assert_eq!(rows(&page), json!(["corners-tabs", "tabs"]));
+    }
+
+    #[test]
+    fn options_effects_drawings_and_pages_are_found_by_a_word() {
+        let option = |id: &str, label: &str, section: &str| {
+            json!({
+                "id": id,
+                "label": label,
+                "hint": "",
+                "section": section.to_lowercase(),
+                "sectionLabel": section,
+                "of": ["square", "round"],
+            })
+        };
+        let look = Look {
+            options: vec![
+                option("sheet", "What the files lie on", "Surfaces"),
+                option("corners", "Corners", "Corners"),
+            ],
+            ..Look::default()
+        };
+        let (window, page) = begun(look, Some(Tab::Files));
+        let search = |text: &str| {
+            page.press("Find anything");
+            page.fill("What it is about", text);
+        };
+        search("corner");
+        assert_eq!(rows(&page), json!(["corners"]));
+        page.fill("What it is about", "nothing like it");
+        assert_eq!(page.texts(), ["Nothing matches that"]);
+        page.press("Back");
+
+        search("neon");
+        page.list("effects").open(0);
+        assert_eq!(page.open_tab(), "Effects");
+        assert!(!is_same(&window.theme(), &plain("")));
+
+        search("fireflies");
+        page.list("drawings").open(0);
+        assert_eq!(window.at("/style/scene"), "own");
+        page.press("Back");
+        assert_eq!(page.open_tab(), "Background");
+
+        search("stickers");
+        page.press("Stickers");
+        assert_eq!(page.open_tab(), "Stickers");
     }
 }

@@ -276,12 +276,12 @@ impl Glint {
         self.of_held(page, |held| Json::Object(held.fields()))
     }
 
-    /// What is ticked among the tiles of a page, by their ids.
+    /// What is ticked in the lists of a page, by their ids.
     pub fn ticked(&self, page: u64) -> Json {
         self.of_held(page, |held| Json::Object(held.ticked()))
     }
 
-    /// The ids of the tiles of a page.
+    /// The ids of the tiles and tables of a page.
     pub fn lists(&self, page: u64) -> Vec<String> {
         self.of_held(page, Held::lists)
     }

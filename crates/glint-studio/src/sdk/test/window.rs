@@ -403,20 +403,17 @@ impl Page {
         self.window.glint.fill(self.number, &id, held)
     }
 
-    /// The tiles with this `id`.
+    /// The tiles or the table with this `id`.
     pub fn list(&self, id: &str) -> List {
         let ids = self.window.glint.lists(self.number);
-        assert!(
-            ids.iter().any(|own| own == id),
-            "no tiles have the id \"{id}\": {ids:?}"
-        );
+        assert!(ids.iter().any(|own| own == id), "no list has the id \"{id}\": {ids:?}");
         List {
             page: self.clone(),
             id: id.to_owned(),
         }
     }
 
-    /// The ids of all its tiles.
+    /// The ids of all its tiles and tables.
     pub fn lists(&self) -> Vec<String> {
         self.window.glint.lists(self.number)
     }
@@ -561,7 +558,7 @@ impl Page {
     }
 }
 
-/// Some tiles on a page.
+/// Some tiles on a page, or the rows of a table.
 #[derive(Clone)]
 pub struct List {
     page: Page,
@@ -570,12 +567,16 @@ pub struct List {
 
 impl List {
     fn about(&self) -> Json {
-        self.page.window.glint.block(self.page.number, &self.id)["tiles"].clone()
+        let block = self.page.window.glint.block(self.page.number, &self.id);
+        let kind = if block["table"].is_object() { "table" } else { "tiles" };
+        block[kind].clone()
     }
 
     /// The tiles, as the studio has written them.
     pub fn tiles(&self) -> Vec<Json> {
-        self.about()["each"].as_array().cloned().unwrap_or_default()
+        let about = self.about();
+        let each = about["each"].as_array().or_else(|| about["rows"].as_array());
+        each.cloned().unwrap_or_default()
     }
 
     /// What they are called.

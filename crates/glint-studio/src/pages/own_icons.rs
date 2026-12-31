@@ -246,6 +246,15 @@ mod tests {
     }
 
     #[test]
+    fn it_is_found_by_a_word() {
+        let (_window, page) = opened(&[], plain(""), &[]);
+        page.press("Find anything");
+        page.fill("What it is about", "svg");
+        page.press("Your own icons");
+        assert_eq!(page.list("folder-icons").ticked(), [0]);
+    }
+
+    #[test]
     fn there_is_a_tile_for_each_icon_of_folders_and_files_that_a_theme_can_have() {
         let is_one = |name: &&str| {
             let mut words = name.split('-');

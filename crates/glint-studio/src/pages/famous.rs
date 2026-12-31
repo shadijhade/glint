@@ -95,4 +95,13 @@ mod tests {
         assert!(is_same(&without, &theme));
         assert_eq!(page.list("famous").ticked(), [at]);
     }
+
+    #[test]
+    fn ideas_for_words_that_name_one_are_in_its_colors() {
+        let (window, page) = begun(Look::default(), None);
+        let (_, nord) = known("Nord");
+        page.fill("A word or a mood", "a rainy night in nord");
+        page.list("ideas").tick(1);
+        assert_eq!(window.at("/style/light/sheet"), json!(nord.light.get("sheet")));
+    }
 }

@@ -1,9 +1,9 @@
 //! What a person has in front of them on a page beside what the studio says: what is in its fields, and which of its
-//! tiles are ticked. It goes on from one state of the page to the next by Glint's own rules
+//! tiles and rows are ticked. It goes on from one state of the page to the next by Glint's own rules
 //! (`glint_model::plugins::page`).
 
 use super::flat;
-use glint_model::plugins::page::{Page, Ticks, Tiles, What};
+use glint_model::plugins::page::{Does, Page, Table, Ticks, Tiles, What};
 use serde_json::{Map, Value as Json, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -16,16 +16,53 @@ pub(super) struct Held {
     /// What is in each field, and what the studio said last that is there.
     filled: HashMap<String, Json>,
     said: HashMap<String, Json>,
-    /// The tiles that are there, by their ids.
+    /// The tiles and the tables that are there, by their ids.
     lists: Vec<(String, List)>,
     /// The presses, by the numbers of their calls, and which of them tells last of each field and list.
     pub(super) presses: Vec<u64>,
     changed: HashMap<String, u64>,
 }
 
-/// Some tiles.
+/// The tiles of a list, or the rows of a table.
+#[derive(Clone)]
+enum Rows {
+    Tiles(Arc<Tiles>),
+    Table(Arc<Table>),
+}
+
+impl Rows {
+    fn does(&self) -> &Does {
+        match self {
+            Self::Tiles(tiles) => &tiles.does,
+            Self::Table(table) => &table.does,
+        }
+    }
+
+    fn count(&self) -> usize {
+        match self {
+            Self::Tiles(tiles) => tiles.each.len(),
+            Self::Table(table) => table.rows.len(),
+        }
+    }
+
+    /// Whether `now` are these in the `order` that the person has put them in.
+    fn is_put(&self, order: &[usize], now: &Self) -> bool {
+        matches!((self, now), (Self::Tiles(before), Self::Tiles(now)) if before.is_put(order, now))
+    }
+
+    /// For each that there is `now`, the number that it had here, if it was here.
+    fn stood(&self, now: &Self) -> Vec<Option<usize>> {
+        match (self, now) {
+            (Self::Tiles(before), Self::Tiles(now)) => before.stood(now),
+            (Self::Table(before), Self::Table(now)) => before.stood(now),
+            _ => vec![None; now.count()],
+        }
+    }
+}
+
+/// A list, and what is ticked in it.
 struct List {
-    tiles: Arc<Tiles>,
+    rows: Rows,
     ticks: Ticks,
     /// The order that the person has put them in, until the page is shown with it.
     asked: Option<Vec<usize>>,
@@ -56,24 +93,25 @@ impl Held {
         }
         let mut lists = Vec::new();
         for block in page.each_block() {
-            let What::Tiles(tiles) = &block.what else { continue };
+            let rows = match &block.what {
+                What::Tiles(tiles) => Rows::Tiles(Arc::clone(tiles)),
+                What::Table(table) => Rows::Table(Arc::clone(table)),
+                _ => continue,
+            };
             let before = self.lists.iter().position(|(id, _)| *id == block.id);
             let list = match before.map(|at| self.lists.swap_remove(at).1) {
                 Some(mut before) => {
-                    let asked = before.asked.take().filter(|order| before.tiles.is_put(order, tiles));
+                    let asked = before.asked.take().filter(|order| before.rows.is_put(order, &rows));
                     let stood = asked.map_or_else(
-                        || before.tiles.stood(tiles),
+                        || before.rows.stood(&rows),
                         |order| order.into_iter().map(Some).collect(),
                     );
-                    before.ticks.take(&tiles.does, untold.contains(&block.id), &stood);
-                    List {
-                        tiles: Arc::clone(tiles),
-                        ..before
-                    }
+                    before.ticks.take(rows.does(), untold.contains(&block.id), &stood);
+                    List { rows, ..before }
                 }
                 None => List {
-                    tiles: Arc::clone(tiles),
-                    ticks: Ticks::new(&tiles.does),
+                    ticks: Ticks::new(rows.does()),
+                    rows,
                     asked: None,
                 },
             };
@@ -103,7 +141,7 @@ impl Held {
             .collect()
     }
 
-    /// The numbers of the tiles that are ticked, by the ids of those that have any to tick.
+    /// The numbers of what is ticked, by the ids of the lists that have any to tick.
     pub(super) fn ticked(&self) -> Map<String, Json> {
         let lists = self.lists.iter();
         lists
@@ -116,11 +154,11 @@ impl Held {
         self.filled.insert(id.to_owned(), value);
     }
 
-    /// The person has just the tiles with these `numbers` ticked in the list `id`.
+    /// The person has just those with these `numbers` ticked in the list `id`.
     pub(super) fn tick(&mut self, id: &str, numbers: &[usize]) {
         let list = self.lists.iter_mut().find(|(own, _)| own == id);
-        let (_, list) = list.unwrap_or_else(|| panic!("no tiles have the id \"{id}\""));
-        list.ticks.turn_all(list.tiles.each.len(), false);
+        let (_, list) = list.unwrap_or_else(|| panic!("no list has the id \"{id}\""));
+        list.ticks.turn_all(list.rows.count(), false);
         for number in numbers {
             assert!(list.ticks.turn(*number), "nothing can be ticked in \"{id}\"");
         }

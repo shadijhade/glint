@@ -372,6 +372,8 @@ struct Entry {
 #[derive(Clone)]
 pub struct Tiles {
     id: Option<String>,
+    /// What stands above them, where they are the rows of a table: [`ui::table`].
+    heading: Option<String>,
     each: Vec<Tile>,
     more: Map<String, Json>,
     pick: Option<Pick>,
@@ -878,6 +880,7 @@ pub mod ui {
         TilesOf {
             tiles: Tiles {
                 id: None,
+                heading: None,
                 each: each.collect(),
                 more: Map::new(),
                 pick: None,
@@ -891,6 +894,19 @@ pub mod ui {
             things: Rc::new(things),
             all,
         }
+    }
+
+    /// A table with one column, called `heading`. Its rows are what `value` says of each of `things`, and can be ticked
+    /// as tiles are.
+    #[must_use]
+    pub fn table<T: Clone + 'static>(
+        heading: impl Into<String>,
+        things: Vec<T>,
+        value: impl Fn(&T) -> String,
+    ) -> TilesOf<T> {
+        let mut table = tiles(things).title(value);
+        table.tiles.heading = Some(heading.into());
+        table
     }
 
     /// A picture. `alt` says what it shows, for who can't see it.
@@ -1126,9 +1142,10 @@ impl Shown {
                 Json::Object(written)
             }
             Block::Tiles(tiles) => {
-                let id = self.name("tiles", tiles.id.clone())?;
+                let kind = if tiles.heading.is_some() { "table" } else { "tiles" };
+                let id = self.name(kind, tiles.id.clone())?;
                 let tiles = self.tiles(tiles, &id)?;
-                json!({ "id": id, "tiles": tiles })
+                json!({ "id": id, kind: tiles })
             }
             Block::Picture(picture) => {
                 let id = self.name("picture", picture.id.clone())?;
@@ -1200,6 +1217,7 @@ impl Shown {
 
     fn tiles(&mut self, tiles: Tiles, id: &str) -> Done<Json> {
         let Tiles {
+            heading,
             each,
             more,
             pick,
@@ -1211,9 +1229,13 @@ impl Shown {
             total,
             ..
         } = tiles;
+        let is_table = heading.is_some();
         let each: Vec<Json> = each
             .into_iter()
             .map(|tile| {
+                if is_table {
+                    return json!([tile.title]);
+                }
                 let mut written = Map::new();
                 put(
                     &mut written,
@@ -1242,6 +1264,37 @@ impl Shown {
             });
             written.insert("open".into(), json!(open));
         }
+        let entries = self.menu(menu, id)?;
+        if !entries.is_empty() {
+            written.insert("menu".into(), Json::Array(entries));
+        }
+        self.lists.insert(
+            id.to_owned(),
+            Listed {
+                looks: each.iter().map(Json::to_string).collect(),
+                says: picked,
+                is_one: pick == Some(Pick::One),
+                change,
+            },
+        );
+        if let Some(heading) = heading {
+            written.insert("columns".into(), json!([{ "title": heading }]));
+            written.insert("rows".into(), Json::Array(each));
+        } else {
+            written.insert("each".into(), Json::Array(each));
+        }
+        if let Some(order) = order {
+            let order = self.function(format!("order {id}"), move |pressed: Pressed| {
+                order(pressed.order.unwrap_or_default())
+            });
+            written.insert("order".into(), json!(order));
+        }
+        put(&mut written, "total", total);
+        Ok(Json::Object(written))
+    }
+
+    /// The `menu` of the rows of the list `id`.
+    fn menu(&mut self, menu: Vec<Entry>, id: &str) -> Done<Vec<Json>> {
         check_count(menu.len(), MOST_ENTRIES, "entries of a menu")?;
         let mut entries = Vec::new();
         for (number, entry) in menu.into_iter().enumerate() {
@@ -1270,27 +1323,7 @@ impl Shown {
             }
             entries.push(Json::Object(one));
         }
-        if !entries.is_empty() {
-            written.insert("menu".into(), Json::Array(entries));
-        }
-        self.lists.insert(
-            id.to_owned(),
-            Listed {
-                looks: each.iter().map(Json::to_string).collect(),
-                says: picked,
-                is_one: pick == Some(Pick::One),
-                change,
-            },
-        );
-        written.insert("each".into(), Json::Array(each));
-        if let Some(order) = order {
-            let order = self.function(format!("order {id}"), move |pressed: Pressed| {
-                order(pressed.order.unwrap_or_default())
-            });
-            written.insert("order".into(), json!(order));
-        }
-        put(&mut written, "total", total);
-        Ok(Json::Object(written))
+        Ok(entries)
     }
 
     fn tabbed(&mut self, tabs: Tabs, id: &str) -> Done<Json> {
