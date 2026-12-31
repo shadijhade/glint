@@ -9,12 +9,14 @@ use super::layout::{
     ADDRESS, BEFORE_TABS, Layout, RAIL, Words, part_of, pill_of, row_of, sheet_round, weights_of, wide_in, write_at,
 };
 use super::pictures::{button_at, sign_at, sized_sign_at};
-use super::shapes::{LIES, Tab, fill_with, lain, line_at, sheet_way};
+use super::shapes::{LIES, fill_with, line_at};
 use super::sheet::{Joined, Row, TAB, outline, tab_round, tabs_in};
 use super::stickers::{Spot, motif_at, motif_of, wide_of_motif};
 use super::tones::{Tone, has_bar, seen_in};
+use crate::making::poster::carved::{between_folders, has_rail_card, joins_tabs, under_a_folder};
+use crate::making::poster::cut::{Tab, boxed, sheet_way};
 use crate::making::poster::look::{
-    ANY, Room, disc, filled, has_rows, is_bar_in_rows, is_on_cards, lined, n, painted, path, rect, round_of,
+    ANY, Room, disc, filled, has_rows, is_bar_in_rows, is_on_cards, laid, lined, n, painted, path, rect, round_of,
 };
 
 /// How large the window's sign is.
@@ -29,7 +31,7 @@ pub fn title_in(frame: &Frame, layout: &Layout) -> String {
     let is_left = look.chosen("sidebar") != "end";
     let is_apart = title.id != "window";
     // What is over the sidebar's own color goes with that, while the title bar has none and nothing is between them.
-    let is_whole = is_apart || has_rows(look) || look.chosen("sheet") == "islands";
+    let is_whole = is_apart || has_rows(look) || has_rail_card(look);
     let over = |is_on_rail: bool| if is_on_rail && !is_whole { &tones.rail } else { title };
     let mut drawn = String::new();
     if is_apart {
@@ -53,14 +55,14 @@ fn rows_in(frame: &Frame, title: f64, rows: Room) -> String {
     let is_strip = is_bar_in_rows(look) && look.chosen("barShape") == "strip";
     let tone = if is_strip { &tones.bar } else { &tones.files };
     let tall = row_of(look, 30.0);
-    let is_joined = has_rows(look);
+    let is_joined = has_rows(look) && joins_tabs(look);
     let row = Row {
         x: BEFORE_TABS,
         y: if is_joined { title - tall } else { (title - tall) / 2.0 },
         on: &tones.title,
         joins: is_joined.then_some(Joined { tone, fill: None }),
     };
-    let ground = if is_joined {
+    let ground = if has_rows(look) {
         ground_of(frame, rows, tone, is_strip)
     } else {
         String::new()
@@ -100,15 +102,15 @@ fn ground_of(frame: &Frame, rows: Room, tone: &Tone, is_strip: bool) -> String {
         y: rows.y - row_of(look, 30.0),
         round: tab_round(frame),
     };
-    let way = sheet_way(room, [round; 4], Some(tab));
+    let way = sheet_way(look, room, [round; 4], joins_tabs(look).then_some(tab));
     let mut drawn = String::new();
     if is_card {
-        drawn += &lain(look, rows, round, &filled(&tones.window.round, 1.0), &LIES);
+        drawn += &laid(look, "Sheet", rows, round, &filled(&tones.window.round, 1.0), &LIES);
     }
     drawn += &path(&way, &paint);
     let (ink, plain) = &tone.line;
     if *plain > 0.0 {
-        drawn += &path(&way, &outline(ink, *plain));
+        drawn += &path(&way, &outline(look, ink, *plain));
     }
     drawn
 }
@@ -192,7 +194,10 @@ fn steps_in(frame: &Frame, tone: &Tone, mut x: f64, middle: f64) -> (String, f64
     let look = &frame.look;
     let [_, medium, _] = weights_of(look);
     let mut drawn = sign_at(frame, "monitor", x, middle, &tone.quiet);
-    let more = |x: f64| sized_sign_at(frame, "chevron-right", [x + 24.0, middle], &tone.quiet, 12.0, 0.8);
+    let more = |x: f64| {
+        let usual = sized_sign_at(frame, "chevron-right", [x + 24.0, middle], &tone.quiet, 12.0, 0.8);
+        between_folders(look, x + 24.0, middle, &tone.quiet, usual)
+    };
     for (text, color, weight) in [("Drive (D:)", &tone.quiet, None), ("Studio", &tone.text, Some(medium))] {
         drawn += &more(x);
         x += 38.0;
@@ -200,8 +205,16 @@ fn steps_in(frame: &Frame, tone: &Tone, mut x: f64, middle: f64) -> (String, f64
             weight,
             ..Words::of(color)
         };
+        let wide = wide_in(look, text, 14.0, weight);
+        let room = Room {
+            x,
+            y: middle - 11.0,
+            wide,
+            high: 22.0,
+        };
+        drawn += &under_a_folder(look, room, &fill_with(&tone.hover));
         drawn += &write_at(frame, text, x, middle, words);
-        x += wide_in(look, text, 14.0, weight) - 6.0;
+        x += wide - 6.0;
     }
     drawn += &more(x);
     (drawn, x)
@@ -211,9 +224,8 @@ fn steps_in(frame: &Frame, tone: &Tone, mut x: f64, middle: f64) -> (String, f64
 fn field_in(frame: &Frame, tone: &Tone, room: Room, round: f64) -> String {
     let look = &frame.look;
     if !is_glass(look, Part::Field) {
-        let Room { x, y, wide, high } = room;
         return [
-            rect(x, y, wide, high, round, &fill_with(&tone.glass)),
+            boxed(look, "Controls", room, round, &fill_with(&tone.glass)),
             edge_at(look, tone, "field", room, round, &tone.line),
         ]
         .concat();

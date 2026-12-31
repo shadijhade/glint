@@ -4,7 +4,8 @@ use super::check::Pair;
 use super::color::{READ, contrast, grounds_in, middle, readable};
 use super::js;
 use super::modes::of;
-use super::poster::look::{Look, Room, clipped, cornered, disc, filled, lined, look_of, painted, path, rect, round_of};
+use super::poster::cut::way_round;
+use super::poster::look::{Look, Room, clipped, disc, filled, lined, look_of, painted, path, rect, round_of};
 use super::poster::words::{self, At, REGULAR, say, wide_of};
 use super::theme::{SIGNS, Seen, Theme};
 use glint_model::num::nearest_f64;
@@ -35,7 +36,7 @@ fn drawing(high: f64, look: &Look, drawn: &str) -> String {
         wide: WIDE,
         high,
     };
-    let room = clipped(look, "room", &cornered(all, [round; 4]), drawn);
+    let room = clipped(look, "room", &way_round(look, "Controls", all, [round; 4]), drawn);
     let [wide, down] = [WIDE, high].map(js::text);
     let [twice, twice_down] = [WIDE, high].map(|long| js::text(long * 2.0));
     format!(

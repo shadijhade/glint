@@ -32,8 +32,19 @@ pub fn outlines() -> Kind {
             "depth",
             "sheet",
             "buttons",
+            "cornerShape",
+            "cornerShapeRows",
+            "cornerShapeTabs",
+            "cornerShapeControls",
+            "cornerShapePanels",
+            "cornerShapeSheet",
+            "cornerShapeBar",
+            "lineStyle",
+            "lineWidth",
+            "cardGap",
+            "meterStyle",
         ],
-        ways: [first_outlines(), more_outlines()].concat(),
+        ways: with_added([first_outlines(), more_outlines()].concat(), carved_outlines),
         picture: near(window_near, title_corner),
         detail: None,
     }
@@ -128,6 +139,101 @@ fn more_outlines() -> Vec<(&'static str, Json)> {
     ]
 }
 
+/// Those with corners that are cut and with lines that are more than a line.
+fn carved_outlines() -> Vec<(&'static str, Json)> {
+    vec![
+        (
+            // For translators: corners and lines of the window: corners cut off as those of a gem.
+            english!("Cut gems"),
+            json!({
+                "corners": "round", "cornerShape": "chamfer", "lines": "clear", "depth": "none", "sheet": "islands",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: all is as soft and full as a pillow.
+            english!("Soft pillows"),
+            json!({ "corners": "full", "cornerShape": "squircle", "lines": "none", "sheet": "islands" }),
+        ),
+        (
+            // For translators: corners and lines of the window: as a brass sign with scooped corners at a door.
+            english!("Brass plate"),
+            json!({
+                "corners": "round", "cornerShape": "notch", "lines": "clear", "lineStyle": "double",
+                "lineWidth": "bold", "sheet": "card",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: corners with steps, as in old computer games.
+            english!("Pixel corners"),
+            json!({
+                "corners": "round", "cornerShape": "step", "lines": "bold", "depth": "hard", "sheet": "islands",
+                "meterStyle": "segmented",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: with a seam round each part, as a patch on a jacket.
+            english!("Sewn on"),
+            json!({
+                "corners": "round", "lines": "clear", "lineStyle": "dashed", "lineWidth": "thick", "depth": "none",
+                "sheet": "islands",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: the lines round its parts glow.
+            english!("Glowing edges"),
+            json!({
+                "corners": ["soft", "round"], "lines": "bold", "lineStyle": "glow", "lineWidth": "medium",
+                "depth": "none", "sheet": "islands",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: raised edges, as programs had them in 1995.
+            english!("Old desktop"),
+            json!({
+                "corners": "square", "lineStyle": "bevelRaised", "lineWidth": "bold", "depth": "none", "sheet": "card",
+                "meterStyle": "segmented",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: its parts lie deeper than what is round them.
+            english!("Pressed in"),
+            json!({
+                "corners": "slight", "lineStyle": "bevelSunken", "lineWidth": "thick", "depth": "none",
+                "sheet": "islands",
+            }),
+        ),
+        (
+            english!("Picture frame"),
+            json!({
+                "corners": "square", "lines": "clear", "lineStyle": "ridge", "lineWidth": "bold", "depth": "deep",
+                "sheet": "card",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: lines of round dots.
+            english!("String of pearls"),
+            json!({
+                "corners": "full", "lines": "clear", "lineStyle": "dotted", "lineWidth": "bold", "depth": "none",
+                "sheet": "islands",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: as the screens in a spaceship.
+            english!("Spaceship"),
+            json!({
+                "corners": "round", "cornerShape": "chamfer", "lines": "clear", "lineStyle": "glow",
+                "lineWidth": "medium", "depth": "none", "sheet": "islands", "cardGap": "wide", "buttons": "geometric",
+                "meterStyle": "striped",
+            }),
+        ),
+        (
+            // For translators: corners and lines of the window: round parts that lie far apart, as stones in a pond.
+            english!("Stepping stones"),
+            json!({ "corners": "full", "lines": "none", "depth": "deep", "sheet": "islands", "cardGap": "airy" }),
+        ),
+    ]
+}
+
 /// Fonts that go together: for headings, for all else and for code. All of them have come with Windows since version
 /// 1809 of Windows 10.
 fn fonts(head: &str, text: &str, code: &str) -> Json {
@@ -144,60 +250,96 @@ fn weighty(head: &str, text: &str, code: &str, weight: &str) -> Json {
 pub fn texts() -> Kind {
     Kind {
         id: "text-ways",
-        of: &["font", "headFont", "codeFont", "textWeight"],
-        ways: vec![
-            (
-                english!("Newspaper"),
-                fonts("Times New Roman", "Georgia", "Courier New"),
-            ),
-            (english!("Road signs"), fonts("Bahnschrift", "Bahnschrift", "Consolas")),
-            (
-                english!("Typewriter"),
-                weighty("Courier New", "Courier New", "Courier New", "bold"),
-            ),
-            (english!("Headlines"), weighty("Impact", "Calibri", "Consolas", "bold")),
-            (english!("By hand"), fonts("Segoe Script", "Segoe Print", "Consolas")),
-            (
-                english!("Comic"),
-                fonts("Comic Sans MS", "Comic Sans MS", "Lucida Console"),
-            ),
-            (english!("Invitation"), fonts("Gabriola", "Constantia", "Consolas")),
-            (
-                english!("Terminal"),
-                fonts("Lucida Console", "Consolas", "Lucida Console"),
-            ),
-            (
-                english!("Old book"),
-                fonts("Palatino Linotype", "Palatino Linotype", "Courier New"),
-            ),
-            (
-                english!("Felt pen"),
-                weighty("Ink Free", "Segoe UI", "Consolas", "semibold"),
-            ),
-            (
-                english!("Bold and plain"),
-                weighty("Arial", "Arial", "Consolas", "bold"),
-            ),
-            (english!("Soft letters"), fonts("Candara", "Candara", "Consolas")),
-            (english!("Letterhead"), fonts("Cambria", "Calibri", "Consolas")),
-            (
-                english!("Old web page"),
-                fonts("Trebuchet MS", "Verdana", "Courier New"),
-            ),
-            (
-                english!("Blackboard"),
-                fonts("MV Boli", "Segoe Print", "Lucida Console"),
-            ),
-            (english!("Old windows"), fonts("Tahoma", "Tahoma", "Lucida Console")),
-            (english!("Magazine"), fonts("Georgia", "Corbel", "Consolas")),
-            (
-                english!("Gallery"),
-                fonts("Franklin Gothic Medium", "Sylfaen", "Consolas"),
-            ),
-        ],
+        of: &["font", "headFont", "codeFont", "textWeight", "numberFont"],
+        ways: with_added(first_texts(), counted_texts),
         picture: Rc::new(|look, is_dark| Box::pin(in_words(look, is_dark))),
         detail: Some(fonts_of),
     }
+}
+
+fn first_texts() -> Vec<(&'static str, Json)> {
+    vec![
+        (
+            english!("Newspaper"),
+            fonts("Times New Roman", "Georgia", "Courier New"),
+        ),
+        (english!("Road signs"), fonts("Bahnschrift", "Bahnschrift", "Consolas")),
+        (
+            english!("Typewriter"),
+            weighty("Courier New", "Courier New", "Courier New", "bold"),
+        ),
+        (english!("Headlines"), weighty("Impact", "Calibri", "Consolas", "bold")),
+        (english!("By hand"), fonts("Segoe Script", "Segoe Print", "Consolas")),
+        (
+            english!("Comic"),
+            fonts("Comic Sans MS", "Comic Sans MS", "Lucida Console"),
+        ),
+        (english!("Invitation"), fonts("Gabriola", "Constantia", "Consolas")),
+        (
+            english!("Terminal"),
+            fonts("Lucida Console", "Consolas", "Lucida Console"),
+        ),
+        (
+            english!("Old book"),
+            fonts("Palatino Linotype", "Palatino Linotype", "Courier New"),
+        ),
+        (
+            english!("Felt pen"),
+            weighty("Ink Free", "Segoe UI", "Consolas", "semibold"),
+        ),
+        (
+            english!("Bold and plain"),
+            weighty("Arial", "Arial", "Consolas", "bold"),
+        ),
+        (english!("Soft letters"), fonts("Candara", "Candara", "Consolas")),
+        (english!("Letterhead"), fonts("Cambria", "Calibri", "Consolas")),
+        (
+            english!("Old web page"),
+            fonts("Trebuchet MS", "Verdana", "Courier New"),
+        ),
+        (
+            english!("Blackboard"),
+            fonts("MV Boli", "Segoe Print", "Lucida Console"),
+        ),
+        (english!("Old windows"), fonts("Tahoma", "Tahoma", "Lucida Console")),
+        (english!("Magazine"), fonts("Georgia", "Corbel", "Consolas")),
+        (
+            english!("Gallery"),
+            fonts("Franklin Gothic Medium", "Sylfaen", "Consolas"),
+        ),
+    ]
+}
+
+/// The same with a font of their own for sizes and dates.
+fn counted(head: &str, text: &str, number: &str) -> Json {
+    json!({ "headFont": head, "font": text, "codeFont": "Consolas", "numberFont": number })
+}
+
+/// Those whose numbers have a font of their own.
+fn counted_texts() -> Vec<(&'static str, Json)> {
+    vec![
+        // For translators: fonts of the window: words as in a letter, and numbers as from a typewriter.
+        (english!("Account book"), counted("Georgia", "Segoe UI", "Courier New")),
+        // For translators: fonts of the window: large plain numbers, as on the board of a stadium.
+        (
+            english!("Scoreboard"),
+            counted("Bahnschrift", "Segoe UI", "Bahnschrift"),
+        ),
+        // For translators: fonts of the window: numbers that go up and down on the line, as in old books.
+        (english!("Old figures"), counted("Constantia", "Corbel", "Constantia")),
+        // For translators: fonts of the window: numbers as on the screen of a pocket calculator.
+        (
+            english!("Pocket calculator"),
+            counted("Trebuchet MS", "Trebuchet MS", "Lucida Console"),
+        ),
+        // For translators: fonts of the window: as the timetable in a railway station.
+        (
+            english!("Timetable"),
+            counted("Franklin Gothic Medium", "Franklin Gothic Medium", "Consolas"),
+        ),
+        // For translators: fonts of the window: fine words with strong numbers.
+        (english!("Price list"), counted("Gabriola", "Calibri", "Impact")),
+    ]
 }
 
 /// The names of the fonts that `theme` has its headings and its text in.

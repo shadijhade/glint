@@ -43,7 +43,7 @@ fn row_of(look: &Look, long: f64, is_selected: bool, room: Room) -> String {
     let y = room.y + room.high / 2.0;
     let (ink, mark) = if is_selected {
         let round = round_of(look, "Rows", 6.0, ANY);
-        (mark_ink(look, sheet), marked(look, room, sheet, round))
+        (mark_ink(look, sheet), marked(look, "Rows", room, sheet, round))
     } else {
         (look.color("text").to_owned(), String::new())
     };

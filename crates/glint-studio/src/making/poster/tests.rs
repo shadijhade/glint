@@ -487,7 +487,7 @@ mod parts {
     fn marks(look: &Look) -> String {
         let marks = ["sheet", "sidebar", "window"].map(|key| {
             let ground = look.color(key);
-            [marked(look, SHEET, ground, 6.0), mark_ink(look, ground)].concat()
+            [marked(look, "Rows", SHEET, ground, 6.0), mark_ink(look, ground)].concat()
         });
         marks.concat()
     }

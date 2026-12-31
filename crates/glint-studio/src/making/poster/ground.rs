@@ -1,6 +1,7 @@
 //! What is behind everything on a poster: the scene or the pattern that a theme has drawn itself, or large shapes in its
 //! colors.
 
+use super::cut::boxed;
 use super::drawings::{Use, box_of, drawing_for, placed};
 use super::look::{DOWN, Look, Room, STANDS, edge_of, lined, n, painted, path, rect, round_of, shaded, shadow};
 use super::tunes::{Stage, shapes_of};
@@ -200,7 +201,7 @@ fn panel(look: &Look, stage: &Stage) -> String {
         high: words_foot + 60.0,
     };
     let edge = edge_of(look, 2.0);
-    let boxed = |paint: &str| rect(room.x, room.y, room.wide, room.high, round, paint);
+    let boxed = |paint: &str| boxed(look, "Sheet", room, round, paint);
     let dark = shadow(look, room, round, &STANDS);
     let ground = boxed(&painted(look, look.color("window"), 1.0));
     let line = if edge.is_empty() {

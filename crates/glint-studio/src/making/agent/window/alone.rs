@@ -4,7 +4,7 @@
 use super::Sides;
 use super::behind::{FROM_CENTER, FROM_START};
 use super::frame::{Frame, HIGH, WIDE as WINDOW, frame_of, look_in};
-use super::frames::frame_at;
+use super::frames::{cut_part, frame_at};
 use super::head;
 use super::layout::{Words, layout_of, write_at};
 use super::pictures::{button_at, ending_at, folder_at, open_folder_at, page_at, place_at};
@@ -15,6 +15,7 @@ use super::tones::Tone;
 use super::top::OWN_BUTTON;
 use crate::making::agent::names::{HALVES, Named, Use as For};
 use crate::making::js;
+use crate::making::poster::cut::boxed;
 use crate::making::poster::drawings::{Use, box_of, drawing_for, placed};
 use crate::making::poster::look::{ANY, Room, clipped, cornered, filled, lined, n, painted, path, rect, round_of};
 use crate::making::poster::words::At;
@@ -262,6 +263,7 @@ fn rooms_in(frame: &Frame, part: &str) -> Half {
         _ => (&files.ground, files, filled(&files.ground, 1.0)),
     };
     let round = round_of(look, if part == "field" { "Controls" } else { "Panels" }, 6.0, ANY);
+    let cut = cut_part(part);
     let (mut x, mut y, mut tall) = (AIR, AIR, 0.0_f64);
     let mut all = String::new();
     for [wide, high] in rooms_of(part, frame.wide) {
@@ -286,7 +288,7 @@ fn rooms_in(frame: &Frame, part: &str) -> Half {
         } else {
             String::new()
         };
-        all += &rect(x, y, *wide, *high, round, &under);
+        all += &boxed(look, cut, room, round, &under);
         all += &frame_at(look, tone, part, room).unwrap_or_default();
         all += &words;
         x += wide + AIR;

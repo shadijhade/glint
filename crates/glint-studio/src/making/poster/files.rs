@@ -1,11 +1,12 @@
 //! What is on the sheet of the window on a poster: the head, a list of files, and the toolbar.
 
+use super::cut::{boxed, way_round};
 use super::folders::folder;
+use super::frames::frame_round;
 use super::head::head_of;
 use super::icons::page;
 use super::look::{
-    ANY, Corners, FLOATS, Look, Room, card, cornered, edge_of, filled, ink_of, is_bar_in_rows, lined, n, painted, path,
-    rect, round_of,
+    ANY, Corners, FLOATS, Look, Room, card, edge_of, filled, ink_of, is_bar_in_rows, lined, n, painted, path, round_of,
 };
 use super::parts::{bar, mark_ink, marked};
 use super::signs::{Sign, THICK, sign};
@@ -224,12 +225,12 @@ fn behind_row(look: &Look, nth: usize, row: Room, ink: &str) -> String {
     };
     [
         if is_card || is_striped {
-            rect(x, inner.y, wide, inner.high, round, &fill)
+            boxed(look, "Rows", inner, round, &fill)
         } else {
             String::new()
         },
         if is_selected {
-            marked(look, inner, look.color("sheet"), round)
+            marked(look, "Rows", inner, look.color("sheet"), round)
         } else {
             String::new()
         },
@@ -309,15 +310,19 @@ pub fn toolbar_of(look: &Look, room: Room, corners: Corners) -> String {
     let round = round_of(look, "Bar", 10.0, 20.0);
     let paint = painted(look, fill, 1.0);
     let drawn = if shape == "flat" {
-        rect(left, island.y, across, 40.0, round, &paint)
+        boxed(look, "Bar", island, round, &paint)
     } else {
-        card(look, island, round, &paint, &FLOATS)
+        card(look, "Bar", island, round, &paint, &FLOATS)
     };
     [drawn, signs(fill)].concat()
 }
 
 /// A strip from one side of the sheet to the other, with a line at the side of the files.
 fn strip_of(look: &Look, room: Room, corners: Corners, fill: &str) -> String {
+    let ground = path(&way_round(look, "Bar", room, corners), &painted(look, fill, 1.0));
+    if let Some(frame) = frame_round(look, "Bar", room) {
+        return [ground, frame].concat();
+    }
     let edge = edge_of(look, 1.0);
     let y = if look.chosen("bar") == "top" {
         room.y + room.high
@@ -329,7 +334,7 @@ fn strip_of(look: &Look, room: Room, corners: Corners, fill: &str) -> String {
     } else {
         path(&format!("M{} {}H{}", n(room.x), n(y), n(room.x + room.wide)), &edge)
     };
-    [path(&cornered(room, corners), &painted(look, fill, 1.0)), line].concat()
+    [ground, line].concat()
 }
 
 /// The signs from `x` on, with their middle on the line `y`.

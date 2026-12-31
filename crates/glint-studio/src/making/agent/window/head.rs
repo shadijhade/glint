@@ -6,12 +6,14 @@ use super::frames::frame_at;
 use super::hues::kind_on;
 use super::layout::{Words, behind_head, has_banner, pill_of, sheet_round, weights_of, wide_in, write_at};
 use super::pictures::{folder_at, sized_sign_at};
-use super::shapes::{LIES, fill_with, lain, line_round};
+use super::shapes::{LIES, fill_with, line_round};
 use super::stickers::{out_of_head, passes, some_stuck_in};
 use super::tones::{Tone, wash_in};
+use crate::making::poster::carved::{has_effect, spaced_by, spacing_of, written as written_with};
+use crate::making::poster::cut::{ANYTHING, boxed};
 use crate::making::poster::drawings::{Use, box_of, drawing_for, placed};
 use crate::making::poster::look::{
-    ANY, DOWN, Look, Room, clipped, cornered, disc, filled, painted, rect, round_of, shaded,
+    ANY, DOWN, Look, Room, clipped, cornered, disc, filled, laid, painted, rect, round_of, shaded,
 };
 use crate::making::poster::words::{At, wide_of};
 use glint_model::num::nearest_f64;
@@ -166,7 +168,7 @@ fn plan_of<'look>(look: &'look Look, cover: &str, from: Room) -> Plan<'look> {
         (false, _) => 0.62,
     };
     let space = (from.wide - if has_picture { size.picture + 40.0 } else { 24.0 }) * portion;
-    let wide = |title: f64| wide_of(name, font, heft) * title;
+    let wide = |title: f64| (wide_of(name, font, heft) + spaced_by(look, name)) * title;
     let most = size.title;
     let title = if most <= 22.0 {
         most
@@ -310,7 +312,25 @@ fn said_in(frame: &Frame, plan: &Plan, tone: &Tone, is_small: bool) -> String {
         size: plan.title,
         weight: Some(plan.heft),
         font: plan.font,
+        spaced: spacing_of(look),
         ..Words::of(&tone.text)
+    };
+    // Where only what is written is asked for, once is enough.
+    let name_at = |x: f64, y: f64, words: Words| {
+        if !has_effect(look) || frame.noted.is_some() {
+            return write_at(frame, plan.name, x, y, words);
+        }
+        written_with(
+            look,
+            [&tone.text, &tone.accent, &tone.ground],
+            |[aside, down], paint| {
+                let words = Words {
+                    paint: Some(paint),
+                    ..words
+                };
+                write_at(frame, plan.name, x + aside, y + down, words)
+            },
+        )
     };
     let quiet = Words {
         size: size.facts,
@@ -349,7 +369,7 @@ fn said_in(frame: &Frame, plan: &Plan, tone: &Tone, is_small: bool) -> String {
         let at = At::Middle;
         return [
             pictured(middle - size.picture / 2.0, top + size.picture / 2.0 + 2.0),
-            write_at(frame, plan.name, *middle, on_name, Words { at, ..written }),
+            name_at(*middle, on_name, Words { at, ..written }),
             write_at(frame, SAID, *middle, second, Words { at, ..quiet }),
             chips(start, name_top + block + 24.0, true),
         ]
@@ -357,7 +377,7 @@ fn said_in(frame: &Frame, plan: &Plan, tone: &Tone, is_small: bool) -> String {
     }
     [
         pictured(plan.left, *middle),
-        write_at(frame, plan.name, *at, on_name, written),
+        name_at(*at, on_name, written),
         if is_small {
             write_at(frame, SAID, at + plan.name_wide + 10.0, middle + 1.5, quiet)
         } else {
@@ -386,7 +406,10 @@ fn behind(frame: &Frame, cover: &str, head: Worded, tone: &Tone) -> String {
     let Room { x, y, wide, high } = room;
     match cover {
         "block" => return rect(x, y, wide, high, 0.0, &painted(look, &tone.fill, 1.0)),
-        "card" => return lain(look, room, sheet_round(look), &painted(look, &tone.fill, 1.0), &LIES),
+        "card" => {
+            let paint = painted(look, &tone.fill, 1.0);
+            return laid(look, "Sheet", room, sheet_round(look), &paint, &LIES);
+        }
         "wash" => {
             let stops = [(0.0, tone.accent.as_str(), wash_in(tone)), (1.0, &tone.accent, 0.0)];
             return rect(x, y, wide, high, 0.0, &shaded(look, &stops, DOWN));
@@ -446,15 +469,15 @@ fn chips_in(frame: &Frame, [from, to]: [f64; 2], middle: f64, tone: &Tone, is_mi
             high,
         };
         let under = if is_on_picture {
-            rect(x, room.y, across, high, round, &filled(&tone.ground, 1.0))
+            boxed(look, ANYTHING, room, round, &filled(&tone.ground, 1.0))
         } else {
             String::new()
         };
         let paint = fill_with(&(tone.hover.0.clone(), tone.hover.1 * 0.6));
         [
             under,
-            rect(x, room.y, across, high, round, &paint),
-            line_round(room, round, &tone.line),
+            boxed(look, ANYTHING, room, round, &paint),
+            line_round(look, ANYTHING, room, round, &tone.line),
         ]
         .concat()
     };

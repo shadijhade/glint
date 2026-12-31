@@ -9,12 +9,14 @@ use super::glass::{Part, glass_in, is_glass};
 use super::layout::{Layout, Words, behind_head, row_of, sheet_round, weights_of, write_at};
 use super::light::light_in;
 use super::pictures::{folder_at, place_at, sized_sign_at};
-use super::shapes::{LIES, Tab, fill_with, lain, marked_at, sheet_way};
+use super::shapes::{LIES, fill_with, marked_in};
 use super::stickers::stuck_in;
 use super::tones::{Paint, Tone, seen_in, toward};
+use crate::making::poster::carved::{has_numbers, line_at_tab, tab_shape};
+use crate::making::poster::cut::{Line, Tab, along_way, boxed, is_plain, ruled, sheet_way, way_round};
 use crate::making::poster::drawings::drawing_for;
 use crate::making::poster::look::{
-    ANY, Corners, Room, clipped, cornered, filled, has_rows, is_on_cards, look_of_tabs, n, path, rect, round_of,
+    ANY, Corners, Look, Room, clipped, filled, has_rows, is_on_cards, laid, look_of_tabs, n, path, round_of,
 };
 
 /// How wide a tab is.
@@ -48,14 +50,14 @@ pub fn back_in(frame: &Frame) -> String {
 #[must_use]
 pub fn card_in(frame: &Frame, id: &str, room: Room, corners: Corners, paint: &Paint, way: Option<&str>) -> String {
     let look = &frame.look;
-    let own = cornered(room, corners);
+    let own = way_round(look, "Sheet", room, corners);
     let way = way.unwrap_or(&own);
     let depth = look.chosen("depth");
     if depth == "none" {
         return path(way, &fill_with(paint));
     }
     let under = &frame.tones.window.round;
-    let shadow = lain(look, room, corners[0], &filled(under, 1.0), &LIES);
+    let shadow = laid(look, "Sheet", room, corners[0], &filled(under, 1.0), &LIES);
     // A hard shadow would be seen as a thing of its own, so there a card lets nothing through.
     if depth == "hard" {
         return [shadow, path(way, &filled(&toward(under, &paint.0, paint.1), 1.0))].concat();
@@ -119,36 +121,47 @@ pub fn sheet_in(frame: &Frame, layout: &Layout, air: &str) -> String {
         ]
         .concat();
     }
-    let way = sheet_way(room, corners, tab);
+    let way = sheet_way(look, room, corners, tab);
     let ground = if is_card {
         card_in(frame, "sheet", sheet, corners, &tone.sheet, Some(&way))
     } else {
         path(&way, &fill_with(&tone.sheet))
     };
     let mut drawn = ground;
-    drawn += &clipped(look, "sheet", &cornered(sheet, corners), air);
+    drawn += &clipped(look, "sheet", &way_round(look, "Sheet", sheet, corners), air);
     drawn += &stuck;
     let (ink, plain) = &tone.line;
     if let Some(own) = frame_at(look, tone, "sheet", sheet) {
         drawn += &own;
     } else if *plain > 0.0 {
         // Rows over it have a line at their foot.
-        let edge = if has_rows(look) && !is_card {
+        let has_foot = has_rows(look) && !is_card;
+        let roundest = corners.into_iter().fold(0.0, f64::max);
+        let is_plain = is_plain(look, "Sheet", room.wide.min(room.high), roundest);
+        drawn += &if has_foot {
             let x = if sheet.x > 0.0 { sheet.x } else { sheet.wide };
-            format!("M{} {}v{}", n(x), n(sheet.y), n(sheet.high))
+            let foot = format!("M{} {}v{}", n(x), n(sheet.y), n(sheet.high));
+            path(&foot, &outline(look, ink, *plain))
+        } else if tab.is_some() || is_plain {
+            path(&way, &outline(look, ink, *plain))
         } else {
-            way
+            let line = Line {
+                color: ink,
+                much: *plain,
+                wide: 1.0,
+            };
+            ruled(look, "Sheet", room, corners, line)
         };
-        drawn += &path(&edge, &outline(ink, *plain));
     }
     drawn += &row;
     drawn
 }
 
-/// A line along a way, so plain.
+/// A line along a way, so plain, in the style of the look.
 #[must_use]
-pub fn outline(ink: &str, plain: f64) -> String {
-    format!(r#"fill="none" stroke="{ink}" stroke-opacity="{}""#, n(plain))
+pub fn outline(look: &Look, ink: &str, plain: f64) -> String {
+    let more = along_way(look);
+    format!(r#"fill="none" stroke="{ink}" stroke-opacity="{}"{more}"#, n(plain))
 }
 
 /// What a tab goes on into that is a part of the sheet: the colors at the head of that, and what it is filled with there.
@@ -213,21 +226,26 @@ pub fn tabs_in(frame: &Frame, row: &Row) -> String {
     let round = round_of(look, "Tabs", 6.0, ANY);
     let open = match joins {
         Some(joins) => match joins.fill.as_ref().filter(|fill| *fill != ground) {
-            Some(fill) => rect(
-                x + 0.5,
-                y + 0.5,
-                TAB - 1.0,
-                tall + 2.0,
-                tab_round(frame),
-                &filled(fill, 1.0),
-            ),
+            Some(fill) => {
+                let room = Room {
+                    x: x + 0.5,
+                    y: y + 0.5,
+                    wide: TAB - 1.0,
+                    high: tall + 2.0,
+                };
+                boxed(look, "Tabs", room, tab_round(frame), &filled(fill, 1.0))
+            }
             None => String::new(),
         },
         None if marks == "fill" && is_glass(look, Part::Field) => {
             let own = seen_in(on, &on.glass);
             glass_in(frame, Part::Field, room, [round; 4], &own, on.id == "window")
         }
-        None => marked_at(&own, room, [on, mark], &on.open, round, true),
+        None if has_numbers(look) => line_at_tab(room, true, &on.accent),
+        None => {
+            let shape = tab_shape(look, room, round, true);
+            marked_in(&own, shape, room, [on, mark], &on.open, true)
+        }
     };
     let [_, medium, _] = weights_of(look);
     let (middle, next) = (y + tall / 2.0, x + TAB);
@@ -235,13 +253,26 @@ pub fn tabs_in(frame: &Frame, row: &Row) -> String {
         weight: Some(medium),
         ..Words::of(&inside.text)
     };
+    let number = |text: &str, x: f64| {
+        let words = Words {
+            font: look.word("codeFont").or(Some("Cascadia Mono")),
+            ..Words::small(&on.quiet)
+        };
+        write_at(frame, text, x, middle, words)
+    };
+    let (numbers, after) = if has_numbers(look) {
+        ([number("01", x + 35.0), number("02", next + 35.0)].concat(), 22.0)
+    } else {
+        (String::new(), 0.0)
+    };
     [
         open,
+        numbers,
         folder_at(frame, inside, x + 11.0, middle - 9.0, 18.0, "folder"),
-        write_at(frame, "Studio", x + 35.0, middle, named),
+        write_at(frame, "Studio", x + 35.0 + after, middle, named),
         sized_sign_at(frame, "x", [next - 16.0, middle], &inside.quiet, 12.0, 1.0),
         place_at(frame, on, next + 11.0, middle - 9.0, 18.0, "downloads", None),
-        write_at(frame, "Downloads", next + 35.0, middle, Words::of(&on.quiet)),
+        write_at(frame, "Downloads", next + 35.0 + after, middle, Words::of(&on.quiet)),
         sized_sign_at(frame, "plus", [next + TAB + 14.0, middle], &on.quiet, 14.0, 1.0),
     ]
     .concat()

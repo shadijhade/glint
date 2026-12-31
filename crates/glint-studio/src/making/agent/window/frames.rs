@@ -1,12 +1,11 @@
-//! What goes round the parts of a window: a frame of the theme's own where it has one, the ticks at the corners of what
-//! is marked, and the light behind it.
+//! What goes round the parts of a window: a frame of the theme's own where it has one, or else a line.
 
 use super::frame::look_on;
 use super::shapes::line_round;
 use super::tones::{Paint, Tone};
 use crate::making::poster::drawings::{Use, drawing_for};
 use crate::making::poster::frames::framed;
-use crate::making::poster::look::{Look, Room, filled, lined, lit, n, path, rect};
+use crate::making::poster::look::{Look, Room};
 
 /// The theme's own frame for what is called `part`, such as "card", round a room in the colors of `tone`. `None` where
 /// it has none.
@@ -23,71 +22,29 @@ pub fn frame_at(look: &Look, tone: &Tone, part: &str, room: Room) -> Option<Stri
     Some(framed(&look, own, room, used))
 }
 
+/// The part of the window whose corners those are that a frame goes round which is called `part`.
+#[must_use]
+pub fn cut_part(part: &str) -> &'static str {
+    match part {
+        "sheet" | "head" => "Sheet",
+        "card" | "selected" => "Rows",
+        "bar" => "Bar",
+        "field" | "button" => "Controls",
+        _ => "Panels",
+    }
+}
+
 /// The edge of what is called `part`: the theme's own frame, or else a line.
 #[must_use]
 pub fn edge_at(look: &Look, tone: &Tone, part: &str, room: Room, round: f64, line: &Paint) -> String {
-    frame_at(look, tone, part, room).unwrap_or_else(|| line_round(room, round, line))
-}
-
-/// How long a tick is, as a share of the shorter side of what it is at, and at the least and at the most.
-const TICK: (f64, f64, f64) = (0.28, 5.0, 12.0);
-/// How thick its line is.
-const LINE: f64 = 1.5;
-
-/// Ticks at the corners of a room, as in a viewfinder. There are none where they would meet.
-#[must_use]
-pub fn ticks_at(room: Room, round: f64, color: &str) -> String {
-    let Room { x, y, wide, high } = room;
-    let (share, least, most) = TICK;
-    let short = wide.min(high);
-    if short < 2.0 * least {
-        return String::new();
-    }
-    let round = round.min(short / 2.0).max(0.0);
-    let long = (short * share).clamp(least, most).max(round + 2.0);
-    let inset = LINE / 2.0;
-    let [left, top, right, bottom] = [x + inset, y + inset, x + wide - inset, y + high - inset];
-    // From the end of one arm round the corner to the end of the other: which way is in.
-    let ways = [
-        (left, top, 1.0, 1.0),
-        (right, top, -1.0, 1.0),
-        (right, bottom, -1.0, -1.0),
-        (left, bottom, 1.0, -1.0),
-    ];
-    let ways = ways.map(|(x, y, across, down)| {
-        format!(
-            "M{0} {1}V{2}Q{0} {3} {4} {3}H{5}",
-            n(x),
-            n(y + down * long),
-            n(y + down * round),
-            n(y),
-            n(x + across * round),
-            n(x + across * long),
-        )
-    });
-    path(&ways.concat(), &lined(color, LINE, 1.0))
-}
-
-/// A soft light in a color behind a room. It is seen through what is in that.
-#[must_use]
-pub fn light_at(look: &Look, room: Room, round: f64, color: &str) -> String {
-    let Room { x, y, wide, high } = room;
-    let one = |(soft, much): (f64, f64)| {
-        // The softer it is, the rounder are its corners.
-        let round = round.max(soft * 2.2).min(wide / 2.0).min(high / 2.0).floor();
-        let (across, down) = (wide - round * 2.0, high - round * 2.0);
-        let around = lit(look, room, round, soft, much, color);
-        let middle = rect(x + round, y + round, across, down, 0.0, &filled(color, much));
-        let is_there = across > 0.0 && down > 0.0;
-        [around, if is_there { middle } else { String::new() }].concat()
-    };
-    [(7.0, 0.34), (2.0, 0.5)].map(one).concat()
+    frame_at(look, tone, part, room).unwrap_or_else(|| line_round(look, cut_part(part), room, round, line))
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::frame::{Frame, frame_of};
     use super::*;
+    use crate::making::poster::parts::{light_at, ticks_at};
     use crate::making::seen::seen_of;
     use crate::making::theme::{Theme, plain, with_style};
     use serde_json::json;

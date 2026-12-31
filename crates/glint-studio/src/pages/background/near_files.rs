@@ -1,9 +1,10 @@
 //! Files from close by: a few in rows and as tiles, and their pictures alone.
 
-use super::near::{HIGH, PLAIN, WIDE, line_of, plate, rule, upright, word};
+use super::near::{HIGH, PLAIN, WIDE, edge_of, line_of, plate, rule, upright, word};
 use crate::making::color::{middle, mixed, readable};
 use crate::making::js;
 use crate::making::modes::says;
+use crate::making::poster::cut::boxed;
 use crate::making::poster::folders::folder;
 use crate::making::poster::icons::page;
 use crate::making::poster::look::{ANY, Look, RESTS, Room, disc, filled, lined, painted, path, rect, round_of};
@@ -137,14 +138,14 @@ fn row_of(look: &Look, file: File, nth: usize, room: Room) -> String {
     let mut drawn = String::new();
     if is_card {
         let paint = format!("{} {}", filled(ground, 1.0), line_of(look));
-        drawn += &rect(x, inner.y, wide, inner.high, round, &paint);
+        drawn += &boxed(look, "Rows", inner, round, &paint);
     }
     if is_striped {
         let paint = filled(look.color("text"), 0.08);
-        drawn += &rect(x, inner.y, wide, inner.high, round, &paint);
+        drawn += &boxed(look, "Rows", inner, round, &paint);
     }
     if is_selected {
-        drawn += &marked(look, inner, look.color("sheet"), round);
+        drawn += &marked(look, "Rows", inner, look.color("sheet"), round);
     }
     if rows == "ruled" {
         drawn += &rule(look, x, y + high, wide);
@@ -190,13 +191,15 @@ fn tile_of(look: &Look, file: File, room: Room) -> String {
     };
     let mut drawn = String::new();
     if is_print {
-        drawn += &plate(look, inner, round, look.color("card"), &RESTS);
+        drawn += &plate(look, "Rows", inner, round, look.color("card"), &RESTS);
     } else if is_card {
-        let paint = format!("{} {}", filled(ground, 1.0), line_of(look));
-        drawn += &rect(inner.x, inner.y, inner.wide, inner.high, round, &paint);
+        let (edge, line) = edge_of(look, "Rows", inner, [round; 4]);
+        let paint = format!("{} {line}", filled(ground, 1.0));
+        drawn += &boxed(look, "Rows", inner, round, &paint);
+        drawn += &edge;
     }
     if is_selected {
-        drawn += &marked(look, inner, look.color("sheet"), round);
+        drawn += &marked(look, "Rows", inner, look.color("sheet"), round);
     }
     if tiles == "shelf" {
         drawn += &shelf_of(look, room, foot);

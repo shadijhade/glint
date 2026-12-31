@@ -1,8 +1,9 @@
 //! A theme's own frame round a room of any size. Its corners are as large as they were drawn, and its edges and its middle
 //! are drawn out to what is left between them, or there as often as they have room.
 
-use super::drawings::{Use, placed};
+use super::drawings::{Use, drawing_for, placed};
 use super::look::{Look, Room, n};
+use crate::making::color::middle;
 use crate::making::js;
 use glint_model::style::{Drawing, Slice};
 use std::fmt::Write as _;
@@ -26,6 +27,30 @@ type Ends = [f64; 2];
 fn fits([before, after]: Ends, along: f64) -> f64 {
     let both = before + after;
     if both > along && both > 0.0 { along / both } else { 1.0 }
+}
+
+/// The theme's own frame for a `part` of a small window, round that. `None` where it has none. An island beside the sheet
+/// has the one for cards, and "Selected" is what is marked.
+#[must_use]
+pub fn frame_round(look: &Look, part: &str, room: Room) -> Option<String> {
+    let name = match part {
+        "Sheet" => "frame-sheet",
+        "Rows" | "Island" => "frame-card",
+        "Bar" => "frame-bar",
+        "Controls" => "frame-field",
+        "Panels" => "frame-panel",
+        "Button" => "frame-button",
+        "Head" => "frame-head",
+        "Selected" => "frame-selected",
+        _ => return None,
+    };
+    let own = drawing_for(look, name).filter(|own| !own.is_empty())?;
+    let used = Use {
+        name,
+        color: &middle(look.color("accent")),
+        ..Use::default()
+    };
+    Some(framed(look, own, room, used))
 }
 
 /// What goes where along one side of a room that is so `long`, of a drawing that is as long as `own`. The corners are

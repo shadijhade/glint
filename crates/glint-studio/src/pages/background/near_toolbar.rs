@@ -2,9 +2,9 @@
 
 use super::near::{HIGH, WIDE, below, plate, rule, upright, word};
 use super::near_rows::rows_of;
-use crate::making::poster::look::{
-    Corners, FLOATS, Look, RESTS, Room, cornered, ink_of, painted, path, rect, round_of,
-};
+use crate::making::poster::cut::{boxed, way_round};
+use crate::making::poster::frames::frame_round;
+use crate::making::poster::look::{Corners, FLOATS, Look, RESTS, Room, ink_of, painted, path, rect, round_of};
 use crate::making::poster::signs::{Sign, sign};
 
 /// The signs on it, and how long the word next to each is where it has one.
@@ -55,7 +55,7 @@ pub fn toolbar_near(look: &Look) -> String {
     [
         rect(0.0, 0.0, WIDE, HIGH, 0.0, &painted(look, under_of(look), 1.0)),
         if is_card {
-            plate(look, card, round, look.color("sheet"), &RESTS)
+            plate(look, "Sheet", card, round, look.color("sheet"), &RESTS)
         } else {
             String::new()
         },
@@ -165,7 +165,7 @@ pub fn toolbar_of(look: &Look, row: Room, corners: Option<Corners>, times: f64) 
         "strip" => {
             let Some(corners) = corners else { return signs };
             if look.chosen("sheet") == "islands" {
-                return [plate(look, room, corners[0], ground, &RESTS), signs].concat();
+                return [plate(look, "Bar", room, corners[0], ground, &RESTS), signs].concat();
             }
             let line = rule(look, row.x, if is_top { row.y + row.high } else { row.y }, row.wide);
             let [first, second, third, last] = corners;
@@ -174,16 +174,17 @@ pub fn toolbar_of(look: &Look, row: Room, corners: Option<Corners>, times: f64) 
             } else {
                 [0.0, 0.0, third, last]
             };
-            [path(&cornered(row, own), &paint), line, signs].concat()
+            let line = frame_round(look, "Bar", row).unwrap_or(line);
+            [path(&way_round(look, "Bar", row, own), &paint), line, signs].concat()
         }
         "flat" if ground == under_of(look) => signs,
         "flat" => {
             let round = round_of(look, "Bar", 9.0, 14.0);
-            [rect(island.x, room.y, wide, room.high, round, &paint), signs].concat()
+            [boxed(look, "Bar", island, round, &paint), signs].concat()
         }
         _ => {
             let round = round_of(look, "Bar", 9.0, 14.0) * times;
-            [plate(look, island, round, ground, &FLOATS), signs].concat()
+            [plate(look, "Bar", island, round, ground, &FLOATS), signs].concat()
         }
     }
 }

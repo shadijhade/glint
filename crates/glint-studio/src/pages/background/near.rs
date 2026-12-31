@@ -4,8 +4,12 @@
 use crate::making::color::{contrast, middle, mixed};
 use crate::making::js;
 use crate::making::modes::of;
+use crate::making::poster::cut::{Line, boxed, is_plain, ruled};
 use crate::making::poster::folders::folder;
-use crate::making::poster::look::{Look, Over, Room, filled, look_of, n, painted, path, rect, shadow, stroked};
+use crate::making::poster::frames::frame_round;
+use crate::making::poster::look::{
+    Corners, Look, Over, Room, filled, look_of, n, painted, path, rect, shadow, stroked,
+};
 use crate::making::theme::{Seen, Theme, palette_of};
 use crate::sdk::now::app;
 use std::rc::Rc;
@@ -69,12 +73,36 @@ pub fn line_of(look: &Look) -> String {
     }
 }
 
-/// Something that lies on another, or floats over it: its shadow, its ground and its edge.
+/// The edge of a `part` with these corners: the look's own frame, or a line in the style of its lines. It is what is
+/// drawn over the ground of it, and what a line is that the ground has itself.
 #[must_use]
-pub fn plate(look: &Look, room: Room, round: f64, fill: &str, over: &Over) -> String {
-    let Room { x, y, wide, high } = room;
-    let paint = format!("{} {}", painted(look, fill, 1.0), line_of(look));
-    [shadow(look, room, round, over), rect(x, y, wide, high, round, &paint)].concat()
+pub fn edge_of(look: &Look, part: &str, room: Room, corners: Corners) -> (String, String) {
+    if let Some(frame) = frame_round(look, part, room) {
+        return (frame, String::new());
+    }
+    let roundest = corners.into_iter().fold(0.0, f64::max);
+    if is_plain(look, part, room.wide.min(room.high), roundest) {
+        return (String::new(), line_of(look));
+    }
+    let line = Line {
+        color: look.color("line"),
+        much: 1.0,
+        wide: lines_of(look).1,
+    };
+    (ruled(look, part, room, corners, line), String::new())
+}
+
+/// A `part` that lies on another, or floats over it: its shadow, its ground and its edge.
+#[must_use]
+pub fn plate(look: &Look, part: &str, room: Room, round: f64, fill: &str, over: &Over) -> String {
+    let (edge, line) = edge_of(look, part, room, [round; 4]);
+    let paint = format!("{} {line}", painted(look, fill, 1.0));
+    [
+        shadow(look, room, round, over),
+        boxed(look, part, room, round, &paint),
+        edge,
+    ]
+    .concat()
 }
 
 /// A line from left to right.

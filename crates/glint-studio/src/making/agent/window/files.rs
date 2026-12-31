@@ -8,7 +8,8 @@ use super::pictures::{file_at, folder_at, sized_sign_at};
 use super::shapes::{line_at, line_round, marked_at};
 use super::tones::{READS, Tone, read_on};
 use crate::making::modes::says;
-use crate::making::poster::look::{ANY, Room, clipped, cornered, filled, rect, round_of};
+use crate::making::poster::cut::{ANYTHING, boxed};
+use crate::making::poster::look::{ANY, Room, clipped, cornered, filled, round_of};
 use crate::making::poster::words::At;
 use glint_model::num::nearest_f64;
 
@@ -236,6 +237,10 @@ fn row_in(frame: &Frame, one: &File, nth: usize, room: Room, columns: Columns) -
         size: 12.5,
         ..Words::of(&tone.quiet)
     };
+    let counted = Words {
+        font: look.word("numberFont"),
+        ..quiet
+    };
     let name = Words {
         color: &ink_for(frame, one.kind, tone),
         room: Some(dates - x - 42.0),
@@ -243,16 +248,16 @@ fn row_in(frame: &Frame, one: &File, nth: usize, room: Room, columns: Columns) -
     };
     let mut drawn = String::new();
     if is_card {
-        drawn += &rect(x, y, wide, high, round, &card_fill(look, &on.card));
+        drawn += &boxed(look, "Rows", room, round, &card_fill(look, &on.card));
         if !is_selected {
-            drawn += &line_round(room, round, &on.line);
+            drawn += &line_round(look, "Rows", room, round, &on.line);
         }
     }
     if is_striped {
-        drawn += &rect(x, y, wide, high, round, &filled(&tone.hover.0, tone.hover.1 / 2.0));
+        drawn += &boxed(look, "Rows", room, round, &filled(&tone.hover.0, tone.hover.1 / 2.0));
     }
     if is_selected {
-        drawn += &marked_at(look, room, [on, &tones.mark], &on.selected, round, false);
+        drawn += &marked_at(look, "Rows", room, [on, &tones.mark], &on.selected, round, false);
     }
     // There also in a window without lines, as whoever asks for ruled rows means these.
     if look.chosen("rows") == "ruled" {
@@ -270,7 +275,7 @@ fn row_in(frame: &Frame, one: &File, nth: usize, room: Room, columns: Columns) -
         file_at(frame, tone, x + 6.0, middle - 9.0, 18.0, one.kind, one.name)
     };
     drawn += &write_at(frame, one.name, x + 33.0, middle, name);
-    drawn += &write_at(frame, &date, dates, middle, quiet);
+    drawn += &write_at(frame, &date, dates, middle, counted);
     let sort = Words {
         room: Some(right - types - 78.0),
         ..quiet
@@ -279,18 +284,17 @@ fn row_in(frame: &Frame, one: &File, nth: usize, room: Room, columns: Columns) -
     if one.bar > 0.0 {
         let long = 84.0 * one.bar;
         let round = round_of(look, "Controls", 4.0, ANY);
-        drawn += &rect(
-            right - 11.0 - long,
-            middle - 9.0,
-            long,
-            18.0,
-            round,
-            &filled(&tone.text, 0.07),
-        );
+        let room = Room {
+            x: right - 11.0 - long,
+            y: middle - 9.0,
+            wide: long,
+            high: 18.0,
+        };
+        drawn += &boxed(look, ANYTHING, room, round, &filled(&tone.text, 0.07));
     }
     if !one.size.is_empty() {
         let at = At::Right;
-        drawn += &write_at(frame, one.size, right - 16.0, middle, Words { at, ..quiet });
+        drawn += &write_at(frame, one.size, right - 16.0, middle, Words { at, ..counted });
     }
     drawn
 }

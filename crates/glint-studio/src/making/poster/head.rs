@@ -1,10 +1,13 @@
 //! The head of the window on a poster: the folder's name as the theme writes it, its picture, and what is behind them.
 
+use super::carved::{has_effect, spaced_by, spacing_of, written};
+use super::cut::{ANYTHING, boxed, way_round};
 use super::drawings::{Use, drawing_for, placed};
 use super::folders::{folder, toned};
+use super::frames::frame_round;
 use super::look::{
-    Corners, DOWN, Look, RESTS, Room, card, clipped, cornered, disc, edge_of, filled, ink_of, painted, path, rect,
-    round_of, shaded,
+    Corners, DOWN, Look, RESTS, Room, card, clipped, disc, edge_of, filled, ink_of, painted, path, rect, round_of,
+    shaded,
 };
 use super::parts::{NAME, bar};
 use super::stickers::{out_of_head, stickers_on};
@@ -83,6 +86,11 @@ pub fn head_of(look: &Look, room: Room, corners: Corners) -> Head {
     let scale = if is_stacked { STACKED } else { 1.0 };
     let drawn = [
         behind(look, own, corners, ground, art),
+        if is_card {
+            String::new()
+        } else {
+            frame_round(look, "Head", own).unwrap_or_default()
+        },
         stickers_on(look, "head", own, ground, scale),
         if is_middle {
             named_in_middle(look, own, &ink, size)
@@ -110,11 +118,11 @@ pub fn head_of(look: &Look, room: Room, corners: Corners) -> Head {
 /// What is behind the head: a color, a card, some of the accent, or the theme's own drawing at its end.
 fn behind(look: &Look, room: Room, corners: Corners, ground: &str, art: Option<&str>) -> String {
     let accent = look.accent();
-    let way = cornered(room, corners);
+    let way = way_round(look, "Sheet", room, corners);
     match look.chosen("headCover") {
         "card" => {
             let paint = painted(look, ground, 1.0);
-            return card(look, room, round_of(look, "Sheet", 10.0, 20.0), &paint, &RESTS);
+            return card(look, "Head", room, round_of(look, "Sheet", 10.0, 20.0), &paint, &RESTS);
         }
         "wash" => {
             let wash = shaded(look, &[(0.0, &accent, 0.28), (1.0, &accent, 0.0)], DOWN);
@@ -185,8 +193,26 @@ fn words_of<'words>(look: &'words Look, size: f64, color: &'words str) -> Words<
         color,
         font: font_of(look),
         weight: weight_of(look),
+        spaced: spacing_of(look),
         ..Words::sized(size)
     }
+}
+
+/// The name of the folder at (x, y), with what the look does to it.
+fn name_at(look: &Look, x: f64, y: f64, words: Words) -> String {
+    let name = cased(look, NAME);
+    if !has_effect(look) {
+        return say(&name, x, y, words);
+    }
+    let accent = look.accent();
+    let ground = fill_of(look.color("sheet")).from;
+    written(look, [words.color, &accent, &ground], |[aside, down], paint| {
+        let words = Words {
+            paint: Some(paint),
+            ..words
+        };
+        say(&name, x + aside, y + down, words)
+    })
 }
 
 /// What is said under a name.
@@ -215,7 +241,7 @@ fn named_in_middle(look: &Look, room: Room, ink: &str, size: Size) -> String {
         } else {
             String::new()
         },
-        say(&cased(look, NAME), middle, base, words),
+        name_at(look, middle, base, words),
         under(middle - 52.0, base + 13.0, ink),
     ]
     .concat()
@@ -224,7 +250,7 @@ fn named_in_middle(look: &Look, room: Room, ink: &str, size: Size) -> String {
 /// The folder's picture and its name at the start of the head, side by side.
 fn named_at_start(look: &Look, room: Room, ink: &str, size: Size) -> String {
     let Size { title, picture, .. } = size;
-    let (name, words) = (cased(look, NAME), words_of(look, title, ink));
+    let words = words_of(look, title, ink);
     let middle = room.y + room.high / 2.0;
     let (x, end) = ends_of(look, room, size);
     let drawn = if look.is_on("headPicture") {
@@ -234,12 +260,12 @@ fn named_at_start(look: &Look, room: Room, ink: &str, size: Size) -> String {
     };
     let named = if look.chosen("head") == "small" {
         [
-            say(&name, x, middle + title * 0.36, words),
+            name_at(look, x, middle + title * 0.36, words),
             under(end + 14.0, middle, ink),
         ]
     } else {
         let base = middle + title * 0.18;
-        [say(&name, x, base, words), under(x + 1.0, base + 15.0, ink)]
+        [name_at(look, x, base, words), under(x + 1.0, base + 15.0, ink)]
     };
     [drawn, named.concat()].concat()
 }
@@ -248,7 +274,8 @@ fn named_at_start(look: &Look, room: Room, ink: &str, size: Size) -> String {
 fn ends_of(look: &Look, room: Room, size: Size) -> (f64, f64) {
     let Size { title, picture, .. } = size;
     let start = room.x + 14.0 + if look.is_on("headPicture") { picture + 14.0 } else { 0.0 };
-    let wide = wide_of(&cased(look, NAME), font_of(look), weight_of(look));
+    let name = cased(look, NAME);
+    let wide = wide_of(&name, font_of(look), weight_of(look)) + spaced_by(look, &name);
     (start, start + wide * title)
 }
 
@@ -284,7 +311,13 @@ fn chips_of(look: &Look, room: Room, ink: &str, size: Size) -> String {
             continue;
         }
         let paint = format!("{} {}", filled(ink, 0.05), edge_of(look, 1.0));
-        chips += &rect(x, middle - 14.0, long + 34.0, 28.0, round, &paint);
+        let chip = Room {
+            x,
+            y: middle - 14.0,
+            wide: long + 34.0,
+            high: 28.0,
+        };
+        chips += &boxed(look, ANYTHING, chip, round, &paint);
         chips += &disc(x + 14.0, middle, 4.0, &filled(&kind_in(look, key), 1.0));
         chips += &bar(x + 24.0, middle, long, ink, 0.4);
     }

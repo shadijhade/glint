@@ -1,15 +1,17 @@
 //! The sidebar of a window: the open tabs, the places, two disks, a few tags, and Settings at its foot.
 
 use super::frame::Frame;
-use super::frames::edge_at;
+use super::frames::frame_at;
 use super::glass::{Part, glass_in, is_glass};
-use super::layout::{GAP, Words, row_of, sheet_round, weights_of, wide_in, write_at};
+use super::layout::{FOOT_AIR, Words, row_of, sheet_round, weights_of, wide_in, write_at};
 use super::pictures::{folder_at, place_at, sized_sign_at};
-use super::shapes::{LIES, lain, line_at, line_round, marked_at};
+use super::shapes::{LIES, fill_with, line_at, line_round, marked_in};
 use super::sheet::card_in;
 use super::stickers::{clear_in, stuck_in};
 use super::tones::{READS, Tone, read_on, seen_in};
-use crate::making::poster::look::{ANY, Room, disc, filled, look_of_tabs, painted, rect, round_of};
+use crate::making::poster::carved::{gap_of, has_numbers, has_rail_card, line_at_tab, meter, rule_under, tab_shape};
+use crate::making::poster::cut::ANYTHING;
+use crate::making::poster::look::{ANY, Room, disc, filled, laid, look_of_tabs, painted, rect, round_of};
 use crate::making::poster::words::At;
 use glint_model::num::nearest_f64;
 
@@ -38,14 +40,14 @@ const TAGS: [(&str, &str, &str); 3] = [
 #[must_use]
 pub fn rail_in(frame: &Frame, room: Room, air: impl Fn(&Tone, Room) -> String) -> String {
     let look = &frame.look;
-    let is_card = look.chosen("sheet") == "islands";
+    let (is_card, gap) = (has_rail_card(look), gap_of(look));
     let tone = &frame.tones.rail;
     let inner = if is_card {
         Room {
-            x: room.x + if room.x > 0.0 { GAP / 2.0 } else { GAP },
+            x: room.x + if room.x > 0.0 { gap / 2.0 } else { gap },
             y: room.y,
-            wide: room.wide - GAP * 1.5,
-            high: room.high - GAP,
+            wide: room.wide - gap * 1.5,
+            high: room.high - gap,
         }
     } else {
         room
@@ -63,7 +65,7 @@ pub fn rail_in(frame: &Frame, room: Room, air: impl Fn(&Tone, Room) -> String) -
         glass_in(frame, Part::Panel, inner, [round; 4], &own, true)
     } else if is_card {
         let card = if is_own {
-            lain(look, inner, round, &painted(look, &tone.fill, 1.0), &LIES)
+            laid(look, "Island", inner, round, &painted(look, &tone.fill, 1.0), &LIES)
         } else {
             [
                 card_in(frame, "rail", inner, [round; 4], &tone.sheet, None),
@@ -71,7 +73,9 @@ pub fn rail_in(frame: &Frame, room: Room, air: impl Fn(&Tone, Room) -> String) -
             ]
             .concat()
         };
-        [card, edge_at(look, tone, "card", inner, round, &tone.line)].concat()
+        let frame = frame_at(look, tone, "card", inner);
+        let edge = frame.unwrap_or_else(|| line_round(look, "Island", inner, round, &tone.line));
+        [card, edge].concat()
     } else if is_own {
         let from = if look.chosen("tabs") == "title" { room.y } else { 0.0 };
         let paint = painted(look, &tone.fill, 1.0);
@@ -112,6 +116,13 @@ impl Rows<'_> {
             ..Words::small(&self.tone.quiet)
         };
         self.drawn += &write_at(self.frame, text, self.x + 16.0, at, words);
+        let room = Room {
+            x: self.x,
+            y: self.y,
+            wide: self.wide,
+            high: 0.0,
+        };
+        self.drawn += &rule_under(&self.frame.look, room, at, &fill_with(&self.tone.border));
     }
 
     /// A place with its name, its picture so far from the side.
@@ -155,7 +166,12 @@ impl Rows<'_> {
             weight: Some(medium),
             ..Words::of(&on.text)
         };
-        self.drawn += &marked_at(&own, room, [tone, mark], &tone.open, round, false);
+        let shape = tab_shape(look, room, round, false);
+        self.drawn += &if has_numbers(look) {
+            line_at_tab(room, false, &tone.accent)
+        } else {
+            marked_in(&own, shape, room, [tone, mark], &tone.open, false)
+        };
         self.drawn += &folder_at(frame, on, x + 18.0, middle - 8.0, 16.0, "folder");
         self.drawn += &write_at(frame, "Studio", x + 42.0, middle, words);
         self.drawn += &sized_sign_at(frame, "x", [right - 21.0, middle], &on.quiet, 12.0, 1.0);
@@ -210,8 +226,13 @@ impl Rows<'_> {
             self.drawn += &sized_sign_at(frame, "chevron-right", chevron, &tone.quiet, 12.0, 0.8);
             self.drawn += &place_at(frame, tone, x + 34.0, middle - 7.0, 16.0, "drive", full.as_deref());
             self.drawn += &write_at(frame, name, from, middle, Words::of(&tone.text));
-            self.drawn += &rect(from, middle + 13.0, long, 4.0, 2.0, &filled(&tone.text, 0.12));
-            self.drawn += &rect(from, middle + 13.0, long * used, 4.0, 2.0, &bar);
+            let room = Room {
+                x: from,
+                y: middle + 13.0,
+                wide: long,
+                high: 4.0,
+            };
+            self.drawn += &meter(&frame.look, room, used, [&bar, &filled(&tone.text, 0.12)]);
             self.y += tall;
         }
         true
@@ -247,7 +268,7 @@ impl Rows<'_> {
                 at: At::Right,
                 ..Words::small(&tone.quiet)
             };
-            self.drawn += &line_round(room, 12.0, &tone.line);
+            self.drawn += &line_round(&frame.look, ANYTHING, room, 12.0, &tone.line);
             self.drawn += &disc(x + 12.0, y + 12.0, 4.0, &filled(color, 1.0));
             self.drawn += &write_at(frame, tag, x + 20.0, y + 12.0, Words::small(&tone.text));
             self.drawn += &write_at(frame, count, x + wide - 9.0, y + 12.0, count_words);
@@ -264,7 +285,7 @@ fn inside_of(frame: &Frame, room: Room, tone: &Tone, is_card: bool) -> String {
     let air = match (is_kept, is_card) {
         (true, _) => clear.foot,
         (false, true) => 0.0,
-        (false, false) => GAP,
+        (false, false) => FOOT_AIR,
     };
     let foot = room.y + room.high - air;
     let row = row_of(&frame.look, 34.0);
@@ -291,7 +312,7 @@ fn inside_of(frame: &Frame, room: Room, tone: &Tone, is_card: bool) -> String {
     rows.bin();
     rows.tags();
     // Settings are at its foot, where the rest leaves room for them.
-    let last = (if is_kept { foot } else { end }) - GAP - row;
+    let last = (if is_kept { foot } else { end }) - FOOT_AIR - row;
     if rows.y > last {
         return rows.drawn;
     }

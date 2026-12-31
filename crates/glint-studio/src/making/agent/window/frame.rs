@@ -2,6 +2,7 @@
 
 use super::layout::Noted;
 use super::tones::{Tone, Tones, tones_of};
+use crate::making::poster::carved::joins_tabs;
 use crate::making::poster::look::{Look, look_of};
 use crate::making::theme::{Seen, Theme};
 use std::cell::RefCell;
@@ -72,7 +73,9 @@ impl Frame {
 pub fn frame_of(theme: &Theme, is_dark: bool, seen: &Seen, wide: f64, high: f64) -> Frame {
     let own = look_of(theme, seen);
     // Glass has an edge all round it, so no tab goes on into a sheet of it: they are over it then.
-    let is_over = own.chosen("glass") == "all" && own.chosen("sheet") != "open" && own.chosen("tabs") == "folder";
+    // One with a shape of its own is no part of anything either.
+    let is_loose = (own.chosen("glass") == "all" && own.chosen("sheet") != "open") || !joins_tabs(&own);
+    let is_over = is_loose && own.chosen("tabs") == "folder";
     let own = if is_over { own.with("tabs", "top") } else { own };
     let look = Look { is_dark, ..own };
     Frame {

@@ -1,12 +1,13 @@
 //! The tab "Files": the rows and the tiles that they are in, their icons, and the person's own drawings for those.
 
+use super::added::with_added;
 use super::background::near_files::{files_corner, files_near, icons_near};
 use super::background::views::near;
 use super::own_icons::{OWN_ICONS, own_icons};
 use super::studio::{Side, Studio};
 use super::ways::{Kind, Shelf, Within, shelved};
 use crate::english;
-use serde_json::json;
+use serde_json::{Value as Json, json};
 use std::rc::Rc;
 
 /// The ways to have the rows and the tiles.
@@ -15,50 +16,83 @@ pub fn rows() -> Kind {
     Kind {
         id: "file-ways",
         of: &["marks", "rows", "stripes", "tiles", "names"],
-        ways: vec![
-            (english!("Lined paper"), json!({ "rows": "ruled", "marks": "line" })),
-            (
-                english!("Photo album"),
-                json!({ "tiles": "polaroid", "marks": "outline" }),
-            ),
-            (
-                english!("Every file a card"),
-                json!({ "rows": "cards", "tiles": "card" }),
-            ),
-            (english!("Shelves"), json!({ "stripes": true, "tiles": "shelf" })),
-            (
-                english!("Colorful names"),
-                json!({ "names": "kinds", "marks": ["fill", "outline"] }),
-            ),
-            (
-                english!("Strong marks"),
-                json!({ "marks": "solid", "names": ["plain", "folders"] }),
-            ),
-            (
-                english!("Index cards"),
-                json!({ "rows": "cards", "tiles": "card", "names": "kinds", "marks": "solid" }),
-            ),
-            (
-                english!("Ledger"),
-                json!({ "rows": "ruled", "stripes": true, "marks": "outline", "names": "folders" }),
-            ),
-            (
-                english!("Prints on cards"),
-                json!({ "rows": "cards", "tiles": "polaroid", "marks": "line" }),
-            ),
-            (
-                english!("Bookcase"),
-                json!({ "rows": "ruled", "tiles": "shelf", "names": "kinds", "marks": "outline" }),
-            ),
-            (
-                english!("Striped"),
-                json!({ "stripes": true, "tiles": "card", "marks": "solid" }),
-            ),
-            (english!("A thin line"), json!({ "marks": "line" })),
-        ],
+        ways: with_added(
+            vec![
+                (english!("Lined paper"), json!({ "rows": "ruled", "marks": "line" })),
+                (
+                    english!("Photo album"),
+                    json!({ "tiles": "polaroid", "marks": "outline" }),
+                ),
+                (
+                    english!("Every file a card"),
+                    json!({ "rows": "cards", "tiles": "card" }),
+                ),
+                (english!("Shelves"), json!({ "stripes": true, "tiles": "shelf" })),
+                (
+                    english!("Colorful names"),
+                    json!({ "names": "kinds", "marks": ["fill", "outline"] }),
+                ),
+                (
+                    english!("Strong marks"),
+                    json!({ "marks": "solid", "names": ["plain", "folders"] }),
+                ),
+                (
+                    english!("Index cards"),
+                    json!({ "rows": "cards", "tiles": "card", "names": "kinds", "marks": "solid" }),
+                ),
+                (
+                    english!("Ledger"),
+                    json!({ "rows": "ruled", "stripes": true, "marks": "outline", "names": "folders" }),
+                ),
+                (
+                    english!("Prints on cards"),
+                    json!({ "rows": "cards", "tiles": "polaroid", "marks": "line" }),
+                ),
+                (
+                    english!("Bookcase"),
+                    json!({ "rows": "ruled", "tiles": "shelf", "names": "kinds", "marks": "outline" }),
+                ),
+                (
+                    english!("Striped"),
+                    json!({ "stripes": true, "tiles": "card", "marks": "solid" }),
+                ),
+                (english!("A thin line"), json!({ "marks": "line" })),
+            ],
+            marked_rows,
+        ),
         picture: near(files_near, files_corner),
         detail: None,
     }
+}
+
+/// Those whose marks are ticks or a light.
+fn marked_rows() -> Vec<(&'static str, Json)> {
+    vec![
+        // For translators: how files are marked that are selected: with ticks at the corners, as a camera shows them.
+        (english!("In the viewfinder"), json!({ "marks": "brackets" })),
+        // For translators: how files are marked that are selected: with a light behind them.
+        (english!("Lit from behind"), json!({ "marks": "glow" })),
+        // For translators: how files look: each on a card, with ticks at the corners of the one that is selected.
+        (
+            english!("Museum cards"),
+            json!({ "rows": "cards", "tiles": "card", "marks": "brackets" }),
+        ),
+        // For translators: how files look: on shelves, with a light behind the one that is selected.
+        (
+            english!("Shop window"),
+            json!({ "tiles": "shelf", "marks": "glow", "names": "folders" }),
+        ),
+        // For translators: how files look: with fine lines, colored names and ticks at what is selected.
+        (
+            english!("Lab notes"),
+            json!({ "rows": "ruled", "marks": "brackets", "names": "kinds" }),
+        ),
+        // For translators: how files look: photos as prints, with a light behind the one that is selected.
+        (
+            english!("Prints on a light box"),
+            json!({ "tiles": "polaroid", "marks": "glow", "stripes": true }),
+        ),
+    ]
 }
 
 /// The ways to have their icons.

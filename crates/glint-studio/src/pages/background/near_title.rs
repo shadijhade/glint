@@ -1,8 +1,11 @@
 //! The title bar from close by: the field with the address, and the buttons of the window.
 
-use super::near::{HIGH, PLAIN, WIDE, folder_at, line_of, word};
+use super::near::{HIGH, PLAIN, WIDE, edge_of, folder_at, line_of, word};
 use crate::making::js;
-use crate::making::poster::look::{Look, Room, cornered, disc, filled, ink_of, painted, path, rect, round_of};
+use crate::making::poster::buttons::buttons_at;
+use crate::making::poster::carved::{between_folders, under_a_folder};
+use crate::making::poster::cut::{Line, boxed, way_round};
+use crate::making::poster::look::{Look, Room, disc, filled, ink_of, painted, path, rect, round_of};
 use crate::making::poster::signs::{Sign, sign};
 use glint_model::num::nearest_f64;
 
@@ -42,7 +45,7 @@ fn close_to(look: &Look, times: f64, end: f64) -> String {
         rect(0.0, 0.0, wide, high, 0.0, &painted(look, look.color("window"), 1.0)),
         rect(0.0, 0.0, wide, TITLE, 0.0, &painted(look, look.color("title"), 1.0)),
         title_of(look, 7.0, 82.0, end),
-        path(&cornered(sheet, corners), &paint),
+        path(&way_round(look, "Sheet", sheet, corners), &paint),
         folder_at(look, 17.0, TITLE + 11.0, 30.0),
         rect(
             55.0,
@@ -82,13 +85,27 @@ pub fn address_of(look: &Look, ground: &str, x: f64, y: f64, wide: f64) -> Strin
             } else {
                 round_of(look, "Controls", 6.0, 9.0)
             };
-            let paint = format!("{} {}", filled(&ink, 0.08), line_of(look));
-            rect(x, y, wide, high, round, &paint)
+            let room = Room { x, y, wide, high };
+            let (edge, line) = edge_of(look, "Controls", room, [round; 4]);
+            let paint = format!("{} {line}", filled(&ink, 0.08));
+            [boxed(look, "Controls", room, round, &paint), edge].concat()
         }
+    };
+    let under = |x: f64, wide: f64| {
+        let room = Room {
+            x,
+            y: y + 4.0,
+            wide,
+            high: 10.0,
+        };
+        under_a_folder(look, room, &filled(&ink, 0.14))
     };
     [
         field,
+        between_folders(look, x + 37.0, y + 9.0, &ink, String::new()),
+        under(x + 9.0, 24.0),
         word(x + 9.0, y + 9.0, 24.0, &ink, 0.4),
+        under(x + 41.0, 34.0),
         word(x + 41.0, y + 9.0, 34.0, &ink, PLAIN),
     ]
     .concat()
@@ -100,6 +117,14 @@ pub fn buttons_of(look: &Look, end: f64) -> String {
     let ink = ink_of(look, look.color("title"));
     let all = [(Sign::Least, "yellow"), (Sign::Most, "green"), (Sign::Close, "red")];
     let has_dots = look.chosen("buttons") == "dots";
+    let line = Line {
+        color: &ink,
+        much: 0.9,
+        wide: 1.8,
+    };
+    if let Some(own) = buttons_at(look, [45.0, 28.0, 11.0].map(|off| end - off), TITLE / 2.0, 9.5, line) {
+        return own;
+    }
     let drawn = all.into_iter().enumerate().map(|(at, (name, color))| {
         let at = nearest_f64(at);
         if has_dots {

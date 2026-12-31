@@ -1,12 +1,13 @@
 //! The sidebar of the window on a poster: places, disks and tags, the tabs where the theme has them there, and Settings
 //! at its foot.
 
+use super::carved::{gap_of, has_rail_card, meter, rule_under};
 use super::files::first_of;
 use super::icons::{Place, place};
 use super::look::{
     ANY, Look, RESTS, Room, card, cornered, disc, filled, ink_of, lined, look_of_tabs, n, painted, path, rect, round_of,
 };
-use super::parts::{GAP, bar, mark_ink, marked, tab_beside, tab_in, window_round};
+use super::parts::{bar, mark_ink, marked_tab, tab_beside, tab_in, window_round};
 use super::signs::{Sign, THICK, sign};
 use super::stickers::{clear_in, stickers_on};
 use glint_model::num::nearest_f64;
@@ -56,23 +57,31 @@ const PARTS: [Part; 3] = [
 /// The sidebar in its room. What there is no room for before `foot` is left out.
 #[must_use]
 pub fn sidebar_of(look: &Look, room: Room, foot: f64) -> String {
-    let is_apart = look.chosen("sheet") == "islands";
+    let is_apart = has_rail_card(look);
     let is_own = look.color("sidebar") != look.color("window");
     let ground = look.color(if is_apart && !is_own { "sheet" } else { "sidebar" });
     let paint = painted(look, ground, 1.0);
-    let before = if room.x == 0.0 { GAP } else { 0.0 };
+    let gap = gap_of(look);
+    let before = if room.x == 0.0 { gap } else { 0.0 };
     let inner = if is_apart {
         Room {
             x: room.x + before,
-            wide: room.wide - before - GAP,
-            high: room.high - GAP,
+            wide: room.wide - before - gap,
+            high: room.high - gap,
             ..room
         }
     } else {
         room
     };
     let under = if is_apart {
-        card(look, inner, round_of(look, "Sheet", 10.0, 20.0), &paint, &RESTS)
+        card(
+            look,
+            "Island",
+            inner,
+            round_of(look, "Sheet", 10.0, 20.0),
+            &paint,
+            &RESTS,
+        )
     } else if is_own {
         // A color of its own goes up to the top of the window, or to the rows that are under tabs in the title bar.
         let from = if look.chosen("tabs") == "title" { room.y } else { 0.0 };
@@ -113,7 +122,7 @@ pub fn sidebar_of(look: &Look, room: Room, foot: f64) -> String {
     });
     let drawn: String = drawn.collect();
     // Where something is over the foot of the window, Settings are under it.
-    let is_seen = foot >= room.y + room.high - GAP;
+    let is_seen = foot >= room.y + room.high - gap;
     let last = Room {
         y: end - 30.0,
         high: 30.0,
@@ -139,7 +148,7 @@ fn tabs_in(look: &Look, room: Room, ground: &str) -> String {
     };
     let own = look_of_tabs(look);
     [
-        marked(&own, tab, ground, round_of(look, "Tabs", 6.0, ANY)),
+        marked_tab(&own, tab, ground, round_of(look, "Tabs", 6.0, ANY), false),
         tab_in(look, tab.x, y + 15.0, tab.wide, &mark_ink(&own, ground)),
         tab_beside(look, tab.x, y + 47.0, ground),
         path(
@@ -165,7 +174,8 @@ fn places_in(look: &Look, room: Room, ground: &str) -> String {
         .concat()
     });
     let all: String = all.collect();
-    [bar(x + 16.0, y + 10.0, 56.0, &ink, 0.4), all].concat()
+    let rule = rule_under(look, room, y + 10.0, &filled(&ink, 0.16));
+    [bar(x + 16.0, y + 10.0, 56.0, &ink, 0.4), rule, all].concat()
 }
 
 /// Two disks under a word, and how full each is.
@@ -173,17 +183,22 @@ fn disks_in(look: &Look, room: Room, ground: &str) -> String {
     let Room { x, y, wide, .. } = room;
     let ink = ink_of(look, ground);
     let disk = |top: f64, full: f64, paint: &str| {
-        let long = wide - 56.0;
+        let room = Room {
+            x: x + 40.0,
+            y: top + 16.0,
+            wide: wide - 56.0,
+            high: 4.0,
+        };
         [
             sign(Sign::Screen, x + 24.0, top + 7.0, 15.0, &ink, 0.7, THICK),
             bar(x + 40.0, top + 6.0, 70.0, &ink, 0.6),
-            rect(x + 40.0, top + 16.0, long, 4.0, 2.0, &filled(&ink, 0.15)),
-            rect(x + 40.0, top + 16.0, long * full, 4.0, 2.0, paint),
+            meter(look, room, full, [paint, &filled(&ink, 0.15)]),
         ]
         .concat()
     };
     [
         bar(x + 16.0, y + 10.0, 42.0, &ink, 0.4),
+        rule_under(look, room, y + 10.0, &filled(&ink, 0.16)),
         disk(y + 26.0, 0.86, &filled(look.color("red"), 1.0)),
         disk(y + 26.0 + 35.0, 0.48, &filled(&ink, 0.5)),
     ]

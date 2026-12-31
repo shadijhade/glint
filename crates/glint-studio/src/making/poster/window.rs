@@ -1,17 +1,22 @@
 //! A window of Glint in the look of a theme, drawn simply: what has the theme's colors and shapes is there, and small
 //! words are bars.
 
+use super::buttons::buttons_at;
+use super::carved::{between_folders, gap_of, joins_tabs, under_a_folder};
+use super::cut::{Cut, Line, boxed, cut_of, is_plain, way_round};
 use super::files::{bar_fill_of, files_of, toolbar_of};
 use super::folders::toned;
+use super::frames::frame_round;
 use super::icons::emblem;
 use super::look::{
-    Corners, Look, RESTS, Room, card, cornered, disc, edge_of, filled, has_rows, ink_of, is_bar_in_rows, is_on_cards,
-    lined, look_of_tabs, n, painted, path, rect, round_of,
+    Corners, Look, RESTS, Room, card, cornered, disc, edge_of, edge_round, filled, has_rows, ink_of, is_bar_in_rows,
+    is_on_cards, lined, look_of_tabs, n, painted, path, rect, round_of,
 };
-use super::parts::{GAP, RAIL, TITLE, bar, mark_ink, marked, named, tab_beside, tab_in, window_round};
+use super::parts::{NAME, RAIL, TITLE, bar, mark_ink, marked_tab, named, tab_beside, tab_in, window_round};
 use super::sidebar::sidebar_of;
 use super::signs::{Sign, THICK, sign};
 use super::stickers::stickers_on;
+use super::words::wide_of;
 use crate::making::color::{fill_of, mixed};
 use crate::making::js;
 
@@ -75,7 +80,7 @@ pub fn window_of(look: &Look, view: View) -> String {
     let drawn = [
         path(&outline(0.0), &painted(look, window, much)),
         stickers_on(look, "window", all, window, 1.0),
-        sidebar_of(look, rail, free.min(high - GAP)),
+        sidebar_of(look, rail, free.min(high - gap_of(look))),
         title_of(look, wide, is_after_rail),
         rows.map_or_else(String::new, |rows| rows_of(look, rows)),
         sheet_of(look, sheet, corners, is_clear),
@@ -109,7 +114,7 @@ struct Rooms {
 fn rooms_of(look: &Look, window: Room) -> Rooms {
     let Room { wide, high, .. } = window;
     let is_end = look.chosen("sidebar") == "end";
-    let far = if is_on_cards(look) { GAP } else { 0.0 };
+    let far = if is_on_cards(look) { gap_of(look) } else { 0.0 };
     let under = ADDRESS + if is_bar_in_rows(look) { TOOLS } else { 0.0 };
     let has_tabs = look.chosen("tabs") == "title";
     let from = if has_tabs { TITLE + under + far } else { TITLE };
@@ -215,7 +220,7 @@ fn rows_of(look: &Look, rows: Room) -> String {
     };
     [
         if is_card {
-            card(look, rows, sheet_round(look), &paint, &RESTS)
+            card(look, "Island", rows, sheet_round(look), &paint, &RESTS)
         } else {
             // From one side of the window to the other they have no line at their ends.
             let room = Room {
@@ -226,7 +231,11 @@ fn rows_of(look: &Look, rows: Room) -> String {
             };
             path(&cornered(room, [0.0; 4]), &format!("{paint} {}", edge_of(look, 1.0)))
         },
-        joined_tabs(look, 46.0, TITLE - TABS, fill, title),
+        if joins_tabs(look) {
+            joined_tabs(look, 46.0, TITLE - TABS, fill, title)
+        } else {
+            loose_tabs(look, 46.0, (TITLE - TABS) / 2.0, title)
+        },
         ways(fill),
         if is_bar_in_rows(look) {
             toolbar_of(look, tools, [0.0; 4])
@@ -265,16 +274,41 @@ fn address_of(look: &Look, start: f64, end: f64, y: f64, ink: &str) -> String {
             } else {
                 round_of(look, "Controls", 8.0, 16.0)
             };
-            let paint = format!("{} {}", filled(ink, 0.07), edge_of(look, 1.0));
-            rect(start, y - 16.0, end - start, 32.0, round, &paint)
+            let room = Room {
+                x: start,
+                y: y - 16.0,
+                wide: end - start,
+                high: 32.0,
+            };
+            let frame = frame_round(look, "Controls", room);
+            let edge = if frame.is_some() {
+                String::new()
+            } else {
+                edge_of(look, 1.0)
+            };
+            let paint = format!("{} {edge}", filled(ink, 0.07));
+            [boxed(look, "Controls", room, round, &paint), frame.unwrap_or_default()].concat()
         }
     };
+    let more = |x: f64| between_folders(look, x, y, ink, sign(Sign::More, x, y, 12.0, ink, 0.5, THICK));
+    let under = |x: f64, wide: f64| {
+        let room = Room {
+            x,
+            y: y - 11.0,
+            wide,
+            high: 22.0,
+        };
+        under_a_folder(look, room, &filled(ink, 0.1))
+    };
+    let own = wide_of(NAME, look.word("font"), 600.0) * 13.5;
     [
         ground,
         sign(Sign::Screen, start + 20.0, y, 16.0, ink, 0.8, THICK),
-        sign(Sign::More, start + 42.0, y, 12.0, ink, 0.5, THICK),
+        more(start + 42.0),
+        under(start + 54.0, 44.0),
         bar(start + 54.0, y, 44.0, ink, 0.36),
-        sign(Sign::More, start + 111.0, y, 12.0, ink, 0.5, THICK),
+        more(start + 111.0),
+        under(start + 123.0, own),
         named(look, start + 123.0, y, ink),
         sign(Sign::Find, end - 20.0, y, 16.0, ink, 0.65, THICK),
     ]
@@ -286,6 +320,14 @@ fn buttons_of(look: &Look, wide: f64, y: f64, ink: &str) -> String {
     if look.chosen("buttons") == "dots" {
         let dot = |key: &str, at: f64| disc(wide - 82.0 + at * 24.0, y, 6.5, &filled(&toned(look, key), 1.0));
         return [dot("yellow", 0.0), dot("green", 1.0), dot("red", 2.0)].concat();
+    }
+    let line = Line {
+        color: ink,
+        much: 0.9,
+        wide: THICK,
+    };
+    if let Some(own) = buttons_at(look, [88.0, 60.0, 32.0].map(|off| wide - off), y, 13.0, line) {
+        return own;
     }
     let button = |name: Sign, at: f64| sign(name, wide - 88.0 + at * 28.0, y, 15.0, ink, 0.9, THICK);
     [
@@ -333,9 +375,16 @@ fn sheet_of(look: &Look, room: Room, corners: Corners, is_clear: bool) -> String
                 high: room.high + BEYOND,
                 ..room
             };
-            path(&cornered(beyond, corners), &format!("{paint} {}", edge_of(look, 1.0)))
+            let way = way_round(look, "Sheet", beyond, corners);
+            if let Some(frame) = frame_round(look, "Sheet", room) {
+                return [path(&way, &paint), frame].concat();
+            }
+            if is_plain(look, "Sheet", room.wide.min(room.high), sheet_round(look)) {
+                return path(&way, &format!("{paint} {}", edge_of(look, 1.0)));
+            }
+            [path(&way, &paint), edge_round(look, "Sheet", beyond, corners)].concat()
         }
-        _ => card(look, room, sheet_round(look), &paint, &RESTS),
+        _ => card(look, "Sheet", room, sheet_round(look), &paint, &RESTS),
     }
 }
 
@@ -343,7 +392,7 @@ fn sheet_of(look: &Look, room: Room, corners: Corners, is_clear: bool) -> String
 fn tabs_of(look: &Look, room: Room) -> String {
     let Room { x, y, .. } = room;
     let window = look.color("window");
-    if look.chosen("tabs") == "folder" {
+    if look.chosen("tabs") == "folder" && joins_tabs(look) {
         joined_tabs(look, x + sheet_round(look) + 6.0, y, &head_ground(look), window)
     } else {
         loose_tabs(look, x + 8.0, y, window)
@@ -361,7 +410,7 @@ fn loose_tabs(look: &Look, x: f64, y: f64, ground: &str) -> String {
         high: TABS - 4.0,
     };
     [
-        marked(&own, tab, ground, round_of(look, "Tabs", 8.0, 14.0)),
+        marked_tab(&own, tab, ground, round_of(look, "Tabs", 8.0, 14.0), true),
         tab_in(look, x, middle, TAB, &mark_ink(&own, ground)),
         tab_beside(look, x + TAB + 8.0, middle, ground),
     ]
@@ -372,7 +421,13 @@ fn loose_tabs(look: &Look, x: f64, y: f64, ground: &str) -> String {
 /// on `ground`.
 fn joined_tabs(look: &Look, x: f64, y: f64, fill: &str, ground: &str) -> String {
     let middle = y + TABS / 2.0 + 0.5;
-    let way = folder_tab(x, y, TAB, TABS + 1.0, round_of(look, "Tabs", 8.0, 14.0));
+    let tab = Room {
+        x,
+        y,
+        wide: TAB,
+        high: TABS + 1.0,
+    };
+    let way = folder_tab(look, tab, round_of(look, "Tabs", 8.0, 14.0));
     [
         path(&way, &painted(look, fill, 1.0)),
         tab_in(look, x, middle, TAB, &ink_of(look, fill)),
@@ -381,8 +436,12 @@ fn joined_tabs(look: &Look, x: f64, y: f64, fill: &str, ground: &str) -> String 
     .concat()
 }
 
-/// The way round a tab that is a part of the sheet under it.
-fn folder_tab(x: f64, y: f64, wide: f64, high: f64, round: f64) -> String {
+/// The way round a tab that is a part of the sheet under it. Only one with round corners bends into that at its foot.
+fn folder_tab(look: &Look, tab: Room, round: f64) -> String {
+    let Room { x, y, wide, high } = tab;
+    if cut_of(look, "Tabs", wide.min(high), round) != Cut::Round {
+        return way_round(look, "Tabs", tab, [round, round, 0.0, 0.0]);
+    }
     let (r, foot) = (n(round), n(y + high));
     format!(
         "M{} {foot}q{r} 0 {r} -{r}V{}q0 -{r} {r} -{r}H{}q{r} 0 {r} {r}V{}q0 {r} {r} {r}z",

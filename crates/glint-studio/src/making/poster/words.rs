@@ -428,6 +428,8 @@ pub struct Words<'words> {
     pub weight: f64,
     /// What of the words is at `x`.
     pub at: At,
+    /// How much further apart their letters stand than in the font, as a share of how large they are.
+    pub spaced: f64,
 }
 
 impl Words<'_> {
@@ -441,6 +443,7 @@ impl Words<'_> {
             font: None,
             weight: REGULAR,
             at: At::Left,
+            spaced: 0.0,
         }
     }
 }
@@ -455,6 +458,7 @@ pub fn say(text: &str, x: f64, y: f64, words: Words) -> String {
         font,
         weight,
         at,
+        spaced,
     } = words;
     let font = font.unwrap_or_default();
     let is_right = is_from_right(text);
@@ -476,8 +480,9 @@ pub fn say(text: &str, x: f64, y: f64, words: Words) -> String {
         At::Middle => said.push_str(r#" text-anchor="middle""#),
         At::Right => said.push_str(r#" text-anchor="end""#),
     }
-    if is_close {
-        let _ = write!(said, r#" letter-spacing="{}""#, n(size * -0.015));
+    let spaced = if is_close { spaced - 0.015 } else { spaced };
+    if spaced.abs() > 0.0 {
+        let _ = write!(said, r#" letter-spacing="{}""#, n(size * spaced));
     }
     let paint = paint.map_or_else(|| filled(color, 1.0), str::to_owned);
     if !paint.is_empty() {

@@ -1,15 +1,17 @@
 //! Glint's window from close by, with little on it: where its parts are, what is round, what has lines, and what lies
 //! on what.
 
-use super::near::{HIGH, PLAIN, WIDE, below, folder_at, line_of, plate, rule, word};
+use super::near::{HIGH, PLAIN, WIDE, below, edge_of, folder_at, line_of, plate, rule, word};
 use super::near_rows::rows_of;
 use super::near_title::{TITLE, address_of, buttons_of, title_of};
 use super::near_toolbar::{ROW, Shared, ground_of, shared, toolbar_of};
+use crate::making::poster::carved::{gap_of, has_rail_card, is_ruled_rail, joins_tabs};
+use crate::making::poster::cut::{Cut, cut_of, way_round};
 use crate::making::poster::look::{
     ANY, Corners, Look, RESTS, Room, cornered, filled, has_rows, ink_of, is_bar_in_rows, is_on_cards, n, painted, path,
     rect, round_of,
 };
-use crate::making::poster::parts::{mark_ink, marked};
+use crate::making::poster::parts::{mark_ink, marked_tab};
 use glint_model::num::{nearest_f64, saturating_usize};
 
 /// How high a row of tabs is.
@@ -24,8 +26,10 @@ const ADDRESS: f64 = 26.0;
 /// How wide the sidebar is.
 const RAIL: f64 = 62.0;
 
-/// How far things that lie on the window are apart.
-const GAP: f64 = 7.0;
+/// How far things that lie on the window are apart. It is a little less than in the window itself.
+fn gap_in(look: &Look) -> f64 {
+    gap_of(look) * 7.0 / 8.0
+}
 
 /// Where the parts of the window are.
 struct Plan {
@@ -59,8 +63,10 @@ pub fn window_near(look: &Look) -> String {
         sidebar_of(look, plan.rail),
         plan.rows.map_or_else(
             || {
-                let far = if plan.sheet.x < plan.rail.x { GAP } else { 0.0 };
-                title_of(look, plan.sheet.x + far, 100.0, WIDE)
+                let far = if plan.sheet.x < plan.rail.x { gap_in(look) } else { 0.0 };
+                // Where the parts are far apart there is less room before the buttons.
+                let x = plan.sheet.x + far;
+                title_of(look, x, 100.0_f64.min(WIDE - 56.0 - x), WIDE)
             },
             |rows| rows_under(look, rows),
         ),
@@ -123,12 +129,16 @@ fn rows_under(look: &Look, rows: Room) -> String {
     };
     [
         if is_card {
-            plate(look, rows, round, ground, &RESTS)
+            plate(look, "Island", rows, round, ground, &RESTS)
         } else {
             path(&cornered(all, [0.0; 4]), &edged)
         },
         tab_of(look, other, title, false),
-        folder_tab(look, open, rows.y + 1.5, ground),
+        if joins_tabs(look) {
+            folder_tab(look, open, rows.y + 1.5, ground)
+        } else {
+            tab_of(look, open, title, true)
+        },
         address(ground),
         buttons_of(look, WIDE),
     ]
@@ -139,8 +149,9 @@ fn plan_of(look: &Look) -> Plan {
     let (tabs, is_top) = (look.chosen("tabs"), look.chosen("bar") == "top");
     let is_islands = look.chosen("sheet") == "islands";
     let is_apart = is_on_cards(look);
-    let far = if is_apart { GAP } else { 0.0 };
-    let (edge, between) = if is_islands { (GAP, GAP) } else { (0.0, 4.0) };
+    let gap = gap_in(look);
+    let far = if is_apart { gap } else { 0.0 };
+    let (edge, between) = if has_rail_card(look) { (gap, gap) } else { (0.0, 4.0) };
     let is_first = look.chosen("sidebar") != "end";
     // The toolbar can be in the rows that are over all of the window.
     let is_in_rows = is_bar_in_rows(look);
@@ -218,7 +229,7 @@ const PLACES: [(&str, f64); 6] = [
 
 /// The sidebar, on the window or on a part of its own, with the open tab where the tabs are in it.
 fn sidebar_of(look: &Look, room: Room) -> String {
-    let is_apart = look.chosen("sheet") == "islands";
+    let is_apart = has_rail_card(look);
     let ground = look.color(if is_apart { "sheet" } else { "sidebar" });
     let ink = ink_of(look, ground);
     let step = match look.chosen("density") {
@@ -232,7 +243,7 @@ fn sidebar_of(look: &Look, room: Room) -> String {
     let mut drawn = String::new();
     if is_apart {
         let round = round_of(look, "Sheet", 10.0, 20.0);
-        drawn += &plate(look, room, round, ground, &RESTS);
+        drawn += &plate(look, "Island", room, round, ground, &RESTS);
     } else if ground != look.color("window") {
         drawn += &rect(room.x - 4.0, room.y, room.wide + 8.0, room.high, 0.0, &paint);
     }
@@ -243,7 +254,10 @@ fn sidebar_of(look: &Look, room: Room) -> String {
             wide: room.wide - 10.0,
             high: 20.0,
         };
-        drawn += &tab_of(look, tab, ground, true);
+        drawn += &tab_in(look, tab, ground, true, false);
+    }
+    if is_ruled_rail(look) {
+        drawn += &rule(look, room.x + 9.0, first - 9.0, room.wide - 18.0);
     }
     let count = saturating_usize((HIGH - first + 6.0) / step);
     for (nth, (key, wide)) in PLACES.into_iter().take(count).enumerate() {
@@ -254,8 +268,13 @@ fn sidebar_of(look: &Look, room: Room) -> String {
     drawn
 }
 
-/// A tab. The one that is open is marked.
+/// A tab in a row. The one that is open is marked.
 fn tab_of(look: &Look, room: Room, ground: &str, is_open: bool) -> String {
+    tab_in(look, room, ground, is_open, true)
+}
+
+/// The same beside another, as `is_across` says, or under one.
+fn tab_in(look: &Look, room: Room, ground: &str, is_open: bool, is_across: bool) -> String {
     let ink = if is_open && look.chosen("marks") == "solid" {
         mark_ink(look, ground)
     } else {
@@ -264,7 +283,7 @@ fn tab_of(look: &Look, room: Room, ground: &str, is_open: bool) -> String {
     let y = room.y + room.high / 2.0;
     [
         if is_open {
-            marked(look, room, ground, round_of(look, "Tabs", 6.0, ANY))
+            marked_tab(look, room, ground, round_of(look, "Tabs", 6.0, ANY), is_across)
         } else {
             String::new()
         },
@@ -295,7 +314,7 @@ fn tabs_of(look: &Look, plan: &Plan) -> String {
         window,
         false,
     );
-    if tabs == "folder" {
+    if tabs == "folder" && joins_tabs(look) {
         let open = folder_tab(look, open, sheet.y + 1.5, look.color("sheet"));
         [other, open].concat()
     } else {
@@ -307,20 +326,25 @@ fn tabs_of(look: &Look, plan: &Plan) -> String {
 fn folder_tab(look: &Look, open: Room, foot: f64, ground: &str) -> String {
     let Room { x, y, wide, high } = open;
     let round = round_of(look, "Tabs", 8.0, ANY).min(10.0);
-    let way = format!(
-        "M{} {}V{}q0 {} {} {}h{}q{} 0 {} {}V{}",
-        n(x),
-        n(foot),
-        n(y + round),
-        n(-round),
-        n(round),
-        n(-round),
-        n(wide - 2.0 * round),
-        n(round),
-        n(round),
-        n(round),
-        n(foot)
-    );
+    let tall = Room { high: foot - y, ..open };
+    let way = if cut_of(look, "Tabs", wide.min(high), round) == Cut::Round {
+        format!(
+            "M{} {}V{}q0 {} {} {}h{}q{} 0 {} {}V{}",
+            n(x),
+            n(foot),
+            n(y + round),
+            n(-round),
+            n(round),
+            n(-round),
+            n(wide - 2.0 * round),
+            n(round),
+            n(round),
+            n(round),
+            n(foot)
+        )
+    } else {
+        way_round(look, "Tabs", tall, [round, round, 0.0, 0.0])
+    };
     [
         path(&way, &format!("{} {}", painted(look, ground, 1.0), line_of(look))),
         folder_at(look, x + 6.0, y + high / 2.0 - 5.0, 12.0),
@@ -336,7 +360,7 @@ fn sheet_of(look: &Look, plan: &Plan) -> String {
         return String::new();
     }
     if !plan.goes_on {
-        return plate(look, sheet, plan.corners[0], ground, &RESTS);
+        return plate(look, "Sheet", sheet, plan.corners[0], ground, &RESTS);
     }
     let all = Room {
         x: if sheet.x < plan.rail.x { sheet.x - 9.0 } else { sheet.x },
@@ -344,8 +368,9 @@ fn sheet_of(look: &Look, plan: &Plan) -> String {
         wide: sheet.wide + 9.0,
         high: sheet.high + 9.0,
     };
-    let paint = format!("{} {}", painted(look, ground, 1.0), line_of(look));
-    path(&cornered(all, plan.corners), &paint)
+    let (edge, line) = edge_of(look, "Sheet", all, plan.corners);
+    let paint = format!("{} {line}", painted(look, ground, 1.0));
+    [path(&way_round(look, "Sheet", all, plan.corners), &paint), edge].concat()
 }
 
 /// The folder that is open, over the files.

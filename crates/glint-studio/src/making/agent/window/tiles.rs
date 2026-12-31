@@ -6,11 +6,12 @@ use super::frames::edge_at;
 use super::glass::card_fill;
 use super::layout::{Words, write_at};
 use super::pictures::{file_at, folder_at, open_folder_at, photo};
-use super::shapes::{LIES, lain, line_round, marked_at};
+use super::shapes::{LIES, line_round, marked_at};
 use super::tones::{BLACK, WHITE, toward};
 use crate::making::js;
+use crate::making::poster::cut::boxed;
 use crate::making::poster::drawings::drawing_for;
-use crate::making::poster::look::{ANY, DOWN, Room, clipped, cornered, filled, rect, round_of, shaded};
+use crate::making::poster::look::{ANY, DOWN, Room, clipped, cornered, filled, laid, rect, round_of, shaded};
 use crate::making::poster::words::At;
 use glint_model::num::{nearest_f64, saturating_usize};
 
@@ -83,26 +84,26 @@ fn tile_in(frame: &Frame, one: &File, nth: usize, room: Room, square: f64) -> St
     } else {
         round_of(look, "Rows", 8.0, ANY)
     };
-    let Room { x, y, wide, high } = room;
+    let Room { x, y, wide, .. } = room;
     let middle = x + wide / 2.0;
     let mut drawn = String::new();
     if is_card {
         let paint = card_fill(look, &on.card);
         drawn += &if is_print {
-            lain(look, room, round, &paint, &LIES)
+            laid(look, "Rows", room, round, &paint, &LIES)
         } else {
-            rect(x, y, wide, high, round, &paint)
+            boxed(look, "Rows", room, round, &paint)
         };
         if !is_selected {
             drawn += &if is_print {
-                line_round(room, round, &on.line)
+                line_round(look, "Rows", room, round, &on.line)
             } else {
                 edge_at(look, on, "card", room, round, &on.line)
             };
         }
     }
     if is_selected {
-        drawn += &marked_at(look, room, [on, &tones.mark], &on.selected, round, false);
+        drawn += &marked_at(look, "Rows", room, [on, &tones.mark], &on.selected, round, false);
     }
     drawn += &picture_of(frame, one, middle, y + OVER - 2.0, square);
     let color = &ink_for(frame, one.kind, tone);

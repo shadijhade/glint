@@ -4,6 +4,7 @@ use super::frame::Frame;
 use super::tones::cover_of;
 use crate::making::js;
 use crate::making::letters::is_space;
+use crate::making::poster::carved::gap_of;
 use crate::making::poster::drawings::drawing_for;
 use crate::making::poster::look::{Corners, Look, Room, has_rows, is_bar_in_rows, is_on_cards, round_of};
 use crate::making::poster::words::{self, At, say, wide_of};
@@ -14,8 +15,8 @@ use std::rc::Rc;
 const TITLE: f64 = 48.0;
 /// How wide the sidebar is.
 pub const RAIL: f64 = 240.0;
-/// How far islands are from each other.
-pub const GAP: f64 = 8.0;
+/// How far what is at the foot of the sidebar is from the end of the window.
+pub const FOOT_AIR: f64 = 8.0;
 /// The room over tabs that are in the title bar.
 const OVER_TABS: f64 = 10.0;
 /// The room before them.
@@ -94,7 +95,11 @@ fn top_of(frame: &Frame) -> Top {
     }
     let title = row_of(look, 30.0) + OVER_TABS;
     let high = ADDRESS + if is_bar_in_rows(look) { FLAT } else { 0.0 };
-    let gap = if has_rows(look) && is_on_cards(look) { GAP } else { 0.0 };
+    let gap = if has_rows(look) && is_on_cards(look) {
+        gap_of(look)
+    } else {
+        0.0
+    };
     let rows = Room {
         x: gap,
         y: title,
@@ -140,9 +145,10 @@ pub fn layout_of(frame: &Frame) -> Layout {
     let is_apart = sheet == "islands";
     let is_top = look.chosen("bar") == "top";
     let is_left = look.chosen("sidebar") != "end";
+    let gap = gap_of(look);
     let (near, far) = match sheet {
-        "islands" => (GAP / 2.0, GAP),
-        "card" => (0.0, GAP),
+        "islands" => (gap / 2.0, gap),
+        "card" => (0.0, gap),
         _ => (0.0, 0.0),
     };
     let (x, right) = if is_left {
@@ -151,7 +157,7 @@ pub fn layout_of(frame: &Frame) -> Layout {
         (far, wide - RAIL - near)
     };
     let is_strip = look.chosen("barShape") == "strip";
-    let air = if is_apart && is_strip { GAP } else { 0.0 };
+    let air = if is_apart && is_strip { gap } else { 0.0 };
     let bar = if is_strip || (is_top && look.chosen("barShape") == "flat") {
         FLAT
     } else {
@@ -310,6 +316,10 @@ pub struct Words<'words> {
     pub at: At,
     /// How wide they can be.
     pub room: Option<f64>,
+    /// What to paint them with, where that isn't their color.
+    pub paint: Option<&'words str>,
+    /// How much further apart their letters stand than in the font, as a share of how large they are.
+    pub spaced: f64,
 }
 
 impl<'words> Words<'words> {
@@ -323,6 +333,8 @@ impl<'words> Words<'words> {
             font: None,
             at: At::Left,
             room: None,
+            paint: None,
+            spaced: 0.0,
         }
     }
 
@@ -366,10 +378,11 @@ pub fn write_at(frame: &Frame, text: &str, x: f64, y: f64, words: Words) -> Stri
         let how = words::Words {
             size,
             color,
-            paint: None,
+            paint: words.paint,
             font,
             weight,
             at,
+            spaced: words.spaced,
         };
         return say(&shown, x, y + size * 0.36, how);
     };

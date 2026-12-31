@@ -1,6 +1,8 @@
 //! The look of a theme while a poster of it is drawn, and the few shapes that all of the poster is made of.
 
 use super::blend::blended;
+use super::cut::{Line, boxed, is_plain, ruled};
+use super::frames::frame_round;
 use crate::making::check::{ink_on, text_of};
 use crate::making::color::{
     Fill, READ, blend_of, colors_of, contrast, fill_of, grounds_in, hex_of, is_dark, middle, readable, rgb_of,
@@ -494,26 +496,60 @@ pub const ANY: f64 = 100.0;
 /// no lines.
 #[must_use]
 pub fn edge_of(look: &Look, times: f64) -> String {
-    let wide = match look.chosen("lines") {
-        "none" => return String::new(),
-        "bold" => 2.0,
-        _ => 1.0,
-    };
-    stroked(look.color("line"), wide * times, 1.0)
+    let wide = edge_width(look);
+    if wide > 0.0 {
+        stroked(look.color("line"), wide * times, 1.0)
+    } else {
+        String::new()
+    }
 }
 
-/// A part that lies on another, or floats over it: its shadow, its ground and its edge.
+/// How wide the edges of the window's parts are, or 0 where the theme has no lines.
+fn edge_width(look: &Look) -> f64 {
+    match look.chosen("lines") {
+        "none" => 0.0,
+        "bold" => 2.0,
+        _ => 1.0,
+    }
+}
+
+/// A `part` that lies on another, or floats over it, without its edge: its shadow and its ground.
 #[must_use]
-pub fn card(look: &Look, room: Room, round: f64, paint: &str, over: &Over) -> String {
+pub fn laid(look: &Look, part: &str, room: Room, round: f64, paint: &str, over: &Over) -> String {
+    [shadow(look, room, round, over), boxed(look, part, room, round, paint)].concat()
+}
+
+/// The same with its edge, or with the look's own frame in the place of that.
+#[must_use]
+pub fn card(look: &Look, part: &str, room: Room, round: f64, paint: &str, over: &Over) -> String {
     let Room { x, y, wide, high } = room;
+    let mut drawn = laid(look, part, room, round, paint, over);
+    if let Some(frame) = frame_round(look, part, room) {
+        drawn += &frame;
+        return drawn;
+    }
     let edge = edge_of(look, 1.0);
-    let mut drawn = shadow(look, room, round, over);
-    drawn += &rect(x, y, wide, high, round, paint);
-    if !edge.is_empty() {
+    if edge.is_empty() {
+        return drawn;
+    }
+    if is_plain(look, part, wide.min(high), round) {
         let line = format!(r#"fill="none" {edge}"#);
         drawn += &rect(x + 0.5, y + 0.5, wide - 1.0, high - 1.0, round - 0.5, &line);
+    } else {
+        drawn += &edge_round(look, part, room, [round; 4]);
     }
     drawn
+}
+
+/// The edge of a `part` with these corners, as the look has its lines.
+#[must_use]
+pub fn edge_round(look: &Look, part: &str, room: Room, corners: Corners) -> String {
+    let line = Line {
+        color: look.color("line"),
+        much: 1.0,
+        wide: edge_width(look),
+    };
+    ruled(look, part, room, corners, line)
 }
 
 /// How black a shadow is in the light and in the dark, how low it is, and how soft.
@@ -763,7 +799,7 @@ mod tests {
                     ..look.clone()
                 };
                 let parts = [
-                    card(&one, room, round, r#"fill="x""#, &over),
+                    card(&one, "Sheet", room, round, r#"fill="x""#, &over),
                     shadow(&one, room, 0.0, &over),
                     one.defs.all(),
                 ];

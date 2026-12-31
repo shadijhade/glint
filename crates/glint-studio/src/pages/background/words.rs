@@ -63,6 +63,18 @@ pub(super) fn words_in(theme: &Theme, seen: &Seen) -> String {
         let words = written(words, begins(45.0), 92.0 + nearest_f64(nth) * 27.0, name);
         [picture, words].concat()
     };
+    let number = |nth: usize, words: &str| {
+        // Only one that isn't as the rest is shown for itself.
+        let Some(font) = look.word("numberFont") else {
+            return String::new();
+        };
+        let how = Words {
+            font: Some(font),
+            at: if is_from_right { At::Left } else { At::Right },
+            ..Words { size: 15.0, ..name }
+        };
+        written(words, begins(188.0), 92.0 + nearest_f64(nth) * 27.0, how)
+    };
     let left = begins(26.5) - 10.5;
     let icon = |y: f64, kind: &str, key: &str, mark: Sign| page(&look, left, y, 21.0, kind, key, mark);
     let paint = painted(&look, look.color("sheet"), 1.0);
@@ -72,6 +84,9 @@ pub(super) fn words_in(theme: &Theme, seen: &Seen) -> String {
         row(0, folder(&look, left, 75.0, 21.0), "Harbor 2026"),
         row(1, icon(102.0, "image", "blue", Sign::Image), "Bay at dawn"),
         row(2, icon(129.0, "pdf", "red", Sign::Text), "Quarterly.pdf"),
+        number(0, "3"),
+        number(1, "4.6"),
+        number(2, "85"),
         rect(12.0, 162.0, WIDE - 24.0, 29.0, 5.0, &filled(&ink, 0.07)),
         written("let sum = 0;", 21.0, 182.0, code),
     ];

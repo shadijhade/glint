@@ -4,7 +4,8 @@
 use super::frame::{Frame, Pane};
 use super::tones::{BLACK, WHITE, toward};
 use crate::making::js;
-use crate::making::poster::look::{Corners, DOWN, Look, Over, Room, clipped, cornered, filled, path, shaded, shadow};
+use crate::making::poster::cut::way_round;
+use crate::making::poster::look::{Corners, DOWN, Look, Over, Room, clipped, filled, path, shaded, shadow};
 
 /// What of a window can be of glass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +18,18 @@ pub enum Part {
     Panel,
     /// The files' own.
     Sheet,
+}
+
+impl Part {
+    /// What its corners are cut as.
+    const fn cut(self) -> &'static str {
+        match self {
+            Self::Bar => "Bar",
+            Self::Field => "Controls",
+            Self::Panel => "Island",
+            Self::Sheet => "Sheet",
+        }
+    }
 }
 
 /// What a kind of glass does.
@@ -112,7 +125,7 @@ pub fn glass_in(frame: &Frame, part: Part, room: Room, corners: Corners, own: &s
     let Kind { light, dark, glow, .. } = kind_of(look);
     let [darkest, lightest] = if look.is_dark { dark } else { light };
     let covers = 1.0 - lightest + darkest;
-    let way = cornered(room, corners);
+    let way = way_round(look, part.cut(), room, corners);
     let shade = shadow_of(look, part, room, corners[0]);
     let mut drawn = String::new();
     if is_on_window {
@@ -139,12 +152,12 @@ pub fn glass_in(frame: &Frame, part: Part, room: Room, corners: Corners, own: &s
     if glow > 0.0 {
         drawn += &path(&way, &foot);
     }
-    drawn += &rim_of(look, room, corners);
+    drawn += &rim_of(look, part, room, corners);
     drawn
 }
 
 /// The bright line round glass: the light comes from above, a little from the left, and gathers where it leaves.
-fn rim_of(look: &Look, room: Room, corners: Corners) -> String {
+fn rim_of(look: &Look, part: Part, room: Room, corners: Corners) -> String {
     let Room { x, y, wide, high } = room;
     let rim = kind_of(look).rim;
     let much = if look.is_dark { rim * 0.78 } else { rim };
@@ -163,7 +176,7 @@ fn rim_of(look: &Look, room: Room, corners: Corners) -> String {
     };
     let round = corners.map(|corner| (corner - 0.5).max(0.0));
     let line = format!(r#"fill="none" {}"#, line.replacen("fill", "stroke", 1));
-    path(&cornered(inner, round), &line)
+    path(&way_round(look, part.cut(), inner, round), &line)
 }
 
 /// The shadow of glass. It is never a hard one, which would be seen through it.

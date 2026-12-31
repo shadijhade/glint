@@ -2,6 +2,9 @@
 //! only that window.
 
 pub mod blend;
+pub mod buttons;
+pub mod carved;
+pub mod cut;
 pub mod drawings;
 pub mod files;
 pub mod folders;

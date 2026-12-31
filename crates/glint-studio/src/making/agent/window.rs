@@ -50,6 +50,7 @@ use self::tones::{Tone, moved_in};
 use self::top::title_in;
 use super::names::Named;
 use crate::making::js;
+use crate::making::poster::cut::way_round;
 use crate::making::poster::look::{ANY, Room, clipped, cornered, n, round_of};
 pub use crate::making::theme::Sides;
 use crate::making::theme::{Seen, Theme};
@@ -281,7 +282,7 @@ fn window_in(frame: &Frame, is_tiled: bool, has_film: bool) -> Drawn {
             id: "island",
             ..tone.clone()
         };
-        let way = cornered(room, [sheet_round(look); 4]);
+        let way = way_round(look, "Island", room, [sheet_round(look); 4]);
         clipped(look, "island", &way, &air(&own))
     };
     let head = part_of(frame, "the header", || head_in(frame, files));
@@ -295,7 +296,7 @@ fn window_in(frame: &Frame, is_tiled: bool, has_film: bool) -> Drawn {
         part_of(frame, "the sidebar", || rail_in(frame, layout.rail, on_island)),
         part_of(frame, "the title bar", || title_in(frame, &layout)),
         part_of(frame, "the tabs", || sheet_in(frame, &layout, &air(&tones.files))),
-        clipped(look, "head", &cornered(sheet, corners), &head.drawn),
+        clipped(look, "head", &way_round(look, "Sheet", sheet, corners), &head.drawn),
         part_of(frame, "the files", || {
             if is_tiled {
                 tiles_in(frame, below)

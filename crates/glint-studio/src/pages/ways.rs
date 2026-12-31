@@ -27,7 +27,7 @@ use std::rc::Rc;
 const MANY: usize = 6;
 
 /// What a theme says beside its style.
-const BESIDE: [&str; 5] = ["font", "headFont", "codeFont", "textWeight", "stripes"];
+const BESIDE: [&str; 6] = ["font", "headFont", "codeFont", "textWeight", "numberFont", "stripes"];
 
 /// What is said for some options of a theme. One that is `None` is as Glint comes.
 pub type Says = Record<Option<Json>>;
@@ -318,10 +318,16 @@ impl Side for Tabbed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::making::check::unknown;
     use crate::making::theme::{is_same, plain, style_of, with_style};
+    use crate::pages::bars::{headers, layouts, toolbars};
     use crate::pages::begun::begun;
+    use crate::pages::files::{icons, rows};
+    use crate::pages::glass::glass;
+    use crate::pages::shapes::{outlines, texts};
     use crate::pages::studio::Tab;
     use crate::sdk::test::Look;
+    use glint_model::style::Style;
     use serde_json::json;
 
     /// Has each list of the tab put one on, and takes it back again.
@@ -364,12 +370,64 @@ mod tests {
         );
     }
 
+    /// All that each way can say for an option, one at a time.
+    fn each_said(says: &Json) -> Vec<(String, Json)> {
+        let all = says.as_object().expect("options").iter();
+        let each = all.flat_map(|(key, value)| {
+            let one = value.as_array().cloned().unwrap_or_else(|| vec![value.clone()]);
+            one.into_iter().map(|one| (key.clone(), one))
+        });
+        each.collect()
+    }
+
+    #[test]
+    fn each_way_says_what_glint_reads_and_is_another_than_the_rest() {
+        for kind in [
+            outlines(),
+            texts(),
+            glass(),
+            rows(),
+            icons(),
+            headers(),
+            toolbars(),
+            layouts(),
+        ] {
+            assert_eq!(kind.ways.len() % MANY, 0, "{}", kind.id);
+            let mut names: Vec<&str> = kind.ways.iter().map(|(label, _)| *label).collect();
+            let mut all: Vec<Json> = Vec::new();
+            for (label, says) in &kind.ways {
+                for (key, value) in each_said(says) {
+                    assert!(kind.of.contains(&key.as_str()), "{label}: {key}");
+                    let theme = with_keys(&plain("Mine"), &Says::new().with(&*key, Some(value.clone())));
+                    assert_eq!(unknown(&theme), [""; 0], "{label}: {key}");
+                    if BESIDE.contains(&key.as_str()) {
+                        continue;
+                    }
+                    let read: Style = serde_json::from_value(json!({ &*key: value })).expect("a style");
+                    let written = serde_json::to_value(&read).expect("a style");
+                    let usual = option(&key).map(|option| option.usual.said());
+                    assert!(written[&key] == value || usual == Some(value), "{label}: {key}");
+                }
+                assert!(!all.contains(says), "{label} is another");
+                all.push(says.clone());
+            }
+            names.sort_unstable();
+            names.dedup();
+            assert_eq!(names.len(), all.len(), "{}", kind.id);
+        }
+    }
+
     #[test]
     fn there_are_other_ways_to_have_and_the_first_ones_come_back() {
         let (_window, page) = begun(Look::default(), Some(Tab::Files));
         let first = page.list("file-ways").titles();
-        page.press("Six others");
-        assert!(page.list("file-ways").titles().iter().all(|name| !first.contains(name)));
+        let mut seen = first.clone();
+        for _ in 1..rows().ways.len() / MANY {
+            page.press("Six others");
+            let six = page.list("file-ways").titles();
+            assert!(six.iter().all(|name| !seen.contains(name)));
+            seen.extend(six);
+        }
         page.press("Six others");
         assert_eq!(page.list("file-ways").titles(), first);
     }

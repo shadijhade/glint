@@ -1,14 +1,15 @@
 //! The toolbar of a window, and the words at its foot.
 
 use super::frame::Frame;
-use super::frames::{edge_at, frame_at};
+use super::frames::frame_at;
 use super::glass::{ON_GLASS, Part, glass_in, is_glass};
 use super::layout::{Layout, Words, behind_head, sheet_round, wide_in, write_at};
 use super::pictures::{sign_at, sized_sign_at};
-use super::shapes::{FLOATS, lain, line_at};
+use super::shapes::{FLOATS, line_at, line_round};
 use super::tones::{Tone, has_bar};
 use crate::making::color::mixed;
-use crate::making::poster::look::{ANY, Room, card, cornered, filled, is_bar_in_rows, painted, path, rect, round_of};
+use crate::making::poster::cut::{ANYTHING, boxed, way_round};
+use crate::making::poster::look::{ANY, Room, card, filled, is_bar_in_rows, laid, painted, path, round_of};
 use crate::making::poster::words::At;
 use glint_model::num::nearest_f64;
 use serde_json::Value as Json;
@@ -175,8 +176,8 @@ fn ground_in(frame: &Frame, layout: &Layout, plan: &Plan) -> String {
         return glass(bar, round).unwrap_or_else(|| {
             let paint = painted(look, fill, 1.0);
             match frame_at(look, tone, "bar", bar) {
-                Some(own) => [lain(look, bar, round, &paint, &FLOATS), own].concat(),
-                None => card(look, bar, round, &paint, &FLOATS),
+                Some(own) => [laid(look, "Bar", bar, round, &paint, &FLOATS), own].concat(),
+                None => card(look, "Bar", bar, round, &paint, &FLOATS),
             }
         });
     }
@@ -189,22 +190,26 @@ fn ground_in(frame: &Frame, layout: &Layout, plan: &Plan) -> String {
         } else {
             ([0.0, 0.0, third, fourth], bar.y)
         };
-        let strip = path(&cornered(bar, own), &painted(look, fill, much));
+        let strip = path(&way_round(look, "Bar", bar, own), &painted(look, fill, much));
         let line = frame_at(look, tone, "bar", bar);
         let line = line.unwrap_or_else(|| line_at(bar.x, y, sheet.wide, 1.0, &tone.line));
         return [strip, line].concat();
     }
     if shape != "flat" {
         return glass(island, round).unwrap_or_else(|| {
-            [
-                card(look, island, round, &painted(look, fill, 1.0), &FLOATS),
-                edge_at(look, tone, "bar", island, round, &tone.line),
-            ]
-            .concat()
+            let paint = painted(look, fill, 1.0);
+            match frame_at(look, tone, "bar", island) {
+                Some(own) => [laid(look, "Bar", island, round, &paint, &FLOATS), own].concat(),
+                None => [
+                    card(look, "Bar", island, round, &paint, &FLOATS),
+                    line_round(look, "Bar", island, round, &tone.line),
+                ]
+                .concat(),
+            }
         });
     }
     if is_own {
-        rect(island.x, island.y, plan.wide, 40.0, round, &painted(look, fill, 1.0))
+        boxed(look, "Bar", island, round, &painted(look, fill, 1.0))
     } else {
         String::new()
     }
@@ -271,8 +276,15 @@ fn button_in(frame: &Frame, tone: &Tone, one: &Button, [x, y, wide]: [f64; 3], i
         let round = |usual: f64| round_of(look, "Bar", usual, ANY);
         let ground = filled(&tone.text, 0.06);
         let chosen = x + 2.0 + nearest_f64(view) * 24.0;
-        let mut drawn = rect(x, y - 14.0, wide, 28.0, round(6.0), &ground);
-        drawn += &rect(chosen, y - 12.0, 26.0, 24.0, round(5.0), &filled(&tone.accent, 0.16));
+        let room = |x: f64, wide: f64, high: f64| Room {
+            x,
+            y: y - high / 2.0,
+            wide,
+            high,
+        };
+        let mut drawn = boxed(look, ANYTHING, room(x, wide, 28.0), round(6.0), &ground);
+        let paint = filled(&tone.accent, 0.16);
+        drawn += &boxed(look, ANYTHING, room(chosen, 26.0, 24.0), round(5.0), &paint);
         for (nth, name) in signs.iter().enumerate() {
             let color = if nth == view { &tone.accent } else { &tone.quiet };
             let at = [x + 15.0 + nearest_f64(nth) * 24.0, y];
