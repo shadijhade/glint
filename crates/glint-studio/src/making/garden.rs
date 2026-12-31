@@ -5,6 +5,7 @@ pub mod bud;
 pub mod colors;
 pub mod genes;
 pub mod likeness;
+pub mod living;
 pub mod options;
 #[cfg(test)]
 pub(super) mod tests;
@@ -15,6 +16,7 @@ use super::color::{lch_of, middle, way_round};
 use super::js;
 use super::mix::{Mix, Which, blended};
 use super::modes::{legible, of, other_side, says, sides_of, under_files};
+use super::options::is_before;
 use super::signs::{joined, own_of};
 use super::theme::{
     PARTS, Part, Seen, Theme, drawings_of, side_key, side_of, style_of, taken, with_colors, with_style,
@@ -24,6 +26,7 @@ use colors::{drawings_turned, recolored};
 use genes::{GENES, Gene};
 use likeness::alike;
 pub use likeness::likeness;
+use living::enlivened;
 use options::{dressed, settled};
 use serde_json::Value as Json;
 use std::borrow::Cow;
@@ -100,6 +103,13 @@ pub fn children(parents: &[Theme], how: &How<'_>) -> Vec<Theme> {
                 throws,
                 orders: &orders,
             });
+            let child = if is_before() {
+                child
+            } else {
+                // They have dice of their own, so that all else is thrown as it always was.
+                let mut throws = dice_of(&format!("{} {nth} {at} alive", js::text(how.seed)));
+                Cow::Owned(enlivened(&child, wild, &free, &mut throws))
+            };
             let mut theme = with_locked(&child, parent, how.locked);
             for key in ["author", "about", "tags"] {
                 theme.shift_remove(key);

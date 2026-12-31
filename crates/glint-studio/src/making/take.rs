@@ -7,6 +7,7 @@ use super::color::{
 use super::js;
 use super::letters;
 use super::modes::{names, of};
+use super::options::is_before;
 use super::record::Record;
 use super::theme::{FILLS, Palette, SIGNS, Seen, Theme, palette_of};
 use crate::english;
@@ -78,6 +79,41 @@ pub const FORMS: [Form; 8] = [
         write: for_design,
     },
 ];
+
+/// More terminals that a theme can be taken along to.
+const LATER: [Form; 3] = [
+    Form {
+        id: "ghostty",
+        label: english!("Ghostty"),
+        file: "ghostty.conf",
+        write: for_ghostty,
+    },
+    Form {
+        id: "kitty",
+        label: english!("Kitty"),
+        file: "kitty.conf",
+        write: for_kitty,
+    },
+    Form {
+        id: "wezterm",
+        label: english!("WezTerm"),
+        file: "wezterm.toml",
+        write: for_wezterm,
+    },
+];
+
+/// All of them, with the terminals beside each other.
+#[must_use]
+pub fn forms() -> Vec<&'static Form> {
+    if is_before() {
+        return FORMS.iter().collect();
+    }
+    let is_terminal = |form: &&Form| ["terminal", "alacritty"].contains(&form.id);
+    let terminals = FORMS.iter().filter(is_terminal).chain(&LATER);
+    terminals
+        .chain(FORMS.iter().filter(|form| !is_terminal(form)))
+        .collect()
+}
 
 /// The colors that are of use elsewhere, and what they are for.
 const COLORS: [(&str, &str); 24] = [
@@ -299,6 +335,141 @@ fn for_alacritty(theme: &Theme, seen: &Seen, is_dark: bool, _other: Option<&Seen
         table("bright", &bright),
     ]
     .join("\n")
+}
+
+/// The sixteen colors of a terminal in the order that all of them count them in: eight, and then the bright ones.
+fn sixteen(seen: &Seen, is_dark: bool) -> [String; 16] {
+    let all = terminal_of(seen, is_dark);
+    std::array::from_fn(|at| all[at % 8].1[at / 8].clone())
+}
+
+/// What more there is to a terminal: the cursor and the word under it, and what is selected with the word on it.
+struct Beside {
+    cursor: String,
+    under_cursor: String,
+    selection: String,
+    selected: String,
+}
+
+fn beside(seen: &Seen) -> Beside {
+    let (cursor, selection) = (middle(of(seen, "accent")), middle(of(seen, "selection")));
+    Beside {
+        under_cursor: on(&cursor, seen),
+        selected: on(&selection, seen),
+        cursor,
+        selection,
+    }
+}
+
+fn for_ghostty(theme: &Theme, seen: &Seen, is_dark: bool, _other: Option<&Seen>) -> String {
+    let beside = beside(seen);
+    let palette = sixteen(seen, is_dark);
+    let palette = palette
+        .iter()
+        .enumerate()
+        .map(|(at, color)| format!("palette = {at}={color}"));
+    let more = [
+        ("background", of(seen, "sheet")),
+        ("foreground", of(seen, "text")),
+        ("cursor-color", &beside.cursor),
+        ("cursor-text", &beside.under_cursor),
+        ("selection-background", &beside.selection),
+        ("selection-foreground", &beside.selected),
+    ];
+    let more = more.map(|(key, color)| format!("{key} = {color}"));
+    let lines = std::iter::once(format!("# {}", title_of(theme)))
+        .chain(palette)
+        .chain(more);
+    format!("{}\n", lines.collect::<Vec<_>>().join("\n"))
+}
+
+fn for_kitty(theme: &Theme, seen: &Seen, is_dark: bool, _other: Option<&Seen>) -> String {
+    let beside = beside(seen);
+    let [window, sheet, text, quiet, line] = ["window", "sheet", "text", "quiet", "line"].map(|key| of(seen, key));
+    let (window, accent) = (middle(window), beside.cursor.as_str());
+    let author = author_of(theme);
+    let mut lines = vec!["# vim:ft=kitty".to_owned(), format!("## name: {}", name_of(theme))];
+    if !author.is_empty() {
+        lines.push(format!("## author: {author}"));
+    }
+    lines.extend(["## blurb: A theme for Glint".to_owned(), String::new()]);
+    let address = as_text(accent, seen);
+    let all = [
+        ("background", sheet),
+        ("foreground", text),
+        ("cursor", accent),
+        ("cursor_text_color", &beside.under_cursor),
+        ("selection_background", &beside.selection),
+        ("selection_foreground", &beside.selected),
+        ("url_color", &address),
+        ("active_border_color", accent),
+        ("inactive_border_color", line),
+        ("tab_bar_background", &window),
+        ("active_tab_background", sheet),
+        ("active_tab_foreground", text),
+        ("inactive_tab_background", &window),
+        ("inactive_tab_foreground", &readable(quiet, &[&window], READ)),
+        ("mark1_background", accent),
+        ("mark1_foreground", &beside.under_cursor),
+    ];
+    lines.extend(all.map(|(key, color)| format!("{key} {color}")));
+    lines.push(String::new());
+    let palette = sixteen(seen, is_dark);
+    lines.extend(
+        palette
+            .iter()
+            .enumerate()
+            .map(|(at, color)| format!("color{at} {color}")),
+    );
+    format!("{}\n", lines.join("\n"))
+}
+
+fn for_wezterm(theme: &Theme, seen: &Seen, is_dark: bool, _other: Option<&Seen>) -> String {
+    let beside = beside(seen);
+    let (window, quiet) = (middle(of(seen, "window")), of(seen, "quiet"));
+    let palette = sixteen(seen, is_dark);
+    let list = |colors: &[String]| {
+        let colors = colors.iter().map(|color| format!("\"{color}\""));
+        format!("[{}]", colors.collect::<Vec<_>>().join(", "))
+    };
+    let said = |key: &str, color: &str| format!("{key} = \"{color}\"");
+    let tab = |name: &str, ground: &str, ink: &str| {
+        let table = format!("\n[colors.tab_bar.{name}]");
+        [table, said("bg_color", ground), said("fg_color", ink)].join("\n")
+    };
+    let calm = readable(quiet, &[&window], READ);
+    let hover = mixed(&window, of(seen, "text"), 0.1);
+    let author = author_of(theme);
+    let in_quotes = |text: &str| js::stringify(&json!(text));
+    let mut lines = vec![
+        "[metadata]".to_owned(),
+        format!("name = {}", in_quotes(&name_of(theme))),
+    ];
+    if !author.is_empty() {
+        lines.push(format!("author = {}", in_quotes(&author)));
+    }
+    lines.extend([
+        "\n[colors]".to_owned(),
+        said("background", of(seen, "sheet")),
+        said("foreground", of(seen, "text")),
+        said("cursor_bg", &beside.cursor),
+        said("cursor_border", &beside.cursor),
+        said("cursor_fg", &beside.under_cursor),
+        said("selection_bg", &beside.selection),
+        said("selection_fg", &beside.selected),
+        said("split", of(seen, "line")),
+        said("scrollbar_thumb", &mixed(of(seen, "sheet"), of(seen, "text"), 0.25)),
+        format!("ansi = {}", list(&palette[..8])),
+        format!("brights = {}", list(&palette[8..])),
+        "\n[colors.tab_bar]".to_owned(),
+        said("background", &window),
+        tab("active_tab", of(seen, "sheet"), of(seen, "text")),
+        tab("inactive_tab", &window, &calm),
+        tab("inactive_tab_hover", &hover, &on(&hover, seen)),
+        tab("new_tab", &window, &calm),
+        tab("new_tab_hover", &hover, &on(&hover, seen)),
+    ]);
+    format!("{}\n", lines.join("\n"))
 }
 
 /// Sixteen colors in the order that base16 has them: the grounds and the text from the back to the front, then the
@@ -955,7 +1126,7 @@ mod tests {
     use crate::making::theme::{plain, with_colors};
 
     fn form(id: &str) -> Form {
-        *FORMS.iter().find(|form| form.id == id).expect(id)
+        *forms().into_iter().find(|form| form.id == id).expect(id)
     }
 
     fn written(id: &str, theme: &Theme, is_dark: bool) -> String {
@@ -1127,6 +1298,48 @@ mod tests {
                 && !is_row("a b = \"#0a0b0c\"")
                 && !is_row("a = #0a0b0c")
         );
+    }
+
+    #[test]
+    fn terminals_that_count_their_colors_have_the_same_ones_as_those_that_name_them() {
+        for is_dark in [false, true] {
+            let theme = any_theme(11, is_dark);
+            let seen = seen_of(&theme, is_dark);
+            let named = terminal_of(&seen, is_dark);
+            let palette = sixteen(&seen, is_dark);
+            assert_eq!((&palette[1], &palette[9]), (&named[1].1[0], &named[1].1[1]));
+            for (id, first) in [
+                ("ghostty", "palette = 0="),
+                ("kitty", "color0 "),
+                ("wezterm", "ansi = [\""),
+            ] {
+                let text = written(id, &theme, is_dark);
+                assert!(text.contains(&format!("{first}{}", palette[0])), "{text}");
+                assert!(palette.iter().all(|color| text.contains(color.as_str())), "{id}");
+                assert!(text.contains(of(&seen, "sheet")) && text.ends_with('\n'), "{id}");
+            }
+            let toml = written("wezterm", &theme, is_dark);
+            let is_row = |line: &str| {
+                line.is_empty()
+                    || line.starts_with('[')
+                    || line
+                        .split_once(" = ")
+                        .is_some_and(|(_, value)| serde_json::from_str::<Json>(value).is_ok())
+            };
+            assert!(toml.split('\n').all(is_row), "{toml}");
+        }
+    }
+
+    #[test]
+    fn the_terminals_stand_beside_each_other_but_for_a_test_of_before() {
+        let ids = |forms: Vec<&Form>| forms.iter().map(|form| form.id).collect::<Vec<_>>();
+        assert_eq!(
+            ids(forms())[..5],
+            ["terminal", "alacritty", "ghostty", "kitty", "wezterm"]
+        );
+        assert_eq!(forms().len(), 11);
+        let _before = super::super::options::before::go_back();
+        assert_eq!(ids(forms()), ids(FORMS.iter().collect()));
     }
 
     #[test]

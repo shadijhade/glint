@@ -32,6 +32,7 @@ type Piece = (&'static str, &'static str);
 pub fn screen_of(form: &str, text: &str, seen: &Seen) -> Done<String> {
     let drawn = match form {
         "terminal" | "alacritty" => terminal(text),
+        "ghostty" | "kitty" | "wezterm" => terminal(&by_name(text)),
         "vscode" => editor(text)?,
         "obsidian" => notes(text, seen),
         "css" => website(seen),
@@ -164,6 +165,35 @@ const INKS: [&str; 8] = ["black", "red", "green", "yellow", "blue", "purple", "c
 /// Whether a line ends with this `sign`.
 const fn is_line_end(sign: char) -> bool {
     matches!(sign, '\n' | '\r' | '\u{2028}' | '\u{2029}')
+}
+
+/// The colors of a file that counts most of them, each with the name that [`terminal`] has for it: `palette = 1=#…`,
+/// `color1 #…`, or a list of them after `ansi`.
+fn by_name(text: &str) -> String {
+    let mut lines = Vec::new();
+    for line in text.split(is_line_end) {
+        let (key, rest) = line.split_at(line.find(is_space).unwrap_or(line.len()));
+        let colors: Vec<&str> = rest
+            .match_indices('#')
+            .filter_map(|(at, _)| color_at(rest.cut(at..)))
+            .collect();
+        let number = match key {
+            "ansi" => {
+                let named = INKS.iter().zip(&colors);
+                lines.extend(named.map(|(name, color)| format!("{name} = {color}")));
+                continue;
+            }
+            "palette" => trimmed(rest.trim_start_matches(|sign| sign == '=' || is_space(sign)))
+                .split('=')
+                .next(),
+            _ => key.strip_prefix("color"),
+        };
+        let named = number.and_then(|number| INKS.get(number.parse::<usize>().ok()?));
+        if let Some(color) = colors.first() {
+            lines.push(format!("{} = {color}", named.copied().unwrap_or(key)));
+        }
+    }
+    lines.join("\n")
 }
 
 fn terminal(text: &str) -> String {
@@ -496,7 +526,7 @@ mod tests {
     use super::super::chance::dice;
     use super::super::poster::tests::{THEMES, compare, print_of, said_in, theme_in, thrown, words_of};
     use super::super::seen::seen_of;
-    use super::super::take::{FORMS, Form};
+    use super::super::take::{FORMS, Form, forms};
     use super::*;
     use serde_json::json;
 
@@ -519,6 +549,21 @@ mod tests {
             screen_of(["terminal", "obsidian", "gimp"][at % 3], &text, &sides[at % 2]).expect("a screen")
         });
         all.collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn a_terminal_that_counts_its_colors_looks_as_one_that_names_them() {
+        let theme = &THEMES[1];
+        let seen = seen_of(theme, true);
+        let drawn = |id: &str| {
+            let form = forms().into_iter().find(|form| form.id == id).expect("a form");
+            let text = (form.write)(theme, &seen, true, None);
+            screen_of(id, &text, &seen).expect("a screen")
+        };
+        let known = drawn("alacritty");
+        for id in ["ghostty", "kitty", "wezterm"] {
+            assert_eq!(drawn(id), known, "{id}");
+        }
     }
 
     #[test]

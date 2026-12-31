@@ -5,7 +5,7 @@ use super::said::{Said, Shown};
 use super::studio::{Side, Studio};
 use crate::does;
 use crate::making::screens::screen_of;
-use crate::making::take::{FORMS, Form};
+use crate::making::take::{FORMS, Form, forms};
 use crate::sdk::page::{Block, ui};
 use crate::sdk::picture::Picture;
 use crate::sdk::serve::Stay;
@@ -22,6 +22,9 @@ fn place_of(form: &str) -> String {
         "css" => t!("Link it from your page, and write var(--window) for a color"),
         "base16" => t!("Hundreds of programs have a builder that reads it"),
         "alacritty" => t!("Name it under “import” in alacritty.toml"),
+        "ghostty" => t!("Put it into “~/.config/ghostty/themes”, and name it as “theme” in the settings"),
+        "kitty" => t!("Put it into “~/.config/kitty/themes”, and choose it with “kitten themes”"),
+        "wezterm" => t!("Put it into the “colors” folder beside your settings, and name it as “color_scheme”"),
         "gimp" => t!("Put it into the “palettes” folder of the program"),
         "obsidian" => {
             t!("Put it into the “.obsidian/snippets” folder of your notes, and turn it on under Appearance")
@@ -55,7 +58,7 @@ impl Side for Elsewhere {
         let text = (form.write)(&self.said.theme(), &seen, is_dark, Some(&other));
         let screen = screen_of(form.id, &text, &seen).ok();
         let screen = screen.map(|screen| ui::picture(Picture::of_bytes(screen.into_bytes()), say(form.label)));
-        let programs = FORMS.iter().map(|form| (form.id.to_owned(), say(form.label)));
+        let programs = forms().into_iter().map(|form| (form.id.to_owned(), say(form.label)));
         let saves = does!(
             [me, text] || {
                 let after = format!(" {}", me.form.get().file);
@@ -69,7 +72,7 @@ impl Side for Elsewhere {
             screen.into(),
             ui::choice(t!("Program"), form.id, programs.collect())
                 .on_text(does!([me] |id: String| {
-                    if let Some(form) = FORMS.iter().find(|form| form.id == id) {
+                    if let Some(form) = forms().into_iter().find(|form| form.id == id) {
                         me.form.set(form);
                     }
                     Ok(())
