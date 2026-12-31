@@ -1,5 +1,6 @@
 //! How well the look reads: what doesn't, each in its own colors, and one press that mends all of it.
 
+use super::added::added;
 use super::said::{MadeFor, Said};
 use super::studio::{Side, Studio};
 use super::work::{How, Work, sides_of};
@@ -176,6 +177,7 @@ impl Side for Check {
                     .then(helps)
                     .into(),
                 hard.flat_map(|side| self.shown(side)).collect::<Vec<Block>>().into(),
+                added(|| vec![looks::readings()]),
             ];
         }
         let is_dark = self.was_dark.get();
@@ -185,7 +187,11 @@ impl Side for Check {
             let after = seen(&self.studio.work().theme());
             ui::compare(seen(&before), after, t!("Before and after"))
         });
-        vec![ui::note_in(t!("Everything is easy to read"), "good"), compared.into()]
+        vec![
+            ui::note_in(t!("Everything is easy to read"), "good"),
+            compared.into(),
+            added(|| vec![looks::readings()]),
+        ]
     }
 }
 

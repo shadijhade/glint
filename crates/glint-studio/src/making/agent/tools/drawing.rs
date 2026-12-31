@@ -424,12 +424,6 @@ fn unseen(theme: &Theme, part: &str) -> Option<&'static str> {
         "head" if is("head", &["small", "hidden"]) => {
             Some("the header is a line, which has no frame: `head` \"regular\" or larger has room for one")
         }
-        "bar" if is("barShape", &["flat"]) => {
-            Some("a flat toolbar has no edge that it could go round: `barShape` \"floating\" or \"strip\" has one")
-        }
-        "field" if is("address", &["line", "plain"]) => {
-            Some("the address is no box, so that has no frame: `address` \"box\" or \"pill\" has one")
-        }
         _ => None,
     }
 }

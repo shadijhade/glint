@@ -14,6 +14,40 @@ use serde_json::{Value as Json, json};
 /// What the names of such files end in.
 pub const DRAWINGS: [&str; 1] = ["svg"];
 
+/// How many folders in each other a set of drawings is looked for in, and in how many altogether.
+const DEEP: usize = 4;
+const FOLDERS: usize = 200;
+
+/// The drawings among `items` and in the folders among them.
+///
+/// # Errors
+///
+/// When Glint can't look into one of these folders. One within them that it can't look into is left out.
+pub async fn files_in(items: Vec<Item>) -> Done<Vec<Item>> {
+    let (mut found, mut here, mut seen) = (Vec::new(), items, 0);
+    for deep in 0..=DEEP {
+        let (folders, files): (Vec<Item>, Vec<Item>) = here.into_iter().partition(|item| item.is_folder);
+        found.extend(
+            files
+                .into_iter()
+                .filter(|file| DRAWINGS.contains(&file.kind().as_str())),
+        );
+        here = Vec::new();
+        for folder in folders.iter().filter(|folder| deep == 0 || !folder.is_link) {
+            if seen == FOLDERS {
+                break;
+            }
+            seen += 1;
+            match folder.list().await {
+                Ok(items) => here.extend(items),
+                Err(Fault::Said(_)) if deep > 0 => {}
+                Err(why) => return Err(why),
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// The drawing in a file as a theme can have it: Glint takes nothing of it but its shapes.
 pub async fn shapes_of(item: &Item) -> Done<String> {
     let refused = |why: String| Fault::Said(format!("{}: {why}", item.name));

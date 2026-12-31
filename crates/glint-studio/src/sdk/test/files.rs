@@ -143,6 +143,14 @@ impl Files {
                 self.checks(path)?;
                 (self.item(path).unwrap_or(Json::Null), Vec::new())
             }
+            "list" => {
+                self.checks(path)?;
+                let items = self
+                    .items
+                    .values()
+                    .filter(|(one, _)| folder_of(one).is_some_and(|folder| folder.eq_ignore_ascii_case(path)));
+                (items.filter_map(|(one, _)| self.item(one)).collect(), Vec::new())
+            }
             "read" => {
                 let whole = self.contents(path)?;
                 let along = |key: &str| params[key].as_u64().and_then(|number| usize::try_from(number).ok());

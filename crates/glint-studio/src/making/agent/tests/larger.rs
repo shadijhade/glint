@@ -52,10 +52,14 @@ fn a_frame_is_seen_where_its_name_says_and_the_agent_hears_what_it_lacks() {
     );
     // One that goes round what isn't there says what would show it.
     agent.tries(&json!({ "head": "small", "sheet": "open", "barShape": "flat" }));
-    for (name, shows) in [("head", "`head`"), ("sheet", "`sheet`"), ("bar", "`barShape`")] {
+    for name in ["head", "sheet"] {
         let said = agent.draws(&format!("frame-{name}"), FRAME);
-        assert!(said.contains(shows), "{name}: {said}");
+        assert!(said.contains(&format!("`{name}`")), "{name}: {said}");
     }
+    // A toolbar that is flat floats from then on, as one without an edge has no place for a frame.
+    let said = agent.draws("frame-bar", FRAME);
+    assert!(!said.contains("Good to know"), "{said}");
+    assert_eq!(agent.option("barShape"), json!(null));
     assert!(agent.draws("frame-panel", FRAME).contains("menus, dialogs"));
     let wrong = agent.draws("frame-tile", FRAME);
     assert!(wrong.contains("there is no kind \"frame-tile\""), "{wrong}");

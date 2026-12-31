@@ -7,7 +7,10 @@ pub mod own;
 mod tests;
 
 use self::handles::{Handles, handles_of};
+use super::added::added;
 use super::background::calm::after;
+use super::blends::{self, of_blends};
+use super::code::{self, of_code};
 use super::famous::of_famous;
 use super::studio::{Side, Studio};
 use super::work::How;
@@ -277,6 +280,14 @@ impl Colors {
             )
             .icon("swatch-book")
             .into(),
+            added(|| {
+                let press = does!([me] || { me.studio.over(code::title(), of_code(&me.studio)).await });
+                let blends = does!([me] || { me.studio.over(blends::title(), of_blends(&me.studio)).await });
+                vec![
+                    ui::button(blends::title(), blends).icon("blend").into(),
+                    ui::button(code::title(), press).icon("code").into(),
+                ]
+            }),
             ui::choice(t!("Harmony"), harmony.id, rules.collect())
                 .more("hint", say(harmony.detail))
                 .on_text(does!([me] |id: String| {
@@ -372,6 +383,7 @@ impl Side for Colors {
             self.on_wheel().into(),
             self.kinds().into(),
             self.reads().into(),
+            added(|| vec![looks::readings()]),
             self.both_sides().into(),
             looks::section("colors"),
             looks::section("text-colors"),

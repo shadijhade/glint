@@ -7,10 +7,12 @@ use super::files::{Answer, Files};
 use super::{Glint, Look, Uses, flat};
 use crate::making::theme::Theme;
 use crate::sdk::serve::{Plugin, Times};
+use glint_model::plugins::page::Drops;
 use glint_model::plugins::wire::Failure;
 use serde_json::{Map, Value as Json, json};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
@@ -524,25 +526,14 @@ impl Page {
     /// The person drops what is at `paths` on it. The number of the call.
     pub fn drops(&self, paths: &[&str]) -> u64 {
         let blocks = self.blocks();
-        let is_of = |path: &str, types: &Json| {
-            types.as_array().is_none_or(|types| {
-                let ends = |kind: &Json| {
-                    path.to_lowercase()
-                        .ends_with(&format!(".{}", kind.as_str().unwrap_or_default()))
-                };
-                types.is_empty() || types.iter().any(ends)
-            })
-        };
         for dropped in blocks
             .iter()
             .map(|block| &block["dropped"])
             .filter(|dropped| dropped.is_object())
         {
-            let taken: Vec<&str> = paths
-                .iter()
-                .copied()
-                .filter(|path| is_of(path, &dropped["types"]))
-                .collect();
+            let drops: Drops = serde_json::from_value(dropped.clone()).expect("what takes files");
+            let is_taken = |path: &&str| !drops.of(&[PathBuf::from(path)]).is_empty();
+            let taken: Vec<&str> = paths.iter().copied().filter(is_taken).collect();
             if !taken.is_empty() {
                 let items = self.window.around.files.borrow_mut().give(self.number, &taken);
                 let press = dropped["press"].as_str().unwrap_or_default();

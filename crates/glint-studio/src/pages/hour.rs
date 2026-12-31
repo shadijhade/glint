@@ -1,13 +1,15 @@
 //! The window becomes the sky of an hour, while the person drags the sun through a day and the moon through its night.
 
+use super::added::added;
 use super::of_theme::{Choice, windows_for};
 use super::studio::{Side, Studio};
 use super::work::{How, Known, name_of as title_of};
 use crate::making::chance::{dice_of, new_seed};
-use crate::making::hour::{Moment, Sky, name_of, sky_at, theme_at};
+use crate::making::hour::{Moment, Sky, day_in, name_of, sky_at, theme_at};
 use crate::making::js;
 use crate::making::math;
 use crate::making::theme::{Theme, is_same, side_of, style_of};
+use crate::making::times::times_of;
 use crate::sdk::fault::{Done, Stop};
 use crate::sdk::now::{self, app};
 use crate::sdk::page::{Block, Handle, ui};
@@ -122,6 +124,20 @@ impl Day {
             NIGHT,
         ]
         .map(|hour| Moment { hour, month })
+    }
+
+    /// The times that the light of it is told by, if one looks only at these and goes from one to the next: the end of the
+    /// night, the sunrise, the day from its morning to its afternoon, the sunset, and the night again.
+    fn through(&self) -> [f64; 6] {
+        let Self { rises, sets, .. } = *self;
+        [
+            rises - 0.9,
+            rises + 0.4,
+            rises + 2.5,
+            sets - 1.5,
+            sets + 0.3,
+            sets + 1.6,
+        ]
     }
 
     /// The sky of the whole day over some hills, with its stars and the way of the sun and the moon.
@@ -325,6 +341,17 @@ impl Hour {
         Ok(())
     }
 
+    /// Has the window look as each moment of this day does while it is that.
+    async fn wears_the_day(&self) -> Done {
+        let (work, day) = (self.studio.work(), self.day.get());
+        let mut theme = day_in(day.month, &day.through(), self.seed.get());
+        let title = title_of(&theme).to_owned();
+        theme.insert("name".to_owned(), Json::from(say(&title)));
+        work.change(title, |_| theme, How::default()).await?;
+        self.known.set(work, (self.moment.get(), self.seed.get()));
+        Ok(())
+    }
+
     /// Draws the day that the moment is in, and what there is to see on it.
     fn looks(&self) {
         let day = Day::of(self.moment.get().month);
@@ -436,13 +463,24 @@ impl Side for Hour {
             }
         );
         let best = self.best.borrow().clone();
+        let goes_all_day = !times_of(&self.studio.work().theme()).is_empty();
         vec![
             self.day(clock),
             ui::text(format!("### {says}")),
+            added(|| {
+                let says =
+                    goes_all_day.then(|| ui::note(t!("The window goes with the day now, by the clock of this PC.")));
+                vec![says.into()]
+            }),
             self.month(),
             ui::button(t!("Play the day"), does!([me] || { me.goes_by().await }))
                 .icon("play")
                 .into(),
+            added(|| {
+                let goes = does!([me] || { me.wears_the_day().await });
+                // For translators: a button: the window then has the sky of each hour while it is that hour.
+                vec![ui::button(t!("All day long"), goes).icon("clock").into()]
+            }),
             ui::button(t!("Now"), goes_now).into(),
             ui::button(t!("Another place"), goes_elsewhere).into(),
             windows_for(

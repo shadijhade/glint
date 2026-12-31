@@ -125,6 +125,10 @@ impl Drawings {
     pub const FRAME_SELECTED: &'static str = "frame-selected";
     /// The frame round what is a card: a tile, and each part of a window of islands.
     pub const FRAME_CARD: &'static str = "frame-card";
+    /// The frame round the toolbar.
+    pub const FRAME_BAR: &'static str = "frame-bar";
+    /// The frame round a field to write in, as the address is where it is a box.
+    pub const FRAME_FIELD: &'static str = "frame-field";
 
     /// What the half of an open folder is called: the one in `front` of what is in it, or the one behind it. It is the
     /// one of every folder, or of the folder of `place` alone.

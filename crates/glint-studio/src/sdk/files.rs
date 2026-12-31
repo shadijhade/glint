@@ -22,6 +22,8 @@ pub struct Item {
     pub name: String,
     /// Whether it is a folder.
     pub is_folder: bool,
+    /// Whether it only leads to another place.
+    pub is_link: bool,
     /// How many bytes it has.
     pub size: f64,
     /// When it was last changed, in milliseconds since 1970.
@@ -34,10 +36,12 @@ impl Item {
     pub fn read(said: &Json) -> Self {
         let text = |key: &str| said.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
         let number = |key: &str| said.get(key).and_then(Json::as_f64).unwrap_or(0.0);
+        let flag = |key: &str| said.get(key).and_then(Json::as_bool).unwrap_or(false);
         Self {
             path: text("path"),
             name: text("name"),
-            is_folder: said.get("isFolder").and_then(Json::as_bool).unwrap_or(false),
+            is_folder: flag("isFolder"),
+            is_link: flag("isLink"),
             size: number("size"),
             modified: number("modified"),
         }
@@ -103,6 +107,17 @@ impl Item {
     pub async fn json(&self) -> Done<Json> {
         let text = self.text().await?;
         serde_json::from_str(&text).map_err(|error| Fault::broken(format!("{}: {error}", self.name)))
+    }
+
+    /// What is in this folder.
+    ///
+    /// # Errors
+    ///
+    /// When Glint may not look there, or can't.
+    pub async fn list(&self) -> Done<Vec<Self>> {
+        let said = ask("fs.list", json!({ "path": self.path })).await?.answer;
+        let items = said.as_array().map(Vec::as_slice).unwrap_or_default();
+        Ok(items.iter().map(Self::read).collect())
     }
 
     /// The picture that it is.

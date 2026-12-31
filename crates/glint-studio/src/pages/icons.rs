@@ -51,3 +51,31 @@ pub static FILES: [Icon; 19] = [
     icon("file-link", english!("Shortcuts"), "link"),
     icon("file-app", english!("Apps"), "app-window"),
 ];
+
+/// That of all places, and those of one alone, as they are in the sidebar and on tabs.
+pub static PLACES: [Icon; 23] = [
+    // For translators: a picture for all places in the sidebar that have none of their own.
+    icon("place", english!("All places"), "map-pin"),
+    icon("place-home", english!("Home"), "house"),
+    icon("place-pc", english!("This PC"), "monitor"),
+    icon("place-desktop", english!("Desktop"), "monitor"),
+    icon("place-documents", english!("Documents"), "file-text"),
+    icon("place-downloads", english!("Downloads"), "download"),
+    icon("place-pictures", english!("Pictures"), "image"),
+    icon("place-music", english!("Music"), "music"),
+    icon("place-videos", english!("Videos"), "film"),
+    icon("place-recent", english!("Recent"), "clock"),
+    icon("place-gallery", english!("Gallery"), "images"),
+    icon("place-search", english!("Search"), "search"),
+    icon("place-workspaces", english!("Workspaces"), "layout-grid"),
+    icon("place-drive", english!("Drive"), "hard-drive"),
+    icon("place-usb", english!("USB Drive"), "usb"),
+    icon("place-network", english!("Network"), "network"),
+    icon("place-disc", english!("Disc images"), "disc"),
+    icon("place-cloud", english!("Cloud drives"), "cloud"),
+    icon("place-linux", english!("Linux"), "terminal"),
+    icon("place-bin", english!("Recycle Bin"), "trash-2"),
+    icon("place-plugins", english!("Plugins"), "puzzle"),
+    icon("place-themes", english!("Themes"), "palette"),
+    icon("place-settings", english!("Settings"), "settings"),
+];

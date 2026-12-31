@@ -9,6 +9,7 @@ use super::files::files;
 use super::find::find;
 use super::finish::finish;
 use super::garden::garden;
+use super::living::living;
 use super::of_paste::takes_themes;
 use super::of_picture::takes_pictures;
 use super::pointed::pointed;
@@ -19,6 +20,7 @@ use super::steps::steps;
 use super::stickers::stickers;
 use super::work::Work;
 use crate::does;
+use crate::making::options::is_before;
 use crate::sdk::fault::Done;
 use crate::sdk::looks;
 use crate::sdk::now;
@@ -73,6 +75,8 @@ pub enum Tab {
     Effects,
     /// What is behind the window and in it.
     Background,
+    /// What moves there, and what goes with the day and the place.
+    Living,
     /// Its shapes and its letters.
     Shapes,
     /// Folders and files.
@@ -88,11 +92,12 @@ pub enum Tab {
 }
 
 /// The tabs, in their order.
-pub const TABS: [Tab; 10] = [
+const TABS: [Tab; 11] = [
     Tab::Start,
     Tab::Colors,
     Tab::Effects,
     Tab::Background,
+    Tab::Living,
     Tab::Shapes,
     Tab::Files,
     Tab::Bars,
@@ -100,6 +105,13 @@ pub const TABS: [Tab; 10] = [
     Tab::Garden,
     Tab::Finish,
 ];
+
+/// The tabs, in their order.
+#[must_use]
+pub fn tabs() -> Vec<Tab> {
+    let is_there = |tab: &Tab| *tab != Tab::Living || !is_before();
+    TABS.into_iter().filter(is_there).collect()
+}
 
 impl Tab {
     /// What it is known by.
@@ -110,6 +122,7 @@ impl Tab {
             Self::Colors => "colors",
             Self::Effects => "effects",
             Self::Background => "background",
+            Self::Living => "living",
             Self::Shapes => "shapes",
             Self::Files => "files",
             Self::Bars => "bars",
@@ -133,6 +146,7 @@ impl Tab {
             Self::Colors => "palette",
             Self::Effects => "wand-sparkles",
             Self::Background => "mountain-snow",
+            Self::Living => "wind",
             Self::Shapes => "shapes",
             Self::Files => "folder-open",
             Self::Bars => "panel-top",
@@ -150,6 +164,9 @@ impl Tab {
             Self::Colors => t!("Colors"),
             Self::Effects => t!("Effects"),
             Self::Background => t!("Background"),
+            // For translators: a tab with what moves in the window: pictures behind it, snow and leaves over it, and looks
+            // that change with the time of day.
+            Self::Living => t!("Living window"),
             Self::Shapes => t!("Shapes and text"),
             Self::Files => t!("Files"),
             Self::Bars => t!("Header and bars"),
@@ -166,6 +183,7 @@ impl Tab {
             Self::Colors => colors(studio),
             Self::Effects => effects(studio),
             Self::Background => background(studio),
+            Self::Living => living(studio),
             Self::Shapes => shapes(studio),
             Self::Files => files(studio),
             Self::Bars => bars(studio),
@@ -368,13 +386,13 @@ impl Studio {
     }
 
     fn tabs(&self) -> Block {
-        let (me, tab) = (self, self.0.tab.get());
-        let at = TABS.iter().position(|one| *one == tab).unwrap_or(0);
-        let each = TABS.map(|tab| (tab.label(), Some(tab.icon().to_owned())));
+        let (me, tab, all) = (self, self.0.tab.get(), tabs());
+        let at = all.iter().position(|one| *one == tab).unwrap_or(0);
+        let each = all.iter().map(|tab| (tab.label(), Some(tab.icon().to_owned())));
         ui::tabs(
             at,
-            each.to_vec(),
-            does!([me] |at: usize| { me.go(TABS.get(at).copied().unwrap_or(Tab::Start), None).await }),
+            each.collect(),
+            does!([me, all] |at: usize| { me.go(all.get(at).copied().unwrap_or(Tab::Start), None).await }),
         )
     }
 

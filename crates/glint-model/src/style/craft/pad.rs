@@ -23,7 +23,8 @@ pub use symmetry::{Copied, Symmetry};
 
 use super::super::drawing::short;
 use super::super::{
-    Apart, Buttons, Color, Drawing, DrawingError, Drawings, HeadCover, Marks, Pattern, Scene, SheetShape, Style, Tiles,
+    Address, Apart, BarShape, Buttons, Color, Drawing, DrawingError, Drawings, HeadCover, Marks, Pattern, Scene,
+    SheetShape, Style, Tiles,
 };
 
 /// How finely numbers are written: a step is no more than this part of the longer side.
@@ -279,7 +280,8 @@ fn choose<Of: Copy + PartialEq>(
 }
 
 /// Has `style` show its drawing `name`, where one of that name isn't seen before it is chosen: a scene, a pattern, what is
-/// behind the head, the window's own buttons, and the frames of what is selected and of cards.
+/// behind the head, the window's own buttons, and the frames of what is selected and of cards. A toolbar that is flat and
+/// an address without a box have no edge for a frame, so they get one.
 pub fn show(style: &mut Style, name: &str) {
     let both = Drawings::of_both(name);
     match both {
@@ -323,6 +325,10 @@ pub fn show(style: &mut Style, name: &str) {
             |style| &mut style.tiles,
             |apart| &mut apart.tiles,
         ),
+        Drawings::FRAME_BAR if style.bar.shape == BarShape::Flat => style.bar.shape = BarShape::default(),
+        Drawings::FRAME_FIELD if matches!(style.address, Address::Line | Address::Plain) => {
+            style.address = Address::default();
+        }
         _ if Drawings::buttons().contains(&both) => style.buttons = Buttons::Own,
         _ => {}
     }
@@ -427,6 +433,16 @@ mod tests {
             json!({ "marks": "frame" })
         );
         assert_eq!(shown("frame-card", json!({})), json!({ "tiles": "card" }));
+        assert_eq!(shown("frame-bar", json!({ "barShape": "flat" })), json!({}));
+        assert_eq!(
+            shown("frame-bar", json!({ "barShape": "strip" })),
+            json!({ "barShape": "strip" })
+        );
+        assert_eq!(shown("frame-field-dark", json!({ "address": "plain" })), json!({}));
+        assert_eq!(
+            shown("frame-field", json!({ "address": "pill" })),
+            json!({ "address": "pill" })
+        );
         assert_eq!(
             shown("frame-card-dark", json!({ "tiles": "shelf" })),
             json!({ "tiles": "shelf", "dark": { "tiles": "card" } })

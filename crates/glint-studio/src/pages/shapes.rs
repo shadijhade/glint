@@ -1,12 +1,14 @@
 //! The tab "Shapes and text": corners, lines and shadows, the fonts, and the glass.
 
+use super::added::with_added;
 use super::background::near_title::title_corner;
 use super::background::near_window::window_near;
 use super::background::views::near;
 use super::background::words::in_words;
+use super::frames::{FRAMES, frames};
 use super::glass::{behind_glass, glass};
 use super::studio::{Side, Studio};
-use super::ways::{Kind, Shelf, shelved};
+use super::ways::{Kind, Shelf, Within, shelved};
 use crate::english;
 use crate::making::theme::Theme;
 use glint_model::i18n;
@@ -229,5 +231,11 @@ pub fn shapes(studio: &Studio) -> Rc<dyn Side> {
             sections: &["surfaces"],
         },
     ];
-    shelved(studio, shelves, Vec::new())
+    let frames = || Within {
+        id: FRAMES,
+        // For translators: a tab: what is drawn round the parts of the window, as round a picture on a wall.
+        label: english!("Frames"),
+        side: frames(studio),
+    };
+    shelved(studio, shelves, with_added(Vec::new(), || vec![frames()]))
 }

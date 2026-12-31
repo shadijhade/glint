@@ -1,15 +1,30 @@
 //! All that the studio has, to be found by a word: the options of the look, effects, what it draws, and its pages.
 
+use super::added::with_added;
 use super::background::small::bare;
 use super::beginnings::{BEGINNINGS, Beginning};
+use super::blends::{self, of_blends};
+use super::by_hand::{self, of_scene};
+use super::code::{self, of_code};
+use super::famous::of_famous;
+use super::frames::FRAMES;
+use super::inks::{self, inks as of_drawings};
+use super::living::{DAY, PLACES};
 use super::of_theme::folded;
+use super::own_buttons::{LABELS, OWN_BUTTONS};
 use super::own_icons::OWN_ICONS;
-use super::studio::{Side, Studio, TABS, Tab};
+use super::studio::{Side, Studio, Tab, tabs};
 use crate::does;
+use crate::making::blends::PAINTS;
+use crate::making::buttons::SETS;
+use crate::making::code::parts;
+use crate::making::days::DAYS;
 use crate::making::drawn::dressed::dressed;
 use crate::making::drawn::maker::{Maker, Use};
 use crate::making::drawn::{MAKERS, usual};
 use crate::making::effects::{EFFECTS, Effect};
+use crate::making::famous::FAMOUS;
+use crate::making::frames::{FRAMES as READY, PARTS};
 use crate::making::letters::{is_space, trimmed};
 use crate::sdk::fault::Done;
 use crate::sdk::looks::{self, Choice, Shows};
@@ -18,6 +33,7 @@ use crate::sdk::picture::Seen;
 use crate::sdk::talk::Going;
 use crate::sdk::words::{plural_sentence, say};
 use crate::t;
+use glint_model::style::SyntaxColors;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -77,7 +93,10 @@ impl Thing {
 enum At {
     Tab(Tab),
     Beginning(&'static Beginning),
-    OwnIcons,
+    /// The tab of this one that is known so.
+    Within(Tab, &'static str),
+    /// One that is shown over this tab.
+    Over(Tab, fn(&Studio) -> Rc<dyn Side>),
 }
 
 /// A page of the studio.
@@ -93,7 +112,11 @@ impl Place {
         match self.at {
             At::Tab(tab) => studio.go(tab, None).await,
             At::Beginning(beginning) => beginning.opens(studio).await,
-            At::OwnIcons => studio.go(Tab::Files, Some(OWN_ICONS)).await,
+            At::Within(tab, id) => studio.go(tab, Some(id)).await,
+            At::Over(tab, side) => {
+                studio.go(tab, None).await?;
+                studio.over(self.words.label.clone(), side(studio)).await
+            }
         }
     }
 }
@@ -131,7 +154,7 @@ fn words_of_option(option: &Choice) -> Words {
 
 /// All pages that a word can lead to.
 fn places() -> Vec<Place> {
-    let tabs = TABS.into_iter().map(|tab| Place {
+    let tabs = tabs().into_iter().map(|tab| Place {
         words: Words {
             label: tab.label(),
             more: String::new(),
@@ -153,9 +176,91 @@ fn places() -> Vec<Place> {
             more: [&*t!("Folders"), &*t!("Files"), "SVG"].join(" "),
         },
         icon: "image-up",
-        at: At::OwnIcons,
+        at: At::Within(Tab::Files, OWN_ICONS),
     };
-    tabs.chain(beginnings).chain([own_icons]).collect()
+    with_added(tabs.chain(beginnings).chain([own_icons]).collect(), || {
+        [over_tabs(), within_tabs()].concat()
+    })
+}
+
+/// A page that is called `label`. It is found by the words in `more` as well.
+fn place(label: String, more: impl IntoIterator<Item = String>, icon: &'static str, at: At) -> Place {
+    let more: Vec<String> = more.into_iter().collect();
+    Place {
+        words: Words {
+            label,
+            more: more.join(" "),
+        },
+        icon,
+        at,
+    }
+}
+
+/// The pages that are a tab of another one.
+fn within_tabs() -> Vec<Place> {
+    let words = |all: Vec<&'static str>| all.into_iter().map(say);
+    let round = PARTS.iter().map(|part| part.label());
+    let frames = round.chain(READY.iter().map(|ready| ready.label));
+    let buttons = LABELS.into_iter().chain(SETS.iter().map(|set| set.label));
+    vec![
+        place(
+            t!("Frames"),
+            words(frames.collect()),
+            "frame",
+            At::Within(Tab::Shapes, FRAMES),
+        ),
+        place(
+            t!("Window buttons"),
+            words(buttons.collect()),
+            "app-window",
+            At::Within(Tab::Bars, OWN_BUTTONS),
+        ),
+        place(
+            t!("Time of day"),
+            words(DAYS.iter().map(|day| day.label).collect()),
+            "clock",
+            At::Within(Tab::Living, DAY),
+        ),
+        place(t!("By place"), [], "map-pin", At::Within(Tab::Living, PLACES)),
+    ]
+}
+
+/// The pages that are shown over a tab.
+fn over_tabs() -> Vec<Place> {
+    let known = FAMOUS.iter().map(|one| one.name.to_owned());
+    let of_code_too = parts(&SyntaxColors::default()).map(|(_, name, _)| say(name));
+    vec![
+        place(
+            by_hand::title(),
+            [t!("Drawing"), t!("Window")],
+            "pen-line",
+            At::Over(Tab::Background, of_scene),
+        ),
+        place(
+            t!("Known colors"),
+            known,
+            "swatch-book",
+            At::Over(Tab::Colors, of_famous),
+        ),
+        place(
+            blends::title(),
+            PAINTS.iter().map(|paint| say(paint.label)),
+            "blend",
+            At::Over(Tab::Colors, of_blends),
+        ),
+        place(
+            code::title(),
+            of_code_too.chain([t!("Colors of code")]),
+            "code",
+            At::Over(Tab::Colors, of_code),
+        ),
+        place(
+            inks::title(),
+            [t!("Icons"), t!("Frames"), t!("Window buttons"), t!("Stickers")],
+            "palette",
+            At::Over(Tab::Files, of_drawings),
+        ),
+    ]
 }
 
 /// The page.

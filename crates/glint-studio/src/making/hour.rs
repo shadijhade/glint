@@ -597,6 +597,15 @@ fn shine_of(height: f64) -> (&'static str, f64) {
     ("lamp", percent(0.5 * far))
 }
 
+/// The light behind a window that has all hours of a day: it is always along the horizon, as it can't be at two places,
+/// and there is a little of it by day and by night.
+fn shine_all_day(height: f64) -> f64 {
+    match shine_of(height) {
+        ("horizon", strength) => js::larger(strength, 20.0),
+        (_, strength) => js::larger(js::round(strength * 0.6), 20.0),
+    }
+}
+
 /// The colors of the window under this sky.
 fn palette_of(light: &Light, is_dark: bool) -> Palette {
     let (from, to) = (ground_of(&light.from, is_dark), ground_of(&light.to, is_dark));
@@ -658,24 +667,69 @@ fn palette_of(light: &Light, is_dark: bool) -> Palette {
     palette.with("glow", glow_of(light, is_dark))
 }
 
-/// A theme in the light of a moment. A seed has its own place for each month, and the same one the whole day.
-#[must_use]
-pub fn theme_at(moment: Moment, seed: f64) -> Theme {
-    let month = month_of(moment.month);
-    let light = light_in(moment);
-    let height = height_of(moment);
-    let is_night = height < NIGHTFALL;
-    let is_dark = is_dark_at(moment);
-    let throws = |what: &str| dice_of(&format!("{} {what} {}", js::text(seed), moment.month));
+/// What a seed has in a month, the whole day.
+struct Thrown {
+    head_font: Option<&'static str>,
+    head_weight: &'static str,
+    place: &'static str,
+    weather_by_day: &'static str,
+    weather_by_night: &'static str,
+}
+
+/// What `seed` has in this month.
+fn thrown(month: usize, seed: f64) -> Thrown {
+    let throws = |what: &str| dice_of(&format!("{} {what} {month}", js::text(seed)));
+    let Month {
+        places, days, nights, ..
+    } = month_of(month);
     let (head_font, head_weight) = throws("head").one(&HEADS);
-    let place = throws("place").one_of(month.places).copied().unwrap_or_default();
-    let weathers = if is_night { month.nights } else { month.days };
-    let weather = weather_of(place, throws("weather").one_of(weathers).copied().unwrap_or_default());
-    let mut side = palette_of(&light, is_dark);
+    let place = throws("place").one_of(places).copied().unwrap_or_default();
+    let weather = |all: &[&'static str]| weather_of(place, throws("weather").one_of(all).copied().unwrap_or_default());
+    Thrown {
+        head_font,
+        head_weight,
+        place,
+        weather_by_day: weather(days),
+        weather_by_night: weather(nights),
+    }
+}
+
+impl Thrown {
+    fn weather(&self, is_night: bool) -> &'static str {
+        if is_night {
+            self.weather_by_night
+        } else {
+            self.weather_by_day
+        }
+    }
+}
+
+/// The colors of the window in this light, with those of the `weather`.
+fn side_in(light: &Light, is_dark: bool, weather: &str) -> Palette {
+    let mut side = palette_of(light, is_dark);
     // Snow in the light is a shade of the accent if nothing is said, but this sky is deep enough for white.
     if weather == "snow" && !is_dark {
         side.set("weatherColor", "#ffffff".to_owned());
     }
+    side
+}
+
+/// A theme in the light of a moment. A seed has its own place for each month, and the same one the whole day.
+#[must_use]
+pub fn theme_at(moment: Moment, seed: f64) -> Theme {
+    let light = light_in(moment);
+    let height = height_of(moment);
+    let is_night = height < NIGHTFALL;
+    let is_dark = is_dark_at(moment);
+    let own = thrown(moment.month, seed);
+    let Thrown {
+        head_font,
+        head_weight,
+        place,
+        ..
+    } = own;
+    let weather = own.weather(is_night);
+    let side = side_in(&light, is_dark, weather);
     let weather = weather_in(weather, height);
     let (glow_shape, glow_strength) = shine_of(height);
     let style = js::object([
@@ -708,12 +762,88 @@ pub fn theme_at(moment: Moment, seed: f64) -> Theme {
     ])
 }
 
+/// What the seasons call their days.
+const DAYS: [&str; 4] = [
+    // For translators: the name of a look whose colors follow the light of a whole day.
+    english!("A winter day"),
+    english!("A spring day"),
+    english!("A summer day"),
+    english!("An autumn day"),
+];
+
+/// A theme that goes with a whole day in the middle of a month: at each of `hours` its window is the sky of then, in
+/// the light and in the dark, and it is on its way from one to the next between them. A seed has the place that it has
+/// in [`theme_at`].
+#[must_use]
+pub fn day_in(month: usize, hours: &[f64], seed: f64) -> Theme {
+    let own = thrown(month, seed);
+    let side_at = |hour: f64, is_dark: bool| {
+        let moment = Moment { hour, month };
+        let is_night = height_of(moment) < NIGHTFALL;
+        let weather = own.weather(is_night);
+        let mut light = light_in(moment);
+        if is_dark {
+            // In a dark window the haze of a day would be olive: it is nearer to the blue over it.
+            let day = way(height_of(moment), 4.0, 20.0);
+            light.to = mixed(&light.to, &light.from, 0.7 * day);
+        }
+        let mut side = side_in(&light, is_dark, weather);
+        // On the way to another color, one is seen a little worse than at both ends of it.
+        if let (Some(folder), Some(sheet), false) = (side.get("folder"), side.get("sheet"), is_dark) {
+            let folder = readable(folder, &[sheet], 1.8);
+            side.set("folder", folder);
+        }
+        let mut side = side.to_json();
+        side.insert("scene".to_owned(), json!(scene_of(own.place, is_night)));
+        side.insert("weather".to_owned(), json!(weather));
+        Json::Object(side)
+    };
+    let stop_at = |hour: &f64| {
+        let height = height_of(Moment { hour: *hour, month });
+        let weather = weather_in(own.weather(height < NIGHTFALL), height);
+        // Glint counts the minutes of a day.
+        let hour = js::round(hour * 60.0) / 60.0;
+        json!({
+            "hour": js::num(hour),
+            "light": side_at(hour, false),
+            "dark": side_at(hour, true),
+            "glowStrength": js::num(shine_all_day(height)),
+            "weatherStrength": js::num(weather.map_or(0.0, |(_, strength)| strength)),
+        })
+    };
+    let noon = noon_of(month);
+    let mut theme = theme_at(Moment { hour: noon, month }, seed);
+    let mut style = super::theme::style_of(&theme).clone();
+    style.shift_remove("scene");
+    style.shift_remove("weather");
+    let changes = [
+        ("light", side_at(noon, false)),
+        ("dark", side_at(noon - 12.0 + 24.0, true)),
+        ("glowShape", json!("horizon")),
+        (
+            "cycle",
+            json!({ "stops": hours.iter().map(stop_at).collect::<Vec<_>>() }),
+        ),
+    ];
+    for (key, value) in changes {
+        style.insert(key.to_owned(), value);
+    }
+    theme.insert("name".to_owned(), json!(DAYS[(month % 12 + 1) % 12 / 3]));
+    theme.insert("style".to_owned(), Json::Object(style));
+    // It is light or dark as the person has it, whatever time it is.
+    theme.shift_remove("mode");
+    theme
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::making::chance::hash_of;
+    use crate::making::check::{pairs, unknown};
     use crate::making::color::{colors_of, contrast, distance};
     use crate::making::seen::{faults_of, seen_of};
+    use crate::making::theme::palette_of as palette_of_side;
+    use crate::making::times::{at_time, minute_at, times_of};
 
     const SEEDS: std::ops::Range<u32> = 0..40;
 
@@ -822,6 +952,33 @@ mod tests {
             };
             assert_eq!(places_at(10.0), places_at(15.0));
             assert!(month == 3 || seen_at(13.0, month, "scene").len() > 1, "month {month}");
+        }
+    }
+
+    #[test]
+    fn a_whole_day_can_be_read_at_any_time_on_both_sides_and_is_the_sky_of_its_hours() {
+        for (seed, month) in (0..12).enumerate() {
+            let hours = [5.0, 7.5, 10.0, 15.0, 19.0, 22.0];
+            let theme = day_in(month, &hours, nearest_f64(seed));
+            assert_eq!(unknown(&theme), [""; 0], "{month}");
+            assert_eq!(times_of(&theme), hours.map(minute_at));
+            for (minute, is_dark) in (0..48).flat_map(|half| [(half * 30, false), (half * 30, true)]) {
+                let then = at_time(&theme, is_dark, minute);
+                let seen = seen_of(&then, is_dark);
+                let unread: Vec<&str> = pairs(&seen, "sheet")
+                    .into_iter()
+                    .filter(|pair| pair.ratio < pair.least)
+                    .map(|pair| pair.id)
+                    .collect();
+                assert_eq!(unread, [""; 0], "month {month}, minute {minute}, {is_dark}");
+            }
+            for hour in hours {
+                let sky = theme_at(Moment { hour, month }, nearest_f64(seed));
+                let is_dark = sky["mode"] == "dark";
+                let then = at_time(&theme, is_dark, minute_at(hour));
+                let window = |theme: &Theme| palette_of_side(theme, is_dark).get("window").cloned();
+                assert_eq!(window(&then), window(&sky), "{month} at {hour}");
+            }
         }
     }
 

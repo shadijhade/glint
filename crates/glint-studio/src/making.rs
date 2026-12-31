@@ -8,20 +8,26 @@
 pub mod agent;
 pub mod along;
 pub mod arms;
+pub mod blends;
+pub mod buttons;
 pub mod chance;
 pub mod check;
+pub mod code;
 pub mod color;
+pub mod days;
 pub mod drawn;
 pub mod effects;
 pub mod eyes;
 pub mod famous;
 pub mod fits;
+pub mod frames;
 #[cfg(test)]
 mod full;
 pub mod garden;
 pub mod harmony;
 pub mod history;
 pub mod hour;
+pub mod inks;
 pub mod js;
 pub mod kept;
 pub mod letters;
@@ -46,6 +52,7 @@ pub mod signs;
 pub mod take;
 pub mod taste;
 pub mod theme;
+pub mod times;
 pub mod wheel;
 pub mod wholes;
 

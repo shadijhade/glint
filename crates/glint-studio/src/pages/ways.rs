@@ -7,7 +7,7 @@ use super::studio::{Side, Studio};
 use super::work::How;
 use crate::does;
 use crate::making::chance::{Dice, dice, new_seed};
-use crate::making::options::option;
+use crate::making::options::{option, place_of};
 use crate::making::record::Record;
 use crate::making::theme::{Theme, is_same, with_colors, with_style};
 use crate::sdk::fault::Done;
@@ -56,7 +56,7 @@ pub fn with_keys(theme: &Theme, keys: &Says) -> Theme {
     let of_sides: Vec<&str> = style
         .iter()
         .map(|(key, _)| *key)
-        .filter(|key| option(key).is_some_and(|option| option.has_sides))
+        .filter(|key| place_of(key).is_some_and(|(_, has_sides)| has_sides))
         .collect();
     let mut theme = [false, true].into_iter().fold(styled, |theme, is_dark| {
         with_colors(&theme, is_dark, of_sides.iter().map(|key| (*key, None)))

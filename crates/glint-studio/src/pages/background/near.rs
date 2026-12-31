@@ -126,7 +126,13 @@ pub fn folder_at(look: &Look, x: f64, y: f64, size: f64) -> String {
 /// `drawn` as an SVG.
 #[must_use]
 pub fn as_svg(look: &Look, drawn: &str) -> String {
-    let [wide, high] = [WIDE, HIGH].map(js::text);
+    sized_svg(look, [WIDE, HIGH], drawn)
+}
+
+/// The same with this width and this height.
+#[must_use]
+pub fn sized_svg(look: &Look, size: [f64; 2], drawn: &str) -> String {
+    let [wide, high] = size.map(js::text);
     format!(
         concat!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {} {}" width="{}" height="{}">"#,

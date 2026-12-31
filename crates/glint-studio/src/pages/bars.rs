@@ -1,11 +1,13 @@
 //! The tab "Header and bars": the head over the files, the toolbar, and where the parts of the window are.
 
+use super::added::with_added;
 use super::background::near_title::title_corner;
 use super::background::near_toolbar::{toolbar_corner, toolbar_near};
 use super::background::near_window::window_near;
 use super::background::views::{near, small};
+use super::own_buttons::{OWN_BUTTONS, own_buttons};
 use super::studio::{Side, Studio};
-use super::ways::{Kind, Says, Shelf, shelved};
+use super::ways::{Kind, Says, Shelf, Within, shelved};
 use crate::english;
 use crate::sdk::looks::Shows;
 use serde_json::json;
@@ -224,5 +226,11 @@ pub fn bars(studio: &Studio) -> Rc<dyn Side> {
             sections: &["layout"],
         },
     ];
-    shelved(studio, shelves, Vec::new())
+    let buttons = || Within {
+        id: OWN_BUTTONS,
+        // For translators: a tab: the three buttons that make the window small or large and close it.
+        label: english!("Window buttons"),
+        side: own_buttons(studio),
+    };
+    shelved(studio, shelves, with_added(Vec::new(), || vec![buttons()]))
 }

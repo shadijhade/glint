@@ -397,6 +397,12 @@ pub fn handles() -> Block {
     surface("handles")
 }
 
+/// The same for only one of them: "stickers", "light" or "wind".
+#[must_use]
+pub fn handles_of(only: &str) -> Block {
+    Block::Other(json!({ "surface": { "kind": "handles", "of": only } }))
+}
+
 /// A pad to draw on by hand, for the drawing that the look has by this name, such as "scene", "folder" or "frame-card".
 /// What is drawn is in the window at once.
 #[must_use]

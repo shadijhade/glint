@@ -47,7 +47,7 @@ impl Side {
 pub const SIDES: [Side; 2] = [Side::Light, Side::Dark];
 
 /// Nothing that can be seen, for the head of a side without a drawing there: or else it would have the scene.
-const NOTHING: &str = "<svg viewBox='0 0 20 1'><path d='M0 0h20v1z' fill='@sheet' fill-opacity='.01'/></svg>";
+pub const NOTHING: &str = "<svg viewBox='0 0 20 1'><path d='M0 0h20v1z' fill='@sheet' fill-opacity='.01'/></svg>";
 
 /// `theme` with the drawing `svg` behind its window, all over it, or behind the folder's name: in the light and in the
 /// dark, or on one `side` alone. What would hide the drawing is taken out of the theme.

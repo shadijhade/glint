@@ -1,6 +1,7 @@
 //! The tab "Effects": filters for the whole window, as a photo has them. Each is seen first as a small window of the
 //! look with that effect on it, and those that are on have a slider each.
 
+use super::added::added;
 use super::studio::{Side, Studio};
 use super::work::{How, Known, sides_of};
 use crate::does;
@@ -249,6 +250,7 @@ impl Side for Effects {
                 .on_change(chooses)
                 .into(),
             last.into(),
+            added(|| vec![looks::section("effects")]),
         ]
     }
 

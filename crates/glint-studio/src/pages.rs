@@ -1,5 +1,6 @@
 //! What the studio shows: its page with the tabs, and what takes the place of a tab for a while.
 
+pub mod added;
 pub mod agent;
 pub mod alone;
 pub mod arms;
@@ -9,8 +10,12 @@ pub mod bars;
 pub mod beginnings;
 #[cfg(test)]
 mod begun;
+pub mod blends;
+pub mod by_hand;
 pub mod check;
+pub mod code;
 pub mod colors;
+pub mod days;
 pub mod drawn;
 pub mod effects;
 pub mod elsewhere;
@@ -19,15 +24,19 @@ pub mod famous;
 pub mod files;
 pub mod find;
 pub mod finish;
+pub mod frames;
 pub mod garden;
 pub mod glass;
 pub mod hour;
 pub mod icons;
+pub mod inks;
+pub mod living;
 pub mod mixing;
 pub mod names;
 pub mod of_paste;
 pub mod of_picture;
 pub mod of_theme;
+pub mod own_buttons;
 pub mod own_icons;
 pub mod pad;
 pub mod parts;

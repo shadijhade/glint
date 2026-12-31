@@ -5,7 +5,9 @@ pub mod calm;
 pub mod light;
 pub mod made;
 pub mod near;
+pub mod near_buttons;
 pub mod near_files;
+pub mod near_frame;
 pub mod near_rows;
 pub mod near_title;
 pub mod near_toolbar;
@@ -18,6 +20,8 @@ use self::calm::Calm;
 use self::light::lights;
 use self::made::{Easel, Made};
 use self::small::bare;
+use super::added::added;
+use super::by_hand::{by_hand, opener};
 use super::drawn::drawn;
 use super::studio::{Side, Studio};
 use super::ways::{Ways, ways};
@@ -201,6 +205,7 @@ impl Background {
                 .into(),
             ui::button(all.0, more).icon(all.1).into(),
             ui::button(t!("Draw them again"), anew).icon("dices").into(),
+            opener(&self.studio, move |studio| by_hand(studio, what.name())),
             own_for(what),
         ]
     }
@@ -240,6 +245,7 @@ impl Side for Background {
             || {
                 vec![
                     Rc::clone(&self.lights).blocks().into(),
+                    added(|| vec![looks::handles_of("light")]),
                     looks::section("glow"),
                     looks::section("weather"),
                 ]
