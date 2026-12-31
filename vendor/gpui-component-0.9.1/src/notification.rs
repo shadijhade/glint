@@ -11,8 +11,8 @@ use gpui::{
     Context, DismissEvent, ElementId, Entity, EventEmitter, FocusHandle, Global,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, Subscription, SystemNotification,
-    SystemNotificationResponse, WeakEntity, Window, WindowId, div, prelude::FluentBuilder, px,
-    relative,
+    SystemNotificationResponse, WeakEntity, Window, WindowId, accesskit::Live, div,
+    prelude::FluentBuilder, px, relative,
 };
 use gpui_base::{
     Toast as BaseToast, ToastManager, ToastMotion, ToastOptions, ToastStack, ToastStackState,
@@ -354,6 +354,57 @@ impl Notification {
         self.under_way
     }
 
+    /// Glint: its title.
+    pub fn title_words(&self) -> Option<&SharedString> {
+        self.title.as_ref()
+    }
+
+    /// Glint: its message.
+    pub fn message_words(&self) -> Option<&SharedString> {
+        self.message.as_ref()
+    }
+
+    /// Glint: all it says, as a screen reader is told it.
+    pub fn words(&self) -> SharedString {
+        match (&self.title, &self.message) {
+            (Some(title), Some(message)) => format!("{title}\n{message}").into(),
+            (Some(words), None) | (None, Some(words)) => words.clone(),
+            (None, None) => SharedString::default(),
+        }
+    }
+
+    /// Glint: whether it says that something went wrong.
+    pub fn is_failure(&self) -> bool {
+        matches!(
+            self.type_,
+            Some(NotificationType::Warning | NotificationType::Error)
+        )
+    }
+
+    /// Glint: whether it is more than words and a button ([`Notification::content`]).
+    pub fn has_content(&self) -> bool {
+        self.content_builder.is_some()
+    }
+
+    /// Glint: whether it is on its way out.
+    pub fn is_leaving(&self) -> bool {
+        self.transition_status == ToastTransitionStatus::Ending
+    }
+
+    /// Glint: its icon, in its color.
+    pub fn drawn_icon(&self, cx: &App) -> Option<Icon> {
+        match self.type_ {
+            None => self.icon.clone(),
+            Some(type_) => Some(type_.icon(cx)),
+        }
+    }
+
+    /// Glint: its button ([`Notification::action`]).
+    pub fn action_button(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Button> {
+        let builder = self.action_builder.clone()?;
+        Some(builder(self, window, cx))
+    }
+
     /// Set the click callback of the notification.
     pub fn on_click(
         mut self,
@@ -450,24 +501,21 @@ impl Render for Notification {
             .content_builder
             .clone()
             .map(|builder| builder(self, window, cx));
-        let action = self
-            .action_builder
-            .clone()
-            .map(|builder| builder(self, window, cx).small());
+        let action = self.action_button(window, cx).map(|button| button.small());
         // Glint: the whole of it is mirrored where the interface reads from right to left.
         let rtl = cx.theme().notification.right_to_left;
 
         let transition_status = self.transition_status;
         let closing = transition_status == ToastTransitionStatus::Ending;
-        let icon = match self.type_ {
-            None => self.icon.clone(),
-            Some(type_) => Some(type_.icon(cx)),
-        };
+        let icon = self.drawn_icon(cx);
         let has_icon = icon.is_some();
         let placement = self.placement.unwrap_or(cx.theme().notification.placement);
 
         BaseToast::new("notification")
             .transition_status(transition_status)
+            // Glint: a screen reader reads out what it says as it comes. What goes on would be said at every percent.
+            .aria_label(self.words())
+            .when(!self.under_way, |this| this.aria_live(Live::Polite))
             .h_flex()
             .when(rtl, |this| this.flex_row_reverse())
             .group("")
@@ -514,10 +562,15 @@ impl Render for Notification {
                     .absolute()
                     .top_1()
                     .map(|this| if rtl { this.left_1() } else { this.right_1() })
-                    .invisible()
-                    .group_hover("", |this| this.visible())
+                    // Glint: there for the keyboard as well, which shows it. (It was `invisible`, which Tab passes over.)
+                    .id("close-around")
+                    .opacity(0.)
+                    .group_hover("", |this| this.opacity(1.))
+                    .focus_within(|this| this.opacity(1.))
                     .child(
                         Button::new("close")
+                            // Glint: only what is said and what can be done about it are read out.
+                            .aria_live(Live::Off)
                             .icon(IconName::Close)
                             .accessibility_label(crate::close_name(cx))
                             .ghost()
@@ -769,6 +822,11 @@ pub struct NotificationList {
     autohide_ids: HashSet<NotificationId>,
     /// Glint: those of work that goes on that the person dismissed. None with their ids is shown until the work ends.
     dismissed: HashSet<NotificationId>,
+    /// Glint: something else of the window shows the notifications in this frame, and whether it holds them
+    /// ([`NotificationList::show_elsewhere`]). It says so before the list is drawn, or the list shows them.
+    elsewhere_next: Option<bool>,
+    /// Glint: what was said of the frame on screen.
+    elsewhere: Option<bool>,
     /// Whether the lifecycle clock is running. The loop clears it as it exits.
     is_advancing: bool,
     _subscriptions: HashMap<NotificationId, Subscription>,
@@ -782,8 +840,38 @@ impl NotificationList {
             focus_handle: cx.focus_handle().tab_stop(true),
             autohide_ids: HashSet::new(),
             dismissed: HashSet::new(),
+            elsewhere_next: None,
+            elsewhere: None,
             is_advancing: false,
             _subscriptions: HashMap::new(),
+        }
+    }
+
+    /// Glint: leaves the notifications of the frame being drawn to what calls this, which shows the newest of them, but for
+    /// those with content of their own. Their time stands still while it is `held`, as under the pointer. Said anew in each
+    /// frame: without it they are drawn here.
+    pub fn show_elsewhere(&mut self, held: bool) {
+        self.elsewhere_next = Some(held);
+    }
+
+    /// Glint: only the newest is in sight elsewhere. What went wrong stays for the time of the `newer` one more, so as to be
+    /// seen again after it. Behind one that stays until it is closed it does so too.
+    fn keep_failures(&mut self, newer: &NotificationId, time: Option<Duration>, cx: &mut Context<Self>) {
+        let waits = |(id, note, status): (&NotificationId, &Entity<Notification>, _)| {
+            let is_waiting = id != newer
+                && status != ToastTransitionStatus::Ending
+                && self.autohide_ids.contains(id)
+                && note.read(cx).is_failure();
+            is_waiting.then(|| (id.clone(), note.clone()))
+        };
+        let waiting: Vec<_> = self.notifications.iter().filter_map(waits).collect();
+        for (id, note) in waiting {
+            let timeout = time.map(|time| note.read(cx).timeout + time);
+            if timeout.is_none() {
+                self.autohide_ids.remove(&id);
+            }
+            let now = cx.background_executor().now();
+            self.notifications.push(id, note, ToastOptions { timeout }, now);
         }
     }
 
@@ -851,6 +939,10 @@ impl NotificationList {
 
         let mut groups: Vec<(Anchor, Vec<(NotificationId, Entity<Notification>)>)> = Vec::new();
         for (id, item, _) in self.notifications.visible(max_items) {
+            // Glint: see `show_elsewhere`.
+            if self.elsewhere.is_some() && !item.read(cx).has_content() {
+                continue;
+            }
             let anchor = item.read(cx).placement.unwrap_or(placement);
             match groups.iter_mut().find(|(a, _)| *a == anchor) {
                 Some((_, items)) => items.push((id.clone(), item.clone())),
@@ -909,12 +1001,16 @@ impl NotificationList {
                 && shown.read(cx).goes_on()
             {
                 shown.update(cx, |shown, cx| shown.change_to(notification, cx));
+                cx.notify();
                 return;
             }
         }
         self.dismissed.remove(&id);
         let autohide = notification.autohide;
         let timeout = notification.timeout;
+        if self.elsewhere.is_some() {
+            self.keep_failures(&id, autohide.then_some(timeout), cx);
+        }
         let window_id = window.window_handle().window_id();
 
         let notification = cx.new(|_| notification);
@@ -938,6 +1034,7 @@ impl NotificationList {
                         }
                         SystemNotificationRegistry::dismiss(cx, &dismiss_id, window_id);
                         view.start_advancing(window, cx);
+                        cx.notify();
                     }
                 },
             ),
@@ -988,7 +1085,10 @@ impl NotificationList {
     fn advance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let changes = self
             .notifications
-            .advance(cx.background_executor().now(), self.is_expanded());
+            .advance(
+                cx.background_executor().now(),
+                self.is_expanded() || self.elsewhere == Some(true),
+            );
         for id in changes.presented {
             if let Some(note) = self.notifications.get(&id) {
                 note.update(cx, |note, cx| note.complete_enter(cx));
@@ -1099,6 +1199,7 @@ impl Render for NotificationList {
         window: &mut gpui::Window,
         cx: &mut gpui::Context<Self>,
     ) -> impl IntoElement {
+        self.elsewhere = self.elsewhere_next.take();
         let size = window.fully_visible_bounds().size;
         let settings = &cx.theme().notification;
         let (placement, margins, width) =

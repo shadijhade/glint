@@ -109,6 +109,19 @@ fn the_status_bar_says_dates_once_that_is_chosen(cx: &mut TestAppContext) {
     assert!(settings(&mut visual).status.dates);
 }
 
+/// Issue #193.
+#[gpui_kit::test]
+fn notices_go_to_the_status_bar_once_that_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "status-bar");
+    assert!(!settings(&mut visual).status.notices);
+    testing::click_label(&mut visual, "In the status bar");
+    assert!(settings(&mut visual).status.notices);
+    testing::click_label(&mut visual, "Over the files");
+    assert!(!settings(&mut visual).status.notices);
+}
+
 /// Search still finds what there is to choose about a hidden part, which has no row then.
 #[gpui_kit::test]
 fn search_marks_the_switch_that_hides_what_it_found(cx: &mut TestAppContext) {

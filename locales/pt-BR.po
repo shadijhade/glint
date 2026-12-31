@@ -3279,6 +3279,7 @@ msgstr "“{name}”"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/components/status_bar/notice.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
@@ -15859,6 +15860,28 @@ msgstr ""
 "Quando ele foi criado e modificado, depois do tamanho. São omitidas onde não "
 "há espaço para elas"
 
+#. where Glint says what it did or what went wrong, such as "Moved 3 items", with Undo.
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Where notices appear"
+msgstr "Onde os avisos aparecem"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"In the status bar they cover no files. Where it has no room for one, it is "
+"over the files as well"
+msgstr ""
+"Na barra de status eles não cobrem nenhum arquivo. Quando não há espaço para "
+"um, ele aparece sobre os arquivos"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Over the files"
+msgstr "Sobre os arquivos"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "In the status bar"
+msgstr "Na barra de status"
+
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
@@ -19894,6 +19917,18 @@ msgstr "Indexando {volume}…"
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Copied {paths}"
 msgstr "Cópia concluída: {paths}"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Show all notices over the files"
+msgstr "Mostrar todos os avisos sobre os arquivos"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Notices"
+msgstr "Avisos"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Show the notices in the status bar"
+msgstr "Mostrar os avisos na barra de status"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/status_bar/pieces.rs

@@ -657,6 +657,11 @@ pub const SEARCH: &[Entry] = &[
         glint_model::english!("Dates of the selected item"),
         "status bar bottom created modified changed creation date time file selection",
     ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Where notices appear"),
+        "status bar notification message toast popup corner undo cover files position",
+    ),
     entry(Page::Layout, glint_model::english!("Corners"), "rounded square radius"),
     entry(
         Page::Layout,

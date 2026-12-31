@@ -11,6 +11,7 @@
 mod activity;
 pub mod chips;
 pub mod index;
+mod notice;
 mod pieces;
 pub mod sentence;
 pub(crate) mod summary;
@@ -18,6 +19,8 @@ pub(crate) mod summary;
 mod tests;
 #[cfg(test)]
 mod tests_aware;
+#[cfg(test)]
+mod tests_notice;
 
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::shortened::width_at;
@@ -140,6 +143,8 @@ pub struct StatusBar {
     /// In the dock: how wide each of the bar's two ends may be, in pixels, beside the commands' island over its
     /// middle (the window says, each frame). Zero while the bar has its whole width to itself.
     beside: Rc<Cell<f32>>,
+    /// The notices, where they are on the bar.
+    notices: notice::Notices,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -231,6 +236,7 @@ impl StatusBar {
             bare: None,
             line_gone: false,
             beside: Rc::default(),
+            notices: notice::Notices::new(cx),
             _subscriptions: subscriptions,
         }
     }
@@ -773,6 +779,8 @@ impl Render for StatusBar {
             let alone = !(two || kept);
             window.rem_size() * 0.5 * settling("status-bar-words", usize::from(alone), true, window, cx)
         });
+        // A notice stands at the end instead of the work, for whoever has them here.
+        let notice = self.notice(side, window, cx);
         let s = &self.summary;
 
         let left = Self::left(
@@ -784,7 +792,7 @@ impl Render for StatusBar {
             &t,
             cx,
         );
-        let right = self.right(s, insight, wide, thumbs.as_ref(), &t, cx);
+        let right = notice.or_else(|| self.right(s, insight, wide, thumbs.as_ref(), &t, cx));
         // An end never runs under the island: it is cut at its own room. The start's words are at the bar's
         // start edge, the end's against its end edge, whatever is between them. Each end takes the pointer over what
         // it shows (it occludes the dock, whose empty room moves the window). The start is as tall as the bar: its

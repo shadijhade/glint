@@ -3303,6 +3303,26 @@ fn the_docks_ends_are_told_again_when_the_island_alone_changes_width(cx: &mut Te
     assert_eq!(told, left, "the ends were told the new room");
 }
 
+/// Issue #193: whoever has the notices in the status bar has room for one there beside the toolbar in a window of an
+/// ordinary width, and nobody else's toolbar gives up its words for it.
+#[gpui_kit::test]
+fn the_toolbar_leaves_room_for_a_notice_where_they_are_in_the_status_bar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.simulate_resize(size(px(1040.), px(700.)));
+    let (_, _, before) = told_and_left(&mut visual, &workspace);
+    visual.update(|_, cx| state::update(cx, |s| s.status.notices = true));
+    let (told, left, island) = told_and_left(&mut visual, &workspace);
+    assert_eq!(told, left);
+    let rem = visual.update(|_, cx| f32::from(theme::rem_size(cx)));
+    assert!(
+        told >= rem * 10.,
+        "{told} of {rem}, the toolbar {before} and then {island}"
+    );
+    visual.update(|_, cx| state::update(cx, |s| s.status.notices = false));
+    assert_eq!(told_and_left(&mut visual, &workspace).2, before);
+}
+
 /// Two panes to hop in: the first shows C:\Work and has the keyboard, the second C:\Work\src.
 struct Hopping {
     visual: VisualTestContext,

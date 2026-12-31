@@ -150,17 +150,34 @@ impl SettingsView {
     }
 
     /// What the bar under the files says.
-    pub(super) fn status_bar(s: &Settings, t: &theme::Tokens) -> AnyElement {
-        let rows = vec![Self::flag(
-            "status-dates",
-            t!("Dates of the selected item"),
-            Some(t!(
-                "When it was created and modified, after its size. They are left out where there is no room for them"
-            )),
-            s.status.dates,
-            |s, v| s.status.dates = v,
-            t,
-        )];
+    pub(super) fn status_bar(s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
+        let rows = vec![
+            Self::flag(
+                "status-dates",
+                t!("Dates of the selected item"),
+                Some(t!(
+                    "When it was created and modified, after its size. They are left out where there is no room for them"
+                )),
+                s.status.dates,
+                |s, v| s.status.dates = v,
+                t,
+            ),
+            Self::choice(
+                named(
+                    "notices",
+                    // For translators: where Glint says what it did or what went wrong, such as "Moved 3 items", with Undo.
+                    t!("Where notices appear"),
+                    Some(t!(
+                        "In the status bar they cover no files. Where it has no room for one, it is over the files as well"
+                    )),
+                ),
+                &s.status.notices,
+                vec![(false, t!("Over the files")), (true, t!("In the status bar"))],
+                |s, v| s.status.notices = v,
+                t,
+                cx,
+            ),
+        ];
         widgets::section("status-bar", t!("Status bar"), None, rows, t)
     }
 }

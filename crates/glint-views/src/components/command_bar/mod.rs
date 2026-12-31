@@ -62,6 +62,9 @@ const ISLAND_PAD: f32 = 1.75;
 /// ([`CommandBar::set_side_room`]): between this and the width at which both sides have their room, the island's
 /// room stays as it is while the sides grow, so a narrower place never has more room for it than a wider one.
 const ISLAND_FIRST: f32 = 30.;
+/// [`ISLAND_FIRST`] and the room at each side, in rems, for whoever chose to have notices in the status bar: the words of
+/// the buttons go a little earlier, so that a window of an ordinary width has room for a notice.
+const BESIDE_NOTICES: (f32, f32) = (24., 12.5);
 /// What the island adds to its two groups besides its border, in rems: its padding and its divider with its margins.
 const ISLAND_OWN: f32 = 1.25;
 /// The island's border, in pixels (one at each side, one px wide, and the divider's own line).
@@ -1111,9 +1114,13 @@ impl Render for CommandBar {
         let rem = f32::from(window.rem_size());
         // What the island may take of the dock: all but the room the status bar's words keep at each side.
         let dock = self.measured.bar.get();
-        // Over the files it is alone.
-        let side_room = if self.at_top() { 0. } else { self.side_room };
-        let sides = (dock - rem * ISLAND_FIRST).clamp(0., rem * side_room * 2.);
+        let (first, side_room) = match self.side_room {
+            // Over the files it is alone.
+            _ if self.at_top() => (ISLAND_FIRST, 0.),
+            room if room > 0. && state::settings(cx).status.notices => BESIDE_NOTICES,
+            room => (ISLAND_FIRST, room),
+        };
+        let sides = (dock - rem * first).clamp(0., rem * side_room * 2.);
         let room = if dock > 0. { (dock - sides).max(1.) } else { 0. };
         let look = theme::text_look(cx);
         if look != self.measured_at {

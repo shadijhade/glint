@@ -136,6 +136,10 @@ pub trait WindowExt: Sized {
     /// Returns number of notifications.
     fn notifications(&mut self, cx: &mut App) -> Rc<Vec<Entity<Notification>>>;
 
+    /// Glint: whoever calls this shows the notifications of the frame being drawn in the list's place
+    /// ([`crate::notification::NotificationList::show_elsewhere`]).
+    fn show_notifications_elsewhere(&mut self, held: bool, cx: &mut App);
+
     /// Return the currently focused input state.
     ///
     /// Covers `Input`, `Textarea`, `Editor` and `OtpInput`, use
@@ -274,6 +278,11 @@ impl WindowExt for Window {
                 .read(cx)
                 .notifications(),
         )
+    }
+
+    fn show_notifications_elsewhere(&mut self, held: bool, cx: &mut App) {
+        let list = WindowState::read(self, cx).notification.clone();
+        list.update(cx, |list, _| list.show_elsewhere(held));
     }
 
     #[inline]

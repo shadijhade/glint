@@ -3094,6 +3094,7 @@ msgstr "“{name}”"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/components/status_bar/notice.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
@@ -15369,6 +15370,26 @@ msgid ""
 "there is no room for them"
 msgstr "在大小之后显示其创建和修改时间。空间不足时会省略"
 
+#. where Glint says what it did or what went wrong, such as "Moved 3 items", with Undo.
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Where notices appear"
+msgstr "通知显示位置"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"In the status bar they cover no files. Where it has no room for one, it is "
+"over the files as well"
+msgstr "在状态栏中不会遮挡文件。状态栏放不下时，仍会显示在文件上方"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Over the files"
+msgstr "文件上方"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "In the status bar"
+msgstr "状态栏中"
+
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
@@ -19144,6 +19165,18 @@ msgstr "正在索引 {volume}…"
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Copied {paths}"
 msgstr "已复制 {paths}"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Show all notices over the files"
+msgstr "在文件上方显示所有通知"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Notices"
+msgstr "通知"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Show the notices in the status bar"
+msgstr "在状态栏中显示通知"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/status_bar/pieces.rs

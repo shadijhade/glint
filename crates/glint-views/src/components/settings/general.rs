@@ -339,7 +339,7 @@ impl SettingsView {
         Some(match slot {
             "appearance" => self.appearance(&s, t, cx),
             "hidden-parts" => Self::hidden_parts(&s, t),
-            "status-bar" => Self::status_bar(&s, t),
+            "status-bar" => Self::status_bar(&s, t, cx),
             "touchpad" => Self::touchpad(&s, t),
             "text" => self.text.clone().into_any_element(),
             "themes" => self.themes.clone().into_any_element(),

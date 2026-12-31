@@ -3359,6 +3359,7 @@ msgstr "„{name}“"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/components/status_bar/notice.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
@@ -16010,6 +16011,28 @@ msgstr ""
 "Wann es erstellt und geändert wurde, nach seiner Größe. Wo der Platz nicht "
 "reicht, werden sie weggelassen"
 
+#. where Glint says what it did or what went wrong, such as "Moved 3 items", with Undo.
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Where notices appear"
+msgstr "Wo Hinweise erscheinen"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"In the status bar they cover no files. Where it has no room for one, it is "
+"over the files as well"
+msgstr ""
+"In der Statusleiste verdecken sie keine Dateien. Reicht dort der Platz für "
+"einen nicht, erscheint er über den Dateien"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Over the files"
+msgstr "Über den Dateien"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "In the status bar"
+msgstr "In der Statusleiste"
+
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
@@ -20083,6 +20106,18 @@ msgstr "{volume} wird indiziert…"
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Copied {paths}"
 msgstr "{paths} kopiert"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Show all notices over the files"
+msgstr "Alle Hinweise über den Dateien anzeigen"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Notices"
+msgstr "Hinweise"
+
+#: crates/glint-views/src/components/status_bar/notice.rs
+msgid "Show the notices in the status bar"
+msgstr "Hinweise in der Statusleiste anzeigen"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/status_bar/pieces.rs

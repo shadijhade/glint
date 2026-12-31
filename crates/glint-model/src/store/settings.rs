@@ -775,6 +775,8 @@ pub struct StatusSettings {
     pub hide_times: bool,
     /// Whether it says when the one selected item was made and changed, off by default.
     pub dates: bool,
+    /// Whether the notices are on it and not over the files, off by default.
+    pub notices: bool,
 }
 
 /// What the title bar has besides the address or the tabs.
@@ -1189,6 +1191,7 @@ impl Settings {
             self.hides.toolbar,
             self.status.hide_times,
             self.status.dates,
+            self.status.notices,
             self.title_bar.mode_switch,
             self.windows_icons.on,
             is_chosen(&self.windows_icons.types),
@@ -1393,6 +1396,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "hideToolbar", &self.hides.toolbar)?;
         write_chosen(&mut out, "hideTimes", &self.status.hide_times)?;
         write_chosen(&mut out, "statusDates", &self.status.dates)?;
+        write_chosen(&mut out, "noticesInStatusBar", &self.status.notices)?;
         write_chosen(&mut out, "modeSwitch", &self.title_bar.mode_switch)?;
         write_chosen(&mut out, "windowsIcons", &self.windows_icons.on)?;
         write_chosen(&mut out, "windowsIconTypes", &self.windows_icons.types)?;
@@ -1591,6 +1595,7 @@ lenient_deserialize!(Settings {
     "hideToolbar" => hides.toolbar,
     "hideTimes" => status.hide_times,
     "statusDates" => status.dates,
+    "noticesInStatusBar" => status.notices,
     "modeSwitch" => title_bar.mode_switch,
     "windowsIcons" => windows_icons.on,
     "windowsIconTypes" => windows_icons.types,
