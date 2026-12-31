@@ -1,5 +1,6 @@
 //! What of a sidebar is kept clear for the stickers that nothing is to lie over, just as Glint does it.
 
+use super::js;
 use serde_json::Value as Json;
 
 /// What a sticker says of its place, as far as it matters here.
@@ -60,7 +61,7 @@ fn far_of(sticker: &Stuck, tall: f64) -> f64 {
     let is_at_an_end = at.starts_with("top") || at.starts_with("bottom");
     let keeps = sticker.keeps_clear.unwrap_or(false) && sticker.on.as_deref() == Some("sidebar") && is_at_an_end;
     if keeps {
-        (sticker.y.unwrap_or(24.0) + tall).max(0.0)
+        js::larger(0.0, sticker.y.unwrap_or(24.0) + tall)
     } else {
         0.0
     }

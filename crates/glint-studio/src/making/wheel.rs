@@ -4,6 +4,7 @@
 use super::color::{Lch, STRONGEST, color_of, rgb_of, strongest, turned};
 use super::harmony::{strength_of, with_strength};
 use super::js;
+use super::math;
 use crate::sdk::picture::Pixels;
 use glint_model::num::{nearest_f64, saturating_u8, saturating_usize};
 use std::f64::consts::PI;
@@ -47,7 +48,7 @@ pub fn drawn_wheel(size: usize, l: f64) -> Pixels {
         if cover <= 0.0 {
             continue;
         }
-        let turn = up.atan2(right) / (2.0 * PI);
+        let turn = math::atan2(up, right) / (2.0 * PI);
         let round = if turn < 0.0 { turn + 1.0 } else { turn };
         paint(pixel, &colors, round, (far / radius).min(1.0));
         if let Some(solid) = pixel.get_mut(3) {
@@ -133,8 +134,8 @@ fn colors_at(l: f64) -> Arc<[u8]> {
 pub fn place_of(color: Lch) -> Place {
     let (out, turn) = (strength_of(color) / 2.0, color.h * PI / 180.0);
     Place {
-        across: 0.5 + out * turn.cos(),
-        down: 0.5 - out * turn.sin(),
+        across: 0.5 + out * math::cos(turn),
+        down: 0.5 - out * math::sin(turn),
     }
 }
 
@@ -142,34 +143,9 @@ pub fn place_of(color: Lch) -> Place {
 #[must_use]
 pub fn color_at(across: f64, down: f64, l: f64) -> Lch {
     let (right, up) = (across * 2.0 - 1.0, 1.0 - down * 2.0);
-    let h = turned(up.atan2(right) * 180.0 / PI);
-    let far = far_of(right, up);
-    with_strength(l, h, if far.is_nan() { far } else { far.min(1.0) })
-}
-
-/// How far it is to what is so far to the right and so far up. The squares are summed with what the sum before lost,
-/// which gives the last digit that a wheel's places were first reckoned with.
-fn far_of(right: f64, up: f64) -> f64 {
-    let parts = [right.abs(), up.abs()];
-    if parts.contains(&f64::INFINITY) {
-        return f64::INFINITY;
-    }
-    if parts.iter().any(|part| part.is_nan()) {
-        return f64::NAN;
-    }
-    let most = parts[0].max(parts[1]);
-    if most == 0.0 {
-        return 0.0;
-    }
-    let (mut sum, mut lost) = (0.0, 0.0);
-    for part in parts {
-        let part = part / most;
-        let summand = part * part - lost;
-        let so_far = sum + summand;
-        lost = (so_far - sum) - summand;
-        sum = so_far;
-    }
-    sum.sqrt() * most
+    let h = turned(math::atan2(up, right) * 180.0 / PI);
+    let far = math::hypot2(right, up);
+    with_strength(l, h, js::smaller(1.0, far))
 }
 
 #[cfg(test)]
@@ -209,8 +185,8 @@ mod tests {
             assert_eq!((width, height, data.len()), (200, 200, 160_000));
             for _ in 0..300 {
                 let (turn, far) = (throws.next() * 2.0 * PI, throws.next() * 98.0);
-                let x = (100.0 + far * turn.cos()).floor();
-                let y = (100.0 + far * turn.sin()).floor();
+                let x = (100.0 + far * math::cos(turn)).floor();
+                let y = (100.0 + far * math::sin(turn)).floor();
                 let at = (saturating_usize(y) * 200 + saturating_usize(x)) * 4;
                 let color = rgb_of(&color_of(color_at((x + 0.5) / 200.0, (y + 0.5) / 200.0, l)));
                 for part in 0..3 {

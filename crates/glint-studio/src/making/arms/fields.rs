@@ -3,6 +3,7 @@
 
 use crate::making::drawn::svg::{Pen, Point, pen};
 use crate::making::js;
+use crate::making::math;
 use std::f64::consts::{PI, SQRT_2};
 
 /// How a field is divided in two.
@@ -232,7 +233,7 @@ fn back(way: &[Step]) -> Way {
 /// Draws along `ways`, one after another, turned round `middle` by so many degrees.
 fn along(ways: &[&[Step]], middle: Point, degrees: f64, drawn: &mut Pen) {
     let turn = (degrees * PI) / 180.0;
-    let (cos, sin) = (turn.cos(), turn.sin());
+    let (cos, sin) = (math::cos(turn), math::sin(turn));
     let at = |[x, y]: Point| -> Point { [middle[0] + x * cos - y * sin, middle[1] + x * sin + y * cos] };
     for (nth, (to, by)) in ways.iter().flat_map(|way| way.iter()).enumerate() {
         let [x, y] = at(*to);

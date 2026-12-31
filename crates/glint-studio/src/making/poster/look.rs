@@ -4,6 +4,7 @@ use crate::making::check::{ink_on, text_of};
 use crate::making::color::{Fill, READ, colors_of, contrast, fill_of, hex_of, is_dark, middle, readable, rgb_of};
 use crate::making::js;
 use crate::making::kept;
+use crate::making::math;
 use crate::making::modes::{of, says};
 use crate::making::options::{OPTIONS, Usual};
 use crate::making::record::Record;
@@ -371,7 +372,7 @@ pub fn shaded(look: &Look, stops: &[Stop], at: f64) -> String {
         .collect();
     let id = format!("way-{}-{}", named.join("-"), n(at));
     let turn = (at - 90.0) * PI / 180.0;
-    let (x, y) = (turn.cos() / 2.0, turn.sin() / 2.0);
+    let (x, y) = (math::cos(turn) / 2.0, math::sin(turn) / 2.0);
     let ends = format!(
         r#"x1="{}" y1="{}" x2="{}" y2="{}""#,
         n(0.5 - x),
@@ -575,11 +576,11 @@ fn softened(look: &Look, room: Room, round: f64, soft: f64, much: f64) -> String
     let stops = (0..=10_u32).map(|at| {
         let far = f64::from(at);
         let share = if at < 10 {
-            1.0 / (1.0 + ((size * far / 10.0 - inner) / (soft * 0.55)).exp())
+            1.0 / (1.0 + math::exp((size * far / 10.0 - inner) / (soft * 0.55)))
         } else {
             0.0
         };
-        stop_of((far / 10.0, "#000000", 1.0 - (1.0 - much).powf(share)))
+        stop_of((far / 10.0, "#000000", 1.0 - math::pow(1.0 - much, share)))
     });
     let stops: String = stops.collect();
     // Its start, its middle and its end, where one goes to the right or down: where each begins and how long it is.

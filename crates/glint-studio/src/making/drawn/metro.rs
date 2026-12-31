@@ -4,6 +4,7 @@ use super::maker::{HEAD, How, Maker, SCENE, Use, behind_name, behind_window, sli
 use super::svg::{Pen, Point, path, pen, tag};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use std::f64::consts::PI;
 
@@ -80,7 +81,7 @@ const COLORS: [&str; 10] = [
 
 /// A step so many eighths of a turn from the right.
 fn step_of(way: f64) -> Point {
-    [((way * PI) / 4.0).cos(), ((way * PI) / 4.0).sin()]
+    [math::cos((way * PI) / 4.0), math::sin((way * PI) / 4.0)]
 }
 
 fn add([x, y]: Point, [to_x, to_y]: Point, far: f64) -> Point {
@@ -223,7 +224,7 @@ fn ends_of(throws: &mut Dice, bundle: &Bundle, gap: f64, scale: f64) -> impl Fn(
 
 /// Which way it is from one place to another, as a step, and how far.
 fn way_to([from_x, from_y]: Point, [to_x, to_y]: Point) -> (Point, f64) {
-    let far = (to_x - from_x).hypot(to_y - from_y);
+    let far = math::hypot2(to_x - from_x, to_y - from_y);
     let long = if far == 0.0 || far.is_nan() { 1.0 } else { far };
     ([(to_x - from_x) / long, (to_y - from_y) / long], long)
 }

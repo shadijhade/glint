@@ -6,6 +6,7 @@ use super::rounds::{heights_of, rounds_at};
 use super::svg::{Point, blend, both, graded, path, pen};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::{saturating_u32, saturating_usize};
 use std::f64::consts::PI;
@@ -224,10 +225,10 @@ fn stone_of(throws: &mut Dice, [x, y]: Point, scale: f64) -> Stone {
         throws.between(0.6, 0.85),
         throws.between(-0.5, 0.5),
     );
-    let (cos, sin, broad) = (turn.cos(), turn.sin(), size * slim);
+    let (cos, sin, broad) = (math::cos(turn), math::sin(turn), size * slim);
     let corner = |at: f64| {
         let way = ((at + throws.between(-0.3, 0.3)) / 8.0) * 2.0 * PI;
-        let (across, down) = (way.cos() * size * 1.06, way.sin() * broad * 1.06);
+        let (across, down) = (math::cos(way) * size * 1.06, math::sin(way) * broad * 1.06);
         let far = throws.between(0.9, 1.12);
         [(across * cos - down * sin) * far, (across * sin + down * cos) * far]
     };
@@ -236,7 +237,7 @@ fn stone_of(throws: &mut Dice, [x, y]: Point, scale: f64) -> Stone {
     let (at_x, at_y) = (x + throws.between(-aside, aside), y + throws.between(-aside, aside));
     let petal = |_| {
         let (way, far) = (throws.between(0.0, 2.0 * PI), throws.between(1.2, 3.0) * size);
-        [way.cos() * far, way.sin() * far * 0.8]
+        [math::cos(way) * far, math::sin(way) * far * 0.8]
     };
     let petals: Vec<Point> = (0..4).map(petal).collect();
     Stone {
@@ -311,7 +312,7 @@ fn petals(stones: &[Stone], away: &dyn Fn(f64, f64) -> f64, scale: f64) -> Strin
             }
             // Which way it points is left to where it is: that looks like chance too.
             let (turn, size) = (across * 0.7 + down, (10.0 + (across.abs() % 6.0)) * scale);
-            let (to_x, to_y) = (turn.cos() * size, turn.sin() * size);
+            let (to_x, to_y) = (math::cos(turn) * size, math::sin(turn) * size);
             drawn
                 .move_to(at_x - to_x, at_y - to_y)
                 .bend([at_x - to_y * 0.95, at_y + to_x * 0.95], at_x + to_x, at_y + to_y)

@@ -4,6 +4,7 @@
 use super::drawings::{Use, drawing_for, placed};
 use super::look::{Look, Room, filled, ink_of, lined, moved, painted, path, rect, stroked};
 use crate::making::color::{Lch, changed, distance, middle, mixed, readable};
+use crate::making::math;
 use crate::making::theme::{SIGNS, palette_of};
 
 /// What is behind the papers in a folder, and what is before them, on a ground of 48 by 48.
@@ -53,7 +54,7 @@ fn neon(color: &str, size: f64) -> Vec<String> {
     // So many that one doesn't see where each ends.
     let count = if size > 100.0 { 32_u32 } else { 9 };
     let all = f64::from(count);
-    let much = 1.0 - 0.93_f64.powf(9.0 / all);
+    let much = 1.0 - math::pow(0.93, 9.0 / all);
     let mut paints: Vec<String> = (0..count)
         .map(|at| lined(color, 12.0 - (f64::from(at) * 9.0) / all, much))
         .collect();

@@ -15,7 +15,7 @@ use super::tinctures::{COLOURS, Colour, METALS, Metal, Shades, Tincture, is_meta
 use super::{Arms, arms_of, banner_of, charge_of, fold_of, name_of, shield_of, strewn_of, theme_of, window};
 use crate::making::chance::{dice, dice_of, hash_of};
 use crate::making::js;
-use crate::making::seen::seen_of;
+use crate::making::seen::{faults_of, seen_of};
 use crate::making::theme::{Palette, style_of};
 use crate::says;
 use serde_json::{Map, Value as Json, json};
@@ -233,9 +233,8 @@ fn six_coats_of_arms_of_a_name_have_six_charges_and_six_kinds_of_windows() {
 
 #[test]
 fn each_window_can_be_read_by_day_and_by_night_and_glint_takes_its_drawings() {
-    // The script's check has read each of these windows: `scratchpad/gold/arms_read.ts` under Deno. A line has what
-    // stands for the window and for its colors by day and by night, and then how many of them the check found hard to
-    // read, how much Glint would not take, and how many numbers of its stickers are not whole: none.
+    // A line has what stands for the window and for its colors by day and by night, and then how many of them the
+    // script found hard to read, how much Glint would not take, and how many numbers of its stickers are not whole.
     let gold = lines(include_str!("../gold/arms_read.txt"));
     let names = names();
     assert_eq!(gold.len(), names.len());
@@ -243,6 +242,7 @@ fn each_window_can_be_read_by_day_and_by_night_and_glint_takes_its_drawings() {
     for (nth, name) in names.iter().enumerate() {
         let theme = theme_of(&arms_of(name, nth % 6), window::NAME);
         let (light, dark) = (seen_of(&theme, false), seen_of(&theme, true));
+        assert_eq!(faults_of(&theme, &[false, true], "sheet"), [""; 0], "{name}");
         // Glint only takes whole numbers for the place of a sticker, and has its own instead of any other.
         let stickers: Vec<char> = js::stringify(style_of(&theme).get("stickers").unwrap_or(&Json::Null))
             .chars()

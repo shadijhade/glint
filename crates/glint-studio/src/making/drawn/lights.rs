@@ -4,6 +4,7 @@ use super::maker::{HEAD, How, Maker, SCENE, Use, behind_name, slider};
 use super::svg::{Stop, drawing, radiant, short, tag};
 use crate::making::chance::dice_of;
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::{nearest_f64, saturating_u32, saturating_usize};
 
@@ -83,8 +84,8 @@ fn in_scene(how: &How) -> Vec<Light> {
         let (way, far) = (first + nth * 2.4, ((nth + 0.6) / many).sqrt());
         let reach = (300.0 + size * 6.0) * throws.between(0.8, 1.25);
         Light {
-            x: SCENE.wide / 2.0 + way.cos() * far * 820.0,
-            y: SCENE.high / 2.0 + way.sin() * far * 540.0,
+            x: SCENE.wide / 2.0 + math::cos(way) * far * 820.0,
+            y: SCENE.high / 2.0 + math::sin(way) * far * 540.0,
             wide: reach,
             high: reach * throws.between(0.7, 0.95),
         }

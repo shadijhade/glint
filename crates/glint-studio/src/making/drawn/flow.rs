@@ -5,6 +5,7 @@ use super::noise::{FAR, Field, field, in_round};
 use super::svg::{Point, path, pen};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::{nearest_f64, saturating_usize};
 use std::rc::Rc;
@@ -97,7 +98,7 @@ fn ribbons(how: &How, [wide, high]: Point, scale: f64, is_tile: bool) -> String 
     let around: &[Point] = if is_tile { &AROUND } else { &[[0.0, 0.0]] };
     for ((broad, tries), colors) in BREADTHS.into_iter().zip(&mut all) {
         let (thick, gap) = (broad * scale, 5.0 * scale + 1.0);
-        let area = (wide * high) / (1600.0 * 1000.0) / scale.powf(1.6);
+        let area = (wide * high) / (1600.0 * 1000.0) / math::pow(scale, 1.6);
         let mut nth = 0.0;
         while nth < tries * area * (how.value("many") / 100.0) * 1.6 {
             nth += 1.0;
@@ -166,7 +167,7 @@ fn line_of(start: Point, wind: &Field, is_free: impl Fn(Point) -> bool, step: f6
         let [mut x, mut y] = start;
         while nearest_f64(line.len()) < most / 2.0 {
             let way = wind(x, y);
-            (x, y) = (x + way.cos() * step * toward, y + way.sin() * step * toward);
+            (x, y) = (x + math::cos(way) * step * toward, y + math::sin(way) * step * toward);
             if !is_free([x, y]) {
                 break;
             }
@@ -217,7 +218,7 @@ impl Ground {
 
     /// Whether a ribbon can be at a place, `half` to each side of its middle.
     fn is_free(&self, [x, y]: Point, way: f64, half: f64) -> bool {
-        let (sin, cos) = (way.sin(), way.cos());
+        let (sin, cos) = (math::sin(way), math::cos(way));
         [-1.0, -0.5, 0.0, 0.5, 1.0].into_iter().all(|aside| {
             self.at(x - sin * half * aside, y + cos * half * aside)
                 .is_some_and(|place| self.taken.get(place) != Some(&true))

@@ -6,6 +6,7 @@ use super::rounds::{Heights, heights_of, highest_of, range_of, rounds_at};
 use super::svg::{Point, Stop, Value, both, drawing, path, pen, radiant, tag};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::saturating_u32;
 use std::rc::Rc;
@@ -46,11 +47,11 @@ fn scene(how: &How) -> String {
     let (middle_x, middle_y) = (throws.between(1080.0, 1340.0), throws.between(540.0, 740.0));
     let mountain = |x: f64, y: f64| {
         let (across, down) = (x - middle_x, y - middle_y);
-        (-(across * across + down * down * 1.5) / 2.0 / (330.0 * 330.0)).exp()
+        math::exp(-(across * across + down * down * 1.5) / 2.0 / (330.0 * 330.0))
     };
     let raised = |x: f64, y: f64| land(x, y) * 0.75 + 1.15 * mountain(x, y);
     let heights = heights_of(&raised, wide, high, 22.0 + how.value("lines") * 0.6);
-    let summit = highest_of(&heights, |x, y| (x - middle_x).hypot(y - middle_y) < 300.0);
+    let summit = highest_of(&heights, |x, y| math::hypot2(x - middle_x, y - middle_y) < 300.0);
     let look = says!["stroke": "url(#a)", "stroke-width": 1.4];
     let parts = [
         tag("defs", &[], &radiant("a", &WEAKER, Some(summit), Some(1350.0))),
@@ -132,15 +133,15 @@ fn trail(land: &dyn Fn(f64, f64) -> f64, summit: Point, throws: &mut Dice) -> St
     let mut way: Vec<Point> = Vec::new();
     let (mut x, mut y) = (throws.between(380.0, 620.0), 1010.0);
     let mut step = 0.0_f64;
-    while step < 140.0 && (summit[0] - x).hypot(summit[1] - y) > 26.0 {
+    while step < 140.0 && math::hypot2(summit[0] - x, summit[1] - y) > 26.0 {
         way.push([x, y]);
         let slope = [land(x + 4.0, y) - land(x - 4.0, y), land(x, y + 4.0) - land(x, y - 4.0)];
-        let slant = or_one(slope[0].hypot(slope[1]));
-        let near = along((summit[0] - x).hypot(summit[1] - y), 700.0, 60.0);
-        let toward = (summit[1] - y).atan2(summit[0] - x) + (step / 5.0).sin() * 1.1 * (1.0 - near);
-        let go_x = toward.cos() + (slope[0] / slant) * 0.35;
-        let go_y = toward.sin() + (slope[1] / slant) * 0.35;
-        let long = or_one(go_x.hypot(go_y));
+        let slant = or_one(math::hypot2(slope[0], slope[1]));
+        let near = along(math::hypot2(summit[0] - x, summit[1] - y), 700.0, 60.0);
+        let toward = math::atan2(summit[1] - y, summit[0] - x) + math::sin(step / 5.0) * 1.1 * (1.0 - near);
+        let go_x = math::cos(toward) + (slope[0] / slant) * 0.35;
+        let go_y = math::sin(toward) + (slope[1] / slant) * 0.35;
+        let long = or_one(math::hypot2(go_x, go_y));
         x += (go_x / long) * 22.0;
         y += (go_y / long) * 22.0;
         step += 1.0;

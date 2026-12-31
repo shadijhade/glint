@@ -5,6 +5,7 @@ use super::noise::within;
 use super::svg::{Pen, Point, drawing, path, pen};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::{nearest_f64, saturating_u32, saturating_usize};
 use std::f64::consts::PI;
@@ -259,7 +260,7 @@ fn head(how: &How) -> String {
         let far = within((branches - f64::from(nth) * 3.0) / 3.0, 0.0, 1.0);
         let place = |at: f64| {
             let x = HEAD.wide + 30.0 - at * step;
-            [x, y + (x / 105.0 + start).sin() * swing * bend]
+            [x, y + math::sin(x / 105.0 + start) * swing * bend]
         };
         let count = js::round(((HEAD.wide - HEAD.from) * far) / step);
         let places: Vec<Point> = (0..saturating_u32(count)).map(f64::from).map(place).collect();
@@ -300,7 +301,7 @@ fn tile(how: &How) -> String {
             let far = at / steps;
             let swing = (how.value("bend") * 0.5) / turns;
             [
-                (f64::from(nth) + 0.5) * apart + ((far * turns + start) * 2.0 * PI).sin() * swing,
+                (f64::from(nth) + 0.5) * apart + math::sin((far * turns + start) * 2.0 * PI) * swing,
                 high * (1.0 - far),
             ]
         };
@@ -347,8 +348,11 @@ fn bough(from: Point, way: f64, turn: f64, long: f64, count: f64) -> (Vec<Point>
     let [mut x, mut y] = from;
     let mut nth = 1.0;
     while nth <= count {
-        let next = way + turn * (nth / count).powf(1.2);
-        (x, y) = (x + (next.cos() * long) / count, y + (next.sin() * long) / count);
+        let next = way + turn * math::pow(nth / count, 1.2);
+        (x, y) = (
+            x + (math::cos(next) * long) / count,
+            y + (math::sin(next) * long) / count,
+        );
         places.push([x, y]);
         ways.push(next);
         nth += 1.0;
@@ -360,7 +364,7 @@ fn bough(from: Point, way: f64, turn: f64, long: f64, count: f64) -> (Vec<Point>
 fn ways_of(places: &[Point]) -> Vec<f64> {
     let way = |at: usize| {
         let (from, to) = (places[at.saturating_sub(1)], places[(at + 1).min(places.len() - 1)]);
-        (to[1] - from[1]).atan2(to[0] - from[0])
+        math::atan2(to[1] - from[1], to[0] - from[0])
     };
     (0..places.len()).map(way).collect()
 }
@@ -397,7 +401,7 @@ fn grown(branch: &Branch, throws: &mut Dice, berries: f64, colors: &Colors, side
         let large = if *is_endless {
             0.95
         } else {
-            0.5 + 0.62 * (PI * (0.12 + far * 0.8).min(1.0)).sin()
+            0.5 + 0.62 * math::sin(PI * (0.12 + far * 0.8).min(1.0))
         };
         let long = leaf * size * large;
         let open = if is_end {
@@ -440,7 +444,7 @@ fn copies_of([x, y]: Point, way: f64, long: f64, sides: Option<Point>) -> Vec<Po
     let Some([wide, high]) = sides else {
         return vec![[x, y]];
     };
-    let (to_x, to_y) = ((way.cos() * long) / 2.0, (way.sin() * long) / 2.0);
+    let (to_x, to_y) = ((math::cos(way) * long) / 2.0, (math::sin(way) * long) / 2.0);
     repeated(x + to_x, y + to_y, long * 0.62, wide, high)
         .into_iter()
         .map(|[at_x, at_y]| [at_x - to_x, at_y - to_y])
@@ -449,7 +453,7 @@ fn copies_of([x, y]: Point, way: f64, long: f64, sides: Option<Point>) -> Vec<Po
 
 /// The two halves of a leaf from a place toward `way`.
 fn leaf_of([one, other]: &mut [Pen; 2], [x, y]: Point, way: f64, long: f64, slim: f64, bend: f64) {
-    let (cos, sin, broad) = (way.cos(), way.sin(), broad_of(long, slim));
+    let (cos, sin, broad) = (math::cos(way), math::sin(way), broad_of(long, slim));
     let at = |along: f64, aside: f64| -> Point {
         let off = aside * broad + bend * long * along * along;
         [x + cos * along * long - sin * off, y + sin * along * long + cos * off]
@@ -470,10 +474,12 @@ fn leaf_of([one, other]: &mut [Pen; 2], [x, y]: Point, way: f64, long: f64, slim
 fn stalks(lines: &mut Pen, fruits: &mut Pen, [x, y]: Point, way: f64, long: f64) {
     for aside in [-0.5_f64, 0.0, 0.45] {
         let far = long * (1.0 - aside.abs() * 0.4);
-        let (to_x, to_y) = (x + (way + aside).cos() * far, y + (way + aside).sin() * far);
-        lines
-            .move_to(x, y)
-            .bend([x + way.cos() * long * 0.5, y + way.sin() * long * 0.5], to_x, to_y);
+        let (to_x, to_y) = (x + math::cos(way + aside) * far, y + math::sin(way + aside) * far);
+        lines.move_to(x, y).bend(
+            [x + math::cos(way) * long * 0.5, y + math::sin(way) * long * 0.5],
+            to_x,
+            to_y,
+        );
         fruits.dot(to_x, to_y);
     }
 }

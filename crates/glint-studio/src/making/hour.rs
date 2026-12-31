@@ -4,6 +4,7 @@
 use super::chance::dice_of;
 use super::color::{Fill, Lch, changed, color_of, lch_of, mixed, readable, text_of, way_round};
 use super::js;
+use super::math;
 use super::theme::{Palette, SIGNS, Theme, side_key};
 use crate::english;
 use glint_model::num::nearest_f64;
@@ -61,10 +62,10 @@ const NIGHTFALL: f64 = -4.0;
 fn height_of(moment: Moment) -> f64 {
     let Moment { hour, month } = moment;
     let degree = PI / 180.0;
-    let tilt = -23.4 * degree * ((nearest_f64(month) + 0.83) * 30.0 * degree).cos();
+    let tilt = -23.4 * degree * math::cos((nearest_f64(month) + 0.83) * 30.0 * degree);
     let turn = (hour - noon_of(month)) * 15.0 * degree;
     let north = 45.0 * degree;
-    (north.sin() * tilt.sin() + north.cos() * tilt.cos() * turn.cos()).asin() / degree
+    math::asin(math::sin(north) * math::sin(tilt) + math::cos(north) * math::cos(tilt) * math::cos(turn)) / degree
 }
 
 /// Whether it is so dark at a moment that lamps are lit.
@@ -712,7 +713,7 @@ mod tests {
     use super::*;
     use crate::making::chance::hash_of;
     use crate::making::color::{colors_of, contrast, distance};
-    use crate::making::seen::seen_of;
+    use crate::making::seen::{faults_of, seen_of};
 
     const SEEDS: std::ops::Range<u32> = 0..40;
 
@@ -735,6 +736,11 @@ mod tests {
             let seed = nearest_f64(seed);
             let theme = theme_at(moment, seed);
             let said = format!("{moment:?} {}", js::stringify(&Json::Object(theme.clone())));
+            assert_eq!(
+                faults_of(&theme, &[theme["mode"] != "light"], "sheet"),
+                [""; 0],
+                "{said}"
+            );
             // The files lie on the sky itself, and with them what is written in the accent.
             let look = seen_of(&theme, theme["mode"] == "dark");
             let (window, accent) = (

@@ -5,6 +5,7 @@ use super::noise::along;
 use super::svg::{Pen, drawing, path, pen, short, tag};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use std::f64::consts::PI;
 
@@ -36,8 +37,9 @@ fn scene(how: &How) -> String {
     let mut throws = dice_of(&format!("{} sea", js::text(how.seed)));
     let (first, second) = (throws.between(0.0, 6.0), throws.between(0.0, 6.0));
     let swell = how.value("swell");
-    let rise =
-        |x: f64| along(x, 200.0, 1500.0) * 1.1 + (x / 210.0 + first).sin() * 0.24 + (x / 95.0 + second).sin() * 0.08;
+    let rise = |x: f64| {
+        along(x, 200.0, 1500.0) * 1.1 + math::sin(x / 210.0 + first) * 0.24 + math::sin(x / 95.0 + second) * 0.08
+    };
     let edge = |x: f64| 790.0 - swell * 2.7 * rise(x);
     let radius = 52.0 + how.value("size") * 1.1;
     let sun_x = throws.between(940.0, 1260.0);
@@ -54,7 +56,7 @@ fn head(how: &How) -> String {
     let mut throws = dice_of(&format!("{} sea", js::text(how.seed)));
     let first = throws.between(0.0, 6.0);
     let swell = how.value("swell");
-    let rise = |x: f64| along(x, 700.0, 1950.0) * (70.0 + swell * 0.5) + (x / 90.0 + first).sin() * swell * 0.12;
+    let rise = |x: f64| along(x, 700.0, 1950.0) * (70.0 + swell * 0.5) + math::sin(x / 90.0 + first) * swell * 0.12;
     let sun = says!["cx": throws.between(1650.0, 1780.0), "cy": 46.0, "r": 27.0, "fill": "@second"];
     let edge = |x: f64| 150.0 - rise(x);
     let radius = 17.0 + how.value("size") * 0.2;
@@ -212,8 +214,8 @@ fn spread(lines: &mut Pen, radius: f64, from: f64, to: f64, count: f64) {
     while nth <= count {
         let way = end - ((PI + 2.0 * end) * nth) / count;
         lines
-            .move_to(way.cos() * from, way.sin() * from)
-            .line(way.cos() * to, way.sin() * to);
+            .move_to(math::cos(way) * from, math::sin(way) * from)
+            .line(math::cos(way) * to, math::sin(way) * to);
         nth += 1.0;
     }
 }
@@ -221,9 +223,9 @@ fn spread(lines: &mut Pen, radius: f64, from: f64, to: f64, count: f64) {
 /// The angle at which a ring so `far` out goes behind the waves in front of it, at its right end.
 fn end_of(radius: f64, far: f64) -> f64 {
     let beside = (far * far + (radius * radius) / 4.0) / (far * radius * 5.0_f64.sqrt());
-    let below = (far / radius / 2.0).asin();
+    let below = math::asin(far / radius / 2.0);
     below.min(if beside < 1.0 {
-        0.5_f64.atan() - beside.acos()
+        math::atan(0.5) - math::acos(beside)
     } else {
         below
     })
@@ -232,14 +234,14 @@ fn end_of(radius: f64, far: f64) -> f64 {
 /// A ring so `far` out, as much of it as is seen.
 fn round(lines: &mut Pen, radius: f64, far: f64) -> &mut Pen {
     let way = end_of(radius, far);
-    let (x, y) = (way.cos() * far, way.sin() * far);
+    let (x, y) = (math::cos(way) * far, math::sin(way) * far);
     lines.move_to(-x, y).arc(far, x, y, true, way > 0.0)
 }
 
 /// What is left of a wave where those in front are taken from it.
 fn left_of(lines: &mut Pen, radius: f64) -> &mut Pen {
     let way = end_of(radius, radius);
-    let (x, y) = (way.cos() * radius, way.sin() * radius);
+    let (x, y) = (math::cos(way) * radius, math::sin(way) * radius);
     let (foot_x, foot_y) = (radius * 0.129, radius * 0.009);
     round(lines, radius, radius)
         .arc(radius, foot_x, foot_y, false, false)

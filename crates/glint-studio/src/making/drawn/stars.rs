@@ -5,6 +5,7 @@ use super::noise::in_round;
 use super::svg::{Pen, Point, Stop, both, drawing, graded, path, pen, radiant, short, tag};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::{nearest_f64, saturating_u32};
 use std::f64::consts::PI;
@@ -55,7 +56,7 @@ fn scene(how: &How) -> String {
         throws.between(480.0, 620.0),
         throws.between(-38.0, -24.0),
     );
-    let (to_x, to_y) = (((turn * PI) / 180.0).cos(), ((turn * PI) / 180.0).sin());
+    let (to_x, to_y) = (math::cos((turn * PI) / 180.0), math::sin((turn * PI) / 180.0));
     let stars = how.value("stars");
     let milk = how.value("milky") / 100.0;
     let mut sky = sky_of(1.15);
@@ -171,7 +172,7 @@ fn tile(how: &How) -> String {
         nth += 1.0;
     }
     let stop = |nth: f64| -> Stop {
-        let strong = f64::midpoint(1.0, ((nth * PI) / 2.0).cos());
+        let strong = f64::midpoint(1.0, math::cos((nth * PI) / 2.0));
         (nth / 8.0, "@accent", Some(strong * strong * milky * 0.0025))
     };
     let milk: Vec<Stop> = (0..9).map(f64::from).map(stop).collect();
@@ -325,7 +326,7 @@ fn sign_of(throws: &mut Dice) -> Vec<Point> {
     let count = throws.whole(5.0, 8.0);
     for _ in 0..60 {
         let place = [throws.between(-150.0, 150.0), throws.between(-105.0, 105.0)];
-        let is_free = all.iter().all(|[x, y]| (x - place[0]).hypot(y - place[1]) > 62.0);
+        let is_free = all.iter().all(|[x, y]| math::hypot2(x - place[0], y - place[1]) > 62.0);
         if is_free && nearest_f64(all.len()) < count {
             all.push(place);
         }
@@ -342,7 +343,7 @@ fn tree_of(stars: &[Point]) -> Vec<[usize; 2]> {
         let (mut best, mut line) = (f64::INFINITY, [0, 0]);
         for from in &joined {
             for to in &left {
-                let long = (stars[*from][0] - stars[*to][0]).hypot(stars[*from][1] - stars[*to][1]);
+                let long = math::hypot2(stars[*from][0] - stars[*to][0], stars[*from][1] - stars[*to][1]);
                 if long < best {
                     (best, line) = (long, [*from, *to]);
                 }
@@ -357,7 +358,7 @@ fn tree_of(stars: &[Point]) -> Vec<[usize; 2]> {
 
 /// A line from one star to another that ends a little before each of them.
 fn join(lines: &mut Pen, [from_x, from_y]: Point, [to_x, to_y]: Point, gap: f64) {
-    let long = (to_x - from_x).hypot(to_y - from_y);
+    let long = math::hypot2(to_x - from_x, to_y - from_y);
     let (x, y) = (((to_x - from_x) / long) * gap, ((to_y - from_y) / long) * gap);
     lines.move_to(from_x + x, from_y + y).line(to_x - x, to_y - y);
 }

@@ -1,8 +1,9 @@
 //! What a person draws on a pad with: the tools, and the mirrors that draw along in other places.
 
-use super::pad::{Pad, besides, ink_at, larger, pad_of, smaller};
+use super::pad::{Pad, besides, ink_at, pad_of};
 use crate::english;
-use crate::making::js;
+use crate::making::js::{self, larger, smaller};
+use crate::making::math;
 use glint_model::num::{nearest_f64, saturating_i64, saturating_usize};
 use std::collections::HashSet;
 
@@ -253,7 +254,7 @@ fn drawn(tool: Tool, cells: &[Cell]) -> Vec<Cell> {
         }
         Tool::Line => between(*from, *to),
         Tool::Rectangle => edge_of(*from, *to, |across, down| larger(across.abs(), down.abs()) <= 1.0),
-        Tool::Circle => edge_of(*from, *to, |across, down| across.hypot(down) <= 1.0),
+        Tool::Circle => edge_of(*from, *to, |across, down| math::hypot2(across, down) <= 1.0),
         Tool::Fill => Vec::new(),
     }
 }

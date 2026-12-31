@@ -6,6 +6,7 @@ use super::noise::along;
 use super::svg::{Pen, Point, path, pen};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::saturating_usize;
 use std::f64::consts::PI;
@@ -167,7 +168,7 @@ fn chipped(corners: &[Point], size: f64, throws: &mut Dice) -> Vec<Point> {
     let mut left = corners.to_vec();
     for _ in 0..3 {
         let way = throws.between(0.0, 2.0 * PI);
-        left = cut(&left, way.cos(), way.sin(), size * throws.between(0.16, 0.4));
+        left = cut(&left, math::cos(way), math::sin(way), size * throws.between(0.16, 0.4));
     }
     left
 }
@@ -178,7 +179,7 @@ fn crumb_of(size: f64, throws: &mut Dice) -> Vec<Point> {
     let mut nth = 0.0;
     while nth < corners {
         let (way, far) = (turn + (nth * 2.0 * PI) / corners, size * throws.between(0.7, 1.2));
-        all.push([way.cos() * far, way.sin() * far]);
+        all.push([math::cos(way) * far, math::sin(way) * far]);
         nth += 1.0;
     }
     all

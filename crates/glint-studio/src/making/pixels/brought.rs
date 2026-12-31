@@ -1,7 +1,8 @@
 //! A picture as a small drawing in cells: as large as the pad is, and in a few of its own colors.
 
-use super::pad::{Pad, larger, pad_of, smaller};
+use super::pad::{Pad, pad_of};
 use crate::making::color::{distance, hex_of};
+use crate::making::js::{larger, smaller};
 use crate::making::photo::{Pixels, main_colors};
 use glint_model::num::{nearest_f64, saturating_usize};
 

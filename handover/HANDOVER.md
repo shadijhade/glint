@@ -34,30 +34,14 @@ was still going.
 
 ## What is left of wave 5, in the order that I would do it
 
-### 1. Exact arithmetic everywhere in `making/`
+### 1. Exact arithmetic everywhere in `making/`: done
 
-`making/math.rs` has the script engine's functions to the last bit, but nothing calls it yet.
-
-- Replace std's functions with `math::*`: about 150 calls. This finds them, `f64::sin` as a value included:
-  `grep -rnE "\.(sin|cos|tan|asin|acos|atan|exp|ln|cbrt|tanh)\(\)|\.(atan2|hypot|powf|powi)\(|f64::(sin|cos)" crates/glint-studio/src/making --include=*.rs`.
-  A test that reads the sources should keep them out. The goldens say whether it is right. In `garden`, 1 of 5,871
-  broods differs from the script only because of `cbrt` and the root in `color::distance`.
-- `kept.rs` and `wheel.rs` (`far_of`), `photo.rs` (`far_of`, `reach`) and `arms/room.rs` have sums of their own for
-  `Math.hypot`: use `math::hypot`/`hypot2`.
-- `js::round` is wrong for 0.49999999999999994 and for odd whole numbers from 2^52: take the floor, and add 1 where
-  `number - floor >= 0.5`.
-- `drawn/svg.rs:274` has `10_f64.powi(decimals)`: a table is exact.
-- `color::hex_of` writes "00" for a `NaN`, the script "NaN". After that the three `hex_written` (`pasted.rs`, `photo.rs`,
-  `schemes.rs`) and the guard in `pasted.rs` can go.
-- `js::fixed` loses the sign of a negative number that rounds to nothing. `js::parse_hex` lacks a sign, `0x` and more than
-  13 digits. `js::number`, `parse_hex` and `color::fill_of` trim by `str::trim`, where the script goes by `\s`
-  (`letters::trimmed`). Look out for `NaN` in `min`/`max`.
-- `theme::palette_of` should take values that are texts only.
-- The fourth test of `arms`, and those of `photo` and `hour`, can get the assertions with `pairs`, `ready` and `faultsOf`
-  now that `check.rs` is there. Of `pixels`, the cases of `pad.test.ts` come with the pages.
+All of `making/` reckons with `math`, rounds with `js` and reads with `letters`. A test in `making.rs` reads the sources
+and refuses std's functions there and in `pages/`.
 
 Known and left: `letters::apart_by_meaning` goes by Windows' tables, so a name with one of some 400 rare or very new
-letters gets another coat of arms than in the script.
+letters gets another coat of arms than in the script. `theme::palette_of` takes texts only, and a value of another
+kind is left out.
 
 ### 2. The panel for stickers (the patch)
 

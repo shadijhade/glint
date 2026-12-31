@@ -5,6 +5,7 @@ use super::noise::{FAR, field};
 use super::svg::{Point, blend, drawing, graded, path, pen, tag};
 use crate::making::chance::dice_of;
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::{nearest_f64, saturating_u32};
 
@@ -125,7 +126,7 @@ fn crests_of(seed: f64, many: f64, lie: &Lie) -> Vec<Vec<Point>> {
     let land = field(&mut dice_of(&format!("{} dunes", js::text(seed))), FAR, FAR);
     let crest = |nth: f64| {
         let near = if many == 1.0 { 1.0 } else { nth / (many - 1.0) };
-        let (y, size) = (farthest + (nearest - farthest) * near.powf(0.9), 0.8 + near * 0.7);
+        let (y, size) = (farthest + (nearest - farthest) * math::pow(near, 0.9), 0.8 + near * 0.7);
         let count = ((wide - from) / step).ceil() + 2.0;
         let place = |at: f64| {
             let x = from + (at - 0.5) * step;
@@ -178,7 +179,7 @@ fn sand(crests: &[Vec<Point>], high: f64, ripples: f64, thin: f64) -> (String, S
         let mut lines = pen();
         let mut ripple = 1.0;
         while ripple <= ripples {
-            let far = (ripple / (ripples + 1.0)).powf(1.35);
+            let far = math::pow(ripple / (ripples + 1.0), 1.35);
             let places: Vec<Point> = crest
                 .iter()
                 .zip(below)

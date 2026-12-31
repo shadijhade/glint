@@ -5,6 +5,7 @@ use super::noise::along;
 use super::svg::{Pen, Point, both, drawing, graded, path, pen, short, tag};
 use crate::making::chance::dice_of;
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::saturating_u32;
 use std::fmt::Write as _;
@@ -162,7 +163,7 @@ fn drops_of(how: &How, pane: &Pane) -> String {
     let count = ((pane.drops * how.value("drops")) / 100.0).ceil();
     for _ in 0..saturating_u32(count) {
         let (x, y) = (throws.between(from, wide), throws.next() * high);
-        let size = (0.3 + throws.next().powf(3.0) * 1.9) * scale;
+        let size = (0.3 + math::pow(throws.next(), 3.0) * 1.9) * scale;
         let (runs, long, chance) = (throws.next() * 100.0, throws.between(90.0, 330.0) * size, throws.next());
         let (turn, broad) = (throws.between(-1.0, 1.0), throws.between(0.82, 1.14));
         for dot in 0..5 {
@@ -179,7 +180,7 @@ fn drops_of(how: &How, pane: &Pane) -> String {
         let reach = 19.0 * size;
         if there
             .iter()
-            .any(|other| (other.x - x).hypot(other.y - y) < (other.reach + reach) * 1.15)
+            .any(|other| math::hypot2(other.x - x, other.y - y) < (other.reach + reach) * 1.15)
         {
             continue;
         }
@@ -240,7 +241,7 @@ fn lights_of(how: &How, pane: &Pane) -> String {
         let (mut x, mut y) = (throws.between(from, wide), throws.next() * high);
         // Most of those in a scene are at the lower right.
         if how.what == Use::Scene {
-            (x, y) = (wide * (1.0 - (x / wide).powf(1.5)), high * 0.4 + y * 0.6);
+            (x, y) = (wide * (1.0 - math::pow(x / wide, 1.5)), high * 0.4 + y * 0.6);
         }
         let (size, color) = (
             throws.between(34.0, 100.0) * large,

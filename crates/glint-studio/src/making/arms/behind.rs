@@ -9,6 +9,7 @@ use super::shields::Place;
 use crate::making::drawn::maker::{HEAD, SCENE};
 use crate::making::drawn::svg::{drawing, tag};
 use crate::making::js;
+use crate::making::math;
 use crate::says;
 
 /// The charge once, to be put in many places.
@@ -41,7 +42,7 @@ pub fn strip_of(arms: &Arms) -> String {
     let (high, step, size, count) = (120.0, 60.0, 15.0, 9_u32);
     let mut all = String::new();
     for nth in 0..count {
-        let opacity = js::fixed(((f64::from(nth) + 1.0) / f64::from(count)).powi(2), 2);
+        let opacity = js::fixed(math::pow((f64::from(nth) + 1.0) / f64::from(count), 2.0), 2);
         let downs: &[f64] = if nth % 2 == 1 {
             &[0.0, high / 2.0, high]
         } else {

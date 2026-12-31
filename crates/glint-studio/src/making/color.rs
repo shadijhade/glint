@@ -3,6 +3,8 @@
 //! way between them: "#1b2430 to #402040 at 90".
 
 use super::js;
+use super::letters;
+use super::math;
 use std::f64::consts::PI;
 
 /// A color by its light (0 to 1), its strength (0 to about 0.37) and its place on the wheel (0 to 360).
@@ -54,18 +56,26 @@ pub fn rgb_of(color: &str) -> Rgb {
     [part(16), part(8), part(0)]
 }
 
-/// "#rrggbb".
+/// "#rrggbb". A part that is no number is written "NaN", so what is no color doesn't look like one.
 #[must_use]
 pub fn hex_of(rgb: Rgb) -> String {
-    let two = |part: f64| js::to_uint32(js::round(clamp(part) * 255.0));
-    format!("#{:02x}{:02x}{:02x}", two(rgb[0]), two(rgb[1]), two(rgb[2]))
+    let two = |part: f64| {
+        let part = js::round(clamp(part) * 255.0);
+        if part.is_nan() {
+            "NaN".to_owned()
+        } else {
+            format!("{:02x}", js::to_uint32(part))
+        }
+    };
+    let [red, green, blue] = rgb.map(two);
+    format!("#{red}{green}{blue}")
 }
 
 fn linear(part: f64) -> f64 {
     if part <= 0.040_45 {
         part / 12.92
     } else {
-        ((part + 0.055) / 1.055).powf(2.4)
+        math::pow((part + 0.055) / 1.055, 2.4)
     }
 }
 
@@ -73,7 +83,7 @@ fn curved(part: f64) -> f64 {
     if part <= 0.003_130_8 {
         part * 12.92
     } else {
-        1.055 * part.powf(1.0 / 2.4) - 0.055
+        1.055 * math::pow(part, 1.0 / 2.4) - 0.055
     }
 }
 
@@ -82,9 +92,9 @@ type Lab = [f64; 3];
 
 fn lab_of(rgb: Rgb) -> Lab {
     let [red, green, blue] = rgb.map(linear);
-    let long = (0.412_221_470_8 * red + 0.536_332_536_3 * green + 0.051_445_992_9 * blue).cbrt();
-    let middle = (0.211_903_498_2 * red + 0.680_699_545_1 * green + 0.107_396_956_6 * blue).cbrt();
-    let short = (0.088_302_461_9 * red + 0.281_718_837_6 * green + 0.629_978_700_5 * blue).cbrt();
+    let long = math::cbrt(0.412_221_470_8 * red + 0.536_332_536_3 * green + 0.051_445_992_9 * blue);
+    let middle = math::cbrt(0.211_903_498_2 * red + 0.680_699_545_1 * green + 0.107_396_956_6 * blue);
+    let short = math::cbrt(0.088_302_461_9 * red + 0.281_718_837_6 * green + 0.629_978_700_5 * blue);
     [
         0.210_454_255_3 * long + 0.793_617_785 * middle - 0.004_072_046_8 * short,
         1.977_998_495_1 * long - 2.428_592_205 * middle + 0.450_593_709_9 * short,
@@ -95,9 +105,9 @@ fn lab_of(rgb: Rgb) -> Lab {
 /// What a screen has for it. A part below 0 or over 1 is one that no screen has.
 fn rgb_of_lab(lab: Lab) -> Rgb {
     let [light, green_red, blue_yellow] = lab;
-    let long = (light + 0.396_337_777_4 * green_red + 0.215_803_757_3 * blue_yellow).powf(3.0);
-    let middle = (light - 0.105_561_345_8 * green_red - 0.063_854_172_8 * blue_yellow).powf(3.0);
-    let short = (light - 0.089_484_177_5 * green_red - 1.291_485_548 * blue_yellow).powf(3.0);
+    let long = math::pow(light + 0.396_337_777_4 * green_red + 0.215_803_757_3 * blue_yellow, 3.0);
+    let middle = math::pow(light - 0.105_561_345_8 * green_red - 0.063_854_172_8 * blue_yellow, 3.0);
+    let short = math::pow(light - 0.089_484_177_5 * green_red - 1.291_485_548 * blue_yellow, 3.0);
     [
         curved(4.076_741_662_1 * long - 3.307_711_591_3 * middle + 0.230_969_929_2 * short),
         curved(-1.268_438_004_6 * long + 2.609_757_401_1 * middle - 0.341_319_396_5 * short),
@@ -111,7 +121,7 @@ fn is_shown(rgb: Rgb) -> bool {
 
 fn lab(lch: Lch) -> Lab {
     let turn = lch.h * PI / 180.0;
-    [lch.l, lch.c * turn.cos(), lch.c * turn.sin()]
+    [lch.l, lch.c * math::cos(turn), lch.c * math::sin(turn)]
 }
 
 /// `h` as a place on the wheel, from 0 to 360.
@@ -124,11 +134,11 @@ pub fn turned(h: f64) -> f64 {
 #[must_use]
 pub fn lch_of(color: &str) -> Lch {
     let [light, green_red, blue_yellow] = lab_of(rgb_of(color));
-    let strength = green_red.hypot(blue_yellow);
+    let strength = math::hypot2(green_red, blue_yellow);
     let place = if strength < 0.002 {
         0.0
     } else {
-        turned(blue_yellow.atan2(green_red) * 180.0 / PI)
+        turned(math::atan2(blue_yellow, green_red) * 180.0 / PI)
     };
     Lch {
         l: light,
@@ -142,7 +152,7 @@ pub fn lch_of(color: &str) -> Lch {
 pub fn color_of(lch: Lch) -> String {
     let wanted = Lch {
         l: clamp(lch.l),
-        c: lch.c.max(0.0),
+        c: js::larger(0.0, lch.c),
         h: turned(lch.h),
     };
     let rgb = rgb_of_lab(lab(wanted));
@@ -188,8 +198,8 @@ pub fn mixed(one: &str, other: &str, far: f64) -> String {
     let [light, green_red, blue_yellow] = [0, 1, 2].map(|at| from[at] + (to[at] - from[at]) * far);
     color_of(Lch {
         l: light,
-        c: green_red.hypot(blue_yellow),
-        h: blue_yellow.atan2(green_red) * 180.0 / PI,
+        c: math::hypot2(green_red, blue_yellow),
+        h: math::atan2(blue_yellow, green_red) * 180.0 / PI,
     })
 }
 
@@ -198,8 +208,7 @@ pub fn mixed(one: &str, other: &str, far: f64) -> String {
 #[must_use]
 pub fn distance(one: &str, other: &str) -> f64 {
     let (from, to) = (lab_of(rgb_of(one)), lab_of(rgb_of(other)));
-    let squares: f64 = (0..3).map(|at| (from[at] - to[at]).powi(2)).sum();
-    squares.sqrt()
+    math::hypot(&[from[0] - to[0], from[1] - to[1], from[2] - to[2]])
 }
 
 /// How far it is from `from` to `to` on the wheel, the shorter way: from -180 to 180.
@@ -275,7 +284,7 @@ pub fn readable<Ground: AsRef<str>>(color: &str, on: &[Ground], least: f64) -> S
 /// The ground that is written in `text`.
 #[must_use]
 pub fn fill_of(text: &str) -> Fill {
-    let mut words = text.split_whitespace();
+    let mut words = text.split(letters::is_space).filter(|word| !word.is_empty());
     let from = words.next().unwrap_or_default().to_owned();
     let to = words.nth(1).filter(|to| is_color(to));
     let at = words.nth(1);

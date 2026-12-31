@@ -4,7 +4,8 @@ use super::color::{
     Fill, Lch, changed, color_of, colors_of, distance, hex_of, is_dark as is_dark_color, lch_of, mixed, readable,
     text_of, turned, way_round,
 };
-use super::js;
+use super::js::{self, larger, smaller};
+use super::math;
 use super::theme::{Palette, SIGNS, Theme, side_key};
 use crate::english;
 use glint_model::num::nearest_f64;
@@ -37,24 +38,6 @@ pub struct Reading {
     side: fn(&Cast, bool) -> Wanted,
 }
 
-/// The smaller of two, and no number where one of them is none.
-fn smaller(one: f64, other: f64) -> f64 {
-    if one.is_nan() || other.is_nan() {
-        f64::NAN
-    } else {
-        one.min(other)
-    }
-}
-
-/// The larger of two, and no number where one of them is none.
-fn larger(one: f64, other: f64) -> f64 {
-    if one.is_nan() || other.is_nan() {
-        f64::NAN
-    } else {
-        one.max(other)
-    }
-}
-
 fn clamp(value: f64, least: f64, most: f64) -> f64 {
     smaller(most, larger(least, value))
 }
@@ -77,30 +60,6 @@ fn greatest(all: &[f64]) -> usize {
         }
     }
     best
-}
-
-/// How far it is to what is so far away in each of these directions. The squares are summed with what the sum
-/// before lost, which gives the last digit that the colors of a picture were first told apart with.
-fn reach(parts: &[f64]) -> f64 {
-    if parts.iter().any(|part| part.is_infinite()) {
-        return f64::INFINITY;
-    }
-    if parts.iter().any(|part| part.is_nan()) {
-        return f64::NAN;
-    }
-    let most = parts.iter().fold(0.0_f64, |most, part| most.max(part.abs()));
-    if most == 0.0 {
-        return 0.0;
-    }
-    let (mut sum, mut lost) = (0.0, 0.0);
-    for part in parts {
-        let part = part.abs() / most;
-        let summand = part * part - lost;
-        let so_far = sum + summand;
-        lost = (so_far - sum) - summand;
-        sum = so_far;
-    }
-    sum.sqrt() * most
 }
 
 // ----------------------------------------------------------------------------------------- The colors of a picture
@@ -171,22 +130,6 @@ pub fn main_colors(pixels: &Pixels, most: usize) -> Vec<Main> {
     colors
 }
 
-/// "#rrggbb" as [`hex_of`] writes it, but with "NaN" for a part that is no number, as where a picture breaks off
-/// within a pixel. What reads the text ends at it, and so the parts before it are the last ones of the color.
-fn hex_written(rgb: [f64; 3]) -> String {
-    if rgb.iter().all(|part| !part.is_nan()) {
-        return hex_of(rgb);
-    }
-    let two = |part: f64| {
-        if part.is_nan() {
-            return "NaN".to_owned();
-        }
-        hex_of([part; 3]).chars().skip(1).take(2).collect()
-    };
-    let [red, green, blue] = rgb.map(two);
-    format!("#{red}{green}{blue}")
-}
-
 /// A part of a pixel. Where a picture has fewer pixels than it says, the part is no number.
 fn read(data: &[u8], at: usize) -> f64 {
     data.get(at).map_or(f64::NAN, |part| f64::from(*part))
@@ -224,11 +167,7 @@ fn spots_of(pixels: &Pixels) -> Vec<Spot> {
     let mut spots = Vec::new();
     for [red, green, blue, much, many] in sums.as_chunks::<5>().0 {
         if *many > 0.0 {
-            spots.push(spot_of(
-                &hex_written([red / much, green / much, blue / much]),
-                *many,
-                *much,
-            ));
+            spots.push(spot_of(&hex_of([red / much, green / much, blue / much]), *many, *much));
         }
     }
     spots
@@ -250,8 +189,8 @@ fn spot_of(color: &str, many: f64, much: f64) -> Spot {
     let turn = h * PI / 180.0;
     Spot {
         l: l * LIGHT,
-        a: c * turn.cos(),
-        b: c * turn.sin(),
+        a: c * math::cos(turn),
+        b: c * math::sin(turn),
         many,
         weight: much * (0.03 + c),
     }
@@ -260,13 +199,13 @@ fn spot_of(color: &str, many: f64, much: f64) -> Spot {
 fn color_of_spot(spot: Spot) -> String {
     color_of(Lch {
         l: spot.l / LIGHT,
-        c: reach(&[spot.a, spot.b]),
-        h: spot.b.atan2(spot.a) * 180.0 / PI,
+        c: math::hypot2(spot.a, spot.b),
+        h: math::atan2(spot.b, spot.a) * 180.0 / PI,
     })
 }
 
 fn far_of(one: Spot, other: Spot) -> f64 {
-    reach(&[one.l - other.l, one.a - other.a, one.b - other.b])
+    math::hypot(&[one.l - other.l, one.a - other.a, one.b - other.b])
 }
 
 /// Which of `all` is nearest to `spot`.
@@ -411,7 +350,7 @@ fn remembered(faces: &[Spot], most: usize) -> Vec<Spot> {
         let stands = faces
             .iter()
             .fold(0.0, |sum, other| sum + (other.many / all) * far_of(*face, *other));
-        (face.weight / weight).powf(0.35) * (0.05 + reach(&[face.a, face.b]) + stands)
+        math::pow(face.weight / weight, 0.35) * (0.05 + math::hypot2(face.a, face.b) + stands)
     });
     let worth: Vec<f64> = worth.collect();
     let larger = |largest: Spot, face: Spot| if face.many > largest.many { face } else { largest };
@@ -548,7 +487,7 @@ fn leaders(cast: &Cast, is_dark: bool) -> [Tone; 2] {
     let rest = || sorted.iter().skip(1).map(|(_, tone)| *tone);
     let second = rest()
         .find(|tone| tone.c > 0.035 && apart(first.lch(), tone.lch()) > 30.0)
-        .or_else(|| rest().find(|tone| reach(&[tone.l - first.l, tone.c - first.c]) > 0.16))
+        .or_else(|| rest().find(|tone| math::hypot2(tone.l - first.l, tone.c - first.c) > 0.16))
         .unwrap_or(Tone {
             l: first.l + if is_dark { 0.14 } else { -0.14 },
             ..first
@@ -1358,6 +1297,8 @@ impl Reading {
 mod tests {
     use super::*;
     use crate::making::chance::{Dice, dice, hash_of};
+    use crate::making::modes::under_files;
+    use crate::making::seen::faults_of;
     use glint_model::num::saturating_i64;
 
     type Pixel = [i64; 4];
@@ -1458,6 +1399,13 @@ mod tests {
             for way in &READINGS {
                 let theme = way.make(&colors, "Any");
                 assert_eq!(way.make(&colors, "Any"), theme, "{}, seed {seed}", way.id);
+                let shown: &[bool] = match theme.get("mode").and_then(Json::as_str) {
+                    Some("dark") => &[true],
+                    Some("light") => &[false],
+                    _ => &[false, true],
+                };
+                let faults = faults_of(&theme, shown, under_files(&theme)[0]);
+                assert_eq!(faults, [""; 0], "{}, seed {seed}", way.id);
                 let sides = ["light", "dark"].map(|side| theme["style"].get(side).is_some());
                 match theme.get("mode").and_then(Json::as_str) {
                     Some("dark") => assert_eq!(sides, [false, true]),

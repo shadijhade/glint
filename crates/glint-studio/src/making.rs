@@ -3,7 +3,7 @@
 //! picture.
 //!
 //! It was written for a script first, whose numbers and texts behave as JavaScript's do. Where a theme, a name's
-//! shield or a drawing has to come out as it did there, [`js`] has what behaves the same.
+//! shield or a drawing has to come out as it did there, [`js`], [`math`] and [`letters`] have what behaves the same.
 
 pub mod arms;
 pub mod chance;
@@ -41,3 +41,88 @@ pub mod take;
 pub mod taste;
 pub mod theme;
 pub mod wheel;
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsStr;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// The functions of the platform that reckon with another last digit than those of [`super::math`].
+    const INEXACT: [&str; 22] = [
+        "sin()",
+        "cos()",
+        "tan()",
+        "asin()",
+        "acos()",
+        "atan()",
+        "sinh()",
+        "cosh()",
+        "tanh()",
+        "exp()",
+        "exp2()",
+        "ln()",
+        "log2()",
+        "log10()",
+        "cbrt()",
+        "sin_cos()",
+        "to_radians()",
+        "to_degrees()",
+        "atan2(",
+        "hypot(",
+        "powf(",
+        "powi(",
+    ];
+
+    /// Those that take other signs for blank or for letters than [`super::letters`] does.
+    const OTHER_SETS: [&str; 7] = [
+        ".trim()",
+        ".trim_start()",
+        ".trim_end()",
+        ".split_whitespace()",
+        "is_whitespace",
+        "is_alphabetic",
+        "is_alphanumeric",
+    ];
+
+    fn sources(folder: &Path, all: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(folder).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                sources(&path, all);
+            } else if path.extension().is_some_and(|ending| ending == "rs") {
+                all.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_is_reckoned_or_read_with_functions_that_are_not_those_of_the_script() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut all = Vec::new();
+        for part in ["making", "pages"] {
+            sources(&source.join(part), &mut all);
+        }
+        assert!(all.len() > 100, "only {} files were found", all.len());
+        let mut wrong = Vec::new();
+        for path in all.iter().filter(|path| !path.ends_with("math.rs")) {
+            let text = fs::read_to_string(path).unwrap();
+            let mut is_tested = path
+                .file_stem()
+                .and_then(OsStr::to_str)
+                .is_some_and(|name| name.starts_with("tests"));
+            for (nth, line) in text.lines().enumerate() {
+                is_tested |= line == "mod tests {";
+                if line.trim_start().starts_with("//") {
+                    continue;
+                }
+                let reckons = INEXACT.iter().any(|call| line.contains(&format!(".{call}")));
+                let reads = !is_tested && OTHER_SETS.iter().any(|call| line.contains(call));
+                if reckons || reads || line.contains("f64::sin") || line.contains("f64::cos") {
+                    wrong.push(format!("{}:{}: {}", path.display(), nth + 1, line.trim()));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+}

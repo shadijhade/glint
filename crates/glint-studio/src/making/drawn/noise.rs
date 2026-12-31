@@ -1,6 +1,7 @@
 //! Soft chance: numbers that go up and down as hills do, and don't jump. All drawings of a landscape begin with them.
 
 use crate::making::chance::Dice;
+use crate::making::math;
 use glint_model::num::saturating_usize;
 use std::f64::consts::PI;
 use std::rc::Rc;
@@ -24,7 +25,7 @@ pub fn field(throws: &mut Dice, across: f64, down: f64) -> Field {
     let mut slopes = vec![0.0; saturating_usize(across * down * 2.0)];
     for [along, down] in slopes.as_chunks_mut::<2>().0 {
         let way = throws.next() * 2.0 * PI;
-        (*along, *down) = (way.cos(), way.sin());
+        (*along, *down) = (math::cos(way), math::sin(way));
     }
     let slope = move |column: f64, row: f64, x: f64, y: f64| {
         let at = saturating_usize((in_round(row, down) * across + in_round(column, across)) * 2.0);

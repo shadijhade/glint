@@ -6,6 +6,7 @@ use super::options::value_of;
 use crate::making::color::{
     Fill, Lch, color_of, colors_of, each_of, fill_of, is_dark, lch_of, middle, text_of, turned, way_round,
 };
+use crate::making::math;
 use crate::making::modes::{glowing, legible, names, nearness, of, on_wheel, printed, redrawn, repainted, sides_of};
 use crate::making::record::Record;
 use crate::making::theme::{
@@ -163,7 +164,7 @@ fn moved_sign(color: Lch, way: &ColorWay) -> Lch {
     };
     Lch {
         l: color.l,
-        c: color.c * 2.0_f64.powf(0.5 * shift.strength),
+        c: color.c * math::pow(2.0, 0.5 * shift.strength),
         h: color.h + turn,
     }
 }
@@ -235,7 +236,7 @@ fn ground_strength(Lch { l, c, h }: Lch, to: f64, is_paper: bool, way: &ColorWay
     let most = room * on_wheel(table, to);
     let tint = way.shift.tint;
     let more = tint.max(0.0) * if is_paper && !is_night { 0.008 } else { 0.018 };
-    (even * 2.0_f64.powf(tint) + more).min(even.max(most))
+    (even * math::pow(2.0, tint) + more).min(even.max(most))
 }
 
 /// What was made of a light `color`: lighter and weaker where it would look more like sand than that one.
@@ -257,7 +258,7 @@ fn moved_ink(key: &str, color: Lch, way: &ColorWay) -> Lch {
         ..
     } = way;
     let strong = Lch {
-        c: color.c * 2.0_f64.powf(0.6 * shift.tint),
+        c: color.c * math::pow(2.0, 0.6 * shift.tint),
         h: color.h + shift.turn,
         ..color
     };
@@ -304,7 +305,7 @@ fn moved_accent(key: &str, color: Lch, way: &ColorWay) -> Lch {
         0.85 * (glowing(h) - glowing(color.h))
     };
     let l = color.l + brighter;
-    let c = color.c * 2.0_f64.powf(shift.strength);
+    let c = color.c * math::pow(2.0, shift.strength);
     let made = warmed(Lch { l, c, h }, 0.02 * shift.warmth);
     let is_new = key != "accent" && is_far(way_round(color.h, h));
     let most = if is_new {
@@ -349,12 +350,12 @@ fn warmed(Lch { l, c, h }: Lch, warmth: f64) -> Lch {
         return Lch { l, c, h };
     }
     let (turn, warm) = (h * PI / 180.0, 62.0 * PI / 180.0);
-    let red = c * turn.cos() + warmth * warm.cos();
-    let yellow = c * turn.sin() + warmth * warm.sin();
+    let red = c * math::cos(turn) + warmth * math::cos(warm);
+    let yellow = c * math::sin(turn) + warmth * math::sin(warm);
     Lch {
         l,
-        c: red.hypot(yellow),
-        h: turned(yellow.atan2(red) * 180.0 / PI),
+        c: math::hypot2(red, yellow),
+        h: turned(math::atan2(yellow, red) * 180.0 / PI),
     }
 }
 

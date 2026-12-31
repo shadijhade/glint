@@ -6,6 +6,7 @@ use super::noise::{FAR, along, field};
 use super::svg::{Pen, Point, drawing, path, pen};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::making::record::Record;
 use crate::{english, says};
 
@@ -65,7 +66,7 @@ fn pane(how: &How) -> String {
         let (x, y) = (piece.x - size, piece.y - size);
         let (tone, chance) = (tones.next(), tones.next());
         // The light reaches farther to the sides than up, for a window is wide.
-        let straight = ((x - sun_x) * if is_head { 1.0 } else { 0.72 }).hypot(y - sun_y) / reach;
+        let straight = math::hypot2((x - sun_x) * if is_head { 1.0 } else { 0.72 }, y - sun_y) / reach;
         let away = straight + clouds(x / size / 4.0, y / size / 4.0) * 0.25;
         let much = js::round((1.0 - along(away, 0.0, 1.15)) * (0.55 + tone * 0.45) * 20.0) / 20.0;
         let shine = shine_of(piece, size, &mut tones);

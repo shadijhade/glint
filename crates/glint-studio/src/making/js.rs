@@ -1,6 +1,7 @@
 //! Numbers and texts as JavaScript has them. The studio was a script first, and what it made of a seed or a name is
 //! to stay what it was: a number is rounded, cut and written here as it was there.
 
+use super::letters;
 use glint_model::num::{nearest_f64, saturating_i64};
 use serde_json::{Map, Value as Json};
 use std::cmp::Ordering;
@@ -12,7 +13,29 @@ const WRAPS: f64 = 4_294_967_296.0;
 /// `Math.round`: the nearest whole number, and the larger one of two that are as near.
 #[must_use]
 pub fn round(number: f64) -> f64 {
-    (number + 0.5).floor()
+    // Not the floor of the number and a half: that sum is rounded itself, and what is just below a half would go up.
+    let up = number.ceil();
+    if up - 0.5 <= number { up } else { up - 1.0 }
+}
+
+/// `Math.min` of two: the smaller one, and no number where one of them is none.
+#[must_use]
+pub fn smaller(one: f64, other: f64) -> f64 {
+    if one.is_nan() || other.is_nan() {
+        f64::NAN
+    } else {
+        one.min(other)
+    }
+}
+
+/// `Math.max` of two: the larger one, and no number where one of them is none.
+#[must_use]
+pub fn larger(one: f64, other: f64) -> f64 {
+    if one.is_nan() || other.is_nan() {
+        f64::NAN
+    } else {
+        one.max(other)
+    }
 }
 
 /// What a number is for `|`, `^`, `>>` and `Math.imul`: its whole part, wrapped into 32 bits.
@@ -115,18 +138,14 @@ pub fn fixed(number: f64, digits: usize) -> String {
     } else {
         format!("{:.*}", digits, number.abs())
     };
-    let is_nothing = rounded.bytes().all(|sign| sign == b'0' || sign == b'.');
-    if number < 0.0 && !is_nothing {
-        format!("-{rounded}")
-    } else {
-        rounded
-    }
+    // One below 0 keeps its sign, even where nothing is left of it.
+    if number < 0.0 { format!("-{rounded}") } else { rounded }
 }
 
 /// `Number(text)`: the number that is written in `text`, or `NaN`.
 #[must_use]
 pub fn number(text: &str) -> f64 {
-    let text = text.trim();
+    let text = letters::trimmed(text);
     if text.is_empty() {
         return 0.0;
     }
@@ -140,7 +159,8 @@ pub fn number(text: &str) -> f64 {
     }
     for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
         if let Some(digits) = text.strip_prefix(prefix) {
-            return u64::from_str_radix(digits, radix).map_or(f64::NAN, nearest_f64);
+            let is_whole = !digits.is_empty() && digits.chars().all(|digit| digit.is_digit(radix));
+            return if is_whole { whole_of(digits, radix) } else { f64::NAN };
         }
     }
     let is_written = unsigned
@@ -154,16 +174,41 @@ pub fn number(text: &str) -> f64 {
     }
 }
 
-/// `Number.parseInt(text, 16)`: the number that the hexadecimal digits at the beginning of `text` are, or `NaN`.
+/// `Number.parseInt(text, 16)`: the number that the hexadecimal digits at the beginning of `text` are, or `NaN`. A
+/// sign and "0x" may stand before them.
 #[must_use]
 pub fn parse_hex(text: &str) -> f64 {
-    let digits: String = text
-        .trim_start()
-        .chars()
-        .take_while(char::is_ascii_hexdigit)
-        .take(13)
-        .collect();
-    u64::from_str_radix(&digits, 16).map_or(f64::NAN, nearest_f64)
+    let text = text.trim_start_matches(letters::is_space);
+    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let digits = unsigned
+        .strip_prefix("0x")
+        .or_else(|| unsigned.strip_prefix("0X"))
+        .unwrap_or(unsigned);
+    let digits: String = digits.chars().take_while(char::is_ascii_hexdigit).collect();
+    if digits.is_empty() {
+        return f64::NAN;
+    }
+    let size = whole_of(&digits, 16);
+    if text.starts_with('-') { -size } else { size }
+}
+
+/// The number nearest to the whole one that these digits are, however many there are. `radix` is 2, 8 or 16.
+fn whole_of(digits: &str, radix: u32) -> f64 {
+    let bits = radix.ilog2();
+    // The bits from the first one that is set on: as many as are left of a u64 beside one that says whether anything
+    // comes after them. That one settles which way a half goes.
+    let (mut head, mut goes_on, mut left) = (0_u64, false, 0_u32);
+    for digit in digits.chars().filter_map(|digit| digit.to_digit(radix)) {
+        if head >> (62 - bits) == 0 {
+            head = (head << bits) | u64::from(digit);
+        } else {
+            goes_on |= digit != 0;
+            left = left.saturating_add(bits);
+        }
+    }
+    let head = nearest_f64((head << 1) | u64::from(goes_on)) / 2.0;
+    // Each step is exact, up to where the number is larger than any float.
+    (0..left.min(2048)).fold(head, |size, _| size * 2.0)
 }
 
 /// `text.length`: how long a text is as JavaScript counts, where a sign beyond the first 65,536 counts twice.
@@ -307,6 +352,16 @@ mod tests {
             [round(2.5), round(-2.5), round(-2.51), round(0.49), round(-0.2)],
             [3.0, -2.0, -3.0, 0.0, -0.0]
         );
+        // The largest one below a half, and one so large that a half more is rounded up.
+        assert_eq!(
+            [
+                round(0.5_f64.next_down()),
+                round(4_503_599_627_370_497.0),
+                round(4_503_599_627_370_495.5)
+            ],
+            [0.0, 4_503_599_627_370_497.0, 4_503_599_627_370_496.0]
+        );
+        assert!(round(f64::NAN).is_nan() && round(f64::INFINITY) == f64::INFINITY);
         assert_eq!(
             [to_uint32(-1.0), to_uint32(4_294_967_297.9), to_uint32(f64::NAN)],
             [4_294_967_295, 1, 0]
@@ -315,6 +370,12 @@ mod tests {
             [to_int32(2_654_435_769.0), to_int32(-5.9), to_int32(2_147_483_648.0)],
             [-1_640_531_527, -5, i32::MIN]
         );
+    }
+
+    #[test]
+    fn what_is_no_number_is_neither_the_smaller_nor_the_larger_one() {
+        assert_eq!((smaller(1.0, 2.0), larger(1.0, 2.0)), (1.0, 2.0));
+        assert!(smaller(1.0, f64::NAN).is_nan() && larger(f64::NAN, 1.0).is_nan());
     }
 
     #[test]
@@ -346,7 +407,8 @@ mod tests {
             (9.995, 1, "10.0"),
             (0.999_5, 3, "1.000"),
             (99.5, 0, "100"),
-            (-0.000_1, 2, "0.00"),
+            (-0.000_1, 2, "-0.00"),
+            (-0.0, 2, "0.00"),
             (7.123_45, 3, "7.123"),
             (12.0, 2, "12.00"),
         ] {
@@ -366,9 +428,44 @@ mod tests {
             ],
             [90.0, 0.0, 31.0, -150.0, 0.5]
         );
-        assert!(number("90deg").is_nan() && number("nan").is_nan() && number("inf").is_nan() && number("e").is_nan());
-        assert_eq!([parse_hex("1b2430"), parse_hex("ffzz")], [1_778_736.0, 255.0]);
-        assert!(parse_hex("zz").is_nan());
+        for text in ["90deg", "nan", "inf", "e", "0x", "0x+5", "-0x5", "0b12"] {
+            assert!(number(text).is_nan(), "{text}");
+        }
+        // What is blank to a script is no other set than its `\s`.
+        assert_eq!(
+            [number("\u{feff} 90\u{a0}"), number("0b101"), number("0O17")],
+            [90.0, 5.0, 15.0]
+        );
+        assert!(number("90\u{85}").is_nan());
+        assert_eq!(
+            [
+                parse_hex("1b2430"),
+                parse_hex("ffzz"),
+                parse_hex(" -0xFFg"),
+                parse_hex("+a"),
+                parse_hex("00000000000000000ff")
+            ],
+            [1_778_736.0, 255.0, -255.0, 10.0, 255.0]
+        );
+        // With more digits than a float holds, it is the nearest one, and the even one of two that are as near.
+        assert_eq!(
+            [
+                parse_hex("20000000000001"),
+                parse_hex("20000000000003"),
+                parse_hex("200000000000010000000001"),
+                number("0xffffffffffffffffff"),
+                parse_hex(&"f".repeat(400))
+            ]
+            .map(text),
+            [
+                "9007199254740992",
+                "9007199254740996",
+                "9.903520314283044e+27",
+                "4.722366482869645e+21",
+                "Infinity"
+            ]
+        );
+        assert!(parse_hex("zz").is_nan() && parse_hex("-").is_nan() && parse_hex("0x").is_nan());
         assert_eq!(
             (length("a\u{1f600}"), order("\u{1f600}", "\u{ff5e}")),
             (3, Ordering::Less)

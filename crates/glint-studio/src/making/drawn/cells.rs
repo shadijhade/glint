@@ -3,6 +3,7 @@
 use super::noise::in_round;
 use super::svg::Point;
 use crate::making::chance::Dice;
+use crate::making::math;
 use glint_model::num::saturating_usize;
 
 /// One piece: where its middle is, and its corners from there.
@@ -77,7 +78,7 @@ pub fn cells_of(throws: &mut Dice, ground: &Break) -> Vec<Cell> {
             let other = middle_at(in_round(other_row, down) * across + in_round(other_column, across));
             let to_x = other[0] + (other_column / across).floor() * wide - x;
             let to_y = other[1] + (other_row / down).floor() * high - y;
-            let long = to_x.hypot(to_y);
+            let long = math::hypot2(to_x, to_y);
             corners = cut(&corners, to_x / long, to_y / long, long / 2.0 - gap);
         }
         cells.push(Cell { x, y, corners });

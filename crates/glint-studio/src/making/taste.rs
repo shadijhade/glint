@@ -3,6 +3,8 @@
 
 use super::color::{lch_of, middle};
 use super::fits::{chosen, style_on, tags_for};
+use super::js::{larger, smaller};
+use super::math;
 use super::modes::of;
 use super::record::Record;
 use super::theme::{Seen, Theme};
@@ -66,24 +68,6 @@ fn known_of(traits: &Traits, name: &str) -> f64 {
     traits.get(name).copied().unwrap_or(0.0)
 }
 
-/// The larger of two numbers, and no number if one of them is none.
-fn larger(one: f64, other: f64) -> f64 {
-    if one.is_nan() || other.is_nan() {
-        f64::NAN
-    } else {
-        one.max(other)
-    }
-}
-
-/// The smaller of two numbers, and no number if one of them is none.
-fn smaller(one: f64, other: f64) -> f64 {
-    if one.is_nan() || other.is_nan() {
-        f64::NAN
-    } else {
-        one.min(other)
-    }
-}
-
 /// What a side of `theme` is like, from 0 to 1 for each trait. All its colors are `seen`.
 #[must_use]
 pub fn traits_of(theme: &Theme, is_dark: bool, seen: &Seen) -> Traits {
@@ -94,7 +78,7 @@ pub fn traits_of(theme: &Theme, is_dark: bool, seen: &Seen) -> Traits {
         traits.set(tag.tag, smaller(1.0, tag.points));
     }
     for (name, hue) in HUES {
-        let near = larger(0.0, ((accent.h - hue) * PI / 180.0).cos());
+        let near = larger(0.0, math::cos((accent.h - hue) * PI / 180.0));
         traits.set(name, near * smaller(1.0, accent.c / STRONG));
     }
     for (key, all) in LEVELS {
@@ -115,7 +99,7 @@ pub fn liking(taste: &Taste, traits: &Traits) -> f64 {
 /// The taste after `one` was taken and `other` was left. The less that was to be expected, the more it says.
 #[must_use]
 pub fn answered(taste: &Taste, one: &Traits, other: &Traits) -> Taste {
-    let surprise = 1.0 / (1.0 + (liking(taste, one) - liking(taste, other)).exp());
+    let surprise = 1.0 / (1.0 + math::exp(liking(taste, one) - liking(taste, other)));
     let (mut likes, mut asked) = (taste.likes.clone(), taste.asked.clone());
     for (name, much) in one.iter() {
         let apart = much - much_of(other, name);
@@ -227,14 +211,9 @@ mod tests {
     /// What the script makes of looks and answers, line by line.
     const GOLD: &str = include_str!("gold/basex_taste.txt");
 
-    /// A number with twelve digits after the point as the script writes it: with its sign even where nothing is left
-    /// of it.
+    /// A number with twelve digits after the point.
     fn near(number: f64) -> String {
-        if number < 0.0 {
-            format!("-{}", js::fixed(-number, 12))
-        } else {
-            js::fixed(number, 12)
-        }
+        js::fixed(number, 12)
     }
 
     fn nearly(traits: &Traits) -> String {

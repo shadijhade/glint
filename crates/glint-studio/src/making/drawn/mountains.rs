@@ -5,6 +5,7 @@ use super::noise::{FAR, Field, field};
 use super::svg::{Pen, Point, blend, drawing, glow, graded, path, pen, tag};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::saturating_u32;
 
@@ -180,7 +181,7 @@ fn ridge_of(land: &Field, nth: f64, rough: f64, lie: &Lie) -> Vec<Point> {
             times *= 2.1;
         }
         let from_peak = (x - peak[0]) / peak[1];
-        let main = (-(from_peak * from_peak)).exp();
+        let main = math::exp(-(from_peak * from_peak));
         ridge.push([x, foot - tall * (0.2 + sum * 1.1 + main * 0.6)]);
         x += step;
     }

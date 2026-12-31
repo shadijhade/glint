@@ -5,6 +5,7 @@ use super::noise::field;
 use super::svg::{Pen, blend, drawing, glow, graded, path, pen, short, tag};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 
 /// Draws a city by night.
@@ -105,7 +106,7 @@ fn sky(throws: &mut Dice, is_head: bool) -> String {
     };
     let mut stars = pen();
     for _ in 0..60 {
-        stars.dot(throws.between(from, wide), throws.next().powf(1.5) * high * 0.6);
+        stars.dot(throws.between(from, wide), math::pow(throws.next(), 1.5) * high * 0.6);
     }
     let (mut moon, tip) = (pen(), size * 0.92);
     moon.move_to(x - tip * 0.42, y - tip)
@@ -154,7 +155,7 @@ fn row_of(seed: &str, near: f64, nth: f64, how: &How, place: &Place) -> Row {
         let (slim, much) = if throws.does(0.13) { (0.7, 1.35) } else { (1.0, 1.0) };
         let wide = js::round((3.0 + broad * 0.05) * throws.between(0.7, 1.7) * slim + 1.0) * 14.0 * size;
         let off = (x - place.middle) / place.reach;
-        let main = (-(off * off)).exp();
+        let main = math::exp(-(off * off));
         let usual = tall * (0.17 + main * 0.6 + land(x / 170.0 / size, 0.0) * 0.14);
         let high = usual * throws.between(0.62, 1.1) * much;
         let top = foot - high.max(FLOOR * 2.4 * size);

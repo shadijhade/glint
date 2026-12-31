@@ -1,7 +1,7 @@
 //! A drawing of a theme as a pad, to go on with it: one that is made of whole cells, whoever wrote it.
 
-use super::pad::{Ink, Pad, SIZES, larger, smaller};
-use crate::making::js;
+use super::pad::{Ink, Pad, SIZES};
+use crate::making::js::{self, larger, smaller};
 use crate::making::letters::{is_word, trimmed};
 use glint_model::num::{nearest_f64, saturating_usize};
 

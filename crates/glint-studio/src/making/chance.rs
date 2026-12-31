@@ -1,6 +1,7 @@
 //! Chance that can be had again: the same seed gives the same numbers, and so the same theme.
 
 use super::js::to_uint32;
+use super::math;
 use glint_model::num::{nearest_f64, saturating_usize};
 use std::hash::{BuildHasher, Hasher};
 
@@ -88,8 +89,8 @@ impl Dice {
 
     /// Around 0 and seldom far from it: two of three times nearer than 1.
     pub fn bell(&mut self) -> f64 {
-        let far = (-2.0 * (1.0 - self.next()).ln()).sqrt();
-        far * (2.0 * std::f64::consts::PI * self.next()).cos()
+        let far = (-2.0 * math::ln(1.0 - self.next())).sqrt();
+        far * math::cos(2.0 * std::f64::consts::PI * self.next())
     }
 }
 

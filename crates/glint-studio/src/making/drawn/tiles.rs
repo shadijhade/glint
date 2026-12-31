@@ -6,6 +6,7 @@ use super::noise::{FAR, along, field, in_round};
 use super::svg::{Point, drawing, path, pen};
 use crate::making::chance::dice_of;
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::saturating_usize;
 use std::collections::HashMap;
@@ -105,12 +106,12 @@ struct Net {
 
 /// How far the middle of a side is from the middle of a shape.
 fn beside_of(sides: f64) -> f64 {
-    0.5 / (HALF / sides).tan()
+    0.5 / math::tan(HALF / sides)
 }
 
 /// How far a corner is from the middle of a shape.
 fn corner_of(sides: f64) -> f64 {
-    0.5 / (HALF / sides).sin()
+    0.5 / math::sin(HALF / sides)
 }
 
 /// A net with its largest shapes as the cells of a honeycomb stand, one `step` apart, and the others `around` each.
@@ -133,8 +134,8 @@ fn honeycomb(step: f64, scale: f64, around: &[Shape]) -> Net {
 fn shape_at(sides: f64, far: f64, way: f64, turn: f64) -> Shape {
     Shape {
         sides,
-        x: ((way / 180.0) * HALF).cos() * far,
-        y: ((way / 180.0) * HALF).sin() * far,
+        x: math::cos((way / 180.0) * HALF) * far,
+        y: math::sin((way / 180.0) * HALF) * far,
         turn: (turn / 180.0) * HALF,
     }
 }
@@ -242,9 +243,9 @@ fn wall(how: &How, net: &Net, on: &Wall) -> String {
         }
         let gone = 1.0 - here;
         let loose = if is_tile { 0.0 } else { gone * gone };
-        let to_x = x + (way * 2.0 * HALF).cos() * far * loose * unit_x;
-        let to_y = y + (way * 2.0 * HALF).sin() * far * loose * unit_y;
-        let (cos, sin) = ((turn * loose * 1.5).cos(), (turn * loose * 1.5).sin());
+        let to_x = x + math::cos(way * 2.0 * HALF) * far * loose * unit_x;
+        let to_y = y + math::sin(way * 2.0 * HALF) * far * loose * unit_y;
+        let (cos, sin) = (math::cos(turn * loose * 1.5), math::sin(turn * loose * 1.5));
         let Some(of_kind) = piece.kind.checked_rem(colors.len()).and_then(|at| lines.get_mut(at)) else {
             continue;
         };
@@ -355,7 +356,10 @@ fn meet(corners: &mut Corners, shape: &Shape) {
     let mut nth = 0.0;
     while nth < sides {
         let way = turn + ((2.0 * nth + 1.0) * HALF) / sides;
-        let (at_x, at_y) = (x + way.cos() * corner_of(sides), y + way.sin() * corner_of(sides));
+        let (at_x, at_y) = (
+            x + math::cos(way) * corner_of(sides),
+            y + math::sin(way) * corner_of(sides),
+        );
         let name = format!(
             "{} {}",
             js::text(js::round(at_x * 100.0)),
@@ -381,15 +385,15 @@ fn meet(corners: &mut Corners, shape: &Shape) {
 
 /// How far the hollows of a star are from the corner of the net that each points to.
 fn hollow_of(sides: f64, angle: f64) -> f64 {
-    (0.5 * angle.sin()) / (angle - HALF / sides).cos()
+    (0.5 * math::sin(angle)) / math::cos(angle - HALF / sides)
 }
 
 /// The star in a shape of the net. One of the largest has a smaller star in it.
 #[expect(clippy::float_cmp, reason = "both are whole numbers: how many sides a shape has")]
 fn stars_of(shape: &Shape, angle: f64, joint: f64, is_largest: bool) -> Vec<Piece> {
     let Shape { sides, turn, x, y } = *shape;
-    let far = beside_of(sides) - joint / angle.cos();
-    let near = corner_of(sides) - hollow_of(sides, angle) - joint / (angle - HALF / sides).cos();
+    let far = beside_of(sides) - joint / math::cos(angle);
+    let near = corner_of(sides) - hollow_of(sides, angle) - joint / math::cos(angle - HALF / sides);
     if far < 0.08 {
         return Vec::new();
     }
@@ -428,7 +432,7 @@ fn star_of(sides: f64, far: f64, near: f64, turn: f64) -> Vec<Point> {
     let (mut at, mut is_point) = (0.0, true);
     while at < sides * 2.0 {
         let (way, long) = (turn + (at * HALF) / sides, if is_point { far } else { near });
-        all.push([way.cos() * long, way.sin() * long]);
+        all.push([math::cos(way) * long, math::sin(way) * long]);
         at += 1.0;
         is_point = !is_point;
     }
@@ -442,11 +446,11 @@ fn between_of(around: &[Met], angle: f64, joint: f64) -> Vec<Point> {
     sorted
         .into_iter()
         .flat_map(|&Met { way, sides }| {
-            let hollow = hollow_of(sides, angle) - joint / (angle - HALF / sides).cos();
-            let (side, beside) = (way + HALF / 2.0 - HALF / sides, 0.5 - joint / angle.sin());
+            let hollow = hollow_of(sides, angle) - joint / math::cos(angle - HALF / sides);
+            let (side, beside) = (way + HALF / 2.0 - HALF / sides, 0.5 - joint / math::sin(angle));
             [
-                [way.cos() * hollow, way.sin() * hollow],
-                [side.cos() * beside, side.sin() * beside],
+                [math::cos(way) * hollow, math::sin(way) * hollow],
+                [math::cos(side) * beside, math::sin(side) * beside],
             ]
         })
         .collect()

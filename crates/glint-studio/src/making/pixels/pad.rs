@@ -47,24 +47,6 @@ pub(super) fn is_drawn(ink: Option<&Ink>) -> bool {
     ink.is_some_and(|ink| !ink.is_empty())
 }
 
-/// The smaller of two, and no number where one of them is none.
-pub(super) fn smaller(one: f64, other: f64) -> f64 {
-    if one.is_nan() || other.is_nan() {
-        f64::NAN
-    } else {
-        one.min(other)
-    }
-}
-
-/// The larger of two, and no number where one of them is none.
-pub(super) fn larger(one: f64, other: f64) -> f64 {
-    if one.is_nan() || other.is_nan() {
-        f64::NAN
-    } else {
-        one.max(other)
-    }
-}
-
 /// The cells that have a side in common with the one at this place.
 #[must_use]
 pub fn besides(x: f64, y: f64) -> [[f64; 2]; 4] {

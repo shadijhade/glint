@@ -316,22 +316,6 @@ fn parts_in(letters: &[char]) -> Vec<Part> {
     parts
 }
 
-/// "#rrggbb" as [`hex_of`] writes it, but with "NaN" for a part that is no number: what is no color doesn't look
-/// like black then.
-fn hex_written(rgb: [f64; 3]) -> String {
-    if rgb.iter().all(|part| !part.is_nan()) {
-        return hex_of(rgb);
-    }
-    let two = |part: f64| {
-        if part.is_nan() {
-            return "NaN".to_owned();
-        }
-        hex_of([part; 3]).chars().skip(1).take(2).collect()
-    };
-    let [red, green, blue] = rgb.map(two);
-    format!("#{red}{green}{blue}")
-}
-
 /// The color that these numbers are in one of the ways of CSS.
 fn of_numbers(name: &str, numbers: &[char]) -> Option<String> {
     let parts = parts_in(numbers);
@@ -339,10 +323,8 @@ fn of_numbers(name: &str, numbers: &[char]) -> Option<String> {
         return None;
     };
     Some(match name {
-        "rgb" => hex_written([first.share(255.0), second.share(255.0), third.share(255.0)]),
+        "rgb" => hex_of([first.share(255.0), second.share(255.0), third.share(255.0)]),
         "hsl" => of_hsl(first.turn(), second.share(100.0), third.share(100.0)),
-        // A turn without an end is no place on the wheel, and without a place no part of a color is a number.
-        _ if !third.turn().is_finite() => hex_written([f64::NAN; 3]),
         _ => color_of(Lch {
             l: first.share(1.0),
             c: 0.4 * second.share(0.4),
@@ -358,7 +340,7 @@ fn of_hsl(hue: f64, strength: f64, light: f64) -> String {
         let at = (((nth + hue / 30.0) % 12.0) + 12.0) % 12.0;
         light - reach * (at - 3.0).min(9.0 - at).clamp(-1.0, 1.0)
     };
-    hex_written([part(0.0), part(8.0), part(4.0)])
+    hex_of([part(0.0), part(8.0), part(4.0)])
 }
 
 #[cfg(test)]

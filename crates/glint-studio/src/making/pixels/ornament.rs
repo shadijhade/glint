@@ -2,8 +2,10 @@
 //! all four sides, and in a mirror.
 
 use super::creature::Dyes;
-use super::pad::{Ink, Pad, larger, pad_of};
+use super::pad::{Ink, Pad, pad_of};
 use crate::making::chance::Dice;
+use crate::making::js::larger;
+use crate::making::math;
 use glint_model::num::saturating_usize;
 use std::f64::consts::PI;
 
@@ -48,17 +50,17 @@ pub fn ornament(chance: &mut Dice, dyes: &Dyes) -> Pad {
     let is_straight = chance.does(0.5);
     let deep = chance.between(0.05, 0.22);
     // How far the ornament goes at a turn, and whether a petal is there: 1 in the middle of one, and -1 between two.
-    let petal_at = |turn: f64| (petals * turn).cos() * if is_straight { 1.0 } else { -1.0 };
+    let petal_at = |turn: f64| math::cos(petals * turn) * if is_straight { 1.0 } else { -1.0 };
     let rim_at = |turn: f64| 1.0 - deep + deep * petal_at(turn);
     let turns = (0..46).map(|degrees| (f64::from(degrees) * PI) / 180.0);
     let widest = turns
-        .map(|turn| rim_at(turn) * turn.cos())
+        .map(|turn| rim_at(turn) * math::cos(turn))
         .fold(f64::NEG_INFINITY, larger);
     pad_of(saturating_usize(SIDE), |x, y| {
         let aside = [x, y].map(|at| (at + 0.5 - SIDE / 2.0).abs());
         let (near, far) = (aside[0].min(aside[1]), aside[0].max(aside[1]));
-        let turn = near.atan2(far);
-        let out = near.hypot(far) / REACH;
+        let turn = math::atan2(near, far);
+        let out = math::hypot2(near, far) / REACH;
         if out * widest > rim_at(turn) {
             return None;
         }

@@ -2,6 +2,7 @@
 
 use super::color::{Rgb, distance, each_of, hex_of, is_color, light, middle, rgb_of};
 use super::letters;
+use super::math;
 use super::modes::{has_at, is_word, of, says};
 use super::theme::{SIGNS, Seen, Theme, side_of, style_of, with_colors};
 use crate::english;
@@ -101,7 +102,7 @@ fn linear(part: f64) -> f64 {
     if part <= 0.040_45 {
         part / 12.92
     } else {
-        ((part + 0.055) / 1.055).powf(2.4)
+        math::pow((part + 0.055) / 1.055, 2.4)
     }
 }
 
@@ -109,7 +110,7 @@ fn curved(part: f64) -> f64 {
     if part <= 0.003_130_8 {
         part * 12.92
     } else {
-        1.055 * part.powf(1.0 / 2.4) - 0.055
+        1.055 * math::pow(part, 1.0 / 2.4) - 0.055
     }
 }
 

@@ -5,6 +5,7 @@ use super::noise::{FAR, Field, field, rough};
 use super::svg::{Point, Value, both, drawing, path, pen, tag};
 use crate::making::chance::dice_of;
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use std::f64::consts::PI;
 
@@ -63,14 +64,14 @@ fn draw(how: &How) -> String {
 fn edge_in_scene(waves: &Field, near: f64, [x, y]: Point, how: &How) -> Vec<Point> {
     let (sheets, strong, reach) = (how.value("sheets"), how.value("wavy"), how.value("reach"));
     let (least, most) = (120.0 + 800.0 / sheets, 1000.0 + reach * 11.0);
-    let far = most + (least - most) * near.powf(0.8);
+    let far = most + (least - most) * math::pow(near, 0.8);
     let mut edge = Vec::new();
     let mut at = 0.0;
     while at < 24.0 {
         let way = PI * (0.7 + (at / 23.0) * 1.1);
         // Each sheet is cut nearly as the one below it, or their edges would cross.
         let long = far * (1.0 + waves(way * 1.25, near * 1.7) * strong * 0.0072);
-        edge.push([x + way.cos() * long, y + way.sin() * long]);
+        edge.push([x + math::cos(way) * long, y + math::sin(way) * long]);
         at += 1.0;
     }
     edge

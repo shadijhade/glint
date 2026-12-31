@@ -5,6 +5,7 @@ use super::noise::{FAR, Field, field, in_round, rough, within};
 use super::svg::{Pen, Point, drawing, path, pen};
 use crate::making::chance::dice_of;
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::{nearest_f64, saturating_usize};
 
@@ -141,8 +142,8 @@ fn ink_of(color: &str, gap: f64, ink: &dyn Fn(f64, f64) -> f64, places: &[Point]
 
 /// Places in rows that are turned by an angle, and that go over all edges.
 fn places_of(wide: f64, high: f64, gap: f64, turn: f64) -> Vec<Point> {
-    let (cos, sin) = (turn.cos(), turn.sin());
-    let far = (wide.hypot(high) / 2.0 / gap).ceil() + 1.0;
+    let (cos, sin) = (math::cos(turn), math::sin(turn));
+    let far = (math::hypot2(wide, high) / 2.0 / gap).ceil() + 1.0;
     let mut places = Vec::new();
     let mut row = -far;
     while row <= far {

@@ -6,6 +6,7 @@ use crate::making::color::{
     Fill, Lch, changed, colors_of, contrast, fill_of, lch_of, middle, mixed, readable, way_round,
 };
 use crate::making::js;
+use crate::making::math;
 use glint_model::num::{nearest_f64, saturating_usize};
 use std::f64::consts::PI;
 
@@ -80,7 +81,7 @@ fn rays(stage: &Stage, paint: &Paint, throws: &mut Dice) -> String {
     let Stage { wide, high, top, .. } = *stage;
     let (x, y) = (wide * throws.between(0.7, 0.8), top + 40.0);
     let (far, step) = (wide + high, PI / 14.0);
-    let at = |turn: f64| format!("{} {}", n(x + turn.cos() * far), n(y + turn.sin() * far));
+    let at = |turn: f64| format!("{} {}", n(x + math::cos(turn) * far), n(y + math::sin(turn) * far));
     let all = (0..14_u32).map(|nth| {
         let begins = f64::from(nth * 2);
         format!(

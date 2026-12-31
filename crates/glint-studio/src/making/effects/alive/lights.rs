@@ -6,6 +6,7 @@ use crate::making::effects::living::Layer::{Files, Head, Window};
 use crate::making::effects::living::Moves::{Drifts, Floats, Glows};
 use crate::making::effects::living::{Alive, Living};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use std::f64::consts::PI;
 use std::sync::LazyLock;
@@ -126,7 +127,10 @@ fn embers() -> String {
     let (mut small, mut large) = (pen(), pen());
     for _ in 0..26 {
         // The higher they are, the fewer there are.
-        let (x, y) = (throws.between(10.0, 590.0), 300.0 - throws.next().powf(1.7) * 290.0);
+        let (x, y) = (
+            throws.between(10.0, 590.0),
+            300.0 - math::pow(throws.next(), 1.7) * 290.0,
+        );
         if throws.does(0.3) {
             large.circle(x, y, throws.between(2.2, 3.4));
         } else {
@@ -236,15 +240,15 @@ fn curtain(seed: &str, color: &str, id: &str) -> String {
         throws.between(0.0, 6.0),
         throws.between(0.0, 6.0),
     );
-    let foot_at = |x: f64| 300.0 + (x / 210.0 + first).sin() * 58.0 + (x / 83.0 + second).sin() * 22.0;
+    let foot_at = |x: f64| 300.0 + math::sin(x / 210.0 + first) * 58.0 + math::sin(x / 83.0 + second) * 22.0;
     let ray = |nth: f64| {
         let x = nth * 20.0;
         // Each leans so that its foot ends where the next one begins.
-        let lean = ((foot_at(x + 20.0) - foot_at(x)).atan2(20.0) * 180.0) / PI;
-        let long = 150.0 + (x / 57.0 + third).sin() * 46.0 + throws.between(0.0, 70.0);
+        let lean = (math::atan2(foot_at(x + 20.0) - foot_at(x), 20.0) * 180.0) / PI;
+        let long = 150.0 + math::sin(x / 57.0 + third) * 46.0 + throws.between(0.0, 70.0);
         // It is thin at both ends, and in folds between them.
-        let ends = ((PI * (nth + 0.5)) / 80.0).sin().powf(0.7);
-        let much = ends * (0.5 + 0.34 * (x / 71.0 + second).sin() + throws.between(-0.06, 0.06));
+        let ends = math::pow(math::sin((PI * (nth + 0.5)) / 80.0), 0.7);
+        let much = ends * (0.5 + 0.34 * math::sin(x / 71.0 + second) + throws.between(-0.06, 0.06));
         let place = format!(
             "translate({} {})skewY({})",
             js::text(x),

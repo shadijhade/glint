@@ -5,6 +5,7 @@ use super::noise::{FAR, along, field};
 use super::svg::{Pen, Point, both, drawing, glow, path, pen, tag};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use std::sync::LazyLock;
 
@@ -196,14 +197,14 @@ fn bulrushes(throws: &mut Dice, how: &How, shore: &Shore) -> String {
     let (mut stalks, mut tops) = (pen(), pen());
     let mut nth = 0.0;
     while nth < heads {
-        let x = from + (0.12 + throws.next().powf(0.6) * 0.88) * (wide - from);
+        let x = from + (0.12 + math::pow(throws.next(), 0.6) * 0.88) * (wide - from);
         let high = tall * throws.between(0.86, 1.12) * rise(x).max(0.5);
         let lean = high * (wind * 0.0016 + throws.between(-0.05, 0.05));
         let (top_x, top_y) = (x + lean, foot - high);
         let (bend_x, bend_y) = (x + lean * 0.2, foot - high * 0.6);
         stalks.move_to(x, foot).bend([bend_x, bend_y], top_x, top_y);
         // The head lies on the stalk, a little under its end.
-        let long = (top_x - bend_x).hypot(top_y - bend_y);
+        let long = math::hypot2(top_x - bend_x, top_y - bend_y);
         let (way_x, way_y) = ((top_x - bend_x) / long, (top_y - bend_y) / long);
         let (low, end) = (broad * 6.5, broad * 1.9);
         tops.move_to(top_x - way_x * low, top_y - way_y * low)

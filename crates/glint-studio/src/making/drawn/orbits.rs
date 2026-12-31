@@ -4,6 +4,7 @@ use super::maker::{HEAD, How, Maker, SCENE, Use, behind_name, slider};
 use super::svg::{Point, Value, both, drawing, glow, graded, path, pen, short, tag};
 use crate::making::chance::{Dice, dice_of};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::{saturating_u32, saturating_usize};
 use std::f64::consts::PI;
@@ -125,7 +126,7 @@ fn system_of(how: &How, lie: &Lie) -> String {
         let beyond = if nth >= belt_at && belt > 0.0 { 0.5 } else { 0.0 };
         let far = 170.0 + (nth + throws.between(0.1, 0.5) + beyond) * gap;
         let wide = (14.0 + size * 0.7)
-            * (0.35 + 0.85 * ((PI * (nth + 1.4)) / (planets + 1.6)).sin())
+            * (0.35 + 0.85 * math::sin((PI * (nth + 1.4)) / (planets + 1.6)))
             * throws.between(0.7, 1.15);
         Planet { nth, far, wide, throws }
     };
@@ -184,11 +185,14 @@ fn system_of(how: &How, lie: &Lie) -> String {
 /// A place on the way of a planet that is in the drawing, and as far as can be from the other planets.
 fn free_of(throws: &mut Dice, far: f64, flat: f64, others: &[Point], [wide, high]: [f64; 2], lie: &Lie) -> Point {
     let Lie { x, y, turn, scale } = *lie;
-    let (cos, sin) = (((turn * PI) / 180.0).cos() * scale, ((turn * PI) / 180.0).sin() * scale);
+    let (cos, sin) = (
+        math::cos((turn * PI) / 180.0) * scale,
+        math::sin((turn * PI) / 180.0) * scale,
+    );
     let (mut best, mut place) = (f64::NEG_INFINITY, [far, 0.0]);
     for _ in 0..40 {
         let way = throws.between(0.0, 2.0 * PI);
-        let (to_x, to_y) = (way.cos() * far, way.sin() * far * flat);
+        let (to_x, to_y) = (math::cos(way) * far, math::sin(way) * far * flat);
         let (seen_x, seen_y) = (x + to_x * cos - to_y * sin, y + to_x * sin + to_y * cos);
         let edge = seen_x
             .min(wide - seen_x)
@@ -196,7 +200,7 @@ fn free_of(throws: &mut Dice, far: f64, flat: f64, others: &[Point], [wide, high
             .min((1.0 - seen_y / high) * wide);
         let near = others
             .iter()
-            .map(|[other_x, other_y]| (to_x - other_x).hypot(to_y - other_y))
+            .map(|[other_x, other_y]| math::hypot2(to_x - other_x, to_y - other_y))
             .fold(700.0, f64::min);
         let good = near + (edge - wide * 0.09).min(0.0) * 20.0;
         if good > best {
@@ -211,7 +215,7 @@ fn world(throws: &mut Dice, nth: f64, x: f64, y: f64, size: f64, thin: f64) -> S
     let (kind, lean) = (throws.next(), throws.between(-30.0, 30.0));
     let color = saturating_usize(nth) % COLORS.len();
     let lines = says!["fill": "none", "stroke": COLORS[color].day, "stroke-linecap": "round"];
-    let toward = short((y.atan2(x) * 180.0) / PI - 90.0, 0);
+    let toward = short((math::atan2(y, x) * 180.0) / PI - 90.0, 0);
     let says = says![
         "r": size,
         "fill": format!("url(#p{color})"),
@@ -273,7 +277,7 @@ fn stripes(size: f64) -> String {
 
 fn moon(size: f64, way: f64, thin: f64, lines: &[(&str, Value)]) -> String {
     let far = size * 1.6 + 8.0;
-    let place = says!["cx": way.cos() * far, "cy": way.sin() * far];
+    let place = says!["cx": math::cos(way) * far, "cy": math::sin(way) * far];
     let round = both(
         &both(&says!["r": far], lines),
         &says!["stroke-opacity": 0.4, "stroke-width": thin * 0.8],
@@ -289,7 +293,7 @@ fn stones(throws: &mut Dice, far: f64, flat: f64, many: f64) -> String {
     while nth < many * 3.0 {
         let (way, away) = (throws.between(0.0, 2.0 * PI), far + throws.bell() * 17.0);
         let lines = if throws.does(0.25) { &mut large } else { &mut small };
-        lines.dot(way.cos() * away, way.sin() * away * flat);
+        lines.dot(math::cos(way) * away, math::sin(way) * away * flat);
         nth += 1.0;
     }
     let look = says!["stroke": "@text", "stroke-opacity": 0.5, "stroke-linecap": "round"];

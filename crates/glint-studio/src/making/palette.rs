@@ -7,6 +7,8 @@ use super::color::{
     text_of, turned, way_round,
 };
 use super::harmony::{Five, brightest, strength_of, with_strength};
+use super::js::{larger, smaller};
+use super::math;
 use super::theme::{Palette, SIGNS, Seen};
 use crate::english;
 use std::f64::consts::PI;
@@ -261,24 +263,6 @@ fn clamp(value: f64) -> f64 {
     value.clamp(0.0, 1.0)
 }
 
-/// The smaller of two, and no number where one of them is none.
-fn smaller(one: f64, other: f64) -> f64 {
-    if one.is_nan() || other.is_nan() {
-        f64::NAN
-    } else {
-        one.min(other)
-    }
-}
-
-/// The larger of two, and no number where one of them is none.
-fn larger(one: f64, other: f64) -> f64 {
-    if one.is_nan() || other.is_nan() {
-        f64::NAN
-    } else {
-        one.max(other)
-    }
-}
-
 /// The number that is so far, from 0 to 1, on the way from one to another.
 fn between(from: f64, to: f64, far: f64) -> f64 {
     from + (to - from) * far
@@ -310,7 +294,7 @@ fn shaded(h: f64, l: f64) -> f64 {
     if way.abs() >= AROUND {
         return h;
     }
-    turned(h + 28.0 * (way / 8.0).tanh() * (1.0 - way.abs() / AROUND) * shade(l))
+    turned(h + 28.0 * math::tanh(way / 8.0) * (1.0 - way.abs() / AROUND) * shade(l))
 }
 
 /// A color so light and so strong, but weaker than the strongest that a screen has there, and much so for a mustard.
@@ -354,7 +338,7 @@ fn legible(color: Lch, on: &[String], least: f64) -> String {
 
 /// How much of a color is seen in what is made of it: nothing of a gray, and soon much.
 fn vivid(color: Lch) -> f64 {
-    strength_of(color).powf(0.4)
+    math::pow(strength_of(color), 0.4)
 }
 
 /// How strong a color has to be to look as strong as others do: more for a pale yellow, and less for green and aqua.
@@ -375,7 +359,7 @@ fn beside(ground: Lch, color: Lch) -> f64 {
 /// the gray that is between two opposite colors looks dirty.
 fn towards(ground: &str, block: &str, far: f64) -> String {
     let (from, to) = (lch_of(ground), lch_of(block));
-    let alike = larger(0.0, (way_round(from.h, to.h) * PI / 180.0).cos());
+    let alike = larger(0.0, math::cos(way_round(from.h, to.h) * PI / 180.0));
     let c = to.c * far + from.c * alike * (1.0 - far);
     let pale = color_of(Lch {
         l: between(from.l, to.l, far),
@@ -444,9 +428,9 @@ fn strengths_of(ground: Lch, wish: Wish) -> Strengths {
     let (part, deep) = (wish.tint / 100.0, wish.depth / 100.0);
     let all = vivid(ground) * even(ground.h, wish.is_dark);
     let window = if wish.is_dark {
-        DARK.strong.window * part.powf(1.5) * all
+        DARK.strong.window * math::pow(part, 1.5) * all
     } else {
-        LIGHT.strong.window * part.powf(1.6) * between(0.75, 1.25, deep) * all
+        LIGHT.strong.window * math::pow(part, 1.6) * between(0.75, 1.25, deep) * all
     };
     let calm = if wish.is_dark {
         window * between(0.45, 0.3, rise(wish.tint, 50.0, 100.0))
@@ -455,7 +439,7 @@ fn strengths_of(ground: Lch, wish: Wish) -> Strengths {
     };
     Strengths {
         window,
-        sheet: between(calm, window, (1.0 - deep).powf(3.0)),
+        sheet: between(calm, window, math::pow(1.0 - deep, 3.0)),
     }
 }
 

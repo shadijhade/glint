@@ -313,22 +313,6 @@ fn part_at(text: &str) -> Option<(usize, f64)> {
     (!much.is_empty() && rest.starts_with("</real>")).then(|| (which, js::number(much)))
 }
 
-/// "#rrggbb" as [`hex_of`] writes it, but with "NaN" for a part that is no number. So a color with a part that a
-/// file writes wrongly is none, and doesn't pass for a darker one.
-fn hex_written(rgb: [f64; 3]) -> String {
-    if rgb.iter().all(|part| !part.is_nan()) {
-        return hex_of(rgb);
-    }
-    let two = |part: f64| {
-        if part.is_nan() {
-            return "NaN".to_owned();
-        }
-        hex_of([part; 3]).chars().skip(1).take(2).collect()
-    };
-    let [red, green, blue] = rgb.map(two);
-    format!("#{red}{green}{blue}")
-}
-
 fn in_iterm(text: &str) -> Scheme {
     let mut scheme = Scheme::new();
     let mut rest = text;
@@ -345,7 +329,7 @@ fn in_iterm(text: &str) -> Scheme {
             rgb[which] = much;
         }
         if let Some(place) = place_of(key, "") {
-            scheme.set(place, hex_written(rgb));
+            scheme.set(place, hex_of(rgb));
         }
         rest = from.get(length..).unwrap_or_default();
     }

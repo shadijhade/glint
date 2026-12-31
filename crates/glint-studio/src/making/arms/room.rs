@@ -4,6 +4,7 @@ use super::charges::{CHARGES, Charge, path_of, size_of};
 use super::shields::{Place, SHAPES, Shield};
 use crate::making::drawn::svg::Point;
 use crate::making::js;
+use crate::making::math;
 use glint_model::num::saturating_usize;
 use std::borrow::Cow;
 use std::f64::consts::PI;
@@ -95,7 +96,7 @@ fn side_of(shield: &Shield) -> Vec<Point> {
     let mut side = Vec::new();
     for ends in all.windows(2) {
         let ([from_x, from_y], [x, y]) = (ends[0], ends[1]);
-        let count = ((x - from_x).hypot(y - from_y) / 2.0).ceil();
+        let count = (math::hypot2(x - from_x, y - from_y) / 2.0).ceil();
         let mut step = 0.0;
         while step < count + 1.0 {
             let far = step / count.max(1.0);
@@ -115,7 +116,7 @@ fn reach_of(shield: &Shield) -> Vec<f64> {
     while down < count {
         let near = side.iter().filter(|[_, y]| (y - down).abs() <= RIM);
         let least = near
-            .map(|[x, y]| x - (RIM.powi(2) - (y - down).powi(2)).sqrt())
+            .map(|[x, y]| x - (math::pow(RIM, 2.0) - math::pow(y - down, 2.0)).sqrt())
             .fold(f64::INFINITY, f64::min);
         reaches.push(least);
         down += 1.0;
@@ -173,7 +174,8 @@ pub fn fitted(charge: Charge, shield: &Shield, places: &[Place], away: Option<&d
     let fits = |place: &Place| {
         let Place { at, size, turn } = *place;
         let turn = turn.unwrap_or(0.0);
-        let [cos, sin] = [((turn * PI) / 180.0).cos(), ((turn * PI) / 180.0).sin()].map(|part| (part * size) / 50.0);
+        let [cos, sin] =
+            [math::cos((turn * PI) / 180.0), math::sin((turn * PI) / 180.0)].map(|part| (part * size) / 50.0);
         drawn.iter().all(|[x, y]| {
             let (across, down) = (at[0] + x * cos - y * sin, at[1] + x * sin + y * cos);
             (across - 100.0).abs() <= reach_in(&reaches, down) && away.is_none_or(|away| away([across, down]) >= GAP)

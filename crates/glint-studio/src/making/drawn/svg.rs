@@ -268,10 +268,16 @@ fn half(value: f64) -> f64 {
     js::round(value / 2.0)
 }
 
-/// `value` as short as it can be written with so many `decimals`.
+/// `value` as short as it can be written with so many `decimals`, which are four at most.
 #[must_use]
-pub fn short(value: f64, decimals: i32) -> String {
-    let times = 10_f64.powi(decimals);
+pub fn short(value: f64, decimals: u32) -> String {
+    let times = match decimals {
+        0 => 1.0,
+        1 => 10.0,
+        2 => 100.0,
+        3 => 1000.0,
+        _ => 10_000.0,
+    };
     // What is nearly nothing is 0 and not -0.
     let text = js::text(js::round(value * times) / times + 0.0);
     if let Some(rest) = text.strip_prefix("0.") {

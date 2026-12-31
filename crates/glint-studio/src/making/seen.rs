@@ -1,6 +1,7 @@
 //! The colors of a theme as Glint shows them, near enough for a test: those it names, and for the others what they
 //! follow from. In the studio they come from Glint.
 
+use super::check::{pairs, ready};
 use super::color::{colors_of, middle, mixed, readable};
 use super::theme::{Seen, Theme, palette_of};
 
@@ -35,6 +36,21 @@ const DARK: [(&str, &str); 13] = [
     ("purple", "#a78bfa"),
     ("pink", "#f472b6"),
 ];
+
+/// What can't be read in `theme` on these of its sides, of which `true` is the dark one, with its files lying on
+/// `under`. And then what it lacks before it can be given to others, but for what its maker has to say of it.
+pub(crate) fn faults_of(theme: &Theme, sides: &[bool], under: &'static str) -> Vec<&'static str> {
+    let (light, dark) = (seen_of(theme, false), seen_of(theme, true));
+    let shown = sides.iter().map(|is_dark| if *is_dark { &dark } else { &light });
+    let unread = shown
+        .flat_map(|seen| pairs(seen, under))
+        .filter(|pair| pair.ratio < pair.least);
+    let lacking = ready(theme, &light, &dark, &[])
+        .into_iter()
+        .filter(|point| !point.is_done);
+    let all = unread.map(|pair| pair.id).chain(lacking.map(|point| point.id));
+    all.filter(|id| !["author", "about", "tags"].contains(id)).collect()
+}
 
 /// All colors of one side of `theme`.
 pub(crate) fn seen_of(theme: &Theme, is_dark_side: bool) -> Seen {

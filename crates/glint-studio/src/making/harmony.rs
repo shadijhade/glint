@@ -2,6 +2,7 @@
 //! that the others turn with the one that is dragged.
 
 use super::color::{Lch, STRONGEST, strongest, turned, way_round};
+use super::math;
 use crate::english;
 use std::f64::consts::PI;
 
@@ -277,7 +278,7 @@ fn middle_of(places: &[f64], weights: &[f64]) -> f64 {
         let all = places.iter().zip(weights);
         all.fold(0.0, |sum, (h, weight)| sum + of(h * PI / 180.0) * weight)
     };
-    turned(sum(f64::sin).atan2(sum(f64::cos)) * 180.0 / PI)
+    turned(math::atan2(sum(math::sin), sum(math::cos)) * 180.0 / PI)
 }
 
 #[cfg(test)]
@@ -411,7 +412,7 @@ mod tests {
                     let others: Vec<f64> = places
                         .iter()
                         .skip(at + 1)
-                        .map(|other| (one.across - other.across).hypot(one.down - other.down))
+                        .map(|other| math::hypot2(one.across - other.across, one.down - other.down))
                         .collect();
                     assert!(
                         others.iter().all(|far| *far > 0.03),

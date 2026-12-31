@@ -6,6 +6,7 @@ use crate::making::effects::living::Layer::{Files, Head, Sidebar, Window};
 use crate::making::effects::living::Moves::{Floats, Glows, Passes, Still};
 use crate::making::effects::living::{Alive, Living};
 use crate::making::js;
+use crate::making::math;
 use crate::{english, says};
 use glint_model::num::saturating_u32;
 use std::sync::LazyLock;
@@ -188,7 +189,7 @@ fn plants() -> String {
         for nth in 0..=count {
             let far = f64::from(nth) / f64::from(count);
             // It bends one way and back, and its leaves are shorter toward its top.
-            let (stem_x, stem_y) = (x + (far * 4.4).sin() * lean, 168.0 - far * high);
+            let (stem_x, stem_y) = (x + math::sin(far * 4.4) * lean, 168.0 - far * high);
             let long = 21.0 * (1.0 - far * 0.55);
             let sides: &[f64] = if nth == count { &[0.0] } else { &[-1.0, 1.0] };
             for &side in sides {
