@@ -7,13 +7,13 @@
 use super::cover::Cover;
 use super::engine::{Kind, Opened};
 use super::mf;
-use super::scrub::{Frames, frames_of};
 use crate::components::preview::on_core::{self, TaskError};
 use crate::components::preview::picture::sniff;
 use crate::components::preview::sources::{ArchiveError, Ask, Fut, sources};
 use crate::components::settings::Backend;
 use crate::core_bridge;
 use crate::unheard::{Unheard, unheard};
+use glint_core::scrub::{Strip, VideoFrame, video_frames};
 use glint_core::thumbs::Shows;
 use glint_model::entries::FileEntry;
 use glint_model::errors::WithSources;
@@ -28,8 +28,8 @@ pub type Open = Rc<dyn Fn(&Path, Kind) -> Opened>;
 /// A picture that stands for a video.
 pub type StillFn = Rc<dyn Fn(&FileEntry) -> Fut<Option<Cover>>>;
 
-/// A video's scrub frames, for a path and a width in device pixels.
-pub type FramesFn = Rc<dyn Fn(&Path, u32) -> Fut<Option<Arc<Frames>>>>;
+/// Reads a video's scrub frames, which come one by one until all are there or the strip's pointer is gone.
+pub type FramesFn = Rc<dyn Fn(Strip) -> async_channel::Receiver<VideoFrame>>;
 
 /// Everything the player asks of the outside world.
 #[derive(Clone)]
@@ -44,7 +44,7 @@ pub struct PlayerSources {
     pub still: StillFn,
     /// A file in an archive (or on a remote), copied out to a temp file to be played: its path, or why it wasn't.
     pub extract: Ask<Result<PathBuf, ArchiveError>>,
-    /// A video's scrub frames at a width in device pixels (`video_frames`).
+    /// A video's scrub frames (`video_frames`).
     pub frames: FramesFn,
     /// What installs FFmpeg for a video's sound that needs it; `None` without core.
     pub tools: Option<Arc<dyn Backend>>,
@@ -113,20 +113,15 @@ impl PlayerSources {
                 })
             }),
             extract,
-            frames: Rc::new(|path, width| {
-                let running = on_core::run(glint_core::scrub::video_frames(
-                    path.to_path_buf(),
-                    u32::try_from(super::scrub::COUNT).unwrap_or(u32::MAX),
-                    width,
-                ));
-                Box::pin(async move {
-                    let video = match running.await {
-                        Ok(Ok(video)) => video,
-                        Ok(Err(error)) => return noted("read a video's frames", &error),
-                        Err(error) => return noted("read a video's frames", &error),
-                    };
-                    off_thread(move || frames_of(video)).await.flatten().map(Arc::new)
-                })
+            frames: Rc::new(|strip| {
+                let (frames, read) = core_bridge::stream();
+                // It runs on by itself, and ends with the strip's pointer.
+                drop(on_core::run(async move {
+                    if let Err(error) = video_frames(strip, frames).await {
+                        noted::<()>("read a video's frames", &error);
+                    }
+                }));
+                read
             }),
             tools,
         }

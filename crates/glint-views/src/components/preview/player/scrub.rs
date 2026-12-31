@@ -1,9 +1,9 @@
 //! Scrubbing a video over its tile in the grid: with the pointer on the tile, the video at the point the pointer is at
-//! across it (ten frames, read as the pointer arrives), with where that is below.
+//! across it (ten frames, read once the pointer has stayed for a moment), with where that is below.
 //!
-//! glint-core's `video_frames` reads the frames with Media Foundation's source reader, in the BGRA GPUI draws;
-//! [`frames_of`] makes each a picture, on a background thread. The frames of the last few videos are kept
-//! (`BUDGET` bytes of them) so running the pointer over a tile again is at once.
+//! glint-core's `video_frames` reads the frames with Media Foundation's source reader, in the BGRA GPUI draws, and hands
+//! over each as it comes: the one under the pointer first, and none any more once the pointer has left the tile. The
+//! frames of the last few videos are kept (`BUDGET` bytes of them), so running the pointer over a tile again is at once.
 //!
 //! Frames a [`Scrub`] drew are let go of the GPU's atlas when the pointer leaves, and by
 //! [`crate::components::preview::picture::release_retired`] if the tile goes away first.
@@ -14,81 +14,77 @@ use super::{PlayerSources, retire};
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::{t, theme};
+use glint_core::scrub::{Pointer, Strip, VideoFrame, nearest, place_at};
 use glint_model::entries::FileEntry;
 use gpui_kit::{Bounds, MouseMoveEvent, ObjectFit, Pixels, RenderImage, StyledImage as _, Task, canvas, img};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// How many frames are read across a video (`COUNT`).
 pub const COUNT: usize = 10;
 /// How many bytes of frames are kept for videos scrubbed before.
 const BUDGET: usize = 48 << 20;
+/// How long the pointer stays on a tile before its video is opened. One that only crosses the tile opens none.
+pub(super) const STAYS_FOR: Duration = Duration::from_millis(150);
 
-/// The frames read for a video at a width.
+/// The frames read so far of a video at a width.
+#[derive(Clone, Debug, Default)]
 pub struct Frames {
-    /// How many pictures.
-    pub count: usize,
-    /// Each one's size in pixels.
-    pub width: u32,
-    /// And height.
-    pub height: u32,
     /// The video's length in seconds, 0 when it didn't say.
     pub seconds: f64,
-    /// The pictures, first to last.
-    pub images: Vec<Arc<RenderImage>>,
+    /// The pictures, first to last, without those that aren't read yet.
+    images: [Option<Arc<RenderImage>>; COUNT],
 }
 
 impl Frames {
-    /// The picture for the pointer `at` (0 to 1) across the tile: the frame whose tenth it falls in.
+    /// Adds a frame that core read. Whether it was one: of a place there is, and as large as it says.
+    pub fn add(&mut self, frame: VideoFrame) -> bool {
+        let VideoFrame {
+            place,
+            width,
+            height,
+            seconds,
+            bgra,
+        } = frame;
+        let size = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|pixels| pixels.checked_mul(4));
+        let Some(image) = self.images.get_mut(place) else {
+            return false;
+        };
+        if bgra.is_empty() || size != Some(bgra.len()) {
+            return false;
+        }
+        *image = super::mf::bgra_image(width, height, bgra);
+        self.seconds = if seconds.is_finite() { seconds.max(0.) } else { 0. };
+        image.is_some()
+    }
+
+    /// The picture for the pointer `at` (0 to 1) across the tile: the frame whose tenth it falls in, or the nearest one
+    /// that is read.
     #[must_use]
     pub fn at(&self, at: f32) -> Option<&Arc<RenderImage>> {
-        let index =
-            glint_model::num::saturating_usize((at.clamp(0., 1.) * glint_model::num::nearest_f32(self.count)).floor())
-                .min(self.count.saturating_sub(1));
-        self.images.get(index)
+        let place = nearest(COUNT, place_at(at, COUNT), |place| self.images[place].is_some())?;
+        self.images[place].as_ref()
     }
 
-    /// The bytes these frames take, at most `usize::MAX`: a cached set is only weighed against `BUDGET`, so a
-    /// size that can't be one just evicts everything.
+    /// The pictures that are read.
+    fn read(&self) -> impl Iterator<Item = &Arc<RenderImage>> {
+        self.images.iter().flatten()
+    }
+
+    /// For each frame, whether it is read.
+    fn there(&self) -> Vec<bool> {
+        self.images.iter().map(Option::is_some).collect()
+    }
+
+    /// The bytes these frames take.
     fn cost(&self) -> usize {
-        self.count
-            .saturating_mul(self.width as usize)
-            .saturating_mul(self.height as usize)
-            .saturating_mul(4)
+        self.read().filter_map(|image| image.as_bytes(0)).map(<[u8]>::len).sum()
     }
-}
-
-/// `video_frames`' answer as pictures; `None` when there are none, or one isn't the size they say.
-#[must_use]
-pub fn frames_of(video: glint_core::scrub::VideoFrames) -> Option<Frames> {
-    let glint_core::scrub::VideoFrames {
-        width,
-        height,
-        seconds,
-        frames,
-    } = video;
-    let count = frames.len();
-    let one = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
-    if count == 0 || count > 64 || one == 0 || frames.iter().any(|frame| frame.len() != one) {
-        return None;
-    }
-    let images = frames
-        .into_iter()
-        .map(|bgra| super::mf::bgra_image(width, height, bgra))
-        .collect::<Option<Vec<_>>>()?;
-    Some(Frames {
-        count,
-        width,
-        height,
-        seconds: if seconds.is_finite() && seconds > 0. {
-            seconds
-        } else {
-            0.
-        },
-        images,
-    })
 }
 
 /// A video, by its path, size and date, and the width its frames are read at. Another size or date under the same
@@ -119,10 +115,10 @@ impl Key {
 thread_local! {
     /// Frames read before, newest last. Kept apart from the overlays, which live only while the pointer is on their
     /// tile.
-    static CACHE: RefCell<Vec<(Key, Arc<Frames>)>> = const { RefCell::new(Vec::new()) };
+    static CACHE: RefCell<Vec<(Key, Frames)>> = const { RefCell::new(Vec::new()) };
 }
 
-fn cached(key: &Key) -> Option<Arc<Frames>> {
+fn cached(key: &Key) -> Option<Frames> {
     CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         let at = cache
@@ -136,7 +132,7 @@ fn cached(key: &Key) -> Option<Arc<Frames>> {
 }
 
 /// Keeps `frames` for `key`, in place of those read for the file before it was written over, and within `BUDGET`.
-fn remember(key: Key, frames: Arc<Frames>) {
+fn remember(key: Key, frames: Frames) {
     CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         cache.retain(|(kept, _)| {
@@ -158,18 +154,27 @@ pub struct ShowingChanged;
 
 impl EventEmitter<ShowingChanged> for Scrub {}
 
+/// The frames that aren't there yet, on their way. Dropping this ends their reading.
+struct Reading {
+    /// Where the pointer is, for core to read the frame there next.
+    pointer: Arc<Pointer>,
+    _task: Task<()>,
+}
+
 /// The tile's overlay.
 pub struct Scrub {
     key: Key,
     sources: PlayerSources,
-    frames: Option<Arc<Frames>>,
+    /// None until the first one is there.
+    frames: Option<Frames>,
     /// The pointer across the tile, 0 to 0.999; none while it is off the tile.
     at: Option<f32>,
     hovering: bool,
     /// Whether a frame of `frames` is (or may be) in the GPU's atlas.
     drawn: bool,
     area: Rc<Cell<Bounds<Pixels>>>,
-    loading: Option<Task<()>>,
+    /// As long as the pointer is on the tile, at the most.
+    reading: Option<Reading>,
 }
 
 impl Scrub {
@@ -190,7 +195,7 @@ impl Scrub {
             hovering: false,
             drawn: false,
             area: Rc::new(Cell::new(Bounds::default())),
-            loading: None,
+            reading: None,
         }
     }
 
@@ -205,7 +210,7 @@ impl Scrub {
         Some(if crate::i18n::is_rtl() { 0.999 - raw } else { raw })
     }
 
-    /// Whether a frame of the video is over the tile: the pointer is on it, and its frames are read.
+    /// Whether a frame of the video is over the tile: the pointer is on it, and one of its frames is read.
     #[must_use]
     pub fn showing(&self) -> bool {
         self.at.is_some() && self.frames.is_some()
@@ -227,42 +232,67 @@ impl Scrub {
         self.at
     }
 
-    /// The frames, once they are in.
+    /// The frames, once one is in.
     #[cfg(test)]
     #[must_use]
-    pub fn frames(&self) -> Option<&Arc<Frames>> {
+    pub fn frames(&self) -> Option<&Frames> {
         self.frames.as_ref()
     }
 
-    /// The pointer came onto the tile: the frames are read (at once when they were before).
+    /// The pointer came onto the tile: the frames that were read before are there at once, and the others are read if it
+    /// stays ([`STAYS_FOR`]).
     pub(super) fn enter(&mut self, cx: &mut Context<Self>) {
         self.hovering = true;
-        if self.frames.is_some() || self.loading.is_some() {
+        if self.reading.is_some() {
             return;
         }
-        if let Some(frames) = cached(&self.key) {
+        if self.frames.is_none()
+            && let Some(frames) = cached(&self.key)
+        {
             self.changing(cx, |this| this.frames = Some(frames));
+        }
+        let there = self.frames.as_ref().map_or_else(|| vec![false; COUNT], Frames::there);
+        if there.iter().all(|there| *there) {
             return;
         }
-        let running = (self.sources.frames)(&self.key.path, self.key.width);
-        let key = self.key.clone();
-        self.loading = Some(cx.spawn(async move |this, cx| {
-            let frames = running.await;
-            this.update(cx, |this, cx| {
-                this.loading = None;
-                if let Some(frames) = frames {
-                    remember(key, frames.clone());
-                    this.changing(cx, |this| this.frames = Some(frames));
+        let pointer = Arc::new(Pointer::default());
+        pointer.move_to(self.at.unwrap_or_default());
+        let strip = Strip {
+            path: self.key.path.clone(),
+            width: self.key.width,
+            there,
+            pointer: Arc::downgrade(&pointer),
+        };
+        let read = self.sources.frames.clone();
+        let task = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(STAYS_FOR).await;
+            let frames = read(strip);
+            while let Ok(frame) = frames.recv().await {
+                if this.update(cx, |this, cx| this.add(frame, cx)).is_err() {
+                    return;
                 }
-                cx.notify();
-            })
-            .ok();
-        }));
+            }
+            this.update(cx, |this, _| this.reading = None).ok();
+        });
+        self.reading = Some(Reading { pointer, _task: task });
     }
 
-    /// The pointer left: nothing is drawn, and the pictures are let go of the atlas by the next frame.
+    /// A frame is there: it is shown if it is the nearest to the pointer, and kept for the next time.
+    fn add(&mut self, frame: VideoFrame, cx: &mut Context<Self>) {
+        let mut frames = self.frames.clone().unwrap_or_default();
+        if !frames.add(frame) {
+            return;
+        }
+        remember(self.key.clone(), frames.clone());
+        self.changing(cx, |this| this.frames = Some(frames));
+        cx.notify();
+    }
+
+    /// The pointer left: no more frames are read, nothing is drawn, and the pictures are let go of the atlas by the next
+    /// frame.
     pub(super) fn leave(&mut self, cx: &mut Context<Self>) {
         self.hovering = false;
+        self.reading = None;
         if self.at.is_some() {
             self.changing(cx, |this| this.at = None);
             cx.notify();
@@ -277,6 +307,9 @@ impl Scrub {
             return;
         };
         if self.at != Some(across) {
+            if let Some(reading) = &self.reading {
+                reading.pointer.move_to(across);
+            }
             self.changing(cx, |this| this.at = Some(across));
             cx.notify();
         }
@@ -288,7 +321,7 @@ impl Drop for Scrub {
         if self.drawn
             && let Some(frames) = &self.frames
         {
-            frames.images.iter().cloned().for_each(retire);
+            frames.read().cloned().for_each(retire);
         }
     }
 }
@@ -299,7 +332,7 @@ impl Render for Scrub {
         // Off the tile: what was drawn goes back from the atlas.
         if self.at.is_none() && self.drawn {
             if let Some(frames) = &self.frames {
-                release_images(window, frames.images.iter().cloned());
+                release_images(window, frames.read().cloned());
             }
             self.drawn = false;
         }
@@ -317,11 +350,11 @@ impl Render for Scrub {
         )
         .absolute()
         .size_full();
-        let shown = self.at.and_then(|at| self.frames.clone().map(|frames| (at, frames)));
-        let overlay = shown.map(|(at, frames)| {
-            let image = frames.at(at).cloned();
+        let shown = self.at.zip(self.frames.as_ref());
+        let shown = shown.map(|(at, frames)| (at, frames.seconds, frames.at(at).cloned()));
+        let overlay = shown.map(|(at, seconds, image)| {
             self.drawn |= image.is_some();
-            let label = (frames.seconds > 0.).then(|| clock(f64::from(at) * frames.seconds));
+            let label = (seconds > 0.).then(|| clock(f64::from(at) * seconds));
             let track = div()
                 .absolute()
                 .bottom(space(1.))
@@ -384,61 +417,57 @@ impl Render for Scrub {
 
 #[cfg(test)]
 mod tests {
+    use super::super::fake::frame;
     use super::*;
 
-    fn video(count: u32, width: u32, height: u32, seconds: f64) -> glint_core::scrub::VideoFrames {
-        glint_core::scrub::VideoFrames {
-            width,
-            height,
-            seconds,
-            // BGRA: red grows with the frame.
-            frames: (0..count)
-                .map(|frame| [30, 20, frame.to_le_bytes()[0] * 10, 255].repeat((width * height) as usize))
-                .collect(),
-        }
-    }
-
     #[test]
-    fn the_frames_core_answers_become_pictures_as_they_are() {
-        let frames = frames_of(video(10, 4, 2, 125.5)).expect("frames");
-        assert_eq!((frames.count, frames.width, frames.height), (10, 4, 2));
+    fn a_frame_that_core_read_becomes_a_picture_as_it_is() {
+        let mut frames = Frames::default();
+        assert!(frames.at(0.).is_none());
+        assert!(frames.add(frame(1, 125.5)));
         assert_eq!(frames.seconds, 125.5);
-        assert_eq!(frames.images.len(), 10);
         // Frame 1 is RGBA (10, 20, 30, 255): GPUI's BGRA has blue first.
-        assert_eq!(&frames.images[1].as_bytes(0).unwrap()[..4], &[30, 20, 10, 255]);
+        let picture = frames.at(0.1).and_then(|image| image.as_bytes(0)).expect("a picture");
+        assert_eq!(&picture[..4], &[30, 20, 10, 255]);
     }
 
     #[test]
-    fn frames_of_the_wrong_size_or_none_at_all_are_nothing() {
-        let mut short = video(2, 2, 2, 1.);
-        short.frames[1].pop();
-        assert!(frames_of(short).is_none());
-        assert!(frames_of(video(0, 2, 2, 1.)).is_none());
-        assert!(frames_of(video(2, 0, 2, 1.)).is_none());
-        let mut huge = video(2, 2, 2, 1.);
-        huge.width = u32::MAX;
-        assert!(frames_of(huge).is_none());
-    }
-
-    #[test]
-    fn the_pointer_picks_the_tenth_it_is_in() {
-        let frames = frames_of(video(10, 2, 2, 0.)).expect("frames");
-        assert_eq!(frames.seconds, 0.);
-        let index = |at: f32| {
-            frames
-                .images
-                .iter()
-                .position(|i| Arc::ptr_eq(i, frames.at(at).unwrap()))
+    fn a_frame_of_the_wrong_size_or_of_no_place_is_nothing() {
+        let is_one = |change: fn(&mut VideoFrame)| {
+            let mut frame = frame(1, 1.);
+            change(&mut frame);
+            Frames::default().add(frame)
         };
-        assert_eq!(index(0.), Some(0));
-        assert_eq!(index(0.099), Some(0));
-        assert_eq!(index(0.1), Some(1));
-        assert_eq!(index(0.999), Some(9));
-        assert_eq!(index(5.), Some(9));
+        assert!(is_one(|_| {}));
+        assert!(!is_one(|frame| {
+            frame.bgra.pop();
+        }));
+        assert!(!is_one(|frame| (frame.width, frame.bgra) = (0, Vec::new())));
+        assert!(!is_one(|frame| (frame.width, frame.height) = (u32::MAX, u32::MAX)));
+        assert!(!is_one(|frame| frame.place = COUNT));
     }
 
-    fn small(seconds: u32) -> Arc<Frames> {
-        Arc::new(frames_of(video(2, 2, 2, f64::from(seconds))).expect("frames"))
+    #[test]
+    fn the_nearest_frame_stands_for_one_that_is_not_read_yet() {
+        let mut frames = Frames::default();
+        // The place of the picture that is shown, by its red.
+        let shown = |frames: &Frames, at: f32| frames.at(at)?.as_bytes(0).map(|bytes| bytes[2] / 10);
+        assert_eq!(shown(&frames, 0.5), None);
+        frames.add(frame(2, 0.));
+        frames.add(frame(7, 0.));
+        assert_eq!(
+            [0., 0.2, 0.45, 0.55, 0.999].map(|at| shown(&frames, at)),
+            [2, 2, 2, 7, 7].map(Some)
+        );
+        frames.add(frame(5, 0.));
+        assert_eq!(shown(&frames, 0.55), Some(5));
+        assert_eq!(frames.there().iter().filter(|there| **there).count(), 3);
+    }
+
+    fn small(seconds: u32) -> Frames {
+        let mut frames = Frames::default();
+        assert!(frames.add(frame(0, f64::from(seconds))));
+        frames
     }
 
     fn key(path: &str, size: u64, modified: i64, width: u32) -> Key {
@@ -478,16 +507,11 @@ mod tests {
     }
 
     #[test]
-    fn an_absurd_frame_size_costs_all_it_can() {
-        let frames = Frames {
-            count: usize::MAX,
-            width: u32::MAX,
-            height: u32::MAX,
-            seconds: 0.,
-            images: Vec::new(),
-        };
-        assert_eq!(frames.cost(), usize::MAX);
-        assert_eq!(small(1).cost(), 2 * 2 * 2 * 4);
+    fn frames_cost_what_is_read_of_them() {
+        let mut frames = small(1);
+        assert_eq!(frames.cost(), 4 * 2 * 4);
+        frames.add(frame(3, 1.));
+        assert_eq!(frames.cost(), 2 * 4 * 2 * 4);
     }
 
     #[test]

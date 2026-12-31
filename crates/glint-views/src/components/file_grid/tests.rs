@@ -2281,7 +2281,7 @@ mod scrubbing {
     use crate::components::preview::player::sources::init_with;
     use std::cell::Cell;
 
-    /// Player sources that open nothing and answer every frame request with nothing, counting the requests.
+    /// Player sources that open nothing and read no frames of any video, counting the requests.
     fn quiet_sources(asked: Rc<Cell<usize>>) -> PlayerSources {
         PlayerSources {
             open: Rc::new(|_, _| unreachable!("a grid tile never plays")),
@@ -2295,9 +2295,9 @@ mod scrubbing {
                     ))
                 })
             }),
-            frames: Rc::new(move |_, _| {
+            frames: Rc::new(move |_| {
                 asked.set(asked.get() + 1);
-                Box::pin(async { None })
+                async_channel::unbounded().1
             }),
             tools: None,
         }

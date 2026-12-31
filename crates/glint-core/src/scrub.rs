@@ -2,39 +2,100 @@
 //! frames come from Windows' own Media Foundation (the codecs File Explorer and Photos use), read at
 //! evenly spaced points, and made the tile's size, in the BGRA the window draws. A plugin that shows a moment of a video
 //! gets one of them as large as it is.
+//!
+//! A frame of a 4K video takes a tenth of a second or two, so they are read one by one for as long as the pointer is on
+//! the tile: first the one that it is at, then those nearest to it.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::host::ipc::Channel;
 use crate::shell::WindowsError;
 use crate::thumbs::Pixels;
-use glint_model::num::{nearest_f64, saturating_i64};
+use glint_model::num::{nearest_f32, nearest_f64, saturating_i64, saturating_usize};
 use glint_win::media::{self, Sample, SourceReader, Startup};
 use std::path::{Path, PathBuf};
+use std::sync::Weak;
+use std::sync::atomic::{AtomicU32, Ordering};
+use tokio::sync::Semaphore;
 use windows::Win32::Media::MediaFoundation::{
     IMFMediaType, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM,
 };
 
-/// A video's frames for scrubbing, evenly spaced: each `width` x `height` pixels of opaque BGRA rows.
-pub struct VideoFrames {
-    /// The width of each frame, in pixels.
+/// One of a video's evenly spaced frames for scrubbing: `width` x `height` pixels of opaque BGRA rows.
+pub struct VideoFrame {
+    /// Which one it is, from 0.
+    pub place: usize,
+    /// Its width in pixels.
     pub width: u32,
-    /// The height of each frame, in pixels.
+    /// Its height in pixels.
     pub height: u32,
     /// The video's length in seconds, 0 when it doesn't say.
     pub seconds: f64,
-    /// The frames in order, each `width * height * 4` bytes of BGRA.
-    pub frames: Vec<Vec<u8>>,
+    /// `width * height * 4` bytes of BGRA.
+    pub bgra: Vec<u8>,
 }
 
-impl std::fmt::Debug for VideoFrames {
-    /// The number of frames, not their pixels.
+impl std::fmt::Debug for VideoFrame {
+    /// How many bytes it has, not its pixels.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VideoFrames")
+        f.debug_struct("VideoFrame")
+            .field("place", &self.place)
             .field("width", &self.width)
             .field("height", &self.height)
             .field("seconds", &self.seconds)
-            .field("frames", &self.frames.len())
+            .field("bgra", &self.bgra.len())
             .finish()
     }
+}
+
+/// Where the pointer is across a video's tile, from 0 to 1. Nobody wants the video's frames once this is dropped.
+#[derive(Debug, Default)]
+pub struct Pointer(AtomicU32);
+
+impl Pointer {
+    /// The pointer is `at` now.
+    pub fn move_to(&self, at: f32) {
+        self.0.store(at.to_bits(), Ordering::Relaxed);
+    }
+
+    fn at(&self) -> f32 {
+        f32::from_bits(self.0.load(Ordering::Relaxed))
+    }
+}
+
+/// Which frames of a video are to be read.
+#[derive(Debug)]
+pub struct Strip {
+    /// The video.
+    pub path: PathBuf,
+    /// How many pixels wide each frame is to be.
+    pub width: u32,
+    /// For each of the evenly spaced frames, whether it was read before.
+    pub there: Vec<bool>,
+    /// Where the pointer is on the video's tile, as long as it is there.
+    pub pointer: Weak<Pointer>,
+}
+
+impl Strip {
+    /// The frame to read next: of those that aren't there yet, the one nearest to the pointer. None once the pointer is
+    /// gone or all of them are there.
+    fn next(&self) -> Option<usize> {
+        let count = self.there.len();
+        let at = self.pointer.upgrade()?.at();
+        nearest(count, place_at(at, count), |place| !self.there[place])
+    }
+}
+
+/// Which of `count` evenly spaced frames is shown for the pointer `at` across the tile, from 0 to 1.
+#[must_use]
+pub fn place_at(at: f32, count: usize) -> usize {
+    saturating_usize((at.clamp(0.0, 1.0) * nearest_f32(count)).floor()).min(count.saturating_sub(1))
+}
+
+/// Of the places from 0 to `count` that `fits` takes, the one nearest to `at`, and the later of two as near.
+pub fn nearest(count: usize, at: usize, fits: impl Fn(usize) -> bool) -> Option<usize> {
+    (0..count)
+        .filter(|place| fits(*place))
+        .min_by_key(|place| (place.abs_diff(at), *place < at))
 }
 
 /// Why a video's frames couldn't be read.
@@ -56,26 +117,25 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// `count` frames of the video at `path`, evenly spaced, each `width` pixels wide.
+/// Reads the frames of `strip` and hands `frames` each as it comes, the ones nearest to the pointer first. It ends with
+/// the last, or after the one it is at once the pointer is gone.
 ///
 /// # Errors
 ///
-/// Any error from `frames`, or from the task that runs it.
-pub async fn video_frames(path: PathBuf, count: u32, width: u32) -> Result<VideoFrames, Error> {
-    spawn_blocking(move || frames(&path, count.clamp(1, 24), width.clamp(32, 512))).await?
-}
-
-/// The frames of the video at `path`, evenly spaced, read with Media Foundation.
-///
-/// # Errors
-///
-/// When Media Foundation isn't there or can't start, or the video can't be read, decoded or has no picture.
-fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
-    glint_win::com::mta();
-    media::keep_started();
-    let _running = media::start(Startup::Lite).map_err(failed("Media Foundation didn't start"))?;
-    // Media Foundation stays started until `_running` is dropped, after `read_video` has dropped what it made.
-    read_video(path, count, width)
+/// When Media Foundation isn't there or can't start, when the video can't be read or decoded or has no picture, or when
+/// the task that reads it gave no answer.
+pub async fn video_frames(strip: Strip, frames: Channel<VideoFrame>) -> Result<(), Error> {
+    /// How many videos are read at once, each by a decoder with threads for all cores: the one that the pointer is on, and
+    /// the one that it left, which is still at a frame.
+    const AT_ONCE: usize = 2;
+    // Process-wide, as the pointer is: a window with several panes has one, too.
+    static TURNS: Semaphore = Semaphore::const_new(AT_ONCE);
+    let turn = TURNS.acquire().await;
+    spawn_blocking(move || {
+        let _turn = turn;
+        read_video(strip, &frames)
+    })
+    .await?
 }
 
 fn failed<E: Into<WindowsError>>(what: &'static str) -> impl Fn(E) -> Error {
@@ -181,15 +241,26 @@ fn output_size(width: u32, src_w: usize, src_h: usize) -> Result<(usize, usize),
     }
 }
 
-/// The frames of the video at `path`, evenly spaced.
+/// Reads the frames of `strip` that somebody wants, and hands `frames` each.
 ///
 /// # Errors
 ///
-/// When the video can't be opened, decoded or read, or has no picture.
-fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
-    let (reader, current) = open_reader(path)?;
+/// When Media Foundation isn't there or can't start, or the video can't be opened, decoded or read, or has no picture.
+fn read_video(mut strip: Strip, frames: &Channel<VideoFrame>) -> Result<(), Error> {
+    // The pointer may have gone on while others were read.
+    if strip.next().is_none() {
+        return Ok(());
+    }
+    glint_win::com::mta();
+    media::keep_started();
+    // Media Foundation stays started until this is dropped, after all that is made below.
+    let _running = media::start(Startup::Lite).map_err(failed("Media Foundation didn't start"))?;
+    let (reader, current) = open_reader(&strip.path)?;
+    // A decoder that can't be told gives the same frames, and takes longer.
+    let _ = reader.decode_single_pictures(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned());
     let (src_w, src_h, stride) = shape(&current)?;
-    let duration: u64 = reader.duration().unwrap_or(0);
+    let duration = nearest_f64(reader.duration().unwrap_or(0));
+    let width = strip.width.clamp(32, 512);
     let (out_w, out_h) = output_size(width, src_w, src_h)?;
     let geometry = Geometry {
         src_w,
@@ -198,28 +269,30 @@ fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error>
         out_w,
         out_h,
     };
-    let mut frames: Vec<Vec<u8>> = Vec::with_capacity(count as usize);
-    for i in 0..count {
+    while let Some(place) = strip.next() {
+        strip.there[place] = true;
         // The middle of each stretch, so the first frame isn't a black lead-in.
-        let at = saturating_i64(nearest_f64(duration) * (f64::from(i) + 0.5) / f64::from(count));
+        let at = duration * (nearest_f64(place) + 0.5) / nearest_f64(strip.there.len());
         // A frame that can't be read at its point would be shown as if it were from it.
-        reader.set_position(at).map_err(failed("Media Foundation"))?;
-        let pixels = match next_sample(&reader) {
-            Some(sample) => sample_pixels(&sample, geometry)?,
-            // Past what can be read: the last frame again.
-            None => frames
-                .last()
-                .cloned()
-                .unwrap_or_else(|| vec![0; geometry.out_w * geometry.out_h * 4]),
+        reader
+            .set_position(saturating_i64(at))
+            .map_err(failed("Media Foundation"))?;
+        // There is none past what can be read of the video. The frame nearest to it is shown there.
+        let Some(sample) = next_sample(&reader) else {
+            continue;
         };
-        frames.push(pixels);
+        let frame = VideoFrame {
+            place,
+            width,
+            height: u32::try_from(out_h).unwrap_or(u32::MAX),
+            seconds: duration / SECOND,
+            bgra: sample_pixels(&sample, geometry)?,
+        };
+        if frames.send(frame).is_err() {
+            break;
+        }
     }
-    Ok(VideoFrames {
-        width,
-        height: u32::try_from(geometry.out_h).unwrap_or(u32::MAX),
-        seconds: nearest_f64(duration) / SECOND,
-        frames,
-    })
+    Ok(())
 }
 
 /// How wide and high the frames of a video of this type are, and how many bytes there are from one row to the next: less
@@ -357,6 +430,8 @@ fn scale(src: &[u8], geometry: Geometry) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host::Error::Gone;
+    use std::sync::Arc;
 
     #[test]
     fn scales_bgrx_to_opaque_bgra_either_way_up() {
@@ -477,25 +552,90 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
             return;
         }
-        let read = frames(&video, 4, 64);
+        // The pointer is in the third quarter.
+        let pointer = Arc::new(Pointer::default());
+        pointer.move_to(0.6);
+        let read = read(&video, vec![false; 4], &pointer);
         let _ = std::fs::remove_dir_all(&dir);
         let read = read.expect("the video's frames");
-        assert_eq!((read.width, read.height), (64, 48));
-        assert!((read.seconds - 2.0).abs() < 0.1, "{} seconds", read.seconds);
-        assert_eq!(read.frames.len(), 4);
-        assert!(read.frames.iter().all(|frame| frame.len() == 64 * 48 * 4));
+        let places: Vec<_> = read.iter().map(|frame| frame.place).collect();
+        assert_eq!(places, [2, 3, 1, 0], "the one under the pointer first");
+        for frame in &read {
+            assert_eq!((frame.width, frame.height), (64, 48));
+            assert!((frame.seconds - 2.0).abs() < 0.1, "{} seconds", frame.seconds);
+            assert_eq!(frame.bgra.len(), 64 * 48 * 4);
+            assert!(
+                frame.bgra.iter().skip(3).step_by(4).all(|&alpha| alpha == 255),
+                "opaque"
+            );
+        }
+        assert_ne!(read[0].bgra, read[3].bgra, "frames from different points of the video");
+    }
+
+    /// The frames of the video at `path` that aren't `there` yet, in the order they were read.
+    ///
+    /// # Errors
+    ///
+    /// Any of [`read_video`]'s.
+    fn read(path: &Path, there: Vec<bool>, pointer: &Arc<Pointer>) -> Result<Vec<VideoFrame>, Error> {
+        let strip = Strip {
+            path: path.to_owned(),
+            width: 64,
+            there,
+            pointer: Arc::downgrade(pointer),
+        };
+        let (sender, frames) = std::sync::mpsc::channel();
+        read_video(strip, &Channel::new(move |frame| sender.send(frame).map_err(|_| Gone)))?;
+        Ok(frames.iter().collect())
+    }
+
+    #[test]
+    fn a_video_that_the_pointer_has_left_is_not_opened() {
+        let nowhere = Path::new(r"C:\nowhere\at\all.mp4");
+        let pointer = Arc::new(Pointer::default());
+        assert!(read(nowhere, vec![false; 10], &pointer).is_err(), "it was opened");
         assert!(
-            read.frames
-                .iter()
-                .flatten()
-                .skip(3)
-                .step_by(4)
-                .all(|&alpha| alpha == 255),
-            "opaque"
+            read(nowhere, vec![true; 10], &pointer).is_ok(),
+            "all of its frames were there"
         );
-        assert_ne!(
-            read.frames[0], read.frames[3],
-            "frames from different points of the video"
+        let gone = Strip {
+            path: nowhere.to_owned(),
+            width: 64,
+            there: vec![false; 10],
+            pointer: Weak::new(),
+        };
+        assert!(read_video(gone, &Channel::new(|_| Ok(()))).is_ok());
+    }
+
+    #[test]
+    fn the_frames_nearest_to_the_pointer_are_read_first() {
+        let pointer = Arc::new(Pointer::default());
+        let mut strip = Strip {
+            path: PathBuf::new(),
+            width: 64,
+            there: vec![false; 5],
+            pointer: Arc::downgrade(&pointer),
+        };
+        let mut read = |at: f32| {
+            pointer.move_to(at);
+            let next = strip.next();
+            if let Some(place) = next {
+                strip.there[place] = true;
+            }
+            next
+        };
+        assert_eq!([read(0.5), read(0.5), read(0.5)], [Some(2), Some(3), Some(1)]);
+        // It moved on, to the end of the tile and back to its beginning.
+        assert_eq!([read(0.99), read(0.0), read(0.0)], [Some(4), Some(0), None]);
+    }
+
+    #[test]
+    fn the_pointer_picks_the_tenth_it_is_in() {
+        assert_eq!(
+            [0.0, 0.099, 0.1, 0.999, 5.0].map(|at| place_at(at, 10)),
+            [0, 0, 1, 9, 9]
         );
+        assert_eq!(place_at(f32::NAN, 10), 0);
+        assert_eq!(place_at(0.5, 0), 0);
     }
 }

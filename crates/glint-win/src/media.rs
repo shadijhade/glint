@@ -17,10 +17,12 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock, OnceLock};
 use windows::Win32::Foundation::{E_POINTER, ERROR_MOD_NOT_FOUND};
 use windows::Win32::Media::MediaFoundation::{
-    IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType, IMFSample, IMFSourceReader, MF_FILE_ACCESSMODE,
-    MF_FILE_FLAGS, MF_FILE_OPENMODE, MF_MT_MAJOR_TYPE, MF_PD_DURATION, MF_SOURCE_READER_ALL_STREAMS,
-    MF_SOURCE_READER_ANY_STREAM, MF_SOURCE_READER_MEDIASOURCE, MF_VERSION, MFMediaType_Audio, MFMediaType_Video,
-    MFSTARTUP_FULL, MFSTARTUP_LITE,
+    CODECAPI_AVDecVideoThumbnailGenerationMode, IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType,
+    IMFSample, IMFSourceReader, IMFTransform, MF_FILE_ACCESSMODE, MF_FILE_FLAGS, MF_FILE_OPENMODE, MF_MT_MAJOR_TYPE,
+    MF_MT_SUBTYPE, MF_PD_DURATION, MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_ANY_STREAM,
+    MF_SOURCE_READER_MEDIASOURCE, MF_VERSION, MFMediaType_Audio, MFMediaType_Video, MFSTARTUP_FULL, MFSTARTUP_LITE,
+    MFVideoFormat_AV1, MFVideoFormat_H264, MFVideoFormat_H264_ES, MFVideoFormat_HEVC, MFVideoFormat_HEVC_ES,
+    MFVideoFormat_MP4V, MFVideoFormat_VP90,
 };
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
@@ -394,6 +396,44 @@ impl SourceReader {
     pub fn native_media_type(&self, stream: u32) -> Result<IMFMediaType, CallError> {
         // SAFETY: the reader is live.
         unsafe { self.reader.GetNativeMediaType(stream, 0) }.named("IMFSourceReader::GetNativeMediaType")
+    }
+
+    /// Has the decoder of `stream` give the one picture at each place that the reader is moved to, and leave those after it.
+    /// It decodes many of them ahead of time otherwise, with a thread for each core and up to a gigabyte for a 4K video. To
+    /// be asked once the stream has its type ([`Self::set_media_type`]). It isn't for reading on from there. A stream whose
+    /// decoder isn't known to give the same pictures this way is read as before.
+    ///
+    /// # Errors
+    ///
+    /// When the stream has no decoder that can be told, and is read as before.
+    pub fn decode_single_pictures(&self, stream: u32) -> Result<(), CallError> {
+        /// The kinds that gave the same pictures. MPEG-2 gave some black ones.
+        const KNOWN: [GUID; 7] = [
+            MFVideoFormat_H264,
+            MFVideoFormat_H264_ES,
+            MFVideoFormat_HEVC,
+            MFVideoFormat_HEVC_ES,
+            MFVideoFormat_VP90,
+            MFVideoFormat_AV1,
+            MFVideoFormat_MP4V,
+        ];
+        let native = self.native_media_type(stream)?;
+        let kind = guid_of(&native, &MF_MT_SUBTYPE)?;
+        if !KNOWN.contains(&kind) {
+            return Ok(());
+        }
+        let mut raw: Raw = std::ptr::null_mut();
+        // SAFETY: the reader is live, both GUIDs are references that outlive the call, and `raw` is a local. On success
+        // `raw` holds one reference to an `IMFTransform`, which `take` takes over.
+        let decoder: IMFTransform = unsafe {
+            self.reader
+                .GetServiceForStream(stream, &GUID::zeroed(), &IMFTransform::IID, &raw mut raw)
+                .and_then(|()| take(raw))
+        }
+        .named("IMFSourceReader::GetServiceForStream")?;
+        // SAFETY: the decoder is live.
+        let attributes = unsafe { decoder.GetAttributes() }.named("IMFTransform::GetAttributes")?;
+        set_u32(&attributes, &CODECAPI_AVDecVideoThumbnailGenerationMode, 1)
     }
 
     /// The flags of the next read of `stream` (`MF_SOURCE_READERF_*`), and its sample when it gave one.

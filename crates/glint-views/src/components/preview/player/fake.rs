@@ -3,11 +3,11 @@
 
 use super::cover::Cover;
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError, Sound};
-use super::scrub::Frames;
 use super::sources::PlayerSources;
 use crate::components::preview::sources::{ArchiveError, Fut};
 use crate::components::settings::Backend;
 use glint_core::archive::Failure;
+use glint_core::scrub::VideoFrame;
 use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::{App, RenderImage};
 use std::cell::{Cell, RefCell};
@@ -129,6 +129,17 @@ pub(super) fn film(duration: f64, width: u32, height: u32) -> Facts {
     }
 }
 
+/// A frame of a video that takes `seconds`, as core reads it for a tile's scrub: its red grows with its `place`.
+pub(super) fn frame(place: u8, seconds: f64) -> VideoFrame {
+    VideoFrame {
+        place: place.into(),
+        width: 4,
+        height: 2,
+        seconds,
+        bgra: [30, 20, place * 10, 255].repeat(8),
+    }
+}
+
 /// The engine stopping with `error`, as Windows' does on a file it can't play.
 pub(super) fn stopped(error: MediaError) -> Event {
     Event::Failed(PlayError::Engine(EngineError::Stopped { error, code: None }))
@@ -146,8 +157,8 @@ pub(super) struct Answers {
     pub cover: RefCell<Option<Arc<RenderImage>>>,
     /// The temp copy an archived file is extracted to, or why it wasn't.
     pub extracted: RefCell<Option<Result<PathBuf, Failure>>>,
-    /// The frames a tile's scrub reads.
-    pub frames: RefCell<Option<Arc<Frames>>>,
+    /// The length in seconds of the videos whose frames a tile's scrub reads. They can't be read without one.
+    pub frames: Cell<Option<f64>>,
     /// What installs FFmpeg, for a player that is made after it is set.
     pub tools: RefCell<Option<Arc<dyn Backend>>>,
 }
@@ -205,9 +216,14 @@ pub(super) fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSou
             };
             Box::pin(async move { made })
         }),
-        frames: Rc::new(move |_, _| {
-            let read = frames.frames.borrow().clone();
-            Box::pin(async move { read })
+        frames: Rc::new(move |strip| {
+            let (sender, read) = async_channel::unbounded();
+            if let Some(seconds) = frames.frames.get() {
+                for (place, _) in (0u8..).zip(strip.there).filter(|(_, there)| !there) {
+                    sender.try_send(frame(place, seconds)).ok();
+                }
+            }
+            read
         }),
         tools: answers.tools.borrow().clone(),
     }

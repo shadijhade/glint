@@ -5,18 +5,20 @@ mod cover;
 mod silent;
 
 use super::fake::{self, Answers, Opening};
-use super::scrub::{Scrub, ShowingChanged, frames_of};
+use super::scrub::{STAYS_FOR, Scrub, ShowingChanged};
 use super::sources::init_with;
 use super::*;
 use crate::components::preview::previewer::Previewer;
 use crate::explorer::fake::file;
 use crate::testing;
+use glint_core::scrub::{Strip, VideoFrame};
 use glint_model::entries::attr;
 use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point, px};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
+use std::time::Duration;
 use windows::Win32::Media::MediaFoundation::MF_E_UNSUPPORTED_BYTESTREAM_TYPE;
 
 struct Env {
@@ -742,14 +744,15 @@ fn letting_go_of_the_view_stops_the_engine_and_a_playing_one_too(cx: &mut TestAp
     assert!(opening.is_dropped(), "the sound stops with the view");
 }
 
-fn tile_frames(seconds: f64) -> Arc<scrub::Frames> {
-    let video = glint_core::scrub::VideoFrames {
-        width: 4,
-        height: 2,
-        seconds,
-        frames: (0..10u8).map(|frame| [10, 10, frame * 20, 255].repeat(8)).collect(),
-    };
-    Arc::new(frames_of(video).expect("ten frames"))
+/// The pointer comes onto the tile and stays, for as long as it takes until its video's frames are read.
+fn stays_on_tile(visual: &mut VisualTestContext) {
+    visual.update(TestWindowExt::render_frame);
+    visual.update(|window, cx| window.hover("video-scrub", cx));
+    visual.executor().advance_clock(STAYS_FOR);
+    for _ in 0..4 {
+        visual.update(TestWindowExt::render_frame);
+        visual.run_until_parked();
+    }
 }
 
 #[gpui_kit::test]
@@ -758,7 +761,7 @@ fn the_pointer_on_a_tile_shows_the_frame_it_is_across_with_the_time(cx: &mut Tes
     testing::set_rtl(false);
     let opening = Rc::new(Opening::default());
     let answers = Rc::new(Answers::default());
-    *answers.frames.borrow_mut() = Some(tile_frames(125.));
+    answers.frames.set(Some(125.));
     cx.update(|cx| {
         testing::init(cx);
         init_with(cx, fake::sources(&opening, &answers));
@@ -772,12 +775,7 @@ fn the_pointer_on_a_tile_shows_the_frame_it_is_across_with_the_time(cx: &mut Tes
         cx.subscribe(&scrub, move |_, _: &ShowingChanged, _| telling.set(telling.get() + 1))
             .detach();
     });
-    visual.update(TestWindowExt::render_frame);
-    visual.update(|window, cx| window.hover("video-scrub", cx));
-    for _ in 0..4 {
-        visual.update(TestWindowExt::render_frame);
-        visual.run_until_parked();
-    }
+    stays_on_tile(&mut visual);
     assert!(scrub.read_with(&visual, |s, _| s.frames().is_some()));
     // The middle of the tile is the sixth tenth, 62 seconds into 125.
     let at = scrub.read_with(&visual, |s, _| s.at()).expect("the pointer is on it");
@@ -808,13 +806,74 @@ fn a_tile_whose_frames_cannot_be_read_stays_quiet(cx: &mut TestAppContext) {
     let (mut visual, scrub) = testing::open_window(cx, |_, cx| {
         cx.new(|cx| Scrub::new(&entry("bad.mp4", 5_000_000), 128, cx))
     });
-    visual.update(TestWindowExt::render_frame);
-    visual.update(|window, cx| window.hover("video-scrub", cx));
-    for _ in 0..3 {
-        visual.update(TestWindowExt::render_frame);
-        visual.run_until_parked();
-    }
+    stays_on_tile(&mut visual);
     assert!(scrub.read_with(&visual, |s, _| s.frames().is_none()));
+}
+
+/// Bug: each video that the pointer crossed was read to its last frame, all at the same time ([#163]).
+///
+/// [#163]: https://github.com/shadijhade/glint/issues/163
+#[gpui_kit::test]
+fn a_video_is_read_only_while_the_pointer_stays_on_its_tile(cx: &mut TestAppContext) {
+    type Asked = (Strip, async_channel::Sender<VideoFrame>);
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let asked: Rc<RefCell<Vec<Asked>>> = Rc::default();
+    let asking = asked.clone();
+    cx.update(|cx| {
+        testing::init(cx);
+        let mut sources = fake::sources(&Rc::default(), &Rc::default());
+        sources.frames = Rc::new(move |strip| {
+            let (sender, read) = async_channel::unbounded();
+            asking.borrow_mut().push((strip, sender));
+            read
+        });
+        init_with(cx, sources);
+    });
+    let (mut visual, scrub) = testing::open_window(cx, |_, cx| {
+        cx.new(|cx| Scrub::new(&entry("crossed.mp4", 5_000_000), 128, cx))
+    });
+    let entered = |visual: &mut VisualTestContext, stays: Duration| {
+        scrub.update(visual, Scrub::enter);
+        visual.executor().advance_clock(stays);
+        visual.run_until_parked();
+    };
+
+    // One that only crosses the tile.
+    entered(&mut visual, STAYS_FOR / 2);
+    scrub.update(&mut visual, Scrub::leave);
+    visual.executor().advance_clock(STAYS_FOR);
+    visual.run_until_parked();
+    assert!(asked.borrow().is_empty());
+
+    // One that stays, until two of the frames are there.
+    entered(&mut visual, STAYS_FOR);
+    {
+        let asked = asked.borrow();
+        let [(strip, frames)] = asked.as_slice() else {
+            panic!("asked {} times", asked.len())
+        };
+        assert_eq!(strip.there, [false; scrub::COUNT]);
+        assert!(strip.pointer.upgrade().is_some());
+        for place in [0, 1] {
+            frames.try_send(fake::frame(place, 60.)).expect("it listens");
+        }
+    }
+    visual.run_until_parked();
+    scrub.update(&mut visual, Scrub::leave);
+    visual.run_until_parked();
+    {
+        let asked = asked.borrow();
+        let (strip, frames) = &asked[0];
+        assert!(strip.pointer.upgrade().is_none(), "nobody wants the others");
+        assert!(frames.try_send(fake::frame(2, 60.)).is_err());
+    }
+
+    // It comes back: the two are there, and only the others are read.
+    entered(&mut visual, STAYS_FOR);
+    let there: Vec<_> = asked.borrow().iter().map(|(strip, _)| strip.there.clone()).collect();
+    assert_eq!(there.len(), 2);
+    assert_eq!(there[1][..3], [true, true, false]);
 }
 
 #[gpui_kit::test]
@@ -829,19 +888,14 @@ fn a_video_written_over_under_its_name_shows_its_own_frames(cx: &mut TestAppCont
     // The seconds of the frames a scrub of `video` shows, the pointer on its tile.
     let scrubbed = |cx: &mut TestAppContext, video: FileEntry| {
         let (mut visual, scrub) = testing::open_window(cx, move |_, cx| cx.new(|cx| Scrub::new(&video, 128, cx)));
-        visual.update(TestWindowExt::render_frame);
-        visual.update(|window, cx| window.hover("video-scrub", cx));
-        for _ in 0..4 {
-            visual.update(TestWindowExt::render_frame);
-            visual.run_until_parked();
-        }
+        stays_on_tile(&mut visual);
         scrub.read_with(&visual, |s, _| s.frames().map(|frames| frames.seconds))
     };
     let first = entry("tile.mp4", 5_000_000);
-    *answers.frames.borrow_mut() = Some(tile_frames(125.));
+    answers.frames.set(Some(125.));
     assert_eq!(scrubbed(cx, first.clone()), Some(125.));
     // Another video of the same size is saved under the name: its frames are read, not the first one's kept.
-    *answers.frames.borrow_mut() = Some(tile_frames(60.));
+    answers.frames.set(Some(60.));
     let written_over = FileEntry {
         modified: first.modified + 1,
         ..first
