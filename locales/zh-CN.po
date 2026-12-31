@@ -2402,6 +2402,7 @@ msgid "Local Disk"
 msgstr "本地磁盘"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-studio/src/pages/icons.rs
 msgid "USB Drive"
 msgstr "USB 驱动器"
 
@@ -2418,12 +2419,13 @@ msgid "RAM Disk"
 msgstr "RAM 磁盘"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Linux"
 msgstr "Linux"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/miniature/world.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Drive"
@@ -2431,7 +2433,7 @@ msgstr "驱动器"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-explorer/src/platform/window_state.rs
-#: crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2445,7 +2447,7 @@ msgstr "此电脑"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-explorer/src/platform/window_state.rs
-#: crates/glint-model/src/style/mood.rs
+#: crates/glint-model/src/style/mood.rs crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
@@ -2463,6 +2465,7 @@ msgstr "回收站"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2475,6 +2478,7 @@ msgstr "最近"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
@@ -2657,6 +2661,7 @@ msgstr "向上"
 #: crates/glint-model/src/style/ink.rs
 #: crates/glint-studio/src/making/palette.rs
 #: crates/glint-studio/src/pages/eyes.rs crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/inks.rs
 #: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -3154,7 +3159,7 @@ msgstr "在两个文件中查找文本"
 msgid "“{name}”"
 msgstr "“{name}”"
 
-#: crates/glint-kit/src/kit.rs
+#: crates/glint-kit/src/kit.rs crates/glint-studio/src/pages/own_buttons.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
@@ -3183,7 +3188,7 @@ msgstr "转到文件夹"
 #: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/check.rs
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
-#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/find.rs crates/glint-studio/src/pages/inks.rs
 #: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-studio/src/pages/parts.rs
 #: crates/glint-studio/src/pages/studio.rs
@@ -3224,6 +3229,7 @@ msgid "Panes"
 msgstr "窗格"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -3381,6 +3387,7 @@ msgstr "展开所有组"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/pages/code.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -3468,6 +3475,7 @@ msgstr "键盘快捷键"
 
 #. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
 #: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-studio/src/pages/icons.rs
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -4579,7 +4587,8 @@ msgstr "适用于 Glint 自带的侧边栏位置"
 msgid "Empty space"
 msgstr "空白处"
 
-#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-studio/src/pages/inks.rs
+#: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs
 msgid "Places"
@@ -4809,7 +4818,7 @@ msgstr "快速访问"
 msgid "Pinned"
 msgstr "固定"
 
-#: crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-studio/src/pages/icons.rs
 msgid "Network"
 msgstr "网络"
 
@@ -4817,7 +4826,8 @@ msgstr "网络"
 msgid "Searches"
 msgstr "搜索"
 
-#: crates/glint-model/src/sidebar.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-studio/src/pages/icons.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/sidebar/foot.rs
@@ -4826,6 +4836,7 @@ msgid "Plugins"
 msgstr "插件"
 
 #: crates/glint-model/src/style/craft/blend.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/blends.rs
 #: crates/glint-studio/src/making/harmony.rs
 #: crates/glint-studio/src/pages/beginnings.rs
 #: crates/glint-studio/src/pages/files.rs
@@ -5095,8 +5106,10 @@ msgstr "活细胞"
 msgid "Stripes"
 msgstr "条纹"
 
+#. signs for the buttons of a window: each in a circle.
 #: crates/glint-model/src/style/craft/blocks.rs
 #: crates/glint-model/src/style/emitter.rs
+#: crates/glint-studio/src/making/buttons.rs
 msgid "Rings"
 msgstr "圆环"
 
@@ -5122,6 +5135,7 @@ msgstr "成排圆点"
 
 #. something that is drawn: it goes from nothing at one side to all at the other.
 #: crates/glint-model/src/style/craft/blocks.rs
+#: crates/glint-studio/src/making/blends.rs
 msgid "From side to side"
 msgstr "从一侧到另一侧"
 
@@ -5180,6 +5194,7 @@ msgid "Rainbow"
 msgstr "彩虹"
 
 #: crates/glint-model/src/style/craft/blocks.rs
+#: crates/glint-studio/src/making/blends.rs
 #: crates/glint-views/src/components/style/paint.rs
 msgid "The light's own color"
 msgstr "光线本身的颜色"
@@ -5260,7 +5275,8 @@ msgstr "星形"
 
 #. a tool of a drawing pad: it colors small squares one by one.
 #: crates/glint-model/src/style/craft/pad/hand.rs
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/making/buttons.rs
+#: crates/glint-studio/src/making/frames/art.rs
 msgid "Pixels"
 msgstr "像素"
 
@@ -5471,7 +5487,7 @@ msgstr "窗口"
 msgid "The files"
 msgstr "文件"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-studio/src/making/frames.rs
 msgid "Menus and dialogs"
 msgstr "菜单和对话框"
 
@@ -5492,7 +5508,7 @@ msgstr "颜色"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-studio/src/making/palette.rs
-#: crates/glint-studio/src/pages/parts.rs
+#: crates/glint-studio/src/pages/inks.rs crates/glint-studio/src/pages/parts.rs
 #: crates/glint-studio/src/pages/studio.rs
 msgid "Background"
 msgstr "背景"
@@ -5510,7 +5526,9 @@ msgstr "形状"
 msgid "Header"
 msgstr "页眉"
 
-#: crates/glint-model/src/style/make.rs crates/glint-studio/src/pages/bars.rs
+#: crates/glint-model/src/style/make.rs
+#: crates/glint-studio/src/making/frames.rs
+#: crates/glint-studio/src/pages/bars.rs
 #: crates/glint-views/src/components/command_bar/place.rs
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
@@ -5561,6 +5579,7 @@ msgid "Paper"
 msgstr "纸张"
 
 #: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/pages/glass.rs
 msgid "Linen"
 msgstr "亚麻"
 
@@ -5606,7 +5625,8 @@ msgstr "页眉和栏"
 msgid "Text"
 msgstr "文本"
 
-#: crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/style/parts.rs crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/inks.rs
 #: crates/glint-studio/src/pages/pad/several.rs
 #: crates/glint-studio/src/pages/parts.rs
 #: crates/glint-studio/src/pages/studio.rs
@@ -5786,6 +5806,7 @@ msgid "Thin"
 msgstr "细"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/making/buttons.rs
 msgid "Arrows"
 msgstr "箭头"
 
@@ -5852,6 +5873,7 @@ msgid "Contour lines"
 msgstr "等高线"
 
 #: crates/glint-model/src/style/shader.rs
+#: crates/glint-studio/src/making/blends.rs
 msgid "Silk"
 msgstr "丝绸"
 
@@ -5940,6 +5962,7 @@ msgid "Under the files"
 msgstr "文件下方"
 
 #: crates/glint-model/src/style/sticker.rs
+#: crates/glint-studio/src/making/frames.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Folder header"
 msgstr "文件夹页眉"
@@ -6099,31 +6122,34 @@ msgstr "更改的行"
 msgid "Removed lines"
 msgstr "删除的行"
 
-#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/style/treemap.rs crates/glint-model/src/style.rs
 msgid "Each kind its own"
 msgstr "各类各色"
 
-#: crates/glint-model/src/style/syntax.rs
+#: crates/glint-model/src/style/treemap.rs
 msgid "In harmony with the accent"
 msgstr "与强调色协调"
 
-#: crates/glint-model/src/style/syntax.rs
+#: crates/glint-model/src/style/treemap.rs
+#: crates/glint-studio/src/making/code/schemes.rs
 msgid "Shades of the accent"
 msgstr "强调色的深浅"
 
-#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/style/treemap.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/code/schemes.rs
 #: crates/glint-studio/src/making/effects/screen.rs
 msgid "Neon"
 msgstr "霓虹"
 
-#: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/style/treemap.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/code/schemes.rs
 #: crates/glint-studio/src/making/effects/mood.rs
 #: crates/glint-studio/src/making/palette.rs
 msgid "Pastel"
 msgstr "粉彩"
 
-#: crates/glint-model/src/style/syntax.rs
+#: crates/glint-model/src/style/treemap.rs
 msgid "By heat"
 msgstr "按热度"
 
@@ -6254,7 +6280,8 @@ msgstr "星空"
 msgid "Leaves"
 msgstr "树叶"
 
-#: crates/glint-model/src/style.rs
+#. something in the air of the window: bits of colored paper, as at a party.
+#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/living.rs
 msgid "Confetti"
 msgstr "彩纸屑"
 
@@ -6273,7 +6300,9 @@ msgstr "群山"
 msgid "Dunes"
 msgstr "沙丘"
 
+#. colors of code: greens, with moss, bark and berries.
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/code/schemes.rs
 msgid "Forest"
 msgstr "森林"
 
@@ -6281,7 +6310,9 @@ msgstr "森林"
 msgid "Meadow"
 msgstr "草地"
 
+#. colors of code: blue and green as the sea, with corals.
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/code/schemes.rs
 msgid "Sea"
 msgstr "大海"
 
@@ -6314,7 +6345,8 @@ msgstr "复古日落"
 msgid "Rays"
 msgstr "光线"
 
-#: crates/glint-model/src/style.rs
+#. a frame: the lines that lead from one part to the next in a computer.
+#: crates/glint-model/src/style.rs crates/glint-studio/src/making/frames/art.rs
 msgid "Circuit board"
 msgstr "电路板"
 
@@ -6956,6 +6988,154 @@ msgstr "塔楼"
 msgid "Wheel"
 msgstr "车轮"
 
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "Window color"
+msgstr "窗口颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "Title bar color"
+msgstr "标题栏颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "Sidebar color"
+msgstr "侧边栏颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "File list color"
+msgstr "文件列表颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "Header color"
+msgstr "页眉颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "Toolbar color"
+msgstr "工具栏颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "Preview color"
+msgstr "预览颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "Highlight color"
+msgstr "高亮颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "Selection color"
+msgstr "选中颜色"
+
+#: crates/glint-studio/src/making/blends.rs
+msgid "From the top down"
+msgstr "从上到下"
+
+#. a gradient of three colors, along a slanting line.
+#: crates/glint-studio/src/making/blends.rs
+msgid "From corner to corner"
+msgstr "从一角到另一角"
+
+#. a gradient with a bright strip in its middle.
+#: crates/glint-studio/src/making/blends.rs
+msgid "Bright band"
+msgstr "亮带"
+
+#. colors of code: those of the sky when the sun goes down.
+#: crates/glint-studio/src/making/blends.rs
+#: crates/glint-studio/src/making/code/schemes.rs
+#: crates/glint-studio/src/making/hour.rs
+msgid "Sunset"
+msgstr "日落"
+
+#. a color that changes to another at a sharp slanting edge.
+#: crates/glint-studio/src/making/blends.rs
+msgid "Cut in two"
+msgstr "一分为二"
+
+#. a gradient like the light of a lamp over the window.
+#: crates/glint-studio/src/making/blends.rs
+msgid "Light from above"
+msgstr "来自上方的光"
+
+#. a gradient like a light in a lower corner of the window.
+#: crates/glint-studio/src/making/blends.rs
+msgid "Light in a corner"
+msgstr "角落里的光"
+
+#. a gradient whose colors go round a point, like the ribs of a fan.
+#: crates/glint-studio/src/making/blends.rs
+msgid "Like a fan"
+msgstr "像扇子一样"
+
+#. a gradient of soft patches of several colors.
+#: crates/glint-studio/src/making/blends.rs
+msgid "Clouds of color"
+msgstr "彩色云团"
+
+#. signs for the buttons of a window: thick lines with round ends.
+#: crates/glint-studio/src/making/buttons.rs
+msgid "Rounded strokes"
+msgstr "圆头线条"
+
+#: crates/glint-studio/src/making/buttons.rs
+msgid "Plus and minus"
+msgstr "加号和减号"
+
+#. signs for the buttons of a window: the corners of a window that go in and out.
+#: crates/glint-studio/src/making/buttons.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Corners"
+msgstr "圆角"
+
+#. signs for the buttons of a window: those of a machine that plays tapes.
+#: crates/glint-studio/src/making/buttons.rs
+msgid "Tape deck"
+msgstr "磁带机"
+
+#. signs for the buttons of a window: those on playing cards.
+#: crates/glint-studio/src/making/buttons.rs
+msgid "Playing cards"
+msgstr "扑克牌"
+
+#: crates/glint-studio/src/making/buttons.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid "Weather"
+msgstr "天气"
+
+#: crates/glint-studio/src/making/buttons.rs
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Garden"
+msgstr "花园"
+
+#. signs for the buttons of a window: the moon as it grows.
+#: crates/glint-studio/src/making/buttons.rs
+msgid "Moons"
+msgstr "月相"
+
+#. signs for the buttons of a window: as somebody would draw them with a pen.
+#: crates/glint-studio/src/making/buttons.rs
+msgid "Drawn by hand"
+msgstr "手绘"
+
 #: crates/glint-studio/src/making/check.rs
 msgid "Text on the files"
 msgstr "文件区域的文字"
@@ -7059,6 +7239,67 @@ msgstr "图稿不超过 64 KB"
 #: crates/glint-studio/src/making/check.rs
 msgid "A file of 512 KB at the most"
 msgstr "文件不超过 512 KB"
+
+#. colors of code: none of its own. It is written in the red, green and blue that the theme has.
+#: crates/glint-studio/src/making/code/schemes.rs
+msgid "As the rest of the look"
+msgstr "与外观的其余部分一致"
+
+#. colors of code: that of the text alone, more or less pale, as in a printed book.
+#: crates/glint-studio/src/making/code/schemes.rs
+msgid "Ink on paper"
+msgstr "纸上墨迹"
+
+#. colors of code: brown, ochre and olive.
+#: crates/glint-studio/src/making/code/schemes.rs
+msgid "Earth"
+msgstr "大地"
+
+#. colors of code: pink, blue and yellow, as sweets have them.
+#: crates/glint-studio/src/making/code/schemes.rs
+msgid "Sweets"
+msgstr "糖果"
+
+#: crates/glint-studio/src/making/days.rs
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "The same all day"
+msgstr "全天相同"
+
+#. a look whose colors change with the light of the day: rose, then gold, then blue.
+#: crates/glint-studio/src/making/days.rs
+msgid "As the light goes"
+msgstr "随光线变化"
+
+#. a look that is rose in the morning and golden in the evening.
+#: crates/glint-studio/src/making/days.rs
+msgid "Rose and gold"
+msgstr "玫瑰与金色"
+
+#. the time after sunset and before sunrise, when everything is blue. Photographers call it so.
+#: crates/glint-studio/src/making/days.rs
+msgid "Long blue hours"
+msgstr "漫长的蓝调时刻"
+
+#. a look that gets warmer in the evening, as candles do, so that one sleeps better.
+#: crates/glint-studio/src/making/days.rs
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "By candlelight"
+msgstr "烛光下"
+
+#. a look with green and purple light in the night sky.
+#: crates/glint-studio/src/making/days.rs
+msgid "Northern lights at night"
+msgstr "夜晚的北极光"
+
+#. a look with the colors of a day at the sea: turquoise by day, coral in the evening.
+#: crates/glint-studio/src/making/days.rs
+msgid "A day at the sea"
+msgstr "海边的一天"
+
+#. a look whose scene, weather and light are fainter at night.
+#: crates/glint-studio/src/making/days.rs
+msgid "Quiet nights"
+msgstr "宁静的夜晚"
 
 #: crates/glint-studio/src/making/drawn/bauhaus.rs
 msgid "Bauhaus shapes"
@@ -7639,10 +7880,6 @@ msgid "Deep blue with stars, and only the moon is up"
 msgstr "深蓝星空，唯有月亮照耀"
 
 #: crates/glint-studio/src/making/effects/light.rs
-msgid "By candlelight"
-msgstr "烛光下"
-
-#: crates/glint-studio/src/making/effects/light.rs
 msgid "One flame in a dark room"
 msgstr "暗室里的一点烛火"
 
@@ -7954,6 +8191,104 @@ msgstr "暖色"
 msgid "cold"
 msgstr "冷色"
 
+#. a frame: a thin line with plain corners of metal.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Brass corners"
+msgstr "黄铜包角"
+
+#. a frame: a seam as on leather.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Stitches"
+msgstr "缝线"
+
+#. a frame in the style of the 1920s.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Art Deco"
+msgstr "装饰艺术"
+
+#. a frame: the band of lines with right angles that is known from Greek vases.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Greek key"
+msgstr "希腊回纹"
+
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Lace"
+msgstr "蕾丝"
+
+#. a frame: a band of metal with rivets.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Rivets"
+msgstr "铆钉"
+
+#. a frame: the band with holes of a film for a camera.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Strip of film"
+msgstr "胶片"
+
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Rope"
+msgstr "绳索"
+
+#. a frame: the plant that grows on walls.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Ivy"
+msgstr "常春藤"
+
+#. a frame: the corners that are seen when one looks through a camera.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Viewfinder"
+msgstr "取景框"
+
+#. a frame: the rings along the upper edge of a notebook.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Spiral notebook"
+msgstr "线圈本"
+
+#. a frame: a glass tube that glows.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Neon tube"
+msgstr "霓虹灯管"
+
+#. a frame: lines drawn by hand that run over at the corners.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Sketched"
+msgstr "草图"
+
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "Little hearts"
+msgstr "小爱心"
+
+#. a frame: a string of little colored lamps along the upper edge.
+#: crates/glint-studio/src/making/frames/art.rs
+msgid "String of lights"
+msgstr "灯串"
+
+#. what a frame goes round: the part of the window that the files are on.
+#: crates/glint-studio/src/making/frames.rs
+msgid "Around the files"
+msgstr "文件区域周围"
+
+#: crates/glint-studio/src/making/frames.rs
+msgid "Tiles"
+msgstr "磁贴"
+
+#. what a frame goes round: the files that are selected.
+#: crates/glint-studio/src/making/frames.rs
+msgid "What is selected"
+msgstr "所选项目"
+
+#: crates/glint-studio/src/making/frames.rs
+#: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Address bar"
+msgstr "地址栏"
+
+#: crates/glint-studio/src/making/frames.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Buttons"
+msgstr "按钮"
+
 #: crates/glint-studio/src/making/harmony.rs
 msgid "Free"
 msgstr "自由"
@@ -8091,12 +8426,25 @@ msgid "Late autumn day"
 msgstr "深秋的一天"
 
 #: crates/glint-studio/src/making/hour.rs
-msgid "Sunset"
-msgstr "日落"
-
-#: crates/glint-studio/src/making/hour.rs
 msgid "Blue hour"
 msgstr "蓝调时刻"
+
+#. the name of a look whose colors follow the light of a whole day.
+#: crates/glint-studio/src/making/hour.rs
+msgid "A winter day"
+msgstr "冬日"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "A spring day"
+msgstr "春日"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "A summer day"
+msgstr "夏日"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "An autumn day"
+msgstr "秋日"
 
 #: crates/glint-studio/src/making/palette.rs
 #: crates/glint-studio/src/pages/eyes.rs
@@ -8308,6 +8656,18 @@ msgstr "Obsidian"
 #: crates/glint-studio/src/making/take.rs
 msgid "Figma and other design tools"
 msgstr "Figma 及其他设计工具"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Ghostty"
+msgstr "Ghostty"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Kitty"
+msgstr "Kitty"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "WezTerm"
+msgstr "WezTerm"
 
 #: crates/glint-studio/src/pages/agent/connect.rs
 msgid "Type this once in a terminal"
@@ -8767,6 +9127,7 @@ msgid "Draw them again"
 msgstr "重新绘制"
 
 #: crates/glint-studio/src/pages/background.rs
+#: crates/glint-studio/src/pages/find.rs
 msgid "Window"
 msgstr "窗口"
 
@@ -8811,6 +9172,37 @@ msgstr "无页眉"
 #: crates/glint-studio/src/pages/bars.rs
 msgid "Quiet poster"
 msgstr "素净海报"
+
+#. the header over the files: thin capitals that stand far apart, as in the titles of a film.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Film title"
+msgstr "电影片名"
+
+#. the header over the files: a name whose letters glow.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Neon sign"
+msgstr "霓虹招牌"
+
+#. the header over the files: a name that goes from one color to another.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "From ink to color"
+msgstr "从墨色到彩色"
+
+#. the header over the files: letters with a shadow, as if they were cut out of paper.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Paper letters"
+msgstr "纸剪字"
+
+#: crates/glint-studio/src/pages/bars.rs
+#: crates/glint-studio/src/pages/pad/brought.rs
+#: crates/glint-studio/src/pages/stickers.rs
+msgid "Sticker"
+msgstr "贴纸"
+
+#. the header over the files: large thin letters close to each other.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Fashion magazine"
+msgstr "时尚杂志"
 
 #: crates/glint-studio/src/pages/bars.rs
 msgid "Strip at the top"
@@ -8898,14 +9290,78 @@ msgstr "书桌"
 msgid "Compact folders"
 msgstr "紧凑文件夹式"
 
+#. the tabs and the folders of the address are pills.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Pills everywhere"
+msgstr "处处胶囊形"
+
+#. tabs with slanted corners, as those of the cards in a file cabinet.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "File cabinet"
+msgstr "档案柜"
+
+#. tabs that hang down as ribbons, and the folders of the address on tags.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Ribbons and tags"
+msgstr "丝带与吊牌"
+
+#. numbered tabs, and lines as in a printed book.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Table of contents"
+msgstr "目录页"
+
+#. the sidebar is a card of its own.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Floating sidebar"
+msgstr "悬浮侧边栏"
+
+#. numbered tabs in the title bar, and a path with slashes, as a terminal shows it.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Command line"
+msgstr "命令行"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Pills in the title bar"
+msgstr "标题栏中的胶囊"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Slanted in the title bar"
+msgstr "标题栏中的斜角标签"
+
+#. the folders of the address are on tags, and the sidebar is a card of its own.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Luggage tags"
+msgstr "行李牌"
+
+#. lines between the parts of the sidebar, as between the columns of a newspaper.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Newspaper columns"
+msgstr "报纸栏"
+
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Card on the other side"
+msgstr "另一侧的卡片"
+
+#. numbered tabs in the sidebar, which has a lot of room.
+#: crates/glint-studio/src/pages/bars.rs
+msgid "Numbered list"
+msgstr "编号列表"
+
 #: crates/glint-studio/src/pages/bars.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Layout"
 msgstr "布局"
 
+#. a tab: the three buttons that make the window small or large and close it.
+#: crates/glint-studio/src/pages/bars.rs crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/inks.rs
+msgid "Window buttons"
+msgstr "窗口按钮"
+
 #: crates/glint-studio/src/pages/beginnings.rs
 #: crates/glint-studio/src/pages/colors.rs
+#: crates/glint-studio/src/pages/find.rs
 msgid "Known colors"
 msgstr "知名配色"
 
@@ -8919,6 +9375,7 @@ msgid "The wallpaper"
 msgstr "壁纸"
 
 #: crates/glint-studio/src/pages/beginnings.rs
+#: crates/glint-studio/src/pages/days.rs
 msgid "An hour of the day"
 msgstr "一天中的时刻"
 
@@ -8939,6 +9396,43 @@ msgstr "主题"
 msgid "Something copied"
 msgstr "复制的内容"
 
+#. a page where a color of the window goes over into other colors.
+#: crates/glint-studio/src/pages/blends.rs
+msgid "Gradients"
+msgstr "渐变"
+
+#: crates/glint-studio/src/pages/blends.rs
+msgid "Which color"
+msgstr "哪种颜色"
+
+#. a title over the tools that a gradient is made with by hand.
+#: crates/glint-studio/src/pages/blends.rs
+msgid "Make one yourself"
+msgstr "自己做一个"
+
+#. a button that opens a pad to draw on with the mouse or a pen.
+#: crates/glint-studio/src/pages/by_hand.rs
+msgid "Draw it yourself"
+msgstr "自己画"
+
+#. a title over choices: whether a drawing is there in the light, in the dark or in both.
+#. a title over choices: whether a sticker is there in the light, in the dark or in both.
+#: crates/glint-studio/src/pages/by_hand.rs
+#: crates/glint-views/src/components/style/stick/more.rs
+msgid "When it is there"
+msgstr "何时显示"
+
+#: crates/glint-studio/src/pages/by_hand.rs
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/pad/desk.rs
+msgid "Drawing"
+msgstr "图稿"
+
+#: crates/glint-studio/src/pages/by_hand.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Take it away"
+msgstr "移除"
+
 #. a count of one: {n} is 1
 #: crates/glint-studio/src/pages/check.rs
 msgid "One thing is hard to read"
@@ -8953,6 +9447,20 @@ msgstr "{n} 处不易阅读"
 #: crates/glint-studio/src/pages/colors.rs
 msgid "Readable"
 msgstr "改善可读性"
+
+#. {when} is a time of the day or a kind of place, such as "6:30 AM" or "Music", and {what} is what is hard to read then, such as "Text on the files".
+#: crates/glint-studio/src/pages/check.rs
+msgid "{when}, in the dark: {what}"
+msgstr "{when}，深色模式下：{what}"
+
+#: crates/glint-studio/src/pages/check.rs
+msgid "{when}, in the light: {what}"
+msgstr "{when}，浅色模式下：{what}"
+
+#. a heading over a list of what is hard to read at some times of the day or in some places.
+#: crates/glint-studio/src/pages/check.rs
+msgid "At some times or in some places"
+msgstr "在某些时刻或某些位置"
 
 #: crates/glint-studio/src/pages/check.rs
 msgid "In the dark"
@@ -8988,6 +9496,19 @@ msgstr "改善可读性"
 #: crates/glint-studio/src/pages/finish.rs
 msgid "Everything is easy to read"
 msgstr "所有内容都清晰易读"
+
+#. a page with the colors of program code and with those of the map that "Disk usage" draws.
+#: crates/glint-studio/src/pages/code.rs
+msgid "Code and disk usage"
+msgstr "代码与磁盘占用"
+
+#: crates/glint-studio/src/pages/code.rs crates/glint-studio/src/pages/find.rs
+msgid "Colors of code"
+msgstr "代码的颜色"
+
+#: crates/glint-studio/src/pages/code.rs
+msgid "Code in the colors of this look"
+msgstr "用此外观的颜色显示的代码"
 
 #: crates/glint-studio/src/pages/colors.rs
 msgid "Harmony"
@@ -9054,6 +9575,15 @@ msgstr "第二种颜色的亮度"
 msgid "Light of the third color"
 msgstr "第三种颜色的亮度"
 
+#. a button to a page where the window becomes the sky of an hour, or of a whole day.
+#: crates/glint-studio/src/pages/days.rs
+msgid "The sky of an hour…"
+msgstr "某个时刻的天空…"
+
+#: crates/glint-studio/src/pages/days.rs
+msgid "Its times of day"
+msgstr "它在一天中的各个时刻"
+
 #: crates/glint-studio/src/pages/drawn.rs
 msgid "Another one"
 msgstr "换一幅"
@@ -9097,6 +9627,23 @@ msgstr "数百款程序都有工具能用它生成主题"
 #: crates/glint-studio/src/pages/elsewhere.rs
 msgid "Name it under “import” in alacritty.toml"
 msgstr "在 alacritty.toml 的“import”中列出它"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid ""
+"Put it into “~/.config/ghostty/themes”, and name it as “theme” in the "
+"settings"
+msgstr "放入“~/.config/ghostty/themes”，并在设置中将其写为“theme”"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid ""
+"Put it into “~/.config/kitty/themes”, and choose it with “kitten themes”"
+msgstr "放入“~/.config/kitty/themes”，并用“kitten themes”选择它"
+
+#: crates/glint-studio/src/pages/elsewhere.rs
+msgid ""
+"Put it into the “colors” folder beside your settings, and name it as "
+"“color_scheme”"
+msgstr "放入设置旁边的“colors”文件夹，并将其写为“color_scheme”"
 
 #: crates/glint-studio/src/pages/elsewhere.rs
 msgid "Put it into the “palettes” folder of the program"
@@ -9169,6 +9716,36 @@ msgstr "书柜"
 msgid "A thin line"
 msgstr "一条细线"
 
+#. how files are marked that are selected: with ticks at the corners, as a camera shows them.
+#: crates/glint-studio/src/pages/files.rs
+msgid "In the viewfinder"
+msgstr "取景框中"
+
+#. how files are marked that are selected: with a light behind them.
+#: crates/glint-studio/src/pages/files.rs
+msgid "Lit from behind"
+msgstr "背光"
+
+#. how files look: each on a card, with ticks at the corners of the one that is selected.
+#: crates/glint-studio/src/pages/files.rs
+msgid "Museum cards"
+msgstr "博物馆标签"
+
+#. how files look: on shelves, with a light behind the one that is selected.
+#: crates/glint-studio/src/pages/files.rs
+msgid "Shop window"
+msgstr "商店橱窗"
+
+#. how files look: with fine lines, colored names and ticks at what is selected.
+#: crates/glint-studio/src/pages/files.rs
+msgid "Lab notes"
+msgstr "实验笔记"
+
+#. how files look: photos as prints, with a light behind the one that is selected.
+#: crates/glint-studio/src/pages/files.rs
+msgid "Prints on a light box"
+msgstr "灯箱上的照片"
+
 #: crates/glint-studio/src/pages/files.rs
 msgid "Pastel shapes"
 msgstr "粉彩形状"
@@ -9233,7 +9810,7 @@ msgstr "素净"
 msgid "Rows and tiles"
 msgstr "行和磁贴"
 
-#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/files.rs crates/glint-studio/src/pages/find.rs
 #: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Icons"
@@ -9242,6 +9819,25 @@ msgstr "图标"
 #: crates/glint-studio/src/pages/find.rs
 msgid "Your own icons"
 msgstr "自定义图标"
+
+#. a tab: what is drawn round the parts of the window, as round a picture on a wall.
+#: crates/glint-studio/src/pages/find.rs crates/glint-studio/src/pages/inks.rs
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Frames"
+msgstr "边框"
+
+#. the name of a handle on a line that is a day: a time at which the look is another.
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/living.rs
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "Time of day"
+msgstr "一天中的时刻"
+
+#. a tab: a look that is another among music or pictures than elsewhere.
+#: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/living.rs
+msgid "By place"
+msgstr "按位置"
 
 #: crates/glint-studio/src/pages/find.rs
 #: crates/glint-studio/src/pages/of_theme.rs
@@ -9260,6 +9856,7 @@ msgid "Effects"
 msgstr "效果"
 
 #: crates/glint-studio/src/pages/find.rs
+#: crates/glint-studio/src/pages/own_icons.rs
 msgid "Drawings"
 msgstr "图稿"
 
@@ -9438,6 +10035,16 @@ msgstr "换双眼睛看"
 msgid "As a text"
 msgstr "以文本形式"
 
+#. a choice: nothing is drawn round this part of the window.
+#: crates/glint-studio/src/pages/frames.rs
+msgid "No frame"
+msgstr "无边框"
+
+#. a title over choices: the part of the window that has a frame, such as the toolbar.
+#: crates/glint-studio/src/pages/frames.rs
+msgid "What the frame goes round"
+msgstr "边框围绕的部分"
+
 #: crates/glint-studio/src/pages/garden.rs
 msgid "Generation {n}"
 msgstr "第 {n} 代"
@@ -9514,6 +10121,61 @@ msgstr "厚玻璃板"
 #: crates/glint-studio/src/pages/glass.rs
 msgid "Barely there"
 msgstr "若有若无"
+
+#. a kind of glass that parts of the window are made of: cut as crystal glasses are.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Cut crystal"
+msgstr "切割水晶"
+
+#. a kind of glass that parts of the window are made of: thin and in all colors.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Soap bubble"
+msgstr "肥皂泡"
+
+#. what parts of the window are made of: metal with fine scratches.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Brushed steel"
+msgstr "拉丝钢"
+
+#. what parts of the window are made of: thin paper with fibers in it.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Rice paper"
+msgstr "宣纸"
+
+#. a kind of glass that parts of the window are made of: hollow, so that it makes things smaller.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Hollow lens"
+msgstr "凹透镜"
+
+#. a kind of glass whose edges shine where the pointer is.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Light from the pointer"
+msgstr "指针发出的光"
+
+#. a kind of glass that parts of the window are made of: ice with frost on it.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Frozen pond"
+msgstr "结冰的池塘"
+
+#. what parts of the window are made of: something soft and colorful to eat.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Jelly"
+msgstr "果冻"
+
+#. a kind of glass with two ridges at its edge that split light into its colors.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Prism"
+msgstr "棱镜"
+
+#. a kind of glass that parts of the window are made of: dark and gray.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Smoked glass"
+msgstr "烟色玻璃"
+
+#. a kind of glass of which one sees nothing but the edges.
+#: crates/glint-studio/src/pages/glass.rs
+msgid "Only its edges"
+msgstr "只见边缘"
 
 #: crates/glint-studio/src/pages/glass.rs
 msgid "Glass shows what is behind it, and there is little to see yet"
@@ -9592,8 +10254,17 @@ msgid "{name}, {time}"
 msgstr "{name}，{time}"
 
 #: crates/glint-studio/src/pages/hour.rs
+msgid "The window goes with the day now, by the clock of this PC."
+msgstr "窗口现在会按照这台电脑的时钟随一天变化。"
+
+#: crates/glint-studio/src/pages/hour.rs
 msgid "Play the day"
 msgstr "播放一整天"
+
+#. a button: the window then has the sky of each hour while it is that hour.
+#: crates/glint-studio/src/pages/hour.rs
+msgid "All day long"
+msgstr "一整天"
 
 #. over the half of a picture with Glint as it looks now. The other half is in another theme.
 #: crates/glint-studio/src/pages/hour.rs
@@ -9650,6 +10321,178 @@ msgstr "快捷方式"
 #: crates/glint-studio/src/pages/icons.rs
 msgid "Apps"
 msgstr "应用"
+
+#. a picture for all places in the sidebar that have none of their own.
+#: crates/glint-studio/src/pages/icons.rs
+msgid "All places"
+msgstr "所有位置"
+
+#: crates/glint-studio/src/pages/icons.rs
+#: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
+#: crates/glint-views/src/components/sidebar/workspaces.rs
+msgid "Workspaces"
+msgstr "工作区"
+
+#: crates/glint-studio/src/pages/icons.rs
+msgid "Cloud drives"
+msgstr "云盘"
+
+#. a page with all colors that are in the icons, frames and other drawings of a theme.
+#: crates/glint-studio/src/pages/inks.rs
+msgid "Colors of the drawings"
+msgstr "图稿的颜色"
+
+#. a color for a drawing: the one that each kind of folder and of file has.
+#: crates/glint-studio/src/pages/inks.rs
+msgid "Its own color"
+msgstr "自身的颜色"
+
+#. a color for a drawing: the one that each kind of folder and of file has, but lighter.
+#: crates/glint-studio/src/pages/inks.rs
+msgid "Its own color, lighter"
+msgstr "自身的颜色，更浅"
+
+#. a color for a drawing: the one that each kind of folder and of file has, but darker.
+#: crates/glint-studio/src/pages/inks.rs
+msgid "Its own color, darker"
+msgstr "自身的颜色，更深"
+
+#: crates/glint-studio/src/pages/inks.rs
+msgid "All drawings"
+msgstr "所有图稿"
+
+#: crates/glint-studio/src/pages/inks.rs
+msgid "Which drawings"
+msgstr "哪些图稿"
+
+#: crates/glint-studio/src/pages/inks.rs
+#: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/operations/mod.rs
+#: crates/glint-views/src/components/operations/words.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+#: crates/glint-views/src/components/preview/toolbar.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/level.rs
+#: crates/glint-views/src/components/style/stick/more.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+#: crates/glint-views/src/plugins/page/form.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+#: crates/glint-views/src/plugins/page/surface/wheel.rs
+msgid "{n}%"
+msgstr "{n}%"
+
+#: crates/glint-studio/src/pages/inks.rs
+msgid "This look has no drawings of its own yet."
+msgstr "此外观还没有自己的图稿。"
+
+#: crates/glint-studio/src/pages/inks.rs
+msgid "All drawings of this look go along with its colors already."
+msgstr "此外观的所有图稿都已随它的颜色变化。"
+
+#: crates/glint-studio/src/pages/inks.rs
+msgid ""
+"These colors stay what they are, whatever the theme is. Bound to a color of "
+"the window, they change with it."
+msgstr "无论使用什么主题，这些颜色都保持不变。绑定到窗口的某个颜色后，它们会随之变化。"
+
+#. a button: each color in the drawings is bound to the color of the window that fits it.
+#: crates/glint-studio/src/pages/inks.rs
+msgid "Match all of them"
+msgstr "全部匹配"
+
+#: crates/glint-studio/src/pages/inks.rs
+msgid "What {color} goes along with"
+msgstr "{color} 随什么变化"
+
+#. a moving picture behind the window: northern lights that are faint and slow.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Faint northern lights"
+msgstr "淡淡的北极光"
+
+#. a moving picture behind the window: the light deep down in the sea.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Deep sea"
+msgstr "深海"
+
+#. a moving picture behind the window: thin lines close to each other.
+#: crates/glint-studio/src/pages/living.rs
+#: crates/glint-studio/src/pages/pointed.rs
+msgid "Fine lines"
+msgstr "细线条"
+
+#. a moving picture behind the window: silk that a storm moves.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Silk in a storm"
+msgstr "风暴中的丝绸"
+
+#: crates/glint-studio/src/pages/living.rs
+msgid "Nothing behind the window"
+msgstr "窗口后面什么也没有"
+
+#. a heading over blocks that a moving picture behind the window is put together from.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Put it together yourself"
+msgstr "自己组合"
+
+#. something in the air of the window: stars that fall now and then.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Falling stars"
+msgstr "流星"
+
+#. something in the air of the window: leaves that the wind takes along.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Autumn wind"
+msgstr "秋风"
+
+#. something in the air of the window: notes that rise.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Music in the air"
+msgstr "空中的音乐"
+
+#. something in the air of the window: snow that the wind drives before it.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Snowstorm"
+msgstr "暴风雪"
+
+#. something in the air of the window: fireflies under the stars.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Night in the garden"
+msgstr "花园之夜"
+
+#. something in the air of the window: hearts that rise.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Rising hearts"
+msgstr "飘升的爱心"
+
+#. something in the air of the window: sparks over a fire that goes out, with ash.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Sparks and ash"
+msgstr "火星与灰烬"
+
+#. something in the air of the window: fine rain and rings where it falls into water.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Rain on a pond"
+msgstr "池塘上的雨"
+
+#: crates/glint-studio/src/pages/living.rs
+msgid "Nothing in the air"
+msgstr "空中什么也没有"
+
+#. a tab: moving pictures behind the window.
+#: crates/glint-studio/src/pages/living.rs
+msgid "Behind the window"
+msgstr "窗口后面"
+
+#. a tab: snow, leaves or sparks that drift over the window.
+#: crates/glint-studio/src/pages/living.rs
+msgid "In the air"
+msgstr "空中"
 
 #: crates/glint-studio/src/pages/mixing.rs
 msgid "From here"
@@ -9768,16 +10611,40 @@ msgid ""
 "too"
 msgstr "打开一次主题画廊，别人分享的主题也会出现在这里"
 
+#. a button of the window, at the end of its title bar.
+#: crates/glint-studio/src/pages/own_buttons.rs
+msgid "Minimize"
+msgstr "最小化"
+
+#. a button of the window, at the end of its title bar.
+#: crates/glint-studio/src/pages/own_buttons.rs
+msgid "Maximize"
+msgstr "最大化"
+
+#. a title over choices: which button of the window is drawn: the one to minimize it, to maximize it or to close it.
+#: crates/glint-studio/src/pages/own_buttons.rs
+msgid "Which button"
+msgstr "哪个按钮"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "There is no SVG in it"
+msgstr "其中没有 SVG"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Left out, as no icon is called so: {names}"
+msgstr "已跳过，没有同名图标：{names}"
+
+#. {names} are files.
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Left out, as Glint can't draw what is in them: {names}"
+msgstr "已略过 Glint 无法绘制内容的文件：{names}"
+
 #: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-studio/src/pages/stickers.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Icon"
 msgstr "图标"
-
-#: crates/glint-studio/src/pages/own_icons.rs
-msgid "Left out, as no icon is called so: {names}"
-msgstr "已跳过，没有同名图标：{names}"
 
 #: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-studio/src/pages/pad/several.rs
@@ -9787,18 +10654,67 @@ msgid "Your drawing"
 msgstr "你的图稿"
 
 #: crates/glint-studio/src/pages/own_icons.rs
-msgid "Choose an SVG…"
-msgstr "选择 SVG…"
+msgid "Your icons"
+msgstr "你的图标"
 
 #: crates/glint-studio/src/pages/own_icons.rs
-msgid "Take it away"
-msgstr "移除"
+#: crates/glint-views/src/dialogs/batch_rename/engine.rs
+msgid "Extension"
+msgstr "扩展名"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Letters and digits alone, and 16 at the most"
+msgstr "只能使用字母和数字，最多 16 个"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "The closed folder"
+msgstr "合上的文件夹"
+
+#. the back half of the picture of an open folder.
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "The back of the open folder"
+msgstr "打开的文件夹的后面"
+
+#. the front half of the picture of an open folder.
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "The front of the open folder"
+msgstr "打开的文件夹的前面"
+
+#. a title over the parts of a folder's picture that a drawing can be for.
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "What the drawing is for"
+msgstr "图稿的用途"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid ""
+"In large tiles a folder stands open, with what is in it between its back and "
+"its front. It needs both."
+msgstr "在大磁贴中，文件夹是打开的，其中的内容位于后面和前面之间。两者都需要。"
+
+#. a title over icons for the files whose names end in the same: ".rs", ".mp3".
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Files of one extension"
+msgstr "某个扩展名的文件"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Choose an SVG…"
+msgstr "选择 SVG…"
 
 #: crates/glint-studio/src/pages/own_icons.rs
 msgid ""
 "You can also drop files here. Several at once go by their names: for this "
 "icon that is {file}"
 msgstr "也可以把文件拖到这里。一次拖入多个时按文件名对应：此图标对应 {file}"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Choose a folder of SVGs…"
+msgstr "选择 SVG 文件夹…"
+
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid ""
+"A folder of them brings a whole set, with frames and window buttons too: "
+"{examples}"
+msgstr "一个这样的文件夹会带来一整套图标，还包括边框和窗口按钮：{examples}"
 
 #: crates/glint-studio/src/pages/own_icons.rs
 msgid "Use it as an icon"
@@ -9826,21 +10742,12 @@ msgstr "里面什么也看不到"
 
 #: crates/glint-studio/src/pages/pad/brought.rs
 #: crates/glint-studio/src/pages/stickers.rs
-msgid "Sticker"
-msgstr "贴纸"
-
-#: crates/glint-studio/src/pages/pad/brought.rs
-#: crates/glint-studio/src/pages/stickers.rs
 msgid "Stick it on"
 msgstr "贴上去"
 
 #: crates/glint-studio/src/pages/pad/brought.rs
 msgid "Draw it in cells"
 msgstr "用方格画出来"
-
-#: crates/glint-studio/src/pages/pad/desk.rs
-msgid "Drawing"
-msgstr "图稿"
 
 #: crates/glint-studio/src/pages/pad/inks.rs
 msgid "White"
@@ -10083,10 +10990,6 @@ msgid "Bold frame"
 msgstr "粗边框"
 
 #: crates/glint-studio/src/pages/pointed.rs
-msgid "Fine lines"
-msgstr "细线条"
-
-#: crates/glint-studio/src/pages/pointed.rs
 msgid "Square islands"
 msgstr "方形岛屿"
 
@@ -10158,6 +11061,65 @@ msgstr "全部扁平"
 msgid "Cut stone"
 msgstr "切割石材"
 
+#. corners and lines of the window: corners cut off as those of a gem.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Cut gems"
+msgstr "切割宝石"
+
+#. corners and lines of the window: all is as soft and full as a pillow.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Soft pillows"
+msgstr "柔软枕头"
+
+#. corners and lines of the window: as a brass sign with scooped corners at a door.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Brass plate"
+msgstr "黄铜铭牌"
+
+#. corners and lines of the window: corners with steps, as in old computer games.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Pixel corners"
+msgstr "像素边角"
+
+#. corners and lines of the window: with a seam round each part, as a patch on a jacket.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Sewn on"
+msgstr "缝上去的"
+
+#. corners and lines of the window: the lines round its parts glow.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Glowing edges"
+msgstr "发光边缘"
+
+#. corners and lines of the window: raised edges, as programs had them in 1995.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old desktop"
+msgstr "旧式桌面"
+
+#. corners and lines of the window: its parts lie deeper than what is round them.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Pressed in"
+msgstr "凹陷"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Picture frame"
+msgstr "画框"
+
+#. corners and lines of the window: lines of round dots.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "String of pearls"
+msgstr "珍珠串"
+
+#. corners and lines of the window: as the screens in a spaceship.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Spaceship"
+msgstr "宇宙飞船"
+
+#. corners and lines of the window: round parts that lie far apart, as stones in a pond.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Stepping stones"
+msgstr "踏脚石"
+
 #: crates/glint-studio/src/pages/shapes.rs
 msgid "Road signs"
 msgstr "路牌"
@@ -10219,6 +11181,36 @@ msgstr "旧视窗"
 #: crates/glint-studio/src/pages/shapes.rs
 msgid "Magazine"
 msgstr "杂志"
+
+#. fonts of the window: words as in a letter, and numbers as from a typewriter.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Account book"
+msgstr "账本"
+
+#. fonts of the window: large plain numbers, as on the board of a stadium.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Scoreboard"
+msgstr "记分牌"
+
+#. fonts of the window: numbers that go up and down on the line, as in old books.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Old figures"
+msgstr "旧式数字"
+
+#. fonts of the window: numbers as on the screen of a pocket calculator.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Pocket calculator"
+msgstr "袖珍计算器"
+
+#. fonts of the window: as the timetable in a railway station.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Timetable"
+msgstr "列车时刻表"
+
+#. fonts of the window: fine words with strong numbers.
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Price list"
+msgstr "价目表"
 
 #: crates/glint-studio/src/pages/start.rs
 msgid "All but the colors"
@@ -10351,13 +11343,14 @@ msgstr "换一个小生物"
 msgid "Begin"
 msgstr "开始"
 
+#. a tab with what moves in the window: pictures behind it, snow and leaves over it, and looks that change with the time of day.
+#: crates/glint-studio/src/pages/studio.rs
+msgid "Living window"
+msgstr "灵动窗口"
+
 #: crates/glint-studio/src/pages/studio.rs
 msgid "Shapes and text"
 msgstr "形状和文本"
-
-#: crates/glint-studio/src/pages/studio.rs
-msgid "Garden"
-msgstr "花园"
 
 #: crates/glint-studio/src/pages/studio.rs
 msgid "Save and share"
@@ -11912,12 +12905,6 @@ msgstr "向上（{0}）"
 msgid "Refresh ({0})"
 msgstr "刷新（{0}）"
 
-#: crates/glint-views/src/components/address_bar/mod.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Address bar"
-msgstr "地址栏"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/address_bar/navigate.rs
 msgid "Back ({0})"
@@ -12614,10 +13601,6 @@ msgid "Look"
 msgstr "样式"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Buttons"
-msgstr "按钮"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Customize…"
 msgstr "自定义…"
 
@@ -13038,25 +14021,6 @@ msgstr "每个都已检查"
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "{n} checked"
 msgstr "已检查 {n} 个"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-#: crates/glint-views/src/components/disk_usage/words.rs
-#: crates/glint-views/src/components/operations/mod.rs
-#: crates/glint-views/src/components/operations/words.rs
-#: crates/glint-views/src/components/preview/player/draw.rs
-#: crates/glint-views/src/components/preview/toolbar.rs
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/level.rs
-#: crates/glint-views/src/components/style/stick/more.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-#: crates/glint-views/src/plugins/page/compare.rs
-#: crates/glint-views/src/plugins/page/form.rs
-#: crates/glint-views/src/plugins/page/surface/fill.rs
-#: crates/glint-views/src/plugins/page/surface/wheel.rs
-msgid "{n}%"
-msgstr "{n}%"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/operations/words.rs
@@ -20013,41 +20977,6 @@ msgstr "预览中的行号"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
-msgid "Window color"
-msgstr "窗口颜色"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
-msgid "Title bar color"
-msgstr "标题栏颜色"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
-msgid "Sidebar color"
-msgstr "侧边栏颜色"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
-msgid "File list color"
-msgstr "文件列表颜色"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
-msgid "Header color"
-msgstr "页眉颜色"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
-msgid "Toolbar color"
-msgstr "工具栏颜色"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
-msgid "Preview color"
-msgstr "预览颜色"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
 msgid "Menu color"
 msgstr "菜单颜色"
 
@@ -20065,16 +20994,6 @@ msgstr "次要文本颜色"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Highlight color from"
 msgstr "高亮颜色来源"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
-msgid "Highlight color"
-msgstr "高亮颜色"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/paint.rs
-msgid "Selection color"
-msgstr "选中颜色"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
@@ -20121,12 +21040,6 @@ msgstr "场景"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Day and night"
 msgstr "日夜"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-#: crates/glint-views/src/plugins/page/surface/places.rs
-msgid "Weather"
-msgstr "天气"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -20189,11 +21102,6 @@ msgstr "徽标"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Row height"
 msgstr "行高"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Corners"
-msgstr "圆角"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -21314,13 +22222,6 @@ msgstr "“编辑侧边栏”可以重新显示它：右键单击侧边栏。"
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
 msgstr "{name} 已从侧边栏中隐藏"
-
-#: crates/glint-views/src/components/sidebar/hidden.rs
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/sidebar/mod.rs
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-msgid "Workspaces"
-msgstr "工作区"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Rename everywhere…"
@@ -22532,11 +23433,6 @@ msgstr "悬挂点"
 #: crates/glint-views/src/components/style/stick/more.rs
 msgid "The point of it that stays where it is while it swings"
 msgstr "摆动时保持不动的那个点"
-
-#. a title over choices: whether a sticker is there in the light, in the dark or in both.
-#: crates/glint-views/src/components/style/stick/more.rs
-msgid "When it is there"
-msgstr "何时显示"
 
 #: crates/glint-views/src/components/style/stick/more.rs
 msgid "What is nearer goes farther. Less than nothing goes the other way."
@@ -23750,10 +24646,6 @@ msgstr "kebab-case"
 #: crates/glint-views/src/dialogs/batch_rename/engine.rs
 msgid "Original stem"
 msgstr "原始词干"
-
-#: crates/glint-views/src/dialogs/batch_rename/engine.rs
-msgid "Extension"
-msgstr "扩展名"
 
 #: crates/glint-views/src/dialogs/batch_rename/engine.rs
 msgid "1, 2, 3…"
@@ -28354,11 +29246,6 @@ msgid ""
 "4.5, the highlight 3."
 msgstr "数字表示该处内容的可读程度，范围为 1 到 21。文字需要 4.5，高亮需要 3。"
 
-#. the name of a handle on a line that is a day: a time at which the look is another.
-#: crates/glint-views/src/plugins/page/surface/day.rs
-msgid "Time of day"
-msgstr "一天中的时刻"
-
 #: crates/glint-views/src/plugins/page/surface/day.rs
 msgid "The arrow keys move this time, and Delete takes it away."
 msgstr "方向键移动此时刻，Delete 将其移除。"
@@ -28402,10 +29289,6 @@ msgstr "添加此时刻"
 #: crates/glint-views/src/plugins/page/surface/day.rs
 msgid "Remove this time"
 msgstr "移除此时刻"
-
-#: crates/glint-views/src/plugins/page/surface/day.rs
-msgid "The same all day"
-msgstr "全天相同"
 
 #. the name of a handle: one of the points of a grid that colors begin at.
 #: crates/glint-views/src/plugins/page/surface/fill.rs

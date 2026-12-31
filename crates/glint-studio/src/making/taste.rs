@@ -232,6 +232,7 @@ mod tests {
     use crate::making::fits::TAGS;
     use crate::making::garden::{How, children};
     use crate::making::hour::{Moment, theme_at};
+    use crate::making::options::before;
     use crate::making::seen::seen_of;
     use crate::making::theme::Theme;
     use glint_model::num::saturating_usize;
@@ -286,6 +287,8 @@ mod tests {
                 locked: &[],
                 seen: &seen_of,
             };
+            // The looks are those that the script's garden had.
+            let _before = before::go_back();
             let grown = children(std::slice::from_ref(&sky), &how);
             std::iter::once(sky).chain(grown)
         });

@@ -7,7 +7,7 @@ use crate::making::js::{num, text};
 use crate::making::options::before;
 use crate::making::poster::tests::{THEMES, compare, print_of, theme_in};
 use crate::making::seen::seen_of;
-use crate::making::theme::{Seen, Theme};
+use crate::making::theme::{Seen, Theme, plain, with_style};
 use glint_model::num::saturating_usize;
 use serde_json::{Value as Json, json};
 
@@ -154,4 +154,27 @@ fn drawings_sheets_and_whole_windows_are_the_same() {
             json!(shown_in(theme, is_dark, &seen_of(theme, is_dark), view).svg)
         }
     });
+}
+
+#[test]
+fn the_icons_of_a_theme_have_a_row_for_what_it_has_drawn_beside_them() {
+    let high = |drawings: Json| {
+        let theme = with_style(&plain("Own"), [("drawings", Some(drawings))]);
+        let shown = shown_in(&theme, false, &seen_of(&theme, false), View::Icons);
+        (shown.high, shown.svg)
+    };
+    let svg = |color: &str| format!("<svg viewBox='0 0 48 48'><path d='M8 8h32v32z' fill='{color}'/></svg>");
+    let (usual, _) = high(json!({ "folder": svg("#ff8800") }));
+    let half = json!({ "folder-back": svg("#ff8800") });
+    assert_eq!(text(high(half).0), text(usual), "one half is no open folder");
+    let own = json!({
+        "folder-back": svg("#ff8800"), "folder-front": svg("#ffaa22"), "ext-rs": svg("#aa3311"),
+        "ext-rs-dark": svg("#ffffff"), "btn-close": svg("@text"),
+    });
+    let (more, drawn) = high(own);
+    assert!(more > usual);
+    for color in ["#ffaa22", "#aa3311"] {
+        assert!(drawn.contains(color), "{color}");
+    }
+    assert!(!drawn.contains("#ffffff\" d=\"M8"), "the dark's is for the dark");
 }

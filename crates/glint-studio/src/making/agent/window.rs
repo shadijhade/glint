@@ -37,7 +37,7 @@ use self::files::list_in;
 use self::frame::{Frame, HIGH, WIDE, frame_of};
 use self::glass::behind_glass;
 use self::head::head_in;
-use self::icons::{SHEET, icons_in};
+use self::icons::icons_in;
 pub use self::layout::Written;
 use self::layout::{Layout, RAIL, layout_of, part_of, sheet_round, unsaid};
 use self::rail::rail_in;
@@ -138,8 +138,8 @@ pub fn shown_in(theme: &Theme, is_dark: bool, seen: &Seen, view: View) -> Shown 
         }
     }
     if view == View::Icons {
-        let drawn = icons_in(&frame);
-        return pictured(&frame, &drawn, SHEET, TIMES);
+        let (drawn, sheet) = icons_in(&frame);
+        return pictured(&frame, &drawn, sheet, TIMES);
     }
     let Drawn { svg: drawn, head, .. } = window_in(&frame, view == View::Tiles, true);
     if !matches!(view, View::Head | View::Narrow) || head.high <= 0.0 {

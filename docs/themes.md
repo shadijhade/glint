@@ -94,7 +94,7 @@ Themes out of nothing come from `glint_model::style::make`: a seed picks a famil
 
 ## The Theme Studio
 
-The Studio is a [plugin](plugins.md) of its own in [glint-plugins](https://github.com/shadijhade/glint-plugins/tree/master/plugins/theme-studio), and has no more than any other plugin could have. `Workspace::toggle_studio` opens its page beside the files (`actions::OpenStudio`; Glint's menu, `Ctrl+K`, the gallery and **Settings → Themes**), or its page in the marketplace while it isn't installed.
+The Studio is a [plugin](plugins.md) of its own in [glint-plugins](https://github.com/shadijhade/glint-plugins/tree/master/plugins/theme-studio), and has no more than any other plugin could have. Its code isn't a script but a program, `glint-theme-studio.exe`, which `crates/glint-studio` builds. Glint starts it once it has checked the signature ([how plugins run](plugins.md#how-plugins-run)). It is in this repository since it reads a theme with the same code as Glint (`glint-model`), so what it says of one is what the window shows. `Workspace::toggle_studio` opens its page beside the files (`actions::OpenStudio`; Glint's menu, `Ctrl+K`, the gallery and **Settings → Themes**), or its page in the marketplace while it isn't installed.
 
 What Glint has for a plugin that makes themes is `looks` (`crates/glint-core/plugin-sdk/looks.js`, `crates/glint-views/src/plugins/page/looks.rs`), for one that says `"looks": true` in `may`:
 
@@ -108,6 +108,14 @@ What Glint has for a plugin that makes themes is `looks` (`crates/glint-core/plu
 - `looks.point` has the person press a part of the window, and says which options belong to it.
 
 Two more things are there for every plugin: `"beside": true` has a page stand beside the files rather than in a tab, and `ui.dropped` takes files that are dropped on it.
+
+`crates/glint-studio` has three parts:
+
+- **`sdk`** is a program's side of the conversation with Glint, as `plugin-sdk` is a script's: what a page is made of (`page.rs`), the asks (`looks.rs`, `files.rs`, `store.rs`), and the tools of the person's own agents (`agents.rs`). `sdk/test.rs` stands in for Glint in tests: it has a window with a theme, and presses what is on the page.
+- **`making`** reckons and draws, and asks Glint for nothing: colors and what can be read (`color.rs`, `check.rs`, `moments.rs`), looks from a word, a picture or an hour (`palette.rs`, `photo.rs`, `hour.rs`), the garden, the drawings and patterns, the windows in small that agents and posters show (`poster/`), and what agents are told and can do (`agent/`).
+- **`pages`** has what is shown: a file for each tab and each page over one. A page is made anew from the look after each change, and Glint finds what is different.
+
+A look that comes from a seed is the same on every PC, and has to stay so. That is why `making` has sines, powers and rounding of its own (`math.rs`, `js.rs`), and a test refuses those of the standard library. The Studio was a script before it was a program: `making/gold` has what that script (1.7.0) made of thousands of questions, and the tests compare it bit for bit. What was added since then stands beside it (`pages/added.rs`), and a test puts itself back into that time with `options::before::go_back`.
 
 ## The gallery
 
