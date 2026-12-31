@@ -16011,6 +16011,17 @@ msgstr "在网格中，文件夹会露出其中的前几张图片，或其专辑
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger pictures on folders"
+msgstr "文件夹上显示更大的图片"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"They lie on the folder's front. Off, they stand in its pocket, which covers "
+"part of them. “Pictures on folders” has to be on."
+msgstr "图片铺在文件夹正面。关闭时，图片插在文件夹的口袋里，会被遮住一部分。需要先开启“文件夹上的图片”。"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Larger folders in the grid"
 msgstr "在网格中显示更大的文件夹"
 

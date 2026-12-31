@@ -250,6 +250,17 @@ fn pictures_on_folders_stay_out_of_the_file_until_they_are_switched_off() {
 }
 
 #[test]
+fn pictures_lie_on_a_folders_front_once_that_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.grid.pictures_in_front);
+    assert!(!persisted_json(&state).unwrap().contains("folderPicturesInFront"));
+    state.settings.grid.pictures_in_front = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""folderPicturesInFront":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn folders_as_wide_as_photos_are_off_and_kept_once_they_were_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.grid.wide_folders);

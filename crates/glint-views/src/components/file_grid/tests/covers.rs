@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::components::file_grid::covers::PrintSize;
+use crate::components::file_grid::folder_picture::PICTURES_LYING;
 use crate::components::row_facts::fake::MarksBackend;
 use crate::testing::marks;
 use glint_model::entries::{FileEntry, attr};
@@ -263,6 +264,22 @@ fn folders_are_plain_once_settings_says_so(cx: &mut TestAppContext) {
     env.go("C:\\x");
     switch(&mut env, true);
     env.settle(|env| env.is_open(1));
+}
+
+/// Issue #119.
+#[gpui_kit::test]
+fn the_pictures_lie_on_the_folders_front_once_settings_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(), pictures(&IN_TRIP));
+    let are_lying = |env: &mut Env| testing::has_id(&mut env.visual, PICTURES_LYING);
+    env.settle(|env| env.is_open(1));
+    assert!(!are_lying(&mut env), "they stand in its pocket at first");
+    env.visual
+        .update(|_, cx| state::update(cx, |s| s.grid.pictures_in_front = true));
+    env.settle(are_lying);
+    assert!(env.is_open(1));
+    assert_eq!(env.prints(1), 2);
+    assert_eq!(env.tile_names(), ["notes", "trip", "own.jpg"]);
 }
 
 #[gpui_kit::test]

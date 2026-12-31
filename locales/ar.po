@@ -17382,6 +17382,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger pictures on folders"
+msgstr "صور أكبر على المجلدات"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"They lie on the folder's front. Off, they stand in its pocket, which covers "
+"part of them. “Pictures on folders” has to be on."
+msgstr ""
+"توضع على واجهة المجلد. وعند الإيقاف تقف في جيبه الذي يغطي جزءًا منها. يجب أن "
+"يكون خيار “الصور على المجلدات” مفعّلًا."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Larger folders in the grid"
 msgstr "مجلدات أكبر في الشبكة"
 

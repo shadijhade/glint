@@ -260,6 +260,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "folder-pictures-in-front",
+                t!("Larger pictures on folders"),
+                Some(t!(
+                    "They lie on the folder's front. Off, they stand in its pocket, which covers part of them. “Pictures on folders” has to be on."
+                )),
+                s.grid.pictures_in_front,
+                |s, v| s.grid.pictures_in_front = v,
+                t,
+            ),
+            Self::flag(
                 "wide-folders",
                 t!("Larger folders in the grid"),
                 Some(t!(

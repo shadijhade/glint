@@ -17069,6 +17069,20 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger pictures on folders"
+msgstr "Более крупные изображения на папках"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"They lie on the folder's front. Off, they stand in its pocket, which covers "
+"part of them. “Pictures on folders” has to be on."
+msgstr ""
+"Они лежат на передней стороне папки. Если выключено, они стоят в её кармане, "
+"который закрывает их часть. Должен быть включён параметр «Изображения на "
+"папках»."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Larger folders in the grid"
 msgstr "Увеличенные папки в сетке"
 

@@ -214,6 +214,7 @@ fn expected() -> AppState {
                 folder_pictures: true,
                 names: true,
                 wide_folders: false,
+                pictures_in_front: false,
             },
             thumbnails: ThumbnailSettings::default(),
             list: ListSettings::default(),

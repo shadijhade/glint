@@ -527,9 +527,13 @@ pub enum PreviewPlace {
 
 /// What the grid's tiles show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a switch of its own")]
 pub struct GridSettings {
     /// Whether a folder's tile shows the first pictures in it, on by default.
     pub folder_pictures: bool,
+    /// Whether those lie on the folder's front, larger and with nothing before them, and don't stand in its pocket, off by
+    /// default.
+    pub pictures_in_front: bool,
     /// Whether a tile says its item's name under the picture, on by default.
     pub names: bool,
     /// Whether a folder is as wide as a photo in a tile of any size, not only in a large one, off by default.
@@ -540,6 +544,7 @@ impl Default for GridSettings {
     fn default() -> Self {
         Self {
             folder_pictures: true,
+            pictures_in_front: false,
             names: true,
             wide_folders: false,
         }
@@ -1220,6 +1225,7 @@ impl Settings {
             !self.transfers.own_progress,
             self.transfers.others_progress,
             !self.grid.folder_pictures,
+            self.grid.pictures_in_front,
             !self.grid.names,
             self.grid.wide_folders,
             self.thumbnails.type_icons,
@@ -1360,6 +1366,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "view", &self.view)?;
         out.serialize_field("tileSize", &self.tile_size)?;
         write_switched_off(&mut out, "folderPictures", self.grid.folder_pictures)?;
+        write_chosen(&mut out, "folderPicturesInFront", &self.grid.pictures_in_front)?;
         write_switched_off(&mut out, "tileNames", self.grid.names)?;
         write_chosen(&mut out, "wideFolders", &self.grid.wide_folders)?;
         write_chosen(&mut out, "thumbnailTypeIcons", &self.thumbnails.type_icons)?;
@@ -1549,6 +1556,7 @@ lenient_deserialize!(Settings {
     "view" => view,
     "tileSize" => tile_size,
     "folderPictures" => grid.folder_pictures,
+    "folderPicturesInFront" => grid.pictures_in_front,
     "tileNames" => grid.names,
     "wideFolders" => grid.wide_folders,
     "thumbnailTypeIcons" => thumbnails.type_icons,

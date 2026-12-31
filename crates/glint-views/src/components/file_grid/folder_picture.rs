@@ -11,21 +11,43 @@ use crate::kit::prelude::*;
 use crate::{art, state, theme};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
+use glint_model::paths::KnownId;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// A folder `across` wide in the color of its `label`, if it has one, with the first two of `prints` in its pocket.
+/// A folder `across` wide in the color of its `label`, if it has one, with the first two of `prints` in it
+/// ([`folder_showing`]).
 pub(crate) fn labeled_folder(label: Option<Hsla>, prints: &[Print], across: Pixels, cx: &App) -> Div {
     let color = label.unwrap_or_else(|| theme::folder_tone(cx));
     let folder = match prints {
-        [front, behind @ ..] => art::folder_holding(None, across, color, front, behind.first(), cx),
+        [front, behind @ ..] => folder_showing(None, across, color, front, behind.first(), cx),
         [] => art::folder(across, color, None, cx),
     };
     folder.when(label.is_some(), |folder| {
         folder.child(div().id(labeled_in(color)).test_support().absolute())
     })
 }
+
+/// The folder of `place`, or any other one, `across` wide and in `color`, with one picture or two: they stand in its pocket,
+/// or lie on its front where the person would rather have them so.
+pub(super) fn folder_showing(
+    place: Option<KnownId>,
+    across: Pixels,
+    color: Hsla,
+    front: &Print,
+    behind: Option<&Print>,
+    cx: &App,
+) -> Div {
+    if !state::settings(cx).grid.pictures_in_front {
+        return art::folder_holding(place, across, color, front, behind, cx);
+    }
+    let folder = art::folder_under(place, across, color, front, behind, cx);
+    folder.child(div().id(PICTURES_LYING).test_support().absolute())
+}
+
+/// The id by which a test finds a folder with its pictures on its front.
+pub(super) const PICTURES_LYING: &str = "folder-pictures-lying";
 
 /// Whether the pictures in a folder are shown on it: the person has them, and folders are Glint's own or a theme's, not
 /// Windows'.

@@ -5,6 +5,7 @@ mod photo;
 mod type_icon;
 
 use super::covers::{FolderCovers, PrintSize};
+use super::folder_picture::folder_showing;
 use super::thumbnail::{Corners, Face, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
 use super::{Metrics, labeled_folder, photos};
 use crate::art::Print;
@@ -776,7 +777,7 @@ fn picture_square(frame: &Frame, spot: Spot, entry: &FileEntry, cx: &App) -> (Di
         // A place's folder that the theme has drawn open holds its pictures as any other does.
         (Some(known), [front, behind @ ..]) if crate::art::has_own_pocket(Some(known), cx) => {
             let tone = theme::place_tone(theme::Place::Known(known), cx);
-            let open = crate::art::folder_holding(Some(known), px(icon_px), tone, front, behind.first(), cx);
+            let open = folder_showing(Some(known), px(icon_px), tone, front, behind.first(), cx);
             framed(open).child(div().id(("file-grid-prints", i)).test_support().absolute().inset_0())
         }
         // Documents, Pictures…: the folder in the place's own color, its sign on it.

@@ -1217,6 +1217,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Larger pictures on folders"),
+        "folder thumbnails preview cover bigger front flap pocket whole",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Larger folders in the grid"),
         "bigger wide size icons tiles thumbnails",
     ),

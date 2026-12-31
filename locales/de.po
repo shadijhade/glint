@@ -16730,6 +16730,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Larger pictures on folders"
+msgstr "Größere Bilder auf Ordnern"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"They lie on the folder's front. Off, they stand in its pocket, which covers "
+"part of them. “Pictures on folders” has to be on."
+msgstr ""
+"Sie liegen vorn auf dem Ordner. Ausgeschaltet stehen sie in seiner Tasche, "
+"die einen Teil verdeckt. „Bilder auf Ordnern“ muss eingeschaltet sein."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Larger folders in the grid"
 msgstr "Größere Ordner im Raster"
 
