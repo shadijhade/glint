@@ -914,7 +914,9 @@ fn a_pane_in_another_view_reads_nothing_for_its_columns_and_keeps_nothing(cx: &m
     assert_eq!(above, Some(Location::parse(PROJECTS)));
 }
 
+use crate::components::menus::alone_fake::{Asked, Played};
 use crate::components::menus::{Command, MenuHost, Sources};
+use glint_core::shellmenu::{Choice, Chose, Subject};
 use gpui_kit::test::{ClickOptions, TestEventExt as _};
 use gpui_kit::{MouseButton, point, px};
 
@@ -1013,6 +1015,42 @@ fn what_a_side_columns_menu_does_is_done_to_its_item(cx: &mut TestAppContext) {
         [item],
         "it is selected in its own folder, for the command to go to it"
     );
+}
+
+/// As above, for Windows' menu.
+#[gpui_kit::test]
+fn what_glint_does_of_windows_menu_of_a_side_column_is_done_to_its_item(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let windows = Played::new();
+    let sources = Sources {
+        alone: Arc::new(windows.clone()),
+        ..Sources::empty()
+    };
+    let _host = rig
+        .visual
+        .update(|_, cx| cx.new(|cx| MenuHost::with_sources(sources, cx)));
+    rig.visual
+        .update(|_, cx| state::update(cx, |s| s.right_click.windows_first = true));
+    rig.frame();
+    let name = "الصور";
+    let index = rig.index_of(Which::Parent, name);
+    rig.visual
+        .update(|window, cx| window.right_click(row_id(Which::Parent, index), cx));
+    settle(&mut rig.visual);
+    let item = Path::new(PROJECTS).with_file_name(name);
+    let before = rig.visual.read(|cx| explorer(cx).read(cx).selected_paths());
+    assert!(!before.contains(&item));
+    let asked = windows.asked();
+    let of_item = Subject::chosen([item.clone()].into());
+    assert!(
+        matches!(asked.as_slice(), [Asked::Find(subject), Asked::Show(_)] if *subject == of_item),
+        "{asked:?}"
+    );
+    windows.chose(Ok(Some(Chose::played(Choice::Delete, Ok(())))));
+    settle(&mut rig.visual);
+    let selected = rig.visual.read(|cx| explorer(cx).read(cx).selected_paths());
+    assert_eq!(selected, [item], "not what the tab had selected");
 }
 
 #[gpui_kit::test]

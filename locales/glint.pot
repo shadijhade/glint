@@ -8555,7 +8555,7 @@ msgid "Unblocked"
 msgstr ""
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
-#: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/menus/alone.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/menus/windows.rs
 msgid "Windows didn't answer"
@@ -11612,6 +11612,10 @@ msgid ""
 "Escape cancels."
 msgstr ""
 
+#: crates/glint-views/src/components/menus/alone.rs
+msgid "Show Glint's menu"
+msgstr ""
+
 #. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Terminal"
@@ -12297,11 +12301,6 @@ msgid "Folder menu"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/opening.rs
-#: crates/glint-views/src/components/menus/windows.rs
-msgid "Couldn't show Windows' menu"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/opening.rs
 msgid "Restore all items"
 msgstr ""
 
@@ -12362,6 +12361,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/windows.rs
+msgid "Couldn't show Windows' menu"
 msgstr ""
 
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -15872,8 +15875,9 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"In the list and the grid, with Glint's menu on Shift+right-click. Where "
-"Windows has no menu, as inside an archive, Glint's still opens"
+"For files, folders and drives, but not in the sidebar. Its last row shows "
+"Glint's menu, and so does Shift+right-click. Where Windows has no menu, as "
+"inside an archive, Glint's still opens"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs

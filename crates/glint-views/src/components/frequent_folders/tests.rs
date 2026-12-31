@@ -249,7 +249,13 @@ fn a_right_click_asks_for_the_folders_menu_and_opens_nothing(cx: &mut TestAppCon
         window.find(("frequent-folder", 1usize)).bounds()
     });
     let raised = events.borrow();
-    let Some(FrequentFoldersEvent::ContextMenu { path: asked, position }) = raised.last() else {
+    // Shift+F10 is the menu key, not a click with Shift.
+    let Some(FrequentFoldersEvent::ContextMenu {
+        path: asked,
+        position,
+        shift: false,
+    }) = raised.last()
+    else {
         panic!("{raised:?}");
     };
     assert_eq!((asked.text().as_ref(), *position), (DOCS, tile.bottom_left()));

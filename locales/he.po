@@ -8759,7 +8759,7 @@ msgid "Unblocked"
 msgstr "החסימה בוטלה"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
-#: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/menus/alone.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/menus/windows.rs
 msgid "Windows didn't answer"
@@ -11990,6 +11990,10 @@ msgid ""
 msgstr ""
 "לכל פריט שניתן לקפוץ אליו יש תג אותיות. הקלד אותן כדי לעבור לשם. Esc מבטל."
 
+#: crates/glint-views/src/components/menus/alone.rs
+msgid "Show Glint's menu"
+msgstr "הצג את התפריט של Glint"
+
 #. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Terminal"
@@ -12719,11 +12723,6 @@ msgid "Folder menu"
 msgstr "תפריט תיקייה"
 
 #: crates/glint-views/src/components/menus/opening.rs
-#: crates/glint-views/src/components/menus/windows.rs
-msgid "Couldn't show Windows' menu"
-msgstr "לא ניתן היה להציג את תפריט Windows"
-
-#: crates/glint-views/src/components/menus/opening.rs
 msgid "Restore all items"
 msgstr "שחזר את כל הפריטים"
 
@@ -12785,6 +12784,10 @@ msgstr "פעולות מהירות"
 #: crates/glint-views/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
 msgstr "אין פריטים מתאימים בתפריט זה"
+
+#: crates/glint-views/src/components/menus/windows.rs
+msgid "Couldn't show Windows' menu"
+msgstr "לא ניתן היה להציג את תפריט Windows"
 
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -16532,11 +16535,13 @@ msgstr "פתח את תפריט Windows בלחיצה ימנית"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"In the list and the grid, with Glint's menu on Shift+right-click. Where "
-"Windows has no menu, as inside an archive, Glint's still opens"
+"For files, folders and drives, but not in the sidebar. Its last row shows "
+"Glint's menu, and so does Shift+right-click. Where Windows has no menu, as "
+"inside an archive, Glint's still opens"
 msgstr ""
-"ברשימה וברשת, והתפריט של Glint נפתח ב-Shift+לחיצה ימנית. במקום שבו ל-Windows "
-"אין תפריט, כמו בתוך ארכיון, עדיין נפתח התפריט של Glint"
+"לקבצים, לתיקיות ולכוננים, אך לא בסרגל הצד. השורה האחרונה בו מציגה את התפריט "
+"של Glint, וכך גם Shift+לחיצה ימנית. במקום שבו ל-Windows אין תפריט, כמו בתוך "
+"ארכיון, עדיין נפתח התפריט של Glint"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -27107,6 +27112,13 @@ msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד �
 #~ msgstr ""
 #~ "הקבצים הגדולים ביותר, מחוץ לתיקיות מוסתרות ול-AppData (שם תוכניות שומרות "
 #~ "את הקבצים שלהן). מחזר רק את מה שאתה מכיר."
+
+#~ msgid ""
+#~ "In the list and the grid, with Glint's menu on Shift+right-click. Where "
+#~ "Windows has no menu, as inside an archive, Glint's still opens"
+#~ msgstr ""
+#~ "ברשימה וברשת, והתפריט של Glint נפתח ב-Shift+לחיצה ימנית. במקום שבו "
+#~ "ל-Windows אין תפריט, כמו בתוך ארכיון, עדיין נפתח התפריט של Glint"
 
 #~ msgid "pdu · measuring…"
 #~ msgstr "מודד… · pdu"

@@ -284,6 +284,11 @@ pub(super) fn space_shown(tab: &Tab) -> Option<Subject> {
     Facts::new(&tab.location, &folder, true, &ctx, Some(&view)).windows_menu()
 }
 
+/// What Windows' own menu is for on `place`, a folder that isn't the one shown, where [`folder_menu`] has a row for it.
+pub(super) fn subject_of_place(place: &Location) -> Option<Subject> {
+    Facts::new(place, &place.text(), false, &FolderCtx::default(), None).windows_menu()
+}
+
 /// The menu of `folder`. `current` is the folder open in a pane (right-click on empty space) rather than a
 /// place or a tile.
 #[must_use]

@@ -2,6 +2,7 @@
 
 use super::{DriveTile, FOLDER_GROUP, FolderCards, KnownTile, ThisPc, ThisPcEvent, model};
 use crate::components::file_grid::given_icon;
+use crate::components::menus::tooltip_under;
 use crate::explorer::DriveKind;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -36,7 +37,7 @@ impl ThisPc {
             .role(Role::Button)
             .aria_label(tile.name.clone())
             .aria_description(tip.clone())
-            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
             .test_support()
             .track_focus(&tile.focus)
             .focus_visible(|style| style.border_color(ring))
@@ -75,6 +76,7 @@ impl ThisPc {
                     cx.emit(ThisPcEvent::ContextMenu {
                         path: menu_path.clone(),
                         position: event.position,
+                        shift: event.modifiers.shift,
                     });
                 }),
             )
@@ -114,7 +116,7 @@ impl ThisPc {
                 .bg(t.warning.opacity(0.15))
                 .text_color(theme::Tone::Amber.bar_text(t.dark))
                 .text_size(theme::size::XXS)
-                .tooltip(move |window, cx| tooltip(wsl_tip.clone(), window, cx))
+                .tooltip(move |window, cx| tooltip_under(wsl_tip.clone(), window, cx))
                 .child(t!("Linux"))
         });
         let file_system = (tile.kind != DriveKind::Wsl && !tile.fs.is_empty()).then(|| {
@@ -259,6 +261,7 @@ impl ThisPc {
                     cx.emit(ThisPcEvent::ContextMenu {
                         path: menu_path.clone(),
                         position: event.position,
+                        shift: event.modifiers.shift,
                     });
                 }),
             )

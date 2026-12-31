@@ -20,6 +20,14 @@ pub fn primary_button_down() -> bool {
     key_held(if swapped { VK_RBUTTON } else { VK_LBUTTON })
 }
 
+/// Whether the secondary mouse button, the one that asks for a menu, was down as of the latest message of the mouse that this
+/// thread read, rather than now. While it says so, the message that the button was let go is still to be read.
+#[must_use]
+pub fn secondary_button_down() -> bool {
+    // The messages name the buttons by what they do, so this is the left one when the buttons are swapped.
+    key_down(VK_RBUTTON)
+}
+
 /// How long after one press of a button another one still makes a double click with it, as Windows is set.
 #[must_use]
 pub fn double_click_time() -> Duration {

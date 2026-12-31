@@ -196,6 +196,18 @@ impl FilledMenu {
         Ok(())
     }
 
+    /// Adds `entry` at the very end of the menu, after a line. [`Chosen::added`] gives back its command.
+    ///
+    /// # Errors
+    ///
+    /// When Windows won't add it.
+    pub fn add_last(&mut self, entry: Entry) -> Result<(), CallError> {
+        /// No menu has an item there, which is what puts it at the end.
+        const END: u32 = u32::MAX;
+        self.popup.insert(END, &Entry::Line)?;
+        self.popup.insert(END, &with_id(entry))
+    }
+
     /// Whether one of the menu's own items says `title`, whichever letter chooses either. The items of its submenus don't
     /// count.
     #[must_use]
@@ -422,6 +434,21 @@ mod tests {
             assert_eq!(filled.verb(chosen), None);
         }
         assert!(Chosen::of(None, at).is_none());
+    }
+
+    #[test]
+    fn the_last_row_comes_after_all_else_behind_a_line() {
+        let items = [("Open", "open"), ("Properties", "properties")].map(|(name, verb)| stage::Item { name, verb });
+        let mut filled = stage::menu(&items, channel().0)
+            .fill(MenuItems::NORMAL)
+            .expect("a menu");
+        let entry = |title: &str, command| Entry::Command(Look::plain(title.into()), command);
+        filled.add_last(entry("More", 7)).expect("it is added");
+        assert!(filled.says("More"));
+        assert_eq!(filled.popup.first_line(), 2, "behind both of the shell's items");
+        // What an app adds goes before that line all the same.
+        filled.add(vec![entry("Scan", 0)]).expect("it is added");
+        assert_eq!(filled.popup.first_line(), 3);
     }
 
     #[test]

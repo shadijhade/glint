@@ -403,7 +403,7 @@ impl SettingsView {
             "windows-menu-first",
             t!("Open Windows' menu on a right-click"),
             Some(t!(
-                "In the list and the grid, with Glint's menu on Shift+right-click. Where Windows has no menu, as inside an archive, Glint's still opens"
+                "For files, folders and drives, but not in the sidebar. Its last row shows Glint's menu, and so does Shift+right-click. Where Windows has no menu, as inside an archive, Glint's still opens"
             )),
             s.right_click.windows_first,
             |s, v| s.right_click.windows_first = v,

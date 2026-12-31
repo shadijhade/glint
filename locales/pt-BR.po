@@ -8838,7 +8838,7 @@ msgid "Unblocked"
 msgstr "Desbloqueado"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
-#: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/menus/alone.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/menus/windows.rs
 msgid "Windows didn't answer"
@@ -12043,6 +12043,10 @@ msgstr ""
 "Cada destino tem uma indicação com letras. Digite-as para ir até ele ou "
 "pressione Esc para cancelar."
 
+#: crates/glint-views/src/components/menus/alone.rs
+msgid "Show Glint's menu"
+msgstr "Mostrar o menu do Glint"
+
 #. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Terminal"
@@ -12730,11 +12734,6 @@ msgid "Folder menu"
 msgstr "Menu da pasta"
 
 #: crates/glint-views/src/components/menus/opening.rs
-#: crates/glint-views/src/components/menus/windows.rs
-msgid "Couldn't show Windows' menu"
-msgstr "Não foi possível exibir o menu do Windows"
-
-#: crates/glint-views/src/components/menus/opening.rs
 msgid "Restore all items"
 msgstr "Restaurar todos os itens"
 
@@ -12796,6 +12795,10 @@ msgstr "Ações rápidas"
 #: crates/glint-views/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
 msgstr "Nenhuma opção correspondente neste menu"
+
+#: crates/glint-views/src/components/menus/windows.rs
+msgid "Couldn't show Windows' menu"
+msgstr "Não foi possível exibir o menu do Windows"
 
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -16493,12 +16496,14 @@ msgstr "Abrir o menu do Windows com o botão direito"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"In the list and the grid, with Glint's menu on Shift+right-click. Where "
-"Windows has no menu, as inside an archive, Glint's still opens"
+"For files, folders and drives, but not in the sidebar. Its last row shows "
+"Glint's menu, and so does Shift+right-click. Where Windows has no menu, as "
+"inside an archive, Glint's still opens"
 msgstr ""
-"Na lista e na grade, com o menu do Glint em Shift+botão direito. Onde o "
-"Windows não tem menu, como dentro de um arquivo compactado, o do Glint "
-"continua abrindo"
+"Para arquivos, pastas e unidades, mas não na barra lateral. A última linha "
+"dele mostra o menu do Glint, assim como Shift+botão direito. Onde o Windows "
+"não tem menu, como dentro de um arquivo compactado, o do Glint continua "
+"abrindo"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -26521,6 +26526,14 @@ msgstr "O plugin “{name}” precisa do {engine} para executar o código."
 #~ msgstr ""
 #~ "Os maiores arquivos fora de pastas ocultas e de AppData, onde os "
 #~ "programas guardam seus dados. Envie à Lixeira apenas o que você reconhece."
+
+#~ msgid ""
+#~ "In the list and the grid, with Glint's menu on Shift+right-click. Where "
+#~ "Windows has no menu, as inside an archive, Glint's still opens"
+#~ msgstr ""
+#~ "Na lista e na grade, com o menu do Glint em Shift+botão direito. Onde o "
+#~ "Windows não tem menu, como dentro de um arquivo compactado, o do Glint "
+#~ "continua abrindo"
 
 #~ msgid "pdu · measuring…"
 #~ msgstr "pdu · calculando…"

@@ -177,7 +177,7 @@ impl ColumnsView {
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                this.row_menu(which, index, event.position, window, cx);
+                this.row_menu(which, index, event.position, event.modifiers.shift, window, cx);
             }),
         )
         .on_mouse_down(
@@ -284,7 +284,7 @@ impl ColumnsView {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    this.column_menu(which, event.position, window, cx);
+                    this.column_menu(which, event.position, event.modifiers.shift, window, cx);
                 }),
             )
             .on_mouse_down(

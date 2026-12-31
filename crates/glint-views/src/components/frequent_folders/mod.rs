@@ -12,6 +12,7 @@
 mod tests;
 
 use crate::components::cursor::{asks_for_menu, menu_under};
+use crate::components::menus::tooltip_under;
 use crate::components::tab_strip::glyph_at;
 use crate::explorer::{Explorer, NavOptions, Tab, explorer};
 use crate::kit::prelude::*;
@@ -32,8 +33,13 @@ pub const MOST: usize = 8;
 /// What the view asks the window to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FrequentFoldersEvent {
-    /// A right click or the menu key on a folder: the window's place menu for `path`, at `position` in the window.
-    ContextMenu { path: Location, position: Point<Pixels> },
+    /// A right click or the menu key on a folder: the window's place menu for `path`, at `position` in the window. `shift`
+    /// says that Shift was held for the click.
+    ContextMenu {
+        path: Location,
+        position: Point<Pixels>,
+        shift: bool,
+    },
 }
 
 impl EventEmitter<FrequentFoldersEvent> for FrequentFolders {}
@@ -239,6 +245,7 @@ impl FrequentFolders {
                 cx.emit(FrequentFoldersEvent::ContextMenu {
                     path: tile.path.clone(),
                     position: menu_under(place),
+                    shift: false,
                 });
             }
             cx.stop_propagation();
@@ -290,7 +297,7 @@ impl FrequentFolders {
             .role(Role::Button)
             .aria_label(tile.name.clone())
             .aria_description(tip.clone())
-            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
             .test_support()
             .track_focus(&tile.focus)
             .focus(|style| style.border_color(t.ring))
@@ -324,6 +331,7 @@ impl FrequentFolders {
                     cx.emit(FrequentFoldersEvent::ContextMenu {
                         path: menu_path.clone(),
                         position: event.position,
+                        shift: event.modifiers.shift,
                     });
                 }),
             )

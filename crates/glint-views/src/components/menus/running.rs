@@ -13,16 +13,17 @@ use crate::notices::{corner, report};
 use crate::platform::file_dialog;
 use crate::{aware, clipboard, state, t};
 use glint_core::host::async_runtime::spawn_blocking;
-use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::paths::{into_text, is_network_path};
+use gpui_kit::FutureExt as _;
+use std::convert::Infallible;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Whether `item` is what pane `pane` has selected, which the commands go to.
-fn is_selected(item: &FileEntry, pane: usize, cx: &App) -> bool {
+/// Whether the item at `path` is what pane `pane` has selected, which the commands go to.
+fn is_selected(path: &Path, pane: usize, cx: &App) -> bool {
     try_explorer(cx)
-        .and_then(|explorer| Some(explorer.read(cx).pane_tab(pane)?.selection.contains(&item.path)))
+        .and_then(|explorer| Some(explorer.read(cx).pane_tab(pane)?.selection.contains(path)))
         .unwrap_or(true)
 }
 
@@ -30,8 +31,7 @@ impl MenuHost {
     /// Shows `nodes` at `at`, taking the keyboard.
     pub(super) fn show(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
         // A menu that was waiting a breath gives way to this one.
-        self.opening = self.opening.wrapping_add(1);
-        self.waiting = None;
+        self.next_turn();
         let Shown {
             nodes,
             at,
@@ -90,10 +90,32 @@ impl MenuHost {
         give_back(&open.view, open.focus.as_ref(), &event, window, cx);
         let MenuViewEvent::Chose(run) = event else { return };
         match (run, open.targets.as_slice()) {
-            (Run::Command(command), [item]) if !is_selected(item, open.pane, cx) => {
+            // A folder beside the tab's own is just opened.
+            (Run::Command(Command::Open), [item]) if item.dir && !is_selected(&item.path, open.pane, cx) => {
+                let folder = Location::from_path(item.path.clone());
+                Self::explorer(cx, |e, cx| e.navigate(folder, NavOptions::default(), cx));
+            }
+            (run, [item]) => self.run_for(run, Some(&item.path), open.pane, open.at, window, cx),
+            (run, _) => self.run(run, open.pane, open.at, window, cx),
+        }
+    }
+
+    /// Runs what was chosen in a menu, Glint's or Windows', for the one `item` that it is of, if it is of one. A command
+    /// goes to that item, though `pane` doesn't have it selected.
+    pub(super) fn run_for(
+        &mut self,
+        run: Run,
+        item: Option<&Path>,
+        pane: usize,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match (run, item) {
+            (Run::Command(command), Some(item)) if !is_selected(item, pane, cx) => {
                 Self::run_beside(command, item, window, cx);
             }
-            (run, _) => self.run(run, open.pane, open.at, window, cx),
+            (run, _) => self.run(run, pane, at, window, cx),
         }
     }
 
@@ -103,26 +125,21 @@ impl MenuHost {
         self.on_view(MenuViewEvent::Chose(Run::Command(command)), window, cx);
     }
 
-    /// Runs `command` with `item`, which the tab doesn't have selected, as a column beside its own shows it. Commands go
-    /// to the selection, so the item's folder opens first, with it selected, and what is renamed or deleted is seen.
-    /// The clipboard takes it from where it is, and a folder is just opened.
-    fn run_beside(command: Command, item: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
+    /// Runs `command` with the item at `path`, which the tab doesn't have selected, as a column beside its own shows it.
+    /// Commands go to the selection, so the item's folder opens first, with it selected, and what is renamed or deleted is
+    /// seen. The clipboard takes it from where it is.
+    fn run_beside(command: Command, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         let Some(explorer) = try_explorer(cx) else {
             return;
         };
-        let path = &item.path;
         let mut take = |mode| {
-            let paths = vec![path.clone()];
+            let paths = vec![path.to_path_buf()];
             explorer.update(cx, |e, cx| e.copy_to_clipboard(paths, mode, cx).detach());
         };
         match command {
             Command::Copy => take(ClipboardMode::Copy),
             Command::Cut => take(ClipboardMode::Cut),
             Command::CopyPath => clipboard::copy_paths(&[into_text(path)], window, cx),
-            Command::Open if item.dir => {
-                let folder = Location::from_path(path.clone());
-                explorer.update(cx, |e, cx| e.navigate(folder, NavOptions::default(), cx));
-            }
             _ => {
                 let going = explorer.update(cx, |e, cx| e.reveal_in_app(path, cx));
                 cx.spawn_in(window, async move |_, cx| {
@@ -164,7 +181,7 @@ impl MenuHost {
         }
     }
 
-    fn perform(&mut self, task: Task, _pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    fn perform(&mut self, task: Task, pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         match task {
             Task::Navigate(path) | Task::OpenExtracted(path) => {
                 Self::explorer(cx, |e, cx| e.navigate(path, NavOptions::default(), cx));
@@ -201,7 +218,7 @@ impl MenuHost {
             Task::RefreshDrives => Self::explorer(cx, |e, cx| e.refresh_drives(cx).detach()),
             Task::Eject { drive, name } => this_pc::eject(&drive, name, window, cx),
             Task::GetAccess(tab) => Self::explorer(cx, |e, cx| e.get_access(tab, cx).detach()),
-            Task::WindowsMenu(subject) => self.show_windows_menu(subject, at, window, cx),
+            Task::WindowsMenu(subject) => self.show_windows_menu(pane, subject, None, at, window, cx),
             Task::NewFile(kind) => Self::explorer(cx, |e, cx| e.new_of_kind(kind, cx).detach()),
             Task::OpenTerminal(folder) => {
                 let work = glint_core::shell::open_terminal(folder.to_path_buf());
@@ -312,50 +329,68 @@ fn has_own_properties(paths: &[PathBuf], cx: &App) -> bool {
 }
 
 /// Which of `paths` it can take long to look at: one on the network.
-fn slowest(paths: &[PathBuf]) -> Option<PathBuf> {
+pub(super) fn slowest(paths: &[PathBuf]) -> Option<PathBuf> {
     let on_network = paths.iter().find(|path| is_network_path(&into_text(path.as_path())));
     on_network.or_else(|| paths.first()).cloned()
 }
 
-/// The notice that Windows is still looking for an item whose properties it is to show. There is one for each item.
-struct Connecting;
-
-/// How long that may take before the window says so.
+/// How long Windows may look for something before the window says so.
 const SLOW: Duration = Duration::from_secs(2);
 
+/// Windows is looking for something, for as long as this is kept. Where that takes long a notice says so: a computer that
+/// doesn't answer is waited for for most of a minute. There is one notice for each path.
+pub(super) struct Connecting {
+    /// The notice goes with it. None for what is on this PC, which has none.
+    _looks: Option<async_channel::Sender<Infallible>>,
+}
+
+impl Connecting {
+    /// Windows looks for `path` from now on, and `window` says it.
+    pub(super) fn to(path: &Path, window: &mut Window, cx: &mut App) -> Self {
+        // What is said of a path is its text.
+        let place = into_text(path);
+        if !is_network_path(&place) {
+            return Self { _looks: None };
+        }
+        let (looks, ended) = async_channel::bounded(1);
+        window
+            .spawn(cx, async move |cx| {
+                // Nothing is ever sent: it only hears that the other end is gone.
+                let ended_soon = ended.recv().with_timeout(SLOW, cx.background_executor()).await;
+                if ended_soon.is_ok() {
+                    return;
+                }
+                let key = ElementId::Name(place.clone().into());
+                let connecting = Notification::info(place).title(t!("Connecting…"));
+                let connecting = connecting.id1::<Self>(key.clone());
+                cx.update(|window, cx| corner::show_under_way(connecting, window, cx))
+                    .ok();
+                ended.recv().await.ok();
+                cx.update(|window, cx| window.remove_notification1::<Self>(key, cx))
+                    .ok();
+            })
+            .detach();
+        Self { _looks: Some(looks) }
+    }
+}
+
 /// Says in `window` why the properties of `path` couldn't be shown, once `shown` is in, and until then that Windows is
-/// looking for it, where it takes long: a computer that doesn't answer is waited for for most of a minute.
+/// looking for it.
 fn follow_properties<E: ToString + 'static>(
     path: &Path,
     shown: impl Future<Output = Result<(), E>> + 'static,
     window: &mut Window,
     cx: &mut App,
 ) {
-    // What is said of a path is its text.
-    let place = into_text(path);
-    let key = ElementId::Name(place.clone().into());
-    let said = key.clone();
-    let slow = is_network_path(&place).then(|| {
-        window.spawn(cx, async move |cx| {
-            cx.background_executor().timer(SLOW).await;
-            let connecting = Notification::info(place).title(t!("Connecting…"));
-            let connecting = connecting.id1::<Connecting>(said);
-            cx.update(|window, cx| corner::show_under_way(connecting, window, cx))
-                .ok();
-        })
-    });
+    let connecting = Connecting::to(path, window, cx);
     window
         .spawn(cx, async move |cx| {
             let shown = shown.await;
-            drop(slow);
-            cx.update(|window, cx| {
-                window.remove_notification1::<Connecting>(key, cx);
-                if let Err(reason) = shown {
-                    let failed = Notification::error(reason.to_string()).title(t!("Couldn't show the properties"));
-                    window.push_notification(failed, cx);
-                }
-            })
-            .ok();
+            drop(connecting);
+            if let Err(reason) = shown {
+                let failed = Notification::error(reason.to_string()).title(t!("Couldn't show the properties"));
+                cx.update(|window, cx| window.push_notification(failed, cx)).ok();
+            }
         })
         .detach();
 }

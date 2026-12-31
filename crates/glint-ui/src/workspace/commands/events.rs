@@ -367,9 +367,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match event {
-            ThisPcEvent::ContextMenu { path, position } => self
-                .menus
-                .update(cx, |menus, cx| menus.open_folder_menu(path, *position, window, cx)),
+            ThisPcEvent::ContextMenu { path, position, shift } => self.menus.update(cx, |menus, cx| {
+                menus.open_place_menu(path, *position, *shift, window, cx);
+            }),
             ThisPcEvent::RecentChanges { path } => dialogs::timeline::open(window, cx, path.clone()),
             // The drive's tile: This PC already opened the drive in the tab; its map comes up.
             ThisPcEvent::DiskUsage { tab } => {
@@ -390,12 +390,20 @@ impl Workspace {
     ) {
         match event {
             // The map's items can sit deeper than the folder's own rows: the menu takes them as they are.
-            DiskUsageEvent::ItemMenu { entries, position } => self.menus.update(cx, |menus, cx| {
-                menus.open_entries_menu(pane, entries.clone(), *position, window, cx);
+            DiskUsageEvent::ItemMenu {
+                entries,
+                position,
+                shift,
+            } => self.menus.update(cx, |menus, cx| {
+                menus.open_entries_menu(pane, entries.clone(), *position, *shift, window, cx);
             }),
-            DiskUsageEvent::FolderMenu { folder, position } => self
-                .menus
-                .update(cx, |menus, cx| menus.open_folder_menu(folder, *position, window, cx)),
+            DiskUsageEvent::FolderMenu {
+                folder,
+                position,
+                shift,
+            } => self.menus.update(cx, |menus, cx| {
+                menus.open_place_menu(folder, *position, *shift, window, cx);
+            }),
             DiskUsageEvent::FreeUpSpace { folder } => {
                 dialogs::cleanup::open(window, cx, &Location::parse(folder));
             }

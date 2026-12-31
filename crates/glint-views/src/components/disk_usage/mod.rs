@@ -185,13 +185,18 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DiskUsageEvent {
     /// A right-click (or the menu key) on an item: show the item menu for `entries` (what is selected; the item
-    /// pressed alone when it wasn't part of the selection) at `position` in the window.
+    /// pressed alone when it wasn't part of the selection) at `position` in the window. `shift` says that Shift was held.
     ItemMenu {
         entries: Vec<FileEntry>,
         position: Point<Pixels>,
+        shift: bool,
     },
     /// A right-click on the folder mapped itself, where none of its items is: the folder's own menu.
-    FolderMenu { folder: Location, position: Point<Pixels> },
+    FolderMenu {
+        folder: Location,
+        position: Point<Pixels>,
+        shift: bool,
+    },
     /// "Free up space": Clean up for the folder mapped.
     FreeUpSpace { folder: String },
     /// "Update instant search" or "Turn on instant search" (Windows asks for administrator approval).
@@ -378,9 +383,21 @@ impl DiskUsage {
 
     /// Asks for the menu of `entries`, items of `shown`, at `position`. A map by what is taken up on the disk doesn't have
     /// their own sizes, which the menu tells and goes by: they are read first.
-    fn ask_for_menu(&self, shown: &Shown, entries: Vec<FileEntry>, position: Point<Pixels>, cx: &mut Context<Self>) {
+    fn ask_for_menu(
+        &self,
+        shown: &Shown,
+        entries: Vec<FileEntry>,
+        position: Point<Pixels>,
+        shift: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let menu = move |entries| DiskUsageEvent::ItemMenu {
+            entries,
+            position,
+            shift,
+        };
         if shown.map.sized_by == SizedBy::Length {
-            cx.emit(DiskUsageEvent::ItemMenu { entries, position });
+            cx.emit(menu(entries));
             return;
         }
         let paths = entries.into_iter().map(|entry| entry.path).collect();
@@ -391,7 +408,7 @@ impl DiskUsage {
             this.update(cx, |this, cx| {
                 // Not once another folder is on screen.
                 if this.live(cx).is_some_and(|drawn| drawn.shown.folder.same(&folder)) {
-                    cx.emit(DiskUsageEvent::ItemMenu { entries, position });
+                    cx.emit(menu(entries));
                 }
             })
             .ok();
@@ -504,11 +521,12 @@ impl DiskUsage {
             let corner_x = if drawn.plan.rtl { x + w } else { x };
             let position = body.origin + point(px(corner_x), px(y + h));
             let entries = selected.into_iter().map(|(_, e)| e).collect();
-            self.ask_for_menu(&drawn.shown.clone(), entries, position, cx);
+            self.ask_for_menu(&drawn.shown.clone(), entries, position, false, cx);
         } else {
             cx.emit(DiskUsageEvent::FolderMenu {
                 folder: drawn.shown.folder.clone(),
                 position: body.origin,
+                shift: false,
             });
         }
     }
@@ -555,9 +573,9 @@ impl DiskUsage {
         }
     }
 
-    /// Right-click: the folder mapped has the folder's menu; any other item is selected (unless it is already)
-    /// and gets the item menu.
-    fn context_menu(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+    /// Right-click, with Shift held or not: the folder mapped has the folder's menu; any other item is selected (unless
+    /// it is already) and gets the item menu.
+    fn context_menu(&mut self, position: Point<Pixels>, shift: bool, cx: &mut Context<Self>) {
         let Some(hover) = self.hit_at(position, cx) else { return };
         let Some(drawn) = self.live(cx) else { return };
         let shown = drawn.shown.clone();
@@ -567,6 +585,7 @@ impl DiskUsage {
             cx.emit(DiskUsageEvent::FolderMenu {
                 folder: shown.folder.clone(),
                 position,
+                shift,
             });
             return;
         }
@@ -583,7 +602,7 @@ impl DiskUsage {
                 .update(cx, |e, cx| e.select_only(Some(Path::new(&path)), cx));
         }
         let entries = self.selected_in(&shown, cx);
-        self.ask_for_menu(&shown, entries, position, cx);
+        self.ask_for_menu(&shown, entries, position, shift, cx);
     }
 
     /// The pointer moved over the map.

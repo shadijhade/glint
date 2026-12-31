@@ -1317,7 +1317,14 @@ fn the_menu_key_asks_for_the_selection_s_menu_at_its_corner(cx: &mut TestAppCont
     let events = env.events.borrow().clone();
     let (x, y, _, h) = env.plan().rect(env.node("C:\\data\\movie.mp4"));
     let origin = env.view.read_with(&env.visual, |v, _| v.body.get().origin);
-    let [DiskUsageEvent::ItemMenu { entries, position }] = events.as_slice() else {
+    let [
+        DiskUsageEvent::ItemMenu {
+            entries,
+            position,
+            shift: false,
+        },
+    ] = events.as_slice()
+    else {
         panic!("one item menu, got {events:?}")
     };
     assert_eq!(entries.len(), 1);

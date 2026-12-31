@@ -6,6 +6,7 @@
 //! asked for ([`windows`](super::windows)). Tests give [`Sources`] fakes. The plugins are those of `crate::plugins`, which
 //! are read again then as well.
 
+use super::alone::{Engine, MenusAlone};
 use super::windows::ReadMenu;
 use crate::components::row_facts;
 use crate::dialogs::action_run::CoreError;
@@ -100,6 +101,8 @@ pub struct Sources {
     pub new_kinds: Arc<dyn Fn() -> Fut<Vec<NewKind>> + Send + Sync>,
     /// `shellmenu::SideMenu`.
     pub windows_menu: ReadMenu,
+    /// `shellmenu::AloneMenu`.
+    pub alone: Arc<dyn MenusAlone>,
 }
 
 impl Sources {
@@ -118,6 +121,7 @@ impl Sources {
                 Box::pin(async { glint_core::newmenu::new_kinds().await.map_err(CoreError::failed) })
             }),
             windows_menu: Self::core_menu(),
+            alone: Arc::new(Engine),
         }
     }
 
@@ -129,6 +133,7 @@ impl Sources {
             openers: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
             new_kinds: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
             windows_menu: Self::core_menu(),
+            alone: Arc::new(Engine),
         }
     }
 }

@@ -8,7 +8,7 @@ use super::words::{self, Style};
 use super::{DiskUsage, DiskUsageEvent, Drawn, Hover};
 use crate::actions;
 use crate::components::file_list::calm::centered;
-use crate::components::menus::is_disk_folder;
+use crate::components::menus::{self, is_disk_folder};
 use crate::components::segments::{Segment, segmented_small};
 use crate::explorer::TabId;
 use crate::kit::one_line;
@@ -711,9 +711,9 @@ impl DiskUsage {
         .size_full()
     }
 
-    /// The tooltip for the node under the pointer.
+    /// The tooltip for the node under the pointer, unless a menu lies over it.
     fn pointer_tip(&self, hover: Option<Hover>, cx: &App) -> Option<AnyElement> {
-        hover.and_then(|h| {
+        hover.filter(|_| !menus::showing(cx)).and_then(|h| {
             let drawn = self.drawn.as_ref()?;
             let lines = words::tooltip_lines(
                 &drawn.shown.map,
@@ -765,7 +765,7 @@ impl DiskUsage {
                 MouseButton::Right,
                 cx.listener(|this, event: &MouseUpEvent, window, cx| {
                     window.focus(&this.focus, cx);
-                    this.context_menu(event.position, cx);
+                    this.context_menu(event.position, event.modifiers.shift, cx);
                 }),
             )
             // Files dragged in from File Explorer or another pane drop into the folder mapped.

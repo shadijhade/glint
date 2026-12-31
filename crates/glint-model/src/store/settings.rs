@@ -573,7 +573,7 @@ pub struct PropertiesSettings {
     pub own_window: bool,
 }
 
-/// Which menu a right-click opens in the list and the grid.
+/// Which menu a right-click opens on files, folders and drives, except in the sidebar.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RightClickSettings {
     /// Whether it is Windows' own, where Windows has one, and Glint's with Shift held; off by default, which is the other

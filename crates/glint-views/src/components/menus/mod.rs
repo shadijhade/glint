@@ -4,10 +4,11 @@
 //! return a list of [`Node`]s, and the tests read that list. [`MenuHost`] fills in the facts, shows the list in a
 //! [`MenuView`] at a point in the window, and runs what is chosen. File operations go out as workspace actions to what
 //! had the keyboard, so the workspace's handlers do them with Undo; navigation is done here; Windows' own menu comes
-//! from `glint_core::shellmenu`: beside this one on a thread of its own (`windows`), or alone (Shift+right-click), posted
+//! from `glint_core::shellmenu`: beside this one on a thread of its own (`windows`), or alone in its place (`alone`), posted
 //! to the UI thread's message window. What has no handler here is a [`MenuEvent`].
 //! Make the host once per window, draw it as the last child of the root, and subscribe to its events.
 
+mod alone;
 pub(crate) mod custom;
 mod data;
 mod dropdown;
@@ -28,6 +29,8 @@ pub mod send_to;
 mod spec;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_alone;
 #[cfg(test)]
 mod tests_content;
 #[cfg(test)]
@@ -55,6 +58,9 @@ mod tests_windows;
 mod view;
 mod windows;
 
+#[cfg(test)]
+pub(crate) use alone::fake as alone_fake;
+pub use alone::{MenuAlone, MenusAlone};
 pub use data::{MenuData, Sources};
 pub(crate) use dropdown::{Dropdown, SAME_PRESS};
 pub use event::{CloudPin, CompressFormat, MenuEvent};
@@ -73,6 +79,7 @@ use crate::core_bridge;
 use crate::explorer::{Tab, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, i18n, t};
+use alone::Alone;
 use glint_model::aware::Probed;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -91,10 +98,6 @@ const LOOK_FIRST: Duration = Duration::from_millis(40);
 
 /// How near the window's edge a menu comes: the transparent ring that keeps it from touching the edge.
 const EDGE: f32 = 8.;
-
-/// A call that would have shown Windows' own menu: what it is for and the point (tests).
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) type ShellCall = (glint_core::shellmenu::Subject, Point<Pixels>);
 
 /// A menu on screen: where it is, what it is made of, and what had the keyboard before it.
 struct Open {
@@ -128,7 +131,7 @@ struct Shown {
     folder: Option<FolderHead>,
 }
 
-/// What a waiting menu is for.
+/// What a menu that was asked for is for.
 enum Awaited {
     /// The menu of these items.
     Items(Vec<FileEntry>),
@@ -343,11 +346,10 @@ pub struct MenuHost {
     opening: u64,
     /// A menu was asked for and waits its breath ([`LOOK_FIRST`]): it is as good as open to what is under it.
     waiting: Option<Waiting>,
+    /// Windows' menu alone, on its way or on screen.
+    alone: Option<Alone>,
     /// Takes the plugins once others are found.
     _plugins: Subscription,
-    /// Tests: stands in for Windows' own menu, which can't be shown headless.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) shell_calls: std::rc::Rc<std::cell::RefCell<Vec<ShellCall>>>,
 }
 
 /// The folder at `path` as Aware keeps what it finds out about it: like its row in its parent's list, with no size
@@ -390,11 +392,10 @@ impl MenuHost {
             read_at: None,
             opening: 0,
             waiting: None,
+            alone: None,
             _plugins: cx.observe(&plugins, |host: &mut Self, plugins, cx| {
                 host.data.plugins = plugins.read(cx).plugins().clone();
             }),
-            #[cfg(any(test, feature = "test-support"))]
-            shell_calls: std::rc::Rc::default(),
         };
         host.read_lists(true, cx);
         cx.set_global(SharedHost(cx.weak_entity()));
@@ -584,10 +585,10 @@ impl MenuHost {
         self.open.is_some()
     }
 
-    /// Whether a menu is on screen or about to be (it waits a breath for what is being found out).
+    /// Whether a menu is on screen or about to be, Glint's (it waits a breath for what is being found out) or Windows'.
     #[must_use]
     pub fn is_showing(&self) -> bool {
-        self.open.is_some() || self.waiting.is_some()
+        self.open.is_some() || self.waiting.is_some() || self.alone.is_some()
     }
 
     /// The menu on screen, for tests and screen-reader checks.
@@ -597,10 +598,18 @@ impl MenuHost {
         self.open.as_ref().map(|o| &o.view)
     }
 
-    /// Closes the menu without choosing anything.
-    pub fn close(&mut self, cx: &mut Context<Self>) {
+    /// The turn of a menu that is asked for now. One asked for before that isn't on screen yet doesn't come any more.
+    fn next_turn(&mut self) -> u64 {
         self.opening = self.opening.wrapping_add(1);
         self.waiting = None;
+        self.alone.take_if(|alone| alone.is_coming());
+        self.opening
+    }
+
+    /// Closes the menu without choosing anything, and calls off one that is on its way. Windows' menu alone, once it is on
+    /// screen, closes by itself.
+    pub fn close(&mut self, cx: &mut Context<Self>) {
+        self.next_turn();
         if self.open.take().is_some() {
             Self::rest_aware(cx);
             cx.notify();
@@ -650,7 +659,7 @@ fn editor_name(editor_path: &Path) -> String {
 }
 
 impl Render for MenuHost {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The menu is drawn in a deferred layer over the whole window, hanging from its point by its start
         // corner. In the Arabic interface its end edge meets the point, so it opens toward the start, as
         // Windows' menus do. Where it doesn't fit below the point it opens upward from it, and where it doesn't
@@ -659,7 +668,11 @@ impl Render for MenuHost {
         // it keeps.
         let rtl = i18n::is_rtl();
         let anchor = if rtl { Anchor::TopRight } else { Anchor::TopLeft };
-        div().when_some(self.open.as_ref(), |layer, open| {
+        let is_coming = self.alone.as_ref().is_some_and(Alone::is_coming);
+        // A press anywhere calls off a menu of Windows' that is on its way.
+        let call_off = cx.listener(|host, _: &MouseDownEvent, _, cx| host.close(cx));
+        let layer = div().when(is_coming, |layer| layer.on_mouse_down_out(call_off));
+        layer.when_some(self.open.as_ref(), |layer, open| {
             let ring = px(EDGE);
             let from = point(if rtl { open.at.x + ring } else { open.at.x - ring }, open.at.y - ring);
             layer.child(

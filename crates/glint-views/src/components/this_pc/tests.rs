@@ -303,7 +303,11 @@ fn the_menu_key_asks_for_the_menu_of_the_tile_the_keyboard_is_on(cx: &mut TestAp
     });
     let raised = events.borrow();
     let menus = raised.iter().map(|event| match event {
-        ThisPcEvent::ContextMenu { path, position } => (path.text().into_owned(), *position),
+        ThisPcEvent::ContextMenu {
+            path,
+            position,
+            shift: false,
+        } => (path.text().into_owned(), *position),
         other => panic!("{other:?}"),
     });
     let (paths, places): (Vec<String>, Vec<Point<Pixels>>) = menus.unzip();

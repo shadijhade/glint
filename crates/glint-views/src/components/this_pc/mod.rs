@@ -33,8 +33,12 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub enum ThisPcEvent {
     /// A right click or the menu key on a folder or drive tile: the window's menu for `path`, at `position` in the
-    /// window.
-    ContextMenu { path: Location, position: Point<Pixels> },
+    /// window. `shift` says that Shift was held for the click.
+    ContextMenu {
+        path: Location,
+        position: Point<Pixels>,
+        shift: bool,
+    },
     /// "Recent changes" on a drive: its timeline.
     RecentChanges { path: String },
     /// "Map disk usage" on a drive: the drive was opened in `tab`; show that tab's usage map, unless it's on.
@@ -525,8 +529,11 @@ impl ThisPc {
             if let Some(path) = self.path_at(current)
                 && let Some(place) = self.spot_of(&path.to_path_buf())
             {
-                let position = menu_under(place);
-                cx.emit(ThisPcEvent::ContextMenu { path, position });
+                cx.emit(ThisPcEvent::ContextMenu {
+                    path,
+                    position: menu_under(place),
+                    shift: false,
+                });
             }
             cx.stop_propagation();
             return;

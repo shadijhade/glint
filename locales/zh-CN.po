@@ -8565,7 +8565,7 @@ msgid "Unblocked"
 msgstr "已解除阻止"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
-#: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/menus/alone.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/menus/windows.rs
 msgid "Windows didn't answer"
@@ -11632,6 +11632,10 @@ msgid ""
 "Escape cancels."
 msgstr "每个可跳转的项目都有字母徽标。输入即可前往。Esc 取消。"
 
+#: crates/glint-views/src/components/menus/alone.rs
+msgid "Show Glint's menu"
+msgstr "显示 Glint 菜单"
+
 #. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Terminal"
@@ -12317,11 +12321,6 @@ msgid "Folder menu"
 msgstr "文件夹菜单"
 
 #: crates/glint-views/src/components/menus/opening.rs
-#: crates/glint-views/src/components/menus/windows.rs
-msgid "Couldn't show Windows' menu"
-msgstr "无法显示 Windows 菜单"
-
-#: crates/glint-views/src/components/menus/opening.rs
 msgid "Restore all items"
 msgstr "恢复所有项目"
 
@@ -12383,6 +12382,10 @@ msgstr "快捷操作"
 #: crates/glint-views/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
 msgstr "此菜单中无匹配项"
+
+#: crates/glint-views/src/components/menus/windows.rs
+msgid "Couldn't show Windows' menu"
+msgstr "无法显示 Windows 菜单"
 
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -15911,10 +15914,12 @@ msgstr "右键单击时打开 Windows 菜单"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"In the list and the grid, with Glint's menu on Shift+right-click. Where "
-"Windows has no menu, as inside an archive, Glint's still opens"
+"For files, folders and drives, but not in the sidebar. Its last row shows "
+"Glint's menu, and so does Shift+right-click. Where Windows has no menu, as "
+"inside an archive, Glint's still opens"
 msgstr ""
-"适用于列表和网格，按住 Shift 右键单击则打开 Glint 的菜单。在 Windows 没有菜单的地方（例如压缩包内），仍会打开 Glint 的菜单"
+"适用于文件、文件夹和驱动器，侧边栏除外。该菜单的最后一项会打开 Glint 的菜单，按住 Shift 右键单击也是如此。在 Windows "
+"没有菜单的地方（例如压缩包内），仍会打开 Glint 的菜单"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -25591,6 +25596,13 @@ msgstr "插件“{name}”需要 {engine} 来运行代码。"
 #~ "The biggest files, outside hidden folders and AppData (where programs "
 #~ "keep theirs). Recycle only what you know."
 #~ msgstr "最大的文件，隐藏文件夹和 AppData（程序存放自身文件之处）除外。只回收你了解的。"
+
+#~ msgid ""
+#~ "In the list and the grid, with Glint's menu on Shift+right-click. Where "
+#~ "Windows has no menu, as inside an archive, Glint's still opens"
+#~ msgstr ""
+#~ "适用于列表和网格，按住 Shift 右键单击则打开 Glint 的菜单。在 Windows 没有菜单的地方（例如压缩包内），仍会打开 Glint "
+#~ "的菜单"
 
 #~ msgid "pdu · measuring…"
 #~ msgstr "pdu · 正在测量…"

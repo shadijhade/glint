@@ -711,9 +711,17 @@ impl ColumnsView {
         }
     }
 
-    /// The right button on a row: the item's menu, the way the disk usage map asks for the menu of an item the
-    /// tab's rows don't hold.
-    fn row_menu(&mut self, which: Which, index: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    /// The right button on a row, with Shift held or not: the item's menu, the way the disk usage map asks for the menu of
+    /// an item the tab's rows don't hold.
+    fn row_menu(
+        &mut self,
+        which: Which,
+        index: usize,
+        at: Point<Pixels>,
+        shift: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         cx.stop_propagation();
         let side = self.side_mut(which);
         side.cursor = index;
@@ -726,12 +734,19 @@ impl ColumnsView {
         };
         explorer(cx).update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
         host.update(cx, |menus, cx| {
-            menus.open_entries_menu(pane, vec![entry], at, window, cx);
+            menus.open_entries_menu(pane, vec![entry], at, shift, window, cx);
         });
     }
 
-    /// The right button on the empty part of a column: the menu of the folder it lists.
-    fn column_menu(&mut self, which: Which, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    /// The right button on the empty part of a column, with Shift held or not: the menu of the folder it lists.
+    fn column_menu(
+        &mut self,
+        which: Which,
+        at: Point<Pixels>,
+        shift: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         cx.stop_propagation();
         let Some(folder) = self.side(which).location.clone().filter(Location::is_folder_path) else {
             return;
@@ -739,7 +754,7 @@ impl ColumnsView {
         let Some(host) = menus::host(cx) else {
             return;
         };
-        host.update(cx, |menus, cx| menus.open_folder_menu(&folder, at, window, cx));
+        host.update(cx, |menus, cx| menus.open_place_menu(&folder, at, shift, window, cx));
     }
 
     /// The menu key: the menu of the row the keyboard is on, under it, or of the folder that a column without rows lists.
@@ -756,9 +771,9 @@ impl ColumnsView {
         if side.entry(at).is_some() {
             let below = space(7.).to_pixels(rem) * nearest_f32(at + 1);
             let y = (list.top() + handle.offset().y + below).clamp(list.top(), list.bottom());
-            self.row_menu(which, at, point(x, y), window, cx);
+            self.row_menu(which, at, point(x, y), false, window, cx);
         } else {
-            self.column_menu(which, point(x, list.top() + rem * 0.5), window, cx);
+            self.column_menu(which, point(x, list.top() + rem * 0.5), false, window, cx);
         }
     }
 

@@ -2,36 +2,38 @@
 //! Git, an editor, an antivirus…) for what's chosen or for a folder's empty space, drawn by Windows and run by the shell,
 //! as there.
 //!
-//! [`shell_menu`] shows it alone, on the UI thread. [`SideMenu`] shows it beside a menu of Glint's, on a thread of its
+//! [`AloneMenu`] shows it alone, on the UI thread. [`SideMenu`] shows it beside a menu of Glint's, on a thread of its
 //! own.
 //!
 //! The commands that packaged apps have for File Explorer's own menu are in both, since Windows leaves them out of the
 //! menu it makes for a program (`packaged`).
 
+mod alone;
 mod packaged;
 mod side;
 
+pub use alone::{AloneMenu, Chose, Opening};
 pub use glint_win::menu::{MenuKey, has_pointer};
 pub use side::{Area, Place, Said, SideMenu};
 
-use crate::host::Window;
-use crate::host::async_runtime::spawn_blocking;
 use crate::newmenu::{self, NewKind};
 use crate::remote::smb::Refusal;
 use crate::shell::{self, Error};
-use glint_model::num::saturating_i32;
-use glint_win::input;
+use glint_win::menu::{Entry, Look};
 use glint_win::shell::{Chosen, ContextMenu, FilledMenu, MenuItems, ShellItems};
-use glint_win::window::{Hwnd, Point};
+use glint_win::window::Hwnd;
 use packaged::{Commands, Reading};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::oneshot;
 
 /// How long the commands of packaged apps get once the shell has its own items. An app that isn't running yet takes a few
 /// hundred milliseconds.
 const PATIENCE: Duration = Duration::from_secs(1);
+
+/// The number of the row that a menu ends with ([`WholeMenu::end_with`]). The commands of packaged apps count from zero, and
+/// no menu has this many.
+const LAST: u32 = 0x7FFF;
 
 /// What Windows' menu is for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,6 +88,21 @@ impl Subject {
         self.paths.len() > 1
     }
 
+    /// The paths of the items, or of the folder.
+    #[must_use]
+    pub fn paths(&self) -> &[PathBuf] {
+        &self.paths
+    }
+
+    /// The one item that was chosen in a list. None for several, and for a folder.
+    #[must_use]
+    pub fn chosen_item(&self) -> Option<&Path> {
+        match &*self.paths {
+            [only] if self.kind == Kind::Chosen => Some(only),
+            _ => None,
+        }
+    }
+
     /// This with its paths as Windows reaches them ([`shell::reached`]).
     ///
     /// # Errors
@@ -110,29 +127,10 @@ pub enum Choice {
     NewTextDocument,
     /// A new file of a kind that Glint makes too, which is left to its own, with Undo.
     NewFile(NewKind),
+    /// The row that a menu shown in place of Glint's ends with: Glint's menu for the same.
+    GlintsMenu,
     /// Any other item, which the shell runs.
     Run,
-}
-
-/// What was chosen in a menu that was shown alone. It may still be under way.
-#[derive(Debug)]
-pub struct Chose {
-    /// What it is.
-    pub choice: Choice,
-    /// Hears why it failed, and nothing when it didn't.
-    failure: oneshot::Receiver<Error>,
-}
-
-impl Chose {
-    /// Waits until what was chosen is done, which for some is when their window closes.
-    ///
-    /// # Errors
-    ///
-    /// When it couldn't be run.
-    pub async fn ran(self) -> Result<(), Error> {
-        // With nobody left to say that it failed, it didn't.
-        self.failure.await.map_or(Ok(()), Err)
-    }
 }
 
 /// The shell's menu with the commands of packaged apps in it.
@@ -145,8 +143,17 @@ struct WholeMenu {
 }
 
 impl WholeMenu {
+    /// Adds a row that says `title` at the end, after a line. It is [`Choice::GlintsMenu`].
+    fn end_with(&mut self, title: String) {
+        // The menu is Windows' own without it.
+        let _ = self.filled.add_last(Entry::Command(Look::plain(title), LAST));
+    }
+
     /// What `chosen` is.
     fn choice(&self, chosen: Chosen) -> Choice {
+        if chosen.added() == Some(LAST) {
+            return Choice::GlintsMenu;
+        }
         let verb = self.filled.verb(chosen).unwrap_or_default();
         match (self.kind, verb.as_str()) {
             (Kind::Chosen, "rename") => Choice::Rename,
@@ -175,46 +182,6 @@ impl WholeMenu {
             failed(error.into());
         }
     }
-}
-
-/// Windows' context menu for `subject` at a point in the window, in logical pixels. The shell runs what's chosen, except
-/// what is Glint's own. `None` when nothing was chosen.
-///
-/// # Errors
-///
-/// When the shell can't make the menu, or the window's thread fails.
-pub async fn shell_menu(window: Window, subject: Subject, x: f64, y: f64) -> Result<Option<Chose>, Error> {
-    let owner = shell::owner(&window);
-    let scale = window.scale_factor().unwrap_or(1.0);
-    let at = Point {
-        x: saturating_i32((x * scale).round()),
-        y: saturating_i32((y * scale).round()),
-    };
-    // The UI thread would stand still while Windows looks for what isn't there.
-    let subject = spawn_blocking(move || subject.reached()).await??;
-    shell::on_main(&window, move || show(Hwnd::from_raw(owner), &subject, at)).await?
-}
-
-/// Runs on the UI thread: the window that owns the menu gets its messages there, and COM is set up.
-///
-/// # Errors
-///
-/// When the items can't be found, or Windows can't make the menu.
-fn show(owner: Hwnd, subject: &Subject, at: Point) -> Result<Option<Chose>, Error> {
-    let (shift, control) = (input::shift_down(), input::control_down());
-    let menu = read(subject, owner, shift)?;
-    let Some(chosen) = menu.filled.choose(owner, at) else {
-        return Ok(None);
-    };
-    let choice = menu.choice(chosen);
-    let (failed, failure) = oneshot::channel();
-    if choice == Choice::Run {
-        menu.run(owner, chosen, shift, control, move |error| {
-            // Whoever asked may be gone.
-            let _ = failed.send(error);
-        });
-    }
-    Ok(Some(Chose { choice, failure }))
 }
 
 /// The shell's menu for `subject` in the window `owner`, with every app's items in it, which can take a second or two.

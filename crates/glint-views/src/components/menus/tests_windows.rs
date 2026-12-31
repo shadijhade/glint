@@ -567,6 +567,11 @@ fn typing_closes_it_and_the_row_found_shows_it_alone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, &[ALPHA]);
     rig.up();
+    let alone = alone_fake::Played::new();
+    let (menus, played) = (rig.ui.menus.clone(), Arc::new(alone.clone()));
+    rig.ui
+        .visual
+        .update(|_, cx| menus.update(cx, |host, _| host.sources.alone = played));
     for letter in ["m", "o", "r", "e", " ", "o"] {
         rig.ui.press(letter);
     }
@@ -574,11 +579,14 @@ fn typing_closes_it_and_the_row_found_shows_it_alone(cx: &mut TestAppContext) {
     assert_eq!(rig.ui.selected().as_deref(), Some(MORE));
     rig.ui.press("enter");
     assert!(!rig.ui.is_open());
-    let shown = rig
-        .ui
-        .menus
-        .read_with(&rig.ui.visual, |host, _| host.shell_calls.borrow().clone());
-    assert_eq!(shown, [(of_alpha(), at(100., 10.))]);
+    let opening = glint_core::shellmenu::Opening {
+        x: 100.,
+        y: 10.,
+        extended: false,
+        last: None,
+    };
+    let asked = [alone_fake::Asked::Find(of_alpha()), alone_fake::Asked::Show(opening)];
+    assert_eq!(alone.asked(), asked);
 }
 
 #[gpui_kit::test]

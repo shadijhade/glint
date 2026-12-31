@@ -130,14 +130,16 @@ async fn listen(
 /// Says in `window` that Windows' menu couldn't be shown, and why.
 fn couldnt_show(reason: SharedString, window: AnyWindowHandle, cx: &mut App) {
     window
-        .update(cx, |_, window, cx| {
-            let notice = Notification::error(reason).title(t!("Couldn't show Windows' menu"));
-            window.push_notification(notice, cx);
-        })
+        .update(cx, |_, window, cx| window.push_notification(no_menu(reason), cx))
         .ok();
 }
 
-/// What Glint does itself of what was chosen in Windows' menu for `subject`, with Undo: Rename, Delete, and what is new in a
+/// The notice that Windows' menu couldn't be shown, and why.
+pub(super) fn no_menu(reason: impl Into<SharedString>) -> Notification {
+    Notification::error(reason).title(t!("Couldn't show Windows' menu"))
+}
+
+/// The command of Glint's for what was chosen in Windows' menu for `subject`, with Undo: Rename, Delete, and what is new in a
 /// folder.
 pub(super) fn own_run(choice: Choice, subject: &Subject) -> Option<Run> {
     match choice {
@@ -147,6 +149,6 @@ pub(super) fn own_run(choice: Choice, subject: &Subject) -> Option<Run> {
         Choice::NewFolder => Some(Run::Command(Command::NewFolder)),
         Choice::NewTextDocument => Some(Run::Ask(MenuEvent::NewTextDocument)),
         Choice::NewFile(kind) => Some(Run::Do(Task::NewFile(kind))),
-        Choice::Run => None,
+        Choice::GlintsMenu | Choice::Run => None,
     }
 }

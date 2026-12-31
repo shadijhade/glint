@@ -8943,7 +8943,7 @@ msgid "Unblocked"
 msgstr "Разблокировано"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
-#: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/menus/alone.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/menus/windows.rs
 msgid "Windows didn't answer"
@@ -12273,6 +12273,10 @@ msgstr ""
 "У каждого элемента, к которому можно перейти, есть значок с буквами. Введите "
 "их, чтобы перейти. Escape отменяет."
 
+#: crates/glint-views/src/components/menus/alone.rs
+msgid "Show Glint's menu"
+msgstr "Показать меню Glint"
+
 #. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Terminal"
@@ -13037,11 +13041,6 @@ msgid "Folder menu"
 msgstr "Меню папки"
 
 #: crates/glint-views/src/components/menus/opening.rs
-#: crates/glint-views/src/components/menus/windows.rs
-msgid "Couldn't show Windows' menu"
-msgstr "Не удалось показать меню Windows"
-
-#: crates/glint-views/src/components/menus/opening.rs
 msgid "Restore all items"
 msgstr "Восстановить все элементы"
 
@@ -13103,6 +13102,10 @@ msgstr "Быстрые действия"
 #: crates/glint-views/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
 msgstr "В этом меню ничего не подходит"
+
+#: crates/glint-views/src/components/menus/windows.rs
+msgid "Couldn't show Windows' menu"
+msgstr "Не удалось показать меню Windows"
 
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -17004,10 +17007,12 @@ msgstr "Открывать меню Windows правой кнопкой мыши
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"In the list and the grid, with Glint's menu on Shift+right-click. Where "
-"Windows has no menu, as inside an archive, Glint's still opens"
+"For files, folders and drives, but not in the sidebar. Its last row shows "
+"Glint's menu, and so does Shift+right-click. Where Windows has no menu, as "
+"inside an archive, Glint's still opens"
 msgstr ""
-"В списке и сетке, а меню Glint — по Shift+щелчку правой кнопкой. Там, где у "
+"Для файлов, папок и дисков, но не на боковой панели. Последняя строка этого "
+"меню показывает меню Glint, как и Shift+щелчок правой кнопкой. Там, где у "
 "Windows нет меню, например внутри архива, по-прежнему открывается меню Glint"
 
 #: crates/glint-views/src/components/settings/general.rs
@@ -28327,6 +28332,14 @@ msgstr "Плагину «{name}» нужен {engine}: он выполняет �
 #~ msgstr ""
 #~ "Самые большие файлы вне скрытых папок и AppData (где программы хранят "
 #~ "свои). Отправляйте в Корзину только то, что вам знакомо."
+
+#~ msgid ""
+#~ "In the list and the grid, with Glint's menu on Shift+right-click. Where "
+#~ "Windows has no menu, as inside an archive, Glint's still opens"
+#~ msgstr ""
+#~ "В списке и сетке, а меню Glint — по Shift+щелчку правой кнопкой. Там, где "
+#~ "у Windows нет меню, например внутри архива, по-прежнему открывается меню "
+#~ "Glint"
 
 #~ msgid "pdu · measuring…"
 #~ msgstr "pdu · измерение…"

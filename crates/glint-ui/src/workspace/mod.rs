@@ -604,12 +604,10 @@ impl Workspace {
         views.subscriptions.push(cx.subscribe_in(
             &views.frequent,
             window,
-            |this, _, event: &FrequentFoldersEvent, window, cx| {
-                match event {
-                    FrequentFoldersEvent::ContextMenu { path, position } => this
-                        .menus
-                        .update(cx, |menus, cx| menus.open_folder_menu(path, *position, window, cx)),
-                }
+            |this, _, event: &FrequentFoldersEvent, window, cx| match event {
+                FrequentFoldersEvent::ContextMenu { path, position, shift } => this.menus.update(cx, |menus, cx| {
+                    menus.open_place_menu(path, *position, *shift, window, cx);
+                }),
             },
         ));
         // A folder of the path over the pane has the same menu.
