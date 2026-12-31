@@ -16938,7 +16938,18 @@ msgid "Back to how it was"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
-msgid "Rows of Glint's menu"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Menus may go past the window"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"In a low or narrow window, a right-click menu then opens at its full height, "
+"over what is beside Glint. While a screen reader runs, it stays in the window"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Glint's menu"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/mixer.rs

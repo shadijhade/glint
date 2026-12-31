@@ -4622,12 +4622,15 @@ msgstr "Пока открыта другая панель"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "Once you add some. They stay together, in the order they have there"
-msgstr "Когда вы их добавите. Они остаются вместе, в том порядке, что задан там"
+msgstr ""
+"Когда вы их добавите. Они остаются вместе, в том порядке, что задан там"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid ""
 "Has the rows listed below it. When only one is left, that row takes its place"
-msgstr "Содержит строки, перечисленные ниже. Если остаётся одна, она встаёт на его место"
+msgstr ""
+"Содержит строки, перечисленные ниже. Если остаётся одна, она встаёт на его "
+"место"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "When Glint finds code editors or terminals on this PC"
@@ -18167,7 +18170,9 @@ msgstr "Строки меню"
 msgid ""
 "Switch off what you don't need, and drag the rows into the order you like. A "
 "row that is switched off still works by its keys, and {0} finds it"
-msgstr "Выключите ненужное и перетащите строки в удобном порядке. Выключенная строка по-прежнему работает по своим клавишам, и её находит {0}"
+msgstr ""
+"Выключите ненужное и перетащите строки в удобном порядке. Выключенная строка "
+"по-прежнему работает по своим клавишам, и её находит {0}"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Menu"
@@ -18178,8 +18183,22 @@ msgid "Back to how it was"
 msgstr "Вернуть как было"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
-msgid "Rows of Glint's menu"
-msgstr "Строки меню Glint"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Menus may go past the window"
+msgstr "Меню могут выходить за пределы окна"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"In a low or narrow window, a right-click menu then opens at its full height, "
+"over what is beside Glint. While a screen reader runs, it stays in the window"
+msgstr ""
+"В низком или узком окне контекстное меню тогда открывается во всю высоту, "
+"поверх того, что рядом с Glint. Пока работает программа экранного доступа, "
+"оно остаётся в окне"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Glint's menu"
+msgstr "Меню Glint"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -28658,6 +28677,9 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "Rows of Glint's menu"
+#~ msgstr "Строки меню Glint"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

@@ -1261,6 +1261,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Menu,
+        glint_model::english!("Menus may go past the window"),
+        "context menu right-click outside beyond over edge cut off clipped small window height monitor popup",
+    ),
+    entry(
+        Page::Menu,
         glint_model::english!("Open Windows' menu on a right-click"),
         "context menu native classic default file explorer shift show more options 7-zip winrar shell",
     ),

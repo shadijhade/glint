@@ -1,4 +1,4 @@
-//! The desktop: its wallpaper, and whether what is inside windows animates.
+//! The desktop: its wallpaper, whether what is inside windows animates, and whether a screen reader reads them out.
 
 use crate::error::{CallError, Named};
 use crate::registry;
@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt as _;
 use std::path::{Path, PathBuf};
 use windows::Win32::UI::WindowsAndMessaging::{
-    SPI_GETCLIENTAREAANIMATION, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE,
+    SPI_GETCLIENTAREAANIMATION, SPI_GETSCREENREADER, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
 use windows::core::BOOL;
@@ -60,6 +60,22 @@ pub fn animation_effects() -> Result<bool, CallError> {
     }
     .named("SystemParametersInfoW")?;
     Ok(on.as_bool())
+}
+
+/// Whether a screen reader has said that it runs, as Narrator, NVDA and JAWS do.
+#[must_use]
+pub fn has_screen_reader() -> bool {
+    let mut on = BOOL(0);
+    // SAFETY: SPI_GETSCREENREADER writes one BOOL through the pointer, which points at `on`.
+    let answered = unsafe {
+        SystemParametersInfoW(
+            SPI_GETSCREENREADER,
+            0,
+            Some((&raw mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    answered.is_ok() && on.as_bool()
 }
 
 /// Whether Windows asks programs to show things that are seen through: its "Transparency effects" setting is on, and no

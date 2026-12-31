@@ -85,6 +85,16 @@ pub fn floating(cx: &App) -> Vec<BoxShadow> {
     }
 }
 
+/// [`floating`] for a thing in a window of its own. No more of that window is there than is needed, so the shadow is drawn in
+/// where the other fades out slowly.
+pub fn floating_alone(cx: &App) -> Vec<BoxShadow> {
+    let drawn_in = |shadow: BoxShadow| BoxShadow {
+        blur_radius: shadow.blur_radius / 3.,
+        ..shadow
+    };
+    floating(cx).into_iter().map(drawn_in).collect()
+}
+
 /// The shadow that something floating casts on what is beside it, for a thing that the window is seen through: a shadow
 /// round it ([`floating`]) would be seen there too. Strips along its edge, each with how far it reaches and what it is filled
 /// with, to the `left` of the thing or to the right.

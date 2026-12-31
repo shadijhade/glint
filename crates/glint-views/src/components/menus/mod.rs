@@ -28,6 +28,7 @@ pub(crate) mod plugins;
 pub mod quick;
 mod running;
 pub mod send_to;
+pub mod sheet;
 mod spec;
 #[cfg(test)]
 mod tests;
@@ -55,6 +56,8 @@ mod tests_quick;
 mod tests_rows;
 #[cfg(test)]
 mod tests_send_to;
+#[cfg(test)]
+mod tests_sheet;
 #[cfg(test)]
 mod tests_view;
 #[cfg(test)]
@@ -122,8 +125,19 @@ struct Open {
     _subscription: Subscription,
     /// Hears Aware's answers while the menu is open.
     _aware: Option<Subscription>,
-    /// Hears that the window moved, which Windows' menu beside this one doesn't follow.
+    /// Hears that the window moved, which Windows' menu beside this one doesn't follow, nor does a menu in a window of its
+    /// own.
     _moved: Subscription,
+    /// For a menu in a window of its own (`sheet`).
+    apart: Option<Apart>,
+}
+
+/// What a menu needs that is in a window of its own.
+struct Apart {
+    /// Hears that Glint's window is no longer the active one.
+    _front: Subscription,
+    /// Waits for Windows' menu to be gone, to look at that again.
+    look_again: Option<gpui_kit::Task<()>>,
 }
 
 /// A menu ready to be shown.
@@ -620,7 +634,8 @@ impl MenuHost {
     /// screen, closes by itself.
     pub fn close(&mut self, cx: &mut Context<Self>) {
         self.next_turn();
-        if self.open.take().is_some() {
+        if let Some(open) = self.open.take() {
+            sheet::put_away(&open.view, cx);
             Self::rest_aware(cx);
             cx.notify();
         }
@@ -668,32 +683,34 @@ fn editor_name(editor_path: &Path) -> String {
     }
 }
 
+/// `view` in a deferred layer over the whole window it is drawn in, hanging from the point `at` by its start corner. In the
+/// Arabic interface its end edge meets the point, so it opens toward the start, as Windows' menus do. Where it doesn't fit
+/// below the point it opens upward from it, and where it doesn't fit to the side it opens the other way (the anchor switches
+/// in the layout itself, so there is no frame in the wrong place); never closer than `EDGE` to the window's edge, which the
+/// transparent ring around it keeps.
+fn layer(at: Point<Pixels>, view: Entity<MenuView>) -> impl IntoElement {
+    let rtl = i18n::is_rtl();
+    let anchor = if rtl { Anchor::TopRight } else { Anchor::TopLeft };
+    let ring = px(EDGE);
+    let from = point(if rtl { at.x + ring } else { at.x - ring }, at.y - ring);
+    let hung = anchored()
+        .position(from)
+        .anchor(anchor)
+        .child(div().p(ring).child(view));
+    deferred(hung).with_priority(base::POPUP_PRIORITY)
+}
+
 impl Render for MenuHost {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // The menu is drawn in a deferred layer over the whole window, hanging from its point by its start
-        // corner. In the Arabic interface its end edge meets the point, so it opens toward the start, as
-        // Windows' menus do. Where it doesn't fit below the point it opens upward from it, and where it doesn't
-        // fit to the side it opens the other way (the anchor switches in the layout itself, so there is no frame
-        // in the wrong place); never closer than `EDGE` to the window's edge, which the transparent ring around
-        // it keeps.
-        let rtl = i18n::is_rtl();
-        let anchor = if rtl { Anchor::TopRight } else { Anchor::TopLeft };
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_coming = self.alone.as_ref().is_some_and(Alone::is_coming);
         // A press anywhere calls off a menu of Windows' that is on its way.
         let call_off = cx.listener(|host, _: &MouseDownEvent, _, cx| host.close(cx));
-        let layer = div().when(is_coming, |layer| layer.on_mouse_down_out(call_off));
-        layer.when_some(self.open.as_ref(), |layer, open| {
-            let ring = px(EDGE);
-            let from = point(if rtl { open.at.x + ring } else { open.at.x - ring }, open.at.y - ring);
-            layer.child(
-                deferred(
-                    anchored()
-                        .position(from)
-                        .anchor(anchor)
-                        .child(div().p(ring).child(open.view.clone())),
-                )
-                .with_priority(base::POPUP_PRIORITY),
-            )
-        })
+        let menu = self.open.as_ref().map(|open| match open.apart {
+            Some(_) => MenuView::keys(&open.view, window, cx).into_any_element(),
+            None => layer(open.at, open.view.clone()).into_any_element(),
+        });
+        div()
+            .when(is_coming, |layer| layer.on_mouse_down_out(call_off))
+            .children(menu)
     }
 }

@@ -609,7 +609,18 @@ impl Render for MenuRowList {
             );
             rows.push(self.list(&layout, &t, cx));
         }
-        widgets::section(SECTION, t!("Rows of Glint's menu"), None, rows, &t)
+        rows.push(widgets::switch_row(
+            "menus-past-window",
+            t!("Menus may go past the window"),
+            Some(t!(
+                "In a low or narrow window, a right-click menu then opens at its full height, over what is beside Glint. While a screen reader runs, it stays in the window"
+            )),
+            state::settings(cx).right_click.past_window,
+            false,
+            |on, _, cx| state::update(cx, |s| s.right_click.past_window = on),
+            &t,
+        ));
+        widgets::section(SECTION, t!("Glint's menu"), None, rows, &t)
     }
 }
 

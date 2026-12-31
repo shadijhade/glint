@@ -639,6 +639,19 @@ fn the_switch_for_what_shift_adds_to_windows_menu(cx: &mut TestAppContext) {
     assert!(settings(&mut visual).right_click.extended);
 }
 
+#[gpui_kit::test]
+fn the_switch_for_menus_that_go_past_the_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "menu-rows");
+    let switch = testing::by_id(&mut visual, "settings-switch-menus-past-window");
+    let label = "Menus may go past the window";
+    assert_eq!((switch.role(), switch.label()), (Some(Role::Switch), Some(label)));
+    assert!(!settings(&mut visual).right_click.past_window);
+    click(&mut visual, "settings-switch-menus-past-window");
+    assert!(settings(&mut visual).right_click.past_window);
+}
+
 /// Bug: the error of a picker that failed was dropped, so a Browse button seemed to do nothing.
 #[gpui_kit::test]
 fn a_browse_whose_picker_fails_says_why_and_changes_nothing(cx: &mut TestAppContext) {

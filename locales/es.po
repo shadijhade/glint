@@ -4582,7 +4582,9 @@ msgstr "Cuando añadas alguno. Se mantienen juntos, en el orden que tienen allí
 #: crates/glint-model/src/menu_rows.rs
 msgid ""
 "Has the rows listed below it. When only one is left, that row takes its place"
-msgstr "Contiene las filas que aparecen debajo. Si solo queda una, esa fila ocupa su lugar"
+msgstr ""
+"Contiene las filas que aparecen debajo. Si solo queda una, esa fila ocupa su "
+"lugar"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "When Glint finds code editors or terminals on this PC"
@@ -4634,7 +4636,8 @@ msgstr "Con dos archivos seleccionados, aquí o uno en cada panel"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "For a Word document and other files that are archives inside"
-msgstr "Para un documento de Word y otros archivos que por dentro son comprimidos"
+msgstr ""
+"Para un documento de Word y otros archivos que por dentro son comprimidos"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "With one folder selected that isn't empty"
@@ -17693,7 +17696,8 @@ msgstr "Alt+Mayús+Arriba y Alt+Mayús+Abajo lo mueven"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Of a plugin, for the files or folders it is made for"
-msgstr "De un complemento, para los archivos o carpetas a los que está destinado"
+msgstr ""
+"De un complemento, para los archivos o carpetas a los que está destinado"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Under More"
@@ -17717,7 +17721,9 @@ msgstr "Filas del menú"
 msgid ""
 "Switch off what you don't need, and drag the rows into the order you like. A "
 "row that is switched off still works by its keys, and {0} finds it"
-msgstr "Desactiva lo que no necesites y arrastra las filas al orden que quieras. Una fila desactivada sigue funcionando con sus teclas, y {0} la encuentra"
+msgstr ""
+"Desactiva lo que no necesites y arrastra las filas al orden que quieras. Una "
+"fila desactivada sigue funcionando con sus teclas, y {0} la encuentra"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Menu"
@@ -17728,8 +17734,22 @@ msgid "Back to how it was"
 msgstr "Volver a como estaba"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
-msgid "Rows of Glint's menu"
-msgstr "Filas del menú de Glint"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Menus may go past the window"
+msgstr "Los menús pueden salir de la ventana"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"In a low or narrow window, a right-click menu then opens at its full height, "
+"over what is beside Glint. While a screen reader runs, it stays in the window"
+msgstr ""
+"En una ventana baja o estrecha, el menú contextual se abre entonces a toda "
+"su altura, sobre lo que haya junto a Glint. Mientras funciona un lector de "
+"pantalla, se queda en la ventana"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Glint's menu"
+msgstr "Menú de Glint"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -26956,6 +26976,9 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "Rows of Glint's menu"
+#~ msgstr "Filas del menú de Glint"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

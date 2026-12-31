@@ -661,3 +661,36 @@ fn in_arabic_it_opens_to_the_left_by_the_arrow_to_the_left(cx: &mut TestAppConte
     assert!(rig.windows.place().right_to_left);
     testing::set_rtl(false);
 }
+
+#[gpui_kit::test]
+fn beside_a_menu_in_a_window_of_its_own_it_takes_the_front_for_a_moment(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig_on(cx, &disk());
+    rig.ui.visual.update(|_, cx| {
+        crate::state::update(cx, |s| s.right_click.past_window = true);
+        sheet::prepare(cx);
+    });
+    rig.open_on(&[ALPHA]);
+    rig.ui.frame();
+    let view = rig.ui.view();
+    let row = view.read_with(&rig.ui.visual, |view, _| {
+        let hangs = |node: &Node| matches!(node, Node::Item(entry) if entry.label == MORE);
+        view.nodes().iter().position(hangs).expect(MORE)
+    });
+    view.update(&mut rig.ui.visual, |view, cx| view.open_windows(0, row, false, cx));
+    rig.says(Said::Read);
+    assert!(view.read_with(&rig.ui.visual, |view, _| view.has_windows_menu()));
+
+    // A press in Windows' menu, and the front is back.
+    rig.ui.visual.deactivate_window();
+    rig.ui.visual.update(|window, _| window.activate_window());
+    rig.wait(Duration::from_millis(150));
+    assert!(rig.ui.is_open());
+    // Another program comes to the front, for which Windows' menu closes.
+    rig.ui.visual.deactivate_window();
+    rig.wait(Duration::from_millis(150));
+    assert!(rig.ui.is_open(), "it may still be a press");
+    rig.says(Said::Closed);
+    rig.wait(Duration::from_millis(150));
+    assert!(!rig.ui.is_open());
+}

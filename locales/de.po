@@ -4615,12 +4615,16 @@ msgstr "Solange ein weiterer Bereich offen ist"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "Once you add some. They stay together, in the order they have there"
-msgstr "Sobald Sie welche hinzufügen. Sie bleiben zusammen, in der Reihenfolge von dort"
+msgstr ""
+"Sobald Sie welche hinzufügen. Sie bleiben zusammen, in der Reihenfolge von "
+"dort"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid ""
 "Has the rows listed below it. When only one is left, that row takes its place"
-msgstr "Enthält die Zeilen, die darunter stehen. Bleibt nur eine übrig, tritt sie an seine Stelle"
+msgstr ""
+"Enthält die Zeilen, die darunter stehen. Bleibt nur eine übrig, tritt sie an "
+"seine Stelle"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "When Glint finds code editors or terminals on this PC"
@@ -4628,7 +4632,8 @@ msgstr "Wenn Glint auf diesem PC Code-Editoren oder Terminals findet"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "With several items selected, once you have quick renames"
-msgstr "Wenn mehrere Elemente ausgewählt sind und Sie Schnellumbenennungen haben"
+msgstr ""
+"Wenn mehrere Elemente ausgewählt sind und Sie Schnellumbenennungen haben"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "With one item selected, once you have quick renames"
@@ -4652,7 +4657,8 @@ msgstr "Für ein Archiv, das schon einmal extrahiert wurde"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "With one file selected, once Settings name an editor"
-msgstr "Wenn eine Datei ausgewählt ist und in den Einstellungen ein Editor steht"
+msgstr ""
+"Wenn eine Datei ausgewählt ist und in den Einstellungen ein Editor steht"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "For a program or a script"
@@ -17810,7 +17816,10 @@ msgstr "Zeilen des Menüs"
 msgid ""
 "Switch off what you don't need, and drag the rows into the order you like. A "
 "row that is switched off still works by its keys, and {0} finds it"
-msgstr "Schalten Sie aus, was Sie nicht brauchen, und ziehen Sie die Zeilen in die gewünschte Reihenfolge. Eine ausgeschaltete Zeile funktioniert weiter über ihre Tasten, und {0} findet sie"
+msgstr ""
+"Schalten Sie aus, was Sie nicht brauchen, und ziehen Sie die Zeilen in die "
+"gewünschte Reihenfolge. Eine ausgeschaltete Zeile funktioniert weiter über "
+"ihre Tasten, und {0} findet sie"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Menu"
@@ -17821,8 +17830,22 @@ msgid "Back to how it was"
 msgstr "Wie es vorher war"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
-msgid "Rows of Glint's menu"
-msgstr "Zeilen von Glints Menü"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Menus may go past the window"
+msgstr "Menüs dürfen über das Fenster hinausragen"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"In a low or narrow window, a right-click menu then opens at its full height, "
+"over what is beside Glint. While a screen reader runs, it stays in the window"
+msgstr ""
+"In einem niedrigen oder schmalen Fenster öffnet sich ein Kontextmenü dann in "
+"voller Höhe, über dem, was neben Glint ist. Solange ein Screenreader läuft, "
+"bleibt es im Fenster"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Glint's menu"
+msgstr "Menü von Glint"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -27104,6 +27127,9 @@ msgstr "Zulassen…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Das Plugin „{name}“ braucht {engine}, das seinen Code ausführt."
+
+#~ msgid "Rows of Glint's menu"
+#~ msgstr "Zeilen von Glints Menü"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

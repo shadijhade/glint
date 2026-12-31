@@ -4522,7 +4522,9 @@ msgstr "Birkaç tane eklediğinizde. Oradaki sıralarıyla bir arada kalırlar"
 #: crates/glint-model/src/menu_rows.rs
 msgid ""
 "Has the rows listed below it. When only one is left, that row takes its place"
-msgstr "Altında listelenen satırları içerir. Tek satır kalırsa onun yerine o satır geçer"
+msgstr ""
+"Altında listelenen satırları içerir. Tek satır kalırsa onun yerine o satır "
+"geçer"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "When Glint finds code editors or terminals on this PC"
@@ -17623,7 +17625,9 @@ msgstr "Menünün satırları"
 msgid ""
 "Switch off what you don't need, and drag the rows into the order you like. A "
 "row that is switched off still works by its keys, and {0} finds it"
-msgstr "Gerekmeyenleri kapatın, satırları istediğiniz sıraya sürükleyin. Kapatılan bir satır tuşlarıyla çalışmaya devam eder ve {0} onu bulur"
+msgstr ""
+"Gerekmeyenleri kapatın, satırları istediğiniz sıraya sürükleyin. Kapatılan "
+"bir satır tuşlarıyla çalışmaya devam eder ve {0} onu bulur"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Menu"
@@ -17634,8 +17638,22 @@ msgid "Back to how it was"
 msgstr "Eski hâline getir"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
-msgid "Rows of Glint's menu"
-msgstr "Glint menüsünün satırları"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Menus may go past the window"
+msgstr "Menüler pencerenin dışına taşabilir"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"In a low or narrow window, a right-click menu then opens at its full height, "
+"over what is beside Glint. While a screen reader runs, it stays in the window"
+msgstr ""
+"Alçak veya dar bir pencerede sağ tıklama menüsü o zaman tam yüksekliğiyle, "
+"Glint'in yanındakilerin üzerinde açılır. Ekran okuyucu çalışırken pencerede "
+"kalır"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Glint's menu"
+msgstr "Glint'in menüsü"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -26838,6 +26856,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Rows of Glint's menu"
+#~ msgstr "Glint menüsünün satırları"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

@@ -107,6 +107,8 @@ pub struct Sources {
     pub windows_menu: ReadMenu,
     /// `shellmenu::AloneMenu`.
     pub alone: Arc<dyn MenusAlone>,
+    /// `desktop::has_screen_reader`.
+    pub has_screen_reader: fn() -> bool,
 }
 
 impl Sources {
@@ -126,6 +128,7 @@ impl Sources {
             }),
             windows_menu: Self::core_menu(),
             alone: Arc::new(Engine),
+            has_screen_reader: glint_win::desktop::has_screen_reader,
         }
     }
 
@@ -138,6 +141,7 @@ impl Sources {
             new_kinds: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
             windows_menu: Self::core_menu(),
             alone: Arc::new(Engine),
+            has_screen_reader: || false,
         }
     }
 }

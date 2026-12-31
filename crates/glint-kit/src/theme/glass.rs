@@ -12,8 +12,8 @@ use glint_model::style::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Corners, DispatchPhase, GlassFinish, GlassLight, GlassMaterial, GlassProfile, Hsla, MouseMoveEvent, Pixels,
-    Styled, canvas, px, transparent_black,
+    App, BoxShadow, Corners, DispatchPhase, GlassFinish, GlassLight, GlassMaterial, GlassProfile, Hsla, MouseMoveEvent,
+    Pixels, Styled, canvas, px, transparent_black,
 };
 use std::cell::Cell;
 
@@ -454,9 +454,26 @@ pub trait Floats: OnPane + ParentElement {
     /// cut as the theme cuts panels, and the theme's frame for a panel is round it where it has one: that is its line then.
     #[must_use]
     fn floats(self, cx: &App) -> Self {
+        let popover = Ground::plain(tokens(cx).popover);
+        self.outlined(elevation::floating(cx), cx)
+            .pane(Pane::Floating, popover, cx)
+            .children(crate::art::frame(crate::art::Frame::Panel, cx))
+    }
+
+    /// [`Floats::floats`] for a thing in a clear window of its own, with [`elevation::floating_alone`]. It is never of glass:
+    /// nothing of what is behind it is there to be seen through it.
+    #[must_use]
+    fn floats_alone(self, cx: &App) -> Self {
+        self.outlined(elevation::floating_alone(cx), cx)
+            .bg(tokens(cx).popover)
+            .children(crate::art::frame(crate::art::Frame::Panel, cx))
+    }
+
+    /// The line of [`Floats::floats`], the color of its text, and `shadows`.
+    #[must_use]
+    fn outlined(self, shadows: Vec<BoxShadow>, cx: &App) -> Self {
         let t = tokens(cx);
-        let frame = crate::art::frame(crate::art::Frame::Panel, cx);
-        let line = if frame.is_some() {
+        let line = if crate::art::has_frame(crate::art::Frame::Panel, cx) {
             t.stroke.opacity(0.)
         } else {
             t.stroke
@@ -466,9 +483,7 @@ pub trait Floats: OnPane + ParentElement {
             .ruled(cx)
             .cut_as(Cornered::Panels, cx)
             .text_color(t.popover_foreground)
-            .shadow(elevation::floating(cx))
-            .pane(Pane::Floating, Ground::plain(t.popover), cx)
-            .children(frame)
+            .shadow(shadows)
     }
 }
 

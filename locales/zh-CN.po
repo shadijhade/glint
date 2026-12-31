@@ -16991,8 +16991,19 @@ msgid "Back to how it was"
 msgstr "恢复原样"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
-msgid "Rows of Glint's menu"
-msgstr "Glint 菜单的菜单项"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Menus may go past the window"
+msgstr "菜单可以超出窗口"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"In a low or narrow window, a right-click menu then opens at its full height, "
+"over what is beside Glint. While a screen reader runs, it stays in the window"
+msgstr "窗口较矮或较窄时，右键菜单会以完整高度打开，覆盖在 Glint 旁边的内容之上。屏幕阅读器运行时，菜单仍留在窗口内"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Glint's menu"
+msgstr "Glint 的菜单"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -25921,6 +25932,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Rows of Glint's menu"
+#~ msgstr "Glint 菜单的菜单项"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

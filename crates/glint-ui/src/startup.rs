@@ -358,6 +358,7 @@ fn start_after_first_folder(
             // The Quick Search window is made ahead of time now, so the shortcut shows it at once.
             if services.contains(&Service::QuickSearchWindow) {
                 quick_search::warm(cx);
+                crate::components::menus::sheet::warm(cx);
             }
             // Debug builds: GLINT_SELFTEST drives the real app through file operations (selftest.rs).
             if services.contains(&Service::Selftest) {
@@ -510,8 +511,9 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
                 ask_before_quitting(window, cx, Rc::new(quit_now));
                 return false;
             }
-            // Quitting: the hidden Quick Search window goes too, or it would keep the app alive.
+            // Quitting: the hidden windows of Quick Search and of the menus go too, or they would keep the app alive.
             quick_search::close(cx);
+            crate::components::menus::sheet::close(cx);
             return true;
         }
         // Nothing plays on, or keeps the disk busy, where nobody could stop it.
@@ -581,10 +583,11 @@ pub(crate) fn start_again(window: &mut Window, cx: &mut App) {
     ask_before_quitting(window, cx, again);
 }
 
-/// Closes the main window after the questions: the hidden Quick Search window and that of the copies go too, and the app
-/// quits.
+/// Closes the main window after the questions: the hidden windows of Quick Search and of the menus and that of the copies go
+/// too, and the app quits.
 fn quit_now(window: &mut Window, cx: &mut App) {
     quick_search::close(cx);
+    crate::components::menus::sheet::close(cx);
     crate::components::operations::close(cx);
     window.remove_window();
 }

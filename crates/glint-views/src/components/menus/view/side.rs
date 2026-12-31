@@ -110,7 +110,13 @@ impl MenuView {
     }
 
     /// Opens Windows' menu beside row `ix` of column `lv`. With `enter` its first item is selected, for the keyboard.
-    pub(super) fn open_windows(&mut self, lv: usize, ix: usize, enter: bool, cx: &mut Context<Self>) {
+    pub(in crate::components::menus) fn open_windows(
+        &mut self,
+        lv: usize,
+        ix: usize,
+        enter: bool,
+        cx: &mut Context<Self>,
+    ) {
         let (Some(subject), Some(place)) = (self.windows_subject(lv, ix).cloned(), self.place_beside(lv, ix)) else {
             return;
         };
@@ -147,6 +153,12 @@ impl MenuView {
     fn place_beside(&self, lv: usize, ix: usize) -> Option<Place> {
         let geometry = self.geometry.borrow();
         let (frame, row) = (geometry.frames.get(lv)?, geometry.rows.get(&(lv, ix))?);
+        // Windows goes by the window that the menu belongs to.
+        let in_owner = |area: &Bounds<Pixels>| match self.apart {
+            Some(apart) => Bounds::from_corners(apart.in_owner(area.origin), apart.in_owner(area.bottom_right())),
+            None => *area,
+        };
+        let (frame, row) = (in_owner(frame), in_owner(row));
         // It reaches over this menu as a flyout does. The frame is noted inside its hairline.
         let reach = px(OVERLAP - 1.);
         let length = |length: Pixels| nearest_f64(f32::from(length));
@@ -191,9 +203,16 @@ impl MenuView {
             }
             Said::Shown(area) => {
                 if let Some(column) = self.windows_column() {
+                    let area = bounds_of(area);
+                    let area = match self.apart {
+                        Some(apart) => {
+                            Bounds::from_corners(apart.in_sheet(area.origin), apart.in_sheet(area.bottom_right()))
+                        }
+                        None => area,
+                    };
                     let mut geometry = self.geometry.borrow_mut();
                     geometry.frames.resize(column, Bounds::default());
-                    geometry.frames.push(bounds_of(area));
+                    geometry.frames.push(area);
                 }
             }
             Said::Closed => self.back_from_windows(cx),

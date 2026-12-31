@@ -4631,7 +4631,9 @@ msgstr "Gdy jakieś dodasz. Pozostają razem, w kolejności, jaką tam mają"
 #: crates/glint-model/src/menu_rows.rs
 msgid ""
 "Has the rows listed below it. When only one is left, that row takes its place"
-msgstr "Zawiera wiersze wymienione poniżej. Gdy zostaje tylko jeden, zajmuje jego miejsce"
+msgstr ""
+"Zawiera wiersze wymienione poniżej. Gdy zostaje tylko jeden, zajmuje jego "
+"miejsce"
 
 #: crates/glint-model/src/menu_rows.rs
 msgid "When Glint finds code editors or terminals on this PC"
@@ -18008,7 +18010,10 @@ msgstr "Wiersze menu"
 msgid ""
 "Switch off what you don't need, and drag the rows into the order you like. A "
 "row that is switched off still works by its keys, and {0} finds it"
-msgstr "Wyłącz to, czego nie potrzebujesz, i przeciągnij wiersze w dowolnej kolejności. Wyłączony wiersz nadal działa pod swoimi klawiszami, a {0} go znajduje"
+msgstr ""
+"Wyłącz to, czego nie potrzebujesz, i przeciągnij wiersze w dowolnej "
+"kolejności. Wyłączony wiersz nadal działa pod swoimi klawiszami, a {0} go "
+"znajduje"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Menu"
@@ -18019,8 +18024,22 @@ msgid "Back to how it was"
 msgstr "Przywróć, jak było"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
-msgid "Rows of Glint's menu"
-msgstr "Wiersze menu Glinta"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Menus may go past the window"
+msgstr "Menu mogą wychodzić poza okno"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"In a low or narrow window, a right-click menu then opens at its full height, "
+"over what is beside Glint. While a screen reader runs, it stays in the window"
+msgstr ""
+"W niskim lub wąskim oknie menu kontekstowe otwiera się wtedy na pełną "
+"wysokość, nad tym, co jest obok Glinta. Gdy działa czytnik ekranu, pozostaje "
+"w oknie"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Glint's menu"
+msgstr "Menu Glinta"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -27927,6 +27946,9 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Rows of Glint's menu"
+#~ msgstr "Wiersze menu Glinta"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

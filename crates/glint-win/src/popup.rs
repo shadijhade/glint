@@ -3,9 +3,11 @@
 
 use crate::error::{CallError, Named};
 use crate::subclass::{self, Message, Next, Refused, Subclass};
-use crate::window::{Hwnd, OwnedWindow, Rect, register_class};
+use crate::window::{Hwnd, OwnedWindow, Point, Rect, register_class};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{CreateSolidBrush, FillRect, HDC};
+use windows::Win32::Graphics::Gdi::{
+    CombineRgn, CreateRectRgn, CreateSolidBrush, FillRect, HDC, HRGN, RGN_OR, SetWindowRgn,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GWL_EXSTYLE, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, MA_NOACTIVATE,
     PA_NOACTIVATE, SetWindowLongPtrW, WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_POINTERACTIVATE, WS_CLIPCHILDREN,
@@ -105,6 +107,48 @@ pub fn keep_passive(window: Hwnd) -> Result<(), Refused> {
     Ok(())
 }
 
+/// Has nothing be there of `window` but its `parts`, counted from the corner of its client area: the rest isn't drawn, and the
+/// mouse goes to what is under it, another program's window too. Without parts nothing of it is there. It sends the window
+/// messages.
+///
+/// # Errors
+///
+/// When Windows can't make the region, or the window is gone.
+pub fn keep_only(window: Hwnd, parts: &[Rect]) -> Result<(), CallError> {
+    // Windows counts from the corner of the whole window, which can have a frame that isn't seen.
+    let (corner, frame) = (window.client_to_screen(Point::default())?, window.rect()?);
+    let (x, y) = (corner.x - frame.left, corner.y - frame.top);
+    let region = |part: Rect| {
+        // SAFETY: four numbers. The region is this function's own until Windows takes it below, and is freed when dropped.
+        let made = unsafe {
+            Owned::new(CreateRectRgn(
+                part.left + x,
+                part.top + y,
+                part.right + x,
+                part.bottom + y,
+            ))
+        };
+        if made.is_invalid() {
+            Err(CallError::last("CreateRectRgn"))
+        } else {
+            Ok(made)
+        }
+    };
+    let whole = region(Rect::default())?;
+    for part in parts {
+        let part = region(*part)?;
+        // SAFETY: regions that are alive, and the first may be the one that is written.
+        unsafe { CombineRgn(Some(*whole), Some(*whole), Some(*part), RGN_OR) };
+    }
+    // SAFETY: Windows checks the window handle, and the region is whole.
+    if unsafe { SetWindowRgn(window.get(), Some(*whole), true) } == 0 {
+        return Err(CallError::last("SetWindowRgn"));
+    }
+    // It is Windows' own now.
+    let _: HRGN = Owned::into_raw(whole);
+    Ok(())
+}
+
 /// The procedure of every pop-up, which keeps the activation where it was and paints the background color.
 ///
 /// # Safety
@@ -156,6 +200,33 @@ mod tests {
             right: left + 300,
             bottom: top + 200,
         }
+    }
+
+    #[test]
+    fn a_window_is_only_where_its_parts_are() {
+        use windows::Win32::Graphics::Gdi::{GetWindowRgn, PtInRegion};
+        let popup = Popup::new(None, off_screen(), 0).expect("a pop-up");
+        let part = |left, right| Rect {
+            left,
+            top: 10,
+            right,
+            bottom: 60,
+        };
+        let there = |x| {
+            // SAFETY: a region of the test's own, which `GetWindowRgn` writes, and the pop-up's window.
+            unsafe {
+                let region = Owned::new(CreateRectRgn(0, 0, 0, 0));
+                GetWindowRgn(popup.handle().get(), *region);
+                PtInRegion(*region, x, 30).as_bool()
+            }
+        };
+        keep_only(popup.handle(), &[part(0, 50), part(100, 150)]).expect("two parts");
+        assert_eq!([20, 70, 120, 200].map(there), [true, false, true, false]);
+        keep_only(popup.handle(), &[]).expect("nothing");
+        assert!(!there(20));
+        let gone = popup.handle();
+        drop(popup);
+        assert!(keep_only(gone, &[]).is_err());
     }
 
     #[test]

@@ -602,6 +602,8 @@ pub struct RightClickSettings {
     pub windows_first: bool,
     /// Whether Windows' own menu always has what its apps add only while Shift is held, off by default, as in File Explorer.
     pub extended: bool,
+    /// Whether Glint's own may go past the edges of its window, off by default.
+    pub past_window: bool,
 }
 
 /// What previews show of videos.
@@ -1165,6 +1167,7 @@ impl Settings {
             !self.properties.own_window,
             self.right_click.windows_first,
             self.right_click.extended,
+            self.right_click.past_window,
             self.videos.covers,
             self.panes.paths,
             self.tabs.new_in_front,
@@ -1353,6 +1356,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "menuRows", &self.menu_rows)?;
         write_chosen(&mut out, "windowsMenuFirst", &self.right_click.windows_first)?;
         write_chosen(&mut out, "windowsMenuExtended", &self.right_click.extended)?;
+        write_chosen(&mut out, "menusPastWindow", &self.right_click.past_window)?;
         out.end()
     }
 }
@@ -1542,4 +1546,5 @@ lenient_deserialize!(Settings {
     "menuRows" => menu_rows,
     "windowsMenuFirst" => right_click.windows_first,
     "windowsMenuExtended" => right_click.extended,
+    "menusPastWindow" => right_click.past_window,
 });

@@ -1,7 +1,7 @@
 //! How the host shows a menu, and carries out what a menu's row chose.
 
 use super::open::give_back;
-use super::{Command, MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task};
+use super::{Apart, Command, MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task, sheet};
 use crate::components::preview::Cover;
 use crate::components::properties::{self, Basics};
 use crate::components::sidebar::pins;
@@ -27,7 +27,35 @@ fn is_selected(path: &Path, pane: usize, cx: &App) -> bool {
         .unwrap_or(true)
 }
 
+/// How long after Windows' menu took the front from Glint's window it is looked at again whether it has it back.
+const LOOK_AGAIN: Duration = Duration::from_millis(100);
+
 impl MenuHost {
+    /// Whether a menu may go past the edges of the window. A screen reader follows the keyboard, which stays in this window:
+    /// it would hear nothing of a menu in another one. A program's dialog has this window for its own.
+    fn goes_past(&self, cx: &App) -> bool {
+        state::settings(cx).right_click.past_window && !file_dialog::is_one(cx) && !(self.sources.has_screen_reader)()
+    }
+
+    /// Glint's window came to the front or left it. A menu in a window of its own goes with the front, but a press in Windows'
+    /// menu beside it takes that only for a moment.
+    fn heed_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.open else { return };
+        let Some(apart) = &mut open.apart else { return };
+        apart.look_again = None;
+        if window.is_window_active() {
+            return;
+        }
+        if !open.view.read(cx).has_windows_menu() {
+            open.view.update(cx, MenuView::say_dismissed);
+            return;
+        }
+        apart.look_again = Some(cx.spawn_in(window, async move |host, cx| {
+            cx.background_executor().timer(LOOK_AGAIN).await;
+            host.update_in(cx, Self::heed_front).ok();
+        }));
+    }
+
     /// Shows `nodes` at `at`, taking the keyboard.
     pub(super) fn show(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
         // A menu that was waiting a breath gives way to this one.
@@ -65,7 +93,24 @@ impl MenuHost {
             if window.bounds() != place
                 && let Some(open) = &this.open
             {
-                open.view.update(cx, MenuView::close_windows_menu);
+                let close = if open.apart.is_some() {
+                    MenuView::say_dismissed
+                } else {
+                    MenuView::close_windows_menu
+                };
+                open.view.update(cx, close);
+            }
+        });
+        if let Some(before) = &self.open {
+            sheet::put_away(&before.view, cx);
+        }
+        let apart = (self.goes_past(cx) && sheet::show(&view, at, window, cx)).then(|| {
+            // The menu has the tooltips of its own window put away.
+            window.dismiss_tooltips();
+            window.defer(cx, component::tooltip::dismiss_all);
+            Apart {
+                _front: cx.observe_window_activation(window, Self::heed_front),
+                look_again: None,
             }
         });
         self.open = Some(Open {
@@ -79,12 +124,14 @@ impl MenuHost {
             _subscription: subscription,
             _aware: watch,
             _moved: moved,
+            apart,
         });
         cx.notify();
     }
 
     fn on_view(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = self.open.take() else { return };
+        sheet::put_away(&open.view, cx);
         Self::rest_aware(cx);
         cx.notify();
         give_back(&open.view, open.focus.as_ref(), &event, window, cx);

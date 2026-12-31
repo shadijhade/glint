@@ -17660,7 +17660,9 @@ msgstr "שורות התפריט"
 msgid ""
 "Switch off what you don't need, and drag the rows into the order you like. A "
 "row that is switched off still works by its keys, and {0} finds it"
-msgstr "כבה את מה שאינך צריך, וגרור את השורות לסדר הרצוי. שורה כבויה עדיין פועלת במקשים שלה, ו-{0} מוצא אותה"
+msgstr ""
+"כבה את מה שאינך צריך, וגרור את השורות לסדר הרצוי. שורה כבויה עדיין פועלת "
+"במקשים שלה, ו-{0} מוצא אותה"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Menu"
@@ -17671,8 +17673,21 @@ msgid "Back to how it was"
 msgstr "החזר לקדמותו"
 
 #: crates/glint-views/src/components/settings/menu_rows.rs
-msgid "Rows of Glint's menu"
-msgstr "שורות התפריט של Glint"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Menus may go past the window"
+msgstr "תפריטים יכולים לחרוג מהחלון"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"In a low or narrow window, a right-click menu then opens at its full height, "
+"over what is beside Glint. While a screen reader runs, it stays in the window"
+msgstr ""
+"בחלון נמוך או צר, תפריט לחיצה ימנית נפתח אז בגובהו המלא, מעל מה שנמצא ליד "
+"Glint. כשקורא מסך פועל, הוא נשאר בתוך החלון"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Glint's menu"
+msgstr "התפריט של Glint"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -27438,6 +27453,9 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "Rows of Glint's menu"
+#~ msgstr "שורות התפריט של Glint"
 
 #~ msgid ""
 #~ "Folders with nothing in them, down through their subfolders. Hidden "

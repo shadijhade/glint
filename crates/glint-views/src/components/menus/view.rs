@@ -13,11 +13,13 @@ mod fit;
 pub(super) mod side;
 
 use super::filter::{self, Found};
+use super::sheet::Apart;
 use super::spec::{Entry, Glyph, Head, Node, Run, Switch};
 use super::windows::WindowsMenus;
 use crate::kit::menu_max_height;
 use crate::kit::prelude::*;
 use crate::{i18n, theme};
+use gpui_kit::base::actions::{Cancel, Confirm};
 use side::Side;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -224,6 +226,8 @@ struct Geometry {
     frames: Vec<Bounds<Pixels>>,
     /// The rows a flyout hangs from, by (column, node).
     rows: HashMap<(usize, usize), Bounds<Pixels>>,
+    /// The tooltip, in a menu that has a window of its own.
+    tip: Option<Bounds<Pixels>>,
 }
 
 type SharedGeometry = Rc<RefCell<Geometry>>;
@@ -272,6 +276,8 @@ pub struct MenuView {
     windows: Option<WindowsMenus>,
     /// Windows' menu, once it was asked for.
     side: Option<Side>,
+    /// Where the menu is in the window it belongs to, when it is drawn in another (`sheet`). The keyboard is in the first.
+    apart: Option<Apart>,
 }
 
 /// What the menu knows of the pointer.
@@ -327,6 +333,7 @@ impl MenuView {
             told: Told::default(),
             windows: None,
             side: None,
+            apart: None,
         }
     }
 
@@ -334,6 +341,41 @@ impl MenuView {
     /// window's edge when it had to open the other way.
     pub fn anchored_at(&mut self, at: Point<Pixels>) {
         self.at = Some(at);
+    }
+
+    /// Says that the menu is about to be drawn in a window of its own, with where that is, and where it was asked for there.
+    pub(super) fn stands_apart(&mut self, apart: Apart, at: Point<Pixels>) {
+        self.apart = Some(apart);
+        self.at = Some(at);
+        self.geometry.borrow_mut().tip = None;
+    }
+
+    /// What was last drawn of a menu in a window of its own: its columns, without Windows' menu, and the tooltip.
+    pub(super) fn drawn(&self) -> Vec<Bounds<Pixels>> {
+        let geometry = self.geometry.borrow();
+        let own = |(lv, frame): (usize, &Bounds<Pixels>)| {
+            // The frame is noted inside its hairline.
+            (Some(lv) != self.windows_column()).then(|| frame.dilate(px(1.)))
+        };
+        let drawn = |frame: &Bounds<Pixels>| frame.size.width > px(2.);
+        let columns = geometry.frames.iter().take(self.levels.len()).enumerate();
+        columns.filter_map(own).chain(geometry.tip).filter(drawn).collect()
+    }
+
+    /// What has the keyboard for a menu in a window of its own, in the window that it belongs to. Nothing of it is seen, and a
+    /// press anywhere there dismisses the menu.
+    pub(super) fn keys(view: &Entity<Self>, window: &Window, cx: &App) -> impl IntoElement + use<> {
+        let menu = view.read(cx);
+        div()
+            .id("menu-keys")
+            .role(Role::Menu)
+            .aria_label(menu.label.clone())
+            .key_context("Menu")
+            .track_focus(&menu.focus)
+            .on_key_down(window.listener_for(view, Self::on_key_down))
+            .on_action(window.listener_for(view, |menu, _: &Confirm, _, cx| _ = menu.press("enter", cx)))
+            .on_action(window.listener_for(view, |menu, _: &Cancel, _, cx| _ = menu.press("escape", cx)))
+            .on_mouse_down_out(window.listener_for(view, |menu, _: &MouseDownEvent, _, cx| menu.say_dismissed(cx)))
     }
 
     /// Replaces the head of the top menu (what is known about the item changed while the menu is open). Nothing
@@ -739,7 +781,7 @@ impl MenuView {
     }
 
     /// Tells the host the menu was dismissed (once).
-    fn say_dismissed(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn say_dismissed(&mut self, cx: &mut Context<Self>) {
         if !self.told.dismissed {
             self.told.dismissed = true;
             cx.emit(MenuViewEvent::Dismissed);

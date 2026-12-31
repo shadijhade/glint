@@ -331,6 +331,17 @@ fn what_shift_adds_to_windows_menu_waits_for_shift_until_it_is_always_wanted() {
 }
 
 #[test]
+fn glints_menus_stay_in_its_window_until_they_may_go_past_it() {
+    let mut state = AppState::default();
+    assert!(!state.settings.right_click.past_window);
+    assert!(!persisted_json(&state).unwrap().contains("menusPastWindow"));
+    state.settings.right_click.past_window = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""menusPastWindow":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn the_menus_rows_are_as_they_come_until_one_is_hidden_or_moved() {
     let mut state = AppState::default();
     assert!(!persisted_json(&state).unwrap().contains("menuRows"));
