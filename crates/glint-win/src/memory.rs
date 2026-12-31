@@ -165,6 +165,9 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for WipingHeap<A> {
         unsafe { self.0.alloc_zeroed(layout) }
     }
 
+    // Not inlined: LLVM put a copy of it, `wipe`'s loops and all, into 89,000 of the places that free memory, which
+    // made Glint.exe 24 MB larger and no faster.
+    #[inline(never)]
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
         if is_wiped(layout.size()) {
             // SAFETY: the block has this size, and is the caller's alone until it is given back.
