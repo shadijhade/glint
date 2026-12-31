@@ -146,6 +146,7 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::PutInNewFolder { .. } => "do:put-in-new-folder",
         MenuEvent::TakeOut { .. } => "do:take-out",
         MenuEvent::EditQuickNames => "do:edit-quick-names",
+        MenuEvent::EditMenuRows => "do:edit-menu-rows",
         MenuEvent::Compress { format, .. } => match format {
             CompressFormat::Zip => "do:compress:zip",
             CompressFormat::SevenZ => "do:compress:7z",

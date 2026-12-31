@@ -137,6 +137,8 @@ pub enum MenuEvent {
     TakeOut { folder: FileEntry },
     /// "Edit quick renames…" and "Edit quick folders…": Settings, at the quick names.
     EditQuickNames,
+    /// "Choose what this menu has…", in a menu whose rows are all hidden: Settings, at the list of them.
+    EditMenuRows,
     /// "Compress to" a format.
     Compress {
         paths: Arc<[String]>,

@@ -10,6 +10,7 @@ use super::data::MenuData;
 use super::event::MenuEvent;
 use super::item::{closed_note, keeper_note, open_in_menu, read_only_note, why_archived, windows_menu_row};
 use super::kinds::on_a_drive;
+use super::parts::{Made, Parts};
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use super::{NoCleanup, custom, plugins, quick, why_not_clean_up};
 use crate::components::disk_usage;
@@ -25,6 +26,7 @@ use glint_model::format::plural_sentence;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::Location;
+use glint_model::menu_rows::{MenuRow as Row, RowMenu};
 use glint_model::paths::Keeper;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::ViewMode;
@@ -315,24 +317,41 @@ pub fn folder_menu(place: &Location, current: bool, c: &FolderCtx) -> Vec<Node> 
         return page_menu(place, current, c);
     }
 
-    let f = Facts::new(place, &folder, current, c, view);
+    made(&Facts::new(place, &folder, current, c, view)).finish(&c.data)
+}
 
-    let strip = f.strip_entries();
-    let mut m: Vec<Option<Node>> = f.top_rows(strip);
+/// The rows that the menu of `place`, which is the folder that is open if it is `current`, would have if Settings didn't
+/// hide them.
+pub(super) fn hidden_rows(place: &Location, current: bool, c: &FolderCtx) -> Vec<Node> {
+    if place.is_this_pc() || place.is_recycle_bin() || place.plugin_place().is_some() {
+        return Vec::new();
+    }
+    made(&Facts::new(place, &place.text(), current, c, c.view.as_ref())).hidden(&c.data)
+}
+
+/// The rows of the menu of a folder that isn't a place of Glint's own.
+fn made(f: &Facts<'_>) -> Made {
+    let view = f.view;
+    let mut m = f.top_rows();
     let look = view.map(|v| v.look.clone());
     // How the folder is shown, sorted and grouped: the dock's and the header's choices, by the same actions.
     if let Some(look) = &look {
-        m.push(Some(view_menu(look)));
-        m.push(Some(sort_menu(look)));
-        m.push(Some(group_menu(look.group)));
-        m.push(Some(separator()));
+        m.row(Row::View, view_menu(look));
+        m.row(Row::SortBy, sort_menu(look));
+        m.row(Row::GroupBy, group_menu(look.group));
+        m.line();
     }
     f.place_rows(&mut m);
 
-    m.push(Node::more(f.more_rows()));
-    m.push(Some(separator()));
+    m.more();
+    m.line();
     f.end_rows(&mut m);
-    visible_items(m.into_iter().flatten().collect())
+    let menu = if f.current { RowMenu::Space } else { RowMenu::Places };
+    Made {
+        menu,
+        main: m,
+        more: f.more_rows(),
+    }
 }
 
 /// Pin to sidebar, or Unpin when it is pinned.
@@ -361,7 +380,7 @@ fn name_pin_row(pinned: bool, current: bool, place: &Location) -> Option<Node> {
 }
 
 /// A pinned place up or down among the others in the sidebar, or to another section, from its own menu there.
-fn move_pin_rows(place: &Location, seat: &SidebarSeat) -> [Option<Node>; 3] {
+fn move_pin_rows(place: &Location, seat: &SidebarSeat, more: &mut Parts) {
     let row = |label, icon, target: &Option<Location>| {
         let target = target.clone()?;
         let place = place.clone();
@@ -371,11 +390,11 @@ fn move_pin_rows(place: &Location, seat: &SidebarSeat) -> [Option<Node>; 3] {
         let place = place.clone();
         Some(Entry::task(moves_to(section)?, IconName::PanelLeft, Task::PutPin { place, section }).node())
     });
-    [
-        row(t!("Move up in sidebar"), IconName::ArrowUp, &seat.above),
-        row(t!("Move down in sidebar"), IconName::ArrowDown, &seat.below),
-        elsewhere,
-    ]
+    let up = row(t!("Move up in sidebar"), IconName::ArrowUp, &seat.above);
+    more.row(Row::PinUp, up);
+    let down = row(t!("Move down in sidebar"), IconName::ArrowDown, &seat.below);
+    more.row(Row::PinDown, down);
+    more.row(Row::PinElsewhere, elsewhere);
 }
 
 /// Takes a place Glint put in the sidebar out of it, from the place's own menu there.
@@ -537,7 +556,7 @@ impl Facts<'_> {
     }
 
     /// The rows before the first line: the strip, access, Open, the connection, New, Paste and Select all.
-    fn top_rows(&self, strip: Vec<Entry>) -> Vec<Option<Node>> {
+    fn top_rows(&self) -> Parts {
         let Facts {
             place,
             folder,
@@ -556,54 +575,57 @@ impl Facts<'_> {
             disabled: why_not.is_some(),
             items: new_items(folder, &c.data),
         });
-        vec![
-            Some(Node::Strip(strip)),
-            when(can_get, || {
-                Node::Item(Entry::task(
-                    t!("Get access"),
-                    IconName::ShieldCheck,
-                    Task::GetAccess(view.and_then(|v| v.tab)),
-                ))
-            }),
-            when(can_get, || Node::Separator),
-            when(!current, || Node::Item(open_entry(place))),
-            when(!current, || Node::Item(open_in_new_tab_entry(place))),
-            (!current).then(|| beside_row(place, c)).flatten(),
-            c.eject.clone().filter(|_| !current).map(|name| {
+        let mut m = Parts::default();
+        m.first(Row::Buttons, Node::Strip(self.strip_entries()));
+        if can_get {
+            let task = Task::GetAccess(view.and_then(|v| v.tab));
+            let access = Entry::task(t!("Get access"), IconName::ShieldCheck, task);
+            m.first(None, access.node());
+            m.first(None, separator());
+        }
+        if !current {
+            m.row(Row::Open, open_entry(place).node());
+            m.row(Row::NewTab, open_in_new_tab_entry(place).node());
+            m.row(Row::SideBySide, beside_row(place, c));
+            let eject = c.eject.clone().map(|name| {
                 let label = t!("Safely eject {name}", name = name.clone());
                 let drive = place.clone();
                 Entry::task(label, IconName::Unplug, Task::Eject { drive, name }).node()
-            }),
-            name_pin_row(pinned, current, place),
-            hide_row(c.seat.part.as_ref()),
-            connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {
-                MenuEvent::EditConnection { id }
-            }),
-            connection_row(c, t!("Remove the connection…"), IconName::Trash, |id| {
-                MenuEvent::RemoveConnection { id }
-            }),
-            when(takes, || {
-                Node::Item(
-                    Entry::command(t!("New folder"), IconName::FolderPlus, Command::NewFolder)
-                        .disabled_because(why_not.is_some(), why_not.as_ref()),
-                )
-            }),
-            new_menu,
-            when(takes && c.files_on_clipboard, || {
-                Node::Item(
-                    Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
-                        .disabled_because(why_no_files.is_some(), why_no_files.as_ref()),
-                )
-            }),
-            when(current && view.is_some(), || Node::Item(select_all_entry(unlisted))),
-            reselect_row(view),
-            Some(separator()),
-        ]
+            });
+            m.row(Row::Eject, eject);
+        }
+        m.row(Row::NamePin, name_pin_row(pinned, current, place));
+        m.row(Row::HidePlace, hide_row(c.seat.part.as_ref()));
+        let edit = connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {
+            MenuEvent::EditConnection { id }
+        });
+        m.row(Row::EditConnection, edit);
+        let remove = connection_row(c, t!("Remove the connection…"), IconName::Trash, |id| {
+            MenuEvent::RemoveConnection { id }
+        });
+        m.row(Row::RemoveConnection, remove);
+        if takes {
+            let new_folder = Entry::command(t!("New folder"), IconName::FolderPlus, Command::NewFolder)
+                .disabled_because(why_not.is_some(), why_not.as_ref());
+            m.row(Row::NewFolder, new_folder.node());
+        }
+        m.row(Row::New, new_menu);
+        if takes && c.files_on_clipboard {
+            let paste = Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
+                .disabled_because(why_no_files.is_some(), why_no_files.as_ref());
+            m.row(Row::Paste, paste.node());
+        }
+        if current && view.is_some() {
+            m.row(Row::SelectAll, select_all_entry(unlisted).node());
+        }
+        m.row(Row::Reselect, reselect_row(view));
+        m.line();
+        m
     }
 
     /// The rows after the view menus: Terminal, the commands the person added and those of plugins, then Search here,
     /// Folder sizes or Disk usage, and Clean up.
-    fn place_rows(&self, m: &mut Vec<Option<Node>>) {
+    fn place_rows(&self, m: &mut Parts) {
         let Facts {
             place,
             folder,
@@ -613,46 +635,55 @@ impl Facts<'_> {
             ..
         } = *self;
         let reads = self.reads();
-        m.push(when(reads, || {
-            Node::Item(Entry::task(
-                t!("Open in Terminal"),
-                IconName::SquareTerminal,
-                Task::OpenTerminal(place.clone()),
-            ))
-        }));
+        m.row(
+            Row::Terminal,
+            when(reads, || {
+                Node::Item(Entry::task(
+                    t!("Open in Terminal"),
+                    IconName::SquareTerminal,
+                    Task::OpenTerminal(place.clone()),
+                ))
+            }),
+        );
         if reads {
             let targets = || custom::folder(self.folder_path());
             let mut rows = custom::rows(&c.data.custom, Menu::Folder, targets);
-            rows.extend(plugins::rows(
+            rows.append(plugins::rows(
                 &c.data.plugins,
                 plugins::in_folder_menu(&c.data.around),
                 targets,
             ));
             if !rows.is_empty() {
-                m.extend(rows);
-                m.push(Some(separator()));
+                m.append(rows);
+                m.line();
             }
         }
-        m.push(when(self.can_search(), || {
-            Node::Item(Entry::ask(
-                t!("Search here"),
-                IconName::Search,
-                MenuEvent::SearchText {
-                    folder: folder.to_string(),
-                },
-            ))
-        }));
+        m.row(
+            Row::SearchHere,
+            when(self.can_search(), || {
+                Node::Item(Entry::ask(
+                    t!("Search here"),
+                    IconName::Search,
+                    MenuEvent::SearchText {
+                        folder: folder.to_string(),
+                    },
+                ))
+            }),
+        );
         let has_sizes = current && self.is_folder() && keeper.is_none() && !place.is_on_device();
-        m.push(when(has_sizes, || {
-            let why = self.why_not_measured();
-            Node::Item(
-                Entry::ask(t!("Folder sizes"), IconName::HardDrive, MenuEvent::FolderSizes)
-                    .disabled_because(why.is_some(), why.as_ref()),
-            )
-        }));
-        m.push(self.usage_row().filter(|_| !current));
-        m.push(Some(self.clean_up_row()));
-        m.push(Some(separator()));
+        m.row(
+            Row::FolderSizes,
+            when(has_sizes, || {
+                let why = self.why_not_measured();
+                Node::Item(
+                    Entry::ask(t!("Folder sizes"), IconName::HardDrive, MenuEvent::FolderSizes)
+                        .disabled_because(why.is_some(), why.as_ref()),
+                )
+            }),
+        );
+        m.row(Row::DiskUsage, self.usage_row().filter(|_| !current));
+        m.row(Row::CleanUp, self.clean_up_row());
+        m.line();
     }
 
     /// Why nothing measures the folder now: Windows lets nobody see what is in it, or a search's results are in its place.
@@ -705,7 +736,7 @@ impl Facts<'_> {
     }
 
     /// What the More submenu holds.
-    fn more_rows(&self) -> Vec<Option<Node>> {
+    fn more_rows(&self) -> Parts {
         let Facts {
             place,
             current,
@@ -716,115 +747,133 @@ impl Facts<'_> {
         let (reads, why_not, why_no_files) = (self.reads(), self.why_not(), self.why_no_files());
         // Neither the queue nor a link reaches a phone.
         let is_there = self.is_folder() && !place.is_on_device();
-        let mut more: Vec<Option<Node>> = vec![
-            Some(
-                match &archive {
-                    Some(archive) => Entry::ask(
-                        t!("Show the archive in File Explorer"),
-                        IconName::FolderSearch,
-                        MenuEvent::RevealArchive {
-                            archive: archive.outer.clone(),
-                        },
-                    ),
-                    None => Entry::task(
-                        t!("Open in File Explorer"),
-                        IconName::FolderSearch,
-                        Task::OpenInFileExplorer(place.clone()),
-                    ),
-                }
-                .node(),
+        let mut more = Parts::default();
+        let explorer = match &archive {
+            Some(archive) => Entry::ask(
+                t!("Show the archive in File Explorer"),
+                IconName::FolderSearch,
+                MenuEvent::RevealArchive {
+                    archive: archive.outer.clone(),
+                },
             ),
-            Some(separator()),
-        ];
-        more.extend(move_pin_rows(place, &c.seat));
-        more.push(Some(separator()));
-        more.push(when(reads && !c.data.openers.is_empty(), || {
-            open_in_menu(Path::new(&*place.os_text()), &c.data)
-        }));
-        more.push(Some(separator()));
-        more.push(when(current && is_there, || {
-            Node::Item(
-                Entry::ask(
-                    t!("Paste with the copy queue"),
-                    IconName::ClipboardPaste,
-                    MenuEvent::PasteQueued {
-                        folder: self.folder_path(),
-                    },
+            None => Entry::task(
+                t!("Open in File Explorer"),
+                IconName::FolderSearch,
+                Task::OpenInFileExplorer(place.clone()),
+            ),
+        };
+        more.row(Row::OpenInExplorer, explorer.node());
+        more.line();
+        move_pin_rows(place, &c.seat, &mut more);
+        more.line();
+        more.row(
+            Row::OpenIn,
+            when(reads && !c.data.openers.is_empty(), || {
+                open_in_menu(Path::new(&*place.os_text()), &c.data)
+            }),
+        );
+        more.line();
+        more.row(
+            Row::PasteQueued,
+            when(current && is_there, || {
+                Node::Item(
+                    Entry::ask(
+                        t!("Paste with the copy queue"),
+                        IconName::ClipboardPaste,
+                        MenuEvent::PasteQueued {
+                            folder: self.folder_path(),
+                        },
+                    )
+                    .disabled_because(why_no_files.is_some(), why_no_files.as_ref()),
                 )
-                .disabled_because(why_no_files.is_some(), why_no_files.as_ref()),
-            )
-        }));
-        more.push(when(is_there && c.files_on_clipboard, || {
-            Node::Item(
-                Entry::ask(
-                    t!("Paste as link"),
-                    IconName::Link,
-                    MenuEvent::PasteAsLink {
-                        folder: self.folder_path(),
-                    },
+            }),
+        );
+        more.row(
+            Row::PasteLink,
+            when(is_there && c.files_on_clipboard, || {
+                Node::Item(
+                    Entry::ask(
+                        t!("Paste as link"),
+                        IconName::Link,
+                        MenuEvent::PasteAsLink {
+                            folder: self.folder_path(),
+                        },
+                    )
+                    .disabled_because(why_not.is_some(), why_not.as_ref()),
                 )
-                .disabled_because(why_not.is_some(), why_not.as_ref()),
-            )
-        }));
-        more.push(Some(separator()));
+            }),
+        );
+        more.line();
         // The menu of the folder shown is the longest. With one row more it wouldn't fit a window on a small screen, and Show
         // more options would be out of sight (`kit::menu_max_height`).
-        more.push(self.usage_row().filter(|_| current));
+        more.row(Row::DiskUsage, self.usage_row().filter(|_| current));
         self.history_rows(&mut more);
         more
     }
 
     /// What the More submenu holds about the folder's past: the Time Machine scrubber, what was moved or deleted
     /// there, previous versions, and the checks.
-    fn history_rows(&self, more: &mut Vec<Option<Node>>) {
+    fn history_rows(&self, more: &mut Parts) {
         let folder = self.folder;
         let reads = self.reads();
-        more.push(when(reads, || {
-            Node::Item(Entry::ask(
-                t!("Time Machine scrubber"),
-                IconName::RotateCcwClock,
-                MenuEvent::OpenTimeMachine {
-                    folder: folder.to_string(),
-                },
-            ))
-        }));
-        more.push(when(reads, || {
-            Node::Item(Entry::ask(
-                t!("Moved and deleted here"),
-                IconName::ClockArrowLeft,
-                MenuEvent::History {
-                    folder: folder.to_string(),
-                },
-            ))
-        }));
-        more.push(when(reads && on_a_drive(Path::new(folder)), || {
-            Node::Item(Entry::ask(
-                t!("Previous versions of this folder"),
-                IconName::ArchiveRestore,
-                MenuEvent::PreviousVersions {
-                    path: folder.to_string(),
-                },
-            ))
-        }));
-        more.push(Some(separator()));
-        more.push(Some(Node::menu(
-            t!("Inspect & check"),
-            IconName::ScanSearch,
-            vec![when(reads, || {
+        more.row(
+            Row::TimeMachine,
+            when(reads, || {
                 Node::Item(Entry::ask(
-                    t!("Recent changes"),
-                    IconName::FileClock,
-                    MenuEvent::Timeline {
+                    t!("Time Machine scrubber"),
+                    IconName::RotateCcwClock,
+                    MenuEvent::OpenTimeMachine {
                         folder: folder.to_string(),
                     },
                 ))
-            })],
-        )));
+            }),
+        );
+        more.row(
+            Row::History,
+            when(reads, || {
+                Node::Item(Entry::ask(
+                    t!("Moved and deleted here"),
+                    IconName::ClockArrowLeft,
+                    MenuEvent::History {
+                        folder: folder.to_string(),
+                    },
+                ))
+            }),
+        );
+        more.row(
+            Row::Versions,
+            when(reads && on_a_drive(Path::new(folder)), || {
+                Node::Item(Entry::ask(
+                    t!("Previous versions of this folder"),
+                    IconName::ArchiveRestore,
+                    MenuEvent::PreviousVersions {
+                        path: folder.to_string(),
+                    },
+                ))
+            }),
+        );
+        more.line();
+        more.row(
+            Row::Inspect,
+            Node::menu(
+                t!("Inspect & check"),
+                IconName::ScanSearch,
+                vec![when(reads, || {
+                    Node::Item(Entry::ask(
+                        t!("Recent changes"),
+                        IconName::FileClock,
+                        MenuEvent::Timeline {
+                            folder: folder.to_string(),
+                        },
+                    ))
+                })],
+            ),
+        );
     }
 
     /// The end of the menu: Properties, which Windows has none of for a server, Windows' own menu, and the notes on why
     /// things are greyed out.
-    fn end_rows(&self, m: &mut Vec<Option<Node>>) {
+    fn end_rows(&self, m: &mut Parts) {
         let Facts {
             current,
             view,
@@ -836,41 +885,44 @@ impl Facts<'_> {
         // Nor of a folder in an archive that isn't open, whose own file isn't known here.
         let is_inside = archive.is_none()
             && matches!(self.place, Location::Archive { inside, .. } if !inside.trim_matches(['\\', '/']).is_empty());
-        m.push(when(self.is_folder() && !is_server && !is_inside, || {
-            if let Some(archive) = archive {
-                Entry::task(
-                    t!("Archive properties"),
-                    IconName::Info,
-                    // glint-core shows the properties of a path given as text.
-                    Task::ShowProperties(archive.outer.clone()),
-                )
-            } else {
-                let entry = Entry::task(
-                    t!("Properties"),
-                    IconName::Info,
-                    Task::ShowProperties(self.folder_path()),
-                );
-                if current {
-                    entry.hint_of(Command::Properties)
+        m.row(
+            Row::Properties,
+            when(self.is_folder() && !is_server && !is_inside, || {
+                if let Some(archive) = archive {
+                    Entry::task(
+                        t!("Archive properties"),
+                        IconName::Info,
+                        // glint-core shows the properties of a path given as text.
+                        Task::ShowProperties(archive.outer.clone()),
+                    )
                 } else {
-                    entry
+                    let entry = Entry::task(
+                        t!("Properties"),
+                        IconName::Info,
+                        Task::ShowProperties(self.folder_path()),
+                    );
+                    if current {
+                        entry.hint_of(Command::Properties)
+                    } else {
+                        entry
+                    }
                 }
-            }
-            .node()
-        }));
-        m.push(self.windows_menu().map(windows_menu_row));
+                .node()
+            }),
+        );
+        m.row(Row::WindowsMenu, self.windows_menu().map(windows_menu_row));
         let from_index = view.is_some_and(|v| v.from_index);
         if archive.is_some() || from_index || keeper.is_some() {
-            m.push(Some(separator()));
+            m.line();
         }
         if archive.is_some() {
-            m.push(Some(read_only_note(self.c.adds_files)));
+            m.note(read_only_note(self.c.adds_files));
         }
         if from_index {
-            m.push(Some(closed_note()));
+            m.note(closed_note());
         }
         if let Some(keeper) = keeper {
-            m.push(Some(keeper_note(keeper)));
+            m.note(keeper_note(keeper));
         }
     }
 }

@@ -1,12 +1,14 @@
 //! The commands a person added to the right-click menus (Settings → Right-click menu), as rows.
 
 use super::event::MenuEvent;
-use super::spec::{Entry, Node};
+use super::parts::Parts;
+use super::spec::Entry;
 use crate::i18n;
 use crate::kit::prelude::*;
 use glint_model::custom::{CustomCommand, Kinds, Menu, Target};
 use glint_model::english;
 use glint_model::entries::FileEntry;
+use glint_model::menu_rows::MenuRow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -82,20 +84,17 @@ pub(crate) fn event(command: &CustomCommand, targets: &Arc<[Target]>) -> MenuEve
 
 /// The rows `menu` has for `commands`, in the person's order. `targets` is only asked for when there are any: a menu
 /// can be of a hundred thousand files, which the rows share.
-pub(super) fn rows(
-    commands: &[CustomCommand],
-    menu: Menu,
-    targets: impl FnOnce() -> Arc<[Target]>,
-) -> Vec<Option<Node>> {
+pub(super) fn rows(commands: &[CustomCommand], menu: Menu, targets: impl FnOnce() -> Arc<[Target]>) -> Parts {
+    let mut rows = Parts::default();
     let mut shown = commands.iter().filter(|command| command.is_in(menu)).peekable();
     if shown.peek().is_none() {
-        return Vec::new();
+        return rows;
     }
     let targets = targets();
-    shown
-        .map(|command| {
-            let label = command.label.clone().into();
-            Some(Entry::ask(label, icon_of(command).icon, event(command, &targets)).node())
-        })
-        .collect()
+    for command in shown {
+        let label = command.label.clone().into();
+        let row = Entry::ask(label, icon_of(command).icon, event(command, &targets));
+        rows.row(MenuRow::Commands, row.node());
+    }
+    rows
 }

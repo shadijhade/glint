@@ -2388,7 +2388,8 @@ msgstr "{name}: {error}"
 
 #. the name a new folder is given on the disk, as File Explorer names it.
 #: crates/glint-explorer/src/explorer/create.rs crates/glint-kit/src/actions.rs
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -2806,7 +2807,8 @@ msgid "Up"
 msgstr "Вверх"
 
 #: crates/glint-explorer/src/platform/window_state.rs
-#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/groups.rs crates/glint-model/src/menu_rows.rs
+#: crates/glint-model/src/style/ink.rs
 #: crates/glint-studio/src/making/palette.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -2819,7 +2821,7 @@ msgid "Folders"
 msgstr "Папки"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -2839,6 +2841,7 @@ msgid "Open"
 msgstr "Открыть"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
@@ -2927,6 +2930,7 @@ msgstr "Повторить"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -2964,7 +2968,8 @@ msgid "Cut"
 msgstr "Вырезать"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -2987,6 +2992,7 @@ msgid "The menu of what's selected"
 msgstr "Меню выделенного"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -3327,8 +3333,8 @@ msgid "Going to folders"
 msgstr "Переход к папкам"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
-#: crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/check.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/preview/inside.rs
@@ -3346,6 +3352,7 @@ msgid "Labels, tags and comments"
 msgstr "Метки, теги и комментарии"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
@@ -3442,6 +3449,7 @@ msgid "Basket: open or close its drawer"
 msgstr "Подборка: открыть или закрыть"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Time Machine scrubber"
@@ -3506,7 +3514,8 @@ msgstr ""
 "Заморозить порядок: сохранять список этой папки на месте, пока файлы "
 "меняются, или отсортировать его снова"
 
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -3930,7 +3939,7 @@ msgid "% font"
 msgstr "Шрифт %"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Disk image"
 msgstr "Образ диска"
@@ -4167,6 +4176,538 @@ msgstr ""
 "Импорт остановлен, так как не удалось сохранить отметки до него для отката: "
 "{message}"
 
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/markdown/pictures.rs
+#: crates/glint-views/src/plugins/page/picture.rs
+#: crates/glint-views/src/plugins/page/text.rs
+msgid "Picture"
+msgstr "Изображение"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Program"
+msgstr "Программа"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Cloud file"
+msgstr "Облачный файл"
+
+#. the small buttons at the top of a right-click menu.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Quick buttons"
+msgstr "Быстрые кнопки"
+
+#. the colored dots of the labels, near the top of a right-click menu.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Label dots"
+msgstr "Точки меток"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+#: crates/glint-views/src/dialogs/timeline/rows.rs
+#: crates/glint-views/src/plugins/page/menu.rs
+msgid "Open file location"
+msgstr "Открыть расположение файла"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Remove from Recent"
+msgstr "Удалить из недавних"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open extracted folder"
+msgstr "Открыть распакованную папку"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Extract here"
+msgstr "Распаковать сюда"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open with its app"
+msgstr "Открыть в его программе"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in new tab"
+msgstr "Открыть в новой вкладке"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open in the other pane"
+msgstr "Открыть в другой панели"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/mosaic/island.rs
+#: crates/glint-views/src/components/mosaic/zone.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open side by side"
+msgstr "Открыть рядом"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Open in Terminal"
+msgstr "Открыть в Терминале"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Open with…"
+msgstr "Открыть с помощью…"
+
+#. a row of a right-click menu, "Open with" and the name of the editor that Settings name.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Open with your editor"
+msgstr "Открыть в вашем редакторе"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands"
+msgstr "Ваши команды"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Rotate right"
+msgstr "Повернуть вправо"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Rotate left"
+msgstr "Повернуть влево"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Set as desktop background"
+msgstr "Сделать фоном рабочего стола"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Copy the text in it"
+msgstr "Скопировать текст с него"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Run as administrator"
+msgstr "Запуск от имени администратора"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/shell.rs
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Unblock"
+msgstr "Разблокировать"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Mount"
+msgstr "Подключить"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Always keep on this device"
+msgstr "Всегда сохранять на этом устройстве"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Free up space"
+msgstr "Освободить место"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+msgid "Move or copy to"
+msgstr "Переместить или копировать в"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Copy to the other pane"
+msgstr "Копировать в другую панель"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Move to the other pane"
+msgstr "Переместить в другую панель"
+
+#. a command for the selected files and folders: a folder is made, and they go into it.
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Put in a new folder"
+msgstr "Поместить в новую папку"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Take everything out of the folder"
+msgstr "Вынуть всё из папки"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Compress to"
+msgstr "Сжать в"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/operations/asked.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Compare"
+msgstr "Сравнить"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Rename several items"
+msgstr "Переименовать несколько элементов"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/quick.rs
+msgid "Rename as"
+msgstr "Переименовать как"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/spec.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "More"
+msgstr "Ещё"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "Show more options"
+msgstr "Показать дополнительные параметры"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Open as archive"
+msgstr "Открыть как архив"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "Скопировать изображение"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Set as Glint's wallpaper"
+msgstr "Сделать обоями Glint"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Open in new window"
+msgstr "Открыть в новом окне"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/timeline/rows.rs
+msgid "Show in File Explorer"
+msgstr "Показать в Проводнике"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Previous versions…"
+msgstr "Предыдущие версии…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy path with forward slashes"
+msgstr "Скопировать путь с прямыми чертами (/)"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+msgid "Open in"
+msgstr "Открыть в"
+
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Marks"
+msgstr "Отметки"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Rename items in this folder…"
+msgstr "Переименовать элементы в этой папке…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Search here"
+msgstr "Искать здесь"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Inspect & check"
+msgstr "Изучить и проверить"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Clean up…"
+msgstr "Очистка…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Edit the connection…"
+msgstr "Изменить подключение…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Remove the connection…"
+msgstr "Удалить подключение…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/mod.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "New"
+msgstr "Создать"
+
+#. a row of a right-click menu that selects again what a click dropped, "Select 3 items again" there.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Select the same items again"
+msgstr "Снова выделить те же элементы"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Sort by"
+msgstr "Сортировка"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Group by"
+msgstr "Группировка"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "Folder sizes"
+msgstr "Размеры папок"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Open in File Explorer"
+msgstr "Открыть в Проводнике"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Paste with the copy queue"
+msgstr "Вставить через очередь копирования"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Paste as link"
+msgstr "Вставить как ссылку"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Moved and deleted here"
+msgstr "Перемещено и удалено здесь"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Safely eject"
+msgstr "Безопасно извлечь"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
+msgid "Rename in sidebar…"
+msgstr "Переименовать на боковой панели…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Hide from sidebar"
+msgstr "Скрыть с боковой панели"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+msgid "Move up in sidebar"
+msgstr "Переместить вверх на боковой панели"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+msgid "Move down in sidebar"
+msgstr "Переместить вниз на боковой панели"
+
+#. a row of a right-click menu that puts a pinned place in Quick access, or back in Pinned.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Move to another section of the sidebar"
+msgstr "Переместить в другой раздел боковой панели"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "In search results, Recent and the Gallery"
+msgstr "В результатах поиска, в «Недавних» и в «Галерее»"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "In Recent"
+msgstr "В «Недавних»"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For an archive"
+msgstr "Для архива"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With several items selected"
+msgstr "Когда выделено несколько элементов"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With folders among several items"
+msgstr "Когда среди нескольких элементов есть папки"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one item selected"
+msgstr "Когда выделен один элемент"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one folder selected"
+msgstr "Когда выделена одна папка"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one file selected"
+msgstr "Когда выделен один файл"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a picture"
+msgstr "Для изображения"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For what a cloud service such as OneDrive keeps"
+msgstr "Для того, что хранит облачная служба, например OneDrive"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "While another pane is open"
+msgstr "Пока открыта другая панель"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Once you add some. They stay together, in the order they have there"
+msgstr "Когда вы их добавите. Они остаются вместе, в том порядке, что задан там"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid ""
+"Has the rows listed below it. When only one is left, that row takes its place"
+msgstr "Содержит строки, перечисленные ниже. Если остаётся одна, она встаёт на его место"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "When Glint finds code editors or terminals on this PC"
+msgstr "Когда Glint находит на этом ПК редакторы кода или терминалы"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With several items selected, once you have quick renames"
+msgstr "Когда выделено несколько элементов и есть быстрые переименования"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one item selected, once you have quick renames"
+msgstr "Когда выделен один элемент и есть быстрые переименования"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a pinned place"
+msgstr "Для закреплённого места"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a connection to another computer"
+msgstr "Для подключения к другому компьютеру"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "While files are on the clipboard"
+msgstr "Пока в буфере обмена есть файлы"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For an archive that was extracted before"
+msgstr "Для архива, который уже распаковывали"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one file selected, once Settings name an editor"
+msgstr "Когда выделен один файл и в настройках указан редактор"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a program or a script"
+msgstr "Для программы или скрипта"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a downloaded file that Windows blocks"
+msgstr "Для скачанного файла, который блокирует Windows"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a disk image, such as an ISO file"
+msgstr "Для образа диска, например файла ISO"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With two files selected, here or one in each pane"
+msgstr "Когда выделены два файла, здесь или по одному в каждой панели"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a Word document and other files that are archives inside"
+msgstr "Для документа Word и других файлов, которые внутри являются архивами"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one folder selected that isn't empty"
+msgstr "Когда выделена одна непустая папка"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "After a click dropped the selection"
+msgstr "После щелчка, снявшего выделение"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a USB drive or a disc"
+msgstr "Для USB-накопителя или диска"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a place that Glint has in the sidebar itself"
+msgstr "Для места, которое Glint сам держит на боковой панели"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Empty space"
+msgstr "Пустое место"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
+msgid "Places"
+msgstr "Места"
+
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
@@ -4219,13 +4760,6 @@ msgstr "Предпросмотр"
 #: crates/glint-model/src/plugins/make.rs
 msgid "A column"
 msgstr "Столбец"
-
-#: crates/glint-model/src/plugins/make.rs
-#: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Marks"
-msgstr "Отметки"
 
 #: crates/glint-model/src/plugins/make.rs
 msgid "A page"
@@ -9484,13 +10018,6 @@ msgid "Preview pane ({0})"
 msgstr "Панель предпросмотра ({0})"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/spec.rs
-#: crates/glint-views/src/components/theme_gallery/room.rs
-msgid "More"
-msgstr "Ещё"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 #: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/operations/mod.rs
@@ -9644,15 +10171,6 @@ msgstr "Закрыть подборку (Esc)"
 #: crates/glint-views/src/components/basket_drawer.rs
 msgid "Open a folder here first: it takes what the basket holds"
 msgstr "Сначала откройте здесь папку: в неё попадёт то, что в подборке"
-
-#: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/operations/asked.rs
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Compare"
-msgstr "Сравнить"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 msgid "Compare needs exactly two files in the basket"
@@ -9826,19 +10344,6 @@ msgstr "Копировать ({0}): в распакованном виде, чт
 msgid "Copy ({0})"
 msgstr "Копировать ({0})"
 
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Copy to the other pane"
-msgstr "Копировать в другую панель"
-
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Move to the other pane"
-msgstr "Переместить в другую панель"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/compare_bar/mod.rs
@@ -9948,13 +10453,6 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Stop calculating"
 msgstr "Остановить подсчёт"
-
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Folder sizes"
-msgstr "Размеры папок"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
@@ -10110,13 +10608,6 @@ msgid "Stop calculating folder sizes"
 msgstr "Остановить подсчёт размеров папок"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/files.rs
-msgid "Open in Terminal"
-msgstr "Открыть в Терминале"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Inspect"
 msgstr "Изучить"
 
@@ -10166,11 +10657,6 @@ msgstr "Очистить подборку"
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Couldn't open a terminal"
 msgstr "Не удалось открыть терминал"
-
-#: crates/glint-views/src/components/command_bar/mod.rs
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "New"
-msgstr "Создать"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/settings/files.rs
@@ -11047,12 +11533,6 @@ msgstr ""
 "индексированных дисках за миллисекунды."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Free up space"
-msgstr "Освободить место"
-
-#: crates/glint-views/src/components/disk_usage/view.rs
 msgid ""
 "Clean up: build output and package caches below this folder that their "
 "projects' tools make again"
@@ -11313,13 +11793,6 @@ msgstr "Дата"
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Last used"
 msgstr "Дата использования"
-
-#: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Sort by"
-msgstr "Сортировка"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
@@ -11677,12 +12150,6 @@ msgstr "Снова как другие папки"
 msgid "Like other {kind} folders again"
 msgstr "Снова как другие папки вида «{kind}»"
 
-#: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Group by"
-msgstr "Группировка"
-
 #. said beside files held over an archive, such as "photos.zip".
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Add to “{name}”"
@@ -11767,12 +12234,6 @@ msgstr "В этой папке ничего не подходит под «{filt
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in the Recycle Bin matches “{filter}”."
 msgstr "В Корзине ничего не подходит под «{filter}»."
-
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/files.rs
-msgid "Open in File Explorer"
-msgstr "Открыть в Проводнике"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "You don't have permission to open “{name}”"
@@ -12342,27 +12803,6 @@ msgid "Pin to sidebar"
 msgstr "Закрепить на боковой панели"
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-#: crates/glint-views/src/components/sidebar/groups.rs
-msgid "Rename in sidebar…"
-msgstr "Переименовать на боковой панели…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-msgid "Move up in sidebar"
-msgstr "Переместить вверх на боковой панели"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-msgid "Move down in sidebar"
-msgstr "Переместить вниз на боковой панели"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Hide from sidebar"
-msgstr "Скрыть с боковой панели"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -12400,14 +12840,6 @@ msgstr "Нечего отменять"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/mosaic/island.rs
-#: crates/glint-views/src/components/mosaic/zone.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open side by side"
-msgstr "Открыть рядом"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Paste into folder"
 msgstr "Вставить в папку"
 
@@ -12418,24 +12850,6 @@ msgid "Safely eject {name}"
 msgstr "Безопасно извлечь {name}"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Edit the connection…"
-msgstr "Изменить подключение…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Remove the connection…"
-msgstr "Удалить подключение…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Search here"
-msgstr "Искать здесь"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Clean up…"
-msgstr "Очистка…"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -12444,25 +12858,8 @@ msgid "Show the archive in File Explorer"
 msgstr "Показать архив в Проводнике"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Paste with the copy queue"
-msgstr "Вставить через очередь копирования"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Paste as link"
-msgstr "Вставить как ссылку"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Moved and deleted here"
-msgstr "Перемещено и удалено здесь"
-
-#: crates/glint-views/src/components/menus/folder.rs
 msgid "Previous versions of this folder"
 msgstr "Предыдущие версии этой папки"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Inspect & check"
-msgstr "Изучить и проверить"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -12486,12 +12883,6 @@ msgstr "По возрастанию"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Descending"
 msgstr "По убыванию"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in new tab"
-msgstr "Открыть в новой вкладке"
 
 #. when a file last changed, in the head of its menu, as "Changed today 9:52 PM".
 #: crates/glint-views/src/components/menus/head.rs
@@ -12653,60 +13044,12 @@ msgid "Choose"
 msgstr "Выбрать"
 
 #: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-msgid "Open with…"
-msgstr "Открыть с помощью…"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Open as archive"
-msgstr "Открыть как архив"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Extract here"
-msgstr "Распаковать сюда"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
-msgstr "Скопировать изображение"
-
-#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr "Сделать сменяющимися обоями Glint"
 
 #: crates/glint-views/src/components/menus/item/more.rs
-msgid "Set as Glint's wallpaper"
-msgstr "Сделать обоями Glint"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Open in new window"
-msgstr "Открыть в новом окне"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/dialogs/timeline/rows.rs
-msgid "Show in File Explorer"
-msgstr "Показать в Проводнике"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Previous versions…"
-msgstr "Предыдущие версии…"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Copy path with forward slashes"
-msgstr "Скопировать путь с прямыми чертами (/)"
-
-#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Copy paths with forward slashes"
 msgstr "Скопировать пути с прямыми чертами (/)"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Rename items in this folder…"
-msgstr "Переименовать элементы в этой папке…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -12752,18 +13095,6 @@ msgctxt "few"
 msgid "Open {n} items"
 msgstr "Открыть {n} элемента"
 
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/details/card.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-#: crates/glint-views/src/dialogs/timeline/rows.rs
-#: crates/glint-views/src/plugins/page/menu.rs
-msgid "Open file location"
-msgstr "Открыть расположение файла"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Remove from Recent"
-msgstr "Удалить из недавних"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open {n} folder in a new tab"
@@ -12786,51 +13117,8 @@ msgid "Open {n} folders in new tabs"
 msgstr "Открыть {n} папки в новых вкладках"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open extracted folder"
-msgstr "Открыть распакованную папку"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open with its app"
-msgstr "Открыть в его программе"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open in the other pane"
-msgstr "Открыть в другой панели"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "Открыть в {editor}"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/markdown/pictures.rs
-#: crates/glint-views/src/plugins/page/picture.rs
-#: crates/glint-views/src/plugins/page/text.rs
-msgid "Picture"
-msgstr "Изображение"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Rotate right"
-msgstr "Повернуть вправо"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Rotate left"
-msgstr "Повернуть влево"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Set as desktop background"
-msgstr "Сделать фоном рабочего стола"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Copy the text in it"
-msgstr "Скопировать текст с него"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Run as administrator"
-msgstr "Запуск от имени администратора"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -12854,29 +13142,6 @@ msgid "Unblock {n} files"
 msgstr "Разблокировать {n} файла"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/shell.rs
-#: crates/glint-views/src/components/properties/mod.rs
-msgid "Unblock"
-msgstr "Разблокировать"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Program"
-msgstr "Программа"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Mount"
-msgstr "Подключить"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Cloud file"
-msgstr "Облачный файл"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Always keep on this device"
-msgstr "Всегда сохранять на этом устройстве"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "It is online only already"
 msgstr "Он уже только в сети"
 
@@ -12888,11 +13153,6 @@ msgstr "Копировать в «{name}» в другой панели"
 msgid "Move to “{name}” in the other pane"
 msgstr "Переместить в «{name}» в другой панели"
 
-#. a command for the selected files and folders: a folder is made, and they go into it.
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Put in a new folder"
-msgstr "Поместить в новую папку"
-
 #. what is in the folder moves up one level, beside it, and the folder goes to the Recycle Bin.
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
@@ -12902,10 +13162,6 @@ msgstr "Вынуть всё из «{name}»"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Compare with “{name}” in the other pane"
 msgstr "Сравнить с «{name}» в другой панели"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Compress to"
-msgstr "Сжать в"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Zip file"
@@ -12979,10 +13235,6 @@ msgid "Copy original paths"
 msgstr "Скопировать исходные пути"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
-msgid "Open in"
-msgstr "Открыть в"
-
-#: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
@@ -13035,10 +13287,6 @@ msgid "Read-only: inside an archive"
 msgstr "Только для чтения: внутри архива"
 
 #: crates/glint-views/src/components/menus/item.rs
-msgid "Show more options"
-msgstr "Показать дополнительные параметры"
-
-#: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: Windows keeps this folder closed"
 msgstr "Только для чтения: Windows держит эту папку закрытой"
 
@@ -13066,13 +13314,14 @@ msgstr "Восстановить все элементы"
 msgid "Restore the {items} shown"
 msgstr "Восстановить показанное: {items}"
 
+#. the only row of a right-click menu when a person has hidden all others: it opens the settings where those are chosen.
+#: crates/glint-views/src/components/menus/parts.rs
+msgid "Choose what this menu has…"
+msgstr "Выбрать, что есть в этом меню…"
+
 #: crates/glint-views/src/components/menus/quick.rs
 msgid "Edit quick renames…"
 msgstr "Изменить быстрые переименования…"
-
-#: crates/glint-views/src/components/menus/quick.rs
-msgid "Rename as"
-msgstr "Переименовать как"
 
 #: crates/glint-views/src/components/menus/quick.rs
 msgid "Edit quick folders…"
@@ -13100,10 +13349,6 @@ msgstr "Не удалось показать свойства"
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connecting…"
 msgstr "Подключение…"
-
-#: crates/glint-views/src/components/menus/send_to.rs
-msgid "Move or copy to"
-msgstr "Переместить или копировать в"
 
 #: crates/glint-views/src/components/menus/view/draw.rs
 msgid "Filter: {query}"
@@ -16096,10 +16341,6 @@ msgstr ""
 "имени, например png."
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Empty space"
-msgstr "Пустое место"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Files and folders"
 msgstr "Файлы и папки"
 
@@ -16109,11 +16350,13 @@ msgid "Icon"
 msgstr "Значок"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Show “{name}”"
 msgstr "Показывать «{name}»"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 msgid "Move up"
@@ -16121,6 +16364,7 @@ msgstr "Переместить вверх"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 msgid "Move down"
@@ -16189,10 +16433,6 @@ msgstr "Не более {count} команд"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Add a command"
 msgstr "Добавить команду"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Your own commands"
-msgstr "Ваши команды"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "In the right-click menus and the command palette"
@@ -17895,6 +18135,51 @@ msgstr "Язык интерфейса"
 #: crates/glint-views/src/components/settings/language.rs
 msgid "System ({language})"
 msgstr "Системный ({language})"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+#: crates/glint-views/src/components/sidebar/edit.rs
+msgid "Alt+Shift+Up and Alt+Shift+Down move it"
+msgstr "Переместить: Alt+Shift+Вверх и Alt+Shift+Вниз"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Of a plugin, for the files or folders it is made for"
+msgstr "Из плагина, для файлов или папок, на которые он рассчитан"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Under More"
+msgstr "В меню «Ещё»"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Hide the list"
+msgstr "Скрыть список"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Choose the rows"
+msgstr "Выбрать строки"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Rows of the menu"
+msgstr "Строки меню"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"Switch off what you don't need, and drag the rows into the order you like. A "
+"row that is switched off still works by its keys, and {0} finds it"
+msgstr "Выключите ненужное и перетащите строки в удобном порядке. Выключенная строка по-прежнему работает по своим клавишам, и её находит {0}"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Menu"
+msgstr "Меню"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Back to how it was"
+msgstr "Вернуть как было"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Rows of Glint's menu"
+msgstr "Строки меню Glint"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -19641,10 +19926,6 @@ msgstr ""
 msgid "Pin to Quick access"
 msgstr "Закрепить в Быстром доступе"
 
-#: crates/glint-views/src/components/sidebar/edit.rs
-msgid "Alt+Shift+Up and Alt+Shift+Down move it"
-msgstr "Переместить: Alt+Shift+Вверх и Alt+Shift+Вниз"
-
 #: crates/glint-views/src/components/sidebar/foot.rs
 msgid "{count} available"
 msgstr "Доступно: {count}"
@@ -19665,11 +19946,6 @@ msgstr "Скрыто с боковой панели: {name}"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "Рабочие пространства"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/sidebar/mod.rs
-msgid "Places"
-msgstr "Места"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Rename everywhere…"

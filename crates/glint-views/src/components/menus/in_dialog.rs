@@ -67,6 +67,7 @@ fn works(run: &Run) -> bool {
                 | MenuEvent::OpenTimeMachine { .. }
                 | MenuEvent::DiskUsage { .. }
                 | MenuEvent::EditQuickNames
+                | MenuEvent::EditMenuRows
                 | MenuEvent::EditConnection { .. }
                 | MenuEvent::RemoveConnection { .. }
                 | MenuEvent::ImportMarks { .. }

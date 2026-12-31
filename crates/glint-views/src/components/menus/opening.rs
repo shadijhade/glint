@@ -5,7 +5,7 @@ use super::{Connection, FolderCtx, FolderView, ItemCtx, SidebarSeat, folder_menu
 use super::{custom, folder};
 use crate::components::disk_usage;
 use crate::components::this_pc::is_ejectable;
-use crate::explorer::{drive_name, same_item, try_explorer};
+use crate::explorer::{Tab, drive_name, same_item, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, persistence, plugins, state, t};
 use glint_core::shellmenu::Subject;
@@ -18,7 +18,7 @@ impl MenuHost {
     /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.
     // The file list and grid pass the focused row's place as `at` for the keyboard's menu; this fallback is for
     // a window with no list.
-    fn anchor(at: Option<Point<Pixels>>, window: &Window) -> Point<Pixels> {
+    pub(super) fn anchor(at: Option<Point<Pixels>>, window: &Window) -> Point<Pixels> {
         at.unwrap_or_else(|| {
             let size = window.viewport_size();
             point(size.width * 0.5, size.height / 3.)
@@ -354,6 +354,35 @@ impl MenuHost {
         (plain && !tab.is_recycle_bin() && tab.location.is_folder_path()).then(|| tab.location.text().into_owned())
     }
 
+    /// What `tab` shows of its folder, and how.
+    pub(super) fn view_of(tab: &Tab, cx: &App) -> FolderView {
+        let settings = state::settings(cx);
+        let restore_shown = (tab.is_recycle_bin() && !tab.rows.is_empty()).then(|| {
+            let label = restore_label(tab.rows.len(), tab.entries().len());
+            (label, tab.rows.iter().map(|e| e.path.clone()).collect())
+        });
+        FolderView {
+            find: tab.find.is_some(),
+            archive: tab.archive().cloned(),
+            no_access: tab.no_access().copied(),
+            from_index: tab.listing.as_ref().is_some_and(|l| l.from_index),
+            tab: Some(tab.id),
+            restore_shown,
+            can_reselect: folder::can_reselect(tab, cx),
+            look: folder::Look {
+                view: tab.view,
+                sort: tab.sort,
+                media_sorts: tab.rows.media_sorts(),
+                folders_at: tab.place_of_folders(),
+                group: tab.group,
+                hidden: settings.show_hidden,
+                preview: settings.preview.show_preview_pane,
+                on_disk: tab.says_on_disk(settings),
+                tile: tab.tile_size(settings),
+            },
+        }
+    }
+
     /// Shows the folder's own menu at `at`, with what is known about the folder now. `dated` is the open folder as
     /// Aware keeps what it finds out about it, once its date has been read.
     fn show_background(
@@ -367,41 +396,11 @@ impl MenuHost {
         let Some(explorer) = try_explorer(cx) else { return };
         let (folder, view, title, rows) = {
             let ex = explorer.read(cx);
-            let settings = state::settings(cx);
             let Some(tab) = ex.pane_tab(pane) else { return };
-            let restore_shown = (tab.is_recycle_bin() && !tab.rows.is_empty()).then(|| {
-                let label = restore_label(tab.rows.len(), tab.entries().len());
-                (label, tab.rows.iter().map(|e| e.path.clone()).collect())
-            });
-            let look = folder::Look {
-                view: tab.view,
-                sort: tab.sort,
-                media_sorts: tab.rows.media_sorts(),
-                folders_at: tab.place_of_folders(),
-                group: tab.group,
-                hidden: settings.show_hidden,
-                preview: settings.preview.show_preview_pane,
-                on_disk: tab.says_on_disk(settings),
-                tile: tab.tile_size(settings),
-            };
             let folder = tab.location.clone();
             // The title names the folder by its text.
             let title = Self::folder_title(&folder.text(), cx);
-            (
-                folder,
-                FolderView {
-                    find: tab.find.is_some(),
-                    archive: tab.archive().cloned(),
-                    no_access: tab.no_access().copied(),
-                    from_index: tab.listing.as_ref().is_some_and(|l| l.from_index),
-                    tab: Some(tab.id),
-                    restore_shown,
-                    can_reselect: folder::can_reselect(tab, cx),
-                    look,
-                },
-                title,
-                tab.rows.len(),
-            )
+            (folder, Self::view_of(tab, cx), title, tab.rows.len())
         };
         let mut ctx = self.folder_ctx(&folder, cx);
         ctx.view = Some(view);
@@ -477,7 +476,7 @@ impl MenuHost {
     }
 
     /// The pane that a menu of a folder that no pane shows is for.
-    fn active_pane(cx: &App) -> usize {
+    pub(super) fn active_pane(cx: &App) -> usize {
         try_explorer(cx).map_or(0, |e| e.read(cx).active_pane())
     }
 
@@ -514,7 +513,7 @@ impl MenuHost {
 
     /// The items to act on: what is selected in `pane`, in the order shown, or the item named when it isn't part of the
     /// selection.
-    fn chosen(pane: usize, target: Option<&Path>, cx: &App) -> Vec<FileEntry> {
+    pub(super) fn chosen(pane: usize, target: Option<&Path>, cx: &App) -> Vec<FileEntry> {
         let Some(explorer) = try_explorer(cx) else {
             return Vec::new();
         };
@@ -599,7 +598,7 @@ impl MenuHost {
     }
 
     /// The facts about `folder` that decide the folder menu's items (not its view, which only a pane has).
-    fn folder_ctx(&self, folder: &Location, cx: &App) -> FolderCtx {
+    pub(super) fn folder_ctx(&self, folder: &Location, cx: &App) -> FolderCtx {
         let mut ctx = FolderCtx {
             data: self.data.clone(),
             ..FolderCtx::default()

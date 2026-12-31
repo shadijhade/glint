@@ -27,7 +27,7 @@ use self::searches::Searches;
 use self::select::Shown;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
-use crate::components::menus::{can_reselect, custom};
+use crate::components::menus::{self, can_reselect, custom};
 use crate::components::shown::{choose_tiles, cover};
 use crate::components::tab_strip::{glyph_at, glyph_of, name_of};
 use crate::components::{disk_usage, preview, read_as};
@@ -798,7 +798,15 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         }
         Run::Change(change) => apply(change, window, cx),
         // What a menu item does, told to the window once the palette's layer is gone (a dialog opens over the window).
-        Run::Menu(event) => crate::components::menus::run(event, cx),
+        Run::Menu(event) => menus::run(event, cx),
+        Run::Row(run) => window.defer(cx, |window, cx| match run {
+            menus::Run::Command(command) => dialogs::dispatch(command.action(), window, cx),
+            run => {
+                if let Some(host) = menus::host(cx) {
+                    host.update(cx, |host, cx| host.run_hidden(run, window, cx));
+                }
+            }
+        }),
         Run::Select { query, now, add } => {
             explorer(cx).update(cx, |e, cx| e.select_matching(&query, now, add, cx));
         }
@@ -822,7 +830,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             cx.background_spawn(async move { crate::platform::launch::hand_to_explorer(&[folder.os_text()]) })
                 .detach();
         }
-        Run::Properties(path) => crate::components::menus::show_properties(vec![path], window, cx),
+        Run::Properties(path) => menus::show_properties(vec![path], window, cx),
         Run::AddRemote => window.defer(cx, dialogs::remote::open_add),
         Run::Undo(step) => explorer(cx).update(cx, |e, cx| e.undo(Some(step), cx).detach()),
         Run::Workspace(what) => window.defer(cx, move |window, cx| {
@@ -932,10 +940,12 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
 pub fn read_inputs(cx: &mut App) -> Inputs {
     let explorer = explorer(cx);
     let kinds = explorer.update(cx, Explorer::new_kinds);
+    let hidden_rows = menus::host(cx).map(|host| host.read(cx).hidden_rows(cx));
     let e = explorer.read(cx);
     let settings = state::settings(cx);
     let kept = persistence::app(cx);
     let inputs = Inputs {
+        hidden_rows: hidden_rows.unwrap_or_default(),
         tabs: e.panes().get(e.active_pane()).map_or(0, |pane| pane.tabs.len()),
         other_tabs: other_tabs(e),
         panes: Panes {

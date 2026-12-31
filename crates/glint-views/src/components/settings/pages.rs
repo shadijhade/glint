@@ -247,7 +247,7 @@ impl Page {
             Page::Preview => &["preview", "quick-look", "properties"],
             Page::Copying => &["copying", "deleting", "archives"],
             Page::Labels => &["labels", "label-signs", "marks"],
-            Page::Menu => &["context-menu", "windows-menu", "plugins", "quick-names"],
+            Page::Menu => &["context-menu", "menu-rows", "windows-menu", "plugins", "quick-names"],
             Page::Shortcuts => &["shortcuts"],
             Page::History => &["history"],
             Page::Cleanup => &["cleanup"],
@@ -1253,6 +1253,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Menu,
         glint_model::english!("Right-click menu"),
         "context menu custom commands add a command program open with terminal prompt powershell",
+    ),
+    entry(
+        Page::Menu,
+        glint_model::english!("Rows of the menu"),
+        "context menu customize hide remove rows entries items order sort move rearrange turn off declutter right-click",
     ),
     entry(
         Page::Menu,

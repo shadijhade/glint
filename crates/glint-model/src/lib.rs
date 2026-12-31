@@ -44,6 +44,7 @@ pub mod location;
 pub mod loose_json;
 pub mod markdown;
 pub mod marks;
+pub mod menu_rows;
 pub mod mosaic;
 pub mod natural;
 pub mod num;

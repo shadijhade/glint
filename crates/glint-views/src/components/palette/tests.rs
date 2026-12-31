@@ -1434,6 +1434,7 @@ fn the_english_name_and_the_path_are_set_apart_by_the_languages_separator() {
 }
 
 mod files_and_tools;
+mod hidden_rows;
 mod marks;
 mod read_as;
 mod rest;

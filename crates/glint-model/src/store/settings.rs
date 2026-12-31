@@ -11,6 +11,7 @@ use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::i18n::Language;
 use crate::marks::{Label, default_labels};
+use crate::menu_rows::MenuRows;
 use crate::path_json;
 use crate::plugins::{OfPlugin, extension};
 use crate::shortcuts::Shortcuts;
@@ -358,6 +359,9 @@ pub struct Settings {
     pub quick_folders: Vec<String>,
     /// The person's own commands in the right-click menus, in their order there. Not written while there are none.
     pub custom_commands: Vec<CustomCommand>,
+    /// The rows of the right-click menus that are hidden, and the order of a menu whose rows were moved. Not written while
+    /// the menus are as they come.
+    pub menu_rows: MenuRows,
     /// What the text search shows and asks.
     pub text_search: TextSearchSettings,
     /// Previews of files.
@@ -993,6 +997,7 @@ impl Default for Settings {
             quick_renames: strings(&QUICK_RENAMES),
             quick_folders: strings(&["{now:yyyy-MM-dd}", "{now:yyyyMMdd_HHmm}"]),
             custom_commands: Vec::new(),
+            menu_rows: MenuRows::default(),
             text_search: TextSearchSettings::default(),
             preview: PreviewSettings {
                 show_preview_pane: true,
@@ -1146,6 +1151,7 @@ impl Settings {
             is_chosen(&self.windows_icons.types),
             self.pinned.tiles,
             is_chosen(&self.custom_commands),
+            is_chosen(&self.menu_rows),
             is_chosen(&self.shortcuts),
             !self.transfers.fast,
             !self.transfers.own_progress,
@@ -1344,6 +1350,7 @@ impl Serialize for Settings {
         out.serialize_field("previewDetailsOpen", &self.strip.details_open)?;
         out.serialize_field("previewLabelsOpen", &self.strip.labels_open)?;
         write_chosen(&mut out, "customCommands", &self.custom_commands)?;
+        write_chosen(&mut out, "menuRows", &self.menu_rows)?;
         write_chosen(&mut out, "windowsMenuFirst", &self.right_click.windows_first)?;
         write_chosen(&mut out, "windowsMenuExtended", &self.right_click.extended)?;
         out.end()
@@ -1532,6 +1539,7 @@ lenient_deserialize!(Settings {
     "previewDetailsOpen" => strip.details_open,
     "previewLabelsOpen" => strip.labels_open,
     "customCommands" => custom_commands with read_commands,
+    "menuRows" => menu_rows,
     "windowsMenuFirst" => right_click.windows_first,
     "windowsMenuExtended" => right_click.extended,
 });

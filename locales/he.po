@@ -2282,7 +2282,8 @@ msgstr "{name}: {error}"
 
 #. the name a new folder is given on the disk, as File Explorer names it.
 #: crates/glint-explorer/src/explorer/create.rs crates/glint-kit/src/actions.rs
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -2681,7 +2682,8 @@ msgid "Up"
 msgstr "למעלה"
 
 #: crates/glint-explorer/src/platform/window_state.rs
-#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/groups.rs crates/glint-model/src/menu_rows.rs
+#: crates/glint-model/src/style/ink.rs
 #: crates/glint-studio/src/making/palette.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -2694,7 +2696,7 @@ msgid "Folders"
 msgstr "תיקיות"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -2714,6 +2716,7 @@ msgid "Open"
 msgstr "פתיחה"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
@@ -2802,6 +2805,7 @@ msgstr "ביצוע מחדש"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -2839,7 +2843,8 @@ msgid "Cut"
 msgstr "גזירה"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -2862,6 +2867,7 @@ msgid "The menu of what's selected"
 msgstr "התפריט של הפריטים שנבחרו"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -3198,8 +3204,8 @@ msgid "Going to folders"
 msgstr "מעבר לתיקיות"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
-#: crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/check.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/preview/inside.rs
@@ -3217,6 +3223,7 @@ msgid "Labels, tags and comments"
 msgstr "תוויות, תגיות והערות"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
@@ -3311,6 +3318,7 @@ msgid "Basket: open or close its drawer"
 msgstr "סל איסוף: פתח או סגור"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Time Machine scrubber"
@@ -3374,7 +3382,8 @@ msgid ""
 msgstr ""
 "הקפא סדר: השאר את רשימת התיקייה במקום בזמן שקבצים משתנים, או מיין אותה מחדש"
 
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -3798,7 +3807,7 @@ msgid "% font"
 msgstr "גופן %"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Disk image"
 msgstr "תמונת דיסק"
@@ -4034,6 +4043,538 @@ msgid ""
 msgstr ""
 "הייבוא נעצר, כיוון שלא ניתן היה לשמור את הסימונים הקודמים לביטול: {message}"
 
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/markdown/pictures.rs
+#: crates/glint-views/src/plugins/page/picture.rs
+#: crates/glint-views/src/plugins/page/text.rs
+msgid "Picture"
+msgstr "תמונה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Program"
+msgstr "תוכנית"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Cloud file"
+msgstr "קובץ ענן"
+
+#. the small buttons at the top of a right-click menu.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Quick buttons"
+msgstr "לחצנים מהירים"
+
+#. the colored dots of the labels, near the top of a right-click menu.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Label dots"
+msgstr "נקודות התוויות"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+#: crates/glint-views/src/dialogs/timeline/rows.rs
+#: crates/glint-views/src/plugins/page/menu.rs
+msgid "Open file location"
+msgstr "פתח מיקום קובץ"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Remove from Recent"
+msgstr "הסר מאחרונים"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open extracted folder"
+msgstr "פתח תיקייה שחולצה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Extract here"
+msgstr "חלץ לכאן"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open with its app"
+msgstr "פתח באמצעות היישום שלו"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in new tab"
+msgstr "פתח בכרטיסייה חדשה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open in the other pane"
+msgstr "פתח בחלונית השנייה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/mosaic/island.rs
+#: crates/glint-views/src/components/mosaic/zone.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open side by side"
+msgstr "פתח זה לצד זה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Open in Terminal"
+msgstr "פתח במסוף"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Open with…"
+msgstr "פתח באמצעות…"
+
+#. a row of a right-click menu, "Open with" and the name of the editor that Settings name.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Open with your editor"
+msgstr "פתח בעורך שלך"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands"
+msgstr "הפקודות שלך"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Rotate right"
+msgstr "סובב ימינה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Rotate left"
+msgstr "סובב שמאלה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Set as desktop background"
+msgstr "הגדר כרקע שולחן העבודה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Copy the text in it"
+msgstr "העתק את הטקסט שבתמונה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Run as administrator"
+msgstr "הפעל כמנהל"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/shell.rs
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Unblock"
+msgstr "בטל חסימה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Mount"
+msgstr "טען"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Always keep on this device"
+msgstr "שמור תמיד במכשיר זה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Free up space"
+msgstr "פנה מקום"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+msgid "Move or copy to"
+msgstr "העבר או העתק אל"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Copy to the other pane"
+msgstr "העתק לחלונית השנייה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Move to the other pane"
+msgstr "העבר לחלונית השנייה"
+
+#. a command for the selected files and folders: a folder is made, and they go into it.
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Put in a new folder"
+msgstr "העבר לתיקייה חדשה"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Take everything out of the folder"
+msgstr "הוצא הכול מהתיקייה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Compress to"
+msgstr "דחס אל"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/operations/asked.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Compare"
+msgstr "השווה"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Rename several items"
+msgstr "שנה שם לכמה פריטים"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/quick.rs
+msgid "Rename as"
+msgstr "שנה שם כ"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/spec.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "More"
+msgstr "עוד"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "Show more options"
+msgstr "הצג אפשרויות נוספות"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Open as archive"
+msgstr "פתח כארכיון"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "העתק תמונה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Set as Glint's wallpaper"
+msgstr "הגדר כרקע של Glint"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Open in new window"
+msgstr "פתח בחלון חדש"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/timeline/rows.rs
+msgid "Show in File Explorer"
+msgstr "הצג בסייר הקבצים"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Previous versions…"
+msgstr "גרסאות קודמות…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy path with forward slashes"
+msgstr "העתק נתיב עם לוכסנים רגילים (/)"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+msgid "Open in"
+msgstr "פתח ב"
+
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Marks"
+msgstr "סימונים"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Rename items in this folder…"
+msgstr "שנה שם לפריטים בתיקייה זו…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Search here"
+msgstr "חפש כאן"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Inspect & check"
+msgstr "בדיקה ואימות"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Clean up…"
+msgstr "נקה…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Edit the connection…"
+msgstr "ערוך את החיבור…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Remove the connection…"
+msgstr "הסר את החיבור…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/mod.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "New"
+msgstr "חדש"
+
+#. a row of a right-click menu that selects again what a click dropped, "Select 3 items again" there.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Select the same items again"
+msgstr "בחר שוב את אותם פריטים"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Sort by"
+msgstr "מיין לפי"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Group by"
+msgstr "קבץ לפי"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "Folder sizes"
+msgstr "גודלי תיקיות"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Open in File Explorer"
+msgstr "פתח בסייר הקבצים"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Paste with the copy queue"
+msgstr "הדבק באמצעות תור ההעתקות"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Paste as link"
+msgstr "הדבק כקישור"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Moved and deleted here"
+msgstr "פריטים שהועברו ונמחקו מכאן"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Safely eject"
+msgstr "הוצאה בטוחה"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
+msgid "Rename in sidebar…"
+msgstr "שנה שם בסרגל הצד…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Hide from sidebar"
+msgstr "הסתר מסרגל הצד"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+msgid "Move up in sidebar"
+msgstr "הזז למעלה בסרגל הצד"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+msgid "Move down in sidebar"
+msgstr "הזז למטה בסרגל הצד"
+
+#. a row of a right-click menu that puts a pinned place in Quick access, or back in Pinned.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Move to another section of the sidebar"
+msgstr "העבר למקטע אחר בסרגל הצד"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "In search results, Recent and the Gallery"
+msgstr "בתוצאות חיפוש, באחרונים ובגלריה"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "In Recent"
+msgstr "באחרונים"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For an archive"
+msgstr "עבור ארכיון"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With several items selected"
+msgstr "כשנבחרו כמה פריטים"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With folders among several items"
+msgstr "כשיש תיקיות בין כמה פריטים"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one item selected"
+msgstr "כשנבחר פריט אחד"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one folder selected"
+msgstr "כשנבחרה תיקייה אחת"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one file selected"
+msgstr "כשנבחר קובץ אחד"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a picture"
+msgstr "עבור תמונה"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For what a cloud service such as OneDrive keeps"
+msgstr "עבור מה ששירות ענן כמו OneDrive שומר"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "While another pane is open"
+msgstr "כשחלונית נוספת פתוחה"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Once you add some. They stay together, in the order they have there"
+msgstr "אחרי שתוסיף כמה. הן נשארות יחד, בסדר שיש להן שם"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid ""
+"Has the rows listed below it. When only one is left, that row takes its place"
+msgstr "כולל את השורות שמופיעות מתחתיו. כשנשארת רק אחת, היא באה במקומו"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "When Glint finds code editors or terminals on this PC"
+msgstr "כש-Glint מוצא עורכי קוד או מסופים במחשב הזה"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With several items selected, once you have quick renames"
+msgstr "כשנבחרו כמה פריטים, אחרי שיש לך שינויי שם מהירים"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one item selected, once you have quick renames"
+msgstr "כשנבחר פריט אחד, אחרי שיש לך שינויי שם מהירים"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a pinned place"
+msgstr "עבור מקום מוצמד"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a connection to another computer"
+msgstr "עבור חיבור למחשב אחר"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "While files are on the clipboard"
+msgstr "כשיש קבצים בלוח"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For an archive that was extracted before"
+msgstr "עבור ארכיון שכבר חולץ בעבר"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one file selected, once Settings name an editor"
+msgstr "כשנבחר קובץ אחד, אחרי שנבחר עורך בהגדרות"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a program or a script"
+msgstr "עבור תוכנית או סקריפט"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a downloaded file that Windows blocks"
+msgstr "עבור קובץ שהורד ו-Windows חוסם אותו"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a disk image, such as an ISO file"
+msgstr "עבור תמונת דיסק, כמו קובץ ISO"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With two files selected, here or one in each pane"
+msgstr "כשנבחרו שני קבצים, כאן או אחד בכל חלונית"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a Word document and other files that are archives inside"
+msgstr "עבור מסמך Word וקבצים אחרים שהם ארכיונים מבפנים"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one folder selected that isn't empty"
+msgstr "כשנבחרה תיקייה אחת שאינה ריקה"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "After a click dropped the selection"
+msgstr "אחרי שלחיצה ביטלה את הבחירה"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a USB drive or a disc"
+msgstr "עבור כונן USB או תקליטור"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a place that Glint has in the sidebar itself"
+msgstr "עבור מקום ש-Glint עצמו שם בסרגל הצד"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Empty space"
+msgstr "שטח ריק"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
+msgid "Places"
+msgstr "מקומות"
+
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
@@ -4086,13 +4627,6 @@ msgstr "תצוגה מקדימה"
 #: crates/glint-model/src/plugins/make.rs
 msgid "A column"
 msgstr "עמודה"
-
-#: crates/glint-model/src/plugins/make.rs
-#: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Marks"
-msgstr "סימונים"
 
 #: crates/glint-model/src/plugins/make.rs
 msgid "A page"
@@ -9292,13 +9826,6 @@ msgid "Preview pane ({0})"
 msgstr "חלונית תצוגה מקדימה ({0})"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/spec.rs
-#: crates/glint-views/src/components/theme_gallery/room.rs
-msgid "More"
-msgstr "עוד"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 #: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/operations/mod.rs
@@ -9452,15 +9979,6 @@ msgstr "סגור את סל האיסוף (Esc)"
 #: crates/glint-views/src/components/basket_drawer.rs
 msgid "Open a folder here first: it takes what the basket holds"
 msgstr "פתח כאן תיקייה תחילה: תכולת סל האיסוף תעבור אליה"
-
-#: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/operations/asked.rs
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Compare"
-msgstr "השווה"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 msgid "Compare needs exactly two files in the basket"
@@ -9633,19 +10151,6 @@ msgstr "העתק ({0}): מחולץ, להדבקה בכל מקום"
 msgid "Copy ({0})"
 msgstr "העתק ({0})"
 
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Copy to the other pane"
-msgstr "העתק לחלונית השנייה"
-
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Move to the other pane"
-msgstr "העבר לחלונית השנייה"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/compare_bar/mod.rs
@@ -9751,13 +10256,6 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Stop calculating"
 msgstr "עצור חישוב"
-
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Folder sizes"
-msgstr "גודלי תיקיות"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
@@ -9912,13 +10410,6 @@ msgid "Stop calculating folder sizes"
 msgstr "עצור חישוב גודלי תיקיות"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/files.rs
-msgid "Open in Terminal"
-msgstr "פתח במסוף"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Inspect"
 msgstr "בדוק"
 
@@ -9968,11 +10459,6 @@ msgstr "רוקן את סל האיסוף"
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Couldn't open a terminal"
 msgstr "לא ניתן לפתוח מסוף"
-
-#: crates/glint-views/src/components/command_bar/mod.rs
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "New"
-msgstr "חדש"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/settings/files.rs
@@ -10823,12 +11309,6 @@ msgstr ""
 "מאונדקסים בתוך אלפיות השנייה."
 
 #: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Free up space"
-msgstr "פנה מקום"
-
-#: crates/glint-views/src/components/disk_usage/view.rs
 msgid ""
 "Clean up: build output and package caches below this folder that their "
 "projects' tools make again"
@@ -11080,13 +11560,6 @@ msgstr "תאריך"
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Last used"
 msgstr "שימוש אחרון"
-
-#: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Sort by"
-msgstr "מיין לפי"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
@@ -11432,12 +11905,6 @@ msgstr "כמו תיקיות אחרות שוב"
 msgid "Like other {kind} folders again"
 msgstr "כמו תיקיות {kind} אחרות שוב"
 
-#: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Group by"
-msgstr "קבץ לפי"
-
 #. said beside files held over an archive, such as "photos.zip".
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Add to “{name}”"
@@ -11522,12 +11989,6 @@ msgstr "אין פריטים בתיקייה זו שתואמים ל-\"{filter}\"."
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in the Recycle Bin matches “{filter}”."
 msgstr "אין פריטים בסל המיחזור שתואמים ל-\"{filter}\"."
-
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/files.rs
-msgid "Open in File Explorer"
-msgstr "פתח בסייר הקבצים"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "You don't have permission to open “{name}”"
@@ -12059,27 +12520,6 @@ msgid "Pin to sidebar"
 msgstr "הצמד לסרגל הצד"
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-#: crates/glint-views/src/components/sidebar/groups.rs
-msgid "Rename in sidebar…"
-msgstr "שנה שם בסרגל הצד…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-msgid "Move up in sidebar"
-msgstr "הזז למעלה בסרגל הצד"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-msgid "Move down in sidebar"
-msgstr "הזז למטה בסרגל הצד"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Hide from sidebar"
-msgstr "הסתר מסרגל הצד"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -12112,14 +12552,6 @@ msgstr "אין פעולה לביטול"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/mosaic/island.rs
-#: crates/glint-views/src/components/mosaic/zone.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open side by side"
-msgstr "פתח זה לצד זה"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Paste into folder"
 msgstr "הדבק לתיקייה"
 
@@ -12130,24 +12562,6 @@ msgid "Safely eject {name}"
 msgstr "הוצא בבטחה את {name}"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Edit the connection…"
-msgstr "ערוך את החיבור…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Remove the connection…"
-msgstr "הסר את החיבור…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Search here"
-msgstr "חפש כאן"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Clean up…"
-msgstr "נקה…"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -12156,25 +12570,8 @@ msgid "Show the archive in File Explorer"
 msgstr "הצג את הארכיון בסייר הקבצים"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Paste with the copy queue"
-msgstr "הדבק באמצעות תור ההעתקות"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Paste as link"
-msgstr "הדבק כקישור"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Moved and deleted here"
-msgstr "פריטים שהועברו ונמחקו מכאן"
-
-#: crates/glint-views/src/components/menus/folder.rs
 msgid "Previous versions of this folder"
 msgstr "גרסאות קודמות של תיקייה זו"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Inspect & check"
-msgstr "בדיקה ואימות"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -12198,12 +12595,6 @@ msgstr "עולה"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Descending"
 msgstr "יורד"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in new tab"
-msgstr "פתח בכרטיסייה חדשה"
 
 #. when a file last changed, in the head of its menu, as "Changed today 9:52 PM".
 #: crates/glint-views/src/components/menus/head.rs
@@ -12355,60 +12746,12 @@ msgid "Choose"
 msgstr "בחר"
 
 #: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-msgid "Open with…"
-msgstr "פתח באמצעות…"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Open as archive"
-msgstr "פתח כארכיון"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Extract here"
-msgstr "חלץ לכאן"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
-msgstr "העתק תמונה"
-
-#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr "הגדר כרקעי Glint"
 
 #: crates/glint-views/src/components/menus/item/more.rs
-msgid "Set as Glint's wallpaper"
-msgstr "הגדר כרקע של Glint"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Open in new window"
-msgstr "פתח בחלון חדש"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/dialogs/timeline/rows.rs
-msgid "Show in File Explorer"
-msgstr "הצג בסייר הקבצים"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Previous versions…"
-msgstr "גרסאות קודמות…"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Copy path with forward slashes"
-msgstr "העתק נתיב עם לוכסנים רגילים (/)"
-
-#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Copy paths with forward slashes"
 msgstr "העתק נתיבים עם לוכסנים רגילים (/)"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Rename items in this folder…"
-msgstr "שנה שם לפריטים בתיקייה זו…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -12449,18 +12792,6 @@ msgctxt "two"
 msgid "Open {n} items"
 msgstr "פתח {n} פריטים"
 
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/details/card.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-#: crates/glint-views/src/dialogs/timeline/rows.rs
-#: crates/glint-views/src/plugins/page/menu.rs
-msgid "Open file location"
-msgstr "פתח מיקום קובץ"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Remove from Recent"
-msgstr "הסר מאחרונים"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open {n} folder in a new tab"
@@ -12478,51 +12809,8 @@ msgid "Open {n} folders in new tabs"
 msgstr "פתח {n} תיקיות בכרטיסיות חדשות"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open extracted folder"
-msgstr "פתח תיקייה שחולצה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open with its app"
-msgstr "פתח באמצעות היישום שלו"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open in the other pane"
-msgstr "פתח בחלונית השנייה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "פתח באמצעות {editor}"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/markdown/pictures.rs
-#: crates/glint-views/src/plugins/page/picture.rs
-#: crates/glint-views/src/plugins/page/text.rs
-msgid "Picture"
-msgstr "תמונה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Rotate right"
-msgstr "סובב ימינה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Rotate left"
-msgstr "סובב שמאלה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Set as desktop background"
-msgstr "הגדר כרקע שולחן העבודה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Copy the text in it"
-msgstr "העתק את הטקסט שבתמונה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Run as administrator"
-msgstr "הפעל כמנהל"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -12541,29 +12829,6 @@ msgid "Unblock {n} files"
 msgstr "בטל חסימת {n} קבצים"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/shell.rs
-#: crates/glint-views/src/components/properties/mod.rs
-msgid "Unblock"
-msgstr "בטל חסימה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Program"
-msgstr "תוכנית"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Mount"
-msgstr "טען"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Cloud file"
-msgstr "קובץ ענן"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Always keep on this device"
-msgstr "שמור תמיד במכשיר זה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "It is online only already"
 msgstr "הקובץ כבר מקוון בלבד"
 
@@ -12575,11 +12840,6 @@ msgstr "העתק אל \"{name}\" בחלונית השנייה"
 msgid "Move to “{name}” in the other pane"
 msgstr "העבר אל \"{name}\" בחלונית השנייה"
 
-#. a command for the selected files and folders: a folder is made, and they go into it.
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Put in a new folder"
-msgstr "העבר לתיקייה חדשה"
-
 #. what is in the folder moves up one level, beside it, and the folder goes to the Recycle Bin.
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
@@ -12589,10 +12849,6 @@ msgstr "הוצא את הכול מתוך \"{name}\""
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Compare with “{name}” in the other pane"
 msgstr "השווה עם \"{name}\" בחלונית השנייה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Compress to"
-msgstr "דחס אל"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Zip file"
@@ -12661,10 +12917,6 @@ msgid "Copy original paths"
 msgstr "העתק נתיבים מקוריים"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
-msgid "Open in"
-msgstr "פתח ב"
-
-#: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
@@ -12717,10 +12969,6 @@ msgid "Read-only: inside an archive"
 msgstr "לקריאה בלבד: בתוך ארכיון"
 
 #: crates/glint-views/src/components/menus/item.rs
-msgid "Show more options"
-msgstr "הצג אפשרויות נוספות"
-
-#: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: Windows keeps this folder closed"
 msgstr "לקריאה בלבד: Windows שומרת תיקייה זו סגורה"
 
@@ -12748,13 +12996,14 @@ msgstr "שחזר את כל הפריטים"
 msgid "Restore the {items} shown"
 msgstr "שחזר את הפריטים המוצגים ({items})"
 
+#. the only row of a right-click menu when a person has hidden all others: it opens the settings where those are chosen.
+#: crates/glint-views/src/components/menus/parts.rs
+msgid "Choose what this menu has…"
+msgstr "בחר מה יהיה בתפריט הזה…"
+
 #: crates/glint-views/src/components/menus/quick.rs
 msgid "Edit quick renames…"
 msgstr "ערוך שינויי שם מהירים…"
-
-#: crates/glint-views/src/components/menus/quick.rs
-msgid "Rename as"
-msgstr "שנה שם כ"
 
 #: crates/glint-views/src/components/menus/quick.rs
 msgid "Edit quick folders…"
@@ -12782,10 +13031,6 @@ msgstr "לא ניתן היה להציג את המאפיינים"
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connecting…"
 msgstr "מתחבר…"
-
-#: crates/glint-views/src/components/menus/send_to.rs
-msgid "Move or copy to"
-msgstr "העבר או העתק אל"
 
 #: crates/glint-views/src/components/menus/view/draw.rs
 msgid "Filter: {query}"
@@ -15650,10 +15895,6 @@ msgstr ""
 "\"{text}\" אינה סיומת. כתוב את מה שבא אחרי הנקודה האחרונה בשם, כגון png."
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Empty space"
-msgstr "שטח ריק"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Files and folders"
 msgstr "קבצים ותיקיות"
 
@@ -15663,11 +15904,13 @@ msgid "Icon"
 msgstr "סמל"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Show “{name}”"
 msgstr "הצג את \"{name}\""
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 msgid "Move up"
@@ -15675,6 +15918,7 @@ msgstr "הזז למעלה"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 msgid "Move down"
@@ -15742,10 +15986,6 @@ msgstr "עד {count} פקודות לכל היותר"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Add a command"
 msgstr "הוסף פקודה"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Your own commands"
-msgstr "הפקודות שלך"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "In the right-click menus and the command palette"
@@ -17388,6 +17628,51 @@ msgstr "שפת הממשק"
 #: crates/glint-views/src/components/settings/language.rs
 msgid "System ({language})"
 msgstr "שפת המערכת ({language})"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+#: crates/glint-views/src/components/sidebar/edit.rs
+msgid "Alt+Shift+Up and Alt+Shift+Down move it"
+msgstr "Alt+Shift+Up ו-Alt+Shift+Down מזיזים אותו"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Of a plugin, for the files or folders it is made for"
+msgstr "של תוסף, עבור הקבצים או התיקיות שלהם הוא נועד"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Under More"
+msgstr "תחת \"עוד\""
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Hide the list"
+msgstr "הסתר את הרשימה"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Choose the rows"
+msgstr "בחר את השורות"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Rows of the menu"
+msgstr "שורות התפריט"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"Switch off what you don't need, and drag the rows into the order you like. A "
+"row that is switched off still works by its keys, and {0} finds it"
+msgstr "כבה את מה שאינך צריך, וגרור את השורות לסדר הרצוי. שורה כבויה עדיין פועלת במקשים שלה, ו-{0} מוצא אותה"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Menu"
+msgstr "תפריט"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Back to how it was"
+msgstr "החזר לקדמותו"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Rows of Glint's menu"
+msgstr "שורות התפריט של Glint"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -19066,10 +19351,6 @@ msgstr "הוסף חיבור מרוחק: תיקייה ש-NAS או מחשב אחר
 msgid "Pin to Quick access"
 msgstr "הצמד לגישה מהירה"
 
-#: crates/glint-views/src/components/sidebar/edit.rs
-msgid "Alt+Shift+Up and Alt+Shift+Down move it"
-msgstr "Alt+Shift+Up ו-Alt+Shift+Down מזיזים אותו"
-
 #: crates/glint-views/src/components/sidebar/foot.rs
 msgid "{count} available"
 msgstr "{count} זמין"
@@ -19088,11 +19369,6 @@ msgstr "{name} מוסתר מסרגל הצד"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "סביבות עבודה"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/sidebar/mod.rs
-msgid "Places"
-msgstr "מקומות"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Rename everywhere…"

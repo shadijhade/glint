@@ -177,6 +177,7 @@ impl Workspace {
             MenuEvent::RenameAs { items, pattern, now } => quick::rename_as(window, cx, items.to_vec(), pattern, *now),
             MenuEvent::BatchRenameFolder => Self::explorer(cx, Explorer::batch_rename_folder),
             MenuEvent::EditQuickNames => Self::open_settings_at(Some("quick-names"), window, cx),
+            MenuEvent::EditMenuRows => Self::open_settings_at(Some("menu-rows"), window, cx),
             // Marks.
             MenuEvent::SetLabel { paths, label } => {
                 crate::marking::set_label(paths.to_vec(), label.clone(), window, cx);

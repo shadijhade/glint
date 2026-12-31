@@ -2166,7 +2166,8 @@ msgstr "{name}：{error}"
 
 #. the name a new folder is given on the disk, as File Explorer names it.
 #: crates/glint-explorer/src/explorer/create.rs crates/glint-kit/src/actions.rs
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -2548,7 +2549,8 @@ msgid "Up"
 msgstr "向上"
 
 #: crates/glint-explorer/src/platform/window_state.rs
-#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/groups.rs crates/glint-model/src/menu_rows.rs
+#: crates/glint-model/src/style/ink.rs
 #: crates/glint-studio/src/making/palette.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -2561,7 +2563,7 @@ msgid "Folders"
 msgstr "文件夹"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -2581,6 +2583,7 @@ msgid "Open"
 msgstr "打开"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
@@ -2669,6 +2672,7 @@ msgstr "重做"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -2706,7 +2710,8 @@ msgid "Cut"
 msgstr "剪切"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -2729,6 +2734,7 @@ msgid "The menu of what's selected"
 msgstr "选中项的菜单"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -3061,8 +3067,8 @@ msgid "Going to folders"
 msgstr "转到文件夹"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
-#: crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/check.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/preview/inside.rs
@@ -3080,6 +3086,7 @@ msgid "Labels, tags and comments"
 msgstr "颜色标签、标签和注释"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
@@ -3174,6 +3181,7 @@ msgid "Basket: open or close its drawer"
 msgstr "收集篮：打开或关闭其抽屉"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Time Machine scrubber"
@@ -3236,7 +3244,8 @@ msgid ""
 "sort it again"
 msgstr "冻结顺序：文件变化时保持此文件夹列表不动，或再次排序"
 
-#: crates/glint-kit/src/shortcuts/commands.rs crates/glint-model/src/style.rs
+#: crates/glint-kit/src/shortcuts/commands.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
@@ -3660,7 +3669,7 @@ msgid "% font"
 msgstr "% 字体"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
-#: crates/glint-model/src/file_types.rs
+#: crates/glint-model/src/file_types.rs crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Disk image"
 msgstr "磁盘映像"
@@ -3895,6 +3904,538 @@ msgid ""
 "{message}"
 msgstr "导入已停止，因为无法保留之前的标记以便撤回：{message}"
 
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/markdown/pictures.rs
+#: crates/glint-views/src/plugins/page/picture.rs
+#: crates/glint-views/src/plugins/page/text.rs
+msgid "Picture"
+msgstr "图片"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Program"
+msgstr "程序"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Cloud file"
+msgstr "云文件"
+
+#. the small buttons at the top of a right-click menu.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Quick buttons"
+msgstr "快捷按钮"
+
+#. the colored dots of the labels, near the top of a right-click menu.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Label dots"
+msgstr "颜色标签圆点"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+#: crates/glint-views/src/dialogs/timeline/rows.rs
+#: crates/glint-views/src/plugins/page/menu.rs
+msgid "Open file location"
+msgstr "打开文件所在位置"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Remove from Recent"
+msgstr "从最近移除"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open extracted folder"
+msgstr "打开已解压的文件夹"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Extract here"
+msgstr "解压到这里"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open with its app"
+msgstr "用其应用打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in new tab"
+msgstr "在新标签页中打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open in the other pane"
+msgstr "在另一窗格中打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/mosaic/island.rs
+#: crates/glint-views/src/components/mosaic/zone.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open side by side"
+msgstr "并排打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Open in Terminal"
+msgstr "在终端中打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Open with…"
+msgstr "打开方式…"
+
+#. a row of a right-click menu, "Open with" and the name of the editor that Settings name.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Open with your editor"
+msgstr "用你的编辑器打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands"
+msgstr "自定义命令"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Rotate right"
+msgstr "向右旋转"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Rotate left"
+msgstr "向左旋转"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Set as desktop background"
+msgstr "设为桌面背景"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Copy the text in it"
+msgstr "复制其中的文本"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Run as administrator"
+msgstr "以管理员身份运行"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/shell.rs
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Unblock"
+msgstr "解除阻止"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Mount"
+msgstr "挂载"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Always keep on this device"
+msgstr "始终保留在此设备上"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Free up space"
+msgstr "释放空间"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+msgid "Move or copy to"
+msgstr "移动或复制到"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Copy to the other pane"
+msgstr "复制到另一窗格"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Move to the other pane"
+msgstr "移动到另一窗格"
+
+#. a command for the selected files and folders: a folder is made, and they go into it.
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Put in a new folder"
+msgstr "放入新文件夹"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Take everything out of the folder"
+msgstr "把所有内容移出文件夹"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Compress to"
+msgstr "压缩为"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/operations/asked.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Compare"
+msgstr "比较"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Rename several items"
+msgstr "重命名多个项目"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/quick.rs
+msgid "Rename as"
+msgstr "重命名为"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/spec.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "More"
+msgstr "更多"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "Show more options"
+msgstr "显示更多选项"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Open as archive"
+msgstr "以压缩包方式打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "复制图片"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Set as Glint's wallpaper"
+msgstr "设为 Glint 壁纸"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Open in new window"
+msgstr "在新窗口中打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/timeline/rows.rs
+msgid "Show in File Explorer"
+msgstr "在文件资源管理器中显示"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Previous versions…"
+msgstr "早期版本…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy path with forward slashes"
+msgstr "复制使用正斜杠的路径"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+msgid "Open in"
+msgstr "在…中打开"
+
+#: crates/glint-model/src/menu_rows.rs crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Marks"
+msgstr "标记"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Rename items in this folder…"
+msgstr "重命名此文件夹中的项目…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Search here"
+msgstr "在此搜索"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Inspect & check"
+msgstr "检查与核对"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Clean up…"
+msgstr "清理…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Edit the connection…"
+msgstr "编辑连接…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Remove the connection…"
+msgstr "移除连接…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/mod.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "New"
+msgstr "新建"
+
+#. a row of a right-click menu that selects again what a click dropped, "Select 3 items again" there.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Select the same items again"
+msgstr "重新选择相同的项目"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Sort by"
+msgstr "排序方式"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Group by"
+msgstr "分组方式"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "Folder sizes"
+msgstr "文件夹大小"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Open in File Explorer"
+msgstr "在文件资源管理器中打开"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Paste with the copy queue"
+msgstr "用复制队列粘贴"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Paste as link"
+msgstr "粘贴为链接"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Moved and deleted here"
+msgstr "此处已移动和已删除"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Safely eject"
+msgstr "安全弹出"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
+msgid "Rename in sidebar…"
+msgstr "在侧边栏中重命名…"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Hide from sidebar"
+msgstr "从侧边栏中隐藏"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+msgid "Move up in sidebar"
+msgstr "在侧边栏中上移"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
+msgid "Move down in sidebar"
+msgstr "在侧边栏中下移"
+
+#. a row of a right-click menu that puts a pinned place in Quick access, or back in Pinned.
+#: crates/glint-model/src/menu_rows.rs
+msgid "Move to another section of the sidebar"
+msgstr "移到侧边栏的其他分区"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "In search results, Recent and the Gallery"
+msgstr "在搜索结果、“最近”和“图库”中"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "In Recent"
+msgstr "在“最近”中"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For an archive"
+msgstr "适用于压缩包"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With several items selected"
+msgstr "选中多个项目时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With folders among several items"
+msgstr "选中的多个项目中有文件夹时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one item selected"
+msgstr "选中一个项目时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one folder selected"
+msgstr "选中一个文件夹时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one file selected"
+msgstr "选中一个文件时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a picture"
+msgstr "适用于图片"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For what a cloud service such as OneDrive keeps"
+msgstr "适用于 OneDrive 等云服务中的内容"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "While another pane is open"
+msgstr "打开了另一个窗格时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "Once you add some. They stay together, in the order they have there"
+msgstr "添加之后才会出现。它们会放在一起，并保持在那里的顺序"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid ""
+"Has the rows listed below it. When only one is left, that row takes its place"
+msgstr "包含下方列出的各行。只剩一行时，由该行取代它"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "When Glint finds code editors or terminals on this PC"
+msgstr "Glint 在这台电脑上找到代码编辑器或终端时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With several items selected, once you have quick renames"
+msgstr "选中多个项目且已有快速重命名时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one item selected, once you have quick renames"
+msgstr "选中一个项目且已有快速重命名时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a pinned place"
+msgstr "适用于已固定的位置"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a connection to another computer"
+msgstr "适用于与其他电脑的连接"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "While files are on the clipboard"
+msgstr "剪贴板中有文件时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For an archive that was extracted before"
+msgstr "适用于之前解压过的压缩包"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one file selected, once Settings name an editor"
+msgstr "选中一个文件且已在设置中指定编辑器时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a program or a script"
+msgstr "适用于程序或脚本"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a downloaded file that Windows blocks"
+msgstr "适用于被 Windows 阻止的下载文件"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a disk image, such as an ISO file"
+msgstr "适用于磁盘映像，例如 ISO 文件"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With two files selected, here or one in each pane"
+msgstr "选中两个文件时，在此处或每个窗格各一个"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a Word document and other files that are archives inside"
+msgstr "适用于 Word 文档及其他本质上是压缩包的文件"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "With one folder selected that isn't empty"
+msgstr "选中一个非空文件夹时"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "After a click dropped the selection"
+msgstr "单击取消了选择之后"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a USB drive or a disc"
+msgstr "适用于 U 盘或光盘"
+
+#: crates/glint-model/src/menu_rows.rs
+msgid "For a place that Glint has in the sidebar itself"
+msgstr "适用于 Glint 自带的侧边栏位置"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Empty space"
+msgstr "空白处"
+
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
+msgid "Places"
+msgstr "位置"
+
 #: crates/glint-model/src/paths.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
@@ -3947,13 +4488,6 @@ msgstr "预览"
 #: crates/glint-model/src/plugins/make.rs
 msgid "A column"
 msgstr "列"
-
-#: crates/glint-model/src/plugins/make.rs
-#: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Marks"
-msgstr "标记"
 
 #: crates/glint-model/src/plugins/make.rs
 msgid "A page"
@@ -9090,13 +9624,6 @@ msgid "Preview pane ({0})"
 msgstr "预览窗格（{0}）"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/spec.rs
-#: crates/glint-views/src/components/theme_gallery/room.rs
-msgid "More"
-msgstr "更多"
-
-#: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 #: crates/glint-views/src/components/operations/asked.rs
 #: crates/glint-views/src/components/operations/mod.rs
@@ -9250,15 +9777,6 @@ msgstr "关闭收集篮（Esc）"
 #: crates/glint-views/src/components/basket_drawer.rs
 msgid "Open a folder here first: it takes what the basket holds"
 msgstr "请先在此打开一个文件夹：它会接收收集篮中的内容"
-
-#: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/operations/asked.rs
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Compare"
-msgstr "比较"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 msgid "Compare needs exactly two files in the basket"
@@ -9428,19 +9946,6 @@ msgstr "复制（{0}）：已解出，可粘贴到任意位置"
 msgid "Copy ({0})"
 msgstr "复制（{0}）"
 
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Copy to the other pane"
-msgstr "复制到另一窗格"
-
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Move to the other pane"
-msgstr "移动到另一窗格"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/compare_bar/mod.rs
@@ -9537,13 +10042,6 @@ msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Stop calculating"
 msgstr "停止计算"
-
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/preview/cards.rs
-msgid "Folder sizes"
-msgstr "文件夹大小"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
@@ -9694,13 +10192,6 @@ msgid "Stop calculating folder sizes"
 msgstr "停止计算文件夹大小"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/files.rs
-msgid "Open in Terminal"
-msgstr "在终端中打开"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Inspect"
 msgstr "检查"
 
@@ -9750,11 +10241,6 @@ msgstr "清空收集篮"
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Couldn't open a terminal"
 msgstr "无法打开终端"
-
-#: crates/glint-views/src/components/command_bar/mod.rs
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "New"
-msgstr "新建"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/settings/files.rs
@@ -10571,12 +11057,6 @@ msgstr ""
 "会请求管理员批准），它可在毫秒级绘制已索引驱动器上的文件夹。"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Free up space"
-msgstr "释放空间"
-
-#: crates/glint-views/src/components/disk_usage/view.rs
 msgid ""
 "Clean up: build output and package caches below this folder that their "
 "projects' tools make again"
@@ -10819,13 +11299,6 @@ msgstr "日期"
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Last used"
 msgstr "上次使用"
-
-#: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Sort by"
-msgstr "排序方式"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
@@ -11150,12 +11623,6 @@ msgstr "再次与其他文件夹一样"
 msgid "Like other {kind} folders again"
 msgstr "再次与其他 {kind} 文件夹一样"
 
-#: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Group by"
-msgstr "分组方式"
-
 #. said beside files held over an archive, such as "photos.zip".
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Add to “{name}”"
@@ -11240,12 +11707,6 @@ msgstr "此文件夹中没有匹配“{filter}”的内容。"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in the Recycle Bin matches “{filter}”."
 msgstr "回收站中没有匹配“{filter}”的内容。"
-
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/files.rs
-msgid "Open in File Explorer"
-msgstr "在文件资源管理器中打开"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "You don't have permission to open “{name}”"
@@ -11701,27 +12162,6 @@ msgid "Pin to sidebar"
 msgstr "固定到侧边栏"
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-#: crates/glint-views/src/components/sidebar/groups.rs
-msgid "Rename in sidebar…"
-msgstr "在侧边栏中重命名…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-msgid "Move up in sidebar"
-msgstr "在侧边栏中上移"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-msgid "Move down in sidebar"
-msgstr "在侧边栏中下移"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Hide from sidebar"
-msgstr "从侧边栏中隐藏"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -11748,14 +12188,6 @@ msgstr "没有可撤销的"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/mosaic/island.rs
-#: crates/glint-views/src/components/mosaic/zone.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open side by side"
-msgstr "并排打开"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Paste into folder"
 msgstr "粘贴到文件夹"
 
@@ -11766,24 +12198,6 @@ msgid "Safely eject {name}"
 msgstr "安全弹出 {name}"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Edit the connection…"
-msgstr "编辑连接…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Remove the connection…"
-msgstr "移除连接…"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Search here"
-msgstr "在此搜索"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Clean up…"
-msgstr "清理…"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -11792,25 +12206,8 @@ msgid "Show the archive in File Explorer"
 msgstr "在文件资源管理器中显示压缩包"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Paste with the copy queue"
-msgstr "用复制队列粘贴"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Paste as link"
-msgstr "粘贴为链接"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Moved and deleted here"
-msgstr "此处已移动和已删除"
-
-#: crates/glint-views/src/components/menus/folder.rs
 msgid "Previous versions of this folder"
 msgstr "此文件夹的早期版本"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Inspect & check"
-msgstr "检查与核对"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -11834,12 +12231,6 @@ msgstr "升序"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Descending"
 msgstr "降序"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in new tab"
-msgstr "在新标签页中打开"
 
 #. when a file last changed, in the head of its menu, as "Changed today 9:52 PM".
 #: crates/glint-views/src/components/menus/head.rs
@@ -11977,60 +12368,12 @@ msgid "Choose"
 msgstr "选择"
 
 #: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-msgid "Open with…"
-msgstr "打开方式…"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Open as archive"
-msgstr "以压缩包方式打开"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Extract here"
-msgstr "解压到这里"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
-msgstr "复制图片"
-
-#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr "设为 Glint 轮换壁纸"
 
 #: crates/glint-views/src/components/menus/item/more.rs
-msgid "Set as Glint's wallpaper"
-msgstr "设为 Glint 壁纸"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Open in new window"
-msgstr "在新窗口中打开"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/dialogs/timeline/rows.rs
-msgid "Show in File Explorer"
-msgstr "在文件资源管理器中显示"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Previous versions…"
-msgstr "早期版本…"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Copy path with forward slashes"
-msgstr "复制使用正斜杠的路径"
-
-#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Copy paths with forward slashes"
 msgstr "复制使用正斜杠的路径"
-
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Rename items in this folder…"
-msgstr "重命名此文件夹中的项目…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -12065,18 +12408,6 @@ msgstr "打开 {n} 个项目"
 msgid "Open {n} items"
 msgstr "打开 {n} 个项目"
 
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/details/card.rs
-#: crates/glint-views/src/components/sidebar/files.rs
-#: crates/glint-views/src/dialogs/timeline/rows.rs
-#: crates/glint-views/src/plugins/page/menu.rs
-msgid "Open file location"
-msgstr "打开文件所在位置"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Remove from Recent"
-msgstr "从最近移除"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open {n} folder in a new tab"
@@ -12088,51 +12419,8 @@ msgid "Open {n} folders in new tabs"
 msgstr "在新标签页中打开 {n} 个文件夹"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open extracted folder"
-msgstr "打开已解压的文件夹"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open with its app"
-msgstr "用其应用打开"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open in the other pane"
-msgstr "在另一窗格中打开"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "用 {editor} 打开"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/markdown/pictures.rs
-#: crates/glint-views/src/plugins/page/picture.rs
-#: crates/glint-views/src/plugins/page/text.rs
-msgid "Picture"
-msgstr "图片"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Rotate right"
-msgstr "向右旋转"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Rotate left"
-msgstr "向左旋转"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Set as desktop background"
-msgstr "设为桌面背景"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Copy the text in it"
-msgstr "复制其中的文本"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Run as administrator"
-msgstr "以管理员身份运行"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -12143,29 +12431,6 @@ msgstr "解除阻止 {n} 个文件"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Unblock {n} files"
 msgstr "解除阻止 {n} 个文件"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/shell.rs
-#: crates/glint-views/src/components/properties/mod.rs
-msgid "Unblock"
-msgstr "解除阻止"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Program"
-msgstr "程序"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Mount"
-msgstr "挂载"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Cloud file"
-msgstr "云文件"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Always keep on this device"
-msgstr "始终保留在此设备上"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "It is online only already"
@@ -12179,11 +12444,6 @@ msgstr "复制到另一窗格中的“{name}”"
 msgid "Move to “{name}” in the other pane"
 msgstr "移动到另一窗格中的“{name}”"
 
-#. a command for the selected files and folders: a folder is made, and they go into it.
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Put in a new folder"
-msgstr "放入新文件夹"
-
 #. what is in the folder moves up one level, beside it, and the folder goes to the Recycle Bin.
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
@@ -12193,10 +12453,6 @@ msgstr "取出“{name}”中的所有内容"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Compare with “{name}” in the other pane"
 msgstr "与另一窗格中的“{name}”比较"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Compress to"
-msgstr "压缩为"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Zip file"
@@ -12259,10 +12515,6 @@ msgid "Copy original paths"
 msgstr "复制原始路径"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
-msgid "Open in"
-msgstr "在…中打开"
-
-#: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
@@ -12315,10 +12567,6 @@ msgid "Read-only: inside an archive"
 msgstr "只读：在压缩包内"
 
 #: crates/glint-views/src/components/menus/item.rs
-msgid "Show more options"
-msgstr "显示更多选项"
-
-#: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: Windows keeps this folder closed"
 msgstr "只读：Windows 关闭了此文件夹"
 
@@ -12346,13 +12594,14 @@ msgstr "恢复所有项目"
 msgid "Restore the {items} shown"
 msgstr "恢复显示的 {items}"
 
+#. the only row of a right-click menu when a person has hidden all others: it opens the settings where those are chosen.
+#: crates/glint-views/src/components/menus/parts.rs
+msgid "Choose what this menu has…"
+msgstr "选择此菜单包含的内容…"
+
 #: crates/glint-views/src/components/menus/quick.rs
 msgid "Edit quick renames…"
 msgstr "编辑快速重命名…"
-
-#: crates/glint-views/src/components/menus/quick.rs
-msgid "Rename as"
-msgstr "重命名为"
 
 #: crates/glint-views/src/components/menus/quick.rs
 msgid "Edit quick folders…"
@@ -12380,10 +12629,6 @@ msgstr "无法显示属性"
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connecting…"
 msgstr "正在连接…"
-
-#: crates/glint-views/src/components/menus/send_to.rs
-msgid "Move or copy to"
-msgstr "移动或复制到"
 
 #: crates/glint-views/src/components/menus/view/draw.rs
 msgid "Filter: {query}"
@@ -15101,10 +15346,6 @@ msgid ""
 msgstr "“{text}”不是扩展名。请填写名称中最后一个点之后的部分，例如 png。"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Empty space"
-msgstr "空白处"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Files and folders"
 msgstr "文件和文件夹"
 
@@ -15114,11 +15355,13 @@ msgid "Icon"
 msgstr "图标"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 msgid "Show “{name}”"
 msgstr "显示“{name}”"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 msgid "Move up"
@@ -15126,6 +15369,7 @@ msgstr "上移"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/menu_rows.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 msgid "Move down"
@@ -15192,10 +15436,6 @@ msgstr "最多 {count} 个命令"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Add a command"
 msgstr "添加命令"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Your own commands"
-msgstr "自定义命令"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "In the right-click menus and the command palette"
@@ -16708,6 +16948,51 @@ msgstr "界面语言"
 #: crates/glint-views/src/components/settings/language.rs
 msgid "System ({language})"
 msgstr "跟随系统（{language}）"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+#: crates/glint-views/src/components/sidebar/edit.rs
+msgid "Alt+Shift+Up and Alt+Shift+Down move it"
+msgstr "按 Alt+Shift+向上键和 Alt+Shift+向下键可移动它"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Of a plugin, for the files or folders it is made for"
+msgstr "来自插件，适用于该插件所针对的文件或文件夹"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Under More"
+msgstr "在“更多”中"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Hide the list"
+msgstr "收起列表"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Choose the rows"
+msgstr "选择菜单项"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Rows of the menu"
+msgstr "菜单项"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid ""
+"Switch off what you don't need, and drag the rows into the order you like. A "
+"row that is switched off still works by its keys, and {0} finds it"
+msgstr "关闭不需要的菜单项，并按喜好拖动排序。关闭的菜单项仍可用快捷键执行，也能用 {0} 找到"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Menu"
+msgstr "菜单"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Back to how it was"
+msgstr "恢复原样"
+
+#: crates/glint-views/src/components/settings/menu_rows.rs
+msgid "Rows of Glint's menu"
+msgstr "Glint 菜单的菜单项"
 
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name}: saturation and brightness"
@@ -18312,10 +18597,6 @@ msgstr "添加远程连接：NAS 或其他电脑共享的文件夹"
 msgid "Pin to Quick access"
 msgstr "固定到快速访问"
 
-#: crates/glint-views/src/components/sidebar/edit.rs
-msgid "Alt+Shift+Up and Alt+Shift+Down move it"
-msgstr "按 Alt+Shift+向上键和 Alt+Shift+向下键可移动它"
-
 #: crates/glint-views/src/components/sidebar/foot.rs
 msgid "{count} available"
 msgstr "{count} 可用"
@@ -18334,11 +18615,6 @@ msgstr "{name} 已从侧边栏中隐藏"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "工作区"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/sidebar/mod.rs
-msgid "Places"
-msgstr "位置"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Rename everywhere…"

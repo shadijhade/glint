@@ -25,7 +25,7 @@ fn red_to_gray() -> Vec<String> {
         .collect()
 }
 
-fn inputs() -> Inputs {
+pub(super) fn inputs() -> Inputs {
     let entries = vec![file(HERE, "a.txt", 10, 0), file(HERE, "b.txt", 10, 0)];
     Inputs {
         path: Location::from_path(HERE),

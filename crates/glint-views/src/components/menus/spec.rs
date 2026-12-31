@@ -662,15 +662,16 @@ pub fn visible_items(items: Vec<Node>) -> Vec<Node> {
     // A line only between two items: not first, not after another line, a strip or the head, not before a heading,
     // and not last (lines left at the end by items that were dropped all go).
     let mut lined: Vec<Node> = Vec::with_capacity(headed.len());
-    let mut rest = headed.into_iter().peekable();
-    while let Some(node) = rest.next() {
+    for node in headed {
         if matches!(node, Node::Separator)
-            && (lined
+            && lined
                 .last()
                 .is_none_or(|before| matches!(before, Node::Separator | Node::Strip(_) | Node::Head(_)))
-                || matches!(rest.peek(), Some(Node::Heading(_))))
         {
             continue;
+        }
+        if matches!(node, Node::Heading(_)) {
+            lined.pop_if(|before| matches!(before, Node::Separator));
         }
         lined.push(node);
     }

@@ -23,6 +23,7 @@ mod keyboard;
 mod labels;
 mod language;
 pub(crate) mod level;
+pub(crate) mod menu_rows;
 pub(crate) mod mixer;
 mod overview;
 pub mod pages;
@@ -56,6 +57,8 @@ mod tests_labels;
 mod tests_language;
 #[cfg(test)]
 mod tests_look;
+#[cfg(test)]
+mod tests_menu_rows;
 #[cfg(test)]
 mod tests_plugins;
 #[cfg(test)]
@@ -197,6 +200,7 @@ pub struct SettingsView {
     pub(crate) quick_folders: Entity<PatternEditor>,
     pub(crate) icon_types: Entity<PatternEditor>,
     pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
+    pub(crate) menu_rows: Entity<menu_rows::MenuRowList>,
     pub(crate) keyboard: Entity<keyboard::ShortcutRows>,
     pub(crate) text: Entity<text::TextPanel>,
     /// The sections about Glint's look that were on screen, by their names.
@@ -374,6 +378,10 @@ impl SettingsView {
             quick_folders: Self::editor(Which::QuickFolders, window, cx),
             icon_types: Self::editor(Which::IconTypes, window, cx),
             custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll.clone(), window, cx)),
+            menu_rows: cx.new(|cx| {
+                let is_asked_for = section.is_some_and(menu_rows::is_section);
+                menu_rows::MenuRowList::new(scroll.clone(), is_asked_for, cx)
+            }),
             keyboard: cx.new(|cx| keyboard::ShortcutRows::new(scroll, window, cx)),
             text,
             knobs: HashMap::new(),
@@ -551,6 +559,9 @@ impl SettingsView {
         let Some(page) = Page::of_section(section) else {
             return;
         };
+        if menu_rows::is_section(section) {
+            self.menu_rows.update(cx, menu_rows::MenuRowList::unfold);
+        }
         if page != self.page {
             self.go(page, cx);
             self.pending_section = Some(section.to_string());

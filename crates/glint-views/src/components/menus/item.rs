@@ -18,8 +18,9 @@ use super::data::MenuData;
 
 use super::event::MenuEvent;
 use super::kinds::{can_backdrop, can_rotate, in_shell, kept_by, on_a_drive, on_disk};
+use super::parts::{Made, Parts};
 use super::quick;
-use super::spec::{Command, Entry, Node, Task, separator, visible_items};
+use super::spec::{Command, Entry, Node, Task, visible_items};
 use crate::explorer::is_disk_image;
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
@@ -30,6 +31,7 @@ use glint_model::entries::{
     is_cloud_file, is_on_device, is_recycled, older_first,
 };
 use glint_model::location::Location;
+use glint_model::menu_rows::{MenuRow, RowMenu};
 use glint_model::paths::{Keeper, device_name, into_text, same_path};
 use glint_model::store::ArchiveSettings;
 use std::cell::OnceCell;
@@ -296,15 +298,27 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     if targets.iter().any(is_recycled) {
         return visible_items(recycled_menu(targets).into_iter().flatten().collect());
     }
+    made(targets, c).finish(&c.data)
+}
+
+/// The rows that the menu for `targets` would have if Settings didn't hide them.
+pub(super) fn hidden_rows(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
+    if targets.is_empty() || targets.iter().any(is_recycled) {
+        return Vec::new();
+    }
+    made(targets, c).hidden(&c.data)
+}
+
+/// The rows of the menu for `targets`, none of which is in the Recycle Bin.
+fn made(targets: &[FileEntry], c: &ItemCtx) -> Made {
     let f = Facts::new(targets, c);
 
     // Quick-action icon bar at the top, in Windows 11's order.
-    let strip = f.quick_strip();
-    let mut m: Vec<Option<Node>> = Vec::new();
-    m.push(Some(Node::Strip(strip)));
+    let mut m = Parts::default();
+    m.first(MenuRow::Buttons, Node::Strip(f.quick_strip()));
     // The labels' dots, right under the strip; an item that can't be marked has none, nor has a PC with no labels.
     if !f.kept && f.in_reach() && !c.data.labels.is_empty() {
-        m.push(Some(swatches(&f.paths, &c.data)));
+        m.first(MenuRow::Labels, swatches(&f.paths, &c.data));
     }
 
     f.lead_open_rows(&mut m);
@@ -313,20 +327,25 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
 
     // A section is a heading, the kind's most used rows, and "More … tools" with the rest. A mixed selection
     // gets each kind's section; what can't apply to anything chosen isn't there.
-    m.extend(f.kind_sections());
-    m.push(Some(separator()));
+    f.kind_sections(&mut m);
+    m.line();
 
     f.organize_rows(&mut m);
     f.compress_and_compare_rows(&mut m);
 
-    let mut more: Vec<Option<Node>> = Vec::new();
+    let mut more = Parts::default();
     f.more_file_rows(&mut more);
     f.more_tool_rows(&mut more);
-    m.push(Node::more(more));
-    m.push(Some(separator()));
+    m.more();
+    m.line();
 
     f.end_rows(&mut m);
-    visible_items(m.into_iter().flatten().collect())
+    let menu = if targets.iter().all(|e| e.dir) {
+        RowMenu::Folders
+    } else {
+        RowMenu::Files
+    };
+    Made { menu, main: m, more }
 }
 
 /// The row a marks file's menu is given after the rows it leads with: Import marks… from that file.

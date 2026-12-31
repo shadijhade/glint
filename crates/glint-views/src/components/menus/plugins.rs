@@ -2,6 +2,7 @@
 
 use super::custom::ICONS;
 use super::event::MenuEvent;
+use super::parts::Parts;
 use super::spec::{Entry, Glyph, Node};
 use crate::i18n;
 use crate::kit::prelude::*;
@@ -86,7 +87,7 @@ pub(super) fn rows(
     plugins: &[Plugin],
     is_in: impl Fn(&PluginCommand) -> bool,
     targets: impl Fn() -> Arc<[Target]>,
-) -> Vec<Option<Node>> {
+) -> Parts {
     let of_one = |plugin: &Plugin| {
         let row = |command: &PluginCommand| {
             let ask = event(plugin, command, &targets());
@@ -105,5 +106,11 @@ pub(super) fn rows(
             rows.pop().flatten()
         }
     };
-    plugins.iter().filter_map(of_one).map(Some).collect()
+    let mut all = Parts::default();
+    for plugin in plugins {
+        if let Some(node) = of_one(plugin) {
+            all.plugin(&plugin.id, node);
+        }
+    }
+    all
 }

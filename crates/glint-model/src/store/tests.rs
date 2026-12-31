@@ -4,6 +4,7 @@ use crate::entries::{FoldersAt, SortKey};
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::i18n::Language;
+use crate::menu_rows::RowMenu;
 use crate::paths::KnownId;
 use crate::style::{BarAt, HeadSize};
 use std::ffi::OsString;
@@ -327,6 +328,25 @@ fn what_shift_adds_to_windows_menu_waits_for_shift_until_it_is_always_wanted() {
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""windowsMenuExtended":true"#), "{json}");
     assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
+fn the_menus_rows_are_as_they_come_until_one_is_hidden_or_moved() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("menuRows"));
+    let rows = &mut state.settings.menu_rows;
+    rows.of_mut(RowMenu::Files).set_hidden("compress", true);
+    rows.of_mut(RowMenu::Space).move_to(RowMenu::Space, &[], 2, 0);
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        json.contains(r#""menuRows":{"files":{"hidden":["compress"]}"#),
+        "{json}"
+    );
+    assert_eq!(load_persisted(&json), state);
+    // What can't be read leaves the menus as they come, and the other settings as they are.
+    let damaged = r#"{"state":{"settings":{"showHidden":true,"menuRows":{"files":7}}},"version":0}"#;
+    let read = load_persisted(damaged).settings;
+    assert!(read.show_hidden && read.menu_rows == crate::menu_rows::MenuRows::default());
 }
 
 #[test]

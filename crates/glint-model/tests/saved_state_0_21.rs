@@ -10,6 +10,7 @@ use glint_model::entries::{FoldersAt, Sort, SortKey};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::marks::Label;
+use glint_model::menu_rows::MenuRows;
 use glint_model::rank::Visit;
 use glint_model::shortcuts::Shortcuts;
 use glint_model::store::{
@@ -190,6 +191,7 @@ fn expected() -> AppState {
             quick_folders: strings(&["{now:yyyy}"]),
             // 0.21.0 had none, and they aren't written while there are none.
             custom_commands: Vec::new(),
+            menu_rows: MenuRows::default(),
             text_search: TextSearchSettings {
                 show_line_numbers: false,
                 save_search_history: false,

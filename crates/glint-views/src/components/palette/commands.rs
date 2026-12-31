@@ -8,7 +8,7 @@ mod groups;
 
 use super::select::Shown;
 use crate::components::keyed::keys_of;
-use crate::components::menus::MenuEvent;
+use crate::components::menus::{self, HiddenRow, MenuEvent};
 use crate::components::settings::pages;
 use crate::explorer::{Drive, EarlierStep, JobKind, KnownId, TabId, UndoId, UndoWhat, droppable};
 use crate::kit::prelude::*;
@@ -134,6 +134,8 @@ pub enum Run {
     Change(Change),
     /// What a menu item does, told to the window as if it were chosen from a menu ([`crate::components::menus::run`]).
     Menu(MenuEvent),
+    /// What a row of a menu does that Settings hide there.
+    Row(menus::Run),
     /// Select the items of the folder shown that fit this
     /// ([`select_matching`](crate::explorer::Explorer::select_matching)).
     Select {
@@ -511,6 +513,8 @@ pub struct Inputs {
     pub new_kinds: Vec<(String, String)>,
     /// The commands the person added to the right-click menus.
     pub custom: Vec<CustomCommand>,
+    /// The rows that Settings hide from the menus of what is selected and of the folder.
+    pub hidden_rows: Vec<HiddenRow>,
     /// The plugins that can be used.
     pub plugins: Arc<[Plugin]>,
     /// What lies around what their commands would run on.
@@ -836,7 +840,36 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     edit_commands(inputs, &place, &mut push);
     basket_and_properties(inputs, writable, &place, &mut push);
     app_commands(inputs, &mut push);
+    for row in &inputs.hidden_rows {
+        let command = hidden_row(row, out.len());
+        if !out.iter().any(|listed| does_the_same(listed, &command)) {
+            out.push(command);
+        }
+    }
     out
+}
+
+/// What a row does that Settings hide from its menu, as the `nth` command. It is there once something is typed.
+fn hidden_row(row: &HiddenRow, nth: usize) -> Command {
+    let english = row.english.as_ref().filter(|_| i18n::language() == Language::En);
+    let label = english.unwrap_or(&row.label).clone();
+    let id = format!("hidden-row-{nth}");
+    let mut command = Command::new(id, label, row.icon, Kind::Action, Run::Row(row.run.clone()));
+    command.shortcut.clone_from(&row.hint);
+    command.search_only = true;
+    command
+}
+
+/// Whether `listed` is `row`, a hidden one of a menu, under a name of its own.
+fn does_the_same(listed: &Command, row: &Command) -> bool {
+    if listed.label == row.label {
+        return true;
+    }
+    match (&listed.run, &row.run) {
+        (Run::Menu(event), Run::Row(menus::Run::Ask(asked))) => event == asked,
+        (Run::Action(make), Run::Row(menus::Run::Command(command))) => make().partial_eq(&*command.action()),
+        _ => false,
+    }
 }
 
 /// The commands that help to find files and to choose among them. A window that answers a program's dialog has no others:

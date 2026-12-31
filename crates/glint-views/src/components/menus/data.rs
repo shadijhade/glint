@@ -15,6 +15,7 @@ use glint_core::newmenu::NewKind;
 use glint_core::openers::Opener;
 use glint_model::custom::CustomCommand;
 use glint_model::marks::{Label, Marks};
+use glint_model::menu_rows::MenuRows;
 use glint_model::plugins::Plugin;
 use gpui_kit::App;
 use std::collections::{HashMap, HashSet};
@@ -53,6 +54,8 @@ pub struct MenuData {
     pub quick_folders: Vec<String>,
     /// The commands the person added to the menus, from Settings (`custom_commands`), filled with them.
     pub custom: Vec<CustomCommand>,
+    /// What the person changed about the menus' rows, from Settings (`menu_rows`), filled with them.
+    pub rows: MenuRows,
     /// When the menu opened, Unix milliseconds: what `{now}` in their rows stands for, so a row does what it says.
     pub now: i64,
 }
@@ -77,13 +80,14 @@ impl MenuData {
             .unwrap_or_default();
     }
 
-    /// Takes the quick renames, the quick folders and the person's own commands of Settings, and the time now for the
-    /// rows of the first two.
+    /// Takes the quick renames, the quick folders, the person's own commands and their choice of rows from Settings, and
+    /// the time now for the rows of the first two.
     pub fn read_quick(&mut self, cx: &App) {
         if let Some(settings) = crate::state::try_settings(cx) {
             self.quick_renames.clone_from(&settings.quick_renames);
             self.quick_folders.clone_from(&settings.quick_folders);
             self.custom.clone_from(&settings.custom_commands);
+            self.rows.clone_from(&settings.menu_rows);
         }
         self.now = glint_model::format::now_ms();
     }

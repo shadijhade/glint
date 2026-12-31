@@ -17,11 +17,13 @@ pub mod filter;
 mod folder;
 
 pub mod head;
+mod hidden;
 mod in_dialog;
 mod item;
 pub(crate) mod kinds;
 mod open;
 mod opening;
+mod parts;
 pub(crate) mod plugins;
 pub mod quick;
 mod running;
@@ -50,6 +52,8 @@ mod tests_plugins;
 #[cfg(test)]
 mod tests_quick;
 #[cfg(test)]
+mod tests_rows;
+#[cfg(test)]
 mod tests_send_to;
 #[cfg(test)]
 mod tests_view;
@@ -66,6 +70,7 @@ pub(crate) use dropdown::{Dropdown, SAME_PRESS};
 pub use event::{CloudPin, CompressFormat, MenuEvent};
 pub use folder::{Connection, FolderCtx, FolderView, SidebarSeat, folder_menu};
 pub(crate) use folder::{can_reselect, reselect_label};
+pub use hidden::HiddenRow;
 pub use item::{ItemCtx, item_menu, shell_menu_fits};
 pub use kinds::on_disk;
 pub use open::{OpenMenu, Opens};
@@ -467,14 +472,9 @@ impl MenuHost {
         }
     }
 
-    /// The item menu for `chosen`, dressed, and what they are.
-    fn item_nodes(chosen: &[FileEntry], ctx: &mut ItemCtx, cx: &mut Context<Self>) -> Vec<Node> {
-        // With one item on screen, what isn't known about it is asked for at once; what is, is used now.
-        let probed = Self::probed_of(chosen, cx);
-        if let (Some(aware), [entry]) = (aware::try_shared(cx), chosen) {
-            aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(entry), cx));
-        }
-        ctx.probed.clone_from(&probed);
+    /// Takes what is known of `chosen` into `ctx`.
+    fn know(chosen: &[FileEntry], ctx: &mut ItemCtx, cx: &App) {
+        ctx.probed = Self::probed_of(chosen, cx);
         ctx.blocked = Self::blocked_of(chosen, cx);
         ctx.comes_apart = match (chosen, try_explorer(cx)) {
             ([only], Some(explorer)) if explorer.read(cx).can_take_out(only) => Some(only.clone()),
@@ -484,6 +484,16 @@ impl MenuHost {
             let chosen: Vec<&Path> = chosen.iter().map(|entry| &*entry.path).collect();
             explorer.read(cx).other_pane_for_archive(&chosen).is_some()
         });
+    }
+
+    /// The item menu for `chosen`, dressed, and what they are.
+    fn item_nodes(chosen: &[FileEntry], ctx: &mut ItemCtx, cx: &mut Context<Self>) -> Vec<Node> {
+        // With one item on screen, what isn't known about it is asked for at once; what is, is used now.
+        Self::know(chosen, ctx, cx);
+        let probed = ctx.probed.clone();
+        if let (Some(aware), [entry]) = (aware::try_shared(cx), chosen) {
+            aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(entry), cx));
+        }
         // A marks file on this PC's disks offers to bring its marks in.
         let movable = chosen.iter().all(on_disk);
         let extra: Vec<Node> = match (chosen, movable) {

@@ -3,6 +3,7 @@
 use super::{Cloud, Facts, entry_node, is_program, path_text};
 use crate::components::menus::folder::why_find;
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk, windows_reads};
+use crate::components::menus::parts::Parts;
 use crate::components::menus::spec::{Command, Entry, Node, Run, Switch, Task, separator, when};
 use crate::components::menus::{CloudPin, CompressFormat, MenuData, MenuEvent, custom, plugins, quick, send_to};
 use crate::components::sidebar::pins::MOST_AT_ONCE;
@@ -12,6 +13,7 @@ use crate::{actions, drops, notices, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
+use glint_model::menu_rows::{MenuHeading, MenuRow as Row};
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
 use glint_model::store::{ArchiveSettings, PinKind};
 use glint_model::text::shortened;
@@ -111,7 +113,7 @@ impl Facts<'_> {
     }
 
     /// The rows the menu leads with: Open, where the item is, archives and folders in tabs.
-    pub(super) fn lead_open_rows(&self, m: &mut Vec<Option<Node>>) {
+    pub(super) fn lead_open_rows(&self, m: &mut Parts) {
         let Facts {
             c,
             one,
@@ -121,7 +123,8 @@ impl Facts<'_> {
             ..
         } = *self;
         let browses = self.browses();
-        m.push(Some(
+        m.row(
+            Row::Open,
             Entry::command(
                 if let Some(app) = self.opens_in() {
                     t!("Open in {app}", app = isolate(app.to_string()))
@@ -142,32 +145,35 @@ impl Facts<'_> {
                 Command::Open,
             )
             .node(),
-        ));
+        );
         // Search results, Recent and the Gallery show files from everywhere: the way to the folder is next to Open.
         if let Some(e) = one.filter(|_| c.find || is_recent(&c.folder) || is_gallery(&c.folder)) {
-            m.push(Some(
+            m.row(
+                Row::FileLocation,
                 Entry::ask(
                     t!("Open file location"),
                     IconName::FolderInput,
                     MenuEvent::OpenFileLocation { path: e.path.clone() },
                 )
                 .node(),
-            ));
+            );
         }
         if is_recent(&c.folder) && !c.find {
-            m.push(Some(
+            m.row(
+                Row::ForgetRecent,
                 Entry::ask(
                     t!("Remove from Recent"),
                     IconName::ClockArrowLeft,
                     MenuEvent::ForgetRecent { paths: paths.clone() },
                 )
                 .node(),
-            ));
+            );
         }
         self.archive_rows(m);
         // Several folders open in tabs; one folder in a tab, beside this pane, or in a terminal.
         if one.is_none() && !folders.is_empty() {
-            m.push(Some(
+            m.row(
+                Row::NewTab,
                 Entry::task(
                     if folders.len() > 1 {
                         plural_sentence(
@@ -185,10 +191,10 @@ impl Facts<'_> {
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
-            ));
+            );
             // As tiles of one tab: as many as there is room to see something in.
             if !self.closed && folders.len() <= drops::MOST_FOLDERS && !folders.iter().any(|f| is_recycled(f)) {
-                m.push(Some(self.side_by_side(folders)));
+                m.row(Row::SideBySide, self.side_by_side(folders));
             }
         }
     }
@@ -207,7 +213,7 @@ impl Facts<'_> {
     }
 
     /// What an archive file offers: its extracted folder, extracting it here, and opening it with its app.
-    fn archive_rows(&self, m: &mut Vec<Option<Node>>) {
+    fn archive_rows(&self, m: &mut Parts) {
         let Facts {
             c,
             fixed,
@@ -222,7 +228,8 @@ impl Facts<'_> {
             .and(c.probed.as_ref())
             .and_then(|probed| probed.extracted.clone().flatten())
         {
-            m.push(Some(
+            m.row(
+                Row::Extracted,
                 Entry::task(
                     t!("Open extracted folder"),
                     IconName::FolderOpen,
@@ -230,20 +237,22 @@ impl Facts<'_> {
                     Task::OpenExtracted(Location::parse(&folder)),
                 )
                 .node(),
-            ));
+            );
         }
         if let Some(e) = archive_file.filter(|_| !fixed) {
-            m.push(Some(
+            m.row(
+                Row::Extract,
                 Entry::ask(
                     t!("Extract here"),
                     IconName::ArchiveRestore,
                     MenuEvent::ExtractHere { path: e.path.clone() },
                 )
                 .node(),
-            ));
+            );
         }
         if let Some(e) = archive_file.filter(|_| !closed) {
-            m.push(Some(
+            m.row(
+                Row::ItsApp,
                 Entry::ask(
                     t!("Open with its app"),
                     IconName::AppWindow,
@@ -253,12 +262,12 @@ impl Facts<'_> {
                     },
                 )
                 .node(),
-            ));
+            );
         }
     }
 
     /// The rows that follow: a folder in a pane or a terminal, a file in an app or the editor, Quick Look.
-    pub(super) fn lead_app_rows(&self, m: &mut Vec<Option<Node>>) {
+    pub(super) fn lead_app_rows(&self, m: &mut Parts) {
         let Facts {
             c,
             one,
@@ -267,7 +276,8 @@ impl Facts<'_> {
             ..
         } = *self;
         if let Some(e) = folder_one {
-            m.push(Some(
+            m.row(
+                Row::NewTab,
                 Entry::task(
                     t!("Open in new tab"),
                     IconName::SquarePlus,
@@ -275,11 +285,12 @@ impl Facts<'_> {
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
-            ));
+            );
         }
         if let Some(e) = folder_one.filter(|e| !closed && !is_recycled(e)) {
             if c.split {
-                m.push(Some(
+                m.row(
+                    Row::OtherPane,
                     Entry::task(
                         t!("Open in the other pane"),
                         IconName::ArrowRightLeft,
@@ -289,21 +300,22 @@ impl Facts<'_> {
                         },
                     )
                     .node(),
-                ));
+                );
             }
             if !c.split || c.tiles {
-                m.push(Some(self.side_by_side(&[e])));
+                m.row(Row::SideBySide, self.side_by_side(&[e]));
             }
         }
         if let Some(e) = folder_one.filter(|_| self.in_reach()) {
-            m.push(Some(
+            m.row(
+                Row::Terminal,
                 Entry::task(
                     t!("Open in Terminal"),
                     IconName::SquareTerminal,
                     Task::OpenTerminal(Location::from_path(&e.path)),
                 )
                 .node(),
-            ));
+            );
         }
         // A file: choose the app, or the editor Settings names, then a look at it.
         if let Some(e) = one.filter(|e| !e.dir && !closed && !is_archive_file(e)) {
@@ -316,10 +328,11 @@ impl Facts<'_> {
             } else {
                 Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
             };
-            m.push(Some(run.node()));
+            m.row(Row::OpenWith, run.node());
         }
         if let Some(e) = one.filter(|e| !e.dir && !closed && !c.editor_name.is_empty()) {
-            m.push(Some(
+            m.row(
+                Row::Editor,
                 Entry::ask(
                     t!("Open with {editor}", editor = c.editor_name),
                     IconName::Code,
@@ -330,18 +343,19 @@ impl Facts<'_> {
                     },
                 )
                 .node(),
-            ));
+            );
         }
         if one.is_some_and(|e| !e.dir) {
-            m.push(Some(
+            m.row(
+                Row::QuickLook,
                 Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node(),
-            ));
+            );
         }
     }
 
     /// The commands the person added and those of plugins, between lines of their own, for items another program can
     /// reach.
-    pub(super) fn custom_rows(&self, m: &mut Vec<Option<Node>>) {
+    pub(super) fn custom_rows(&self, m: &mut Parts) {
         let MenuData {
             custom: added,
             plugins: found,
@@ -355,21 +369,21 @@ impl Facts<'_> {
         let items = LazyCell::new(|| custom::items(self.targets));
         let targets = || Arc::clone(&items);
         let mut rows = custom::rows(added, menu, targets);
-        rows.extend(plugins::rows(
+        rows.append(plugins::rows(
             found,
             plugins::in_menu_of(menu, self.targets, around),
             targets,
         ));
         // A line with nothing to set apart would stay over a heading.
         if !rows.is_empty() {
-            m.push(Some(separator()));
-            m.extend(rows);
-            m.push(Some(separator()));
+            m.line();
+            m.append(rows);
+            m.line();
         }
     }
 
     /// What kind of thing it is: a heading and the rows of each kind that applies to the items.
-    pub(super) fn kind_sections(&self) -> Vec<Option<Node>> {
+    pub(super) fn kind_sections(&self, sections: &mut Parts) {
         let Facts {
             targets,
             one,
@@ -381,61 +395,65 @@ impl Facts<'_> {
             .filter(|e| is_picture_file(e) || can_rotate(e) || can_wallpaper(e) || windows_reads(e))
             .count();
         let any_picture = pic_count > 0;
-        let mut sections: Vec<Option<Node>> = Vec::new();
-
         if any_picture {
-            sections.push(Some(Node::Heading(if pic_count > 1 {
-                t!("Pictures")
-            } else {
-                t!("Picture")
-            })));
+            let words = if pic_count > 1 { t!("Pictures") } else { t!("Picture") };
+            sections.heading(MenuHeading::Picture, words);
             let rotate_paths: Arc<[PathBuf]> = rotatable.iter().map(|e| e.path.clone()).collect();
-            sections.push(when(!rotatable.is_empty(), || {
-                entry_node(Entry::ask(
-                    t!("Rotate right"),
-                    IconName::RotateCwSquare,
-                    MenuEvent::Rotate {
-                        paths: rotate_paths.clone(),
-                        turn: QuarterTurn::Clockwise,
-                    },
-                ))
-            }));
-            sections.push(when(!rotatable.is_empty(), || {
-                entry_node(Entry::ask(
-                    t!("Rotate left"),
-                    IconName::RotateCcwSquare,
-                    MenuEvent::Rotate {
-                        paths: rotate_paths.clone(),
-                        turn: QuarterTurn::Counterclockwise,
-                    },
-                ))
-            }));
+            sections.row(
+                Row::RotateRight,
+                when(!rotatable.is_empty(), || {
+                    entry_node(Entry::ask(
+                        t!("Rotate right"),
+                        IconName::RotateCwSquare,
+                        MenuEvent::Rotate {
+                            paths: rotate_paths.clone(),
+                            turn: QuarterTurn::Clockwise,
+                        },
+                    ))
+                }),
+            );
+            sections.row(
+                Row::RotateLeft,
+                when(!rotatable.is_empty(), || {
+                    entry_node(Entry::ask(
+                        t!("Rotate left"),
+                        IconName::RotateCcwSquare,
+                        MenuEvent::Rotate {
+                            paths: rotate_paths.clone(),
+                            turn: QuarterTurn::Counterclockwise,
+                        },
+                    ))
+                }),
+            );
             if let Some(e) = one.filter(|e| can_wallpaper(e)) {
-                sections.push(Some(
+                sections.row(
+                    Row::Desktop,
                     Entry::ask(
                         t!("Set as desktop background"),
                         IconName::Wallpaper,
                         MenuEvent::SetWallpaper { path: e.path.clone() },
                     )
                     .node(),
-                ));
+                );
             }
-            sections.push(one.filter(|e| windows_reads(e)).map(|e| {
-                Entry::ask(
-                    t!("Copy the text in it"),
-                    IconName::ScanText,
-                    MenuEvent::CopyTextIn { path: path_text(e) },
-                )
-                .node()
-            }));
+            sections.row(
+                Row::TextInPicture,
+                one.filter(|e| windows_reads(e)).map(|e| {
+                    Entry::ask(
+                        t!("Copy the text in it"),
+                        IconName::ScanText,
+                        MenuEvent::CopyTextIn { path: path_text(e) },
+                    )
+                    .node()
+                }),
+            );
         }
 
-        self.program_and_cloud_rows(&mut sections);
-        sections
+        self.program_and_cloud_rows(sections);
     }
 
     /// Programs, disk images and cloud files.
-    fn program_and_cloud_rows(&self, sections: &mut Vec<Option<Node>>) {
+    fn program_and_cloud_rows(&self, sections: &mut Parts) {
         let Facts {
             c,
             one,
@@ -446,7 +464,9 @@ impl Facts<'_> {
         } = *self;
         // Programs, scripts and installers: Windows asks for administrator approval.
         let loose = |e: &&FileEntry| !e.dir && self.in_reach() && !is_recycle_bin(&c.folder);
-        let program_rows: Vec<Option<Node>> = vec![
+        let mut program_rows = Parts::default();
+        program_rows.row(
+            Row::AsAdmin,
             one.filter(|e| loose(e) && is_program(&e.name)).map(|e| {
                 Entry::task(
                     t!("Run as administrator"),
@@ -455,7 +475,10 @@ impl Facts<'_> {
                 )
                 .node()
             }),
-            // Unblock takes the downloaded-from-the-internet mark off every file listed.
+        );
+        // Unblock takes the downloaded-from-the-internet mark off every file listed.
+        program_rows.row(
+            Row::Unblock,
             when(!blocked.is_empty(), || {
                 entry_node(Entry::ask(
                     if blocked.len() > 1 {
@@ -469,21 +492,23 @@ impl Facts<'_> {
                     },
                 ))
             }),
-        ];
-        if program_rows.iter().any(Option::is_some) {
-            sections.push(Some(Node::Heading(t!("Program"))));
-            sections.extend(program_rows);
+        );
+        if !program_rows.is_empty() {
+            sections.heading(MenuHeading::Program, t!("Program"));
+            sections.append(program_rows);
         }
 
         if let Some(e) = one.filter(|e| is_disk_image(e) && !fixed) {
-            sections.push(Some(Node::Heading(t!("Disk image"))));
-            sections.push(Some(
+            sections.heading(MenuHeading::DiskImage, t!("Disk image"));
+            sections.row(
+                Row::Mount,
                 Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node(),
-            ));
+            );
         }
         if let Some(Cloud { kept, freed }) = cloud {
-            sections.push(Some(Node::Heading(t!("Cloud file"))));
-            sections.push(Some(
+            sections.heading(MenuHeading::Cloud, t!("Cloud file"));
+            sections.row(
+                Row::KeepOnDevice,
                 Entry::ask(
                     t!("Always keep on this device"),
                     IconName::CloudDownload,
@@ -494,8 +519,9 @@ impl Facts<'_> {
                 )
                 .checked(kept)
                 .node(),
-            ));
-            sections.push(Some(
+            );
+            sections.row(
+                Row::FreeSpace,
                 Entry::ask(
                     t!("Free up space"),
                     IconName::CloudOff,
@@ -506,13 +532,13 @@ impl Facts<'_> {
                 )
                 .disabled_because(freed, Some(&t!("It is online only already")))
                 .node(),
-            ));
+            );
         }
     }
 
     /// Organize: send to, copy and move to the other pane, into a new folder and out of one, compress, compare and
     /// rename.
-    pub(super) fn organize_rows(&self, m: &mut Vec<Option<Node>>) {
+    pub(super) fn organize_rows(&self, m: &mut Parts) {
         let Facts {
             c,
             one,
@@ -525,7 +551,7 @@ impl Facts<'_> {
         let other = self.other();
         // Not in the Recycle Bin's menu (it has its own), and not for what can't be moved or copied from here.
         if !fixed {
-            m.push(Some(send_to::menu(&self.target_paths(), why_kept.as_ref())));
+            m.row(Row::SendTo, send_to::menu(&self.target_paths(), why_kept.as_ref()));
         }
         if c.split {
             let name = c.other_folder.as_deref();
@@ -533,7 +559,8 @@ impl Facts<'_> {
                 Some(name) => t!("Copy to “{name}” in the other pane", name = name),
                 None => t!("Copy to the other pane"),
             });
-            m.push(Some(
+            m.row(
+                Row::CopyAcross,
                 Entry::ask(
                     copy,
                     IconName::CopyPlus,
@@ -545,12 +572,13 @@ impl Facts<'_> {
                 .in_full(in_full)
                 .disabled_because(!other, why_no_other.as_ref())
                 .node(),
-            ));
+            );
             let (go, in_full) = named(name, |name| match name {
                 Some(name) => t!("Move to “{name}” in the other pane", name = name),
                 None => t!("Move to the other pane"),
             });
-            m.push(Some(
+            m.row(
+                Row::MoveAcross,
                 Entry::ask(
                     go,
                     IconName::FolderOutput,
@@ -562,13 +590,13 @@ impl Facts<'_> {
                 .in_full(in_full)
                 .disabled_because(!other || kept, if other { why_kept } else { why_no_other }.as_ref())
                 .node(),
-            ));
+            );
         }
         // A folder is mostly made for several items; for one the row is under More.
         if one.is_none() {
-            m.push(self.new_folder_row());
+            m.row(Row::GroupMany, self.new_folder_row());
         }
-        m.push(self.take_out_row());
+        m.row(Row::TakeOut, self.take_out_row());
     }
 
     /// Why nothing goes into a new folder here, or out of one: it can't be changed, or a search shows items of many
@@ -620,7 +648,7 @@ impl Facts<'_> {
     }
 
     /// Compress, compare and batch rename.
-    pub(super) fn compress_and_compare_rows(&self, m: &mut Vec<Option<Node>>) {
+    pub(super) fn compress_and_compare_rows(&self, m: &mut Parts) {
         let Facts {
             c,
             targets,
@@ -635,12 +663,13 @@ impl Facts<'_> {
         // The archive goes beside what is in it.
         let changes = !kept && self.in_reach();
         if changes {
-            m.push(Some(self.compress_menu()));
+            m.row(Row::Compress, self.compress_menu());
         }
         if let Some((a, b)) = pair {
             let compare = |a: &str, b: &str| t!("Compare “{a}” and “{b}”", a = a, b = b);
             let (short_a, short_b) = both_short(&a.name, &b.name);
-            m.push(Some(
+            m.row(
+                Row::Compare,
                 Entry::ask(
                     compare(&short_a, &short_b),
                     IconName::GitCompareArrows,
@@ -652,7 +681,7 @@ impl Facts<'_> {
                 .in_full(compare(&a.name, &b.name))
                 .hint_of(Command::CompareFiles)
                 .node(),
-            ));
+            );
         }
         let compare_with = |other: &FileEntry| {
             named(Some(&other.name), |name| {
@@ -669,12 +698,13 @@ impl Facts<'_> {
                 (path_text(chosen), path_text(e))
             };
             let (label, in_full) = compare_with(chosen);
-            m.push(Some(
+            m.row(
+                Row::Compare,
                 Entry::ask(label, IconName::GitCompareArrows, MenuEvent::Compare { left, right })
                     .in_full(in_full)
                     .hint_of(Command::CompareFiles)
                     .node(),
-            ));
+            );
         }
         if let (Some(e), Some(other)) = (one, namesake) {
             let (left, right) = if c.reads_first {
@@ -686,19 +716,20 @@ impl Facts<'_> {
             let entry =
                 Entry::ask(label, IconName::GitCompareArrows, MenuEvent::Compare { left, right }).in_full(in_full);
             // Ctrl+M compares the pair it can tell; with two ways to compare it is the other one's.
-            m.push(Some(
+            m.row(
+                Row::Compare,
                 if other_chosen.is_some() {
                     entry
                 } else {
                     entry.hint_of(Command::CompareFiles)
                 }
                 .node(),
-            ));
+            );
         }
         if one.is_none() && changes {
-            m.push(Some(rename_many(n).node()));
+            m.row(Row::RenameMany, rename_many(n).node());
             // Beside it, as renaming many is what the menu is for; one item's is under More.
-            m.push(quick::rename_as_menu(targets, &c.data));
+            m.row(Row::RenameManyAs, quick::rename_as_menu(targets, &c.data));
         }
     }
 

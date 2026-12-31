@@ -69,7 +69,7 @@ pub(crate) trait HoldsFiles: Sized + 'static {
 }
 
 /// How fast a view `height` high scrolls under files held `y` below its top, all in rem (up below zero).
-fn edge_speed(y: f32, height: f32) -> f32 {
+pub(crate) fn edge_speed(y: f32, height: f32) -> f32 {
     if height <= 0. {
         return 0.;
     }
