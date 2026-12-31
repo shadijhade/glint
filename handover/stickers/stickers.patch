@@ -1,0 +1,1734 @@
+diff --git a/crates/glint-kit/src/art/stickers.rs b/crates/glint-kit/src/art/stickers.rs
+index ecffc1e0f..8bfe98f5f 100644
+--- a/crates/glint-kit/src/art/stickers.rs
++++ b/crates/glint-kit/src/art/stickers.rs
+@@ -297,6 +297,12 @@ pub fn sticker_box(sticker: &Sticker, cx: &App) -> Option<Bounds<Pixels>> {
+     Some(place_of(sticker, room_of(sticker.on)?, sides_of(sticker, cx)))
+ }
+ 
++/// The room in the window that the stickers on `layer` had when they were drawn last. `None` while there was none.
++#[must_use]
++pub fn sticker_room(layer: StickOn) -> Option<Bounds<Pixels>> {
++    room_of(layer).map(|room| room.whole)
++}
++
+ /// Puts `sticker` where its box begins `at` in the window, at its left and its top: at the spot nearest to it there, so that it
+ /// stays where it looks to be when the window gets another size.
+ pub fn put_sticker(sticker: &mut Sticker, at: Point<Pixels>, cx: &App) {
+diff --git a/crates/glint-model/src/style/craft.rs b/crates/glint-model/src/style/craft.rs
+index fbfcc445e..b18854375 100644
+--- a/crates/glint-model/src/style/craft.rs
++++ b/crates/glint-model/src/style/craft.rs
+@@ -1,15 +1,17 @@
+ //! What a look is made with by hand: the wheel that its colors are chosen on, the ways that one of them goes over to
+ //! others, the eyes that it is looked at with, the blocks that a picture behind the window is made of, what drifts over
+-//! it, the times of the day and the kinds of places that it is another at. Glint's window draws these and lets the person
+-//! drag what is on them, so that the look changes as fast as the screen is drawn; whoever made the page hears where the
+-//! handles are then.
++//! it, the times of the day and the kinds of places that it is another at, and the handles that its light and what is
++//! stuck on it have in the window itself. Glint's window draws these and lets the person drag what is on them, so that the
++//! look changes as fast as the screen is drawn; whoever made the page hears where the handles are then.
+ 
+ pub mod blend;
+ pub mod blocks;
+ pub mod day;
++pub mod light;
+ pub mod places;
+ pub mod read;
+ mod sight;
++pub mod snap;
+ pub mod specks;
+ pub mod wheel;
+ 
+diff --git a/crates/glint-model/src/style/craft/light.rs b/crates/glint-model/src/style/craft/light.rs
+new file mode 100644
+index 000000000..884ac88ab
+--- /dev/null
++++ b/crates/glint-model/src/style/craft/light.rs
+@@ -0,0 +1,93 @@
++//! The light of a look as something that is taken hold of in the window: a place that it comes from, which says its
++//! shape, and an arrow from there whose length is its strength.
++
++use super::super::GlowShape;
++use crate::num::saturating_u8;
++use crate::wallpaper::Percent;
++
++/// How long the arrow of the weakest light is, in pixels, and how much longer that of the strongest.
++const LONG: (f32, f32) = (34., 150.);
++
++/// The place that a light of `shape` is taken hold of at, from 0 at the start and the top of the window to 1 at its end
++/// and its foot.
++#[must_use]
++pub const fn place(shape: GlowShape) -> (f32, f32) {
++    match shape {
++        GlowShape::Corner => (0., 0.),
++        GlowShape::Lamp => (0.5, 0.),
++        GlowShape::Horizon => (0.5, 1.),
++        // The first of the two is where one alone is.
++        GlowShape::Corners => (1., 1.),
++        GlowShape::Whole => (0.5, 0.5),
++    }
++}
++
++/// The shape of a light that comes from the place nearest to this one, in a window that is so many times as wide as it
++/// is high.
++#[must_use]
++pub fn nearest((across, down): (f32, f32), ratio: f32) -> GlowShape {
++    let far = |shape: &GlowShape| {
++        let (x, y) = place(*shape);
++        ((across - x) * ratio).hypot(down - y)
++    };
++    let all = GlowShape::ALL.iter().copied();
++    all.min_by(|one, other| far(one).total_cmp(&far(other)))
++        .unwrap_or_default()
++}
++
++/// The way that the arrow of a light of `shape` goes, across and down: into the window, and one long.
++#[must_use]
++pub fn toward(shape: GlowShape) -> (f32, f32) {
++    const HALF: f32 = std::f32::consts::FRAC_1_SQRT_2;
++    match shape {
++        GlowShape::Corner => (HALF, HALF),
++        GlowShape::Lamp => (0., 1.),
++        GlowShape::Horizon => (0., -1.),
++        GlowShape::Corners => (-HALF, -HALF),
++        GlowShape::Whole => (1., 0.),
++    }
++}
++
++/// How long the arrow of a light is that is so `strong`, in pixels.
++#[must_use]
++pub fn long(strong: Percent) -> f32 {
++    LONG.0 + LONG.1 * strong.share()
++}
++
++/// How strong a light of `shape` is whose arrow is dragged to `end`, so many pixels across and down from where it
++/// begins.
++#[must_use]
++pub fn strong(shape: GlowShape, end: (f32, f32)) -> Percent {
++    let way = toward(shape);
++    let far = end.0 * way.0 + end.1 * way.1;
++    Percent::new(saturating_u8(((far - LONG.0) / LONG.1 * 100.).round().clamp(0., 100.)))
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_light_has_the_shape_of_the_place_it_is_dragged_to() {
++        for shape in GlowShape::ALL {
++            assert_eq!(nearest(place(*shape), 1.6), *shape);
++        }
++        assert_eq!(nearest((0.45, 0.1), 1.6), GlowShape::Lamp);
++        assert_eq!(nearest((0.1, 0.9), 1.6), GlowShape::Horizon);
++        assert_eq!(nearest((0.95, 0.7), 1.6), GlowShape::Corners);
++    }
++
++    #[test]
++    fn its_arrow_is_as_long_as_it_is_strong() {
++        for shape in GlowShape::ALL {
++            let way = toward(*shape);
++            assert!((way.0.hypot(way.1) - 1.).abs() < 1e-6, "{shape:?}");
++            for strength in [0, 1, 50, 100] {
++                let strength = Percent::new(strength);
++                let far = long(strength);
++                assert_eq!(strong(*shape, (way.0 * far, way.1 * far)), strength, "{shape:?}");
++            }
++            assert_eq!(strong(*shape, (-way.0 * 90., -way.1 * 90.)), Percent::NONE);
++        }
++    }
++}
+diff --git a/crates/glint-model/src/style/craft/snap.rs b/crates/glint-model/src/style/craft/snap.rs
+new file mode 100644
+index 000000000..4a21627e3
+--- /dev/null
++++ b/crates/glint-model/src/style/craft/snap.rs
+@@ -0,0 +1,206 @@
++//! Lines that something keeps to while it is moved by hand: the edges and the middle of what it is on, and those of the
++//! others there. It goes to one that it comes near to, and whoever shows it draws that line meanwhile.
++
++/// How near something comes to a line before it goes there, in pixels.
++pub const NEAR: f32 = 6.;
++
++/// Something with four sides, in pixels.
++#[derive(Debug, Clone, Copy, PartialEq, Default)]
++pub struct Frame {
++    /// Its left side.
++    pub left: f32,
++    /// Its top.
++    pub top: f32,
++    /// How wide it is.
++    pub wide: f32,
++    /// How high it is.
++    pub high: f32,
++}
++
++impl Frame {
++    /// The smallest one that has all of these in it. `None` of none.
++    #[must_use]
++    pub fn round(all: impl IntoIterator<Item = Self>) -> Option<Self> {
++        all.into_iter().reduce(|one, other| {
++            let (left, top) = (one.left.min(other.left), one.top.min(other.top));
++            let right = (one.left + one.wide).max(other.left + other.wide);
++            let foot = (one.top + one.high).max(other.top + other.high);
++            Self {
++                left,
++                top,
++                wide: right - left,
++                high: foot - top,
++            }
++        })
++    }
++
++    /// Its left side, its middle and its right side.
++    const fn across(self) -> [f32; 3] {
++        [self.left, self.left + self.wide / 2., self.left + self.wide]
++    }
++
++    /// Its top, its middle and its foot.
++    const fn down(self) -> [f32; 3] {
++        [self.top, self.top + self.high / 2., self.top + self.high]
++    }
++}
++
++/// Where something goes by itself, and the lines it is on then.
++#[derive(Debug, Clone, Copy, PartialEq, Default)]
++pub struct Snap {
++    /// How far to the right and down it goes.
++    pub by: (f32, f32),
++    /// The line from the top to the foot that it is on, by how far it is from the left.
++    pub across: Option<f32>,
++    /// The line from side to side that it is on, by how far down it is.
++    pub down: Option<f32>,
++}
++
++/// Has `held` go to the nearest line of `others` that it is near to, each way. Its sides and its middle all go to lines,
++/// and where two are as near, the first one of `others` has it.
++#[must_use]
++pub fn to_lines(held: Frame, others: &[Frame]) -> Snap {
++    let nearest = |own: [f32; 3], lines: fn(Frame) -> [f32; 3]| {
++        let lines = others.iter().flat_map(|other| lines(*other));
++        let ways = lines.flat_map(|line| own.map(|own| (line - own, line)));
++        let near = ways.filter(|(way, _)| way.abs() <= NEAR);
++        near.min_by(|(one, _), (other, _)| one.abs().total_cmp(&other.abs()))
++    };
++    let (across, down) = (
++        nearest(held.across(), Frame::across),
++        nearest(held.down(), Frame::down),
++    );
++    let way = |found: Option<(f32, f32)>| found.map_or(0., |(way, _)| way);
++    let line = |found: Option<(f32, f32)>| found.map(|(_, line)| line);
++    Snap {
++        by: (way(across), way(down)),
++        across: line(across),
++        down: line(down),
++    }
++}
++
++/// Where a few things are put next to each other.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Align {
++    /// Their left sides are on one line.
++    Left,
++    /// Their middles are, from the top to the foot.
++    Center,
++    /// Their right sides are.
++    Right,
++    /// Their tops are.
++    Top,
++    /// Their middles are, from side to side.
++    Middle,
++    /// Their feet are.
++    Foot,
++    /// There is as much between any two that are next to each other, from the left to the right.
++    Spread,
++    /// There is, from the top to the foot.
++    SpreadDown,
++}
++
++impl Align {
++    /// Every one.
++    pub const ALL: [Self; 8] = [
++        Self::Left,
++        Self::Center,
++        Self::Right,
++        Self::Top,
++        Self::Middle,
++        Self::Foot,
++        Self::Spread,
++        Self::SpreadDown,
++    ];
++
++    /// How many there have to be for it to do anything.
++    #[must_use]
++    pub const fn least(self) -> usize {
++        match self {
++            Self::Spread | Self::SpreadDown => 3,
++            _ => 2,
++        }
++    }
++
++    /// The left side and the top that each of `all` has then, in their order.
++    #[must_use]
++    pub fn of(self, all: &[Frame]) -> Vec<(f32, f32)> {
++        let Some(whole) = Frame::round(all.iter().copied()) else {
++            return Vec::new();
++        };
++        let spread = |start: fn(&Frame) -> f32, long: fn(&Frame) -> f32| {
++            let mut order: Vec<usize> = (0..all.len()).collect();
++            let middle = |nth: &usize| all.get(*nth).map_or(0., |one| start(one) + long(one) / 2.);
++            order.sort_by(|one, other| middle(one).total_cmp(&middle(other)));
++            // What isn't one of them is shared out between them.
++            let filled: f32 = all.iter().map(long).sum();
++            let gaps = crate::num::nearest_f32(all.len().saturating_sub(1).max(1));
++            let gap = (long(&whole) - filled) / gaps;
++            let mut from = start(&whole);
++            let mut starts = vec![0.; all.len()];
++            for nth in order {
++                if let (Some(one), Some(at)) = (all.get(nth), starts.get_mut(nth)) {
++                    *at = from;
++                    from += long(one) + gap;
++                }
++            }
++            starts
++        };
++        let each = |place: fn(Frame, Frame) -> (f32, f32)| all.iter().map(|one| place(*one, whole)).collect();
++        match self {
++            Self::Left => each(|one, whole| (whole.left, one.top)),
++            Self::Center => each(|one, whole| (whole.left + (whole.wide - one.wide) / 2., one.top)),
++            Self::Right => each(|one, whole| (whole.left + whole.wide - one.wide, one.top)),
++            Self::Top => each(|one, whole| (one.left, whole.top)),
++            Self::Middle => each(|one, whole| (one.left, whole.top + (whole.high - one.high) / 2.)),
++            Self::Foot => each(|one, whole| (one.left, whole.top + whole.high - one.high)),
++            Self::Spread => {
++                let starts = spread(|one| one.left, |one| one.wide);
++                starts.into_iter().zip(all).map(|(left, one)| (left, one.top)).collect()
++            }
++            Self::SpreadDown => {
++                let starts = spread(|one| one.top, |one| one.high);
++                starts.into_iter().zip(all).map(|(top, one)| (one.left, top)).collect()
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const fn frame(left: f32, top: f32, wide: f32, high: f32) -> Frame {
++        Frame { left, top, wide, high }
++    }
++
++    #[test]
++    fn what_comes_near_a_line_goes_there_and_what_is_far_stays() {
++        let room = frame(0., 0., 1000., 600.);
++        let other = frame(200., 100., 50., 50.);
++        // Its middle is four pixels beside the room's, and nothing is near it down.
++        let snap = to_lines(frame(454., 220., 100., 40.), &[room, other]);
++        assert_eq!((snap.by, snap.across, snap.down), ((-4., 0.), Some(500.), None));
++        // Its right side is near the left one of another, and its top near that one's.
++        let snap = to_lines(frame(147., 97., 50., 20.), &[room, other]);
++        assert_eq!((snap.by, snap.across, snap.down), ((3., 3.), Some(200.), Some(100.)));
++        let far = to_lines(frame(300., 200., 50., 50.), &[room, other]);
++        assert_eq!(far, Snap::default());
++        assert_eq!(to_lines(room, &[]), Snap::default());
++    }
++
++    #[test]
++    fn a_few_things_are_put_on_one_line_or_as_far_from_each_other() {
++        let all = [frame(0., 0., 10., 10.), frame(100., 40., 20., 20.), frame(30., 5., 30., 30.)];
++        assert_eq!(Align::Left.of(&all), [(0., 0.), (0., 40.), (0., 5.)]);
++        assert_eq!(Align::Center.of(&all), [(55., 0.), (50., 40.), (45., 5.)]);
++        assert_eq!(Align::Right.of(&all), [(110., 0.), (100., 40.), (90., 5.)]);
++        assert_eq!(Align::Top.of(&all), [(0., 0.), (100., 0.), (30., 0.)]);
++        assert_eq!(Align::Middle.of(&all), [(0., 25.), (100., 20.), (30., 15.)]);
++        assert_eq!(Align::Foot.of(&all), [(0., 50.), (100., 40.), (30., 30.)]);
++        // The first and the last stay where they are, and what is between them is in the middle of the rest.
++        assert_eq!(Align::Spread.of(&all), [(0., 0.), (100., 40.), (40., 5.)]);
++        assert_eq!(Align::SpreadDown.of(&all), [(0., 0.), (100., 40.), (30., 10.)]);
++        assert!(Align::ALL.iter().all(|align| align.of(&[]).is_empty()));
++    }
++}
+diff --git a/crates/glint-views/src/components/style/stick.rs b/crates/glint-views/src/components/style/stick.rs
+index adf77ad49..840e11f61 100644
+--- a/crates/glint-views/src/components/style/stick.rs
++++ b/crates/glint-views/src/components/style/stick.rs
+@@ -1,42 +1,43 @@
+ //! Stickers: what is stuck on the window, moved, sized and turned where it is.
+ //!
+-//! The panel ([`Stick`]) lists them and has what there is to choose about the chosen one. While it shows, each of them can be
+-//! taken hold of in the window itself ([`Stick::handles`]).
++//! The panel ([`Stick`]) lists them and has what there is to choose about the chosen one, or what is done with a few that
++//! are chosen together. While it shows, each of them can be taken hold of in the window itself ([`Stick::handles`]).
+ 
+ use super::choose::{Chooser, Chosen};
+-use super::point::begins_at;
+ use crate::components::settings::level::Level;
+ use crate::components::settings::mixer::{Mixed, Mixer};
+ use crate::components::settings::widgets::{self, setting_row, stacked_row};
+ use crate::kit::prelude::*;
+ use crate::{art, i18n, state, t, theme};
+-use glint_model::num::{nearest_f64, saturating_i16, saturating_u8, saturating_u16};
++use glint_model::num::{saturating_i16, saturating_u8, saturating_u16};
+ use glint_model::store::Settings;
+-use glint_model::style::{Ink, Motif, Moves, Role as Tint, Spot, StickOn, Sticker, Stickers};
++use glint_model::style::{Ink, Motif, Role as Tint, Spot, StickOn, Sticker, Stickers};
+ use glint_model::wallpaper::Percent;
+ use std::cell::Cell;
+ use std::rc::Rc;
+ 
++mod more;
++mod window;
++
++use more::MoreLevels;
++use window::Held;
++
+ /// Half way: not turned at all.
+ const HALF: Percent = Percent::new(50);
+-/// How large the dot is that a sticker is sized or turned by.
+-const DOT: f32 = 14.;
+-/// How far over its outline the dot is that a sticker is turned by.
+-const TURN_AT: f32 = 26.;
+ /// How far a new one is from the one before it, so that it isn't on it.
+ const APART: i16 = 28;
+ /// How far an arrow moves one with Shift. Without it, a pixel.
+ const STRIDE: f32 = 10.;
+ 
+-/// What the pointer holds a sticker by.
+-#[derive(Clone, Copy, Debug, PartialEq)]
+-enum Hold {
+-    /// Itself: how far from its corner.
+-    Whole(Point<Pixels>),
+-    /// The dot that sizes it: how far that was from its middle, and how large it was.
+-    Size(f32, u16),
+-    /// The dot that turns it: at which angle that was, and how far it was turned.
+-    Turn(f32, i16),
++/// What a picture is chosen for.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum For {
++    /// A new sticker.
++    New,
++    /// The chosen one, in the place of its own.
++    Picture,
++    /// The chosen one, which shows it after the others.
++    Frame,
+ }
+ 
+ /// The stickers there are, and what there is to choose about one.
+@@ -45,12 +46,14 @@ pub(crate) struct Stick {
+     focus: FocusHandle,
+     /// The one that is being changed, by its place among them.
+     chosen: Option<usize>,
+-    /// What a new one is chosen in, while it is open, or another picture for the chosen one.
+-    choosing: Option<(bool, Entity<Chooser>, Subscription)>,
++    /// Others that go along with it.
++    along: Vec<usize>,
++    /// What a picture is chosen in, while it is open.
++    choosing: Option<(For, Entity<Chooser>, Subscription)>,
+     /// How large, how far turned and how plain the chosen one is.
+-    levels: Option<[Entity<Level>; 3]>,
++    levels: Option<([Entity<Level>; 3], MoreLevels)>,
+     mixing: Option<(Entity<Mixer>, Subscription)>,
+-    held: Option<Hold>,
++    held: Option<Held>,
+     /// Where the handles' layer begins in the window.
+     from: Rc<Cell<Point<Pixels>>>,
+     _settings: Subscription,
+@@ -101,13 +104,16 @@ pub(crate) fn new(focus: FocusHandle, window: &mut Window, cx: &mut Context<Self
+         Self {
+             focus,
+             chosen: None,
++            along: Vec::new(),
+             choosing: None,
+             levels: None,
+             mixing: None,
+             held: None,
+             from: Rc::default(),
+             _settings: cx.observe_global_in::<state::UiState>(window, |this, _, cx| {
+-                if this.chosen.is_some_and(|nth| nth >= all(cx).len()) {
++                let many = all(cx).len();
++                this.along.retain(|nth| *nth < many);
++                if this.chosen.is_some_and(|nth| nth >= many) {
+                     this.choose(None, cx);
+                 }
+                 cx.notify();
+@@ -115,17 +121,55 @@ pub(crate) fn new(focus: FocusHandle, window: &mut Window, cx: &mut Context<Self
+         }
+     }
+ 
+-    /// Shows what there is to choose about sticker `nth`.
++    /// Shows what there is to choose about sticker `nth`, which is the only one that is chosen then.
+     fn choose(&mut self, nth: Option<usize>, cx: &mut Context<Self>) {
++        self.along.clear();
++        self.shows(nth, cx);
++    }
++
++    /// Shows what there is to choose about sticker `nth`, whatever goes along with it.
++    fn shows(&mut self, nth: Option<usize>, cx: &mut Context<Self>) {
+         if self.chosen != nth {
+             self.mixing = None;
+             self.choosing = None;
+-            self.levels = nth.map(|nth| Self::levels_of(nth, cx));
++            self.levels = nth.map(|nth| (Self::levels_of(nth, cx), MoreLevels::of(nth, cx)));
+             self.chosen = nth;
+         }
+         cx.notify();
+     }
+ 
++    /// Has sticker `nth` go along with the chosen one, or no longer where it does.
++    fn choose_too(&mut self, nth: usize, cx: &mut Context<Self>) {
++        if self.chosen.is_none() {
++            self.shows(Some(nth), cx);
++        } else if self.chosen == Some(nth) {
++            // The last one that came along is what is changed then, if there is one.
++            let next = self.along.pop();
++            self.shows(next, cx);
++        } else if let Some(at) = self.along.iter().position(|along| *along == nth) {
++            self.along.remove(at);
++        } else {
++            self.along.push(nth);
++        }
++        cx.notify();
++    }
++
++    /// Has sticker `nth` be the chosen one: with the others that are chosen where it is one of them, or else alone.
++    fn lead(&mut self, nth: usize, cx: &mut Context<Self>) {
++        let at = self.along.iter().position(|along| *along == nth);
++        if let (Some(place), Some(chosen)) = (at.and_then(|at| self.along.get_mut(at)), self.chosen) {
++            *place = chosen;
++            self.shows(Some(nth), cx);
++        } else if self.chosen != Some(nth) {
++            self.choose(Some(nth), cx);
++        }
++    }
++
++    /// The chosen one, and those that go along with it.
++    fn held_ones(&self) -> impl Iterator<Item = usize> + '_ {
++        self.chosen.into_iter().chain(self.along.iter().copied())
++    }
++
+     /// Lets go of the chosen one, and closes what one is chosen in. Whether there was either.
+     pub(crate) fn let_go(&mut self, cx: &mut Context<Self>) -> bool {
+         // Without a sticker, what one is chosen in is always open.
+@@ -169,29 +213,48 @@ pub(crate) fn let_go(&mut self, cx: &mut Context<Self>) -> bool {
+         [size, turn, strength]
+     }
+ 
+-    /// Opens what a sticker is chosen in: a new one, or (`anew`) another picture for the chosen one. Closes it when it is
+-    /// open.
+-    fn open_chooser(&mut self, anew: bool, window: &mut Window, cx: &mut Context<Self>) {
+-        if self.choosing.take().is_none_or(|(open, ..)| open != anew) {
+-            self.choosing = Some(Self::chooser(anew, window, cx));
++    /// Opens what a picture is chosen in for `what`. Closes it when it is open for that.
++    fn open_chooser(&mut self, what: For, window: &mut Window, cx: &mut Context<Self>) {
++        if self.choosing.take().is_none_or(|(open, ..)| open != what) {
++            self.choosing = Some(Self::chooser(what, window, cx));
+         }
+         cx.notify();
+     }
+ 
+-    fn chooser(anew: bool, window: &mut Window, cx: &mut Context<Self>) -> (bool, Entity<Chooser>, Subscription) {
++    fn chooser(what: For, window: &mut Window, cx: &mut Context<Self>) -> (For, Entity<Chooser>, Subscription) {
+         let chooser = cx.new(|cx| Chooser::new(false, window, cx));
+         let heard = cx.subscribe(&chooser, move |this, _, Chosen(motif): &Chosen, cx| {
+-            this.take(anew, motif.clone(), cx);
++            this.take(what, motif.clone(), cx);
+         });
+-        (anew, chooser, heard)
++        (what, chooser, heard)
+     }
+ 
+-    /// Sticks `motif` on the window, or puts it in the place of the chosen one's.
+-    fn take(&mut self, anew: bool, motif: Motif, cx: &mut Context<Self>) {
+-        if let Some(nth) = self.chosen.filter(|_| anew) {
+-            state::update(cx, |s| change(s, nth, |sticker| sticker.draw = motif));
+-            return;
++    /// Whether a picture is chosen for `what` now.
++    fn is_choosing(&self, what: For) -> bool {
++        self.choosing.as_ref().is_some_and(|(open, ..)| *open == what)
++    }
++
++    /// What a picture is chosen in for `what`, while it is open.
++    fn chooser_for(&self, what: For) -> Option<AnyElement> {
++        let (_, chooser, _) = self.choosing.as_ref().filter(|(open, ..)| *open == what)?;
++        Some(div().p(space(4.)).child(chooser.clone()).into_any_element())
++    }
++
++    /// Does with `motif` what it was chosen for.
++    fn take(&mut self, what: For, motif: Motif, cx: &mut Context<Self>) {
++        match (what, self.chosen) {
++            (For::Picture, Some(nth)) => {
++                state::update(cx, |s| change(s, nth, |sticker| sticker.draw = motif));
++            }
++            (For::Frame, Some(nth)) => {
++                state::update(cx, |s| change(s, nth, |sticker| more::add_frame(sticker, motif)));
++            }
++            _ => self.stick(motif, cx),
+         }
++    }
++
++    /// Sticks `motif` on the window.
++    fn stick(&mut self, motif: Motif, cx: &mut Context<Self>) {
+         let count = all(cx).len();
+         if count >= Stickers::MOST {
+             return;
+@@ -206,13 +269,25 @@ fn take(&mut self, anew: bool, motif: Motif, cx: &mut Context<Self>) {
+         self.choose(Some(count), cx);
+     }
+ 
+-    fn duplicate(&mut self, nth: usize, cx: &mut Context<Self>) {
+-        let Some(mut twin) = all(cx).get(nth).cloned().filter(|_| all(cx).len() < Stickers::MOST) else {
++    /// Sticks another like each of the chosen ones on, and those are the chosen ones then.
++    fn duplicate(&mut self, cx: &mut Context<Self>) {
++        let before = all(cx).len();
++        let twins = self.held_ones().filter_map(|nth| all(cx).get(nth).cloned());
++        let twins: Vec<Sticker> = twins
++            .take(Stickers::MOST.saturating_sub(before))
++            .map(|twin| Sticker {
++                x: twin.x.saturating_add(APART),
++                y: twin.y.saturating_add(APART),
++                ..twin
++            })
++            .collect();
++        if twins.is_empty() {
+             return;
+-        };
+-        (twin.x, twin.y) = (twin.x.saturating_add(APART), twin.y.saturating_add(APART));
+-        state::update(cx, |s| s.style.stickers = s.style.stickers.with(|all| all.push(twin)));
+-        self.choose(Some(all(cx).len().saturating_sub(1)), cx);
++        }
++        let along = before + 1..before + twins.len();
++        state::update(cx, |s| s.style.stickers = s.style.stickers.with(|all| all.extend(twins)));
++        self.choose(Some(before), cx);
++        self.along = along.collect();
+     }
+ 
+     /// Puts it over the others that are where it is.
+@@ -229,22 +304,27 @@ fn raise(&mut self, nth: usize, cx: &mut Context<Self>) {
+         self.choose(Some(last), cx);
+     }
+ 
+-    /// What a key does to the chosen one: the arrows move it, Delete takes it off and Ctrl+D sticks another like it on. Whether
+-    /// it was one of those.
++    /// What a key does to the chosen ones: the arrows move them, Delete takes them off, Ctrl+D sticks others like them on and
++    /// Ctrl+A chooses all there are. Whether it was one of those.
+     pub(crate) fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+-        let Some(nth) = self.chosen else {
++        let Some(chosen) = self.chosen else {
+             return false;
+         };
+         let keys = event.keystroke.modifiers;
+         let far = if keys.shift { STRIDE } else { 1. };
+         let by = match event.keystroke.key.as_str() {
+             "d" if keys.control && !keys.alt && !keys.shift => {
+-                self.duplicate(nth, cx);
++                self.duplicate(cx);
++                return true;
++            }
++            "a" if keys.control && !keys.alt && !keys.shift => {
++                self.along = (0..all(cx).len()).filter(|nth| *nth != chosen).collect();
++                cx.notify();
+                 return true;
+             }
+             _ if keys.control || keys.alt || keys.platform => return false,
+             "delete" | "backspace" => {
+-                self.remove(nth, cx);
++                self.remove(cx);
+                 return true;
+             }
+             "left" => (-far, 0.),
+@@ -253,23 +333,38 @@ pub(crate) fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bo
+             "down" => (0., far),
+             _ => return false,
+         };
+-        let Some(mut sticker) = all(cx).get(nth).cloned() else {
+-            return false;
+-        };
+-        if let Some(place) = art::sticker_box(&sticker, cx) {
+-            art::put_sticker(&mut sticker, place.origin + point(px(by.0), px(by.1)), cx);
+-            state::update(cx, |s| change(s, nth, |held| *held = sticker));
+-        }
++        let way = point(px(by.0), px(by.1));
++        let places = self.held_ones().filter_map(|nth| {
++            let place = art::sticker_box(all(cx).get(nth)?, cx)?;
++            Some((nth, place.origin + way))
++        });
++        self.put(&places.collect::<Vec<_>>(), cx);
+         true
+     }
+ 
+-    fn remove(&mut self, nth: usize, cx: &mut Context<Self>) {
++    /// Puts each of these stickers where its box begins there in the window.
++    fn put(&self, places: &[(usize, Point<Pixels>)], cx: &mut Context<Self>) {
++        let put = places.iter().filter_map(|(nth, at)| {
++            let mut sticker = all(cx).get(*nth)?.clone();
++            art::put_sticker(&mut sticker, *at, cx);
++            Some((*nth, sticker))
++        });
++        let put: Vec<(usize, Sticker)> = put.collect();
++        state::update(cx, |s| {
++            for (nth, sticker) in put {
++                change(s, nth, |held| *held = sticker);
++            }
++        });
++    }
++
++    /// Takes the chosen ones off.
++    fn remove(&mut self, cx: &mut Context<Self>) {
++        let gone: Vec<usize> = self.held_ones().collect();
+         self.choose(None, cx);
+         state::update(cx, |s| {
+             s.style.stickers = s.style.stickers.with(|all| {
+-                if nth < all.len() {
+-                    all.remove(nth);
+-                }
++                let mut nth = 0..;
++                all.retain(|_| nth.next().is_none_or(|nth: usize| !gone.contains(&nth)));
+             });
+         });
+     }
+@@ -300,32 +395,27 @@ fn shelf(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+             .enumerate()
+             .filter_map(|(nth, sticker)| self.tile(nth, sticker, t, cx))
+             .collect();
+-        let chooser = self
+-            .choosing
+-            .as_ref()
+-            .filter(|(anew, ..)| !anew)
+-            .map(|(_, chooser, _)| chooser.clone());
+-        if let Some(chooser) = chooser.clone().filter(|_| stickers.is_empty()) {
++        let chooser = self.choosing.as_ref().filter(|(what, ..)| *what == For::New);
++        if let Some((_, chooser, _)) = chooser.filter(|_| stickers.is_empty()) {
+             let hint =
+                 t!("A cat on the sidebar, a rocket behind the files, your name in the corner: put anything anywhere.");
+-            let first = stacked_row(t!("Add a sticker"), Some(hint), chooser.into_any_element(), t);
++            let first = stacked_row(t!("Add a sticker"), Some(hint), chooser.clone().into_any_element(), t);
+             return widgets::section("stickers", t!("Stickers"), None, vec![first], t);
+         }
+         let add = widgets::button("sticker-add", t!("Add a sticker"), Some(IconName::Plus))
+-            .selected(self.choosing.as_ref().is_some_and(|(anew, ..)| !anew))
++            .selected(self.is_choosing(For::New))
+             .disabled(full)
+-            .on_click(cx.listener(|this, _, window, cx| this.open_chooser(false, window, cx)))
++            .on_click(cx.listener(|this, _, window, cx| this.open_chooser(For::New, window, cx)))
+             .into_any_element();
+-        let hint =
+-            t!("Drag them in the window. The dots size them and turn them, and the arrow keys move the chosen one.");
++        let hint = t!(
++            "Drag them in the window. The dots size them and turn them, and the arrow keys move the chosen one. With Ctrl you choose several, and with Alt they keep to no line."
++        );
+         let mut rows = vec![stacked_row(t!("On your window"), Some(hint), add, t)];
+-        if let Some(chooser) = chooser {
+-            rows.push(div().p(space(4.)).child(chooser).into_any_element());
+-        }
++        rows.extend(self.chooser_for(For::New));
+         if !tiles.is_empty() {
+             let tiles = row_start()
+                 .id("stickers-shelf")
+-                .role(Role::RadioGroup)
++                .role(Role::Group)
+                 .aria_label(t!("On your window"))
+                 .test_support()
+                 .flex_wrap()
+@@ -348,12 +438,12 @@ fn tile(&self, nth: usize, sticker: &Sticker, t: &theme::Tokens, cx: &mut Contex
+             turn: 0,
+         };
+         let (drawn, _) = art::motif(&sticker.draw, high, pose, theme::ink(sticker.ink, cx), cx)?;
+-        let on = self.chosen == Some(nth);
++        let on = self.held_ones().any(|held| held == nth);
+         let (over, ring) = (t.accent, t.ring);
+         Some(
+             div()
+                 .id(("sticker", nth))
+-                .role(Role::RadioButton)
++                .role(Role::CheckBox)
+                 .aria_label(SharedString::from(sticker.draw.text()))
+                 .aria_toggled(if on { Toggled::True } else { Toggled::False })
+                 .test_support()
+@@ -371,9 +461,13 @@ fn tile(&self, nth: usize, sticker: &Sticker, t: &theme::Tokens, cx: &mut Contex
+                 .cursor_pointer()
+                 .hover(move |style| style.bg(over))
+                 .focus_visible(move |style| style.border_color(ring))
+-                .on_click(cx.listener(move |this, _, _, cx| {
+-                    let nth = (this.chosen != Some(nth)).then_some(nth);
+-                    this.choose(nth, cx);
++                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
++                    if event.modifiers().control || event.modifiers().shift {
++                        this.choose_too(nth, cx);
++                    } else {
++                        let is_alone = this.chosen == Some(nth) && this.along.is_empty();
++                        this.choose((!is_alone).then_some(nth), cx);
++                    }
+                 }))
+                 .child(drawn)
+                 .into_any_element(),
+@@ -383,8 +477,11 @@ fn tile(&self, nth: usize, sticker: &Sticker, t: &theme::Tokens, cx: &mut Contex
+     /// What there is to choose about the chosen one.
+     fn chosen(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+         let nth = self.chosen?;
++        if !self.along.is_empty() {
++            return Some(self.several(t, cx));
++        }
+         let sticker = all(cx).get(nth)?.clone();
+-        let [size, turn, strength] = self.levels.clone()?;
++        let ([size, turn, strength], more) = self.levels.clone()?;
+         let level = |level: Entity<Level>, cx: &App| {
+             let name = level.read(cx).name();
+             setting_row(name, None, vec![level.into_any_element()], t)
+@@ -401,14 +498,14 @@ fn chosen(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement
+             cx,
+         );
+         let other = widgets::button("sticker-other", t!("Another picture"), None)
+-            .selected(self.choosing.as_ref().is_some_and(|(anew, ..)| *anew))
+-            .on_click(cx.listener(|this, _, window, cx| this.open_chooser(true, window, cx)))
++            .selected(self.is_choosing(For::Picture))
++            .on_click(cx.listener(|this, _, window, cx| this.open_chooser(For::Picture, window, cx)))
+             .into_any_element();
+         let copy = widgets::icon_button("sticker-copy", IconName::Copy, t!("Duplicate"))
+-            .on_click(cx.listener(move |this, _, _, cx| this.duplicate(nth, cx)))
++            .on_click(cx.listener(|this, _, _, cx| this.duplicate(cx)))
+             .into_any_element();
+         let delete = widgets::icon_button("sticker-delete", IconName::Trash, t!("Remove the sticker"))
+-            .on_click(cx.listener(move |this, _, _, cx| this.remove(nth, cx)))
++            .on_click(cx.listener(|this, _, _, cx| this.remove(cx)))
+             .into_any_element();
+         let over = art::turns(&sticker.draw).then(|| {
+             widgets::icon_button(
+@@ -436,14 +533,14 @@ fn chosen(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement
+             .children([copy, delete])
+             .into_any_element();
+         let mut rows = vec![div().px(space(4.)).py(space(3.)).child(actions).into_any_element()];
+-        if let Some((_, chooser, _)) = self.choosing.as_ref().filter(|(anew, ..)| *anew) {
+-            rows.push(div().p(space(4.)).child(chooser.clone()).into_any_element());
+-        }
++        rows.extend(self.chooser_for(For::Picture));
+         rows.push(stacked_row(t!("Where in the window"), None, layers, t));
+         rows.push(setting_row(
+             t!("Keeps to"),
+             Some(t!("The place it stays at when the window gets another size")),
+-            vec![Self::spots(nth, sticker.at, t)],
++            vec![spots("sticker-at", t!("Keeps to"), sticker.at, t, move |spot, cx| {
++                state::update(cx, |s| change(s, nth, |sticker| keep_to(sticker, spot)));
++            })],
+             t,
+         ));
+         if sticker.can_keep_clear() {
+@@ -463,7 +560,7 @@ fn chosen(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement
+             rows.push(level(turn, cx));
+         }
+         rows.push(level(strength, cx));
+-        rows.push(Self::moves(nth, sticker.moves, t, cx));
++        rows.extend(more.moves(nth, &sticker, t, cx));
+         if !matches!(sticker.draw, Motif::Emoji(_)) {
+             rows.push(stacked_row(
+                 t!("Color of the sticker"),
+@@ -472,73 +569,9 @@ fn chosen(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement
+                 t,
+             ));
+         }
+-        Some(widgets::section("sticker", t!("This sticker"), None, rows, t))
+-    }
+-
+-    /// How a sticker moves.
+-    fn moves(nth: usize, now: Moves, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+-        let all = Moves::ALL.iter().map(|moves| (*moves, i18n::translate(moves.name())));
+-        let moves = widgets::segmented(
+-            "sticker-moves",
+-            t!("Motion"),
+-            &now,
+-            all.collect(),
+-            move |moves, _, cx| state::update(cx, |s| change(s, nth, |sticker| sticker.moves = moves)),
+-            cx,
+-        );
+-        stacked_row(t!("Motion"), None, moves, t)
+-    }
+-
+-    /// The nine places a sticker can keep to, as they are in the window.
+-    fn spots(nth: usize, now: Spot, t: &theme::Tokens) -> AnyElement {
+-        let (ring, over) = (t.ring, t.accent);
+-        let lines = (0..3_u8).map(|down| {
+-            row_start().gap(px(2.)).children((0..3_u8).map(move |across| {
+-                let spot = Spot::of((across, down));
+-                let on = spot == now;
+-                // Read from the right, what keeps to the start of the window is at its right.
+-                let seen = if i18n::is_rtl() { 2 - across } else { across };
+-                let name = i18n::translate(Spot::of((seen, down)).name());
+-                let tip = name.clone();
+-                div()
+-                    .id(widgets::id(&["sticker-at", spot.slot()]))
+-                    .role(Role::RadioButton)
+-                    .aria_label(name)
+-                    .aria_toggled(if on { Toggled::True } else { Toggled::False })
+-                    .test_support()
+-                    .tab_index(0)
+-                    .flex()
+-                    .items_center()
+-                    .justify_center()
+-                    .size(space(5.5))
+-                    .rounded(theme::size::RADIUS_SM)
+-                    .border_1()
+-                    .border_color(transparent_black())
+-                    .cursor_pointer()
+-                    .hover(move |style| style.bg(over))
+-                    .focus_visible(move |style| style.border_color(ring))
+-                    .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+-                    .on_click(move |_, _, cx| state::update(cx, |s| change(s, nth, |sticker| keep_to(sticker, spot))))
+-                    .child(
+-                        div()
+-                            .size(if on { space(2.5) } else { space(1.5) })
+-                            .rounded_full()
+-                            .bg(if on { t.primary } else { t.muted_foreground.opacity(0.6) }),
+-                    )
+-            }))
+-        });
+-        col()
+-            .id("sticker-at")
+-            .role(Role::RadioGroup)
+-            .aria_label(t!("Keeps to"))
+-            .test_support()
+-            .p(px(2.))
+-            .rounded(theme::size::RADIUS)
+-            .border_1()
+-            .border_color(t.border)
+-            .gap(px(2.))
+-            .children(lines)
+-            .into_any_element()
++        let this = widgets::section("sticker", t!("This sticker"), None, rows, t);
++        let more = self.more(nth, &sticker, &more, t, cx);
++        Some(col().w_full().gap(space(5.)).children([this, more]).into_any_element())
+     }
+ 
+     /// The theme's colors for the sticker, and one of its own.
+@@ -594,12 +627,62 @@ fn inks(&self, nth: usize, now: Ink, t: &theme::Tokens, cx: &mut Context<Self>)
+     }
+ }
+ 
+-impl Drop for Stick {
+-    fn drop(&mut self) {
+-        if self.held.is_some() {
+-            art::hold_stickers(false);
+-        }
+-    }
++/// The nine places of something that is called `name`, as they are on it, of which `now` is the one that is chosen.
++fn spots(
++    slot: &'static str,
++    name: SharedString,
++    now: Spot,
++    t: &theme::Tokens,
++    choose: impl Fn(Spot, &mut App) + 'static,
++) -> AnyElement {
++    let (ring, over) = (t.ring, t.accent);
++    let choose = Rc::new(choose);
++    let place = |across: u8, down: u8| {
++        let (spot, choose) = (Spot::of((across, down)), choose.clone());
++        let on = spot == now;
++        // Read from the right, what keeps to the start of the window is at its right.
++        let seen = if i18n::is_rtl() { 2 - across } else { across };
++        let name = i18n::translate(Spot::of((seen, down)).name());
++        let tip = name.clone();
++        let dot = div()
++            .size(if on { space(2.5) } else { space(1.5) })
++            .rounded_full()
++            .bg(if on { t.primary } else { t.muted_foreground.opacity(0.6) });
++        div()
++            .id(widgets::id(&[slot, spot.slot()]))
++            .role(Role::RadioButton)
++            .aria_label(name)
++            .aria_toggled(if on { Toggled::True } else { Toggled::False })
++            .test_support()
++            .tab_index(0)
++            .flex()
++            .items_center()
++            .justify_center()
++            .size(space(5.5))
++            .rounded(theme::size::RADIUS_SM)
++            .border_1()
++            .border_color(transparent_black())
++            .cursor_pointer()
++            .hover(move |style| style.bg(over))
++            .focus_visible(move |style| style.border_color(ring))
++            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
++            .on_click(move |_, _, cx| choose(spot, cx))
++            .child(dot)
++    };
++    let lines = (0..3_u8).map(|down| row_start().gap(px(2.)).children((0..3_u8).map(|across| place(across, down))));
++    let lines: Vec<Div> = lines.collect();
++    col()
++        .id(slot)
++        .role(Role::RadioGroup)
++        .aria_label(name)
++        .test_support()
++        .p(px(2.))
++        .rounded(theme::size::RADIUS)
++        .border_1()
++        .border_color(t.border)
++        .gap(px(2.))
++        .children(lines)
++        .into_any_element()
+ }
+ 
+ /// Has `sticker` keep to `spot`, a little into the window from there.
+@@ -611,233 +694,6 @@ fn keep_to(sticker: &mut Sticker, spot: Spot) {
+     sticker.y = if down == 1 { 0 } else { usual.y };
+ }
+ 
+-/// What there is to take hold of in the window.
+-impl Stick {
+-    /// The stickers' outlines over the window, to be dragged, sized and turned.
+-    pub(crate) fn handles(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+-        let from = self.from.get();
+-        let boxes: Vec<_> = all(cx)
+-            .iter()
+-            .enumerate()
+-            .filter_map(|(nth, sticker)| Some((nth, art::sticker_box(sticker, cx)?, art::turns(&sticker.draw))))
+-            .collect();
+-        let handles: Vec<AnyElement> = boxes
+-            .into_iter()
+-            .map(|(nth, place, turns)| {
+-                let place = Bounds::new(place.origin - from, place.size);
+-                self.handle(nth, place, turns, t, cx)
+-            })
+-            .collect();
+-        div()
+-            .absolute()
+-            .inset_0()
+-            .child(begins_at(&self.from))
+-            .child(self.follows(cx))
+-            .children(handles)
+-            .into_any_element()
+-    }
+-
+-    /// The outline of sticker `nth`, which is at `place`.
+-    fn handle(
+-        &self,
+-        nth: usize,
+-        place: Bounds<Pixels>,
+-        turns: bool,
+-        t: &theme::Tokens,
+-        cx: &mut Context<Self>,
+-    ) -> AnyElement {
+-        let on = self.chosen == Some(nth);
+-        let over = t.primary;
+-        let grab = cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+-            this.focus.focus(window, cx);
+-            this.choose(Some(nth), cx);
+-            let place = all(cx).get(nth).and_then(|sticker| art::sticker_box(sticker, cx));
+-            if let Some(place) = place {
+-                this.hold(Some(Hold::Whole(event.position - place.origin)));
+-            }
+-            cx.stop_propagation();
+-        });
+-        let outline = div()
+-            .id(("sticker-handle", nth))
+-            .role(Role::Group)
+-            .aria_label(t!("Drag the sticker"))
+-            .test_support()
+-            .absolute()
+-            .left(place.left())
+-            .top(place.top())
+-            .w(place.size.width.max(px(DOT)))
+-            .h(place.size.height.max(px(DOT)))
+-            .rounded(theme::size::RADIUS)
+-            .border_1()
+-            .border_dashed()
+-            .border_color(if on { over } else { transparent_black() })
+-            .hover(move |style| style.border_color(over))
+-            .occlude()
+-            .cursor(CursorStyle::OpenHand)
+-            .on_mouse_down(MouseButton::Left, grab);
+-        if !on {
+-            return outline.into_any_element();
+-        }
+-        let dot = |id: &'static str, name: SharedString, cursor: CursorStyle| {
+-            div()
+-                .id(id)
+-                .role(Role::Button)
+-                .aria_label(name)
+-                .test_support()
+-                .absolute()
+-                .size(px(DOT))
+-                .rounded_full()
+-                .bg(t.background)
+-                .border_2()
+-                .border_color(over)
+-                .shadow(theme::elevation::raised(cx))
+-                .occlude()
+-                .cursor(cursor)
+-        };
+-        let sizes = dot("sticker-sizes", t!("Size"), CursorStyle::ResizeUpLeftDownRight)
+-            .right(px(-DOT / 2.))
+-            .bottom(px(-DOT / 2.))
+-            .on_mouse_down(
+-                MouseButton::Left,
+-                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+-                    if let Some((sticker, middle)) = Self::seen(nth, cx) {
+-                        this.hold(Some(Hold::Size(far(event.position - middle), sticker.size)));
+-                    }
+-                    cx.stop_propagation();
+-                }),
+-            );
+-        let turning = turns.then(|| {
+-            dot("sticker-turns", t!("Turn"), CursorStyle::ClosedHand)
+-                .left(place.size.width / 2. - px(DOT / 2.))
+-                .top(px(-TURN_AT))
+-                .on_mouse_down(
+-                    MouseButton::Left,
+-                    cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+-                        if let Some((sticker, middle)) = Self::seen(nth, cx) {
+-                            this.hold(Some(Hold::Turn(angle(event.position - middle), sticker.turn)));
+-                        }
+-                        cx.stop_propagation();
+-                    }),
+-                )
+-        });
+-        outline.child(sizes).children(turning).into_any_element()
+-    }
+-
+-    /// Notes what the pointer holds a sticker by. Meanwhile none of them moves.
+-    fn hold(&mut self, hold: Option<Hold>) {
+-        art::hold_stickers(hold.is_some());
+-        self.held = hold;
+-    }
+-
+-    /// Sticker `nth` and where its middle is in the window.
+-    fn seen(nth: usize, cx: &App) -> Option<(Sticker, Point<Pixels>)> {
+-        let sticker = all(cx).get(nth)?.clone();
+-        let place = art::sticker_box(&sticker, cx)?;
+-        Some((sticker, place.center()))
+-    }
+-
+-    /// Follows the pointer wherever it is while it holds a sticker.
+-    fn follows(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+-        let (held, this) = (self.held.is_some(), cx.weak_entity());
+-        canvas(
+-            |_, _, _| {},
+-            move |_, (), window, _| {
+-                if !held {
+-                    return;
+-                }
+-                let up = this.clone();
+-                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+-                    if phase == DispatchPhase::Capture {
+-                        this.update(cx, |this, cx| this.dragged(event, cx)).ok();
+-                        cx.stop_propagation();
+-                    }
+-                });
+-                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+-                    if phase == DispatchPhase::Capture {
+-                        up.update(cx, |this, cx| {
+-                            this.hold(None);
+-                            cx.notify();
+-                        })
+-                        .ok();
+-                    }
+-                });
+-            },
+-        )
+-        .absolute()
+-        .size_full()
+-    }
+-
+-    fn dragged(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+-        let Some((nth, hold)) = self.chosen.zip(self.held) else {
+-            return;
+-        };
+-        if event.pressed_button != Some(MouseButton::Left) {
+-            // A button let go outside the window never said so.
+-            self.hold(None);
+-            cx.notify();
+-            return;
+-        }
+-        let Some((mut sticker, middle)) = Self::seen(nth, cx) else {
+-            return;
+-        };
+-        match hold {
+-            Hold::Whole(at) => art::put_sticker(&mut sticker, event.position - at, cx),
+-            Hold::Size(from, size) => {
+-                let by = far(event.position - middle) / from.max(1.);
+-                sticker.size = sized(size, by);
+-                // It grows about its middle.
+-                keep_middle(&mut sticker, middle, cx);
+-            }
+-            Hold::Turn(from, turn) => {
+-                let by = (angle(event.position - middle) - from).to_degrees();
+-                sticker.turn = turned(turn, by, event.modifiers.shift);
+-                keep_middle(&mut sticker, middle, cx);
+-            }
+-        }
+-        state::update(cx, |s| change(s, nth, |held| *held = sticker));
+-    }
+-}
+-
+-/// Puts `sticker` where its middle is at `middle` in the window.
+-fn keep_middle(sticker: &mut Sticker, middle: Point<Pixels>, cx: &App) {
+-    if let Some(place) = art::sticker_box(sticker, cx) {
+-        let corner = point(middle.x - place.size.width / 2., middle.y - place.size.height / 2.);
+-        art::put_sticker(sticker, corner, cx);
+-    }
+-}
+-
+-/// How far `way` goes.
+-fn far(way: Point<Pixels>) -> f32 {
+-    f32::from(way.x).hypot(f32::from(way.y))
+-}
+-
+-/// The angle `way` goes at.
+-fn angle(way: Point<Pixels>) -> f32 {
+-    f32::from(way.y).atan2(f32::from(way.x))
+-}
+-
+-/// `size` made `by` times as large, as far as stickers go.
+-fn sized(size: u16, by: f32) -> u16 {
+-    saturating_u16((nearest_f64(size) * f64::from(by)).round()).clamp(*Sticker::SIZES.start(), *Sticker::SIZES.end())
+-}
+-
+-/// `turn` and `by` degrees more, from half a turn back to half a turn on. Near a quarter turn it is one, and `stepped` it goes
+-/// by fifteen degrees.
+-fn turned(turn: i16, by: f32, stepped: bool) -> i16 {
+-    /// How near.
+-    const NEAR: i16 = 4;
+-    let turned = saturating_i16((f64::from(turn) + f64::from(by)).round());
+-    let turned = (turned + 180).rem_euclid(360) - 180;
+-    let nearest = |step: i16| saturating_i16((f64::from(turned) / f64::from(step)).round() * f64::from(step));
+-    if stepped {
+-        nearest(15)
+-    } else if (turned - nearest(90)).abs() <= NEAR {
+-        nearest(90)
+-    } else {
+-        turned
+-    }
+-}
+-
+ /// The handles of the stickers, drawn over the window.
+ pub(crate) struct Handles {
+     stick: Entity<Stick>,
+@@ -865,8 +721,8 @@ fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement
+ 
+ impl Render for Stick {
+     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+-        if all(cx).is_empty() && self.choosing.as_ref().is_none_or(|(anew, ..)| *anew) {
+-            self.choosing = Some(Self::chooser(false, window, cx));
++        if all(cx).is_empty() && !self.is_choosing(For::New) {
++            self.choosing = Some(Self::chooser(For::New, window, cx));
+         }
+         let t = theme::tokens(cx).clone();
+         col()
+@@ -893,14 +749,10 @@ fn the_sizes_go_from_the_smallest_to_the_largest_and_back() {
+     }
+ 
+     #[test]
+-    fn half_of_the_turn_is_none_and_a_quarter_holds() {
++    fn half_of_the_turn_is_none() {
+         assert_eq!(turn_at(HALF), 0);
+         assert_eq!((turn_at(Percent::NONE), turn_at(Percent::ALL)), (-180, 180));
+         assert_eq!(turn_of(-90).get(), 25);
+-        assert_eq!(turned(0, 87., false), 90);
+-        assert_eq!(turned(0, 80., false), 80);
+-        assert_eq!(turned(0, 80., true), 75);
+-        assert_eq!(turned(170, 30., false), -160);
+     }
+ 
+     #[test]
+diff --git a/crates/glint-views/src/components/style/stick/window.rs b/crates/glint-views/src/components/style/stick/window.rs
+new file mode 100644
+index 000000000..d8751bf8d
+--- /dev/null
++++ b/crates/glint-views/src/components/style/stick/window.rs
+@@ -0,0 +1,495 @@
++//! What there is to take hold of in the window: the outlines of the stickers, to be dragged, sized and turned, alone or a
++//! few together. One that is dragged keeps to the edges and the middle of what it is on, and to those of the others,
++//! and the line that it is on is drawn meanwhile.
++
++use super::{Stick, all, change};
++use crate::components::style::point::begins_at;
++use crate::kit::prelude::*;
++use crate::{art, i18n, state, t, theme};
++use glint_model::num::{nearest_f64, saturating_i16, saturating_u16};
++use glint_model::style::craft::snap::{self, Frame, Snap};
++use glint_model::style::{Moves, Spot, Sticker};
++
++/// How large the dot is that a sticker is sized or turned by.
++const DOT: f32 = 14.;
++/// How far over its outline the dot is that a sticker is turned by.
++const TURN_AT: f32 = 26.;
++
++/// What the pointer holds stickers by.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum Hold {
++    /// Themselves.
++    Whole,
++    /// The dot that sizes them.
++    Size,
++    /// The dot that turns them.
++    Turn,
++    /// The point that one swings round.
++    Pivot,
++}
++
++/// A sticker as it was when the pointer took hold of it.
++#[derive(Clone, Copy, Debug)]
++struct Was {
++    nth: usize,
++    /// Its box in the window.
++    place: Bounds<Pixels>,
++    size: u16,
++    turn: i16,
++}
++
++/// What the pointer holds.
++#[derive(Debug)]
++pub(super) struct Held {
++    by: Hold,
++    /// Where the pointer took hold of it.
++    from: Point<Pixels>,
++    /// The stickers, the chosen one first.
++    all: Vec<Was>,
++    /// The middle of all of them.
++    middle: Point<Pixels>,
++    /// What they keep to: the room that the chosen one is in, and the others that are there.
++    others: Vec<Frame>,
++    /// The lines that they are on now.
++    snap: Snap,
++    has_moved: bool,
++}
++
++/// `place` in numbers.
++fn frame_of(place: Bounds<Pixels>) -> Frame {
++    Frame {
++        left: place.left().into(),
++        top: place.top().into(),
++        wide: place.size.width.into(),
++        high: place.size.height.into(),
++    }
++}
++
++/// The box round all of `places`.
++fn round(places: impl IntoIterator<Item = Bounds<Pixels>>) -> Option<Bounds<Pixels>> {
++    let round = Frame::round(places.into_iter().map(frame_of))?;
++    Some(Bounds::new(
++        point(px(round.left), px(round.top)),
++        gpui_kit::size(px(round.wide), px(round.high)),
++    ))
++}
++
++impl Stick {
++    /// The stickers' outlines over the window.
++    pub(crate) fn handles(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
++        let from = self.from.get();
++        let boxes: Vec<_> = all(cx)
++            .iter()
++            .enumerate()
++            .filter_map(|(nth, sticker)| Some((nth, art::sticker_box(sticker, cx)?)))
++            .map(|(nth, place)| (nth, Bounds::new(place.origin - from, place.size)))
++            .collect();
++        let chosen: Vec<usize> = self.held_ones().collect();
++        let round = round(
++            boxes
++                .iter()
++                .filter(|(nth, _)| chosen.contains(nth))
++                .map(|(_, place)| *place),
++        );
++        let outlines: Vec<AnyElement> = boxes
++            .into_iter()
++            .map(|(nth, place)| Self::outline(nth, place, chosen.contains(&nth), t, cx))
++            .collect();
++        let dots = round.map(|round| self.dots(round, t, cx));
++        div()
++            .absolute()
++            .inset_0()
++            .child(begins_at(&self.from))
++            .child(self.follows(cx))
++            .children(self.lines(t))
++            .children(outlines)
++            .children(dots)
++            .into_any_element()
++    }
++
++    /// The lines that what is held is on.
++    fn lines(&self, t: &theme::Tokens) -> Vec<AnyElement> {
++        let Some(held) = &self.held else {
++            return Vec::new();
++        };
++        let from = self.from.get();
++        let line = |id: &'static str| div().id(id).test_support().absolute().bg(t.primary.opacity(0.8));
++        let across = held.snap.across.map(|across| {
++            let line = line("sticker-line-down").top_0().bottom_0().w(px(1.));
++            line.left(px(across) - from.x).into_any_element()
++        });
++        let down = held.snap.down.map(|down| {
++            let line = line("sticker-line-across").left_0().right_0().h(px(1.));
++            line.top(px(down) - from.y).into_any_element()
++        });
++        across.into_iter().chain(down).collect()
++    }
++
++    /// The outline of sticker `nth`, which is at `place`.
++    fn outline(nth: usize, place: Bounds<Pixels>, on: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
++        let over = t.primary;
++        let grab = cx.listener(move |this, event: &MouseDownEvent, window, cx| {
++            this.focus.focus(window, cx);
++            if event.modifiers.shift || event.modifiers.control {
++                this.choose_too(nth, cx);
++            } else {
++                this.lead(nth, cx);
++                this.hold(Hold::Whole, event.position, cx);
++            }
++            cx.stop_propagation();
++        });
++        div()
++            .id(("sticker-handle", nth))
++            .role(Role::Group)
++            .aria_label(t!("Drag the sticker"))
++            .test_support()
++            .absolute()
++            .left(place.left())
++            .top(place.top())
++            .w(place.size.width.max(px(DOT)))
++            .h(place.size.height.max(px(DOT)))
++            .rounded(theme::size::RADIUS)
++            .border_1()
++            .border_dashed()
++            .border_color(if on { over } else { transparent_black() })
++            .hover(move |style| style.border_color(over))
++            .occlude()
++            .cursor(CursorStyle::OpenHand)
++            .on_mouse_down(MouseButton::Left, grab)
++            .into_any_element()
++    }
++
++    /// The dots that the chosen ones are sized and turned by, on the box `round` all of them, and the point that one alone
++    /// swings round.
++    fn dots(&self, round: Bounds<Pixels>, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
++        let (color, ground) = (t.primary, t.background);
++        let shadow = theme::elevation::raised(cx);
++        let is_one = self.along.is_empty();
++        let chosen = self.chosen.and_then(|nth| all(cx).get(nth)).cloned();
++        let turns = !is_one || chosen.as_ref().is_some_and(|sticker| art::turns(&sticker.draw));
++        let dot = |id: &'static str, name: SharedString, cursor: CursorStyle| {
++            div()
++                .id(id)
++                .role(Role::Button)
++                .aria_label(name)
++                .test_support()
++                .absolute()
++                .size(px(DOT))
++                .rounded_full()
++                .bg(ground)
++                .border_2()
++                .border_color(color)
++                .shadow(shadow.clone())
++                .occlude()
++                .cursor(cursor)
++        };
++        let grab = |by: Hold, cx: &mut Context<Self>| {
++            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
++                this.hold(by, event.position, cx);
++                cx.stop_propagation();
++            })
++        };
++        let sizes = dot("sticker-sizes", t!("Size"), CursorStyle::ResizeUpLeftDownRight)
++            .right(px(-DOT / 2.))
++            .bottom(px(-DOT / 2.))
++            .on_mouse_down(MouseButton::Left, grab(Hold::Size, cx));
++        let turning = turns.then(|| {
++            dot("sticker-turns", t!("Turn"), CursorStyle::ClosedHand)
++                .left(round.size.width / 2. - px(DOT / 2.))
++                .top(px(-TURN_AT))
++                .on_mouse_down(MouseButton::Left, grab(Hold::Turn, cx))
++        });
++        let swings = chosen.filter(|sticker| is_one && sticker.moves == Moves::Swings);
++        let pivot = swings.map(|sticker| {
++            let (across, down) = seen_at(sticker.pivot);
++            // For translators: the name of a point on a sticker that swings: the point that it hangs from.
++            dot("sticker-pivot", t!("Hangs from"), CursorStyle::Crosshair)
++                .left(round.size.width * across - px(DOT / 2.))
++                .top(round.size.height * down - px(DOT / 2.))
++                .flex()
++                .items_center()
++                .justify_center()
++                .child(div().size(px(4.)).rounded_full().bg(color))
++                .on_mouse_down(MouseButton::Left, grab(Hold::Pivot, cx))
++        });
++        div()
++            .absolute()
++            .left(round.left())
++            .top(round.top())
++            .w(round.size.width.max(px(DOT)))
++            .h(round.size.height.max(px(DOT)))
++            // One alone has its own outline.
++            .when(!is_one, |round| round.border_1().border_color(color.opacity(0.5)))
++            .child(sizes)
++            .children(turning)
++            .children(pivot)
++            .into_any_element()
++    }
++
++    /// The pointer, which is at `from`, holds the chosen ones by this. Meanwhile no sticker moves by itself.
++    fn hold(&mut self, by: Hold, from: Point<Pixels>, cx: &mut Context<Self>) {
++        let stickers = all(cx);
++        let was = |nth: usize| {
++            let sticker = stickers.get(nth)?;
++            Some(Was {
++                nth,
++                place: art::sticker_box(sticker, cx)?,
++                size: sticker.size,
++                turn: sticker.turn,
++            })
++        };
++        let held: Vec<Was> = self.held_ones().filter_map(was).collect();
++        let Some(round) = round(held.iter().map(|was| was.place)) else {
++            return;
++        };
++        let layer = self
++            .chosen
++            .and_then(|nth| stickers.get(nth))
++            .map(|sticker| sticker.on);
++        let room = layer.and_then(art::sticker_room).map(frame_of);
++        let others = stickers.iter().enumerate().filter(|(nth, sticker)| {
++            // One that is there in the other mode alone isn't seen.
++            held.iter().all(|was| was.nth != *nth) && sticker.is_in(theme::is_dark(cx))
++        });
++        let others = others.filter_map(|(_, sticker)| art::sticker_box(sticker, cx).map(frame_of));
++        self.held = Some(Held {
++            by,
++            from,
++            middle: round.center(),
++            others: room.into_iter().chain(others).collect(),
++            all: held,
++            snap: Snap::default(),
++            has_moved: false,
++        });
++        art::hold_stickers(true);
++        cx.notify();
++    }
++
++    /// The pointer has let go of them.
++    fn lets_go_of(&mut self, cx: &mut Context<Self>) {
++        let Some(held) = self.held.take() else {
++            return;
++        };
++        art::hold_stickers(false);
++        if held.by == Hold::Whole && !held.has_moved {
++            // A press on one of several, and no drag: it alone is the chosen one.
++            self.choose(self.chosen, cx);
++        }
++        cx.notify();
++    }
++
++    /// Follows the pointer wherever it is while it holds a sticker.
++    fn follows(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
++        let (held, this) = (self.held.is_some(), cx.weak_entity());
++        canvas(
++            |_, _, _| {},
++            move |_, (), window, _| {
++                if !held {
++                    return;
++                }
++                let up = this.clone();
++                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
++                    if phase == DispatchPhase::Capture {
++                        this.update(cx, |this, cx| this.dragged(event, cx)).ok();
++                        cx.stop_propagation();
++                    }
++                });
++                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
++                    if phase == DispatchPhase::Capture {
++                        up.update(cx, Self::lets_go_of).ok();
++                    }
++                });
++            },
++        )
++        .absolute()
++        .size_full()
++    }
++
++    fn dragged(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
++        if event.pressed_button != Some(MouseButton::Left) {
++            // A button let go outside the window never said so.
++            self.lets_go_of(cx);
++            return;
++        }
++        let Some(held) = &mut self.held else {
++            return;
++        };
++        let way = event.position - held.from;
++        held.has_moved |= far(way) >= 1.;
++        let keys = event.modifiers;
++        let there = |nth: usize| all(cx).get(nth).cloned();
++        let one_by_one = held.all.iter().filter_map(|was| Some((was, there(was.nth)?)));
++        let changed: Vec<(usize, Sticker)> = match held.by {
++            Hold::Whole => {
++                held.snap = if keys.alt {
++                    Snap::default()
++                } else {
++                    let round = Frame::round(held.all.iter().map(|was| frame_of(was.place + way)));
++                    round.map_or_else(Snap::default, |round| snap::to_lines(round, &held.others))
++                };
++                let way = way + point(px(held.snap.by.0), px(held.snap.by.1));
++                let moved = one_by_one.map(|(was, mut sticker)| {
++                    art::put_sticker(&mut sticker, was.place.origin + way, cx);
++                    (was.nth, sticker)
++                });
++                moved.collect()
++            }
++            Hold::Size => {
++                let by = far(event.position - held.middle) / far(held.from - held.middle).max(1.);
++                let sized = one_by_one.map(|(was, mut sticker)| {
++                    sticker.size = sized(was.size, by);
++                    // They grow about the middle of all of them.
++                    keep_middle(&mut sticker, held.middle + (was.place.center() - held.middle) * by, cx);
++                    (was.nth, sticker)
++                });
++                sized.collect()
++            }
++            Hold::Turn => {
++                let by = (angle(event.position - held.middle) - angle(held.from - held.middle)).to_degrees();
++                let is_one = held.all.len() == 1;
++                // Together they turn by whole steps where one alone would come to stand on one.
++                let together = turned(0, by, keys.shift);
++                let turned = one_by_one.map(|(was, mut sticker)| {
++                    let turn = if is_one {
++                        turned(was.turn, by, keys.shift)
++                    } else {
++                        whole_turn(was.turn.saturating_add(together))
++                    };
++                    if art::turns(&sticker.draw) {
++                        sticker.turn = turn;
++                    }
++                    let aside = was.place.center() - held.middle;
++                    let middle = if is_one {
++                        aside
++                    } else {
++                        swung(aside, f32::from(together).to_radians())
++                    };
++                    keep_middle(&mut sticker, held.middle + middle, cx);
++                    (was.nth, sticker)
++                });
++                turned.collect()
++            }
++            Hold::Pivot => {
++                let pivoted = one_by_one.take(1).map(|(was, mut sticker)| {
++                    sticker.pivot = spot_at(event.position, was.place);
++                    (was.nth, sticker)
++                });
++                pivoted.collect()
++            }
++        };
++        state::update(cx, |s| {
++            for (nth, sticker) in changed {
++                change(s, nth, |held| *held = sticker);
++            }
++        });
++        cx.notify();
++    }
++}
++
++impl Drop for Stick {
++    fn drop(&mut self) {
++        if self.held.is_some() {
++            art::hold_stickers(false);
++        }
++    }
++}
++
++/// How much of the way `spot` is from the left to the right of a box and from its top to its foot, as the window is read.
++fn seen_at(spot: Spot) -> (f32, f32) {
++    let (along, down) = spot.at();
++    let along = if i18n::is_rtl() { 2 - along.min(2) } else { along };
++    (f32::from(along) / 2., f32::from(down) / 2.)
++}
++
++/// The one of the nine points of a box at `place` that `at` is nearest to.
++fn spot_at(at: Point<Pixels>, place: Bounds<Pixels>) -> Spot {
++    let near = |spot: &Spot| {
++        let (across, down) = seen_at(*spot);
++        let there = place.origin + point(place.size.width * across, place.size.height * down);
++        far(at - there)
++    };
++    let spots = Spot::ALL.iter().copied();
++    spots
++        .min_by(|one, other| near(one).total_cmp(&near(other)))
++        .unwrap_or_default()
++}
++
++/// Puts `sticker` where its middle is at `middle` in the window.
++fn keep_middle(sticker: &mut Sticker, middle: Point<Pixels>, cx: &App) {
++    if let Some(place) = art::sticker_box(sticker, cx) {
++        let corner = point(middle.x - place.size.width / 2., middle.y - place.size.height / 2.);
++        art::put_sticker(sticker, corner, cx);
++    }
++}
++
++/// How far `way` goes.
++fn far(way: Point<Pixels>) -> f32 {
++    f32::from(way.x).hypot(f32::from(way.y))
++}
++
++/// The angle `way` goes at.
++fn angle(way: Point<Pixels>) -> f32 {
++    f32::from(way.y).atan2(f32::from(way.x))
++}
++
++/// `way` turned by so much round the clock.
++fn swung(way: Point<Pixels>, by: f32) -> Point<Pixels> {
++    let (rise, run) = by.sin_cos();
++    point(way.x * run - way.y * rise, way.x * rise + way.y * run)
++}
++
++/// `size` made `by` times as large, as far as stickers go.
++fn sized(size: u16, by: f32) -> u16 {
++    saturating_u16((nearest_f64(size) * f64::from(by)).round()).clamp(*Sticker::SIZES.start(), *Sticker::SIZES.end())
++}
++
++/// `turn` from half a turn back to half a turn on.
++const fn whole_turn(turn: i16) -> i16 {
++    (turn % 360 + 540) % 360 - 180
++}
++
++/// `turn` and `by` degrees more, from half a turn back to half a turn on. Near a quarter turn it is one, and `stepped` it goes
++/// by fifteen degrees.
++fn turned(turn: i16, by: f32, stepped: bool) -> i16 {
++    /// How near.
++    const NEAR: i16 = 4;
++    let turned = whole_turn(saturating_i16((f64::from(turn) + f64::from(by)).round()));
++    let nearest = |step: i16| saturating_i16((f64::from(turned) / f64::from(step)).round() * f64::from(step));
++    if stepped {
++        nearest(15)
++    } else if (turned - nearest(90)).abs() <= NEAR {
++        nearest(90)
++    } else {
++        turned
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_quarter_of_a_turn_holds() {
++        assert_eq!(turned(0, 87., false), 90);
++        assert_eq!(turned(0, 80., false), 80);
++        assert_eq!(turned(0, 80., true), 75);
++        assert_eq!(turned(170, 30., false), -160);
++        assert_eq!([540, -180, 180, 361].map(whole_turn), [-180, -180, -180, 1]);
++    }
++
++    #[test]
++    fn a_point_of_a_box_is_found_where_it_is() {
++        let place = Bounds::new(point(px(100.), px(50.)), gpui_kit::size(px(80.), px(40.)));
++        for spot in Spot::ALL {
++            let (across, down) = seen_at(*spot);
++            let there = place.origin + point(px(80. * across + 5.), px(40. * down - 4.));
++            assert_eq!(spot_at(there, place), *spot);
++        }
++    }
++
++    #[test]
++    fn what_goes_a_quarter_of_a_turn_round_is_under_it() {
++        let to = swung(point(px(10.), px(0.)), 90_f32.to_radians());
++        assert!(to.x.abs() < px(0.001) && (to.y - px(10.)).abs() < px(0.001), "{to:?}");
++    }
++}
