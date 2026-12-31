@@ -1,0 +1,3232 @@
+0	"Ada Lovelace"	between french straight crescent	528	1bbcvdl
+1	"Ada Lovelace"	between spanish straight tulip	586	q3ub75
+2	"Ada Lovelace"	banded kite wavy anchor	504	9wks2f
+3	"Ada Lovelace"	countered swiss straight wolf	448	1s9urvx
+4	"Ada Lovelace"	sided heater straight thistle	465	1ubq6c8
+5	"Ada Lovelace"	varied french straight bee	581	1ulwtpy
+0	"Alan Turing"	bordered french straight tulip	442	1t656yn
+1	"Alan Turing"	banded kite indented crystal	568	14svaee
+2	"Alan Turing"	countered swiss straight mountain	463	1x89kkl
+3	"Alan Turing"	chief heater straight harp	604	85d7sa
+4	"Alan Turing"	between round straight acorn	521	1wi1fyo
+5	"Alan Turing"	strewn spanish straight lily	1266	1tuye04
+0	"Grace Hopper"	between kite straight tulip	530	1xyckj3
+1	"Grace Hopper"	chief heater straight bell	590	11yowej
+2	"Grace Hopper"	one round straight crown	380	4fwj2w
+3	"Grace Hopper"	banded english straight oakLeaf	586	qxrs1f
+4	"Grace Hopper"	countered french straight eagle	434	1d64n87
+5	"Grace Hopper"	sided spanish straight horseshoe	453	1a4hq7p
+0	"John Smith"	pointed round straight wheat	541	1nvb28k
+1	"John Smith"	sided kite straight ship	423	jv3fy5
+2	"John Smith"	one swiss straight grapes	380	1ykaptu
+3	"John Smith"	countered heater straight tulip	434	z4cgmw
+4	"John Smith"	between french straight crescent	575	ji211n
+5	"John Smith"	chief french straight wheel	596	m32bv2
+0	"Mary O'Neill"	countered swiss straight wheat	452	1o6njj6
+1	"Mary O'Neill"	quartered kite straight grapes	566	1i92783
+2	"Mary O'Neill"	strewn heater straight rose	1274	1496xup
+3	"Mary O'Neill"	three french straight heart	441	12s6v22
+4	"Mary O'Neill"	varied french straight star	601	1hz0ys3
+5	"Mary O'Neill"	sided round straight horn	430	10a8oag
+0	"Jean-Luc Picard"	banded spanish straight clover	521	dlm86d
+1	"Jean-Luc Picard"	three round straight oakLeaf	444	w2x8vf
+2	"Jean-Luc Picard"	chief spanish straight fish	589	1jbx19t
+3	"Jean-Luc Picard"	bordered french straight anchor	475	1wv5orw
+4	"Jean-Luc Picard"	between heater straight rose	563	v8gpgk
+5	"Jean-Luc Picard"	between swiss straight crescent	536	1tc1wjh
+0	"McDonald"	between swiss straight crystal	504	yrt56s
+1	"McDonald"	one round straight tree	369	ymh9dd
+2	"McDonald"	strewn english embattled crown	1269	1lg1t3i
+3	"McDonald"	banded spanish straight crescent	512	1pabund
+4	"McDonald"	between french straight oakLeaf	541	1m8vi4j
+5	"McDonald"	one heater embattled lion	372	1e7bx6c
+0	"van der Berg"	quartered round straight anchor	622	uc85uv
+1	"van der Berg"	strewn spanish straight crown	1280	1blxche
+2	"van der Berg"	between french straight bee	463	1gc43j8
+3	"van der Berg"	one kite straight sun	397	1ehygiy
+4	"van der Berg"	sided swiss straight stag	447	1aioz9a
+5	"van der Berg"	pointed heater straight shell	492	va0vtu
+0	"de la Cruz"	countered spanish straight clover	459	1hlayr9
+1	"de la Cruz"	quartered round straight horn	596	7kutmh
+2	"de la Cruz"	banded swiss straight horseshoe	567	157k3or
+3	"de la Cruz"	between kite straight rose	521	7ji6g9
+4	"de la Cruz"	one english embattled key	398	1w5oj5o
+5	"de la Cruz"	three french straight heart	447	6z8jch
+0	"Zoë Müller"	one heater straight rose	373	1j99d6j
+1	"Zoë Müller"	quartered spanish straight stag	586	si4nug
+2	"Zoë Müller"	chief spanish straight thistle	582	r2ngao
+3	"Zoë Müller"	pointed swiss straight wheel	522	1qsswhj
+4	"Zoë Müller"	countered french straight crystal	459	1l33s3s
+5	"Zoë Müller"	between round straight horseshoe	533	131xdxr
+0	"zoe muller"	one heater straight rose	373	1j99d6j
+1	"zoe muller"	quartered spanish straight stag	586	si4nug
+2	"zoe muller"	chief spanish straight thistle	582	r2ngao
+3	"zoe muller"	pointed swiss straight wheel	522	1qsswhj
+4	"zoe muller"	countered french straight crystal	459	1l33s3s
+5	"zoe muller"	between round straight horseshoe	533	131xdxr
+0	"Anne-Marie St. John"	countered french straight owl	441	1ky5pw5
+1	"Anne-Marie St. John"	quartered english straight crown	578	k00v61
+2	"Anne-Marie St. John"	varied french embattled horseshoe	611	ejcj09
+3	"Anne-Marie St. John"	between swiss straight star	539	13ezb7f
+4	"Anne-Marie St. John"	three heater straight crescent	464	1strvxx
+5	"Anne-Marie St. John"	banded round straight lily	572	tn17gh
+0	"Dr. Strangelove"	sided french straight owl	449	1e19yw4
+1	"Dr. Strangelove"	strewn round straight lily	1147	1hzqy41
+2	"Dr. Strangelove"	banded heater straight star	516	cjd19u
+3	"Dr. Strangelove"	varied french straight rose	562	e86zjz
+4	"Dr. Strangelove"	countered english straight horn	437	10mchiy
+5	"Dr. Strangelove"	chief french straight grapes	450	1ye50r
+0	"O’Connor"	strewn french embattled crown	1277	1blarvd
+1	"O’Connor"	bordered swiss straight sun	445	u6k5b4
+2	"O’Connor"	countered kite straight eagle	444	g05v4z
+3	"O’Connor"	between round straight clover	505	1xslf9n
+4	"O’Connor"	three heater straight oakLeaf	494	1952bbr
+5	"O’Connor"	one spanish straight stag	391	1gppcud
+0	"Smith"	countered french straight stag	444	1xb76mu
+1	"Smith"	bordered swiss straight sun	445	s2r8az
+2	"Smith"	between spanish straight fish	500	1npy4vc
+3	"Smith"	one round straight swan	375	1xpk023
+4	"Smith"	countered english straight bee	444	1ejadal
+5	"Smith"	pointed kite straight anchor	544	rco7vq
+0	"smith"	countered french straight stag	444	1xb76mu
+1	"smith"	bordered swiss straight sun	445	s2r8az
+2	"smith"	between spanish straight fish	500	1npy4vc
+3	"smith"	one round straight swan	375	1xpk023
+4	"smith"	countered english straight bee	444	1ejadal
+5	"smith"	pointed kite straight anchor	544	rco7vq
+0	"SMITH"	countered french straight stag	444	1xb76mu
+1	"SMITH"	bordered swiss straight sun	445	s2r8az
+2	"SMITH"	between spanish straight fish	500	1npy4vc
+3	"SMITH"	one round straight swan	375	1xpk023
+4	"SMITH"	countered english straight bee	444	1ejadal
+5	"SMITH"	pointed kite straight anchor	544	rco7vq
+0	"Jones"	chief spanish wavy fish	586	qatn4c
+1	"Jones"	countered french straight horseshoe	455	6zfnc8
+2	"Jones"	sided kite straight shell	426	nygf27
+3	"Jones"	varied spanish straight oakLeaf	574	1r529bw
+4	"Jones"	one swiss straight sun	384	l9okfj
+5	"Jones"	pointed english straight anchor	528	1yzqa4q
+0	"Taylor"	three french indented wheat	474	e489xy
+1	"Taylor"	quartered swiss straight swan	589	4xy0ff
+2	"Taylor"	bordered english embattled crown	449	18aqmmc
+3	"Taylor"	varied heater straight star	580	4oh3b3
+4	"Taylor"	banded kite embattled horseshoe	491	1ujho7c
+5	"Taylor"	sided spanish straight stag	438	hmr4pt
+0	"Brown"	between swiss indented wheat	591	9eeuq7
+1	"Brown"	between heater straight tulip	570	9e8naj
+2	"Brown"	varied french straight crescent	540	1ktgyg6
+3	"Brown"	chief spanish wavy swan	594	1i7ceke
+4	"Brown"	countered round straight tree	425	lp1zx3
+5	"Brown"	quartered english straight fish	569	1i18lpm
+0	"Williams"	pointed french straight crystal	505	1rqhu7n
+1	"Williams"	one swiss straight wolf	382	121djqi
+2	"Williams"	quartered spanish embattled lion	562	1rhgatd
+3	"Williams"	between kite straight horseshoe	479	qrtzyr
+4	"Williams"	countered english straight tower	452	vfmhz5
+5	"Williams"	sided round straight acorn	439	jdfgtr
+0	"Wilson"	between french straight bell	491	po497j
+1	"Wilson"	countered swiss straight mountain	440	xzdm5e
+2	"Wilson"	one round straight ship	369	16yzno6
+3	"Wilson"	one spanish straight heart	399	19r8kv6
+4	"Wilson"	quartered kite straight stag	626	1c44dfz
+5	"Wilson"	varied heater straight lily	535	131ikfr
+0	"Johnson"	sided swiss straight eagle	432	1p6z3qx
+1	"Johnson"	varied spanish embattled horseshoe	588	1w8tdmh
+2	"Johnson"	one heater straight grapes	386	1fdxaw3
+3	"Johnson"	one spanish straight anchor	376	1xwm8zw
+4	"Johnson"	between english straight crescent	555	1jfa1xa
+5	"Johnson"	quartered french straight rose	610	dgjhhx
+0	"Davies"	one english straight wheel	385	hjsjru
+1	"Davies"	between spanish wavy fish	497	v4g4tp
+2	"Davies"	countered round straight crystal	448	kidrrj
+3	"Davies"	three heater straight horseshoe	437	17t84uc
+4	"Davies"	chief french straight owl	457	1miwj6b
+5	"Davies"	quartered kite straight ship	585	128xpk1
+0	"Robinson"	strewn swiss straight heart	1274	17aoj60
+1	"Robinson"	bordered french straight owl	455	dkioba
+2	"Robinson"	one round embattled key	388	9n9i1c
+3	"Robinson"	banded english wavy anchor	483	5zrl3u
+4	"Robinson"	sided spanish straight mountain	454	1luqo7o
+5	"Robinson"	chief spanish straight acorn	448	a1jhl6
+0	"Wright"	varied spanish straight wheel	533	ugmimt
+1	"Wright"	chief french straight oakLeaf	437	1e11zek
+2	"Wright"	countered round straight owl	455	x2spsa
+3	"Wright"	banded french straight tulip	485	2ohrra
+4	"Wright"	bordered kite straight rose	446	1oskrph
+5	"Wright"	quartered swiss straight star	589	1xzvtc9
+0	"Thompson"	three heater indented wheat	429	1ltvz6z
+1	"Thompson"	pointed french straight crystal	492	cmfdxn
+2	"Thompson"	one spanish straight thistle	391	pjaxjy
+3	"Thompson"	sided english straight eagle	430	px575
+4	"Thompson"	banded round straight star	570	p4qlkn
+5	"Thompson"	chief heater straight swan	449	tfa9tq
+0	"Evans"	pointed english straight wheel	518	ll75tl
+1	"Evans"	three round straight bee	426	ac1tos
+2	"Evans"	strewn heater straight anchor	1263	1p0kh57
+3	"Evans"	countered swiss straight tree	447	1cdtihm
+4	"Evans"	between spanish straight acorn	511	bkqprb
+5	"Evans"	quartered french straight wolf	557	1tyewa0
+0	"Walker"	three english straight tulip	433	1e7rx8j
+1	"Walker"	chief heater straight tree	594	xosa2v
+2	"Walker"	sided round straight mountain	446	hinmhn
+3	"Walker"	countered french straight bee	425	15atfc6
+4	"Walker"	countered spanish straight tower	453	921bl2
+5	"Walker"	pointed kite straight oakLeaf	531	1wvnhn9
+0	"White"	between spanish straight acorn	523	29uy3
+1	"White"	between round straight anchor	523	1hld8p5
+2	"White"	bordered english straight grapes	437	1ypgmje
+3	"White"	varied heater straight oakLeaf	561	rrwp3q
+4	"White"	chief french straight ship	630	12xxpk8
+5	"White"	sided heater straight owl	433	1bz9frl
+0	"Roberts"	chief french wavy harp	631	nie8oa
+1	"Roberts"	strewn french embattled key	1271	1cmx4ti
+2	"Roberts"	sided english straight tulip	437	pdqaib
+3	"Roberts"	pointed round straight shell	548	3sax7e
+4	"Roberts"	countered spanish straight owl	445	1cew7wy
+5	"Roberts"	three heater straight anchor	430	18165m2
+0	"Green"	quartered heater wavy swan	577	1kktnfk
+1	"Green"	strewn kite straight crescent	1265	d53n1o
+2	"Green"	sided english straight stag	444	1hw2uu0
+3	"Green"	one swiss straight clover	385	rz4m6u
+4	"Green"	chief french straight owl	604	1m20tfb
+5	"Green"	varied french straight heart	551	16i0j7j
+0	"Hall"	countered english straight sun	442	1fzxyee
+1	"Hall"	one spanish straight wheel	384	195awkg
+2	"Hall"	varied heater straight rose	538	1nmj6bg
+3	"Hall"	sided heater straight tree	428	177tpgy
+4	"Hall"	quartered swiss straight thistle	611	4chd0c
+5	"Hall"	three french straight acorn	433	wk6cy1
+0	"Wood"	strewn spanish straight lily	1270	i9684e
+1	"Wood"	quartered heater straight mountain	600	gqp4tz
+2	"Wood"	varied french straight acorn	534	171nvz2
+3	"Wood"	chief heater straight wheat	583	quyqbb
+4	"Wood"	sided french straight tulip	433	mrqwpv
+5	"Wood"	between kite straight oakLeaf	476	1cnap6
+0	"Jackson"	quartered english straight stag	576	333vxh
+1	"Jackson"	sided round straight horn	436	1w4ri6o
+2	"Jackson"	strewn swiss straight anchor	1268	161kqfq
+3	"Jackson"	pointed spanish straight clover	499	x35ft2
+4	"Jackson"	between heater straight bell	495	13z7u18
+5	"Jackson"	varied french straight rose	554	1n0te1u
+0	"Clarke"	three english indented wheat	475	1x7usya
+1	"Clarke"	between french straight crescent	522	1mrg8k3
+2	"Clarke"	countered round straight owl	439	sdva4x
+3	"Clarke"	bordered kite straight bee	444	129nbpa
+4	"Clarke"	banded heater straight oakLeaf	516	appft7
+5	"Clarke"	one spanish straight swan	387	1c43o8g
+0	"Jürgen Müller"	pointed swiss straight heart	570	1gf78sf
+1	"Jürgen Müller"	banded kite straight crystal	511	i7lr2w
+2	"Jürgen Müller"	three heater embattled bell	432	sxkha0
+3	"Jürgen Müller"	strewn english straight horseshoe	1281	x5it6q
+4	"Jürgen Müller"	bordered french straight tree	466	osvq44
+5	"Jürgen Müller"	varied spanish straight tulip	591	12uyzny
+0	"Björn Straße"	countered swiss straight clover	466	1uk09wv
+1	"Björn Straße"	countered kite straight horn	445	qt4bsy
+2	"Björn Straße"	quartered round wavy ship	557	1v2zmqt
+3	"Björn Straße"	varied spanish straight wheel	550	1tcaebf
+4	"Björn Straße"	three heater straight lily	444	162xuat
+5	"Björn Straße"	bordered french straight bell	468	gdhejc
+0	"Günther Weiß"	banded heater straight wheel	530	15537t
+1	"Günther Weiß"	strewn round straight lily	1131	gcyt8c
+2	"Günther Weiß"	countered kite straight wolf	442	3v74oc
+3	"Günther Weiß"	countered swiss straight oakLeaf	457	e7k0nk
+4	"Günther Weiß"	one french straight tulip	393	1i6i0xw
+5	"Günther Weiß"	between spanish straight crescent	523	74p09s
+0	"Käthe Schröder"	strewn swiss straight crystal	1284	1scbcis
+1	"Käthe Schröder"	banded heater wavy bee	570	1kc1j3s
+2	"Käthe Schröder"	countered round straight wolf	431	41l73g
+3	"Käthe Schröder"	between french straight shell	510	ees7yo
+4	"Käthe Schröder"	countered english straight thistle	472	1442bey
+5	"Käthe Schröder"	bordered spanish straight sun	445	20zjih
+0	"Österreicher"	countered kite straight swan	454	148pjii
+1	"Österreicher"	banded spanish indented wheat	546	ky991
+2	"Österreicher"	one french straight horn	379	ljvk4u
+3	"Österreicher"	varied french straight key	553	1bmpyc8
+4	"Österreicher"	sided heater straight heart	437	11nqelx
+5	"Österreicher"	chief spanish straight grapes	595	32fon4
+0	"Übermut Ärger"	countered heater straight harp	448	1kgvg4a
+1	"Übermut Ärger"	bordered spanish straight thistle	461	1cbztic
+2	"Übermut Ärger"	varied heater straight crystal	537	18cuoy7
+3	"Übermut Ärger"	quartered english wavy ship	594	1ej4yhx
+4	"Übermut Ärger"	chief french embattled bell	631	34opyd
+5	"Übermut Ärger"	pointed swiss straight heart	554	1lrkwxp
+0	"François Lefèvre"	quartered kite straight eagle	582	1tscc9w
+1	"François Lefèvre"	countered heater straight wheat	476	5pftc6
+2	"François Lefèvre"	between spanish straight crescent	491	10rh90w
+3	"François Lefèvre"	one english straight grapes	397	1jg05me
+4	"François Lefèvre"	chief french straight horn	652	1fkuu0g
+5	"François Lefèvre"	between round embattled crown	533	4ie874
+0	"Élodie Brûlé"	strewn heater wavy shell	1275	6s7mzt
+1	"Élodie Brûlé"	varied spanish embattled bell	546	5vvtbd
+2	"Élodie Brûlé"	banded french straight rose	495	1ayj5g3
+3	"Élodie Brûlé"	one english straight tree	377	1y5paij
+4	"Élodie Brûlé"	sided spanish straight ship	448	1iwrkdb
+5	"Élodie Brûlé"	between kite straight star	518	qyya8l
+0	"Noël Çelik"	strewn english embattled bell	1278	x82erf
+1	"Noël Çelik"	banded round straight wheat	548	jjp5bl
+2	"Noël Çelik"	between spanish wavy bee	505	yt2jkz
+3	"Noël Çelik"	sided heater straight stag	431	10qvg8a
+4	"Noël Çelik"	quartered swiss straight crown	565	1eg9htm
+5	"Noël Çelik"	bordered kite straight thistle	468	1rzrmuy
+0	"Anaïs Œuvrard"	between kite straight wheel	467	fvehlj
+1	"Anaïs Œuvrard"	bordered spanish indented crystal	462	11z1t13
+2	"Anaïs Œuvrard"	one english wavy swan	396	1cfniwi
+3	"Anaïs Œuvrard"	between french straight clover	539	xtsg01
+4	"Anaïs Œuvrard"	strewn swiss straight rose	1269	631kxj
+5	"Anaïs Œuvrard"	quartered round straight mountain	589	qj3w6t
+0	"Hélène D'Aubigné"	between english straight heart	564	1982lov
+1	"Hélène D'Aubigné"	varied french straight anchor	563	zz1dg0
+2	"Hélène D'Aubigné"	sided french straight eagle	439	ozqrz3
+3	"Hélène D'Aubigné"	bordered kite straight tulip	458	v0fwef
+4	"Hélène D'Aubigné"	between round straight bee	477	5r37z0
+5	"Hélène D'Aubigné"	pointed heater wavy shell	512	185a5t3
+0	"L'Hôpital"	chief heater straight horn	446	1kgvul6
+1	"L'Hôpital"	pointed kite straight fish	528	123nvsz
+2	"L'Hôpital"	one swiss straight ship	389	94tmjs
+3	"L'Hôpital"	countered english straight key	447	8ewecq
+4	"L'Hôpital"	varied spanish straight rose	551	1jocn01
+5	"L'Hôpital"	bordered spanish straight clover	470	8mu48f
+0	"José Núñez"	one heater straight harp	382	jnir41
+1	"José Núñez"	one kite straight thistle	392	y7e792
+2	"José Núñez"	between english wavy shell	494	1mmcg73
+3	"José Núñez"	countered round straight swan	455	rfxxfw
+4	"José Núñez"	countered french straight owl	447	1lsddrs
+5	"José Núñez"	varied spanish straight heart	543	1c5ukyl
+0	"María Peña"	strewn spanish straight bell	1276	lgvtgh
+1	"María Peña"	three swiss embattled crown	443	17fa59a
+2	"María Peña"	countered round straight mountain	444	1dxnac0
+3	"María Peña"	bordered french straight acorn	468	1n753ql
+4	"María Peña"	quartered english straight wolf	577	p080ht
+5	"María Peña"	banded kite straight lily	484	lkzp3g
+0	"João Conceição"	between english wavy bee	512	ltv8m3
+1	"João Conceição"	one french straight heart	396	8w4bnm
+2	"João Conceição"	chief french embattled lion	440	ra8e6z
+3	"João Conceição"	three round straight anchor	441	17jw19r
+4	"João Conceição"	countered spanish straight fish	452	1j62s80
+5	"João Conceição"	pointed kite straight horseshoe	552	18oi4dy
+0	"Íñigo Montoya"	countered swiss straight harp	448	1t0ceoj
+1	"Íñigo Montoya"	three round straight bell	438	dpg16w
+2	"Íñigo Montoya"	pointed heater straight fish	494	1viy7b6
+3	"Íñigo Montoya"	chief french straight ship	642	1wf5rc0
+4	"Íñigo Montoya"	banded spanish straight crescent	517	1hqk4nn
+5	"Íñigo Montoya"	one english straight owl	402	qyudce
+0	"Añasco"	between round straight wheat	531	64myh6
+1	"Añasco"	one english straight tree	388	14fue5v
+2	"Añasco"	countered heater straight oakLeaf	451	1lcvsor
+3	"Añasco"	chief spanish straight clover	439	xkbkjh
+4	"Añasco"	strewn swiss straight tulip	1261	w2fj7g
+5	"Añasco"	varied spanish straight rose	529	1vr7hya
+0	"Antônio Gonçalves"	between spanish straight rose	569	1a5k7zo
+1	"Antônio Gonçalves"	one kite wavy harp	374	62lknw
+2	"Antônio Gonçalves"	bordered round straight clover	464	f364g2
+3	"Antônio Gonçalves"	three english straight heart	461	u3k1ga
+4	"Antônio Gonçalves"	pointed swiss embattled horseshoe	540	zv39l3
+5	"Antônio Gonçalves"	sided french straight key	449	1e8hoq0
+0	"Niccolò Paganini"	strewn heater straight star	1268	vwiwhn
+1	"Niccolò Paganini"	between kite straight bell	480	12blb5s
+2	"Niccolò Paganini"	countered french straight horn	440	174w69a
+3	"Niccolò Paganini"	bordered spanish straight key	465	1yf9ufk
+4	"Niccolò Paganini"	three swiss straight bee	447	1fc5hln
+5	"Niccolò Paganini"	countered english straight ship	451	1l5fa6g
+0	"Caterina de' Medici"	one round embattled lion	391	s1qpdb
+1	"Caterina de' Medici"	between spanish embattled key	586	17inq72
+2	"Caterina de' Medici"	banded english straight fish	575	7xsjkn
+3	"Caterina de' Medici"	countered kite straight horn	443	1r64rwa
+4	"Caterina de' Medici"	chief french straight oakLeaf	614	3wd1ke
+5	"Caterina de' Medici"	three heater wavy shell	440	nvfvpa
+0	"Giuseppe Garibaldi"	quartered english straight ship	606	59rfc1
+1	"Giuseppe Garibaldi"	countered spanish straight thistle	465	8pvxoc
+2	"Giuseppe Garibaldi"	between french straight shell	555	qsa6gc
+3	"Giuseppe Garibaldi"	chief spanish straight eagle	605	1o9wjed
+4	"Giuseppe Garibaldi"	three round straight star	450	1qn4n3m
+5	"Giuseppe Garibaldi"	strewn swiss straight crescent	1287	1ih3s9c
+0	"Lucía Fernández"	pointed round straight fish	538	jf1s6s
+1	"Lucía Fernández"	three french straight crystal	448	ty4dxk
+2	"Lucía Fernández"	quartered heater straight lion	585	1b2halb
+3	"Lucía Fernández"	sided kite straight sun	454	1dsrmyo
+4	"Lucía Fernández"	one spanish straight wolf	378	8oz7c8
+5	"Lucía Fernández"	between english indented wheat	597	zclqkq
+0	"Benoît Mandelbrot"	chief spanish straight anchor	465	1m1f80n
+1	"Benoît Mandelbrot"	countered english straight wheel	459	1rwofyf
+2	"Benoît Mandelbrot"	between round indented wheat	512	177eywr
+3	"Benoît Mandelbrot"	between heater straight tulip	627	yqk6z5
+4	"Benoît Mandelbrot"	sided french straight grapes	445	9qy60e
+5	"Benoît Mandelbrot"	one kite wavy harp	390	1wj41o4
+0	"Schrödinger"	countered french straight wheel	458	1j3or8v
+1	"Schrödinger"	varied french straight heart	563	1p3voup
+2	"Schrödinger"	one kite straight thistle	404	xc5r6
+3	"Schrödinger"	strewn heater straight shell	1279	4j3cmx
+4	"Schrödinger"	three spanish indented crystal	441	5wlhoc
+5	"Schrödinger"	pointed round straight acorn	539	ue1ylc
+0	"Åsa Öberg"	countered kite straight lion	440	lj86m2
+1	"Åsa Öberg"	between round straight key	488	1e2ofkk
+2	"Åsa Öberg"	between french straight crescent	568	15tyg3i
+3	"Åsa Öberg"	quartered swiss wavy ship	586	1mr42to
+4	"Åsa Öberg"	countered english straight thistle	452	1o5w6kk
+5	"Åsa Öberg"	varied spanish straight fish	527	el8rdu
+0	"Søren Kierkegaard"	between round straight wheat	563	1rc6g6i
+1	"Søren Kierkegaard"	banded french wavy shell	563	tvebvh
+2	"Søren Kierkegaard"	bordered spanish straight wolf	460	14kf1y0
+3	"Søren Kierkegaard"	chief heater straight swan	599	14f6ok0
+4	"Søren Kierkegaard"	pointed kite straight heart	568	hc03fl
+5	"Søren Kierkegaard"	strewn english straight clover	1285	163lc04
+0	"Þórður Æsir"	between french straight star	511	1iworde
+1	"Þórður Æsir"	bordered swiss indented wolf	454	ojz4rf
+2	"Þórður Æsir"	strewn spanish straight bee	1281	1bl5krx
+3	"Þórður Æsir"	one heater straight sun	387	k8lxjr
+4	"Þórður Æsir"	countered english straight wheel	440	6i9lxi
+5	"Þórður Æsir"	banded round straight anchor	580	11fx6cs
+0	"Guðrún Ósvífursdóttir"	pointed kite wavy fish	542	4q715b
+1	"Guðrún Ósvífursdóttir"	bordered english straight acorn	454	1xmrlkg
+2	"Guðrún Ósvífursdóttir"	countered french straight tulip	463	hhn3jn
+3	"Guðrún Ósvífursdóttir"	countered round straight oakLeaf	461	10cc8ra
+4	"Guðrún Ósvífursdóttir"	between heater straight lily	536	beyvr3
+5	"Guðrún Ósvífursdóttir"	three swiss straight rose	450	m3jqak
+0	"Ægir Ørsted"	quartered english straight clover	609	1f3nxbs
+1	"Ægir Ørsted"	varied french straight fish	554	1dkq3x1
+2	"Ægir Ørsted"	one heater indented mountain	399	16kpwxb
+3	"Ægir Ørsted"	three round straight anchor	438	1b4mbbe
+4	"Ægir Ørsted"	countered kite straight tree	428	u4pyaj
+5	"Ægir Ørsted"	between spanish straight tulip	482	1ak78m1
+0	"Väinö Linna"	varied french straight crescent	544	pwpcnm
+1	"Väinö Linna"	between heater straight shell	557	hmqh7q
+2	"Väinö Linna"	between english straight crystal	553	vlpxf8
+3	"Väinö Linna"	banded french indented wheat	538	1n9qx83
+4	"Väinö Linna"	pointed kite straight tulip	526	o7yd22
+5	"Väinö Linna"	three spanish straight star	478	1l5smp9
+0	"Łukasz Żółć"	between heater embattled key	531	91jnp8
+1	"Łukasz Żółć"	varied heater straight acorn	544	15g62t7
+2	"Łukasz Żółć"	bordered english straight swan	444	15a3ign
+3	"Łukasz Żółć"	countered spanish straight lion	433	1i02tjt
+4	"Łukasz Żółć"	pointed round straight crescent	560	1qjj4l4
+5	"Łukasz Żółć"	three kite wavy anchor	432	ooffr6
+0	"Wisława Szymborska"	strewn swiss straight tulip	1289	141c665
+1	"Wisława Szymborska"	sided round straight fish	438	17k154b
+2	"Wisława Szymborska"	between kite straight crescent	551	djzenx
+3	"Wisława Szymborska"	countered spanish straight swan	455	1uq7vs1
+4	"Wisława Szymborska"	bordered french straight tree	474	og34ay
+5	"Wisława Szymborska"	pointed heater straight key	548	y9gqev
+0	"Václav Dvořák"	varied french straight key	549	20tfj
+1	"Václav Dvořák"	bordered heater straight lily	442	1w4qgfa
+2	"Václav Dvořák"	quartered kite straight lion	586	1j647ut
+3	"Václav Dvořák"	one round indented crystal	382	1i7n16a
+4	"Václav Dvořák"	between swiss straight star	555	4up5y4
+5	"Václav Dvořák"	countered spanish straight owl	436	rih57o
+0	"Ľubomír Šťastný"	three heater wavy fish	426	ejkgkq
+1	"Ľubomír Šťastný"	between kite indented wheat	548	efcs8q
+2	"Ľubomír Šťastný"	one spanish straight swan	392	z2glni
+3	"Ľubomír Šťastný"	countered french straight sun	440	3y61v6
+4	"Ľubomír Šťastný"	quartered round straight lion	589	10s5182
+5	"Ľubomír Šťastný"	sided english straight crescent	447	vxqthl
+0	"Erdős Pál"	countered kite straight horseshoe	443	1p2me2v
+1	"Erdős Pál"	one spanish straight wheat	395	hww54u
+2	"Erdős Pál"	between heater straight fish	459	1t88tac
+3	"Erdős Pál"	pointed french straight clover	500	12gz9fe
+4	"Erdős Pál"	between round straight tulip	620	5wr5hx
+5	"Erdős Pál"	quartered english straight owl	587	1mk5erx
+0	"Ștefan Țăran"	countered spanish straight star	459	1g8u7ld
+1	"Ștefan Țăran"	between english straight bee	489	1r39cgf
+2	"Ștefan Țăran"	pointed swiss straight lily	516	ake01q
+3	"Ștefan Țăran"	between heater straight tulip	565	1e7nskp
+4	"Ștefan Țăran"	bordered round straight stag	452	19cdaww
+5	"Ștefan Țăran"	banded kite straight anchor	572	evenef
+0	"Jānis Bērziņš"	sided heater straight owl	449	c7hql1
+1	"Jānis Bērziņš"	chief spanish straight stag	467	jdqbtb
+2	"Jānis Bērziņš"	one english straight star	381	19w6vb2
+3	"Jānis Bērziņš"	quartered french straight wolf	552	rmcohl
+4	"Jānis Bērziņš"	countered round straight rose	446	1gf98rr
+5	"Jānis Bērziņš"	between spanish wavy bee	496	1c49d8l
+0	"Žydrūnas Šarūnas"	pointed round straight heart	558	olhj6t
+1	"Žydrūnas Šarūnas"	sided kite straight swan	449	1lkc1be
+2	"Žydrūnas Šarūnas"	bordered spanish wavy harp	443	nm9crg
+3	"Žydrūnas Šarūnas"	three heater straight acorn	436	13arpdm
+4	"Žydrūnas Šarūnas"	varied french straight bell	545	w33fpn
+5	"Žydrūnas Šarūnas"	one swiss straight tree	387	1a7feq3
+0	"Đorđe Đoković"	three swiss straight acorn	441	ka5ogo
+1	"Đorđe Đoković"	one english straight thistle	402	3jsdtj
+2	"Đorđe Đoković"	between spanish straight rose	528	1nvv9vc
+3	"Đorđe Đoković"	quartered heater straight swan	587	1ejsfun
+4	"Đorđe Đoković"	countered kite straight ship	428	1hl88og
+5	"Đorđe Đoković"	varied french straight tulip	598	15fbmiw
+0	"Kaarlo Ståhlberg"	between english straight rose	513	csgbp4
+1	"Kaarlo Ståhlberg"	pointed heater straight lily	514	1n5xv0f
+2	"Kaarlo Ståhlberg"	one french straight grapes	387	129lad8
+3	"Kaarlo Ståhlberg"	varied french straight oakLeaf	590	1376v21
+4	"Kaarlo Ståhlberg"	countered round straight wolf	439	93ltyn
+5	"Kaarlo Ståhlberg"	between swiss straight anchor	504	ho6vuw
+0	"Ülo Tõnisson"	between spanish straight rose	512	tf1j4b
+1	"Ülo Tõnisson"	bordered kite wavy shell	443	oqnyur
+2	"Ülo Tõnisson"	three heater indented wheat	446	18gfc6t
+3	"Ülo Tõnisson"	chief french indented sun	629	1sqfn0y
+4	"Ülo Tõnisson"	one swiss straight bell	373	wcz6ii
+5	"Ülo Tõnisson"	one round wavy swan	380	614y8o
+0	"Ödön von Horváth"	banded spanish straight star	535	jb3fb0
+1	"Ödön von Horváth"	sided heater straight wolf	441	17cvagn
+2	"Ödön von Horváth"	quartered english straight acorn	574	1jp170j
+3	"Ödön von Horváth"	strewn french straight heart	1281	rkxx3y
+4	"Ödön von Horváth"	varied spanish straight key	549	smuwql
+5	"Ödön von Horváth"	one swiss straight tree	390	116yzi1
+0	"Gábor Dénes"	countered swiss straight crystal	443	1nbitlj
+1	"Gábor Dénes"	one english embattled tower	391	15lp6fm
+2	"Gábor Dénes"	one heater straight key	398	xc0k3x
+3	"Gábor Dénes"	countered kite straight mountain	446	18jqgn5
+4	"Gábor Dénes"	strewn round straight oakLeaf	1149	1my1qgp
+5	"Gábor Dénes"	sided spanish straight grapes	441	snbk4o
+0	"Mihály Csíkszentmihályi"	strewn swiss wavy shell	1285	1jirh1s
+1	"Mihály Csíkszentmihályi"	pointed round straight rose	573	l49y9u
+2	"Mihály Csíkszentmihályi"	bordered spanish straight wheat	470	anvbu3
+3	"Mihály Csíkszentmihályi"	between french straight anchor	550	1bj0ql4
+4	"Mihály Csíkszentmihályi"	countered kite straight bee	453	1x6w7sx
+5	"Mihály Csíkszentmihályi"	quartered heater straight wheel	592	1642jmt
+0	"Zbigniew Brzeziński"	one round straight grapes	386	5f9nfp
+1	"Zbigniew Brzeziński"	between kite wavy anchor	520	vokv6u
+2	"Zbigniew Brzeziński"	chief spanish embattled crown	448	ezdp86
+3	"Zbigniew Brzeziński"	three french straight wheat	495	15xgvbq
+4	"Zbigniew Brzeziński"	banded swiss straight star	513	1hdjxve
+5	"Zbigniew Brzeziński"	countered english straight thistle	475	8as0oh
+0	"Jiří Trnka"	three kite straight lily	421	8w4dkj
+1	"Jiří Trnka"	bordered round straight grapes	469	z5tcnp
+2	"Jiří Trnka"	strewn spanish indented wheat	1284	esdorz
+3	"Jiří Trnka"	between french wavy bee	504	1gbdg24
+4	"Jiří Trnka"	countered english straight lion	448	1sr8upk
+5	"Jiří Trnka"	quartered heater straight crystal	586	1d1bgu5
+0	"Božena Němcová"	sided kite straight clover	451	1735lh4
+1	"Božena Němcová"	countered round straight heart	455	1j4ibpv
+2	"Božena Němcová"	one spanish indented wheat	394	p94mwk
+3	"Božena Němcová"	one french straight tree	378	1qj4wc9
+4	"Božena Němcová"	quartered english embattled tower	608	qttuyn
+5	"Božena Němcová"	chief heater straight crown	600	1kevz5e
+0	"İbrahim Işık"	varied heater straight heart	541	1tnup0o
+1	"İbrahim Işık"	quartered swiss embattled horseshoe	600	1qq1247
+2	"İbrahim Işık"	sided spanish straight lion	443	1julcrh
+3	"İbrahim Işık"	three english indented wheat	488	mhykt5
+4	"İbrahim Işık"	pointed heater straight star	493	dntz38
+5	"İbrahim Işık"	between kite straight oakLeaf	484	1h82lzc
+0	"Şule Çağrı"	one round embattled crown	393	1m9iogn
+1	"Şule Çağrı"	banded french straight wheat	549	1o5yz6v
+2	"Şule Çağrı"	pointed kite straight bee	535	1bm8e64
+3	"Şule Çağrı"	one swiss straight stag	386	kk3jo3
+4	"Şule Çağrı"	between english straight wheel	578	15a3o5h
+5	"Şule Çağrı"	quartered spanish straight harp	586	g10112
+0	"Gülşah Öztürk"	banded french straight heart	498	1si99a9
+1	"Gülşah Öztürk"	countered spanish straight anchor	452	1kevuwv
+2	"Gülşah Öztürk"	one english embattled bell	390	1i72u0f
+3	"Gülşah Öztürk"	between round straight oakLeaf	480	14kvfxi
+4	"Gülşah Öztürk"	pointed heater straight crown	490	wewarv
+5	"Gülşah Öztürk"	sided kite straight horn	434	70llpp
+0	"IŞIK"	one kite straight horseshoe	395	be662j
+1	"IŞIK"	chief french straight key	430	m44bju
+2	"IŞIK"	one heater straight ship	375	1flpf5y
+3	"IŞIK"	sided spanish straight bee	433	1vld5e6
+4	"IŞIK"	three swiss straight heart	431	1qjd0j7
+5	"IŞIK"	strewn english embattled crown	1271	1fq7j1j
+0	"ığdır"	countered english straight bee	433	b5kk2a
+1	"ığdır"	strewn spanish straight clover	1281	5drars
+2	"ığdır"	pointed kite embattled bell	525	10jvkv8
+3	"ığdır"	quartered heater straight stag	573	1i5g426
+4	"ığdır"	between french straight tulip	525	5mo4i9
+5	"ığdır"	chief spanish straight ship	614	18u8ajy
+0	"İstanbul"	strewn french straight heart	1276	ktoj6j
+1	"İstanbul"	varied heater straight crown	533	oflr6w
+2	"İstanbul"	sided english straight tree	431	qbr1ph
+3	"İstanbul"	three spanish straight anchor	432	10ui4vi
+4	"İstanbul"	quartered swiss straight grapes	550	1kg3e5i
+5	"İstanbul"	one heater indented eagle	384	186rqtr
+0	"ISTANBUL"	strewn french straight heart	1276	ktoj6j
+1	"ISTANBUL"	varied heater straight crown	533	oflr6w
+2	"ISTANBUL"	sided english straight tree	431	qbr1ph
+3	"ISTANBUL"	three spanish straight anchor	432	10ui4vi
+4	"ISTANBUL"	quartered swiss straight grapes	550	1kg3e5i
+5	"ISTANBUL"	one heater indented eagle	384	186rqtr
+0	"istanbul"	strewn french straight heart	1276	ktoj6j
+1	"istanbul"	varied heater straight crown	533	oflr6w
+2	"istanbul"	sided english straight tree	431	qbr1ph
+3	"istanbul"	three spanish straight anchor	432	10ui4vi
+4	"istanbul"	quartered swiss straight grapes	550	1kg3e5i
+5	"istanbul"	one heater indented eagle	384	186rqtr
+0	"ıstanbul"	between round straight acorn	515	37fkjl
+1	"ıstanbul"	strewn spanish straight bell	1279	1yae9ug
+2	"ıstanbul"	pointed heater wavy shell	497	1vsci4r
+3	"ıstanbul"	bordered english straight sun	450	blkz3s
+4	"ıstanbul"	between swiss straight tulip	608	24708o
+5	"ıstanbul"	countered french straight stag	444	104on1z
+0	"Əli Həsənov"	varied spanish straight wheel	550	1puihky
+1	"Əli Həsənov"	three french straight wheat	484	hzsjm5
+2	"Əli Həsənov"	one english straight owl	392	n2i8pm
+3	"Əli Həsənov"	strewn heater straight star	1268	13t7c6p
+4	"Əli Həsənov"	between spanish straight tulip	508	tgjhl7
+5	"Əli Həsənov"	one round indented eagle	376	1qwsmck
+0	"Oʻzbek Gʻafur"	between english straight shell	507	3d675x
+1	"Oʻzbek Gʻafur"	countered kite straight crown	444	2he6ks
+2	"Oʻzbek Gʻafur"	sided round straight tulip	441	19hia3h
+3	"Oʻzbek Gʻafur"	countered spanish straight clover	455	126xtch
+4	"Oʻzbek Gʻafur"	three french straight heart	442	pfxyq6
+5	"Oʻzbek Gʻafur"	between heater straight fish	475	mrwjzm
+0	"Nguyễn Thị Minh Khai"	one kite straight heart	386	4uq4nt
+1	"Nguyễn Thị Minh Khai"	countered spanish straight wolf	457	1e7ochl
+2	"Nguyễn Thị Minh Khai"	banded french straight rose	503	aqg3pr
+3	"Nguyễn Thị Minh Khai"	between heater straight wheat	510	1i3mjo5
+4	"Nguyễn Thị Minh Khai"	varied heater straight lily	547	10fe5o5
+5	"Nguyễn Thị Minh Khai"	countered swiss straight owl	461	1407xy3
+0	"Trần Hưng Đạo"	quartered swiss embattled bell	557	1a64uwc
+1	"Trần Hưng Đạo"	bordered spanish straight lily	444	1pjfpax
+2	"Trần Hưng Đạo"	banded english straight bee	495	wd1gl2
+3	"Trần Hưng Đạo"	sided heater straight swan	445	16vk1sv
+4	"Trần Hưng Đạo"	one round straight lion	376	c467co
+5	"Trần Hưng Đạo"	strewn french embattled crown	1281	1mn7l50
+0	"Phạm Văn Đồng"	countered french straight tower	435	18f0gkk
+1	"Phạm Văn Đồng"	sided swiss straight clover	452	17otdqi
+2	"Phạm Văn Đồng"	chief french embattled horseshoe	633	db7mrs
+3	"Phạm Văn Đồng"	pointed english straight bell	519	1lokaog
+4	"Phạm Văn Đồng"	strewn kite straight crescent	1289	btyrlm
+5	"Phạm Văn Đồng"	one spanish straight grapes	390	6ileaj
+0	"Hồ Chí Minh"	three kite straight tulip	446	1vlexh7
+1	"Hồ Chí Minh"	varied spanish straight clover	559	nhaukq
+2	"Hồ Chí Minh"	pointed spanish indented crystal	493	vpot1n
+3	"Hồ Chí Minh"	between english straight acorn	502	1f5wdo5
+4	"Hồ Chí Minh"	strewn heater straight lily	1282	16dv322
+5	"Hồ Chí Minh"	bordered french straight swan	455	3m2afe
+0	"Lê Lợi"	one spanish straight sun	372	50k81
+1	"Lê Lợi"	between swiss straight lily	487	1wxo4tv
+2	"Lê Lợi"	strewn heater straight acorn	1273	92rnyy
+3	"Lê Lợi"	chief french straight mountain	582	1bsc6zh
+4	"Lê Lợi"	countered english straight tower	449	3tyzvk
+5	"Lê Lợi"	quartered round embattled bell	541	1q2p9nw
+0	"Hawaiʻi Kalākaua"	sided french straight wolf	449	thb6s2
+1	"Hawaiʻi Kalākaua"	countered swiss straight acorn	438	15kme24
+2	"Hawaiʻi Kalākaua"	banded english straight key	581	z3894l
+3	"Hawaiʻi Kalākaua"	three spanish wavy shell	433	13z1tzf
+4	"Hawaiʻi Kalākaua"	countered kite straight star	450	wqb0rj
+5	"Hawaiʻi Kalākaua"	bordered heater straight oakLeaf	471	13hnrur
+0	"Te Rauparaha Māori"	banded english straight rose	502	16wskzb
+1	"Te Rauparaha Māori"	bordered heater indented mountain	469	qeu1j2
+2	"Te Rauparaha Māori"	between round straight heart	513	dik1wb
+3	"Te Rauparaha Māori"	countered kite straight wolf	456	rknyhn
+4	"Te Rauparaha Māori"	pointed swiss straight oakLeaf	574	1ge1sfu
+5	"Te Rauparaha Māori"	countered french straight eagle	456	dovzba
+0	"Ngũgĩ wa Thiong'o"	chief heater straight clover	468	176v8kz
+1	"Ngũgĩ wa Thiong'o"	countered heater straight ship	440	pkw2y9
+2	"Ngũgĩ wa Thiong'o"	between spanish straight crystal	527	183luva
+3	"Ngũgĩ wa Thiong'o"	between english straight crown	508	7zwz5v
+4	"Ngũgĩ wa Thiong'o"	one swiss embattled tower	383	3zx4r0
+5	"Ngũgĩ wa Thiong'o"	three french wavy bee	490	enf5r1
+0	"Sinéad Ó Briain"	bordered spanish straight anchor	450	tk933i
+1	"Sinéad Ó Briain"	banded heater straight heart	517	7bczt
+2	"Sinéad Ó Briain"	one swiss straight bee	390	4li0lj
+3	"Sinéad Ó Briain"	countered kite straight horseshoe	459	yow305
+4	"Sinéad Ó Briain"	between round straight crystal	593	1n4emgp
+5	"Sinéad Ó Briain"	one english straight grapes	395	seurj4
+0	"Llŷr ap Gwilym"	banded swiss straight oakLeaf	493	1800bxv
+1	"Llŷr ap Gwilym"	bordered french straight owl	455	1x3dy0u
+2	"Llŷr ap Gwilym"	strewn heater straight wheat	1273	pz6nlk
+3	"Llŷr ap Gwilym"	one english straight anchor	392	16mvhu5
+4	"Llŷr ap Gwilym"	countered spanish straight wolf	439	h5ebxx
+5	"Llŷr ap Gwilym"	varied french wavy fish	545	vft8zd
+0	"Ḥasan ibn ʿAlī"	sided french straight clover	451	u0tgwt
+1	"Ḥasan ibn ʿAlī"	varied heater wavy shell	540	hdlogc
+2	"Ḥasan ibn ʿAlī"	quartered swiss straight owl	597	ajqvup
+3	"Ḥasan ibn ʿAlī"	strewn english indented crystal	1275	1e8hec1
+4	"Ḥasan ibn ʿAlī"	three kite wavy fish	434	1tg26vc
+5	"Ḥasan ibn ʿAlī"	one spanish straight tower	390	1xw12eu
+0	"Ṣalāḥ ad-Dīn"	three kite straight wheat	436	o3tbf4
+1	"Ṣalāḥ ad-Dīn"	banded english straight anchor	503	fxnw97
+2	"Ṣalāḥ ad-Dīn"	varied spanish straight rose	542	mff7p0
+3	"Ṣalāḥ ad-Dīn"	bordered swiss straight tower	469	lsmfba
+4	"Ṣalāḥ ad-Dīn"	countered heater straight stag	441	mz454g
+5	"Ṣalāḥ ad-Dīn"	between french straight horseshoe	543	1qxsrgn
+0	"Yorùbá Ọlọ́run"	sided swiss straight lily	442	16w15jf
+1	"Yorùbá Ọlọ́run"	chief spanish straight mountain	581	lgzz64
+2	"Yorùbá Ọlọ́run"	countered french straight bell	437	2gcp3t
+3	"Yorùbá Ọlọ́run"	varied heater indented crystal	547	5x3to4
+4	"Yorùbá Ọlọ́run"	pointed spanish straight clover	518	c7r9nq
+5	"Yorùbá Ọlọ́run"	bordered english straight horn	450	9igg1p
+0	"Ɓaɗa Ƙofa"	three french wavy fish	420	69i3z4
+1	"Ɓaɗa Ƙofa"	chief spanish embattled tower	438	1730x3b
+2	"Ɓaɗa Ƙofa"	quartered english straight crescent	595	1ybjr54
+3	"Ɓaɗa Ƙofa"	countered round straight bee	455	1qq76p1
+4	"Ɓaɗa Ƙofa"	one kite embattled horseshoe	395	1ist90z
+5	"Ɓaɗa Ƙofa"	strewn heater straight star	1263	1qi41b5
+0	"Ŋmani Ɛwe"	countered kite straight lion	443	qq671l
+1	"Ŋmani Ɛwe"	between english straight bell	478	lgmjic
+2	"Ŋmani Ɛwe"	countered swiss straight wolf	444	tembt8
+3	"Ŋmani Ɛwe"	pointed french embattled crown	509	1u5j91s
+4	"Ŋmani Ɛwe"	quartered heater straight grapes	575	1rkcpm9
+5	"Ŋmani Ɛwe"	sided spanish straight heart	449	hug7p2
+0	"Анна Каренина"	strewn french wavy fish	1266	1k4mznd
+1	"Анна Каренина"	quartered english straight anchor	583	i85cjs
+2	"Анна Каренина"	varied spanish straight crescent	551	5whsqm
+3	"Анна Каренина"	chief french straight rose	646	z96h85
+4	"Анна Каренина"	pointed round straight horseshoe	569	zc0vhc
+5	"Анна Каренина"	between kite straight bee	487	x2kh63
+0	"Фёдор Достоевский"	countered kite straight rose	464	19lk9ke
+1	"Фёдор Достоевский"	one french straight clover	391	11ecp3a
+2	"Фёдор Достоевский"	chief spanish embattled horseshoe	469	elx9ox
+3	"Фёдор Достоевский"	varied heater straight heart	561	19wtupu
+4	"Фёдор Достоевский"	quartered swiss straight sun	581	vienz5
+5	"Фёдор Достоевский"	between round straight tulip	616	1m0q8yx
+0	"Ёжик Йод"	varied spanish indented wheat	554	d5xizr
+1	"Ёжик Йод"	banded round straight wheel	489	1x8qz7v
+2	"Ёжик Йод"	one heater straight horn	382	qb6vpd
+3	"Ёжик Йод"	strewn french straight oakLeaf	1280	1pw5q34
+4	"Ёжик Йод"	pointed english straight tulip	531	1oqsonz
+5	"Ёжик Йод"	between kite straight horseshoe	519	12a4h8n
+0	"Тарас Шевченко"	banded spanish straight bee	496	10ixut
+1	"Тарас Шевченко"	between kite straight rose	478	104over
+2	"Тарас Шевченко"	bordered round straight crystal	475	1908vm6
+3	"Тарас Шевченко"	one swiss straight thistle	398	1wrlm91
+4	"Тарас Шевченко"	countered french straight swan	451	19sb7oj
+5	"Тарас Шевченко"	countered heater straight grapes	461	hupm2b
+0	"Їжак Ґудзик"	strewn english straight tulip	1268	1gbbvwz
+1	"Їжак Ґудзик"	banded round straight crown	578	1x75x4y
+2	"Їжак Ґудзик"	three swiss straight crescent	448	w7v9fs
+3	"Їжак Ґудзик"	pointed heater straight bell	501	1jhvi94
+4	"Їжак Ґудзик"	between spanish straight star	480	1f6uh9n
+5	"Їжак Ґудзик"	countered french straight tower	447	1ogyjoa
+0	"Ђорђе Петровић"	quartered french embattled lion	579	1m35pr0
+1	"Ђорђе Петровић"	banded round straight wheel	578	ji5jiq
+2	"Ђорђе Петровић"	varied heater straight bee	553	1tig15z
+3	"Ђорђе Петровић"	between english straight oakLeaf	531	127hc70
+4	"Ђорђе Петровић"	one spanish straight wolf	391	15urwsg
+5	"Ђорђе Петровић"	bordered swiss straight crescent	470	4uqqty
+0	"Љубица Њњ"	between spanish wavy anchor	489	hpyz4j
+1	"Љубица Њњ"	pointed french straight lily	500	1fbx04w
+2	"Љубица Њњ"	between english straight crescent	481	172l1oa
+3	"Љубица Њњ"	one round straight wolf	383	1c7uz8t
+4	"Љубица Њњ"	countered swiss straight horseshoe	448	tb6ig1
+5	"Љубица Њњ"	sided heater straight crystal	427	uby9xz
+0	"Қазақ Әлем"	between swiss wavy fish	491	apkjec
+1	"Қазақ Әлем"	countered kite straight thistle	462	pgateg
+2	"Қазақ Әлем"	sided spanish straight eagle	426	5w72o4
+3	"Қазақ Әлем"	one english straight swan	381	g10p3f
+4	"Қазақ Әлем"	varied french embattled horseshoe	600	ui7w4g
+5	"Қазақ Әлем"	bordered heater straight wolf	458	1s59x7t
+0	"Александр Пушкин"	pointed heater embattled bell	495	1oxxqdp
+1	"Александр Пушкин"	countered english straight crown	462	1tnc204
+2	"Александр Пушкин"	three spanish wavy bee	485	125wmlg
+3	"Александр Пушкин"	banded kite straight acorn	489	cl75ck
+4	"Александр Пушкин"	varied french straight rose	545	1w8xpv4
+5	"Александр Пушкин"	one french straight tree	383	1c2pd6t
+0	"АЛЕКСАНДР ПУШКИН"	pointed heater embattled bell	495	1oxxqdp
+1	"АЛЕКСАНДР ПУШКИН"	countered english straight crown	462	1tnc204
+2	"АЛЕКСАНДР ПУШКИН"	three spanish wavy bee	485	125wmlg
+3	"АЛЕКСАНДР ПУШКИН"	banded kite straight acorn	489	cl75ck
+4	"АЛЕКСАНДР ПУШКИН"	varied french straight rose	545	1w8xpv4
+5	"АЛЕКСАНДР ПУШКИН"	one french straight tree	383	1c2pd6t
+0	"Лев Толстой"	countered kite straight anchor	453	hd3a14
+1	"Лев Толстой"	pointed heater straight acorn	488	18hdazh
+2	"Лев Толстой"	bordered french straight oakLeaf	460	1t67vg1
+3	"Лев Толстой"	quartered swiss wavy ship	600	12ad4km
+4	"Лев Толстой"	varied french wavy fish	542	4e6wxu
+5	"Лев Толстой"	banded round embattled key	557	16sj6ke
+0	"Марина Цветаева"	varied french straight anchor	548	lgwvsm
+1	"Марина Цветаева"	between french straight horseshoe	510	7wi0v9
+2	"Марина Цветаева"	strewn english straight oakLeaf	1274	7k1xx0
+3	"Марина Цветаева"	banded round straight key	543	1ao9u3s
+4	"Марина Цветаева"	three kite straight tulip	450	s10rld
+5	"Марина Цветаева"	one heater wavy ship	385	h3aem
+0	"Юрій Гагарін"	countered swiss straight crystal	451	vho4zw
+1	"Юрій Гагарін"	pointed french straight crown	505	sg5vlc
+2	"Юрій Гагарін"	three english indented wheat	488	4ylr5j
+3	"Юрій Гагарін"	countered kite straight lion	441	1cxqkld
+4	"Юрій Гагарін"	strewn round wavy fish	1132	afhbf2
+5	"Юрій Гагарін"	bordered spanish wavy harp	436	1az9v99
+0	"Иван Иванович Иванов"	sided heater straight oakLeaf	444	77xjpa
+1	"Иван Иванович Иванов"	banded swiss embattled horseshoe	599	1ejbw59
+2	"Иван Иванович Иванов"	chief spanish straight thistle	613	1hfg68w
+3	"Иван Иванович Иванов"	pointed french straight heart	532	1cmro5i
+4	"Иван Иванович Иванов"	varied heater straight crystal	541	y50bo4
+5	"Иван Иванович Иванов"	three kite straight anchor	449	594gn
+0	"Ѳеодоръ Ѵ"	between french embattled horseshoe	541	1hpavkx
+1	"Ѳеодоръ Ѵ"	between spanish straight rose	537	7w1fhz
+2	"Ѳеодоръ Ѵ"	chief french straight ship	601	ennqxm
+3	"Ѳеодоръ Ѵ"	three heater straight clover	446	1fusi7x
+4	"Ѳеодоръ Ѵ"	bordered round straight wolf	461	mjzd4w
+5	"Ѳеодоръ Ѵ"	one swiss straight lion	375	kf6l0x
+0	"Чыңгыз Айтматов"	quartered round straight clover	641	1butzp1
+1	"Чыңгыз Айтматов"	three french wavy shell	438	19zolf2
+2	"Чыңгыз Айтматов"	countered swiss straight owl	463	v2rsq8
+3	"Чыңгыз Айтматов"	between english embattled bell	493	118332n
+4	"Чыңгыз Айтматов"	banded heater straight fish	537	1bitw5a
+5	"Чыңгыз Айтматов"	between kite straight crown	524	1hqxf7m
+0	"Οδυσσέας Ελύτης"	sided english straight horn	440	176vj0g
+1	"Οδυσσέας Ελύτης"	quartered kite straight rose	583	1oexjpn
+2	"Οδυσσέας Ελύτης"	one round indented wolf	395	k3hs5z
+3	"Οδυσσέας Ελύτης"	between heater straight bee	507	eroge3
+4	"Οδυσσέας Ελύτης"	chief french straight mountain	587	w88s8z
+5	"Οδυσσέας Ελύτης"	between swiss embattled crown	496	qtaxsd
+0	"ΟΔΥΣΣΕΑΣ ΕΛΥΤΗΣ"	sided english straight horn	440	176vj0g
+1	"ΟΔΥΣΣΕΑΣ ΕΛΥΤΗΣ"	quartered kite straight rose	583	1oexjpn
+2	"ΟΔΥΣΣΕΑΣ ΕΛΥΤΗΣ"	one round indented wolf	395	k3hs5z
+3	"ΟΔΥΣΣΕΑΣ ΕΛΥΤΗΣ"	between heater straight bee	507	eroge3
+4	"ΟΔΥΣΣΕΑΣ ΕΛΥΤΗΣ"	chief french straight mountain	587	w88s8z
+5	"ΟΔΥΣΣΕΑΣ ΕΛΥΤΗΣ"	between swiss embattled crown	496	qtaxsd
+0	"Σωκράτης"	countered english straight star	439	77wger
+1	"Σωκράτης"	between spanish straight clover	540	1kek9dm
+2	"Σωκράτης"	three round straight key	427	1uy7njr
+3	"Σωκράτης"	varied french straight lily	542	t9xiyp
+4	"Σωκράτης"	one heater straight stag	386	pwi0r6
+5	"Σωκράτης"	between swiss embattled crown	598	16g4wk3
+0	"ΣΩΚΡΑΤΗΣ"	countered english straight star	439	77wger
+1	"ΣΩΚΡΑΤΗΣ"	between spanish straight clover	540	1kek9dm
+2	"ΣΩΚΡΑΤΗΣ"	three round straight key	427	1uy7njr
+3	"ΣΩΚΡΑΤΗΣ"	varied french straight lily	542	t9xiyp
+4	"ΣΩΚΡΑΤΗΣ"	one heater straight stag	386	pwi0r6
+5	"ΣΩΚΡΑΤΗΣ"	between swiss embattled crown	598	16g4wk3
+0	"Άγιος Νικόλαος"	strewn swiss straight oakLeaf	1289	w0vnyd
+1	"Άγιος Νικόλαος"	one heater straight thistle	398	v995tn
+2	"Άγιος Νικόλαος"	varied spanish embattled key	557	eutwkx
+3	"Άγιος Νικόλαος"	between kite straight bee	519	8id1ow
+4	"Άγιος Νικόλαος"	chief french straight sun	647	s3ifbq
+5	"Άγιος Νικόλαος"	quartered spanish straight wolf	578	1sg586l
+0	"ἀρχὴ λόγος"	bordered swiss straight lion	462	vab8fa
+1	"ἀρχὴ λόγος"	between kite embattled horseshoe	537	1fujdrq
+2	"ἀρχὴ λόγος"	one english wavy shell	373	xc5q2q
+3	"ἀρχὴ λόγος"	one heater straight rose	387	f2cduk
+4	"ἀρχὴ λόγος"	between spanish straight fish	467	v5ze8u
+5	"ἀρχὴ λόγος"	varied heater straight oakLeaf	554	36ni5l
+0	"Σ"	banded heater straight star	489	8bya1o
+1	"Σ"	between spanish straight crescent	515	jft66n
+2	"Σ"	chief french wavy harp	581	t6n6ii
+3	"Σ"	bordered english straight clover	444	15odsgu
+4	"Σ"	quartered kite straight shell	557	1wseroq
+5	"Σ"	strewn round straight rose	1133	ji57ai
+0	"ΑΣ ΣΑ ΑΣΑ"	one swiss straight shell	386	tji961
+1	"ΑΣ ΣΑ ΑΣΑ"	three english straight wheel	433	irhn6i
+2	"ΑΣ ΣΑ ΑΣΑ"	quartered heater indented mountain	589	m9x3up
+3	"ΑΣ ΣΑ ΑΣΑ"	between kite straight lily	516	1hmk6rj
+4	"ΑΣ ΣΑ ΑΣΑ"	countered round straight tower	455	1gr0mbu
+5	"ΑΣ ΣΑ ΑΣΑ"	chief spanish straight thistle	456	rtx7eh
+0	"ς"	one swiss wavy anchor	376	g5x0nz
+1	"ς"	strewn french straight tulip	1260	3u95w3
+2	"ς"	varied french embattled bell	531	1dhqxhv
+3	"ς"	pointed kite straight crystal	527	b0hs74
+4	"ς"	between round straight wheel	565	h625ik
+5	"ς"	bordered spanish wavy harp	428	1vhxpsa
+0	"Όμηρος"	one french straight tower	372	leuowj
+1	"Όμηρος"	banded heater straight anchor	547	1eamufm
+2	"Όμηρος"	bordered round straight sun	447	1brb4gz
+3	"Όμηρος"	one spanish straight stag	386	4yd2x5
+4	"Όμηρος"	three kite straight crystal	436	1rxa1xc
+5	"Όμηρος"	strewn english straight oakLeaf	1278	1iwofu2
+0	"ΌΜΗΡΟΣ"	one french straight tower	372	leuowj
+1	"ΌΜΗΡΟΣ"	banded heater straight anchor	547	1eamufm
+2	"ΌΜΗΡΟΣ"	bordered round straight sun	447	1brb4gz
+3	"ΌΜΗΡΟΣ"	one spanish straight stag	386	4yd2x5
+4	"ΌΜΗΡΟΣ"	three kite straight crystal	436	1rxa1xc
+5	"ΌΜΗΡΟΣ"	strewn english straight oakLeaf	1278	1iwofu2
+0	"Ἀριστοτέλης"	one kite straight rose	399	1jojyfo
+1	"Ἀριστοτέλης"	chief heater straight lion	599	1oc15w
+2	"Ἀριστοτέλης"	between spanish straight crystal	521	18tjz3p
+3	"Ἀριστοτέλης"	quartered swiss wavy bee	577	1g8enyh
+4	"Ἀριστοτέλης"	three french straight clover	448	17j2nt5
+5	"Ἀριστοτέλης"	between english straight oakLeaf	516	10fc88y
+0	"ΦΙΛΟΣΟΦΟΣ."	countered round straight harp	445	1qk9ark
+1	"ΦΙΛΟΣΟΦΟΣ."	one kite straight wolf	391	lzxibe
+2	"ΦΙΛΟΣΟΦΟΣ."	between english straight bee	509	1wfl0wm
+3	"ΦΙΛΟΣΟΦΟΣ."	chief spanish straight stag	635	5tczl
+4	"ΦΙΛΟΣΟΦΟΣ."	between french straight horseshoe	485	hb4gpv
+5	"ΦΙΛΟΣΟΦΟΣ."	one swiss straight eagle	375	eh89ur
+0	"ΟΔΟΣ ΟΔΟΣ"	banded kite embattled horseshoe	579	122m16s
+1	"ΟΔΟΣ ΟΔΟΣ"	one heater straight lily	382	1km286z
+2	"ΟΔΟΣ ΟΔΟΣ"	between round indented wheat	504	1ntg398
+3	"ΟΔΟΣ ΟΔΟΣ"	quartered spanish straight tree	573	1am9g1n
+4	"ΟΔΟΣ ΟΔΟΣ"	strewn english straight rose	1276	1kmd39c
+5	"ΟΔΟΣ ΟΔΟΣ"	countered french straight lion	446	1cyzmps
+0	"ᾼδης ᾳ ῼ"	chief spanish straight horseshoe	459	zl9lbm
+1	"ᾼδης ᾳ ῼ"	one swiss straight eagle	385	1rsqxp6
+2	"ᾼδης ᾳ ῼ"	pointed french straight acorn	484	1i740ck
+3	"ᾼδης ᾳ ῼ"	strewn kite straight star	1263	46ntto
+4	"ᾼδης ᾳ ῼ"	between heater straight clover	512	b3d89t
+5	"ᾼδης ᾳ ῼ"	bordered round straight tower	453	1ws9fe6
+0	"Μαρία Κάλλας"	sided heater straight crystal	442	1vh9wma
+1	"Μαρία Κάλλας"	varied french wavy bee	593	1er2ry3
+2	"Μαρία Κάλλας"	countered english straight horn	440	zu6rmj
+3	"Μαρία Κάλλας"	one kite wavy swan	378	crykov
+4	"Μαρία Κάλλας"	three spanish straight crown	433	10fam0t
+5	"Μαρία Κάλλας"	between round straight key	503	1wgfwrb
+0	"محمد علي"	between round indented wheat	491	1pm4c89
+1	"محمد علي"	pointed spanish straight lily	506	bkwige
+2	"محمد علي"	one heater wavy fish	370	13mktk8
+3	"محمد علي"	quartered english straight bell	579	1qjinzu
+4	"محمد علي"	three french straight anchor	430	11rirtd
+5	"محمد علي"	between kite indented crystal	506	1mx926j
+0	"مُحَمَّد"	quartered french straight ship	559	1slwa0v
+1	"مُحَمَّد"	between spanish straight anchor	524	18f0sub
+2	"مُحَمَّد"	chief french embattled lion	628	i1uulq
+3	"مُحَمَّد"	between english embattled bell	486	1d7s1cg
+4	"مُحَمَّد"	strewn kite straight crown	1266	11ak33h
+5	"مُحَمَّد"	banded heater straight crystal	486	3thykn
+0	"فاطمة الزهراء"	between english wavy anchor	494	cufhco
+1	"فاطمة الزهراء"	countered french straight sun	434	1q797sc
+2	"فاطمة الزهراء"	bordered heater straight star	456	1r78jek
+3	"فاطمة الزهراء"	three spanish wavy fish	434	2n893u
+4	"فاطمة الزهراء"	countered round straight wheat	465	rqe3xu
+5	"فاطمة الزهراء"	one swiss straight tulip	381	1n93vwd
+0	"عبد الله"	banded heater straight clover	506	a3fne2
+1	"عبد الله"	one french straight tree	382	1wzn1rs
+2	"عبد الله"	bordered english straight horn	457	s84gf1
+3	"عبد الله"	between round wavy anchor	576	gnl90k
+4	"عبد الله"	sided kite straight eagle	423	1s837ie
+5	"عبد الله"	between swiss indented wheat	535	1h6h2pl
+0	"کیان پارسا"	varied french wavy shell	540	8nikqu
+1	"کیان پارسا"	banded spanish indented crystal	523	ayniih
+2	"کیان پارسا"	strewn round straight clover	1143	1fjovx1
+3	"کیان پارسا"	between kite straight crown	516	1js2qix
+4	"کیان پارسا"	bordered heater straight stag	459	17zh0t5
+5	"کیان پارسا"	chief heater straight tree	621	1miafql
+0	"أحمد شوقي"	bordered heater straight rose	445	83mcwe
+1	"أحمد شوقي"	chief french straight lily	434	1s2plvw
+2	"أحمد شوقي"	varied french indented wheat	552	kjbd1
+3	"أحمد شوقي"	banded swiss wavy shell	495	6ehipa
+4	"أحمد شوقي"	between spanish straight star	498	ghi39m
+5	"أحمد شوقي"	strewn english straight tulip	1275	1laaw8h
+0	"إبراهيم"	chief french straight star	432	93ry6d
+1	"إبراهيم"	countered round straight acorn	451	5jbknk
+2	"إبراهيم"	three french straight key	468	t5f765
+3	"إبراهيم"	banded spanish indented crystal	503	1dabiz3
+4	"إبراهيم"	one heater straight eagle	375	12m2cw7
+5	"إبراهيم"	quartered swiss straight ship	573	yf0isn
+0	"آمنة"	countered kite straight harp	444	g7ayfl
+1	"آمنة"	three english straight bell	428	19d0jb2
+2	"آمنة"	bordered heater straight sun	456	pghk4x
+3	"آمنة"	pointed round straight rose	572	wnnu9j
+4	"آمنة"	quartered swiss straight swan	556	tv7pvj
+5	"آمنة"	one french indented eagle	379	1ls6z5f
+0	"ٱلرَّحْمَٰن"	three swiss straight crystal	437	1c1tsg3
+1	"ٱلرَّحْمَٰن"	sided spanish straight key	450	1bl2zxi
+2	"ٱلرَّحْمَٰن"	strewn french wavy fish	1259	1y9l67f
+3	"ٱلرَّحْمَٰن"	bordered round straight sun	447	4rlivi
+4	"ٱلرَّحْمَٰن"	pointed heater straight tulip	503	1fyqc85
+5	"ٱلرَّحْمَٰن"	quartered kite straight mountain	615	vl9tbl
+0	"نجيب محفوظ"	one french straight harp	386	3lcr02
+1	"نجيب محفوظ"	pointed english embattled horseshoe	542	j5xcip
+2	"نجيب محفوظ"	countered round straight horn	443	3ab5f9
+3	"نجيب محفوظ"	countered heater straight tree	446	n0lnmf
+4	"نجيب محفوظ"	one spanish straight acorn	380	11kwnz
+5	"نجيب محفوظ"	three kite straight key	442	4uqmy5
+0	"علامہ اقبال"	between round straight key	508	b4joed
+1	"علامہ اقبال"	banded heater straight crescent	501	1q237ft
+2	"علامہ اقبال"	three kite straight crown	426	1wy7ot7
+3	"علامہ اقبال"	countered french straight harp	448	1bshz8r
+4	"علامہ اقبال"	quartered english straight swan	588	1jqktdv
+5	"علامہ اقبال"	bordered swiss straight wolf	460	1s8f7ox
+0	"دوست محمد"	bordered kite straight tulip	448	13b4mn4
+1	"دوست محمد"	strewn swiss straight rose	1278	3kqaev
+2	"دوست محمد"	three round straight shell	437	1nlcqjy
+3	"دوست محمد"	one spanish indented wolf	385	1ewkw0p
+4	"دوست محمد"	countered heater straight oakLeaf	454	19xbyq0
+5	"دوست محمد"	quartered french straight harp	544	1k03u67
+0	"דוד בן גוריון"	countered english straight heart	453	1rol5b6
+1	"דוד בן גוריון"	one spanish straight grapes	386	17ki506
+2	"דוד בן גוריון"	between heater straight tulip	578	1bi6vqm
+3	"דוד בן גוריון"	bordered kite straight oakLeaf	472	1oxg0j5
+4	"דוד בן גוריון"	one swiss straight fish	379	137i1x1
+5	"דוד בן גוריון"	countered round straight harp	430	15u4tr1
+0	"שָׁלוֹם עֲלֵיכֶם"	one heater straight eagle	373	1dgcl8i
+1	"שָׁלוֹם עֲלֵיכֶם"	one english straight thistle	405	l03me
+2	"שָׁלוֹם עֲלֵיכֶם"	strewn spanish straight lily	1276	17vt82d
+3	"שָׁלוֹם עֲלֵיכֶם"	between round straight acorn	548	1ekw6n4
+4	"שָׁלוֹם עֲלֵיכֶם"	sided french straight horn	426	guwfrq
+5	"שָׁלוֹם עֲלֵיכֶם"	between swiss indented crystal	488	p82nr5
+0	"יְהוּדָה"	between swiss embattled bell	481	kbm33q
+1	"יְהוּדָה"	one spanish straight bee	374	1khkbq7
+2	"יְהוּדָה"	pointed french indented crystal	502	1a6ttbl
+3	"יְהוּדָה"	chief heater straight owl	453	15lnqnd
+4	"יְהוּדָה"	varied spanish straight rose	541	1tmjjpr
+5	"יְהוּדָה"	banded heater wavy shell	565	ul5twa
+0	"רחל המשוררת"	sided round straight eagle	439	ne5yc5
+1	"רחל המשוררת"	pointed kite straight wheat	584	15m4njd
+2	"רחל המשוררת"	one french straight grapes	382	1c9f68a
+3	"רחל המשוררת"	banded english straight tulip	491	1r4v1rs
+4	"רחל המשוררת"	countered swiss straight owl	450	vukpav
+5	"רחל המשוררת"	quartered heater straight acorn	557	pl8uky
+0	"עִבְרִית"	banded spanish straight anchor	528	fe2nig
+1	"עִבְרִית"	countered english straight tower	433	ughoan
+2	"עִבְרִית"	strewn heater straight bell	1270	1ebgkbf
+3	"עִבְרִית"	between french straight heart	495	ry7z5c
+4	"עִבְרִית"	countered round straight grapes	442	1rj51qq
+5	"עִבְרִית"	sided swiss straight stag	431	1p78pwv
+0	"חיים נחמן ביאליק"	banded kite straight anchor	576	xkln2k
+1	"חיים נחמן ביאליק"	between swiss straight oakLeaf	591	ze2z17
+2	"חיים נחמן ביאליק"	varied spanish straight rose	557	1ryis3t
+3	"חיים נחמן ביאליק"	bordered spanish straight stag	461	ri6yk4
+4	"חיים נחמן ביאליק"	pointed heater straight wheel	510	j0py0x
+5	"חיים נחמן ביאליק"	countered round straight eagle	461	fhuwsv
+0	"ירושלים"	quartered spanish straight crescent	579	1epmlwq
+1	"ירושלים"	chief heater straight lily	438	esswcd
+2	"ירושלים"	sided french straight shell	428	32do4u
+3	"ירושלים"	bordered english straight ship	450	1w8ewb1
+4	"ירושלים"	three swiss straight wheat	467	fsbk9h
+5	"ירושלים"	banded kite straight clover	491	wmjien
+0	"ײַדיש"	bordered round straight tulip	455	1al2jf9
+1	"ײַדיש"	pointed english straight horseshoe	532	1kv30gh
+2	"ײַדיש"	countered french straight thistle	431	l5o6r
+3	"ײַדיש"	sided heater straight crystal	439	1y0sylw
+4	"ײַדיש"	one spanish straight horn	372	14qetvr
+5	"ײַדיש"	three swiss straight oakLeaf	455	1b9rl0j
+0	"राम कृष्ण"	three french straight crown	426	18exn4r
+1	"राम कृष्ण"	between heater straight wheat	496	azwwkf
+2	"राम कृष्ण"	bordered swiss straight wolf	449	1teosgt
+3	"राम कृष्ण"	chief french straight harp	600	nlfjdf
+4	"राम कृष्ण"	countered english straight owl	452	cm2c61
+5	"राम कृष्ण"	strewn spanish wavy bee	1267	1ei1wl6
+0	"हिन्दी"	between french straight tulip	493	1wvz6z
+1	"हिन्दी"	countered spanish straight owl	423	pv7tii
+2	"हिन्दी"	pointed english straight oakLeaf	550	sblamw
+3	"हिन्दी"	quartered heater straight stag	579	vmqs4d
+4	"हिन्दी"	three kite straight rose	425	152qs7q
+5	"हिन्दी"	sided swiss straight tree	429	185bcp2
+0	"क़िला ज़मीन"	between spanish wavy anchor	536	1uso8nc
+1	"क़िला ज़मीन"	quartered round straight tree	596	k41s45
+2	"क़िला ज़मीन"	between kite straight crescent	524	ziwtd0
+3	"क़िला ज़मीन"	one english straight key	384	pubt7f
+4	"क़िला ज़मीन"	banded swiss wavy shell	480	1m5yf6r
+5	"क़िला ज़मीन"	chief french straight owl	645	12e1hz9
+0	"सत्यजित राय"	countered english straight fish	448	1j2u5vt
+1	"सत्यजित राय"	between kite straight shell	476	1xgaljq
+2	"सत्यजित राय"	three swiss embattled crown	436	2cso8e
+3	"सत्यजित राय"	one spanish straight thistle	399	8o1m57
+4	"सत्यजित राय"	quartered round straight tree	577	1pce7wo
+5	"सत्यजित राय"	varied heater straight crescent	556	sm9zp3
+0	"महात्मा गांधी"	one heater straight mountain	388	ckh0iz
+1	"महात्मा गांधी"	banded round straight crystal	578	109c706
+2	"महात्मा गांधी"	countered kite straight wolf	449	1r4fs8p
+3	"महात्मा गांधी"	sided swiss straight sun	435	1fzi8aj
+4	"महात्मा गांधी"	pointed french straight crown	483	142o64q
+5	"महात्मा गांधी"	one english straight tree	381	1debu0q
+0	"বাংলা নাম"	strewn heater straight anchor	1271	1k4521k
+1	"বাংলা নাম"	bordered swiss straight sun	463	18nm7cx
+2	"বাংলা নাম"	pointed spanish straight acorn	483	1sg07b2
+3	"বাংলা নাম"	between kite straight rose	469	1fm0z53
+4	"বাংলা নাম"	three round wavy fish	426	eq1po8
+5	"বাংলা নাম"	quartered french straight horn	556	135uhg1
+0	"রবীন্দ্রনাথ ঠাকুর"	countered swiss straight ship	442	1ec0ixf
+1	"রবীন্দ্রনাথ ঠাকুর"	strewn spanish straight oakLeaf	1283	p250ky
+2	"রবীন্দ্রনাথ ঠাকুর"	varied spanish straight crescent	557	1875ed5
+3	"রবীন্দ্রনাথ ঠাকুর"	between kite straight lily	459	6h1dqv
+4	"রবীন্দ্রনাথ ঠাকুর"	between french wavy shell	518	xzlj7s
+5	"রবীন্দ্রনাথ ঠাকুর"	pointed heater indented crystal	505	1m7lrdi
+0	"தமிழ் பெயர்"	bordered french straight mountain	477	12y3cft
+1	"தமிழ் பெயர்"	strewn spanish indented crystal	1279	1c0u0jt
+2	"தமிழ் பெயர்"	between swiss wavy bee	506	iqlibk
+3	"தமிழ் பெயர்"	quartered english wavy harp	563	f3yyov
+4	"தமிழ் பெயர்"	chief heater straight ship	432	eypq81
+5	"தமிழ் பெயர்"	pointed kite straight crown	547	sdmqw2
+0	"తెలుగు పేరు"	varied heater straight crown	524	1h8edou
+1	"తెలుగు పేరు"	strewn swiss straight oakLeaf	1268	46tdm4
+2	"తెలుగు పేరు"	one kite straight swan	393	1hzja43
+3	"తెలుగు పేరు"	three english embattled key	480	bp4dx0
+4	"తెలుగు పేరు"	bordered round straight mountain	457	guoi3q
+5	"తెలుగు పేరు"	countered french straight star	446	1smcvez
+0	"ಕನ್ನಡ ಹೆಸರು"	countered kite straight star	442	3itab9
+1	"ಕನ್ನಡ ಹೆಸರು"	one round straight wheat	388	4lbn81
+2	"ಕನ್ನಡ ಹೆಸರು"	between english straight shell	499	1m9u2zo
+3	"ಕನ್ನಡ ಹೆಸರು"	banded heater straight clover	522	1ymhbvl
+4	"ಕನ್ನಡ ಹೆಸರು"	three french straight crescent	496	1wuxhsi
+5	"ಕನ್ನಡ ಹೆಸರು"	pointed spanish straight horseshoe	514	sd8pgf
+0	"മലയാളം പേര്"	one english embattled crown	378	gomkqq
+1	"മലയാളം പേര്"	varied heater straight wheel	536	gw6b3m
+2	"മലയാളം പേര്"	between kite straight key	494	1vxzxsr
+3	"മലയാളം പേര്"	strewn spanish straight bee	1272	53o048
+4	"മലയാളം പേര്"	chief french straight ship	621	idjwlq
+5	"മലയാളം പേര്"	between swiss straight oakLeaf	594	k5aa7l
+0	"ગુજરાતી નામ"	quartered french indented sun	565	qlwrd0
+1	"ગુજરાતી નામ"	varied french straight anchor	547	kevlmq
+2	"ગુજરાતી નામ"	three swiss straight bell	433	mqdu5k
+3	"ગુજરાતી નામ"	one round straight thistle	391	gjyhmj
+4	"ગુજરાતી નામ"	countered kite straight crescent	465	1vdg0e2
+5	"ગુજરાતી નામ"	strewn heater straight shell	1261	1rf97k0
+0	"ਪੰਜਾਬੀ ਨਾਮ"	between round straight clover	525	1x07k9m
+1	"ਪੰਜਾਬੀ ਨਾਮ"	varied heater straight wheat	554	x50fwe
+2	"ਪੰਜਾਬੀ ਨਾਮ"	pointed swiss straight star	545	eawl5y
+3	"ਪੰਜਾਬੀ ਨਾਮ"	banded heater wavy shell	486	btydjm
+4	"ਪੰਜਾਬੀ ਨਾਮ"	sided french straight tree	422	bbqu44
+5	"ਪੰਜਾਬੀ ਨਾਮ"	countered spanish straight sun	432	wkixda
+0	"සිංහල නම"	quartered round straight wolf	597	1865ms9
+1	"සිංහල නම"	banded spanish straight heart	501	ctaife
+2	"සිංහල නම"	countered english straight key	446	lot7mw
+3	"සිංහල නම"	sided kite straight thistle	459	gb63en
+4	"සිංහල නම"	one heater straight horn	381	1qyyc9r
+5	"සිංහල නම"	between swiss straight lily	484	1up8ttx
+0	"ଓଡ଼ିଆ"	one french straight fish	367	iyngi8
+1	"ଓଡ଼ିଆ"	sided english straight oakLeaf	445	1q5rdoi
+2	"ଓଡ଼ିଆ"	pointed spanish straight shell	481	191llpd
+3	"ଓଡ଼ିଆ"	one kite straight owl	365	gp68b6
+4	"ଓଡ଼ିଆ"	three heater straight star	441	h4zv8d
+5	"ଓଡ଼ିଆ"	banded round embattled horseshoe	502	cl26fh
+0	"สมชาย ใจดี"	pointed french straight shell	501	12yi6xf
+1	"สมชาย ใจดี"	chief spanish straight tree	447	o30z68
+2	"สมชาย ใจดี"	one english straight thistle	403	15cmkrj
+3	"สมชาย ใจดี"	between swiss straight star	535	6bentx
+4	"สมชาย ใจดี"	between heater straight crescent	516	1ecuwcg
+5	"สมชาย ใจดี"	three round wavy fish	419	1yfg15c
+0	"น้ำ ทำ"	banded kite straight oakLeaf	574	t9m20r
+1	"น้ำ ทำ"	three french straight wheel	478	5de76y
+2	"น้ำ ทำ"	sided spanish straight eagle	427	1k3rrvu
+3	"น้ำ ทำ"	between round embattled crown	531	5031ql
+4	"น้ำ ทำ"	pointed english straight heart	564	ljibcu
+5	"น้ำ ทำ"	varied spanish straight horseshoe	589	11mgora
+0	"ພາສາລາວ"	sided round straight anchor	434	hfqgcb
+1	"ພາສາລາວ"	quartered french straight tulip	603	bmeiso
+2	"ພາສາລາວ"	pointed swiss straight clover	546	16pimp8
+3	"ພາສາລາວ"	strewn english embattled bell	1263	wx9c35
+4	"ພາສາລາວ"	varied heater straight star	590	n4zo8g
+5	"ພາສາລາວ"	countered kite straight stag	431	7gfj87
+0	"မြန်မာ အမည်"	chief spanish straight mountain	438	clyn6n
+1	"မြန်မာ အမည်"	sided french straight crown	434	8qh744
+2	"မြန်မာ အမည်"	one round straight stag	388	9eh81g
+3	"မြန်မာ အမည်"	varied heater straight wheel	529	1eyeiqx
+4	"မြန်မာ အမည်"	one spanish indented wolf	383	1k0omgy
+5	"မြန်မာ အမည်"	countered heater straight acorn	447	93irch
+0	"ខ្មែរ ឈ្មោះ"	banded swiss wavy anchor	559	18so8lz
+1	"ខ្មែរ ឈ្មោះ"	varied heater straight heart	552	bug88f
+2	"ខ្មែរ ឈ្មោះ"	one french straight tower	384	1l1r8xh
+3	"ខ្មែរ ឈ្មោះ"	strewn english embattled bell	1274	17h56ut
+4	"ខ្មែរ ឈ្មោះ"	quartered heater straight mountain	582	zr7ib8
+5	"ខ្មែរ ឈ្មោះ"	countered spanish straight horn	444	1rhaoil
+0	"བོད་ཡིག"	banded french straight anchor	495	1pdv1sk
+1	"བོད་ཡིག"	one english embattled lion	382	m4mkt3
+2	"བོད་ཡིག"	countered spanish straight thistle	439	11rjzhp
+3	"བོད་ཡིག"	strewn round straight key	1136	1t95572
+4	"བོད་ཡིག"	quartered swiss straight grapes	587	1ajaa0k
+5	"བོད་ཡིག"	bordered kite straight ship	429	1e63nct
+0	"王小明"	one round straight acorn	371	1f4zd5e
+1	"王小明"	one swiss straight ship	364	1qpj2h4
+2	"王小明"	quartered kite straight heart	593	lsrbmy
+3	"王小明"	three heater wavy shell	428	dwyh6
+4	"王小明"	banded english embattled crown	564	5g9tze
+5	"王小明"	between spanish straight crescent	539	amb3ze
+0	"李白"	quartered heater straight heart	587	103w6wf
+1	"李白"	countered spanish straight crown	444	ukeacs
+2	"李白"	strewn round straight clover	1138	18h1nn2
+3	"李白"	three swiss straight star	424	1q94l2t
+4	"李白"	chief french straight mountain	447	16e9ly7
+5	"李白"	countered english straight sun	448	5dywj6
+0	"杜甫"	quartered swiss straight tower	592	o8h85w
+1	"杜甫"	between spanish straight rose	530	15v11sr
+2	"杜甫"	banded kite wavy bee	470	14zkeee
+3	"杜甫"	three english straight tulip	439	dumveq
+4	"杜甫"	countered french straight tree	423	e5o98q
+5	"杜甫"	one heater straight harp	374	eanwpw
+0	"孫中山"	pointed spanish straight wheat	529	1eopza5
+1	"孫中山"	one swiss straight ship	375	uv45wl
+2	"孫中山"	between english straight acorn	509	1ys0vhn
+3	"孫中山"	varied french straight crescent	553	15c6mxo
+4	"孫中山"	quartered round straight thistle	565	1rz9ydl
+5	"孫中山"	one heater straight eagle	366	1wpje4q
+0	"山田太郎"	banded french straight anchor	503	1vzy01t
+1	"山田太郎"	countered swiss straight clover	456	1k7x6nx
+2	"山田太郎"	strewn kite wavy shell	1257	1juj3oe
+3	"山田太郎"	bordered round straight ship	447	1a2nsoa
+4	"山田太郎"	between heater straight wheel	514	1h8svy6
+5	"山田太郎"	pointed english straight lily	533	polug6
+0	"やまだ たろう"	three heater straight horseshoe	438	jwlhun
+1	"やまだ たろう"	sided french straight harp	432	6r06bx
+2	"やまだ たろう"	one swiss embattled crown	376	yplgv1
+3	"やまだ たろう"	quartered english wavy ship	604	15fgs50
+4	"やまだ たろう"	varied heater indented wheat	537	1poe9bo
+5	"やまだ たろう"	strewn round straight bell	1126	1cl8hjy
+0	"ヤマダ タロウ"	pointed heater wavy anchor	482	zin5gs
+1	"ヤマダ タロウ"	between round straight crescent	468	4udagz
+2	"ヤマダ タロウ"	one swiss straight shell	389	1o3m91i
+3	"ヤマダ タロウ"	one english straight bee	373	11m43gd
+4	"ヤマダ タロウ"	quartered spanish straight lion	568	1ctjn88
+5	"ヤマダ タロウ"	countered kite straight crystal	447	1i0l2ls
+0	"がぎぐげご ぱぴぷぺぽ"	between swiss straight heart	525	1hrlcrr
+1	"がぎぐげご ぱぴぷぺぽ"	one round straight owl	403	1li98xx
+2	"がぎぐげご ぱぴぷぺぽ"	varied spanish wavy bee	589	1ivbkkr
+3	"がぎぐげご ぱぴぷぺぽ"	quartered spanish straight mountain	593	1myo5jj
+4	"がぎぐげご ぱぴぷぺぽ"	one heater straight thistle	406	1iz0jz0
+5	"がぎぐげご ぱぴぷぺぽ"	between kite straight lily	459	1pc6eb7
+0	"ガギグゲゴ パピプペポ ヴ"	between round straight key	492	e3cyif
+1	"ガギグゲゴ パピプペポ ヴ"	banded swiss straight oakLeaf	507	1shpudt
+2	"ガギグゲゴ パピプペポ ヴ"	one french straight thistle	397	1co55n5
+3	"ガギグゲゴ パピプペポ ヴ"	bordered spanish straight stag	464	yxh80k
+4	"ガギグゲゴ パピプペポ ヴ"	varied heater straight crown	543	16cci34
+5	"ガギグゲゴ パピプペポ ヴ"	between kite straight rose	524	fijd2h
+0	"髙橋 﨑"	countered english straight tulip	446	1uk980l
+1	"髙橋 﨑"	countered round straight star	427	scrs58
+2	"髙橋 﨑"	between swiss straight bee	485	pyesow
+3	"髙橋 﨑"	one french straight horn	380	1fjc8h2
+4	"髙橋 﨑"	one kite straight owl	374	1cbep4u
+5	"髙橋 﨑"	banded spanish straight crystal	500	e2vhay
+0	"東京 太郎"	varied french straight shell	548	cb5ogn
+1	"東京 太郎"	banded english straight wheel	562	1poa7bh
+2	"東京 太郎"	between heater straight crystal	574	1a66qaf
+3	"東京 太郎"	three kite straight crescent	432	uqyb4m
+4	"東京 太郎"	one round straight tree	378	j69u80
+5	"東京 太郎"	chief spanish straight owl	450	16i6qb2
+0	"김철수"	strewn french straight crown	1275	1j06lbf
+1	"김철수"	between spanish straight tulip	600	cm6n4b
+2	"김철수"	sided kite straight harp	429	1wmx69c
+3	"김철수"	varied heater embattled horseshoe	595	ni1fdm
+4	"김철수"	three round indented crystal	431	asow70
+5	"김철수"	pointed swiss straight lily	515	11gh3ct
+0	"박 지성"	quartered kite indented wolf	583	1vxa4ef
+1	"박 지성"	one spanish straight horseshoe	397	1uulcnw
+2	"박 지성"	chief french straight stag	607	eko038
+3	"박 지성"	varied french straight anchor	542	1abn4ap
+4	"박 지성"	between english straight star	472	5v5hx3
+5	"박 지성"	three round straight rose	441	1ecfb4m
+0	"한글 이름"	countered heater straight bee	449	slsej5
+1	"한글 이름"	three swiss straight clover	476	jbpc8u
+2	"한글 이름"	varied french straight anchor	538	o2qaou
+3	"한글 이름"	pointed english straight shell	526	14d9qr4
+4	"한글 이름"	quartered spanish straight thistle	587	d3tp7t
+5	"한글 이름"	strewn kite straight tulip	1278	7e490e
+0	"이순신"	countered kite straight crown	436	m3uopm
+1	"이순신"	one round straight clover	389	zqcq5y
+2	"이순신"	between english wavy shell	495	1drwwfx
+3	"이순신"	sided french straight tree	438	1kbdosj
+4	"이순신"	quartered swiss straight lion	543	xaig5k
+5	"이순신"	pointed spanish straight crystal	490	e59fi9
+0	"세종대왕"	one swiss straight harp	376	xif7hq
+1	"세종대왕"	sided spanish straight eagle	446	a8vj0z
+2	"세종대왕"	pointed heater straight oakLeaf	523	1eh6tea
+3	"세종대왕"	countered kite straight stag	431	kr5g03
+4	"세종대왕"	countered round straight tower	463	jvve6r
+5	"세종대왕"	three french straight heart	436	1uf85do
+0	"〇一二三"	strewn swiss straight wheel	1271	14dou99
+1	"〇一二三"	countered heater straight mountain	453	1tyc03x
+2	"〇一二三"	quartered spanish straight grapes	572	5veacn
+3	"〇一二三"	varied french embattled crown	543	1i4abn2
+4	"〇一二三"	chief french straight ship	595	tsiaov
+5	"〇一二三"	pointed round indented crystal	548	1if6n2h
+0	"ქართული სახელი"	three kite indented wheat	438	ifzmio
+1	"ქართული სახელი"	bordered english straight crescent	472	19erw7p
+2	"ქართული სახელი"	sided heater straight rose	442	1elqstg
+3	"ქართული სახელი"	between round wavy anchor	522	19vfyqx
+4	"ქართული სახელი"	one swiss straight wolf	389	1ne9gcs
+5	"ქართული სახელი"	countered french straight swan	435	c82y9l
+0	"Հայերեն Անուն"	strewn kite straight crescent	1271	1a72esu
+1	"Հայերեն Անուն"	bordered english straight stag	476	lplref
+2	"Հայերեն Անուն"	countered swiss straight crown	451	1l665a3
+3	"Հայերեն Անուն"	three spanish straight wheel	479	g04nn3
+4	"Հայերեն Անուն"	varied heater wavy fish	523	1twp67b
+5	"Հայերեն Անուն"	pointed french straight star	508	1wtalfp
+0	"ՀԱՅԵՐԵՆ"	between round straight bell	521	zcvzlg
+1	"ՀԱՅԵՐԵՆ"	bordered swiss straight ship	450	k87l01
+2	"ՀԱՅԵՐԵՆ"	between heater straight oakLeaf	580	qp4kok
+3	"ՀԱՅԵՐԵՆ"	pointed spanish straight lily	480	7pej9u
+4	"ՀԱՅԵՐԵՆ"	banded english wavy shell	563	hzovs4
+5	"ՀԱՅԵՐԵՆ"	one french indented wolf	374	1gjlu1t
+0	"አማርኛ ስም"	one kite straight bee	372	rwnfes
+1	"አማርኛ ስም"	quartered swiss straight sun	616	7m5y4j
+2	"አማርኛ ስም"	bordered spanish straight tree	450	4iqhkt
+3	"አማርኛ ስም"	three english straight clover	483	1uoegw2
+4	"አማርኛ ስም"	strewn heater straight rose	1265	iu7456
+5	"አማርኛ ስም"	countered round straight eagle	445	1xhjboj
+0	"ᏣᎳᎩ ᎦᏬᏂᎯᏍᏗ"	countered english straight star	446	17eay20
+1	"ᏣᎳᎩ ᎦᏬᏂᎯᏍᏗ"	between round straight bee	483	1fa8ica
+2	"ᏣᎳᎩ ᎦᏬᏂᎯᏍᏗ"	strewn spanish straight key	1273	zqfm4v
+3	"ᏣᎳᎩ ᎦᏬᏂᎯᏍᏗ"	one kite wavy swan	379	fp0atz
+4	"ᏣᎳᎩ ᎦᏬᏂᎯᏍᏗ"	chief french straight harp	447	2q157e
+5	"ᏣᎳᎩ ᎦᏬᏂᎯᏍᏗ"	one french straight bell	391	1253azw
+0	"ᐃᓄᒃᑎᑐᑦ"	one french straight tulip	378	12szrnb
+1	"ᐃᓄᒃᑎᑐᑦ"	between swiss straight shell	475	19mejab
+2	"ᐃᓄᒃᑎᑐᑦ"	chief heater straight grapes	432	18m6qp5
+3	"ᐃᓄᒃᑎᑐᑦ"	between round embattled horseshoe	545	s3a1ks
+4	"ᐃᓄᒃᑎᑐᑦ"	varied spanish straight wheel	546	1p494lk
+5	"ᐃᓄᒃᑎᑐᑦ"	strewn english straight heart	1275	svdjjs
+0	"ⵜⴰⵎⴰⵣⵉⵖⵜ"	bordered heater straight grapes	447	z85vvm
+1	"ⵜⴰⵎⴰⵣⵉⵖⵜ"	chief french straight oakLeaf	601	1rdtaar
+2	"ⵜⴰⵎⴰⵣⵉⵖⵜ"	countered spanish straight crescent	437	7tyjrq
+3	"ⵜⴰⵎⴰⵣⵉⵖⵜ"	quartered round embattled bell	564	1nb8cl1
+4	"ⵜⴰⵎⴰⵣⵉⵖⵜ"	pointed english straight key	563	bstu0e
+5	"ⵜⴰⵎⴰⵣⵉⵖⵜ"	strewn kite straight tulip	1271	5xrw5m
+0	"ދިވެހި"	sided kite straight tower	426	zkrm4a
+1	"ދިވެހި"	three swiss straight crescent	431	1agkspt
+2	"ދިވެހި"	varied heater straight crown	519	a0oh0i
+3	"ދިވެހި"	one spanish straight wheel	372	1tkctth
+4	"ދިވެހި"	bordered french straight clover	445	sug5ds
+5	"ދިވެހި"	between round straight star	468	ggprut
+0	"ܣܘܪܝܝܐ"	three heater straight bell	419	tq29
+1	"ܣܘܪܝܝܐ"	bordered swiss straight ship	467	1asn7c3
+2	"ܣܘܪܝܝܐ"	one round straight grapes	385	s18ks4
+3	"ܣܘܪܝܝܐ"	countered french straight eagle	429	qv035e
+4	"ܣܘܪܝܝܐ"	one english straight crescent	381	1xwqv99
+5	"ܣܘܪܝܝܐ"	strewn kite wavy bee	1260	jjowmy
+0	"ᠮᠣᠩᠭᠣᠯ"	one kite straight bell	378	jytg5c
+1	"ᠮᠣᠩᠭᠣᠯ"	banded heater straight bee	505	6rf83h
+2	"ᠮᠣᠩᠭᠣᠯ"	between spanish straight crystal	534	1rtbchm
+3	"ᠮᠣᠩᠭᠣᠯ"	pointed english straight wheel	536	3hb75g
+4	"ᠮᠣᠩᠭᠣᠯ"	between round straight clover	525	6zhvwm
+5	"ᠮᠣᠩᠭᠣᠯ"	one swiss straight owl	386	v7o18p
+0	"ꦗꦮ"	three french straight fish	428	r22o2a
+1	"ꦗꦮ"	varied french embattled bell	523	1k65840
+2	"ꦗꦮ"	one round straight lily	368	1d5v7mi
+3	"ꦗꦮ"	chief heater straight heart	444	12sz1t5
+4	"ꦗꦮ"	one spanish straight grapes	375	1ss580t
+5	"ꦗꦮ"	strewn heater straight crystal	1265	sqbnix
+0	"ߒߞߏ"	sided french straight wheat	441	t04u59
+1	"ߒߞߏ"	chief french straight horn	437	9ttvts
+2	"ߒߞߏ"	bordered heater straight stag	446	1b6582j
+3	"ߒߞߏ"	countered round straight clover	441	4vq1az
+4	"ߒߞߏ"	countered kite straight wolf	446	kwfewn
+5	"ߒߞߏ"	one spanish embattled crown	374	gcwutp
+0	"  Ada\tLovelace  "	between french straight crescent	528	1bbcvdl
+1	"  Ada\tLovelace  "	between spanish straight tulip	586	q3ub75
+2	"  Ada\tLovelace  "	banded kite wavy anchor	504	9wks2f
+3	"  Ada\tLovelace  "	countered swiss straight wolf	448	1s9urvx
+4	"  Ada\tLovelace  "	sided heater straight thistle	465	1ubq6c8
+5	"  Ada\tLovelace  "	varied french straight bee	581	1ulwtpy
+0	"Ada Lovelace"	between french straight crescent	528	1bbcvdl
+1	"Ada Lovelace"	between spanish straight tulip	586	q3ub75
+2	"Ada Lovelace"	banded kite wavy anchor	504	9wks2f
+3	"Ada Lovelace"	countered swiss straight wolf	448	1s9urvx
+4	"Ada Lovelace"	sided heater straight thistle	465	1ubq6c8
+5	"Ada Lovelace"	varied french straight bee	581	1ulwtpy
+0	"Ada  Lovelace"	between french straight crescent	528	1bbcvdl
+1	"Ada  Lovelace"	between spanish straight tulip	586	q3ub75
+2	"Ada  Lovelace"	banded kite wavy anchor	504	9wks2f
+3	"Ada  Lovelace"	countered swiss straight wolf	448	1s9urvx
+4	"Ada  Lovelace"	sided heater straight thistle	465	1ubq6c8
+5	"Ada  Lovelace"	varied french straight bee	581	1ulwtpy
+0	"﻿Ada Lovelace"	between french straight crescent	528	1bbcvdl
+1	"﻿Ada Lovelace"	between spanish straight tulip	586	q3ub75
+2	"﻿Ada Lovelace"	banded kite wavy anchor	504	9wks2f
+3	"﻿Ada Lovelace"	countered swiss straight wolf	448	1s9urvx
+4	"﻿Ada Lovelace"	sided heater straight thistle	465	1ubq6c8
+5	"﻿Ada Lovelace"	varied french straight bee	581	1ulwtpy
+0	"Ada​Lovelace"	varied french straight lily	536	12xrpoi
+1	"Ada​Lovelace"	strewn english straight crystal	1285	1yb0218
+2	"Ada​Lovelace"	banded heater straight oakLeaf	574	gh4p6a
+3	"Ada​Lovelace"	between french straight heart	527	1f5bw95
+4	"Ada​Lovelace"	countered spanish straight owl	432	1pst42m
+5	"Ada​Lovelace"	pointed round straight wheel	543	1g8uh1p
+0	"Ada Lovelace "	between french straight crescent	528	1bbcvdl
+1	"Ada Lovelace "	between spanish straight tulip	586	q3ub75
+2	"Ada Lovelace "	banded kite wavy anchor	504	9wks2f
+3	"Ada Lovelace "	countered swiss straight wolf	448	1s9urvx
+4	"Ada Lovelace "	sided heater straight thistle	465	1ubq6c8
+5	"Ada Lovelace "	varied french straight bee	581	1ulwtpy
+0	"Ada\nLovelace\r\n"	between french straight crescent	528	1bbcvdl
+1	"Ada\nLovelace\r\n"	between spanish straight tulip	586	q3ub75
+2	"Ada\nLovelace\r\n"	banded kite wavy anchor	504	9wks2f
+3	"Ada\nLovelace\r\n"	countered swiss straight wolf	448	1s9urvx
+4	"Ada\nLovelace\r\n"	sided heater straight thistle	465	1ubq6c8
+5	"Ada\nLovelace\r\n"	varied french straight bee	581	1ulwtpy
+0	"Ada\u000bLovelace\f"	between french straight crescent	528	1bbcvdl
+1	"Ada\u000bLovelace\f"	between spanish straight tulip	586	q3ub75
+2	"Ada\u000bLovelace\f"	banded kite wavy anchor	504	9wks2f
+3	"Ada\u000bLovelace\f"	countered swiss straight wolf	448	1s9urvx
+4	"Ada\u000bLovelace\f"	sided heater straight thistle	465	1ubq6c8
+5	"Ada\u000bLovelace\f"	varied french straight bee	581	1ulwtpy
+0	"Ada Lovelace"	between french straight crescent	528	1bbcvdl
+1	"Ada Lovelace"	between spanish straight tulip	586	q3ub75
+2	"Ada Lovelace"	banded kite wavy anchor	504	9wks2f
+3	"Ada Lovelace"	countered swiss straight wolf	448	1s9urvx
+4	"Ada Lovelace"	sided heater straight thistle	465	1ubq6c8
+5	"Ada Lovelace"	varied french straight bee	581	1ulwtpy
+0	"Ada Lovelace "	between french straight crescent	528	1bbcvdl
+1	"Ada Lovelace "	between spanish straight tulip	586	q3ub75
+2	"Ada Lovelace "	banded kite wavy anchor	504	9wks2f
+3	"Ada Lovelace "	countered swiss straight wolf	448	1s9urvx
+4	"Ada Lovelace "	sided heater straight thistle	465	1ubq6c8
+5	"Ada Lovelace "	varied french straight bee	581	1ulwtpy
+0	"᠎Ada Lovelace"	countered spanish straight tree	451	g2u8gc
+1	"᠎Ada Lovelace"	sided swiss straight grapes	437	1xfipfn
+2	"᠎Ada Lovelace"	banded french straight crown	557	1qcp8tf
+3	"᠎Ada Lovelace"	one kite wavy harp	373	l02io9
+4	"᠎Ada Lovelace"	countered heater straight horseshoe	476	136lzby
+5	"᠎Ada Lovelace"	strewn english straight acorn	1281	1yz7mt2
+0	"AdaLovelace"	countered kite straight fish	453	19hnmhv
+1	"AdaLovelace"	chief spanish straight crystal	444	14ezg5r
+2	"AdaLovelace"	banded heater straight lily	485	gd6lf9
+3	"AdaLovelace"	pointed swiss straight heart	553	vnudxe
+4	"AdaLovelace"	one french indented sun	380	1kdqx4k
+5	"AdaLovelace"	between english straight tulip	509	wbraw
+0	"       "	quartered swiss wavy bee	569	1jm83r8
+1	"       "	one spanish wavy shell	375	1exanz
+2	"       "	countered french straight eagle	439	7n7umc
+3	"       "	bordered kite indented sun	438	1ixu0td
+4	"       "	between english straight star	501	vpe8j2
+5	"       "	one heater straight horseshoe	397	16ytmw1
+0	"a b c d e"	one round straight wheel	387	1es2x1w
+1	"a b c d e"	between spanish wavy bee	467	1y479q8
+2	"a b c d e"	quartered french wavy harp	555	beyfyg
+3	"a b c d e"	bordered heater straight shell	452	z9qldc
+4	"a b c d e"	between kite straight key	499	ro1iiu
+5	"a b c d e"	varied heater straight clover	539	1ipwdjg
+0	"Ada　Lovelace"	between french straight crescent	528	1bbcvdl
+1	"Ada　Lovelace"	between spanish straight tulip	586	q3ub75
+2	"Ada　Lovelace"	banded kite wavy anchor	504	9wks2f
+3	"Ada　Lovelace"	countered swiss straight wolf	448	1s9urvx
+4	"Ada　Lovelace"	sided heater straight thistle	465	1ubq6c8
+5	"Ada　Lovelace"	varied french straight bee	581	1ulwtpy
+0	"  ZOË   MÜLLER "	one heater straight rose	373	1j99d6j
+1	"  ZOË   MÜLLER "	quartered spanish straight stag	586	si4nug
+2	"  ZOË   MÜLLER "	chief spanish straight thistle	582	r2ngao
+3	"  ZOË   MÜLLER "	pointed swiss straight wheel	522	1qsswhj
+4	"  ZOË   MÜLLER "	countered french straight crystal	459	1l33s3s
+5	"  ZOË   MÜLLER "	between round straight horseshoe	533	131xdxr
+0	"Zoë Müller"	one heater straight rose	373	1j99d6j
+1	"Zoë Müller"	quartered spanish straight stag	586	si4nug
+2	"Zoë Müller"	chief spanish straight thistle	582	r2ngao
+3	"Zoë Müller"	pointed swiss straight wheel	522	1qsswhj
+4	"Zoë Müller"	countered french straight crystal	459	1l33s3s
+5	"Zoë Müller"	between round straight horseshoe	533	131xdxr
+0	"ADA   LOVELACE"	between french straight crescent	528	1bbcvdl
+1	"ADA   LOVELACE"	between spanish straight tulip	586	q3ub75
+2	"ADA   LOVELACE"	banded kite wavy anchor	504	9wks2f
+3	"ADA   LOVELACE"	countered swiss straight wolf	448	1s9urvx
+4	"ADA   LOVELACE"	sided heater straight thistle	465	1ubq6c8
+5	"ADA   LOVELACE"	varied french straight bee	581	1ulwtpy
+0	"aDa lOvElAcE"	between french straight crescent	528	1bbcvdl
+1	"aDa lOvElAcE"	between spanish straight tulip	586	q3ub75
+2	"aDa lOvElAcE"	banded kite wavy anchor	504	9wks2f
+3	"aDa lOvElAcE"	countered swiss straight wolf	448	1s9urvx
+4	"aDa lOvElAcE"	sided heater straight thistle	465	1ubq6c8
+5	"aDa lOvElAcE"	varied french straight bee	581	1ulwtpy
+0	" a "	sided heater straight star	424	9mkor6
+1	" a "	pointed spanish straight acorn	495	12ecmo
+2	" a "	one round straight harp	381	1pp9bya
+3	" a "	one english straight horseshoe	394	10ijytu
+4	" a "	between french straight heart	525	nlmbqt
+5	" a "	varied french indented wheat	554	dbiqar
+0	"a  b"	chief spanish wavy bee	432	1l56wjw
+1	"a  b"	between english straight shell	473	1i15ogj
+2	"a  b"	quartered swiss straight crescent	570	trb1zs
+3	"a  b"	varied spanish straight wheel	527	16mbh75
+4	"a  b"	one heater straight eagle	379	19wzr6u
+5	"a  b"	banded french straight bell	498	1v6l9nr
+0	"\ta\t\tb\t"	chief spanish wavy bee	432	1l56wjw
+1	"\ta\t\tb\t"	between english straight shell	473	1i15ogj
+2	"\ta\t\tb\t"	quartered swiss straight crescent	570	trb1zs
+3	"\ta\t\tb\t"	varied spanish straight wheel	527	16mbh75
+4	"\ta\t\tb\t"	one heater straight eagle	379	19wzr6u
+5	"\ta\t\tb\t"	banded french straight bell	498	1v6l9nr
+0	"Ada‌‍Lovelace"	bordered heater embattled crown	445	81zwcx
+1	"Ada‌‍Lovelace"	one french straight horn	394	kowr7l
+2	"Ada‌‍Lovelace"	sided swiss straight bee	442	49pi0t
+3	"Ada‌‍Lovelace"	one round straight heart	379	1xt27un
+4	"Ada‌‍Lovelace"	banded kite straight key	561	oaks18
+5	"Ada‌‍Lovelace"	between spanish straight fish	549	ofbr4q
+0	"Ada⁠Lovelace"	between english straight bee	496	1ccpegn
+1	"Ada⁠Lovelace"	three spanish straight crystal	438	1e7zx29
+2	"Ada⁠Lovelace"	between round straight oakLeaf	473	ay1ua
+3	"Ada⁠Lovelace"	sided french straight harp	436	fl0sy1
+4	"Ada⁠Lovelace"	bordered swiss straight crescent	447	1vl9xgu
+5	"Ada⁠Lovelace"	one kite straight stag	387	1uz6f5x
+0	"Ada­Lovelace"	between kite straight tulip	468	1rqcvb6
+1	"Ada­Lovelace"	one round straight sun	376	1nbt7t8
+2	"Ada­Lovelace"	pointed french straight acorn	486	w8hh0x
+3	"Ada­Lovelace"	chief spanish straight bee	457	1gj1cbk
+4	"Ada­Lovelace"	banded swiss embattled horseshoe	511	o9ojj6
+5	"Ada­Lovelace"	sided english straight wolf	431	226fvr
+0	""	quartered swiss wavy bee	569	1jm83r8
+1	""	one spanish wavy shell	375	1exanz
+2	""	countered french straight eagle	439	7n7umc
+3	""	bordered kite indented sun	438	1ixu0td
+4	""	between english straight star	501	vpe8j2
+5	""	one heater straight horseshoe	397	16ytmw1
+0	" "	quartered swiss wavy bee	569	1jm83r8
+1	" "	one spanish wavy shell	375	1exanz
+2	" "	countered french straight eagle	439	7n7umc
+3	" "	bordered kite indented sun	438	1ixu0td
+4	" "	between english straight star	501	vpe8j2
+5	" "	one heater straight horseshoe	397	16ytmw1
+0	"\t\n"	quartered swiss wavy bee	569	1jm83r8
+1	"\t\n"	one spanish wavy shell	375	1exanz
+2	"\t\n"	countered french straight eagle	439	7n7umc
+3	"\t\n"	bordered kite indented sun	438	1ixu0td
+4	"\t\n"	between english straight star	501	vpe8j2
+5	"\t\n"	one heater straight horseshoe	397	16ytmw1
+0	"      "	quartered swiss wavy bee	569	1jm83r8
+1	"      "	one spanish wavy shell	375	1exanz
+2	"      "	countered french straight eagle	439	7n7umc
+3	"      "	bordered kite indented sun	438	1ixu0td
+4	"      "	between english straight star	501	vpe8j2
+5	"      "	one heater straight horseshoe	397	16ytmw1
+0	"　"	quartered swiss wavy bee	569	1jm83r8
+1	"　"	one spanish wavy shell	375	1exanz
+2	"　"	countered french straight eagle	439	7n7umc
+3	"　"	bordered kite indented sun	438	1ixu0td
+4	"　"	between english straight star	501	vpe8j2
+5	"　"	one heater straight horseshoe	397	16ytmw1
+0	"﻿"	quartered swiss wavy bee	569	1jm83r8
+1	"﻿"	one spanish wavy shell	375	1exanz
+2	"﻿"	countered french straight eagle	439	7n7umc
+3	"﻿"	bordered kite indented sun	438	1ixu0td
+4	"﻿"	between english straight star	501	vpe8j2
+5	"﻿"	one heater straight horseshoe	397	16ytmw1
+0	"¨"	quartered swiss wavy bee	569	1jm83r8
+1	"¨"	one spanish wavy shell	375	1exanz
+2	"¨"	countered french straight eagle	439	7n7umc
+3	"¨"	bordered kite indented sun	438	1ixu0td
+4	"¨"	between english straight star	501	vpe8j2
+5	"¨"	one heater straight horseshoe	397	16ytmw1
+0	"a¨b"	chief spanish wavy bee	432	1l56wjw
+1	"a¨b"	between english straight shell	473	1i15ogj
+2	"a¨b"	quartered swiss straight crescent	570	trb1zs
+3	"a¨b"	varied spanish straight wheel	527	16mbh75
+4	"a¨b"	one heater straight eagle	379	19wzr6u
+5	"a¨b"	banded french straight bell	498	1v6l9nr
+0	"´x¸"	countered heater straight crescent	431	1vswo7n
+1	"´x¸"	varied heater straight bell	528	1yc9vb2
+2	"´x¸"	between round embattled crown	473	27449r
+3	"´x¸"	sided english straight shell	428	1k6684n
+4	"´x¸"	bordered french straight acorn	447	wuhqjd
+5	"´x¸"	banded kite straight fish	564	1xc66n5
+0	"¯˘˙˚˛˜˝"	quartered swiss wavy bee	569	1jm83r8
+1	"¯˘˙˚˛˜˝"	one spanish wavy shell	375	1exanz
+2	"¯˘˙˚˛˜˝"	countered french straight eagle	439	7n7umc
+3	"¯˘˙˚˛˜˝"	bordered kite indented sun	438	1ixu0td
+4	"¯˘˙˚˛˜˝"	between english straight star	501	vpe8j2
+5	"¯˘˙˚˛˜˝"	one heater straight horseshoe	397	16ytmw1
+0	"a‗b"	chief spanish wavy bee	432	1l56wjw
+1	"a‗b"	between english straight shell	473	1i15ogj
+2	"a‗b"	quartered swiss straight crescent	570	trb1zs
+3	"a‗b"	varied spanish straight wheel	527	16mbh75
+4	"a‗b"	one heater straight eagle	379	19wzr6u
+5	"a‗b"	banded french straight bell	498	1v6l9nr
+0	"‾a"	sided heater straight star	424	9mkor6
+1	"‾a"	pointed spanish straight acorn	495	12ecmo
+2	"‾a"	one round straight harp	381	1pp9bya
+3	"‾a"	one english straight horseshoe	394	10ijytu
+4	"‾a"	between french straight heart	525	nlmbqt
+5	"‾a"	varied french indented wheat	554	dbiqar
+0	"゛゜"	quartered swiss wavy bee	569	1jm83r8
+1	"゛゜"	one spanish wavy shell	375	1exanz
+2	"゛゜"	countered french straight eagle	439	7n7umc
+3	"゛゜"	bordered kite indented sun	438	1ixu0td
+4	"゛゜"	between english straight star	501	vpe8j2
+5	"゛゜"	one heater straight horseshoe	397	16ytmw1
+0	"΄΅"	quartered swiss wavy bee	569	1jm83r8
+1	"΄΅"	one spanish wavy shell	375	1exanz
+2	"΄΅"	countered french straight eagle	439	7n7umc
+3	"΄΅"	bordered kite indented sun	438	1ixu0td
+4	"΄΅"	between english straight star	501	vpe8j2
+5	"΄΅"	one heater straight horseshoe	397	16ytmw1
+0	"᾽᾿῀῁"	quartered swiss wavy bee	569	1jm83r8
+1	"᾽᾿῀῁"	one spanish wavy shell	375	1exanz
+2	"᾽᾿῀῁"	countered french straight eagle	439	7n7umc
+3	"᾽᾿῀῁"	bordered kite indented sun	438	1ixu0td
+4	"᾽᾿῀῁"	between english straight star	501	vpe8j2
+5	"᾽᾿῀῁"	one heater straight horseshoe	397	16ytmw1
+0	" a "	sided heater straight star	424	9mkor6
+1	" a "	pointed spanish straight acorn	495	12ecmo
+2	" a "	one round straight harp	381	1pp9bya
+3	" a "	one english straight horseshoe	394	10ijytu
+4	" a "	between french straight heart	525	nlmbqt
+5	" a "	varied french indented wheat	554	dbiqar
+0	"xͺy"	chief heater straight stag	450	145xn8r
+1	"xͺy"	quartered round straight lily	564	m7jm8b
+2	"xͺy"	strewn english straight acorn	1271	15injt4
+3	"xͺy"	one spanish straight anchor	370	10gnvem
+4	"xͺy"	varied heater straight bee	556	u6hsit
+5	"xͺy"	between french straight key	543	1y4tewj
+0	"ﬁﬂ ﬀ ﬃ ﬄ ﬅ ﬆ"	sided heater straight wheel	451	3hr68x
+1	"ﬁﬂ ﬀ ﬃ ﬄ ﬅ ﬆ"	one english straight key	410	7xlj9e
+2	"ﬁﬂ ﬀ ﬃ ﬄ ﬅ ﬆ"	countered kite straight crystal	461	1y2u17u
+3	"ﬁﬂ ﬀ ﬃ ﬄ ﬅ ﬆ"	one round straight grapes	388	1m9ku05
+4	"ﬁﬂ ﬀ ﬃ ﬄ ﬅ ﬆ"	quartered swiss straight crescent	586	ny2rvc
+5	"ﬁﬂ ﬀ ﬃ ﬄ ﬅ ﬆ"	between french straight rose	526	1jedv67
+0	"ﬁona ﬂynn"	one swiss straight tulip	382	1e7r9cx
+1	"ﬁona ﬂynn"	between kite wavy fish	464	1yneo17
+2	"ﬁona ﬂynn"	countered french straight horseshoe	451	fwojty
+3	"ﬁona ﬂynn"	bordered english straight acorn	456	v2ujdu
+4	"ﬁona ﬂynn"	quartered spanish indented crystal	593	420m71
+5	"ﬁona ﬂynn"	banded heater straight star	573	mgor54
+0	"Ǆ ǅ ǆ ĳ Ĳ ŉ ſ"	bordered kite straight wheat	461	7z04lo
+1	"Ǆ ǅ ǆ ĳ Ĳ ŉ ſ"	chief french straight heart	459	wd8aa
+2	"Ǆ ǅ ǆ ĳ Ĳ ŉ ſ"	between english straight rose	531	1tzky9d
+3	"Ǆ ǅ ǆ ĳ Ĳ ŉ ſ"	varied heater straight lily	537	1g9x96o
+4	"Ǆ ǅ ǆ ĳ Ĳ ŉ ſ"	one spanish straight swan	393	z7hou6
+5	"Ǆ ǅ ǆ ĳ Ĳ ŉ ſ"	pointed heater straight crown	496	1vn9p3i
+0	"ẞ ß Straße STRASSE"	one kite straight tulip	384	glt5hl
+1	"ẞ ß Straße STRASSE"	chief spanish indented mountain	615	yknrq4
+2	"ẞ ß Straße STRASSE"	one swiss straight owl	390	1bheo9v
+3	"ẞ ß Straße STRASSE"	pointed heater indented wheat	546	1mugncv
+4	"ẞ ß Straße STRASSE"	between french straight star	515	1ek8xk6
+5	"ẞ ß Straße STRASSE"	strewn round straight shell	1149	1k9rr4w
+0	"ΐ ΰ ǰ ẖ"	three spanish wavy bee	465	1dh8o7v
+1	"ΐ ΰ ǰ ẖ"	quartered english straight owl	614	1euw82t
+2	"ΐ ΰ ǰ ẖ"	sided french straight thistle	429	g2ih39
+3	"ΐ ΰ ǰ ẖ"	varied heater straight clover	556	1jq7jet
+4	"ΐ ΰ ǰ ẖ"	pointed swiss straight crescent	536	exbhz8
+5	"ΐ ΰ ǰ ẖ"	banded round indented crystal	489	j51ucs
+0	"Ω K Å µ μ"	strewn swiss straight clover	1266	1j3l25y
+1	"Ω K Å µ μ"	quartered english straight grapes	574	19ptrdb
+2	"Ω K Å µ μ"	pointed spanish indented crystal	513	11l40ji
+3	"Ω K Å µ μ"	chief heater straight lion	580	1trfqgc
+4	"Ω K Å µ μ"	banded kite wavy anchor	557	1bq9osd
+5	"Ω K Å µ μ"	countered round straight eagle	447	192a1qx
+0	"™ ℠ ℡ ℻"	one spanish straight heart	398	f2h8xu
+1	"™ ℠ ℡ ℻"	banded kite straight wheat	566	uai865
+2	"™ ℠ ℡ ℻"	sided swiss straight wheel	440	27o02r
+3	"™ ℠ ℡ ℻"	countered heater straight lily	439	1k9q8qe
+4	"™ ℠ ℡ ℻"	three french straight tulip	478	a7v56d
+5	"™ ℠ ℡ ℻"	between english straight acorn	466	1qjmlja
+0	"⑴ ⒈ ① Ⓐ ⓐ"	banded kite straight star	563	fb23v4
+1	"⑴ ⒈ ① Ⓐ ⓐ"	bordered english straight grapes	456	1q9vran
+2	"⑴ ⒈ ① Ⓐ ⓐ"	three swiss straight lily	429	hibmkp
+3	"⑴ ⒈ ① Ⓐ ⓐ"	countered heater straight fish	447	tcgtbu
+4	"⑴ ⒈ ① Ⓐ ⓐ"	quartered spanish straight wheat	601	pkxvcj
+5	"⑴ ⒈ ① Ⓐ ⓐ"	chief french wavy shell	592	1yjqm0x
+0	"… ‥ ‼ ⁇"	quartered english straight mountain	623	n6wejz
+1	"… ‥ ‼ ⁇"	three spanish straight crescent	484	1y1qrdk
+2	"… ‥ ‼ ⁇"	one kite straight eagle	373	9tcp2k
+3	"… ‥ ‼ ⁇"	pointed heater wavy shell	485	1mr404f
+4	"… ‥ ‼ ⁇"	chief french straight tree	580	ccbvf5
+5	"… ‥ ‼ ⁇"	countered swiss straight star	462	1yx379k
+0	"ª º ² ³ ¹"	varied french straight crown	539	1j9sqn8
+1	"ª º ² ³ ¹"	sided round straight heart	429	1sl2f5y
+2	"ª º ² ³ ¹"	countered kite straight crystal	433	13kkqf6
+3	"ª º ² ³ ¹"	strewn spanish straight lily	1280	1u7y98i
+4	"ª º ² ³ ¹"	three english straight rose	431	1ykif0w
+5	"ª º ² ³ ¹"	quartered heater embattled lion	573	13rd1eq
+0	"½ ⅓ ⅛ x² H₂O"	one kite straight bee	389	1cg40hh
+1	"½ ⅓ ⅛ x² H₂O"	countered swiss straight shell	448	1iyisdh
+2	"½ ⅓ ⅛ x² H₂O"	between english wavy fish	490	javdtx
+3	"½ ⅓ ⅛ x² H₂O"	countered spanish straight wolf	440	yinqq
+4	"½ ⅓ ⅛ x² H₂O"	chief heater straight grapes	601	rmll4x
+5	"½ ⅓ ⅛ x² H₂O"	pointed french straight anchor	519	gn2jxc
+0	"№ 5 ℃ ℉"	strewn spanish embattled horseshoe	1288	13bbvml
+1	"№ 5 ℃ ℉"	countered heater straight rose	434	16518rm
+2	"№ 5 ℃ ℉"	pointed round straight wheel	560	1h2sk3a
+3	"№ 5 ℃ ℉"	one english straight eagle	388	1tyqebt
+4	"№ 5 ℃ ℉"	one french straight crystal	391	v8dhsa
+5	"№ 5 ℃ ℉"	chief heater straight stag	463	1922935
+0	"㍿ ㌔ ㌀ ㎡"	quartered spanish straight thistle	599	1dcnxzc
+1	"㍿ ㌔ ㌀ ㎡"	pointed kite straight fish	550	1bjt45r
+2	"㍿ ㌔ ㌀ ㎡"	varied french straight star	604	ytvjw7
+3	"㍿ ㌔ ㌀ ㎡"	one swiss straight grapes	391	z4lc5l
+4	"㍿ ㌔ ㌀ ㎡"	banded french straight clover	502	qrtx1a
+5	"㍿ ㌔ ㌀ ㎡"	sided heater straight mountain	441	1w70agn
+0	"㋐ ㈀ ㉠ ㉿"	banded heater indented crystal	503	2sjoc1
+1	"㋐ ㈀ ㉠ ㉿"	one spanish straight lion	390	1c4ulfr
+2	"㋐ ㈀ ㉠ ㉿"	pointed kite straight star	558	1g8zo1s
+3	"㋐ ㈀ ㉠ ㉿"	strewn round straight crown	1132	14alonc
+4	"㋐ ㈀ ㉠ ㉿"	sided swiss straight mountain	451	vg2q4p
+5	"㋐ ㈀ ㉠ ㉿"	chief french indented wolf	596	kjqyol
+0	"ﷺ"	one kite straight horseshoe	403	5aptso
+1	"ﷺ"	sided round straight thistle	451	17a7d9o
+2	"ﷺ"	varied heater straight key	548	1osyiqv
+3	"ﷺ"	between swiss straight crown	507	jzy6lz
+4	"ﷺ"	quartered heater straight grapes	558	11gjqi8
+5	"ﷺ"	chief spanish straight stag	613	a4dnb9
+0	"ﻻ ﻷ ﺎ"	countered french straight mountain	452	1d2w16l
+1	"ﻻ ﻷ ﺎ"	countered spanish straight shell	444	1ezrx30
+2	"ﻻ ﻷ ﺎ"	strewn english straight key	1263	1g3pv4q
+3	"ﻻ ﻷ ﺎ"	between round embattled crown	527	1r74z88
+4	"ﻻ ﻷ ﺎ"	banded kite straight fish	575	1e5yonm
+5	"ﻻ ﻷ ﺎ"	pointed heater straight tulip	508	1tht4in
+0	"ﬠ שׁ ﭏ"	quartered kite straight crescent	584	5uryma
+1	"ﬠ שׁ ﭏ"	varied heater straight lily	523	io51c7
+2	"ﬠ שׁ ﭏ"	banded round straight tulip	484	94mf2y
+3	"ﬠ שׁ ﭏ"	chief spanish straight harp	432	19glq9r
+4	"ﬠ שׁ ﭏ"	between spanish straight bee	496	1fg8uny
+5	"ﬠ שׁ ﭏ"	bordered french straight thistle	456	ks0yxd
+0	"ﬓ ﬗ"	quartered swiss straight lily	548	1coqiak
+1	"ﬓ ﬗ"	varied heater straight rose	534	svem5i
+2	"ﬓ ﬗ"	banded english wavy bee	563	7qvjpp
+3	"ﬓ ﬗ"	three round wavy fish	432	1b3xqng
+4	"ﬓ ﬗ"	one kite straight tower	379	1fhmw4q
+5	"ﬓ ﬗ"	between french straight wheel	558	p95f9q
+0	"क़ फ़ ড় ଡ଼"	varied spanish straight wheel	545	c4at6i
+1	"क़ फ़ ড় ଡ଼"	sided swiss straight tower	424	uyywvo
+2	"क़ फ़ ড় ଡ଼"	countered kite straight wolf	456	yjjbyz
+3	"क़ फ़ ড় ଡ଼"	three heater embattled key	430	v22let
+4	"क़ फ़ ড় ଡ଼"	between spanish wavy fish	507	1a7vbv9
+5	"क़ फ़ ড় ଡ଼"	one french wavy harp	370	1lww3lr
+0	"ำ ຳ"	countered heater straight crown	424	zj1yj9
+1	"ำ ຳ"	strewn swiss straight clover	1263	1qnd0cy
+2	"ำ ຳ"	chief french straight ship	434	22o5wb
+3	"ำ ຳ"	countered french straight thistle	449	ix1ktl
+4	"ำ ຳ"	pointed kite straight oakLeaf	531	151uhth
+5	"ำ ຳ"	varied spanish straight crystal	531	pb9w3x
+0	"ﾔﾏﾀﾞ ﾀﾛｳ"	pointed heater wavy anchor	482	zin5gs
+1	"ﾔﾏﾀﾞ ﾀﾛｳ"	between round straight crescent	468	4udagz
+2	"ﾔﾏﾀﾞ ﾀﾛｳ"	one swiss straight shell	389	1o3m91i
+3	"ﾔﾏﾀﾞ ﾀﾛｳ"	one english straight bee	373	11m43gd
+4	"ﾔﾏﾀﾞ ﾀﾛｳ"	quartered spanish straight lion	568	1ctjn88
+5	"ﾔﾏﾀﾞ ﾀﾛｳ"	countered kite straight crystal	447	1i0l2ls
+0	"ﾡ ﾾ ㄱㄴㄷ"	pointed spanish straight lily	482	tjy0e6
+1	"ﾡ ﾾ ㄱㄴㄷ"	between heater straight crystal	576	1w3nl6n
+2	"ﾡ ﾾ ㄱㄴㄷ"	quartered swiss straight lion	569	18fhn6m
+3	"ﾡ ﾾ ㄱㄴㄷ"	one french straight oakLeaf	395	19gqari
+4	"ﾡ ﾾ ㄱㄴㄷ"	between english straight wheel	464	182oyoc
+5	"ﾡ ﾾ ㄱㄴㄷ"	one round indented wheat	395	wt7rzm
+0	"각 한"	sided english straight wheat	449	160rya9
+1	"각 한"	quartered heater straight tulip	589	1ye2npd
+2	"각 한"	pointed kite straight oakLeaf	555	kszsk
+3	"각 한"	between round straight wheel	534	6itkdc
+4	"각 한"	one swiss straight ship	373	ddzwks
+5	"각 한"	one spanish straight grapes	387	dhios3
+0	"각 힣 가"	pointed spanish straight lily	486	o37y9d
+1	"각 힣 가"	quartered french embattled lion	550	1km6lh3
+2	"각 힣 가"	countered kite straight rose	455	1854mil
+3	"각 힣 가"	strewn heater straight wheel	1270	i2wd1a
+4	"각 힣 가"	varied spanish straight tulip	583	raiozc
+5	"각 힣 가"	chief spanish straight harp	589	1b3l3yy
+0	"神 福 豈 﨎"	strewn spanish straight tulip	1273	xtt1lv
+1	"神 福 豈 﨎"	chief heater straight grapes	433	1c1rrmf
+2	"神 福 豈 﨎"	quartered round straight bell	552	1uh9eug
+3	"神 福 豈 﨎"	one heater straight wheel	377	c1af2s
+4	"神 福 豈 﨎"	sided english straight wolf	445	lduh6i
+5	"神 福 豈 﨎"	three kite straight oakLeaf	452	1tjuo1v
+0	"⼀ ⿕ ⺟"	countered kite straight mountain	440	13w0qg5
+1	"⼀ ⿕ ⺟"	varied heater wavy fish	528	1pxmmuf
+2	"⼀ ⿕ ⺟"	between swiss straight heart	530	uc21qm
+3	"⼀ ⿕ ⺟"	three french straight acorn	422	1vcj1vj
+4	"⼀ ⿕ ⺟"	countered round straight sun	432	1otepdq
+5	"⼀ ⿕ ⺟"	bordered spanish straight crown	450	vgwbh9
+0	"𝓐𝓭𝓪 𝕃𝕠𝕧𝕖"	varied french straight rose	548	kw7tti
+1	"𝓐𝓭𝓪 𝕃𝕠𝕧𝕖"	three swiss straight oakLeaf	454	1b9sdfu
+2	"𝓐𝓭𝓪 𝕃𝕠𝕧𝕖"	between round wavy shell	483	1efoyvo
+3	"𝓐𝓭𝓪 𝕃𝕠𝕧𝕖"	chief spanish embattled lion	606	gs7i0x
+4	"𝓐𝓭𝓪 𝕃𝕠𝕧𝕖"	pointed kite straight fish	543	dwsaft
+5	"𝓐𝓭𝓪 𝕃𝕠𝕧𝕖"	bordered french straight wolf	452	155ttqi
+0	"𝟎𝟏 𝚨𝛂"	banded swiss straight heart	489	k5g0qv
+1	"𝟎𝟏 𝚨𝛂"	countered french straight horseshoe	454	z5yozq
+2	"𝟎𝟏 𝚨𝛂"	between kite straight crown	520	up4m88
+3	"𝟎𝟏 𝚨𝛂"	strewn round straight key	1135	j0tuhx
+4	"𝟎𝟏 𝚨𝛂"	between spanish straight acorn	484	1fv5nb8
+5	"𝟎𝟏 𝚨𝛂"	countered english straight tower	449	ljjn8x
+0	"🄰🄱 🅐"	bordered heater wavy swan	450	1g2iddx
+1	"🄰🄱 🅐"	strewn english straight wheat	1262	2j8cqs
+2	"🄰🄱 🅐"	banded french straight tulip	555	e85k76
+3	"🄰🄱 🅐"	one round indented wolf	380	1915v42
+4	"🄰🄱 🅐"	quartered swiss straight grapes	548	3csyki
+5	"🄰🄱 🅐"	countered spanish straight crown	452	15hzo22
+0	"🈀 🉀 🈁"	countered swiss straight grapes	448	deg1th
+1	"🈀 🉀 🈁"	between heater straight acorn	529	1mxy6h2
+2	"🈀 🉀 🈁"	three round straight shell	428	1y994u6
+3	"🈀 🉀 🈁"	strewn english wavy bee	1256	14mjw4d
+4	"🈀 🉀 🈁"	one spanish straight horn	385	qw80tx
+5	"🈀 🉀 🈁"	banded french straight heart	553	pipu6u
+0	"Ａｄａ　Ｌｏｖｅｌａｃｅ"	between french straight crescent	528	1bbcvdl
+1	"Ａｄａ　Ｌｏｖｅｌａｃｅ"	between spanish straight tulip	586	q3ub75
+2	"Ａｄａ　Ｌｏｖｅｌａｃｅ"	banded kite wavy anchor	504	9wks2f
+3	"Ａｄａ　Ｌｏｖｅｌａｃｅ"	countered swiss straight wolf	448	1s9urvx
+4	"Ａｄａ　Ｌｏｖｅｌａｃｅ"	sided heater straight thistle	465	1ubq6c8
+5	"Ａｄａ　Ｌｏｖｅｌａｃｅ"	varied french straight bee	581	1ulwtpy
+0	"１２３ ＡＢＣ"	quartered kite straight owl	582	1ekskgk
+1	"１２３ ＡＢＣ"	between english straight bee	503	1x5gaqq
+2	"１２３ ＡＢＣ"	one round straight harp	370	1jge3m3
+3	"１２３ ＡＢＣ"	varied spanish straight heart	535	1q671a9
+4	"１２３ ＡＢＣ"	pointed heater indented crystal	504	8nz8y2
+5	"１２３ ＡＢＣ"	sided french straight ship	437	s8dnny
+0	"～！？ ￥￦"	banded english wavy fish	555	8ixyh
+1	"～！？ ￥￦"	countered french straight thistle	452	16y28kb
+2	"～！？ ￥￦"	quartered round straight crystal	609	byivin
+3	"～！？ ￥￦"	strewn heater straight oakLeaf	1278	lgk2gi
+4	"～！？ ￥￦"	between swiss straight rose	504	1st73wj
+5	"～！？ ￥￦"	three spanish embattled crown	435	9ikivu
+0	"ｶﾞ ﾊﾟ"	varied heater straight heart	529	1stxt0c
+1	"ｶﾞ ﾊﾟ"	banded heater straight tulip	555	1qehmiy
+2	"ｶﾞ ﾊﾟ"	countered swiss straight lion	429	1063u3e
+3	"ｶﾞ ﾊﾟ"	pointed english embattled bell	525	1l6ikfq
+4	"ｶﾞ ﾊﾟ"	one french straight mountain	378	wdwmet
+5	"ｶﾞ ﾊﾟ"	three kite straight wheel	424	1kk8kkx
+0	"İ"	chief heater straight anchor	439	17bzow2
+1	"İ"	countered heater straight owl	437	yf1aod
+2	"İ"	banded kite straight acorn	566	1wlms84
+3	"İ"	strewn english straight crown	1261	1us1ag8
+4	"İ"	pointed round indented crystal	552	g67sim
+5	"İ"	between spanish straight wheel	516	1h01iwk
+0	"İ"	chief heater straight anchor	439	17bzow2
+1	"İ"	countered heater straight owl	437	yf1aod
+2	"İ"	banded kite straight acorn	566	1wlms84
+3	"İ"	strewn english straight crown	1261	1us1ag8
+4	"İ"	pointed round indented crystal	552	g67sim
+5	"İ"	between spanish straight wheel	516	1h01iwk
+0	"ı"	one spanish straight crown	368	1ejd1bb
+1	"ı"	one heater straight clover	394	1tyn3e5
+2	"ı"	between french straight rose	500	1quo49y
+3	"ı"	countered round straight bee	431	md2ab2
+4	"ı"	chief french straight thistle	593	1chpznz
+5	"ı"	countered kite straight key	436	1w8328i
+0	"ΣΣΣ"	between swiss straight lily	452	mej4ph
+1	"ΣΣΣ"	three round straight acorn	417	wvcan1
+2	"ΣΣΣ"	strewn french straight crystal	1266	1o6amqk
+3	"ΣΣΣ"	between heater wavy fish	493	1qk1yqs
+4	"ΣΣΣ"	countered kite straight stag	440	16fnvfv
+5	"ΣΣΣ"	chief spanish embattled tower	634	irfvsc
+0	"ΟΣ ΟΣΑ"	strewn round straight crescent	1151	1xgxj37
+1	"ΟΣ ΟΣΑ"	between french straight rose	521	1opi6wj
+2	"ΟΣ ΟΣΑ"	quartered english straight horn	579	1uwco90
+3	"ΟΣ ΟΣΑ"	countered swiss straight swan	438	d6pjtn
+4	"ΟΣ ΟΣΑ"	one heater straight sun	393	1can4w9
+5	"ΟΣ ΟΣΑ"	countered kite straight harp	430	72rgob
+0	"ᲐᲑᲒ ა"	between round straight tulip	616	ubzgik
+1	"ᲐᲑᲒ ა"	countered spanish straight fish	427	1ukgszo
+2	"ᲐᲑᲒ ა"	one kite straight crystal	384	m1nkfi
+3	"ᲐᲑᲒ ა"	one heater straight acorn	370	10rhcz0
+4	"ᲐᲑᲒ ა"	banded swiss straight clover	580	vkwxfh
+5	"ᲐᲑᲒ ა"	bordered french straight sun	432	wux41s
+0	"𐐀𐐁 𐐨"	one kite wavy fish	381	zuv6k8
+1	"𐐀𐐁 𐐨"	bordered spanish straight grapes	442	162m8mg
+2	"𐐀𐐁 𐐨"	three swiss indented wheat	460	l2a16p
+3	"𐐀𐐁 𐐨"	sided english straight tower	430	1c3oknh
+4	"𐐀𐐁 𐐨"	pointed french straight anchor	486	17z3lhh
+5	"𐐀𐐁 𐐨"	strewn heater straight heart	1272	1lrpbov
+0	"ᎠᎡ ꭰ"	bordered swiss embattled horseshoe	446	1gqws35
+1	"ᎠᎡ ꭰ"	quartered heater straight shell	591	1paxo08
+2	"ᎠᎡ ꭰ"	sided kite straight clover	438	i4686j
+3	"ᎠᎡ ꭰ"	countered spanish straight owl	438	17pp8v8
+4	"ᎠᎡ ꭰ"	countered round straight wheat	444	1tdjymc
+5	"ᎠᎡ ꭰ"	one french straight thistle	377	b2mr2g
+0	"𞤀𞤁"	quartered french straight ship	571	11y5acg
+1	"𞤀𞤁"	between kite straight acorn	563	1mh30qa
+2	"𞤀𞤁"	between swiss straight horseshoe	566	19tsjdn
+3	"𞤀𞤁"	sided round straight thistle	439	yjragx
+4	"𞤀𞤁"	banded heater straight clover	561	t4ad99
+5	"𞤀𞤁"	countered english straight swan	445	115z1ht
+0	"Ɐ Ȿ Ɪ"	between spanish straight crescent	529	s4fa7k
+1	"Ɐ Ȿ Ɪ"	countered round straight owl	454	1c1cj4c
+2	"Ɐ Ȿ Ɪ"	between english wavy bee	500	1ee8q02
+3	"Ɐ Ȿ Ɪ"	banded swiss straight oakLeaf	561	lepwt2
+4	"Ɐ Ȿ Ɪ"	three french straight key	475	g5bdf7
+5	"Ɐ Ȿ Ɪ"	chief heater straight sun	630	1lq4ahv
+0	"ǅǈǋ"	between english straight bell	484	1loeyfm
+1	"ǅǈǋ"	strewn round straight bee	1137	9x19c5
+2	"ǅǈǋ"	banded kite straight shell	558	19z344g
+3	"ǅǈǋ"	between spanish straight heart	554	bubpxs
+4	"ǅǈǋ"	one french straight grapes	374	1rg8ibr
+5	"ǅǈǋ"	bordered swiss straight harp	458	1h4ykml
+0	"ᾈ ᾼ ῼ"	sided english straight crescent	438	1pr3nzm
+1	"ᾈ ᾼ ῼ"	chief spanish straight tree	616	fj4362
+2	"ᾈ ᾼ ῼ"	countered round straight horn	438	1oqkolk
+3	"ᾈ ᾼ ῼ"	bordered french straight lion	461	uodfad
+4	"ᾈ ᾼ ῼ"	between heater straight rose	556	f5tkei
+5	"ᾈ ᾼ ῼ"	varied french straight wheel	539	1ncnbp9
+0	"և ﬓ"	banded heater straight key	567	z6vahq
+1	"և ﬓ"	bordered spanish straight thistle	444	r247xi
+2	"և ﬓ"	quartered round straight oakLeaf	638	6fe8qv
+3	"և ﬓ"	three french straight star	468	ucemoe
+4	"և ﬓ"	one swiss straight anchor	383	1qdw6et
+5	"և ﬓ"	between english straight fish	484	woxzka
+0	"ⒶⓏ"	one french straight rose	379	1ojqzvv
+1	"ⒶⓏ"	between swiss straight oakLeaf	517	1l11liw
+2	"ⒶⓏ"	bordered heater straight lily	431	1y1kngs
+3	"ⒶⓏ"	one spanish wavy bee	373	126dfrn
+4	"ⒶⓏ"	sided english straight acorn	427	1lnwdos
+5	"ⒶⓏ"	countered round straight stag	453	186y6xp
+0	"Ⅰ Ⅱ Ⅿ ⅰ"	between french straight shell	525	26x4wg
+1	"Ⅰ Ⅱ Ⅿ ⅰ"	countered round straight stag	459	1g3lvo9
+2	"Ⅰ Ⅱ Ⅿ ⅰ"	sided kite straight eagle	431	1duvrej
+3	"Ⅰ Ⅱ Ⅿ ⅰ"	one spanish straight rose	384	1bncexw
+4	"Ⅰ Ⅱ Ⅿ ⅰ"	banded english wavy fish	494	1lqtuna
+5	"Ⅰ Ⅱ Ⅿ ⅰ"	three heater straight wheel	434	mr6vbz
+0	"𑢠 𖹀"	quartered swiss straight mountain	583	mgl8uf
+1	"𑢠 𖹀"	three spanish straight key	470	6b74oo
+2	"𑢠 𖹀"	sided kite straight lion	423	m4lq7s
+3	"𑢠 𖹀"	varied french straight lily	530	s9esbv
+4	"𑢠 𖹀"	pointed heater straight tulip	513	1woxmnr
+5	"𑢠 𖹀"	one round straight clover	383	mhezj9
+0	"́̈"	quartered swiss wavy bee	569	1jm83r8
+1	"́̈"	one spanish wavy shell	375	1exanz
+2	"́̈"	countered french straight eagle	439	7n7umc
+3	"́̈"	bordered kite indented sun	438	1ixu0td
+4	"́̈"	between english straight star	501	vpe8j2
+5	"́̈"	one heater straight horseshoe	397	16ytmw1
+0	"ạ́̈"	sided heater straight star	424	9mkor6
+1	"ạ́̈"	pointed spanish straight acorn	495	12ecmo
+2	"ạ́̈"	one round straight harp	381	1pp9bya
+3	"ạ́̈"	one english straight horseshoe	394	10ijytu
+4	"ạ́̈"	between french straight heart	525	nlmbqt
+5	"ạ́̈"	varied french indented wheat	554	dbiqar
+0	"ั้"	quartered swiss wavy bee	569	1jm83r8
+1	"ั้"	one spanish wavy shell	375	1exanz
+2	"ั้"	countered french straight eagle	439	7n7umc
+3	"ั้"	bordered kite indented sun	438	1ixu0td
+4	"ั้"	between english straight star	501	vpe8j2
+5	"ั้"	one heater straight horseshoe	397	16ytmw1
+0	"҉"	quartered swiss wavy bee	569	1jm83r8
+1	"҉"	one spanish wavy shell	375	1exanz
+2	"҉"	countered french straight eagle	439	7n7umc
+3	"҉"	bordered kite indented sun	438	1ixu0td
+4	"҉"	between english straight star	501	vpe8j2
+5	"҉"	one heater straight horseshoe	397	16ytmw1
+0	"Z͑ͫ̓ă̐l͌g̈o̸"	between heater straight tulip	463	1kw2488
+1	"Z͑ͫ̓ă̐l͌g̈o̸"	one english straight oakLeaf	382	1f529tn
+2	"Z͑ͫ̓ă̐l͌g̈o̸"	sided kite straight wolf	437	1q13q95
+3	"Z͑ͫ̓ă̐l͌g̈o̸"	banded french straight rose	547	6rpo21
+4	"Z͑ͫ̓ă̐l͌g̈o̸"	varied spanish straight heart	550	qnxfar
+5	"Z͑ͫ̓ă̐l͌g̈o̸"	pointed spanish straight shell	499	18ikcdt
+0	"e⃝ ⃣"	one english straight lion	378	o1vgvp
+1	"e⃝ ⃣"	between french straight tulip	509	sr1r7e
+2	"e⃝ ⃣"	one swiss straight mountain	384	1cr2lwb
+3	"e⃝ ⃣"	countered spanish straight tower	447	u951z0
+4	"e⃝ ⃣"	between heater straight key	535	1do9vj2
+5	"e⃝ ⃣"	strewn kite straight heart	1266	s7dj9b
+0	"ְֱֲ"	quartered swiss wavy bee	569	1jm83r8
+1	"ְֱֲ"	one spanish wavy shell	375	1exanz
+2	"ְֱֲ"	countered french straight eagle	439	7n7umc
+3	"ְֱֲ"	bordered kite indented sun	438	1ixu0td
+4	"ְֱֲ"	between english straight star	501	vpe8j2
+5	"ְֱֲ"	one heater straight horseshoe	397	16ytmw1
+0	"ًٌٍ"	quartered swiss wavy bee	569	1jm83r8
+1	"ًٌٍ"	one spanish wavy shell	375	1exanz
+2	"ًٌٍ"	countered french straight eagle	439	7n7umc
+3	"ًٌٍ"	bordered kite indented sun	438	1ixu0td
+4	"ًٌٍ"	between english straight star	501	vpe8j2
+5	"ًٌٍ"	one heater straight horseshoe	397	16ytmw1
+0	"़्"	quartered swiss wavy bee	569	1jm83r8
+1	"़्"	one spanish wavy shell	375	1exanz
+2	"़्"	countered french straight eagle	439	7n7umc
+3	"़्"	bordered kite indented sun	438	1ixu0td
+4	"़्"	between english straight star	501	vpe8j2
+5	"़्"	one heater straight horseshoe	397	16ytmw1
+0	"゙゚"	quartered swiss wavy bee	569	1jm83r8
+1	"゙゚"	one spanish wavy shell	375	1exanz
+2	"゙゚"	countered french straight eagle	439	7n7umc
+3	"゙゚"	bordered kite indented sun	438	1ixu0td
+4	"゙゚"	between english straight star	501	vpe8j2
+5	"゙゚"	one heater straight horseshoe	397	16ytmw1
+0	"a︀b️"	countered kite straight tower	425	7432b6
+1	"a︀b️"	three spanish straight anchor	434	bfthq6
+2	"a︀b️"	varied heater wavy shell	526	yn1fbb
+3	"a︀b️"	bordered round straight sun	461	1ujn6d
+4	"a︀b️"	quartered swiss straight mountain	572	11r55gh
+5	"a︀b️"	one english straight swan	384	cr3xw5
+0	"𝅥𝅭"	quartered swiss wavy bee	569	1jm83r8
+1	"𝅥𝅭"	one spanish wavy shell	375	1exanz
+2	"𝅥𝅭"	countered french straight eagle	439	7n7umc
+3	"𝅥𝅭"	bordered kite indented sun	438	1ixu0td
+4	"𝅥𝅭"	between english straight star	501	vpe8j2
+5	"𝅥𝅭"	one heater straight horseshoe	397	16ytmw1
+0	"󠄀󠇯"	quartered swiss wavy bee	569	1jm83r8
+1	"󠄀󠇯"	one spanish wavy shell	375	1exanz
+2	"󠄀󠇯"	countered french straight eagle	439	7n7umc
+3	"󠄀󠇯"	bordered kite indented sun	438	1ixu0td
+4	"󠄀󠇯"	between english straight star	501	vpe8j2
+5	"󠄀󠇯"	one heater straight horseshoe	397	16ytmw1
+0	"᪰᷀"	quartered swiss wavy bee	569	1jm83r8
+1	"᪰᷀"	one spanish wavy shell	375	1exanz
+2	"᪰᷀"	countered french straight eagle	439	7n7umc
+3	"᪰᷀"	bordered kite indented sun	438	1ixu0td
+4	"᪰᷀"	between english straight star	501	vpe8j2
+5	"᪰᷀"	one heater straight horseshoe	397	16ytmw1
+0	"ñ ñ Ñ Ñ"	between spanish straight acorn	486	t71ycg
+1	"ñ ñ Ñ Ñ"	three english wavy bee	426	1kzxfj0
+2	"ñ ñ Ñ Ñ"	one swiss straight horn	382	1lw9iz6
+3	"ñ ñ Ñ Ñ"	countered kite straight tower	424	cbhly8
+4	"ñ ñ Ñ Ñ"	banded heater straight tulip	577	1arjytm
+5	"ñ ñ Ñ Ñ"	bordered round straight grapes	466	1csjsys
+0	"🙂"	countered french straight star	426	1yyaioq
+1	"🙂"	strewn english straight key	1267	1ry72r5
+2	"🙂"	one kite straight eagle	368	1jzyk0q
+3	"🙂"	bordered swiss straight grapes	446	t1kfz6
+4	"🙂"	varied spanish straight oakLeaf	586	lurohp
+5	"🙂"	quartered heater wavy swan	578	r4rxmk
+0	"Ada 🙂 Lovelace"	countered swiss straight lion	435	1owfgan
+1	"Ada 🙂 Lovelace"	bordered kite straight crescent	463	15e0kna
+2	"Ada 🙂 Lovelace"	quartered french indented crystal	568	auymgk
+3	"Ada 🙂 Lovelace"	sided english straight swan	452	bhxqeb
+4	"Ada 🙂 Lovelace"	between spanish straight lily	520	yjlo2t
+5	"Ada 🙂 Lovelace"	varied french indented wheat	568	ja49v7
+0	"👩‍🚀 Sally"	chief spanish wavy ship	618	r99chx
+1	"👩‍🚀 Sally"	between kite wavy bee	509	2lsqs7
+2	"👩‍🚀 Sally"	between swiss straight tulip	521	1q4ek1p
+3	"👩‍🚀 Sally"	one english straight mountain	393	8y4xdv
+4	"👩‍🚀 Sally"	three round straight key	442	1xwm5de
+5	"👩‍🚀 Sally"	quartered heater straight owl	585	111wgqw
+0	"👍🏽"	one english straight ship	369	1qcuaze
+1	"👍🏽"	countered french straight grapes	435	ebsu58
+2	"👍🏽"	banded swiss straight rose	498	1i0rz6s
+3	"👍🏽"	quartered heater straight wheel	572	pum9bj
+4	"👍🏽"	strewn round straight crescent	1131	1a6a0c6
+5	"👍🏽"	between kite straight star	468	i0uzie
+0	"🇩🇪 Deutschland"	countered english straight tulip	459	9e6f6s
+1	"🇩🇪 Deutschland"	countered round straight bee	451	moog0n
+2	"🇩🇪 Deutschland"	bordered spanish wavy anchor	447	10f35g7
+3	"🇩🇪 Deutschland"	one heater wavy harp	392	1h7b6rq
+4	"🇩🇪 Deutschland"	between french wavy shell	502	wa7oik
+5	"🇩🇪 Deutschland"	varied heater straight crown	546	1e6isb0
+0	"1️⃣2️⃣"	countered heater straight wolf	449	1b87i3d
+1	"1️⃣2️⃣"	between french straight star	490	sl58z9
+2	"1️⃣2️⃣"	bordered kite straight oakLeaf	449	165maw9
+3	"1️⃣2️⃣"	strewn round straight lily	1131	dh7af0
+4	"1️⃣2️⃣"	varied spanish straight shell	529	hvbzsv
+5	"1️⃣2️⃣"	one english straight tower	390	1mohbm2
+0	"☃️"	between english straight wheel	497	b6qlew
+1	"☃️"	varied spanish straight bell	533	1fgpfn5
+2	"☃️"	chief spanish straight shell	591	1xgyzf2
+3	"☃️"	bordered spanish straight acorn	446	oj7fkc
+4	"☃️"	three french straight fish	425	1e5v3ct
+5	"☃️"	countered heater straight thistle	453	czsgck
+0	"🧑🏿‍🤝‍🧑🏻"	chief french wavy anchor	644	99mein
+1	"🧑🏿‍🤝‍🧑🏻"	three heater straight heart	438	m1lvj
+2	"🧑🏿‍🤝‍🧑🏻"	pointed round straight lily	541	sml0ya
+3	"🧑🏿‍🤝‍🧑🏻"	banded swiss straight tulip	573	a0np3z
+4	"🧑🏿‍🤝‍🧑🏻"	countered spanish straight owl	451	13twmgr
+5	"🧑🏿‍🤝‍🧑🏻"	bordered french indented sun	454	yhefsb
+0	"🏳️‍🌈"	between french straight bell	481	1t2okwg
+1	"🏳️‍🌈"	one kite straight shell	377	1tom20r
+2	"🏳️‍🌈"	chief spanish straight acorn	581	1ysmgga
+3	"🏳️‍🌈"	three swiss straight wheat	465	qq0nlu
+4	"🏳️‍🌈"	varied spanish straight lily	547	xoz9sl
+5	"🏳️‍🌈"	sided heater straight owl	444	10b6kkn
+0	"©️®️"	banded spanish straight bell	498	ruxvjc
+1	"©️®️"	quartered heater straight grapes	549	9iozwf
+2	"©️®️"	bordered swiss indented wolf	457	1i3d5j1
+3	"©️®️"	strewn english wavy fish	1264	1cmnq58
+4	"©️®️"	countered round straight ship	419	10bj3uh
+5	"©️®️"	one french straight stag	398	1q7uup2
+0	"😀😁😂"	pointed spanish straight star	497	1rmgdug
+1	"😀😁😂"	countered kite straight grapes	425	1h0iuyw
+2	"😀😁😂"	between english straight wheat	536	tbilre
+3	"😀😁😂"	three swiss straight lily	431	1dp8ljs
+4	"😀😁😂"	between heater straight shell	476	1y29uou
+5	"😀😁😂"	varied heater straight crown	541	12vvy79
+0	"❤️ Love"	sided swiss straight stag	432	t2iw09
+1	"❤️ Love"	countered round straight sun	427	1jstloe
+2	"❤️ Love"	bordered spanish straight wheat	441	16sg1qt
+3	"❤️ Love"	one french straight thistle	390	ijs7k0
+4	"❤️ Love"	between kite straight bell	528	1ap1rj8
+5	"❤️ Love"	quartered heater indented crystal	569	1gv7uj0
+0	"👨‍👩‍👧‍👦"	sided round straight oakLeaf	444	bd4muk
+1	"👨‍👩‍👧‍👦"	banded kite indented wheat	576	fk7phx
+2	"👨‍👩‍👧‍👦"	between heater straight rose	465	fxtcjs
+3	"👨‍👩‍👧‍👦"	one spanish wavy ship	372	sw2qk
+4	"👨‍👩‍👧‍👦"	varied french straight star	598	1hzyadx
+5	"👨‍👩‍👧‍👦"	countered swiss straight sun	444	1apd3fc
+0	"🏴󠁧󠁢󠁳󠁣󠁴󠁿"	one round straight wheel	393	xgjst0
+1	"🏴󠁧󠁢󠁳󠁣󠁴󠁿"	between english straight crescent	528	vrcsnb
+2	"🏴󠁧󠁢󠁳󠁣󠁴󠁿"	quartered spanish straight stag	589	4362iy
+3	"🏴󠁧󠁢󠁳󠁣󠁴󠁿"	between swiss wavy fish	548	14iu5mp
+4	"🏴󠁧󠁢󠁳󠁣󠁴󠁿"	countered heater straight wheat	467	1mrxstg
+5	"🏴󠁧󠁢󠁳󠁣󠁴󠁿"	three kite embattled key	446	11ekp1b
+0	"🦊 Fox"	strewn round straight anchor	1134	1lmrbh0
+1	"🦊 Fox"	quartered english straight harp	567	9p3ajo
+2	"🦊 Fox"	sided swiss straight crown	437	pxlwws
+3	"🦊 Fox"	between french straight acorn	487	1vlys5e
+4	"🦊 Fox"	countered spanish straight thistle	436	r0awb0
+5	"🦊 Fox"	three kite straight tulip	430	14a5eyp
+0	"♈ ♞ ♠"	banded kite wavy bee	552	1odb5r9
+1	"♈ ♞ ♠"	pointed french straight rose	499	1yfhahr
+2	"♈ ♞ ♠"	chief spanish straight thistle	452	2x6grm
+3	"♈ ♞ ♠"	quartered round straight acorn	595	ry75j0
+4	"♈ ♞ ♠"	one english straight lion	381	36dzoy
+5	"♈ ♞ ♠"	three spanish straight crescent	486	1oz0gb7
+0	"🀄🃏"	between heater straight rose	500	1jztqxy
+1	"🀄🃏"	between french straight oakLeaf	484	1ups11p
+2	"🀄🃏"	countered swiss straight tulip	432	1r8ug4v
+3	"🀄🃏"	chief spanish straight tree	430	1n7x87j
+4	"🀄🃏"	strewn english straight clover	1263	19v5qkj
+5	"🀄🃏"	bordered kite straight stag	457	1n3v4wh
+0	"007"	quartered heater wavy swan	560	tpf0q5
+1	"007"	countered french straight crescent	434	ogawzr
+2	"007"	one spanish straight eagle	382	1s5c6e0
+3	"007"	strewn swiss straight horseshoe	1270	1giwhst
+4	"007"	between round straight heart	565	m7diav
+5	"007"	between kite straight bee	462	15k54cd
+0	"R2-D2"	varied spanish straight heart	534	1jpgkhi
+1	"R2-D2"	banded swiss straight anchor	574	1hh0nnl
+2	"R2-D2"	between kite embattled bell	482	1u89tny
+3	"R2-D2"	strewn round straight tulip	1139	fvtkug
+4	"R2-D2"	between english straight shell	463	18ke9p6
+5	"R2-D2"	chief heater straight stag	592	1qgm3h
+0	"x_y.z"	three round straight acorn	438	1pwursg
+1	"x_y.z"	strewn swiss straight crystal	1275	gvj718
+2	"x_y.z"	sided heater straight wolf	425	1rrendo
+3	"x_y.z"	pointed kite straight key	525	zeach0
+4	"x_y.z"	bordered english wavy ship	444	1ajj5xm
+5	"x_y.z"	banded spanish straight clover	511	17ncgpd
+0	"user@example.com"	between kite straight wheel	470	bdt85m
+1	"user@example.com"	varied spanish wavy anchor	563	yoxx8r
+2	"user@example.com"	banded heater indented crystal	572	5o1ps2
+3	"user@example.com"	sided english straight eagle	441	mrazmy
+4	"user@example.com"	quartered spanish indented wolf	572	gb8h3r
+5	"user@example.com"	three swiss straight acorn	444	352mdg
+0	"C:\\Users\\Ada"	banded english straight acorn	568	1ia40q3
+1	"C:\\Users\\Ada"	quartered heater wavy swan	580	1qrnuey
+2	"C:\\Users\\Ada"	pointed kite straight rose	539	1o0n7xj
+3	"C:\\Users\\Ada"	three french straight tulip	488	a71i5k
+4	"C:\\Users\\Ada"	sided round straight wolf	434	1o82g7u
+5	"C:\\Users\\Ada"	bordered spanish straight eagle	459	109mboz
+0	"\"quoted\""	bordered round straight horseshoe	471	38zqkp
+1	"\"quoted\""	banded heater straight crescent	528	1tlx7f6
+2	"\"quoted\""	quartered english straight owl	615	fnzvof
+3	"\"quoted\""	varied french straight wheel	557	23up6g
+4	"\"quoted\""	strewn swiss straight anchor	1270	1bhfzq2
+5	"\"quoted\""	one spanish straight thistle	394	xnwn5i
+0	"tab\\tliteral"	three kite straight acorn	437	u5c31c
+1	"tab\\tliteral"	one english straight tower	384	hx6bli
+2	"tab\\tliteral"	quartered spanish straight grapes	610	1f14m8v
+3	"tab\\tliteral"	varied heater straight oakLeaf	572	kapte4
+4	"tab\\tliteral"	countered french straight bell	431	dsq0qn
+5	"tab\\tliteral"	between swiss straight clover	547	11g0e0m
+0	"<svg>&amp;'</svg>"	between heater straight heart	519	1of8eva
+1	"<svg>&amp;'</svg>"	banded english straight wheel	586	1hme5cg
+2	"<svg>&amp;'</svg>"	countered french straight owl	439	iootyw
+3	"<svg>&amp;'</svg>"	between swiss straight star	513	ym7tqn
+4	"<svg>&amp;'</svg>"	varied french straight crystal	558	1s201cf
+5	"<svg>&amp;'</svg>"	chief heater straight eagle	657	1ir48ft
+0	"100%"	sided round straight heart	424	1npo51w
+1	"100%"	banded heater straight star	566	1r6ryji
+2	"100%"	chief french straight swan	447	1rmyisu
+3	"100%"	varied spanish straight oakLeaf	588	25vnjc
+4	"100%"	strewn spanish embattled key	1269	q9x6cj
+5	"100%"	between swiss embattled bell	586	h0kk8u
+0	"#1"	between english straight tulip	496	fzc9w2
+1	"#1"	countered heater straight wolf	443	19viwu2
+2	"#1"	three french straight star	473	1ukumne
+3	"#1"	quartered swiss straight grapes	568	d22ol8
+4	"#1"	one kite straight tree	366	1jdv5wo
+5	"#1"	bordered spanish embattled crown	454	1lzjz88
+0	"a/b/c"	strewn round straight clover	1130	1f5ko70
+1	"a/b/c"	bordered swiss straight stag	448	1hbbf0w
+2	"a/b/c"	countered spanish straight oakLeaf	464	1oiq41w
+3	"a/b/c"	pointed english straight crescent	538	1vzc5xi
+4	"a/b/c"	quartered french straight horn	570	1f5zjgy
+5	"a/b/c"	three kite embattled bell	430	pwjhne
+0	"(parenthesized)"	sided round straight crystal	445	i289fx
+1	"(parenthesized)"	one kite straight tulip	384	1echz84
+2	"(parenthesized)"	chief french straight horn	440	1ziq5f
+3	"(parenthesized)"	between heater straight wheel	513	16nkfyf
+4	"(parenthesized)"	countered spanish straight mountain	459	spvswx
+5	"(parenthesized)"	pointed english embattled bell	538	16qu2wj
+0	"semi;colon"	between kite embattled key	546	1juzi5p
+1	"semi;colon"	varied spanish straight crescent	552	bzogxi
+2	"semi;colon"	quartered english straight swan	587	14wd3r0
+3	"semi;colon"	three spanish straight horseshoe	448	16bg2f7
+4	"semi;colon"	chief heater straight bell	597	pvyvg3
+5	"semi;colon"	bordered french wavy harp	450	1upbgwk
+0	"{brace}"	countered round straight thistle	436	1f4uew0
+1	"{brace}"	countered spanish straight horseshoe	458	1i72o27
+2	"{brace}"	one heater wavy harp	382	1nur9np
+3	"{brace}"	varied french wavy anchor	542	1ieunv3
+4	"{brace}"	one kite indented crystal	374	oogahw
+5	"{brace}"	between english straight key	585	y82brb
+0	"[bracket]"	chief french straight acorn	595	1y6kvst
+1	"[bracket]"	three swiss straight lily	434	5hruae
+2	"[bracket]"	between heater straight clover	555	9yrxh9
+3	"[bracket]"	banded kite straight bee	563	4udnmk
+4	"[bracket]"	one spanish indented crystal	391	91a2fy
+5	"[bracket]"	pointed round wavy anchor	544	1ej2ppp
+0	"1+1=2"	countered swiss straight horn	431	fl9q5l
+1	"1+1=2"	bordered french straight tower	451	feqpj1
+2	"1+1=2"	sided english straight clover	458	xoucle
+3	"1+1=2"	pointed spanish straight heart	531	bdir07
+4	"1+1=2"	three kite straight rose	424	pvhfjw
+5	"1+1=2"	between heater straight star	473	c8udem
+0	"$100"	varied heater straight tulip	547	1p2lo4o
+1	"$100"	between spanish straight oakLeaf	527	cybzkb
+2	"$100"	sided heater straight horn	433	b7rpz4
+3	"$100"	one english indented eagle	381	1t3d0s1
+4	"$100"	bordered round straight tree	447	1nm9obd
+5	"$100"	pointed swiss embattled crown	526	ppo3en
+0	"~tilde~"	varied heater straight acorn	524	1hqzfwy
+1	"~tilde~"	three round straight fish	421	sx4822
+2	"~tilde~"	banded swiss straight rose	501	jkgr86
+3	"~tilde~"	pointed kite straight crescent	551	tnjpa8
+4	"~tilde~"	one english wavy ship	371	12mtbpo
+5	"~tilde~"	countered french straight tower	443	1dvb54y
+0	"`tick`"	countered round straight rose	444	1nav7pa
+1	"`tick`"	varied french straight lily	528	cveb1s
+2	"`tick`"	bordered spanish straight mountain	465	1b4bzjb
+3	"`tick`"	countered english straight bee	429	zcqkzj
+4	"`tick`"	strewn heater straight clover	1264	5mwgy5
+5	"`tick`"	chief french straight star	434	1xo6lfr
+0	"!!!"	varied spanish straight lily	549	8shacl
+1	"!!!"	countered english straight stag	444	1fsaw9k
+2	"!!!"	three french embattled bell	428	73xbv4
+3	"!!!"	one swiss straight owl	372	1k79qtv
+4	"!!!"	quartered heater straight wheat	577	ve59t5
+5	"!!!"	one kite straight crescent	391	1ea6f61
+0	"???"	bordered heater straight stag	452	yazjc9
+1	"???"	pointed kite straight acorn	527	1jq54wb
+2	"???"	countered spanish straight ship	438	xg9mfe
+3	"???"	three swiss straight star	425	1f62qsg
+4	"???"	quartered round indented mountain	594	1btxqap
+5	"???"	strewn english embattled crown	1270	1ctax0q
+0	"..."	chief spanish straight bell	575	yspze7
+1	"..."	between swiss straight bee	488	gxqizm
+2	"..."	banded heater straight heart	527	o0idwx
+3	"..."	pointed english embattled crown	528	pjhx04
+4	"..."	one french straight horn	377	1yab51v
+5	"..."	one round embattled tower	395	1a2clvk
+0	"---"	quartered french straight heart	546	1tl9ock
+1	"---"	bordered kite straight stag	456	d8jful
+2	"---"	varied heater straight anchor	529	141cu64
+3	"---"	sided round straight fish	432	1qxncrm
+4	"---"	chief french straight lily	597	kc9kqj
+5	"---"	pointed spanish straight crystal	498	gakfq6
+0	"___"	bordered spanish straight crescent	443	g6zv63
+1	"___"	one english straight ship	372	18a22dv
+2	"___"	one round straight swan	386	1tna8hg
+3	"___"	chief heater straight thistle	462	h9x3l
+4	"___"	varied french straight anchor	529	uy020f
+5	"___"	three swiss wavy shell	415	1sqsz2d
+0	"a.b"	quartered french straight sun	556	g94diq
+1	"a.b"	between english indented crystal	510	nnpdb5
+2	"a.b"	bordered kite straight wheel	457	1dckca4
+3	"a.b"	countered swiss straight tulip	441	1ek5awr
+4	"a.b"	varied spanish embattled crown	538	1wr9lgi
+5	"a.b"	pointed heater indented wheat	521	1ejomzk
+0	"a,b"	pointed english straight lily	506	rplmmv
+1	"a,b"	one swiss straight rose	379	q58nd9
+2	"a,b"	varied french straight bee	591	dawvue
+3	"a,b"	bordered round straight lion	458	500mif
+4	"a,b"	between spanish wavy shell	470	fmlrwu
+5	"a,b"	strewn heater wavy anchor	1255	127rz9c
+0	"a:b"	sided round straight bee	433	14po1kx
+1	"a:b"	between kite straight tulip	459	dx7cv
+2	"a:b"	pointed english straight horseshoe	527	eaqd60
+3	"a:b"	chief french straight owl	623	1btt7sg
+4	"a:b"	countered heater straight harp	439	zeqk3p
+5	"a:b"	three spanish indented crystal	425	1ki9bvp
+0	"a|b"	strewn french straight clover	1264	n0x59s
+1	"a|b"	banded heater wavy fish	552	dc9dts
+2	"a|b"	varied heater straight oakLeaf	567	rfw004
+3	"a|b"	sided round straight ship	418	18qkvwt
+4	"a|b"	between spanish straight crown	488	1htv0hz
+5	"a|b"	chief spanish straight stag	599	16dtz4i
+0	"a^b"	countered spanish straight wheat	458	oayo6i
+1	"a^b"	chief french straight rose	617	ilkk0d
+2	"a^b"	between heater wavy anchor	471	q66f9s
+3	"a^b"	three english straight bell	419	13gadqq
+4	"a^b"	countered kite straight ship	427	d2dmoc
+5	"a^b"	one swiss wavy swan	374	10ir1vk
+0	"a*b"	countered spanish straight ship	447	4s33q0
+1	"a*b"	bordered kite straight horseshoe	454	1b0zd8f
+2	"a*b"	one french straight horn	367	2n5c5v
+3	"a*b"	quartered heater straight key	580	1f1ji14
+4	"a*b"	chief spanish straight harp	441	tt92pg
+5	"a*b"	strewn english straight crystal	1273	1piw0fr
+0	"Ada\u0000Lovelace"	three spanish straight crystal	448	i69z5a
+1	"Ada\u0000Lovelace"	quartered french straight bell	573	xtrj16
+2	"Ada\u0000Lovelace"	sided kite straight stag	447	1vf8ziv
+3	"Ada\u0000Lovelace"	pointed heater straight horseshoe	524	l0oea1
+4	"Ada\u0000Lovelace"	varied french wavy shell	549	oo7g86
+5	"Ada\u0000Lovelace"	one english straight grapes	390	1lxt0ld
+0	"\u0007bell"	banded french straight key	545	19nau6t
+1	"\u0007bell"	varied heater indented wheat	558	1tp62i3
+2	"\u0007bell"	between swiss embattled bell	513	wjrapg
+3	"\u0007bell"	three english straight clover	494	1yqzv43
+4	"\u0007bell"	one spanish straight wolf	386	1fgl6
+5	"\u0007bell"	countered kite straight swan	437	1alo1m1
+0	"\u001fx\u001c"	countered french straight wolf	434	1arom5v
+1	"\u001fx\u001c"	chief spanish straight tower	450	1lwu2l2
+2	"\u001fx\u001c"	one kite straight wheat	379	k3b2nv
+3	"\u001fx\u001c"	quartered round straight owl	589	kmr0qo
+4	"\u001fx\u001c"	between swiss straight rose	508	awdw9s
+5	"\u001fx\u001c"	countered english straight swan	457	bwsit8
+0	""	sided french straight horseshoe	432	1cb6djf
+1	""	countered english straight wheel	443	1rz1auk
+2	""	between kite straight anchor	506	1khk4fl
+3	""	one round straight stag	382	118s2tg
+4	""	three spanish straight heart	437	z0i343
+5	""	bordered swiss straight horn	441	1ugfc6m
+0	"ab"	pointed swiss straight wheat	561	1un3fsn
+1	"ab"	chief french straight thistle	608	9gtqdp
+2	"ab"	strewn english straight wheel	1269	17m2gfc
+3	"ab"	three spanish straight heart	440	ytisf7
+4	"ab"	one kite straight fish	377	1rqudzy
+5	"ab"	bordered round embattled key	458	hra5ax
+0	"١٢٣"	banded english straight crystal	505	1d93a5k
+1	"١٢٣"	bordered spanish straight thistle	439	wrgjzi
+2	"١٢٣"	one kite straight stag	370	13t4orw
+3	"١٢٣"	one round straight eagle	371	tjsrey
+4	"١٢٣"	strewn french straight acorn	1262	10slfh3
+5	"١٢٣"	sided swiss straight swan	433	1oz9ktx
+0	"१२३"	one french straight acorn	369	1ksyekn
+1	"१२३"	sided kite straight shell	432	49ube1
+2	"१२३"	one heater straight grapes	373	fq3cd6
+3	"१२३"	pointed english straight anchor	529	1sbmwsy
+4	"१२३"	bordered round wavy swan	454	1xtcm4k
+5	"१२३"	countered swiss straight horn	420	1ilm0z3
+0	"𝟘𝟙"	chief spanish embattled tower	585	1k7371n
+1	"𝟘𝟙"	countered english straight sun	443	6djgd8
+2	"𝟘𝟙"	between french straight clover	522	83lx51
+3	"𝟘𝟙"	sided kite straight oakLeaf	432	1invlq1
+4	"𝟘𝟙"	strewn heater straight lily	1259	k31wse
+5	"𝟘𝟙"	three round straight key	426	hqytu1
+0	"Ⅷ 〇"	countered round straight star	435	h13qrj
+1	"Ⅷ 〇"	bordered kite embattled crown	445	160y281
+2	"Ⅷ 〇"	quartered french straight key	623	x8oog9
+3	"Ⅷ 〇"	countered english straight tulip	436	be0mi5
+4	"Ⅷ 〇"	one spanish straight sun	383	17ql6qp
+5	"Ⅷ 〇"	pointed swiss straight wheat	570	1avdag1
+0	"🄀 🄁"	banded heater wavy bee	561	1d5ezxk
+1	"🄀 🄁"	varied spanish straight star	577	1aubsll
+2	"🄀 🄁"	one french straight stag	394	i6hxaq
+3	"🄀 🄁"	one swiss straight rose	374	1w3oq07
+4	"🄀 🄁"	quartered english embattled horseshoe	593	rbgx25
+5	"🄀 🄁"	countered kite straight crescent	447	1sh7mmx
+0	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	pointed french straight lily	678	5t4415
+1	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	countered round straight lion	642	syrltx
+2	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	three kite straight wheel	621	bno6ip
+3	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	sided swiss straight tree	625	17sid5o
+4	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	countered spanish straight mountain	641	8mykqn
+5	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	chief heater indented wolf	818	1wchqyc
+0	"Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace "	between kite straight acorn	709	xqiz9r
+1	"Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace "	one round straight horn	626	1ox5sgk
+2	"Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace "	countered spanish straight crown	683	7k0tsk
+3	"Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace "	sided french straight tower	685	2ky11
+4	"Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace "	quartered swiss straight crescent	841	neigaw
+5	"Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace Ada Lovelace "	pointed heater wavy bee	737	1vlfdjw
+0	"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"	between english straight bell	541	2nqjw
+1	"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"	banded french straight tulip	543	gheoqv
+2	"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"	chief spanish embattled crown	664	9waf20
+3	"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"	three kite straight crescent	494	6vge8o
+4	"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"	sided round straight horseshoe	520	lx3u9l
+5	"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"	countered spanish straight clover	493	pgi199
+0	"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂"	varied spanish straight crystal	620	1j3xtv7
+1	"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂"	three heater straight anchor	509	i9fme0
+2	"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂"	between kite straight tulip	592	1895jlc
+3	"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂"	one round embattled tower	455	1xromue
+4	"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂"	countered french straight swan	517	1fk5rnq
+5	"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂"	bordered english straight lion	517	162tldq
+0	"שָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁ"	one french straight stag	425	fo9huu
+1	"שָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁ"	sided kite straight shell	456	1szu92w
+2	"שָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁ"	bordered spanish straight fish	470	1yl22qh
+3	"שָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁ"	three round straight rose	461	164qzog
+4	"שָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁ"	quartered swiss straight eagle	573	1k3v2xt
+5	"שָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁשָׁ"	countered heater straight tree	456	t358zd
+0	"Wolfeschlegelsteinhausenbergerdorff"	three swiss straight shell	451	1twdfvo
+1	"Wolfeschlegelsteinhausenbergerdorff"	pointed english straight crescent	571	1sgg65i
+2	"Wolfeschlegelsteinhausenbergerdorff"	between round straight wheel	562	8jigfl
+3	"Wolfeschlegelsteinhausenbergerdorff"	one french straight stag	424	2xolop
+4	"Wolfeschlegelsteinhausenbergerdorff"	between spanish straight anchor	575	3vjipg
+5	"Wolfeschlegelsteinhausenbergerdorff"	quartered kite straight tree	620	1gacdyu
+0	"Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"	one swiss indented mountain	438	177cy88
+1	"Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"	bordered kite straight fish	503	3ds06d
+2	"Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"	banded heater straight bee	532	7l08ah
+3	"Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"	countered round straight owl	494	9q2o0z
+4	"Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"	between french straight star	546	twp7dx
+5	"Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"	one english straight sun	446	yru3sj
+0	"Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso"	sided spanish straight lion	553	11evg6s
+1	"Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso"	between kite straight crystal	626	zce66m
+2	"Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso"	quartered heater straight crown	694	5c2c60
+3	"Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso"	one english straight horseshoe	512	cjxze9
+4	"Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso"	varied french straight rose	663	ti9tlu
+5	"Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso"	countered round straight wolf	564	1m67s36
+0	"ḿủểṕỨṵẂệẢ"	between swiss straight heart	566	1t2suw9
+1	"ḿủểṕỨṵẂệẢ"	sided spanish straight shell	433	jjktcu
+2	"ḿủểṕỨṵẂệẢ"	pointed french embattled key	521	jmb4c9
+3	"ḿủểṕỨṵẂệẢ"	chief spanish wavy swan	569	10pnpgf
+4	"ḿủểṕỨṵẂệẢ"	bordered heater straight tree	450	6sjpnt
+5	"ḿủểṕỨṵẂệẢ"	one kite embattled crown	382	i67x31
+0	"C"	countered spanish straight horseshoe	452	xf151k
+1	"C"	between round straight shell	511	1axku68
+2	"C"	one swiss indented eagle	375	n4y62l
+3	"C"	three heater straight wheel	424	jq7m48
+4	"C"	bordered kite straight ship	440	14juvwx
+5	"C"	countered french straight rose	424	fgk5qh
+0	"\rﬃ\r\n"	strewn swiss straight oakLeaf	1270	10cioua
+1	"\rﬃ\r\n"	countered english straight lily	441	22laxu
+2	"\rﬃ\r\n"	between heater straight heart	518	18wjzsw
+3	"\rﬃ\r\n"	one kite straight sun	380	fal3nw
+4	"\rﬃ\r\n"	countered round straight tulip	455	147j5i2
+5	"\rﬃ\r\n"	bordered spanish straight owl	443	11x736g
+0	"D갼겾ZⅵⅠSS걨갖SⅼⅼⅸⅬ결Ⅺ곊K겔Ⅽ"	between french straight star	491	1u73rg2
+1	"D갼겾ZⅵⅠSS걨갖SⅼⅼⅸⅬ결Ⅺ곊K겔Ⅽ"	three swiss straight lily	455	jhounc
+2	"D갼겾ZⅵⅠSS걨갖SⅼⅼⅸⅬ결Ⅺ곊K겔Ⅽ"	countered english straight sun	495	kznqur
+3	"D갼겾ZⅵⅠSS걨갖SⅼⅼⅸⅬ결Ⅺ곊K겔Ⅽ"	bordered spanish straight tulip	496	1l7w8st
+4	"D갼겾ZⅵⅠSS걨갖SⅼⅼⅸⅬ결Ⅺ곊K겔Ⅽ"	strewn round embattled key	1158	15yjl6o
+5	"D갼겾ZⅵⅠSS걨갖SⅼⅼⅸⅬ결Ⅺ곊K겔Ⅽ"	varied heater straight rose	559	at9nl5
+0	"βδⅰढईⅢⅡⅭⅬऩनⅨχ"	countered swiss straight thistle	461	p6381s
+1	"βδⅰढईⅢⅡⅭⅬऩनⅨχ"	sided heater straight heart	446	jbmjtf
+2	"βδⅰढईⅢⅡⅭⅬऩनⅨχ"	countered french straight oakLeaf	459	7napk8
+3	"βδⅰढईⅢⅡⅭⅬऩनⅨχ"	between spanish straight bell	494	1roo4x8
+4	"βδⅰढईⅢⅡⅭⅬऩनⅨχ"	one english straight horn	390	ie1md1
+5	"βδⅰढईⅢⅡⅭⅬऩनⅨχ"	banded kite indented wheat	581	1qzpth
+0	"«©丑丹¦亳ª¥¹丫­º仰乥両乇亗­丬¶³任¶丯仧临"	strewn round straight oakLeaf	1162	3mx72j
+1	"«©丑丹¦亳ª¥¹丫­º仰乥両乇亗­丬¶³任¶丯仧临"	pointed english embattled key	569	1ekvvfz
+2	"«©丑丹¦亳ª¥¹丫­º仰乥両乇亗­丬¶³任¶丯仧临"	varied spanish straight bell	550	mfeaua
+3	"«©丑丹¦亳ª¥¹丫­º仰乥両乇亗­丬¶³任¶丯仧临"	between swiss straight crystal	519	b3vqvj
+4	"«©丑丹¦亳ª¥¹丫­º仰乥両乇亗­丬¶³任¶丯仧临"	quartered kite embattled lion	611	1kcgm8c
+5	"«©丑丹¦亳ª¥¹丫­º仰乥両乇亗­丬¶³任¶丯仧临"	three heater straight horseshoe	466	44vode
+0	"ÊतæפघオऩビऎドラÊケअטरזךヒऴןक"	countered round straight star	442	1xab6c2
+1	"ÊतæפघオऩビऎドラÊケअטरזךヒऴןक"	banded swiss straight key	562	eeomam
+2	"ÊतæפघオऩビऎドラÊケअטरזךヒऴןक"	varied heater straight crescent	550	ck53vm
+3	"ÊतæפघオऩビऎドラÊケअטरזךヒऴןक"	quartered english straight oakLeaf	595	1jy27gh
+4	"ÊतæפघオऩビऎドラÊケअטरזךヒऴןक"	strewn french straight bee	1277	zjgd61
+5	"ÊतæפघオऩビऎドラÊケअטरזךヒऴןक"	one heater embattled tower	398	8jhz58
+0	"갺겡갧갫겅곺걠걲곟걯걞겫개곸격곜곹곃곌곂걽"	three kite straight shell	486	a8nc5o
+1	"갺겡갧갫겅곺걠걲곟걯걞겫개곸격곜곹곃곌곂걽"	one french indented eagle	431	chumt9
+2	"갺겡갧갫겅곺걠걲곟걯걞겫개곸격곜곹곃곌곂걽"	varied french straight crystal	590	1ob9r94
+3	"갺겡갧갫겅곺걠걲곟걯걞겫개곸격곜곹곃곌곂걽"	one spanish straight wolf	439	19qj5h6
+4	"갺겡갧갫겅곺걠걲곟걯걞겫개곸격곜곹곃곌곂걽"	between heater straight acorn	552	gog3q6
+5	"갺겡갧갫겅곺걠걲곟걯걞겫개곸격곜곹곃곌곂걽"	pointed swiss wavy anchor	588	1xy55cm
+0	"ִ𝐪ִ겹고𝐙ֲ)𝐄ֳ+ְ𝐓𝐟*𝐨'걺곳\"'𝐎ֹ걗곘"	between heater straight tulip	602	t3lj6h
+1	"ִ𝐪ִ겹고𝐙ֲ)𝐄ֳ+ְ𝐓𝐟*𝐨'걺곳\"'𝐎ֹ걗곘"	one kite straight wheel	413	11i743s
+2	"ִ𝐪ִ겹고𝐙ֲ)𝐄ֳ+ְ𝐓𝐟*𝐨'걺곳\"'𝐎ֹ걗곘"	strewn english straight horseshoe	1299	lutshh
+3	"ִ𝐪ִ겹고𝐙ֲ)𝐄ֳ+ְ𝐓𝐟*𝐨'걺곳\"'𝐎ֹ걗곘"	between french indented crystal	549	1jksc1l
+4	"ִ𝐪ִ겹고𝐙ֲ)𝐄ֳ+ְ𝐓𝐟*𝐨'걺곳\"'𝐎ֹ걗곘"	countered spanish straight fish	469	uno5op
+5	"ִ𝐪ִ겹고𝐙ֲ)𝐄ֳ+ְ𝐓𝐟*𝐨'걺곳\"'𝐎ֹ걗곘"	countered swiss straight crown	464	12hpwz8
+0	"                          "	quartered swiss wavy bee	569	1jm83r8
+1	"                          "	one spanish wavy shell	375	1exanz
+2	"                          "	countered french straight eagle	439	7n7umc
+3	"                          "	bordered kite indented sun	438	1ixu0td
+4	"                          "	between english straight star	501	vpe8j2
+5	"                          "	one heater straight horseshoe	397	16ytmw1
+0	"ＯⅸⅪⅲⅼⅱⅩⅪⅱＥⅥⅫⅽⅩＶⅣⅶⅳⅺⅭⅨⅳⅻ"	quartered english straight crown	620	13e5rgp
+1	"ＯⅸⅪⅲⅼⅱⅩⅪⅱＥⅥⅫⅽⅩＶⅣⅶⅳⅺⅭⅨⅳⅻ"	sided heater straight oakLeaf	474	1xcbrao
+2	"ＯⅸⅪⅲⅼⅱⅩⅪⅱＥⅥⅫⅽⅩＶⅣⅶⅳⅺⅭⅨⅳⅻ"	one round straight clover	422	1ukzxxx
+3	"ＯⅸⅪⅲⅼⅱⅩⅪⅱＥⅥⅫⅽⅩＶⅣⅶⅳⅺⅭⅨⅳⅻ"	banded spanish embattled horseshoe	537	xkl5h1
+4	"ＯⅸⅪⅲⅼⅱⅩⅪⅱＥⅥⅫⅽⅩＶⅣⅶⅳⅺⅭⅨⅳⅻ"	countered swiss straight shell	469	1vqpmog
+5	"ＯⅸⅪⅲⅼⅱⅩⅪⅱＥⅥⅫⅽⅩＶⅣⅶⅳⅺⅭⅨⅳⅻ"	between french embattled bell	578	1t1xili
+0	"דן5זש𝐳5𝐤3"	countered round straight clover	454	w8l9rf
+1	"דן5זש𝐳5𝐤3"	banded kite indented wheat	545	1tvlro
+2	"דן5זש𝐳5𝐤3"	bordered heater straight eagle	452	1sb0l9s
+3	"דן5זש𝐳5𝐤3"	between spanish straight acorn	509	15cgn3q
+4	"דן5זש𝐳5𝐤3"	between english straight wheel	551	1kc7xf6
+5	"דן5זש𝐳5𝐤3"	pointed swiss wavy fish	506	hsp6re
+0	"ॉﬁ¾²ﬃﬄõﬃﬅﬁुÐा½ﬄ्¢ﬃËÅ÷Â"	sided swiss straight mountain	481	eelxtg
+1	"ॉﬁ¾²ﬃﬄõﬃﬅﬁुÐा½ﬄ्¢ﬃËÅ÷Â"	one kite straight fish	396	brd6de
+2	"ॉﬁ¾²ﬃﬄõﬃﬅﬁुÐा½ﬄ्¢ﬃËÅ÷Â"	strewn round straight heart	1158	1rnkuf6
+3	"ॉﬁ¾²ﬃﬄõﬃﬅﬁुÐा½ﬄ्¢ﬃËÅ÷Â"	one heater wavy harp	405	1i3ia9k
+4	"ॉﬁ¾²ﬃﬄõﬃﬅﬁुÐा½ﬄ्¢ﬃËÅ÷Â"	between spanish straight clover	573	1kug6m9
+5	"ॉﬁ¾²ﬃﬄõﬃﬅﬁुÐा½ﬄ्¢ﬃËÅ÷Â"	quartered french straight crown	602	s3cu18
+0	"bqxa😤😁Ċfŉz😦efŏo"	between french straight rose	531	12qwlkd
+1	"bqxa😤😁Ċfŉz😦efŏo"	one kite straight grapes	387	9wlhsp
+2	"bqxa😤😁Ċfŉz😦efŏo"	banded round straight lily	501	16b0dyy
+3	"bqxa😤😁Ċfŉz😦efŏo"	chief heater straight fish	647	1g5z6ld
+4	"bqxa😤😁Ċfŉz😦efŏo"	strewn spanish straight acorn	1287	164yiib
+5	"bqxa😤😁Ċfŉz😦efŏo"	bordered english straight horn	459	1xqhfqc
+0	"IALLOFRYMEFUPCIDWB"	bordered spanish indented mountain	483	1p1b371
+1	"IALLOFRYMEFUPCIDWB"	strewn french wavy fish	1279	3biyp3
+2	"IALLOFRYMEFUPCIDWB"	one round straight lion	392	1ch4g4n
+3	"IALLOFRYMEFUPCIDWB"	pointed heater straight bee	506	1uown3f
+4	"IALLOFRYMEFUPCIDWB"	countered english straight tower	459	fwsdtr
+5	"IALLOFRYMEFUPCIDWB"	between swiss straight lily	508	yvrvpw
+0	"diフ곲ar걮갉q겊겐ツ개ツmペ"	banded heater straight oakLeaf	534	y2yilp
+1	"diフ곲ar걮갉q겊겐ツ개ツmペ"	three swiss wavy shell	439	1pw0xbc
+2	"diフ곲ar걮갉q겊겐ツ개ツmペ"	chief spanish straight eagle	473	ohfcxd
+3	"diフ곲ar걮갉q겊겐ツ개ツmペ"	sided kite straight tower	447	1vx4rth
+4	"diフ곲ar걮갉q겊겐ツ개ツmペ"	countered french straight grapes	452	qexsmt
+5	"diフ곲ar걮갉q겊겐ツ개ツmペ"	one english straight crescent	400	1urdltg
+0	"a"	sided heater straight star	424	9mkor6
+1	"a"	pointed spanish straight acorn	495	12ecmo
+2	"a"	one round straight harp	381	1pp9bya
+3	"a"	one english straight horseshoe	394	10ijytu
+4	"a"	between french straight heart	525	nlmbqt
+5	"a"	varied french indented wheat	554	dbiqar
+0	"にやρκξぞぬζληλιごςあ"	pointed round straight crystal	567	adujhc
+1	"にやρκξぞぬζληλιごςあ"	chief french straight harp	586	x2nwdq
+2	"にやρκξぞぬζληλιごςあ"	between spanish straight bell	501	1yskx09
+3	"にやρκξぞぬζληλιごςあ"	sided kite straight lion	437	16yrv9e
+4	"にやρκξぞぬζληλιごςあ"	quartered english straight crown	594	wqvu7x
+5	"にやρκξぞぬζληλιごςあ"	between heater straight wheat	550	1xc5o6n
+0	"óוⅤ%ÅⅦ)ךⅸçⅫⅯגת(\"ⅹⅯ+ⅣÿⅣ"	bordered kite straight rose	482	vscch0
+1	"óוⅤ%ÅⅦ)ךⅸçⅫⅯגת(\"ⅹⅯ+ⅣÿⅣ"	between heater straight key	601	fn5on4
+2	"óוⅤ%ÅⅦ)ךⅸçⅫⅯגת(\"ⅹⅯ+ⅣÿⅣ"	three swiss embattled horseshoe	474	pp09l
+3	"óוⅤ%ÅⅦ)ךⅸçⅫⅯגת(\"ⅹⅯ+ⅣÿⅣ"	one french straight wheel	401	6gfh3o
+4	"óוⅤ%ÅⅦ)ךⅸçⅫⅯגת(\"ⅹⅯ+ⅣÿⅣ"	countered english straight owl	478	1idacq6
+5	"óוⅤ%ÅⅦ)ךⅸçⅫⅯגת(\"ⅹⅯ+ⅣÿⅣ"	strewn spanish straight lily	1288	1bk36ai
+0	"ヮポズヱ"	one swiss straight wolf	370	1xu1gq5
+1	"ヮポズヱ"	countered spanish straight wheat	440	owh01x
+2	"ヮポズヱ"	varied french embattled horseshoe	593	hgqrbb
+3	"ヮポズヱ"	sided heater straight lion	438	1bg07po
+4	"ヮポズヱ"	one round straight anchor	387	qz6ftk
+5	"ヮポズヱ"	three kite indented crystal	435	1m5r7px
+0	"ôÁøÙÌøÐ"	pointed swiss straight acorn	535	3vppoj
+1	"ôÁøÙÌøÐ"	bordered heater wavy anchor	448	666ppc
+2	"ôÁøÙÌøÐ"	one spanish straight tulip	388	175j0dr
+3	"ôÁøÙÌøÐ"	strewn french straight oakLeaf	1275	183st71
+4	"ôÁøÙÌøÐ"	quartered round indented eagle	600	11o1l42
+5	"ôÁøÙÌøÐ"	one english straight wheel	385	f9nmh5
+0	"😱😋ţ"	varied french wavy shell	526	6r3x2f
+1	"😱😋ţ"	between kite straight crown	511	1pdgyn8
+2	"😱😋ţ"	quartered english straight oakLeaf	580	wwjqiz
+3	"😱😋ţ"	three round straight crystal	428	18cdk4p
+4	"😱😋ţ"	one spanish embattled bell	382	1ij7i8s
+5	"😱😋ţ"	pointed swiss straight fish	520	12mwy6f
+0	"𝐂𝐄𝐜𝐩𝐉𝐌𝐔𝐉𝐱𝐗𝐞𝐉𝐃𝐑𝐐𝐊𝐊𝐗𝐚𝐩𝐤𝐥𝐔𝐡"	one french straight ship	399	1xr0qel
+1	"𝐂𝐄𝐜𝐩𝐉𝐌𝐔𝐉𝐱𝐗𝐞𝐉𝐃𝐑𝐐𝐊𝐊𝐗𝐚𝐩𝐤𝐥𝐔𝐡"	one kite wavy swan	390	q1c5ee
+2	"𝐂𝐄𝐜𝐩𝐉𝐌𝐔𝐉𝐱𝐗𝐞𝐉𝐃𝐑𝐐𝐊𝐊𝐗𝐚𝐩𝐤𝐥𝐔𝐡"	sided round straight crown	452	kymno4
+3	"𝐂𝐄𝐜𝐩𝐉𝐌𝐔𝐉𝐱𝐗𝐞𝐉𝐃𝐑𝐐𝐊𝐊𝐗𝐚𝐩𝐤𝐥𝐔𝐡"	countered heater straight wheat	483	1i86ip4
+4	"𝐂𝐄𝐜𝐩𝐉𝐌𝐔𝐉𝐱𝐗𝐞𝐉𝐃𝐑𝐐𝐊𝐊𝐗𝐚𝐩𝐤𝐥𝐔𝐡"	bordered swiss straight lion	464	17ad8tv
+5	"𝐂𝐄𝐜𝐩𝐉𝐌𝐔𝐉𝐱𝐗𝐞𝐉𝐃𝐑𝐐𝐊𝐊𝐗𝐚𝐩𝐤𝐥𝐔𝐡"	strewn spanish straight wheel	1292	1tfff8c
+0	"ﬃﬂﬄﬅﬂﬂﬂﬁﬆﬅﬆﬁﬅﬆ"	varied heater straight fish	551	1xn888t
+1	"ﬃﬂﬄﬅﬂﬂﬂﬁﬆﬅﬆﬁﬅﬆ"	chief spanish straight tree	604	uu42ye
+2	"ﬃﬂﬄﬅﬂﬂﬂﬁﬆﬅﬆﬁﬅﬆ"	strewn english straight crystal	1302	6wuxao
+3	"ﬃﬂﬄﬅﬂﬂﬂﬁﬆﬅﬆﬁﬅﬆ"	countered heater straight bell	466	114qjjz
+4	"ﬃﬂﬄﬅﬂﬂﬂﬁﬆﬅﬆﬁﬅﬆ"	quartered swiss straight star	637	tdkmd6
+5	"ﬃﬂﬄﬅﬂﬂﬂﬁﬆﬅﬆﬁﬅﬆ"	between round straight oakLeaf	554	1hvy5yk
+0	"   ペ   لظＴペＲＹＫグ ゾヸ"	chief french straight stag	600	zhyy5b
+1	"   ペ   لظＴペＲＹＫグ ゾヸ"	countered round straight mountain	466	hudrao
+2	"   ペ   لظＴペＲＹＫグ ゾヸ"	strewn heater straight acorn	1277	1qbdio8
+3	"   ペ   لظＴペＲＹＫグ ゾヸ"	banded spanish straight horseshoe	513	s23rkf
+4	"   ペ   لظＴペＲＹＫグ ゾヸ"	one swiss straight anchor	396	15gh1zj
+5	"   ペ   لظＴペＲＹＫグ ゾヸ"	quartered kite straight horn	569	nrtdfj
+0	"ⅱⅡỾゖのשרゕהぉⅺらṁのןקⅩפ"	quartered round indented wolf	607	bx9yp6
+1	"ⅱⅡỾゖのשרゕהぉⅺらṁのןקⅩפ"	one english wavy bee	387	lzvz09
+2	"ⅱⅡỾゖのשרゕהぉⅺらṁのןקⅩפ"	strewn french straight crescent	1283	1of8dcd
+3	"ⅱⅡỾゖのשרゕהぉⅺらṁのןקⅩפ"	pointed heater straight clover	509	3k8ayh
+4	"ⅱⅡỾゖのשרゕהぉⅺらṁのןקⅩפ"	banded swiss wavy fish	505	glh45l
+5	"ⅱⅡỾゖのשרゕהぉⅺらṁのןקⅩפ"	countered kite straight eagle	440	17n0di2
+0	"プ  ً"	quartered english straight rose	580	1jt427s
+1	"プ  ً"	one swiss straight lily	381	xp7npm
+2	"プ  ً"	between heater embattled bell	468	tey4bo
+3	"プ  ً"	banded spanish straight tulip	493	1q2m214
+4	"プ  ً"	pointed round straight crystal	527	jq47qi
+5	"プ  ً"	three french straight anchor	420	mtmjpb
+0	"ऱ\t\rऌ丈乲\r丨他ऑऒ\r\u000b\tथ义ठ\rझई乌ज\fब丘乢"	sided spanish straight star	457	m5ap0i
+1	"ऱ\t\rऌ丈乲\r丨他ऑऒ\r\u000b\tथ义ठ\rझई乌ज\fब丘乢"	pointed english straight fish	542	rjx9bz
+2	"ऱ\t\rऌ丈乲\r丨他ऑऒ\r\u000b\tथ义ठ\rझई乌ज\fब丘乢"	one round straight thistle	406	1f9fbl2
+3	"ऱ\t\rऌ丈乲\r丨他ऑऒ\r\u000b\tथ义ठ\rझई乌ज\fब丘乢"	banded heater straight heart	553	rd4hu8
+4	"ऱ\t\rऌ丈乲\r丨他ऑऒ\r\u000b\tथ义ठ\rझई乌ज\fब丘乢"	varied french straight clover	571	19h157f
+5	"ऱ\t\rऌ丈乲\r丨他ऑऒ\r\u000b\tथ义ठ\rझई乌ज\fब丘乢"	chief heater indented sun	462	j40gx8
+0	"ⅿⅬⅪⅢⅶⅪⅭⅢⅿⅠⅺⅽⅳⅶⅠⅾⅾⅫⅺⅻⅶⅸⅤⅰⅵⅽⅦ"	bordered french wavy shell	492	kcvccz
+1	"ⅿⅬⅪⅢⅶⅪⅭⅢⅿⅠⅺⅽⅳⅶⅠⅾⅾⅫⅺⅻⅶⅸⅤⅰⅵⅽⅦ"	one round wavy fish	421	1y0ykfr
+2	"ⅿⅬⅪⅢⅶⅪⅭⅢⅿⅠⅺⅽⅳⅶⅠⅾⅾⅫⅺⅻⅶⅸⅤⅰⅵⅽⅦ"	one english straight grapes	422	w8p1zz
+3	"ⅿⅬⅪⅢⅶⅪⅭⅢⅿⅠⅺⅽⅳⅶⅠⅾⅾⅫⅺⅻⅶⅸⅤⅰⅵⅽⅦ"	countered heater straight key	494	1hzxxif
+4	"ⅿⅬⅪⅢⅶⅪⅭⅢⅿⅠⅺⅽⅳⅶⅠⅾⅾⅫⅺⅻⅶⅸⅤⅰⅵⅽⅦ"	strewn swiss straight crescent	1319	1soex5f
+5	"ⅿⅬⅪⅢⅶⅪⅭⅢⅿⅠⅺⅽⅳⅶⅠⅾⅾⅫⅺⅻⅶⅸⅤⅰⅵⅽⅦ"	sided kite straight ship	468	b4i1bs
+0	"ÙÝò\nç\rÖ"	three kite embattled horseshoe	456	1pjilrg
+1	"ÙÝò\nç\rÖ"	quartered english straight crescent	591	722d7k
+2	"ÙÝò\nç\rÖ"	varied heater wavy shell	533	1us0dom
+3	"ÙÝò\nç\rÖ"	sided heater straight oakLeaf	437	1oo0y0w
+4	"ÙÝò\nç\rÖ"	bordered spanish straight rose	439	1548vgc
+5	"ÙÝò\nç\rÖ"	countered french straight thistle	443	b096aw
+0	"т😌ṫ😼ịבשדỘ😬щ😘😈чע😏😸ы😝д"	between kite straight wheel	555	1s00w37
+1	"т😌ṫ😼ịבשדỘ😬щ😘😈чע😏😸ы😝д"	banded english straight tulip	526	1j3mydk
+2	"т😌ṫ😼ịבשדỘ😬щ😘😈чע😏😸ы😝д"	sided swiss straight clover	476	1tzde2k
+3	"т😌ṫ😼ịבשדỘ😬щ😘😈чע😏😸ы😝д"	chief spanish straight rose	456	ue8q5n
+4	"т😌ṫ😼ịבשדỘ😬щ😘😈чע😏😸ы😝д"	three french straight key	492	11d8qu2
+5	"т😌ṫ😼ịבשדỘ😬щ😘😈чע😏😸ы😝д"	pointed round straight shell	553	1cz2zp2
+0	"¾²®³£¿´´­½²½¥µ"	varied heater embattled horseshoe	599	i59921
+1	"¾²®³£¿´´­½²½¥µ"	between spanish straight heart	553	1kdfzu1
+2	"¾²®³£¿´´­½²½¥µ"	quartered kite straight stag	591	npbw0n
+3	"¾²®³£¿´´­½²½¥µ"	bordered swiss wavy bee	453	17g7muw
+4	"¾²®³£¿´´­½²½¥µ"	strewn round embattled bell	1144	7tk4d4
+5	"¾²®³£¿´´­½²½¥µ"	countered french straight key	464	v6t3ac
+0	"        "	quartered swiss wavy bee	569	1jm83r8
+1	"        "	one spanish wavy shell	375	1exanz
+2	"        "	countered french straight eagle	439	7n7umc
+3	"        "	bordered kite indented sun	438	1ixu0td
+4	"        "	between english straight star	501	vpe8j2
+5	"        "	one heater straight horseshoe	397	16ytmw1
+0	"ゅyqnmれlめnskakね"	countered heater straight oakLeaf	465	1sy43oj
+1	"ゅyqnmれlめnskakね"	bordered kite straight rose	454	1bb0jh8
+2	"ゅyqnmれlめnskakね"	banded spanish straight tulip	494	1t3lylm
+3	"ゅyqnmれlめnskakね"	pointed english straight fish	520	6e7s7q
+4	"ゅyqnmれlめnskakね"	varied french straight crescent	550	1fs2dez
+5	"ゅyqnmれlめnskakね"	quartered swiss straight harp	567	1fiz8pd
+0	"ְַⅿ"	between round straight crystal	503	11qr1g2
+1	"ְַⅿ"	varied french embattled horseshoe	594	1jo4qi
+2	"ְַⅿ"	one french straight mountain	385	1jtmrfb
+3	"ְַⅿ"	chief heater wavy anchor	585	19kv2n9
+4	"ְַⅿ"	countered swiss straight wheel	433	6s493r
+5	"ְַⅿ"	one spanish straight lily	366	1lruxq7
+0	"ًّﬀﬆﬅﬂﬅَﬀٌُﬁﬄٌَﬀّّْﬄٍّﬄٍ"	countered french straight horn	462	aolpkh
+1	"ًّﬀﬆﬅﬂﬅَﬀٌُﬁﬄٌَﬀّّْﬄٍّﬄٍ"	bordered heater straight crown	468	ieppva
+2	"ًّﬀﬆﬅﬂﬅَﬀٌُﬁﬄٌَﬀّّْﬄٍّﬄٍ"	one kite straight bell	386	1p65qyt
+3	"ًّﬀﬆﬅﬂﬅَﬀٌُﬁﬄٌَﬀّّْﬄٍّﬄٍ"	varied heater straight clover	557	1pgfazz
+4	"ًّﬀﬆﬅﬂﬅَﬀٌُﬁﬄٌَﬀّّْﬄٍّﬄٍ"	pointed round straight anchor	564	1mojr3y
+5	"ًّﬀﬆﬅﬂﬅَﬀٌُﬁﬄٌَﬀّّْﬄٍّﬄٍ"	between spanish straight heart	553	12wt611
+0	"ω¥αµ😛σµ걄곓곸"	sided french straight tower	440	2mbja9
+1	"ω¥αµ😛σµ걄곓곸"	one swiss straight wheel	393	1chjbaf
+2	"ω¥αµ😛σµ걄곓곸"	three english straight horseshoe	468	emw3fu
+3	"ω¥αµ😛σµ걄곓곸"	chief french straight sun	605	jd1xvg
+4	"ω¥αµ😛σµ걄곓곸"	one round straight acorn	385	12x0jky
+5	"ω¥αµ😛σµ걄곓곸"	varied heater straight tulip	558	18ek39u
+0	"ÔÑöîúÁ×ð"	bordered english straight heart	443	zl7zqo
+1	"ÔÑöîúÁ×ð"	countered spanish straight horseshoe	445	1yjld40
+2	"ÔÑöîúÁ×ð"	pointed swiss indented wheat	564	r6oxp
+3	"ÔÑöîúÁ×ð"	strewn round straight bell	1132	165d7ge
+4	"ÔÑöîúÁ×ð"	quartered kite embattled lion	587	6vq8kw
+5	"ÔÑöîúÁ×ð"	between french straight key	585	1vbknw9
+0	"ח"	bordered kite straight grapes	432	1kb7xa
+1	"ח"	between heater straight key	523	1gzwfcz
+2	"ח"	countered french straight thistle	428	g7eoej
+3	"ח"	three round wavy fish	420	5h78k
+4	"ח"	one spanish wavy swan	373	nke8tn
+5	"ח"	banded english embattled bell	558	1li1of4
+0	"げπさでεω ぎςち"	one english straight oakLeaf	384	1kz2ix7
+1	"げπさでεω ぎςち"	countered round straight tree	430	uedn07
+2	"げπさでεω ぎςち"	bordered french straight crown	456	bdmcke
+3	"げπさでεω ぎςち"	quartered spanish straight bee	571	7zugb1
+4	"げπさでεω ぎςち"	one swiss straight wolf	390	1x6vv19
+5	"げπさでεω ぎςち"	varied heater straight clover	540	1ewnr6i
+0	"Ḏ"	strewn kite indented wheat	1264	1jfocyk
+1	"Ḏ"	between heater straight tulip	510	19ldvuf
+2	"Ḏ"	one swiss embattled horseshoe	381	1e14dja
+3	"Ḏ"	banded spanish straight oakLeaf	497	15ytlt4
+4	"Ḏ"	sided french straight tower	425	1r0hdsl
+5	"Ḏ"	quartered english straight thistle	610	elw0xm
+0	"😡😶ÃAÅÍÓ😟🙍 😹GäÅ😔 òZ"	pointed round straight rose	577	rgjm9t
+1	"😡😶ÃAÅÍÓ😟🙍 😹GäÅ😔 òZ"	strewn spanish wavy shell	1277	y8t9oe
+2	"😡😶ÃAÅÍÓ😟🙍 😹GäÅ😔 òZ"	sided kite straight lily	434	10el8ze
+3	"😡😶ÃAÅÍÓ😟🙍 😹GäÅ😔 òZ"	bordered swiss straight star	479	qsuudv
+4	"😡😶ÃAÅÍÓ😟🙍 😹GäÅ😔 òZ"	banded english straight anchor	512	lykkku
+5	"😡😶ÃAÅÍÓ😟🙍 😹GäÅ😔 òZ"	between french straight wheel	534	hgphte
+0	"!¶Ḋ'ḟ·&ớẺ³ṘỀ²¸ ḱ"	sided swiss straight anchor	445	4fhmmf
+1	"!¶Ḋ'ḟ·&ớẺ³ṘỀ²¸ ḱ"	countered spanish straight mountain	469	1qyi06r
+2	"!¶Ḋ'ḟ·&ớẺ³ṘỀ²¸ ḱ"	pointed kite straight star	567	8vz3cx
+3	"!¶Ḋ'ḟ·&ớẺ³ṘỀ²¸ ḱ"	between round straight fish	517	1it9nu0
+4	"!¶Ḋ'ḟ·&ớẺ³ṘỀ²¸ ḱ"	bordered english wavy ship	442	1e1bkod
+5	"!¶Ḋ'ḟ·&ớẺ³ṘỀ²¸ ḱ"	countered french straight wheel	451	cl5q1h
+0	"골곺6갠"	sided spanish straight wolf	433	2kbxln
+1	"골곺6갠"	countered english straight horseshoe	470	f4ns3d
+2	"골곺6갠"	countered round straight star	456	bnimh1
+3	"골곺6갠"	quartered heater indented crystal	586	l4lmis
+4	"골곺6갠"	bordered swiss indented sun	450	4ruaw1
+5	"골곺6갠"	banded french straight wheat	596	hgpxjg
+0	"22̆ 0  34̘͝"	bordered kite wavy fish	448	iqlp3v
+1	"22̆ 0  34̘͝"	varied heater straight crown	531	1svdbh7
+2	"22̆ 0  34̘͝"	one english straight mountain	394	1yx9yg0
+3	"22̆ 0  34̘͝"	one spanish indented wolf	383	18rmvfs
+4	"22̆ 0  34̘͝"	chief heater straight heart	623	7zcnq8
+5	"22̆ 0  34̘͝"	pointed swiss straight acorn	535	2kzior
+0	" ֺּ😊  😛ֳ  😍😱  ֶ 😎😷ּ 😨   "	pointed french straight star	524	17qw3cf
+1	" ֺּ😊  😛ֳ  😍😱  ֶ 😎😷ּ 😨   "	between kite straight lily	513	1w0uorq
+2	" ֺּ😊  😛ֳ  😍😱  ֶ 😎😷ּ 😨   "	between heater straight tulip	631	1m05j20
+3	" ֺּ😊  😛ֳ  😍😱  ֶ 😎😷ּ 😨   "	one spanish straight eagle	385	tjmd8s
+4	" ֺּ😊  😛ֳ  😍😱  ֶ 😎😷ּ 😨   "	sided swiss straight stag	444	jm7yy3
+5	" ֺּ😊  😛ֳ  😍😱  ֶ 😎😷ּ 😨   "	banded round straight wheel	588	1k92rch
+0	"    \"$    &   - *  ,"	one swiss straight clover	396	1nkhp71
+1	"    \"$    &   - *  ,"	one round embattled horseshoe	404	1e1wj3
+2	"    \"$    &   - *  ,"	countered english straight key	446	cv2kwx
+3	"    \"$    &   - *  ,"	countered heater straight lion	430	1gcjzte
+4	"    \"$    &   - *  ,"	strewn kite straight oakLeaf	1272	1sbdt32
+5	"    \"$    &   - *  ,"	banded french straight rose	506	1mk64c2
+0	"ֳֵֶַֺ"	quartered swiss wavy bee	569	1jm83r8
+1	"ֳֵֶַֺ"	one spanish wavy shell	375	1exanz
+2	"ֳֵֶַֺ"	countered french straight eagle	439	7n7umc
+3	"ֳֵֶַֺ"	bordered kite indented sun	438	1ixu0td
+4	"ֳֵֶַֺ"	between english straight star	501	vpe8j2
+5	"ֳֵֶַֺ"	one heater straight horseshoe	397	16ytmw1
+0	"ΦΒΟ°Α¥Γ ±­«¯¯¥ΔΛ¦ΕΘΗ "	three french indented wheat	488	tx9fhi
+1	"ΦΒΟ°Α¥Γ ±­«¯¯¥ΔΛ¦ΕΘΗ "	between kite straight horseshoe	505	912etl
+2	"ΦΒΟ°Α¥Γ ±­«¯¯¥ΔΛ¦ΕΘΗ "	countered english straight owl	467	jxz8jk
+3	"ΦΒΟ°Α¥Γ ±­«¯¯¥ΔΛ¦ΕΘΗ "	strewn heater straight bee	1282	p5zz5r
+4	"ΦΒΟ°Α¥Γ ±­«¯¯¥ΔΛ¦ΕΘΗ "	one swiss straight sun	398	1nrz93w
+5	"ΦΒΟ°Α¥Γ ±­«¯¯¥ΔΛ¦ΕΘΗ "	sided round straight thistle	449	18m6g74
+0	"!!'ů\"##žŎ,$'ĵ*(*ĜĔ&+$įąČ!"	bordered spanish indented sun	457	17cqiai
+1	"!!'ů\"##žŎ,$'ĵ*(*ĜĔ&+$įąČ!"	quartered round straight bell	560	9hh3tx
+2	"!!'ů\"##žŎ,$'ĵ*(*ĜĔ&+$įąČ!"	three swiss straight shell	454	16r3xu8
+3	"!!'ů\"##žŎ,$'ĵ*(*ĜĔ&+$įąČ!"	banded english straight tulip	602	cefjr4
+4	"!!'ů\"##žŎ,$'ĵ*(*ĜĔ&+$įąČ!"	strewn kite embattled horseshoe	1301	dt4bes
+5	"!!'ů\"##žŎ,$'ĵ*(*ĜĔ&+$įąČ!"	between heater indented crystal	498	ot7fuh
+0	"  ⅺⅤⅻ ⅻⅵⅲ ⅢⅭ ⅯⅯ ⅶ ⅼ "	bordered heater straight tree	455	m6hrgg
+1	"  ⅺⅤⅻ ⅻⅵⅲ ⅢⅭ ⅯⅯ ⅶ ⅼ "	between spanish straight clover	571	8rvtxq
+2	"  ⅺⅤⅻ ⅻⅵⅲ ⅢⅭ ⅯⅯ ⅶ ⅼ "	three kite straight heart	464	11lrcx0
+3	"  ⅺⅤⅻ ⅻⅵⅲ ⅢⅭ ⅯⅯ ⅶ ⅼ "	quartered english straight owl	604	12ys8gn
+4	"  ⅺⅤⅻ ⅻⅵⅲ ⅢⅭ ⅯⅯ ⅶ ⅼ "	varied heater straight oakLeaf	576	z8d68m
+5	"  ⅺⅤⅻ ⅻⅵⅲ ⅢⅭ ⅯⅯ ⅶ ⅼ "	pointed french straight key	534	1kpn4l4
+0	"θε"	pointed spanish straight clover	507	a0k6lg
+1	"θε"	chief heater wavy ship	420	5vrf18
+2	"θε"	varied french straight oakLeaf	590	1j5ta4w
+3	"θε"	quartered english straight lily	578	1g9aku4
+4	"θε"	countered round straight anchor	432	15g3nj8
+5	"θε"	bordered french straight horn	446	17pwy5h
+0	"𝐨𝐲т𝐳м𝐢𝐲𝐜𝐟𝐱𝐱ьН𝐩"	banded spanish straight wheat	571	1pvr9a1
+1	"𝐨𝐲т𝐳м𝐢𝐲𝐜𝐟𝐱𝐱ьН𝐩"	sided heater straight mountain	452	jdxofc
+2	"𝐨𝐲т𝐳м𝐢𝐲𝐜𝐟𝐱𝐱ьН𝐩"	countered round straight sun	450	11wag39
+3	"𝐨𝐲т𝐳м𝐢𝐲𝐜𝐟𝐱𝐱ьН𝐩"	countered french straight wolf	434	1q0h70l
+4	"𝐨𝐲т𝐳м𝐢𝐲𝐜𝐟𝐱𝐱ьН𝐩"	between kite straight fish	480	li2s4w
+5	"𝐨𝐲т𝐳м𝐢𝐲𝐜𝐟𝐱𝐱ьН𝐩"	one swiss straight tulip	393	140h61d
+0	"ＭןיＣṧמשḊ"	between heater straight clover	554	rvsod4
+1	"ＭןיＣṧמשḊ"	strewn kite straight oakLeaf	1274	l9hklk
+2	"ＭןיＣṧמשḊ"	chief french embattled lion	446	evvxvu
+3	"ＭןיＣṧמשḊ"	between english straight crystal	481	t1xi7m
+4	"ＭןיＣṧמשḊ"	countered spanish straight crescent	461	1u4teqb
+5	"ＭןיＣṧמשḊ"	one round straight stag	395	mcaw0o
+0	"人Η亚乕ΜΩ些ΗΚΣ乿且両上ΟΜΞ丩ΝΓΘΒ举"	one swiss straight tulip	399	1l7cnf0
+1	"人Η亚乕ΜΩ些ΗΚΣ乿且両上ΟΜΞ丩ΝΓΘΒ举"	between round embattled bell	529	g2mblt
+2	"人Η亚乕ΜΩ些ΗΚΣ乿且両上ΟΜΞ丩ΝΓΘΒ举"	sided kite straight crown	441	ht80wd
+3	"人Η亚乕ΜΩ些ΗΚΣ乿且両上ΟΜΞ丩ΝΓΘΒ举"	bordered spanish straight crescent	463	1g6fwgq
+4	"人Η亚乕ΜΩ些ΗΚΣ乿且両上ΟΜΞ丩ΝΓΘΒ举"	chief french straight grapes	622	1nvx8oo
+5	"人Η亚乕ΜΩ些ΗΚΣ乿且両上ΟΜΞ丩ΝΓΘΒ举"	pointed heater straight horseshoe	528	ygmm2u
+0	"j"	between french straight lily	469	nx1qw8
+1	"j"	strewn heater straight horseshoe	1265	uuoptg
+2	"j"	sided kite straight sun	435	8muvra
+3	"j"	chief spanish indented eagle	429	16ophc8
+4	"j"	between english wavy shell	491	8hht7c
+5	"j"	pointed spanish straight crystal	489	14gij92
+0	"-8k!#v16wx8p'"	strewn kite indented wheat	1270	d1lm7l
+1	"-8k!#v16wx8p'"	countered french straight horn	445	1pcm3la
+2	"-8k!#v16wx8p'"	sided english straight owl	449	epirfb
+3	"-8k!#v16wx8p'"	between round straight crown	487	16d3j4h
+4	"-8k!#v16wx8p'"	between spanish straight horseshoe	533	1r3yp3d
+5	"-8k!#v16wx8p'"	three heater straight crescent	454	1rtv4ho
+0	"걪곝vtp겲거겢곒걭tp갈겡곳갇가겢걒곟p갭갮"	countered kite straight thistle	510	2f4e3t
+1	"걪곝vtp겲거겢곒걭tp갈겡곳갇가겢걒곟p갭갮"	one spanish embattled key	443	p4ye8j
+2	"걪곝vtp겲거겢곒걭tp갈겡곳갇가겢걒곟p갭갮"	three round wavy bee	484	10o00ix
+3	"걪곝vtp겲거겢곒걭tp갈겡곳갇가겢걒곟p갭갮"	strewn heater straight tulip	1322	54bubf
+4	"걪곝vtp겲거겢곒걭tp갈겡곳갇가겢걒곟p갭갮"	chief french straight owl	503	40yjl6
+5	"걪곝vtp겲거겢곒걭tp갈겡곳갇가겢걒곟p갭갮"	between english straight wheat	625	1hgu18t
+0	"くぐ"	banded swiss wavy anchor	478	1k1z3ko
+1	"くぐ"	countered heater straight oakLeaf	453	f3ax65
+2	"くぐ"	strewn french straight clover	1258	19df58h
+3	"くぐ"	quartered kite straight lion	560	6mt8tl
+4	"くぐ"	one spanish straight mountain	395	o8lv60
+5	"くぐ"	varied heater straight crescent	547	1annsue
+0	"ЕШФؽщ"	banded kite straight lily	553	u65o01
+1	"ЕШФؽщ"	three swiss straight crystal	425	urkawz
+2	"ЕШФؽщ"	varied french straight clover	546	i3dcbm
+3	"ЕШФؽщ"	sided round straight tulip	439	1yjvsdy
+4	"ЕШФؽщ"	strewn heater straight heart	1264	1q4dcav
+5	"ЕШФؽщ"	between spanish straight acorn	496	83clnn
+0	"      🙂😕😦 🙇 🙄 😔"	three french straight bell	433	1ac4tmo
+1	"      🙂😕😦 🙇 🙄 😔"	strewn kite straight crystal	1284	8snoa
+2	"      🙂😕😦 🙇 🙄 😔"	between round straight lily	529	1azc356
+3	"      🙂😕😦 🙇 🙄 😔"	bordered heater straight owl	467	1w81ehy
+4	"      🙂😕😦 🙇 🙄 😔"	one spanish straight sun	398	mulmca
+5	"      🙂😕😦 🙇 🙄 😔"	banded swiss straight key	549	eqi9jg
+0	"三ऑ仁仙ồṼट"	banded swiss straight wheel	491	kcpiuo
+1	"三ऑ仁仙ồṼट"	pointed english wavy bee	516	1souv2f
+2	"三ऑ仁仙ồṼट"	chief spanish indented sun	568	178edxx
+3	"三ऑ仁仙ồṼट"	quartered kite straight thistle	595	699ihn
+4	"三ऑ仁仙ồṼट"	countered round straight crescent	452	bu079w
+5	"三ऑ仁仙ồṼट"	countered heater straight key	443	s81d6m
+0	"乹곏겙¼仟乌´丱丸걑"	three kite straight fish	431	14ey3w9
+1	"乹곏겙¼仟乌´丱丸걑"	varied spanish straight key	554	f742w8
+2	"乹곏겙¼仟乌´丱丸걑"	quartered heater straight anchor	604	1ave3y8
+3	"乹곏겙¼仟乌´丱丸걑"	sided round straight crescent	457	ln98ye
+4	"乹곏겙¼仟乌´丱丸걑"	one english indented wolf	388	lg2f9h
+5	"乹곏겙¼仟乌´丱丸걑"	one french straight owl	395	104h5uj
+0	"乶亼乷갵の丯亁겎ぼざ両不乎は"	one round embattled key	407	1mv74sb
+1	"乶亼乷갵の丯亁겎ぼざ両不乎は"	bordered english straight star	475	1iirxwp
+2	"乶亼乷갵の丯亁겎ぼざ両不乎は"	sided spanish straight ship	432	pdknks
+3	"乶亼乷갵の丯亁겎ぼざ両不乎は"	one french straight oakLeaf	419	1e3329w
+4	"乶亼乷갵の丯亁겎ぼざ両不乎は"	strewn swiss straight fish	1283	1qg2dyp
+5	"乶亼乷갵の丯亁겎ぼざ両不乎は"	countered kite straight grapes	440	14lyuqc
+0	"😛😏"	one round straight wheel	374	pj8ef4
+1	"😛😏"	sided swiss straight clover	444	uap64o
+2	"😛😏"	between french straight key	496	ys5tcm
+3	"😛😏"	strewn heater indented wheat	1260	1qjkxf8
+4	"😛😏"	quartered english straight horn	567	1ftumbs
+5	"😛😏"	pointed spanish straight crown	498	ctwvwr
+0	"П😚😍Иً\tЙ\t😡д🙌Эِчِр😅\rٍ\fًِْ"	pointed french straight key	538	ri19iz
+1	"П😚😍Иً\tЙ\t😡д🙌Эِчِр😅\rٍ\fًِْ"	bordered swiss straight tower	464	g1exxs
+2	"П😚😍Иً\tЙ\t😡д🙌Эِчِр😅\rٍ\fًِْ"	three kite straight tulip	452	190703v
+3	"П😚😍Иً\tЙ\t😡д🙌Эِчِр😅\rٍ\fًِْ"	between english straight heart	549	15jvph3
+4	"П😚😍Иً\tЙ\t😡д🙌Эِчِр😅\rٍ\fًِْ"	banded heater wavy anchor	550	1jledxw
+5	"П😚😍Иً\tЙ\t😡д🙌Эِчِр😅\rٍ\fًِْ"	sided round straight acorn	442	wh40lk
+0	"ेטॅХïÎीॅúЬלъשॅמЮЙмृÞ"	one swiss straight anchor	392	l544jc
+1	"ेטॅХïÎीॅúЬלъשॅמЮЙмृÞ"	quartered spanish wavy fish	582	152jljb
+2	"ेטॅХïÎीॅúЬלъשॅמЮЙмृÞ"	countered french straight stag	465	1fsec53
+3	"ेטॅХïÎीॅúЬלъשॅמЮЙмृÞ"	countered round straight clover	454	ffh5ap
+4	"ेטॅХïÎीॅúЬלъשॅמЮЙмृÞ"	bordered kite straight owl	471	8j8ud3
+5	"ेטॅХïÎीॅúЬלъשॅמЮЙмृÞ"	varied heater embattled bell	546	zjkv31
+0	"टµ9¢ớẅ»ỷ«ईẩढ94¦¹5ḯ"	pointed heater straight rose	515	1m96wsj
+1	"टµ9¢ớẅ»ỷ«ईẩढ94¦¹5ḯ"	strewn round wavy anchor	1150	zbvzzn
+2	"टµ9¢ớẅ»ỷ«ईẩढ94¦¹5ḯ"	quartered spanish straight grapes	582	un0k9j
+3	"टµ9¢ớẅ»ỷ«ईẩढ94¦¹5ḯ"	between swiss indented wheat	639	fpljgg
+4	"टµ9¢ớẅ»ỷ«ईẩढ94¦¹5ḯ"	chief french straight eagle	603	c3wydq
+5	"टµ9¢ớẅ»ỷ«ईẩढ94¦¹5ḯ"	varied spanish straight star	596	rf04hr
+0	"QRोDॄNOाॄ्CN"	chief spanish straight clover	446	pvm87f
+1	"QRोDॄNOाॄ्CN"	sided kite straight lily	425	kwpahs
+2	"QRोDॄNOाॄ्CN"	pointed round straight star	543	hx351i
+3	"QRोDॄNOाॄ्CN"	one heater straight crown	375	y626v4
+4	"QRोDॄNOाॄ्CN"	countered english straight tulip	450	1mqbyz8
+5	"QRोDॄNOाॄ्CN"	bordered swiss straight wheel	457	8xfxmd
+0	"のげ्ॆ,ﬆेひﬄﬅ-"	one round embattled lion	387	1ph1ydx
+1	"のげ्ॆ,ﬆेひﬄﬅ-"	between french wavy shell	457	1xq7cnc
+2	"のげ्ॆ,ﬆेひﬄﬅ-"	between english straight bell	489	1oz4d18
+3	"のげ्ॆ,ﬆेひﬄﬅ-"	bordered swiss straight eagle	457	1a8yv4j
+4	"のげ्ॆ,ﬆेひﬄﬅ-"	one heater straight ship	392	1jwe77t
+5	"のげ्ॆ,ﬆेひﬄﬅ-"	three kite straight crescent	450	8jz9he
+0	"😈おり😚😫ぱよゕを🙆😕や😇ざい😅じ😄😫げ😬っら😏もるび"	bordered round embattled horseshoe	503	1clp0uh
+1	"😈おり😚😫ぱよゕを🙆😕や😇ざい😅じ😄😫げ😬っら😏もるび"	three french wavy bee	507	pkkknp
+2	"😈おり😚😫ぱよゕを🙆😕や😇ざい😅じ😄😫げ😬っら😏もるび"	pointed spanish straight key	547	1sj37uv
+3	"😈おり😚😫ぱよゕを🙆😕や😇ざい😅じ😄😫げ😬っら😏もるび"	sided heater straight harp	462	1s9bhmn
+4	"😈おり😚😫ぱよゕを🙆😕や😇ざい😅じ😄😫げ😬っら😏もるび"	banded kite wavy fish	505	qv2chd
+5	"😈おり😚😫ぱよゕを🙆😕や😇ざい😅じ😄😫げ😬っら😏もるび"	countered swiss straight wolf	474	s7o6i0
+0	"ऐणरमएउइदझफअऐसऍर"	quartered swiss straight tree	590	fr2jt1
+1	"ऐणरमएउइदझफअऐसऍर"	strewn french straight acorn	1287	1ufvlwc
+2	"ऐणरमएउइदझफअऐसऍर"	three kite straight anchor	432	wppo0s
+3	"ऐणरमएउइदझफअऐसऍर"	banded heater straight crescent	585	4f39gt
+4	"ऐणरमएउइदझफअऐसऍर"	between english embattled horseshoe	499	n1sykq
+5	"ऐणरमएउइदझफअऐसऍर"	countered round straight tower	462	wqqfz4
+0	"h곦يxtcؿشャ"	one swiss embattled tower	388	1nuak2b
+1	"h곦يxtcؿشャ"	pointed round indented crystal	562	jog4rz
+2	"h곦يxtcؿشャ"	between spanish wavy bee	506	1y2rvb6
+3	"h곦يxtcؿشャ"	countered heater straight grapes	432	dfkeui
+4	"h곦يxtcؿشャ"	between kite straight crescent	529	t8tyzh
+5	"h곦يxtcؿشャ"	sided english straight eagle	436	jq2yla
+0	"Ẑộ"	quartered round straight ship	581	uqf06r
+1	"Ẑộ"	one swiss straight crown	367	1c8s4sp
+2	"Ẑộ"	pointed english straight lily	530	1pgvjxs
+3	"Ẑộ"	between french straight wheel	500	y8cn0z
+4	"Ẑộ"	three spanish straight bee	476	1rz3go3
+5	"Ẑộ"	chief heater straight tower	448	18457vv
+0	"ẃsếlẃjxỂq"	between spanish straight star	498	1tnxaqh
+1	"ẃsếlẃjxỂq"	quartered french embattled lion	568	1hgz8ky
+2	"ẃsếlẃjxỂq"	sided swiss straight ship	438	176bdam
+3	"ẃsếlẃjxỂq"	between kite straight oakLeaf	529	1oorf17
+4	"ẃsếlẃjxỂq"	pointed english straight tulip	525	1sfxaxy
+5	"ẃsếlẃjxỂq"	varied heater straight heart	548	egik2t
+0	"\u000b\u000b\u000b\n\r\r\f\t\n\u000b\f\n\f\t"	quartered swiss wavy bee	569	1jm83r8
+1	"\u000b\u000b\u000b\n\r\r\f\t\n\u000b\f\n\f\t"	one spanish wavy shell	375	1exanz
+2	"\u000b\u000b\u000b\n\r\r\f\t\n\u000b\f\n\f\t"	countered french straight eagle	439	7n7umc
+3	"\u000b\u000b\u000b\n\r\r\f\t\n\u000b\f\n\f\t"	bordered kite indented sun	438	1ixu0td
+4	"\u000b\u000b\u000b\n\r\r\f\t\n\u000b\f\n\f\t"	between english straight star	501	vpe8j2
+5	"\u000b\u000b\u000b\n\r\r\f\t\n\u000b\f\n\f\t"	one heater straight horseshoe	397	16ytmw1
+0	"                       "	quartered swiss wavy bee	569	1jm83r8
+1	"                       "	one spanish wavy shell	375	1exanz
+2	"                       "	countered french straight eagle	439	7n7umc
+3	"                       "	bordered kite indented sun	438	1ixu0td
+4	"                       "	between english straight star	501	vpe8j2
+5	"                       "	one heater straight horseshoe	397	16ytmw1
+0	"jgRزؽyU"	countered english straight rose	447	1cssh27
+1	"jgRزؽyU"	sided spanish straight wolf	429	1g188sc
+2	"jgRزؽyU"	one french wavy bee	385	1ez2gu5
+3	"jgRزؽyU"	three kite straight acorn	430	1erv5pi
+4	"jgRزؽyU"	banded swiss straight oakLeaf	489	15g94gz
+5	"jgRزؽyU"	strewn round straight crescent	1139	rc77h8
+0	"ざ)/$ͬとͨ̓''.*りͥ\""	one english straight tree	377	1yeqno9
+1	"ざ)/$ͬとͨ̓''.*りͥ\""	between round straight star	489	17tjdmz
+2	"ざ)/$ͬとͨ̓''.*りͥ\""	countered kite straight tower	455	66h3f1
+3	"ざ)/$ͬとͨ̓''.*りͥ\""	banded heater straight wheel	496	17a5d0v
+4	"ざ)/$ͬとͨ̓''.*りͥ\""	three french embattled key	486	1imtlz
+5	"ざ)/$ͬとͨ̓''.*りͥ\""	quartered swiss straight stag	567	1hhrxwu
+0	"ẏ\t"	strewn swiss straight fish	1254	4dcgn9
+1	"ẏ\t"	between french straight rose	522	cvytg0
+2	"ẏ\t"	quartered round indented sun	592	1mzdsjt
+3	"ẏ\t"	one kite embattled key	364	1piuynp
+4	"ẏ\t"	between english straight oakLeaf	464	1ar611e
+5	"ẏ\t"	chief heater embattled tower	622	137zfga
+0	"ﬂΒﬀﬄΥﬀﬀΓﬁﬁﬅΛﬆΘΔΦﬆﬅﬁΙΡΜﬂΦﬀﬃ"	one english wavy swan	421	z2cbh3
+1	"ﬂΒﬀﬄΥﬀﬀΓﬁﬁﬅΛﬆΘΔΦﬆﬅﬁΙΡΜﬂΦﬀﬃ"	countered swiss straight key	487	1mbz7nl
+2	"ﬂΒﬀﬄΥﬀﬀΓﬁﬁﬅΛﬆΘΔΦﬆﬅﬁΙΡΜﬂΦﬀﬃ"	pointed kite straight bell	559	1ay689w
+3	"ﬂΒﬀﬄΥﬀﬀΓﬁﬁﬅΛﬆΘΔΦﬆﬅﬁΙΡΜﬂΦﬀﬃ"	between french straight clover	586	mp9y43
+4	"ﬂΒﬀﬄΥﬀﬀΓﬁﬁﬅΛﬆΘΔΦﬆﬅﬁΙΡΜﬂΦﬀﬃ"	between heater straight rose	551	1nxrk4j
+5	"ﬂΒﬀﬄΥﬀﬀΓﬁﬁﬅΛﬆΘΔΦﬆﬅﬁΙΡΜﬂΦﬀﬃ"	bordered spanish straight sun	486	6srlyp
+0	"Ｚ亣ＮＧＡＵ仄ＮＨＶＳ丅仮下仉乺仵亊亡亘Ｂ仺之Ｗ乘仕Ｂ"	countered heater straight ship	463	1r6trhx
+1	"Ｚ亣ＮＧＡＵ仄ＮＨＶＳ丅仮下仉乺仵亊亡亘Ｂ仺之Ｗ乘仕Ｂ"	quartered english straight tree	582	90q81t
+2	"Ｚ亣ＮＧＡＵ仄ＮＨＶＳ丅仮下仉乺仵亊亡亘Ｂ仺之Ｗ乘仕Ｂ"	one round embattled horseshoe	419	v04qu8
+3	"Ｚ亣ＮＧＡＵ仄ＮＨＶＳ丅仮下仉乺仵亊亡亘Ｂ仺之Ｗ乘仕Ｂ"	one spanish straight owl	397	94nvbi
+4	"Ｚ亣ＮＧＡＵ仄ＮＨＶＳ丅仮下仉乺仵亊亡亘Ｂ仺之Ｗ乘仕Ｂ"	banded swiss straight fish	503	305weq
+5	"Ｚ亣ＮＧＡＵ仄ＮＨＶＳ丅仮下仉乺仵亊亡亘Ｂ仺之Ｗ乘仕Ｂ"	bordered french straight sun	457	1loannr
+0	"ⅡⅨỞṮⅧⅺẰỳ"	one kite straight tulip	383	1phmp5k
+1	"ⅡⅨỞṮⅧⅺẰỳ"	countered french straight eagle	440	1ny8by8
+2	"ⅡⅨỞṮⅧⅺẰỳ"	countered english straight wheel	461	1vdnaip
+3	"ⅡⅨỞṮⅧⅺẰỳ"	between heater wavy anchor	479	e87eom
+4	"ⅡⅨỞṮⅧⅺẰỳ"	strewn spanish straight horseshoe	1296	gp0jol
+5	"ⅡⅨỞṮⅧⅺẰỳ"	pointed swiss wavy bee	521	1h5jyj4
+0	"𝐯𝐪𝐣𝐁𝐰𝐃𝐰𝐡𝐮𝐊𝐎𝐔𝐜𝐢𝐧𝐮𝐦𝐯𝐰𝐩𝐙𝐎𝐃𝐝𝐣𝐡𝐒"	banded heater straight crescent	529	1e6m38e
+1	"𝐯𝐪𝐣𝐁𝐰𝐃𝐰𝐡𝐮𝐊𝐎𝐔𝐜𝐢𝐧𝐮𝐦𝐯𝐰𝐩𝐙𝐎𝐃𝐝𝐣𝐡𝐒"	pointed swiss straight crown	555	1yhjieg
+2	"𝐯𝐪𝐣𝐁𝐰𝐃𝐰𝐡𝐮𝐊𝐎𝐔𝐜𝐢𝐧𝐮𝐦𝐯𝐰𝐩𝐙𝐎𝐃𝐝𝐣𝐡𝐒"	between round straight acorn	546	1ehbrat
+3	"𝐯𝐪𝐣𝐁𝐰𝐃𝐰𝐡𝐮𝐊𝐎𝐔𝐜𝐢𝐧𝐮𝐦𝐯𝐰𝐩𝐙𝐎𝐃𝐝𝐣𝐡𝐒"	one english straight bell	395	4chzke
+4	"𝐯𝐪𝐣𝐁𝐰𝐃𝐰𝐡𝐮𝐊𝐎𝐔𝐜𝐢𝐧𝐮𝐦𝐯𝐰𝐩𝐙𝐎𝐃𝐝𝐣𝐡𝐒"	countered kite straight shell	460	4mfbw3
+5	"𝐯𝐪𝐣𝐁𝐰𝐃𝐰𝐡𝐮𝐊𝐎𝐔𝐜𝐢𝐧𝐮𝐦𝐯𝐰𝐩𝐙𝐎𝐃𝐝𝐣𝐡𝐒"	strewn spanish straight horseshoe	1303	n7c1ey
+0	"ॄ3£ذ"	countered english straight key	444	1q55t1f
+1	"ॄ3£ذ"	varied heater straight lily	529	7ovmyk
+2	"ॄ3£ذ"	one kite straight horn	364	crbg2w
+3	"ॄ3£ذ"	countered spanish straight star	433	jtq5r7
+4	"ॄ3£ذ"	quartered french straight heart	550	d8lkwh
+5	"ॄ3£ذ"	chief french straight rose	642	6bc54a
+0	"𝐊yΔfΙ𝐅vणoΠscभ𝐋𝐧hΖ𝐗𝐋𝐪"	countered english straight clover	464	yo5wy0
+1	"𝐊yΔfΙ𝐅vणoΠscभ𝐋𝐧hΖ𝐗𝐋𝐪"	one round straight grapes	396	uxnfik
+2	"𝐊yΔfΙ𝐅vणoΠscभ𝐋𝐧hΖ𝐗𝐋𝐪"	banded french wavy bee	562	pyvkja
+3	"𝐊yΔfΙ𝐅vणoΠscभ𝐋𝐧hΖ𝐗𝐋𝐪"	between swiss straight wheel	484	zuul8u
+4	"𝐊yΔfΙ𝐅vणoΠscभ𝐋𝐧hΖ𝐗𝐋𝐪"	countered spanish straight stag	460	i5nwl5
+5	"𝐊yΔfΙ𝐅vणoΠscभ𝐋𝐧hΖ𝐗𝐋𝐪"	strewn heater straight fish	1274	1rrtm7k
+0	"ًæ  ٌÃٍ ýِöّ Ìْ"	quartered spanish straight rose	576	1kdg0py
+1	"ًæ  ٌÃٍ ýِöّ Ìْ"	between english straight star	468	tuk93g
+2	"ًæ  ٌÃٍ ýِöّ Ìْ"	between french embattled bell	471	1kjzbwr
+3	"ًæ  ٌÃٍ ýِöّ Ìْ"	one kite straight shell	380	qza85v
+4	"ًæ  ٌÃٍ ýِöّ Ìْ"	strewn heater embattled horseshoe	1273	r1aol3
+5	"ًæ  ٌÃٍ ýِöّ Ìْ"	chief spanish straight wolf	446	4ghibx
+0	"걘걹おゃびぼうも  れ  わ겈 ぃこ곰겆  갦겈ゕ"	one round embattled crown	405	w765cw
+1	"걘걹おゃびぼうも  れ  わ겈 ぃこ곰겆  갦겈ゕ"	bordered swiss straight acorn	481	1czzeek
+2	"걘걹おゃびぼうも  れ  わ겈 ぃこ곰겆  갦겈ゕ"	between spanish straight crystal	505	t09rl8
+3	"걘걹おゃびぼうも  れ  わ겈 ぃこ곰겆  갦겈ゕ"	strewn kite straight wheat	1299	10q4j74
+4	"걘걹おゃびぼうも  れ  わ겈 ぃこ곰겆  갦겈ゕ"	three heater straight star	467	1cttkce
+5	"걘걹おゃびぼうも  れ  わ겈 ぃこ곰겆  갦겈ゕ"	countered french straight eagle	475	vam5lg
+0	"ぱせゃたざ"	banded spanish straight rose	495	1o6uak2
+1	"ぱせゃたざ"	one swiss straight stag	374	xrllmj
+2	"ぱせゃたざ"	bordered french straight fish	461	rjxjsc
+3	"ぱせゃたざ"	three round straight oakLeaf	437	ps8kkp
+4	"ぱせゃたざ"	quartered english wavy harp	558	13jsp8z
+5	"ぱせゃたざ"	countered kite straight crystal	435	1eeph2t
+0	"       "	quartered swiss wavy bee	569	1jm83r8
+1	"       "	one spanish wavy shell	375	1exanz
+2	"       "	countered french straight eagle	439	7n7umc
+3	"       "	bordered kite indented sun	438	1ixu0td
+4	"       "	between english straight star	501	vpe8j2
+5	"       "	one heater straight horseshoe	397	16ytmw1
+0	"house 0"	strewn swiss straight oakLeaf	1277	1wlyw0y
+1	"house 1"	quartered kite straight rose	565	1fjh08c
+2	"house 2"	countered kite straight thistle	468	14zcdql
+3	"house 3"	sided french straight grapes	438	1ial55w
+4	"house 4"	chief heater indented sun	455	enpfff
+5	"house 5"	varied heater wavy bee	536	1eab48q
+0	"house 6"	chief heater straight bee	575	3v3lh
+1	"house 7"	chief heater straight owl	582	df6n0d
+2	"house 8"	countered heater straight grapes	431	1kbvos4
+3	"house 9"	strewn round straight anchor	1143	1pxl8gl
+4	"house 10"	three spanish straight lily	424	vax69j
+5	"house 11"	quartered english straight fish	580	1420wi7
+0	"house 12"	sided heater straight horn	426	o1hooe
+1	"house 13"	sided round straight thistle	432	wogn53
+2	"house 14"	varied french embattled crown	540	15gua69
+3	"house 15"	varied french straight fish	545	1xrbplv
+4	"house 16"	three heater indented wheat	435	ajggl
+5	"house 17"	between english straight shell	496	jmhzsb
+0	"house 18"	three spanish straight heart	438	15uz3k7
+1	"house 19"	banded spanish straight anchor	519	1xyygsr
+2	"house 20"	between round straight shell	495	ikz9x5
+3	"house 21"	chief spanish embattled key	608	1mtv2wo
+4	"house 22"	three round straight crescent	447	poj4en
+5	"house 23"	bordered spanish straight lily	439	1n5u53f
+0	"house 24"	three spanish straight lily	424	9mxlwl
+1	"house 25"	three kite straight lily	429	1pfczu5
+2	"house 26"	quartered heater straight tree	560	1p23ps5
+3	"house 27"	three swiss straight tulip	444	1uoffvt
+4	"house 28"	pointed french straight fish	496	2bungu
+5	"house 29"	banded spanish straight bee	525	zigpxh
+0	"house 30"	one round straight horn	380	71o60r
+1	"house 31"	chief spanish straight anchor	447	1moc295
+2	"house 32"	countered spanish straight mountain	469	19m8btz
+3	"house 33"	one english straight grapes	380	894pp2
+4	"house 34"	quartered swiss straight bell	577	so56fb
+5	"house 35"	between kite straight star	484	13i1vyj
+0	"house 36"	strewn kite straight key	1261	nop0xr
+1	"house 37"	banded swiss straight rose	490	1jpyssv
+2	"house 38"	pointed english wavy anchor	530	13xpipf
+3	"house 39"	varied french straight rose	545	bjss8v
+4	"house 40"	between spanish wavy shell	528	uwwp3x
+5	"house 41"	one swiss straight owl	389	imr0ua
+0	"house 42"	chief heater straight crescent	457	946k9s
+1	"house 43"	bordered kite straight tower	434	1dicx9v
+2	"house 44"	bordered french straight swan	464	uaplxi
+3	"house 45"	sided french straight ship	429	kxf69v
+4	"house 46"	between kite straight horseshoe	525	1xr6p8a
+5	"house 47"	one spanish straight wolf	376	xpr9lb
+0	"house 48"	chief heater straight grapes	584	kk7jj2
+1	"house 49"	sided english straight crown	429	eja0rc
+2	"house 50"	countered swiss straight wolf	431	f9f6fk
+3	"house 51"	bordered spanish straight crescent	460	rf915l
+4	"house 52"	strewn swiss straight oakLeaf	1267	1whw8sb
+5	"house 53"	three english straight tulip	438	292eje
+0	"house 54"	pointed heater straight crown	501	502n3p
+1	"house 55"	three english straight lily	433	10jrm1d
+2	"house 56"	varied spanish straight fish	544	106qs2
+3	"house 57"	strewn english straight crescent	1282	10yvoa0
+4	"house 58"	banded french straight bee	483	p04yjj
+5	"house 59"	countered round straight stag	458	bj6m4v
+0	"house 60"	pointed spanish straight star	493	46zk08
+1	"house 61"	varied spanish straight heart	536	1x3cy9n
+2	"house 62"	one english straight crystal	377	1likpy6
+3	"house 63"	three swiss straight bee	440	u7ufsb
+4	"house 64"	strewn kite straight oakLeaf	1276	72p08k
+5	"house 65"	varied french embattled bell	544	139gpjk
+0	"house 66"	banded spanish straight star	498	47iz3o
+1	"house 67"	strewn english straight anchor	1277	5t47og
+2	"house 68"	one english straight crystal	390	118i8jr
+3	"house 69"	between french straight heart	504	1ky59e5
+4	"house 70"	one heater indented sun	396	1s4ngq3
+5	"house 71"	between spanish straight rose	560	165kcxf
+0	"house 72"	three swiss straight horseshoe	452	1n8n8r7
+1	"house 73"	countered french straight lion	429	11ienpf
+2	"house 74"	quartered round straight grapes	595	tex77f
+3	"house 75"	one heater straight thistle	400	1o0aj4m
+4	"house 76"	bordered kite straight crescent	468	1lcas0h
+5	"house 77"	countered swiss straight eagle	436	1jlry22
+0	"house 78"	between swiss wavy bee	510	1jj3ohd
+1	"house 79"	quartered swiss straight crown	586	mxpfyt
+2	"house 80"	strewn heater straight lily	1265	6r3onk
+3	"house 81"	one kite indented wolf	378	1il40gf
+4	"house 82"	three french straight heart	442	15fl9w0
+5	"house 83"	three french straight oakLeaf	455	1gn9w84
+0	"house 84"	one spanish indented eagle	379	1yid64h
+1	"house 85"	one round straight tree	382	19qj37j
+2	"house 86"	quartered spanish straight tree	570	egzmyl
+3	"house 87"	between round straight acorn	546	toi42f
+4	"house 88"	quartered swiss straight fish	567	1aviruz
+5	"house 89"	countered round straight tower	454	7n4896
+0	"house 90"	pointed swiss straight crystal	533	1ybah31
+1	"house 91"	varied heater straight oakLeaf	573	1xregk7
+2	"house 92"	countered swiss straight wheel	452	7z1rz8
+3	"house 93"	sided round straight oakLeaf	429	1v2etmm
+4	"house 94"	quartered heater straight horn	550	1rsc1db
+5	"house 95"	bordered round straight tree	463	11qe6am
+0	"house 96"	varied heater wavy anchor	529	1cg68vp
+1	"house 97"	countered heater straight horn	428	mu0oz3
+2	"house 98"	quartered kite straight swan	581	vtttpf
+3	"house 99"	banded english straight lily	576	2qgd6a
+4	"house 100"	countered kite straight ship	438	137glpe
+5	"house 101"	banded heater straight shell	515	1oaceqo
+0	"house 102"	countered english straight wheat	450	qov04g
+1	"house 103"	one english straight tree	385	gyep4q
+2	"house 104"	between french straight shell	458	cklz86
+3	"house 105"	countered swiss straight mountain	468	gvz37t
+4	"house 106"	bordered kite straight swan	453	1cke9vj
+5	"house 107"	bordered french straight oakLeaf	470	h0t34m
+0	"house 108"	between french straight bell	477	1jizfgp
+1	"house 109"	sided round straight wolf	432	i8pd92
+2	"house 110"	varied french straight crown	531	vwj1co
+3	"house 111"	bordered kite straight crystal	451	4xug1w
+4	"house 112"	between heater straight crystal	578	104jtbo
+5	"house 113"	sided round straight thistle	447	ipl42g
+0	"house 114"	countered spanish straight tower	448	1rdyqhy
+1	"house 115"	quartered swiss straight rose	555	ymunoe
+2	"house 116"	countered french straight horseshoe	465	1e1nafc
+3	"house 117"	between round straight wheel	527	7iqljc
+4	"house 118"	quartered swiss straight shell	589	8fd6m
+5	"house 119"	one heater wavy shell	381	1bcxap0
+0	"house 120"	between heater straight fish	459	32dsit
+1	"house 121"	between french embattled key	541	186qxm7
+2	"house 122"	pointed round straight heart	567	hbaihm
+3	"house 123"	one swiss straight horn	380	1vq8kl0
+4	"house 124"	chief heater indented mountain	598	1dpunng
+5	"house 125"	varied spanish straight rose	532	1s9n3i6
+0	"house 126"	pointed spanish straight wheat	535	1ibpcg9
+1	"house 127"	banded english straight heart	567	13beigq
+2	"house 128"	between heater straight clover	537	13rgtao
+3	"house 129"	quartered french straight swan	584	1g8owrz
+4	"house 130"	three english straight fish	425	8zzgc2
+5	"house 131"	between round straight anchor	533	pz912x
+0	"house 132"	between french straight horseshoe	513	14szat8
+1	"house 133"	pointed french straight oakLeaf	525	xzypcu
+2	"house 134"	varied french straight clover	555	1rjfbm9
+3	"house 135"	three spanish straight rose	490	16f79j5
+4	"house 136"	bordered swiss indented sun	449	1tz51wx
+5	"house 137"	varied spanish straight crystal	550	1qjmtwq
+0	"house 138"	quartered spanish straight lion	583	h3nm9b
+1	"house 139"	three swiss straight crown	441	2xiqr4
+2	"house 140"	bordered french straight horn	453	up2gsj
+3	"house 141"	countered spanish straight crown	451	9ru9ad
+4	"house 142"	one swiss embattled key	377	l068xf
+5	"house 143"	countered spanish straight owl	429	1yg5d98
+0	"house 144"	countered french straight shell	432	pdw8r
+1	"house 145"	bordered french straight bee	448	1ygt6ej
+2	"house 146"	bordered french straight mountain	461	1zaisw
+3	"house 147"	countered french straight crescent	446	cumpv2
+4	"house 148"	varied french straight clover	543	y1x275
+5	"house 149"	strewn french straight rose	1263	bzuo6o
+0	"house 150"	chief french indented crystal	603	647cp0
+1	"house 151"	one spanish straight lion	391	1130k37
+2	"house 152"	pointed round embattled crown	548	1c5uss
+3	"house 153"	strewn kite straight anchor	1265	1s2758o
+4	"house 154"	chief french straight swan	434	17q90wu
+5	"house 155"	varied heater straight key	554	fd0phi
+0	"house 156"	strewn round straight tulip	1148	4572cf
+1	"house 157"	between french straight acorn	484	5s9unr
+2	"house 158"	bordered french indented sun	451	1eu6x4u
+3	"house 159"	varied heater straight oakLeaf	564	38m1mj
+4	"house 160"	countered heater straight crown	442	1iq3km
+5	"house 161"	pointed round straight crescent	543	7kzuhk
+0	"house 162"	countered round straight harp	428	1h3sptb
+1	"house 163"	banded kite straight bell	495	1f35zfc
+2	"house 164"	pointed heater straight bee	491	hd3fb5
+3	"house 165"	between round wavy shell	524	cksahx
+4	"house 166"	between english straight wheat	503	3nuuhs
+5	"house 167"	one swiss straight sun	396	13ob8yy
+0	"house 168"	countered heater straight bee	446	1tm0nij
+1	"house 169"	pointed heater straight bee	513	8bafh2
+2	"house 170"	quartered spanish embattled horseshoe	596	n7rvpa
+3	"house 171"	pointed french straight oakLeaf	525	aq5c2e
+4	"house 172"	strewn kite embattled crown	1262	1m8rf8g
+5	"house 173"	bordered spanish embattled lion	447	1gcjvmx
+0	"house 174"	pointed french straight crescent	495	15xbizk
+1	"house 175"	countered french straight oakLeaf	471	ptv5m1
+2	"house 176"	banded kite straight oakLeaf	571	j6esiw
+3	"house 177"	banded kite straight lily	559	1628p6m
+4	"house 178"	varied spanish straight tulip	589	1pkf6hj
+5	"house 179"	bordered spanish straight harp	440	1v4sd8l
+0	"house 180"	between swiss straight bell	487	3os446
+1	"house 181"	chief french wavy swan	599	j50ptf
+2	"house 182"	three swiss embattled bell	424	11cydjk
+3	"house 183"	one round embattled crown	378	artbfd
+4	"house 184"	between kite indented crystal	513	a2c7j6
+5	"house 185"	sided round straight rose	429	c3xra9
+0	"house 186"	quartered spanish straight key	578	rhm1hd
+1	"house 187"	sided heater straight stag	438	btp09g
+2	"house 188"	sided swiss straight harp	421	1vdwlbf
+3	"house 189"	between spanish embattled bell	502	7q4k6s
+4	"house 190"	pointed english straight crystal	521	cipzvy
+5	"house 191"	chief french straight mountain	442	k9vp2t
+0	"house 192"	countered french straight acorn	453	1m9gb5a
+1	"house 193"	one round straight sun	384	dgz0kw
+2	"house 194"	bordered french straight wolf	471	1bibmy8
+3	"house 195"	strewn heater wavy shell	1278	c25o4f
+4	"house 196"	sided french straight eagle	432	12xtnei
+5	"house 197"	countered heater straight heart	457	ze6w76
+0	"house 198"	between spanish straight lily	525	1uax9sq
+1	"house 199"	countered round straight horseshoe	470	k312gw
+2	"house 200"	pointed spanish straight tulip	512	sshgd5
+3	"house 201"	quartered english straight horn	593	1tp3lr5
+4	"house 202"	chief heater straight lion	589	i7qfc0
+5	"house 203"	pointed swiss straight acorn	526	1e1whzx
+0	"house 204"	pointed english straight tulip	526	b27eku
+1	"house 205"	one round straight horseshoe	414	1s19h4f
+2	"house 206"	chief spanish straight fish	606	m55a3u
+3	"house 207"	bordered french straight horn	459	1w6aiwe
+4	"house 208"	one swiss straight crescent	385	1ge232f
+5	"house 209"	quartered french indented mountain	564	c8v2xv
+0	"house 210"	varied spanish straight tulip	597	1n5bxw7
+1	"house 211"	varied spanish wavy fish	520	5qbj62
+2	"house 212"	bordered french straight stag	470	86znqe
+3	"house 213"	pointed english indented wheat	574	1znnre
+4	"house 214"	between swiss embattled key	543	1bjbqvu
+5	"house 215"	between spanish straight key	502	1hok9z2
+0	"house 216"	chief heater wavy harp	624	w3yaki
+1	"house 217"	strewn french wavy bee	1269	thqfyk
+2	"house 218"	strewn heater straight heart	1268	1ihn3uw
+3	"house 219"	banded english straight crescent	519	gib1s2
+4	"house 220"	pointed spanish straight oakLeaf	526	n8n524
+5	"house 221"	between swiss straight oakLeaf	521	qjersi
+0	"house 222"	chief spanish straight harp	603	16oo3pv
+1	"house 223"	sided spanish straight crystal	443	17v3lrn
+2	"house 224"	countered kite straight grapes	447	14o6mkz
+3	"house 225"	between kite indented wheat	503	dyiden
+4	"house 226"	countered heater straight clover	451	8kfxdq
+5	"house 227"	pointed kite embattled crown	543	1lf42ra
+0	"house 228"	one round wavy bee	381	1eg6xhm
+1	"house 229"	strewn english straight crystal	1268	7z2ecx
+2	"house 230"	varied heater wavy bee	537	1aokky7
+3	"house 231"	sided english straight owl	456	vnj6wy
+4	"house 232"	quartered kite straight wheel	564	m9zs4h
+5	"house 233"	sided swiss straight oakLeaf	430	tlna2r
+0	"house 234"	between swiss straight crown	501	pxjet4
+1	"house 235"	one english straight stag	393	flecar
+2	"house 236"	countered french straight stag	460	14muz6n
+3	"house 237"	countered french straight wheat	458	1e8luvd
+4	"house 238"	pointed swiss wavy fish	520	rijqfy
+5	"house 239"	strewn english straight lily	1273	gplt71
+0	"house 240"	three swiss straight crescent	448	krzsev
+1	"house 241"	between round wavy shell	518	f25477
+2	"house 242"	sided french straight crescent	452	1r5uj6g
+3	"house 243"	three round embattled crown	429	12nlpqh
+4	"house 244"	sided heater straight rose	423	fhi57n
+5	"house 245"	sided heater straight tree	440	1mab5xl
+0	"house 246"	sided swiss straight eagle	437	1ekn8o7
+1	"house 247"	bordered spanish straight horn	440	5l1pe9
+2	"house 248"	banded english straight acorn	572	1rlp86g
+3	"house 249"	between heater straight crescent	556	sfdixw
+4	"house 250"	varied spanish embattled horseshoe	594	9czuo0
+5	"house 251"	chief spanish straight grapes	451	1djyz35
+0	"house 252"	banded french straight oakLeaf	492	1bzjrc
+1	"house 253"	strewn french straight acorn	1276	1kselqu
+2	"house 254"	pointed french embattled horseshoe	520	1rnnizv
+3	"house 255"	three spanish straight tulip	487	1kyre2y
+4	"house 256"	strewn swiss straight acorn	1281	ds97r7
+5	"house 257"	chief heater wavy harp	435	og6cfi
+0	"house 258"	sided swiss straight tulip	448	x8lbm2
+1	"house 259"	countered english straight crescent	441	6adgw9
+2	"house 260"	countered english straight ship	437	108ce25
+3	"house 261"	between round wavy anchor	595	1v37zyw
+4	"house 262"	countered swiss straight harp	445	1gfbm2w
+5	"house 263"	between kite wavy shell	517	6rj8v7
+0	"house 264"	strewn swiss straight acorn	1275	1id2mfz
+1	"house 265"	countered french straight tulip	446	to2yll
+2	"house 266"	strewn kite wavy bee	1255	ku9c7z
+3	"house 267"	strewn swiss straight acorn	1275	1f78voy
+4	"house 268"	varied heater embattled horseshoe	597	u6lfkg
+5	"house 269"	one spanish straight acorn	388	34x7n9
+0	"house 270"	sided english straight sun	441	133irti
+1	"house 271"	one english straight eagle	387	c1561v
+2	"house 272"	varied spanish wavy anchor	542	1prjvgk
+3	"house 273"	strewn round straight rose	1133	1rpv9h6
+4	"house 274"	sided kite straight crescent	446	17c65m4
+5	"house 275"	one spanish straight clover	398	1rn8mf8
+0	"house 276"	strewn english straight bee	1271	836y0k
+1	"house 277"	banded swiss straight wheat	570	kvbv8a
+2	"house 278"	pointed french straight bee	502	bty5ve
+3	"house 279"	chief spanish straight horn	597	1tln3u8
+4	"house 280"	banded round straight clover	566	dgbt8d
+5	"house 281"	quartered english straight tree	586	gcfsv6
+0	"house 282"	countered round straight crescent	461	11e4fcn
+1	"house 283"	chief spanish straight tulip	640	1mg4fl5
+2	"house 284"	between french straight rose	505	8vqvr4
+3	"house 285"	one kite straight tower	383	e7dcqw
+4	"house 286"	banded heater straight rose	519	12js2mr
+5	"house 287"	three french straight wheel	491	1crzlv
+0	"house 288"	banded round straight rose	491	yzgelu
+1	"house 289"	three heater straight tulip	430	16ns8y5
+2	"house 290"	banded french straight star	486	1m47cvb
+3	"house 291"	one french straight wheat	399	1pfg3jt
+4	"house 292"	three french straight bee	473	1hznofm
+5	"house 293"	one swiss straight heart	389	1meeoob
+0	"house 294"	countered spanish straight bee	445	10zeb3s
+1	"house 295"	quartered swiss straight bee	566	mhute6
+2	"house 296"	between spanish embattled crown	525	1k4fcvh
+3	"house 297"	three spanish straight wheel	473	4mv648
+4	"house 298"	varied french indented crystal	550	9j5rsj
+5	"house 299"	countered heater straight shell	431	5kcuke
+6	"Ada Lovelace"	bordered english straight swan	457	jhotmn
+7	"Ada Lovelace"	strewn french straight lily	1275	1acb892
+8	"Ada Lovelace"	one spanish straight mountain	404	h0wg53
+9	"Ada Lovelace"	chief spanish wavy ship	446	hvo3y9
+10	"Ada Lovelace"	pointed swiss straight oakLeaf	571	2ga8ca
+11	"Ada Lovelace"	one heater straight star	391	1e0iymf
+12	"Ada Lovelace"	countered round straight wheat	473	8dx0aa
+13	"Ada Lovelace"	three english straight key	485	83or5d
+14	"Ada Lovelace"	quartered french straight crown	554	67tvyr
+15	"Ada Lovelace"	between spanish embattled horseshoe	490	e2fi0
+16	"Ada Lovelace"	between kite straight rose	517	1z14m9
+17	"Ada Lovelace"	banded swiss embattled bell	508	1y0grh3
+18	"Ada Lovelace"	countered heater straight lion	449	1iv9vse
+19	"Ada Lovelace"	sided round straight clover	449	13wbhat
+20	"Ada Lovelace"	varied french wavy shell	550	15bw56k
+21	"Ada Lovelace"	bordered french straight owl	454	2say8m
+22	"Ada Lovelace"	strewn spanish straight fish	1272	1kyxmyn
+23	"Ada Lovelace"	one kite indented sun	390	1nyuzxc
+24	"Ada Lovelace"	chief spanish straight stag	609	ch3vox
+25	"Ada Lovelace"	pointed heater straight acorn	487	mbdko4
+26	"Ada Lovelace"	one round straight tree	387	1ybpfol
+27	"Ada Lovelace"	countered english straight grapes	450	1gu8mgz
+28	"Ada Lovelace"	three french indented crystal	446	g0e0ef
+29	"Ada Lovelace"	quartered spanish straight tower	591	l3knkz
+30	"Ada Lovelace"	between kite straight wheel	537	w5u5zt
+31	"Ada Lovelace"	between swiss straight heart	576	re1k9z
+32	"Ada Lovelace"	banded heater straight crescent	580	aplymv
+33	"Ada Lovelace"	countered round straight horn	433	1gis2z1
+34	"Ada Lovelace"	sided english straight eagle	432	u9o7t3
+35	"Ada Lovelace"	varied french straight tulip	603	13lxfwp
+36	"Ada Lovelace"	bordered spanish wavy harp	452	q3n3o4
+37	"Ada Lovelace"	strewn kite wavy anchor	1281	6w2qqp
+38	"Ada Lovelace"	one swiss straight wolf	387	1lh70pt
+39	"Ada Lovelace"	chief heater straight thistle	660	bp9j1j
+40	"Ada Lovelace"	pointed round wavy bee	540	ski9az
+41	"Ada Lovelace"	one english straight swan	387	yrfaph
+42	"Ada Lovelace"	countered french straight lily	456	8gqirv
+43	"Ada Lovelace"	three spanish straight oakLeaf	456	1ioasv9
+44	"Ada Lovelace"	quartered kite straight mountain	607	1q88pey
+45	"Ada Lovelace"	between swiss straight star	506	1glgtx0
+6	"Zoë Müller"	strewn kite straight wheat	1267	r5qoe8
+7	"Zoë Müller"	one heater embattled tower	388	ple11y
+8	"Zoë Müller"	varied spanish straight fish	536	rgezxb
+9	"Zoë Müller"	between english straight acorn	522	13fvtti
+10	"Zoë Müller"	countered swiss straight wolf	442	ka40xj
+11	"Zoë Müller"	banded french straight clover	557	u0gzrz
+12	"Zoë Müller"	bordered round indented mountain	453	uskhv4
+13	"Zoë Müller"	sided kite straight harp	432	mqs7hb
+14	"Zoë Müller"	three heater straight tulip	451	34r2vx
+15	"Zoë Müller"	one spanish straight swan	376	1ewui7y
+16	"Zoë Müller"	quartered english straight grapes	592	yplnax
+17	"Zoë Müller"	chief spanish straight tree	437	lj1cwn
+18	"Zoë Müller"	pointed french embattled key	536	1wc5ta6
+19	"Zoë Müller"	countered round straight sun	438	lgg9q0
+20	"Zoë Müller"	between kite straight bee	516	pu8v0d
+21	"Zoë Müller"	strewn heater wavy shell	1266	13x8tqu
+22	"Zoë Müller"	one spanish straight ship	379	111kncu
+23	"Zoë Müller"	varied spanish straight oakLeaf	584	nw8gs
+24	"Zoë Müller"	between swiss wavy anchor	480	14guenj
+25	"Zoë Müller"	countered french straight owl	446	ohvmu0
+26	"Zoë Müller"	banded round straight lily	499	13mwvsh
+27	"Zoë Müller"	bordered kite indented eagle	440	1hgwq4g
+28	"Zoë Müller"	sided heater straight horn	431	i88luz
+29	"Zoë Müller"	three spanish straight star	491	3v53qz
+60	"house 7"	banded swiss straight crown	572	mj7xfo
+99	"house 7"	quartered heater wavy harp	568	sw2qk6
+100	"house 7"	sided english straight grapes	441	lhrxau
+101	"house 7"	one french straight horn	382	1pzh4x4
+104	"house 7"	three kite straight tulip	433	1a0xp0s
+105	"house 7"	banded spanish straight key	542	mqsyvi
+209	"house 7"	three kite straight acorn	436	1rzx3t1
+210	"house 7"	banded spanish straight fish	525	1dv9svr
+419	"house 7"	three kite straight rose	439	y9its1
+420	"house 7"	banded spanish wavy bee	519	8le9nv
+1000	"house 7"	sided kite straight grapes	424	qef8qa
+4199	"house 7"	three kite straight crystal	441	95styv
+4200	"house 7"	banded spanish straight wheel	505	j9lbwf
+12345	"house 7"	banded swiss straight lily	496	1gdiagr
+14	"山田太郎"	chief french embattled tower	585	g6edf3
+15	"山田太郎"	banded swiss straight key	556	ir9ymd
+29	"山田太郎"	chief spanish straight grapes	574	1dv358c
+30	"山田太郎"	banded kite straight acorn	575	1ks2cwj
+34	"山田太郎"	between spanish straight anchor	486	14odkyx
+35	"山田太郎"	pointed french straight clover	504	85lfbh
+69	"山田太郎"	quartered spanish straight swan	564	b82uf1
+70	"山田太郎"	one french straight clover	385	1o7wzfq
+1023	"山田太郎"	bordered swiss straight clover	454	ebqbdq
+6	""	strewn round straight rose	1124	1kcujvt
+7	""	between swiss straight heart	495	nyfyct
+8	""	banded spanish straight fish	507	o241jj
+9	""	chief french straight harp	434	1wq6w3s
+10	""	varied heater straight wheel	528	d1uhqi
+11	""	pointed english straight anchor	511	s5uv10
+77	""	countered swiss straight fish	441	huv6mq

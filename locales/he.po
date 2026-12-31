@@ -2682,6 +2682,7 @@ msgstr "למעלה"
 
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-studio/src/making/palette.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
@@ -3602,6 +3603,9 @@ msgstr "רוחב"
 
 #. pictures and videos are sorted by how high they are.
 #: crates/glint-model/src/columns.rs
+#: crates/glint-studio/src/making/drawn/city.rs
+#: crates/glint-studio/src/making/drawn/mountains.rs
+#: crates/glint-studio/src/making/drawn/reeds.rs
 msgid "Height"
 msgstr "גובה"
 
@@ -4255,6 +4259,7 @@ msgid "Plugins"
 msgstr "תוספים"
 
 #: crates/glint-model/src/style/craft/blend.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/harmony.rs
 #: crates/glint-views/src/components/style/rows.rs
 msgid "One color"
 msgstr "צבע אחד"
@@ -4413,12 +4418,17 @@ msgid "Menus and dialogs"
 msgstr "תפריטים ותיבות דו-שיח"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+#: crates/glint-studio/src/making/drawn/lights.rs
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+#: crates/glint-studio/src/making/drawn/tiles.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Colors"
 msgstr "צבעים"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/making/palette.rs
 msgid "Background"
 msgstr "רקע"
 
@@ -4477,6 +4487,7 @@ msgid "Brushed metal"
 msgstr "מתכת מוברשת"
 
 #: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/palette.rs
 msgid "Paper"
 msgstr "נייר"
 
@@ -4531,6 +4542,7 @@ msgid "Newspaper dots"
 msgstr "נקודות עיתון"
 
 #: crates/glint-model/src/style/postfx.rs
+#: crates/glint-studio/src/making/effects/print.rs
 msgid "Two inks"
 msgstr "שני צבעי דיו"
 
@@ -4639,6 +4651,8 @@ msgid "None"
 msgstr "ללא"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/making/drawn/hills.rs
+#: crates/glint-studio/src/making/drawn/metro.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Lines"
@@ -4709,6 +4723,7 @@ msgid "In two colors"
 msgstr "בשני צבעים"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/making/drawn/paper.rs
 msgid "Shadow"
 msgstr "צל"
 
@@ -4744,6 +4759,7 @@ msgid "Grid to the horizon"
 msgstr "רשת עד האופק"
 
 #: crates/glint-model/src/style/shader.rs
+#: crates/glint-studio/src/making/drawn/hills.rs
 msgid "Contour lines"
 msgstr "קווי גובה"
 
@@ -4788,6 +4804,8 @@ msgid "Color"
 msgstr "צבע"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/making/drawn/glass.rs
+#: crates/glint-studio/src/making/effects.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -4997,10 +5015,13 @@ msgstr "גוני צבע ההדגשה"
 
 #: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/effects/screen.rs
 msgid "Neon"
 msgstr "ניאון"
 
 #: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/effects/mood.rs
+#: crates/glint-studio/src/making/palette.rs
 msgid "Pastel"
 msgstr "פסטל"
 
@@ -5008,7 +5029,7 @@ msgstr "פסטל"
 msgid "By heat"
 msgstr "לפי חום"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/making/harmony.rs
 msgid "Square"
 msgstr "ישר"
 
@@ -5016,7 +5037,7 @@ msgstr "ישר"
 msgid "Slight"
 msgstr "קל"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/making/photo.rs
 msgid "Soft"
 msgstr "רך"
 
@@ -5113,6 +5134,9 @@ msgid "Checks"
 msgstr "משבצות"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/halftone.rs
+#: crates/glint-studio/src/making/drawn/paper.rs
+#: crates/glint-studio/src/making/drawn/sand.rs
 msgid "Waves"
 msgstr "גלים"
 
@@ -5125,10 +5149,12 @@ msgid "Map of hills"
 msgstr "מפת גבהים"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/stars.rs
 msgid "Stars"
 msgstr "כוכבים"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/leaves.rs
 msgid "Leaves"
 msgstr "עלים"
 
@@ -5147,6 +5173,7 @@ msgid "Mountains"
 msgstr "הרים"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/dunes.rs
 msgid "Dunes"
 msgstr "דיונות"
 
@@ -5183,6 +5210,7 @@ msgid "Rooftops"
 msgstr "גגות"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/orbits.rs
 msgid "Planets"
 msgstr "כוכבי לכת"
 
@@ -5215,6 +5243,7 @@ msgid "Falling leaves"
 msgstr "עלי שלכת"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/reeds.rs
 msgid "Fireflies"
 msgstr "גחליליות"
 
@@ -5532,6 +5561,7 @@ msgid "Cinema"
 msgstr "קולנוע"
 
 #: crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/effects/time.rs
 msgid "Noir"
 msgstr "נואר"
 
@@ -5587,6 +5617,1075 @@ msgid ""
 msgstr ""
 "\"{term}\": תאריך נכתב כמו taken:2024, taken:2024-06-15, taken:>2023-06 או "
 "taken:7d"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Acorn"
+msgstr "בלוט"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Clover"
+msgstr "תלתן"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Grapes"
+msgstr "ענבים"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Fleur-de-lis"
+msgstr "פלר דה ליס"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Oak leaf"
+msgstr "עלה אלון"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Rose"
+msgstr "ורד"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Thistle"
+msgstr "חוח"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "Tree"
+msgstr "עץ"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Tulip"
+msgstr "צבעוני"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Wheat"
+msgstr "שיבולת"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Bee"
+msgstr "דבורה"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Eagle"
+msgstr "נשר"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Fish"
+msgstr "דג"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Lion"
+msgstr "אריה"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Owl"
+msgstr "ינשוף"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Stag"
+msgstr "אייל"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Swan"
+msgstr "ברבור"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Wolf"
+msgstr "זאב"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Anchor"
+msgstr "עוגן"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Bell"
+msgstr "פעמון"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Crescent"
+msgstr "חצי סהר"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Crown"
+msgstr "כתר"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Snowflake"
+msgstr "פתית שלג"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Harp"
+msgstr "נבל"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Heart"
+msgstr "לב"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Hunting horn"
+msgstr "קרן ציד"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Horseshoe"
+msgstr "פרסה"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Key"
+msgstr "מפתח"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Mountain"
+msgstr "הר"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Shell"
+msgstr "צדפה"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Ship"
+msgstr "ספינה"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Star"
+msgstr "כוכב"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/drawn/dunes.rs
+msgid "Sun"
+msgstr "שמש"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Tower"
+msgstr "מגדל"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Wheel"
+msgstr "גלגל"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "Bauhaus shapes"
+msgstr "צורות באוהאוס"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "Circles, triangles and stripes in squares"
+msgstr "עיגולים, משולשים ופסים בתוך ריבועים"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "Size of the squares"
+msgstr "גודל הריבועים"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "How many shapes"
+msgstr "כמות הצורות"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "Round shapes"
+msgstr "צורות עגולות"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "City at night"
+msgstr "עיר בלילה"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "Rows of houses with lit windows"
+msgstr "שורות של בתים עם חלונות מוארים"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "Width of the houses"
+msgstr "רוחב הבתים"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "Rows of houses"
+msgstr "שורות של בתים"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "Lit windows"
+msgstr "חלונות מוארים"
+
+#: crates/glint-studio/src/making/drawn/dunes.rs
+msgid "Sand with lines drawn by the wind"
+msgstr "חול שהרוח ציירה בו קווים"
+
+#: crates/glint-studio/src/making/drawn/dunes.rs
+msgid "Height of the dunes"
+msgstr "גובה הדיונות"
+
+#: crates/glint-studio/src/making/drawn/dunes.rs
+msgid "Ripples"
+msgstr "אדוות בחול"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Ribbons in the wind"
+msgstr "רצועות ברוח"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Colored bands that all follow one wind"
+msgstr "פסים צבעוניים שנעים כולם עם אותה רוח"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Width of the ribbons"
+msgstr "רוחב הרצועות"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Turns of the wind"
+msgstr "פיתולי הרוח"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Length of the ribbons"
+msgstr "אורך הרצועות"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "How many ribbons"
+msgstr "כמות הרצועות"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+msgid "Colored glass"
+msgstr "ויטראז'"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+msgid "Pieces of glass with a light behind them"
+msgstr "פיסות זכוכית עם אור מאחוריהן"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+msgid "Size of the pieces"
+msgstr "גודל החתיכות"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+msgid "Unevenness"
+msgstr "אי-סדירות"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+#: crates/glint-studio/src/making/drawn/tiles.rs
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Gaps"
+msgstr "רווחים"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "Halftone dots"
+msgstr "נקודות הדפסה"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "Dots of two inks, as in an old print"
+msgstr "נקודות בשני צבעי דיו, כמו בהדפס ישן"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "Distance between the dots"
+msgstr "מרחק בין הנקודות"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "How much ink"
+msgstr "כמות הדיו"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "Second ink"
+msgstr "דיו שני"
+
+#: crates/glint-studio/src/making/drawn/hills.rs
+msgid "A landscape as a hiking map shows it"
+msgstr "פני השטח כמו במפת טיולים"
+
+#: crates/glint-studio/src/making/drawn/hills.rs
+msgid "Size of the hills"
+msgstr "גודל הגבעות"
+
+#: crates/glint-studio/src/making/drawn/hills.rs
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Roughness"
+msgstr "חספוס"
+
+#: crates/glint-studio/src/making/drawn/hills.rs
+msgid "Color in the heights"
+msgstr "צבע בגבהים"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Branches that grow in from the edges"
+msgstr "ענפים שצומחים פנימה מהשוליים"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Branches"
+msgstr "ענפים"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Size of the leaves"
+msgstr "גודל העלים"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Slim leaves"
+msgstr "עלים צרים"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Bend"
+msgstr "כיפוף"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Berries"
+msgstr "פירות יער"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "Soft lights"
+msgstr "אורות רכים"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "Colors that run into each other"
+msgstr "צבעים שנמזגים זה בזה"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "How many lights"
+msgstr "מספר האורות"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "Size of the lights"
+msgstr "גודל האורות"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "How bright they are"
+msgstr "כמה הם בהירים"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Underground map"
+msgstr "מפת רכבת תחתית"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Colored lines with their stations"
+msgstr "קווים צבעוניים עם התחנות שלהם"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Thickness"
+msgstr "עובי"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Stations"
+msgstr "תחנות"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Soft bends"
+msgstr "עיקולים רכים"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Mountains in mist"
+msgstr "הרים בערפל"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Ranges one behind the other, and a low sun"
+msgstr "רכס מאחורי רכס, ושמש נמוכה"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Mountain ranges"
+msgstr "רכסי הרים"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Mist"
+msgstr "ערפל"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Trees"
+msgstr "עצים"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Orbits"
+msgstr "מסלולים בחלל"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Planets on their way round a sun"
+msgstr "כוכבי לכת במסלולם סביב שמש"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Size of the planets"
+msgstr "גודל כוכבי הלכת"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Tilt"
+msgstr "נטייה"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Belt of stones"
+msgstr "חגורת סלעים"
+
+#: crates/glint-studio/src/making/drawn/paper.rs
+msgid "Cut paper"
+msgstr "מגזרות נייר"
+
+#: crates/glint-studio/src/making/drawn/paper.rs
+msgid "Sheets of paper with soft shadows"
+msgstr "שכבות נייר עם צללים רכים"
+
+#: crates/glint-studio/src/making/drawn/paper.rs
+#: crates/glint-views/src/components/preview/sheet.rs
+msgid "Sheets"
+msgstr "גיליונות"
+
+#: crates/glint-studio/src/making/drawn/paper.rs
+msgid "How far the sheets reach"
+msgstr "עד כמה הגיליונות מגיעים"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Winding paths"
+msgstr "שבילים מתפתלים"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Ways that turn, cross and come back"
+msgstr "שבילים שפונים, מצטלבים וחוזרים"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Size of the bends"
+msgstr "גודל העיקולים"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Lines side by side"
+msgstr "קווים זה לצד זה"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Crossings"
+msgstr "הצטלבויות"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Colored paths"
+msgstr "שבילים צבעוניים"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Rain on the window"
+msgstr "גשם על החלון"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Drops on glass, and lights far behind them"
+msgstr "טיפות על זכוכית, ואורות רחוקים מאחוריהן"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Drops"
+msgstr "טיפות"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Size of the drops"
+msgstr "גודל הטיפות"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Running drops"
+msgstr "טיפות זולגות"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Lights behind"
+msgstr "אורות מאחור"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Reeds"
+msgstr "קני סוף"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Tall grass by a lake, with fireflies"
+msgstr "עשב גבוה לצד אגם, עם גחליליות"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Blades"
+msgstr "גבעולים"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Wind"
+msgstr "רוח"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Bulrushes"
+msgstr "תפרחות סוף"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "Raked sand"
+msgstr "חול מגורף"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "A stone garden with lines in the sand"
+msgstr "גן אבנים עם קווים בחול"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "Stones"
+msgstr "אבנים"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "Distance between the lines"
+msgstr "מרחק בין הקווים"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "Rings round the stones"
+msgstr "טבעות סביב האבנים"
+
+#: crates/glint-studio/src/making/drawn/stars.rs
+msgid "Constellations"
+msgstr "קבוצות כוכבים"
+
+#: crates/glint-studio/src/making/drawn/stars.rs
+msgid "A chart of the night sky"
+msgstr "מפה של שמי הלילה"
+
+#: crates/glint-studio/src/making/drawn/stars.rs
+msgid "Milky Way"
+msgstr "שביל החלב"
+
+#: crates/glint-studio/src/making/drawn/stars.rs
+msgid "Circles of the chart"
+msgstr "עיגולי המפה"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Sashiko stitches"
+msgstr "תפרי סשיקו"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Rows of stitches that form shapes"
+msgstr "שורות של תפרים שיוצרות צורות"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Length of the stitches"
+msgstr "אורך התפרים"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Regularity"
+msgstr "סדירות"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Color in the shapes"
+msgstr "צבע בתוך הצורות"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Thickness of the thread"
+msgstr "עובי החוט"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "Terrazzo"
+msgstr "טרצו"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "Chips of colored stone"
+msgstr "שברי אבן צבעוניים"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "Size of the stones"
+msgstr "גודל האבנים"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "How close the stones are"
+msgstr "צפיפות האבנים"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "Crumbs"
+msgstr "פירורים"
+
+#: crates/glint-studio/src/making/drawn/tiles.rs
+msgid "Star tiles"
+msgstr "אריחי כוכבים"
+
+#: crates/glint-studio/src/making/drawn/tiles.rs
+msgid "Stars and crosses, as on a wall in Morocco"
+msgstr "כוכבים וצורות מצטלבות, כמו על קיר במרוקו"
+
+#: crates/glint-studio/src/making/drawn/tiles.rs
+msgid "Size of the tiles"
+msgstr "גודל האריחים"
+
+#: crates/glint-studio/src/making/drawn/tiles.rs
+msgid "Sharpness of the stars"
+msgstr "חדות הכוכבים"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Japanese waves"
+msgstr "גלים יפניים"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Rows of round waves, one in front of the other"
+msgstr "שורות של גלים עגולים, זו לפני זו"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Size of the waves"
+msgstr "גודל הגלים"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Lines in a wave"
+msgstr "קווים בכל גל"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Swell"
+msgstr "גאות הגלים"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Different kinds of waves"
+msgstr "סוגים שונים של גלים"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Woven cloth"
+msgstr "אריג"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Colored threads, over and under each other"
+msgstr "חוטים צבעוניים שזורים זה בזה"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Width of the threads"
+msgstr "רוחב החוטים"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Threads that each one crosses"
+msgstr "חוטים שכל חוט חוצה"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Stripes"
+msgstr "פסים"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "At dusk"
+msgstr "בשעת דמדומים"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "The sun is down, and the sky goes from violet to rose"
+msgstr "השמש שקעה, והשמיים עוברים מסגול לוורוד"
+
+#: crates/glint-studio/src/making/effects/light.rs
+#: crates/glint-studio/src/making/hour.rs
+msgid "Golden hour"
+msgstr "שעת הזהב"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Low, warm sun and long shadows"
+msgstr "שמש נמוכה וחמימה וצללים ארוכים"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Midnight"
+msgstr "חצות"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Deep blue with stars, and only the moon is up"
+msgstr "כחול עמוק עם כוכבים, ורק הירח מאיר"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "By candlelight"
+msgstr "לאור נר"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "One flame in a dark room"
+msgstr "להבה אחת בחדר חשוך"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "In fog"
+msgstr "בערפל"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Everything is paler the further away it is"
+msgstr "ככל שהדברים רחוקים יותר, הם חיוורים יותר"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Under water"
+msgstr "מתחת למים"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Light from above and bubbles, and red is the first color to go"
+msgstr "אור מלמעלה ובועות, והאדום הוא הצבע הראשון שנעלם"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Warmer"
+msgstr "חם יותר"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "More yellow and red in all colors"
+msgstr "יותר צהוב ואדום בכל הצבעים"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Cooler"
+msgstr "קר יותר"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "More blue in all colors"
+msgstr "יותר כחול בכל הצבעים"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Calmer"
+msgstr "רגוע יותר"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Softer colors, and nothing that moves or shines"
+msgstr "צבעים רכים יותר, ושום דבר לא זז ולא נוצץ"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Bolder"
+msgstr "נועז יותר"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Full colors, thick lines and heavy letters"
+msgstr "צבעים מלאים, קווים עבים ואותיות כבדות"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Light and milky, as sugared almonds are"
+msgstr "בהיר וחלבי, כמו שקדים מסוכרים"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Shifted hues"
+msgstr "הסטת גוונים"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Each color goes round the wheel, up to the one opposite"
+msgstr "כל צבע נע על הגלגל, עד לצבע שממולו"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Only the accent"
+msgstr "רק צבע ההדגשה"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "All is gray but what is selected or on"
+msgstr "הכול אפור, חוץ ממה שנבחר או מופעל"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Easier to read"
+msgstr "קל יותר לקריאה"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Strong letters on calm grounds, with more room between the lines"
+msgstr "אותיות חזקות על רקעים רגועים, עם יותר מרווח בין השורות"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Newsprint"
+msgstr "נייר עיתון"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Black ink on cheap gray paper, under a headline"
+msgstr "דיו שחור על נייר אפור זול, מתחת לכותרת ראשית"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Two flat colors on rough paper, and a third where they meet"
+msgstr "שני צבעים שטוחים על נייר מחוספס, ושלישי במקום שבו הם נפגשים"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Swiss poster"
+msgstr "כרזה שווייצרית"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Much space, one strong color and a very large name"
+msgstr "הרבה חלל ריק, צבע חזק אחד ושם גדול מאוד"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Blueprint"
+msgstr "שרטוט כחול"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Thin lines on squared paper, in blue and white"
+msgstr "קווים דקים על נייר משבצות, בכחול ולבן"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Chalkboard"
+msgstr "לוח גיר"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Colored chalk on a green board"
+msgstr "גיר צבעוני על לוח ירוק"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Glowing tubes, and the light that they throw"
+msgstr "שפופרות זוהרות, והאור שהן מפיצות"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Old terminal"
+msgstr "מסוף ישן"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "One glowing color, line by line"
+msgstr "צבע זוהר אחד, שורה אחר שורה"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "1995"
+msgstr "1995"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Gray with a blue title bar, and every pixel is seen"
+msgstr "אפור עם שורת כותרת כחולה, ורואים כל פיקסל"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Windows 11"
+msgstr "Windows 11"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Quiet grays, fine signs, and the tabs in the title bar"
+msgstr "גווני אפור שקטים, סמלים דקים והכרטיסיות בשורת הכותרת"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Paper screen"
+msgstr "מסך נייר"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Shades of gray that need no light, as on an e-reader"
+msgstr "גווני אפור שלא צריכים אור, כמו בקורא ספרים אלקטרוני"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Heat map"
+msgstr "מצלמה תרמית"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "What is dark is cold and violet, and what is light is hot and yellow"
+msgstr "הכהה קר וסגול, והבהיר חם וצהוב"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Vapor"
+msgstr "Vaporwave"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Pink, mint and a sun that sets over a grid"
+msgstr "ורוד, מנטה ושמש ששוקעת מעל רשת"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Autumn"
+msgstr "סתיו"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Moss, ocher and rust, and leaves that fall"
+msgstr "טחב, אוקרה וחלודה, ועלים נושרים"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "First snow"
+msgstr "שלג ראשון"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "White and pale blue, and flakes that fall"
+msgstr "לבן ותכלת, ופתיתים יורדים"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Sepia"
+msgstr "ספיה"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "An old photograph, all in brown"
+msgstr "תצלום ישן, כולו בגוני חום"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Faded photo"
+msgstr "תמונה דהויה"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "A print from the seventies that hung in the sun"
+msgstr "תצלום משנות השבעים שהיה תלוי בשמש"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Black and white with hard light, and rain"
+msgstr "שחור-לבן באור קשה, עם גשם"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Mood"
+msgstr "אווירה"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Printed and drawn"
+msgstr "הדפסה וציור"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Screens"
+msgstr "מסכים"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Seasons and years"
+msgstr "עונות ותקופות"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Alive"
+msgstr "מלא חיים"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Free"
+msgstr "חופשי"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Each handle moves by itself"
+msgstr "כל ידית זזה בנפרד"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Together"
+msgstr "יחד"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "All of them turn as one"
+msgstr "כולן מסתובבות כאחת"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Lighter and darker, stronger and paler"
+msgstr "בהיר וכהה יותר, חזק וחיוור יותר"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Neighbors"
+msgstr "שכנים"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Colors side by side on the wheel"
+msgstr "צבעים סמוכים על הגלגל"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Opposite"
+msgstr "מנוגדים"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Two colors that face each other"
+msgstr "שני צבעים זה מול זה"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Split"
+msgstr "מפוצל"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "One color and the two beside its opposite"
+msgstr "צבע אחד ושני השכנים של הצבע שמולו"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Triangle"
+msgstr "משולש"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Three colors, equally far apart"
+msgstr "שלושה צבעים במרחקים שווים"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Four colors, equally far apart"
+msgstr "ארבעה צבעים במרחקים שווים"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Five corners"
+msgstr "מחומש"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Five colors, equally far apart"
+msgstr "חמישה צבעים במרחקים שווים"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Golden angle"
+msgstr "זווית הזהב"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Spaced like the seeds of a sunflower"
+msgstr "מפוזרים כמו גרעיני חמנייה"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Winter night"
+msgstr "ליל חורף"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Frosty morning"
+msgstr "בוקר קפוא"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Short winter day"
+msgstr "יום חורף קצר"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Spring night"
+msgstr "ליל אביב"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Spring morning"
+msgstr "בוקר אביבי"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Spring afternoon"
+msgstr "אחר צהריים אביבי"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Summer night"
+msgstr "ליל קיץ"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Summer morning"
+msgstr "בוקר קיצי"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Long summer day"
+msgstr "יום קיץ ארוך"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Autumn night"
+msgstr "ליל סתיו"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Misty autumn morning"
+msgstr "בוקר סתיו ערפילי"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Golden autumn day"
+msgstr "יום סתיו זהוב"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "First light"
+msgstr "אור ראשון"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Sunrise"
+msgstr "זריחה"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Late summer afternoon"
+msgstr "אחר צהריים בשלהי הקיץ"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Late autumn day"
+msgstr "יום בשלהי הסתיו"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Sunset"
+msgstr "שקיעה"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Blue hour"
+msgstr "השעה הכחולה"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Accent"
+msgstr "צבע ההדגשה"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Second color"
+msgstr "הצבע השני"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Third color"
+msgstr "הצבע השלישי"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Soft gray"
+msgstr "אפור רך"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Ink"
+msgstr "דיו"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Night"
+msgstr "לילה"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Dusk"
+msgstr "דמדומים"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Deep color"
+msgstr "צבע עמוק"
+
+#: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/making/photo.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Bold"
+msgstr "מודגש"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "Faithful"
+msgstr "נאמן למקור"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "Calm"
+msgstr "רגוע"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "At night"
+msgstr "בלילה"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "On paper"
+msgstr "על נייר"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "One color only"
+msgstr "צבע אחד בלבד"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "Behind glass"
+msgstr "מאחורי זכוכית"
 
 #: crates/glint-ui/src/about.rs
 msgid "Diagnostics copied"
@@ -10111,10 +11210,6 @@ msgstr "גלובוס"
 msgid "Archive"
 msgstr "ארכיון"
 
-#: crates/glint-views/src/components/menus/custom.rs
-msgid "Star"
-msgstr "כוכב"
-
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
 #: crates/glint-views/src/components/menus/mod.rs
@@ -11703,10 +12798,6 @@ msgid "The Markdown as written"
 msgstr "ה-Markdown כפי שנכתב"
 
 #: crates/glint-views/src/components/preview/choose.rs
-msgid "Tree"
-msgstr "עץ"
-
-#: crates/glint-views/src/components/preview/choose.rs
 msgid "Its values as a tree, with a jq filter"
 msgstr "הערכים כעץ, עם מסנן jq"
 
@@ -12850,10 +13941,6 @@ msgstr "לא ניתן היה לשמור את הגיליון"
 #: crates/glint-views/src/components/preview/sheet.rs
 msgid "This workbook is damaged, or isn't a workbook inside."
 msgstr "חוברת עבודה זו פגומה, או שאינה חוברת עבודה בפנים."
-
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Sheets"
-msgstr "גיליונות"
 
 #: crates/glint-views/src/components/preview/sheet.rs
 msgid "This sheet is empty."
@@ -16018,11 +17105,6 @@ msgstr "שורות הרשימה"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "Stripes"
-msgstr "פסים"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "Tiles of the grid"
 msgstr "אריחי הרשת"
 
@@ -16341,11 +17423,6 @@ msgstr "דג סקרן שט לו בים זך ולפתע מצא חבורה נחמ�
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Heavier letters are easier to read on a large screen, or from afar"
 msgstr "אותיות כבדות יותר קלות לקריאה במסך גדול או מרחוק"
-
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Bold"
-msgstr "מודגש"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Themes people made"

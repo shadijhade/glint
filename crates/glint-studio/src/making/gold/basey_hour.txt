@@ -1,0 +1,1814 @@
+["First light","Sunrise","Winter night","Frosty morning","Short winter day","Spring night","Spring morning","Spring afternoon","Summer night","Summer morning","Long summer day","Autumn night","Misty autumn morning","Golden autumn day","Late summer afternoon","Late autumn day","Golden hour","Sunset","Blue hour"]
+0 0 #0b1933 #143562 #dfe6f7 true Winter night
+0 0.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 0.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 0.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 1 #0b1933 #143562 #dfe6f7 true Winter night
+0 1.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 1.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 1.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 2 #0b1933 #143562 #dfe6f7 true Winter night
+0 2.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 2.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 2.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 3 #0b1933 #143562 #dfe6f7 true Winter night
+0 3.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 3.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 3.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 4 #0b1933 #143562 #dfe6f7 true Winter night
+0 4.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 4.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 4.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 5 #0b1933 #143562 #dfe6f7 true Winter night
+0 5.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 5.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 5.75 #0c1a36 #153663 #e0e6f7 true Winter night
+0 6 #0d1c3c #1a3867 #e2e4f4 true Winter night
+0 6.25 #0f1d42 #243d6e #e4e2f2 true Winter night
+0 6.5 #14254e #3e4b78 #eedee4 true First light
+0 6.75 #1c2e5e #645f88 #f9d9d5 true First light
+0 7 #2d4279 #9d7c98 #ffcdbf true First light
+0 7.25 #4d64a2 #dc9ea1 #ffb8a2 true First light
+0 7.5 #828fc9 #f5bab0 #ffad87 false Sunrise
+0 7.75 #a2aadd #fccdbf #ffae79 false Sunrise
+0 8 #a5b4e3 #fcd9cc #ffbb7a false Sunrise
+0 8.25 #a6bae8 #fbe3d6 #ffc77b false Frosty morning
+0 8.5 #a1bce9 #f9e8df #ffcd7f false Frosty morning
+0 8.75 #9dbcea #f8ece6 #ffd284 false Frosty morning
+0 9 #9abdea #f6f0ed #ffd888 false Frosty morning
+0 9.25 #97bdea #f6f3f2 #ffdd8b false Frosty morning
+0 9.5 #94bdeb #f5f4f5 #ffe08f false Frosty morning
+0 9.75 #92bcea #f4f5f7 #ffe292 false Frosty morning
+0 10 #90baea #f3f5f8 #ffe395 false Frosty morning
+0 10.25 #90baea #f3f5f8 #ffe295 false Frosty morning
+0 10.5 #8fb9ea #f3f5f9 #ffe294 false Frosty morning
+0 10.75 #8fb8e9 #f3f5f9 #ffe193 false Frosty morning
+0 11 #8fb8e9 #f3f5fa #ffe092 false Frosty morning
+0 11.25 #8fb7e9 #f3f6fa #ffdf90 false Frosty morning
+0 11.5 #8fb7e9 #f3f6fa #ffde8f false Frosty morning
+0 11.75 #8fb7e9 #f3f6fa #ffdd8d false Frosty morning
+0 12 #8fb7e9 #f3f6fa #ffdc8a false Short winter day
+0 12.25 #90b7e9 #f3f6f9 #ffdb87 false Short winter day
+0 12.5 #90b7e9 #f3f5f8 #ffd983 false Short winter day
+0 12.75 #91b7e9 #f4f5f7 #ffd67e false Short winter day
+0 13 #92b7e9 #f4f4f5 #ffd479 false Short winter day
+0 13.25 #93b8e9 #f4f4f2 #ffd273 false Short winter day
+0 13.5 #95b8e9 #f5f3ee #ffcf6c false Short winter day
+0 13.75 #97b8e9 #f5f1ea #ffcc64 false Short winter day
+0 14 #9ab9e9 #f6f0e4 #ffc85a false Short winter day
+0 14.25 #9cbaea #f7eede #ffc554 false Short winter day
+0 14.5 #a0baea #f8edd7 #ffc34c false Short winter day
+0 14.75 #a3bae9 #f9e9cf #ffbf47 false Short winter day
+0 15 #a6b8e7 #f9e5c5 #ffbb43 false Short winter day
+0 15.25 #a8b6e5 #fadfb9 #ffb63f false Short winter day
+0 15.5 #acb3e2 #fbd8ac #ffb13a false Golden hour
+0 15.75 #b0b0df #fcd09d #ffac35 false Golden hour
+0 16 #a09cd3 #fcc08d #ff9c3d false Golden hour
+0 16.25 #8981c2 #fcab7d #ff8943 false Golden hour
+0 16.5 #695fa6 #ef8a71 #ff8854 true Sunset
+0 16.75 #433d80 #ce656f #ff9e73 true Sunset
+0 17 #2a2e6a #8d547d #ffc79e true Sunset
+0 17.25 #1b2759 #5a487c #f8dbc0 true Blue hour
+0 17.5 #14204a #393f71 #eadfdd true Blue hour
+0 17.75 #0e1c3e #203969 #dde2f5 true Winter night
+0 18 #0c1b3a #193765 #dee4f6 true Winter night
+0 18.25 #0b1a35 #153663 #dfe6f7 true Winter night
+0 18.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 18.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 19 #0b1933 #143562 #dfe6f7 true Winter night
+0 19.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 19.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 19.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 20 #0b1933 #143562 #dfe6f7 true Winter night
+0 20.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 20.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 20.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 21 #0b1933 #143562 #dfe6f7 true Winter night
+0 21.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 21.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 21.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 22 #0b1933 #143562 #dfe6f7 true Winter night
+0 22.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 22.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 22.75 #0b1933 #143562 #dfe6f7 true Winter night
+0 23 #0b1933 #143562 #dfe6f7 true Winter night
+0 23.25 #0b1933 #143562 #dfe6f7 true Winter night
+0 23.5 #0b1933 #143562 #dfe6f7 true Winter night
+0 23.75 #0b1933 #143562 #dfe6f7 true Winter night
+1 0 #111535 #262a66 #dfe6f7 true Winter night
+1 0.25 #111535 #262a66 #dfe6f7 true Winter night
+1 0.5 #111535 #262a66 #dfe6f7 true Winter night
+1 0.75 #111535 #262a66 #dfe6f7 true Winter night
+1 1 #111535 #262a66 #dfe6f7 true Winter night
+1 1.25 #111535 #262a66 #dfe6f7 true Winter night
+1 1.5 #111535 #262a66 #dfe6f7 true Winter night
+1 1.75 #111535 #262a66 #dfe6f7 true Winter night
+1 2 #111535 #262a66 #dfe6f7 true Winter night
+1 2.25 #111535 #262a66 #dfe6f7 true Winter night
+1 2.5 #111535 #262a66 #dfe6f7 true Winter night
+1 2.75 #111535 #262a66 #dfe6f7 true Winter night
+1 3 #111535 #262a66 #dfe6f7 true Winter night
+1 3.25 #111535 #262a66 #dfe6f7 true Winter night
+1 3.5 #111535 #262a66 #dfe6f7 true Winter night
+1 3.75 #111535 #262a66 #dfe6f7 true Winter night
+1 4 #111535 #262a66 #dfe6f7 true Winter night
+1 4.25 #111535 #262a66 #dfe6f7 true Winter night
+1 4.5 #111535 #262a66 #dfe6f7 true Winter night
+1 4.75 #111535 #262a66 #dfe6f7 true Winter night
+1 5 #111535 #262a66 #dfe6f7 true Winter night
+1 5.25 #121637 #262a68 #e0e6f6 true Winter night
+1 5.5 #12183d #292e6b #e2e4f4 true Winter night
+1 5.75 #131a44 #2f3671 #e4e2f2 true Winter night
+1 6 #192351 #48487c #f0dde2 true First light
+1 6.25 #202f62 #6f618d #fbd8d2 true First light
+1 6.5 #354a83 #b0859a #ffc7b8 true First light
+1 6.75 #5b70af #eba6a2 #ffb299 false Sunrise
+1 7 #9d9fd7 #fbc0b4 #ffa97b false Sunrise
+1 7.25 #a8aee1 #fdd0c1 #ffb679 false Sunrise
+1 7.5 #aeb7e9 #fddccd #ffc47a false Frosty morning
+1 7.75 #abb9ea #fce2d7 #ffcc7f false Frosty morning
+1 8 #a8baec #fbe8df #ffd384 false Frosty morning
+1 8.25 #a5baed #faece7 #ffd989 false Frosty morning
+1 8.5 #a3bbee #f9efed #ffdf8d false Frosty morning
+1 8.75 #a0b8ee #f9eff0 #ffe192 false Frosty morning
+1 9 #9fb6ee #f8eff1 #ffe396 false Frosty morning
+1 9.25 #9db4ee #f7eff2 #ffe59a false Frosty morning
+1 9.5 #9db2ee #f7eff4 #ffe69e false Frosty morning
+1 9.75 #9cb1ee #f7eff5 #ffe7a1 false Frosty morning
+1 10 #9cb0ee #f7eff5 #ffe8a5 false Frosty morning
+1 10.25 #9dafee #f7eef5 #ffe9a5 false Frosty morning
+1 10.5 #9daeee #f7eef5 #ffe9a5 false Frosty morning
+1 10.75 #9eaeee #f8eef5 #ffe8a5 false Frosty morning
+1 11 #9faeee #f8eef5 #ffe8a5 false Frosty morning
+1 11.25 #9fadee #f9eef5 #ffe8a4 false Frosty morning
+1 11.5 #a0adee #f9eef5 #ffe7a3 false Frosty morning
+1 11.75 #a0aded #f9eef5 #ffe6a2 false Frosty morning
+1 12 #a0aded #f9eef5 #ffe5a0 false Short winter day
+1 12.25 #a0aded #faeef5 #ffe49e false Short winter day
+1 12.5 #a0aded #faeef4 #ffe39a false Short winter day
+1 12.75 #a1aeee #faeef3 #ffe197 false Short winter day
+1 13 #a1aeee #faedf2 #ffdf93 false Short winter day
+1 13.25 #a1aeed #faedf0 #ffdc8d false Short winter day
+1 13.5 #a1afed #faeded #ffda87 false Short winter day
+1 13.75 #a2afed #faecea #ffd781 false Short winter day
+1 14 #a3b0ed #faebe6 #ffd478 false Short winter day
+1 14.25 #a4b1ed #fbebe2 #ffd173 false Short winter day
+1 14.5 #a6b2ed #fbeade #ffce6c false Short winter day
+1 14.75 #a7b3ed #fbe8d8 #ffcc65 false Short winter day
+1 15 #aab4ed #fce7d1 #ffc85c false Short winter day
+1 15.25 #adb6ed #fce5ca #ffc553 false Short winter day
+1 15.5 #b0b7ec #fde3c1 #ffc149 false Short winter day
+1 15.75 #b2b5ea #fdddb6 #ffbc44 false Short winter day
+1 16 #b4b3e7 #fed7a9 #ffb63f false Short winter day
+1 16.25 #b6afe2 #fed09b #ffb039 false Golden hour
+1 16.5 #b4a8dc #ffc58b #ffa836 false Golden hour
+1 16.75 #9a8ccb #fdb07d #ff9440 false Golden hour
+1 17 #7b6bb5 #f8966e #ff8148 true Sunset
+1 17.25 #4d4389 #de6b6a #ff9265 true Sunset
+1 17.5 #30316f #a05779 #ffbd93 true Sunset
+1 17.75 #1d275d #63477f #fadbbb true Blue hour
+1 18 #171f4c #413a74 #ecdfd9 true Blue hour
+1 18.25 #12193f #2b316d #dde2f5 true Winter night
+1 18.5 #12173c #282c69 #dee4f6 true Winter night
+1 18.75 #111637 #262a67 #dfe6f7 true Winter night
+1 19 #111535 #262a66 #dfe6f7 true Winter night
+1 19.25 #111535 #262a66 #dfe6f7 true Winter night
+1 19.5 #111535 #262a66 #dfe6f7 true Winter night
+1 19.75 #111535 #262a66 #dfe6f7 true Winter night
+1 20 #111535 #262a66 #dfe6f7 true Winter night
+1 20.25 #111535 #262a66 #dfe6f7 true Winter night
+1 20.5 #111535 #262a66 #dfe6f7 true Winter night
+1 20.75 #111535 #262a66 #dfe6f7 true Winter night
+1 21 #111535 #262a66 #dfe6f7 true Winter night
+1 21.25 #111535 #262a66 #dfe6f7 true Winter night
+1 21.5 #111535 #262a66 #dfe6f7 true Winter night
+1 21.75 #111535 #262a66 #dfe6f7 true Winter night
+1 22 #111535 #262a66 #dfe6f7 true Winter night
+1 22.25 #111535 #262a66 #dfe6f7 true Winter night
+1 22.5 #111535 #262a66 #dfe6f7 true Winter night
+1 22.75 #111535 #262a66 #dfe6f7 true Winter night
+1 23 #111535 #262a66 #dfe6f7 true Winter night
+1 23.25 #111535 #262a66 #dfe6f7 true Winter night
+1 23.5 #111535 #262a66 #dfe6f7 true Winter night
+1 23.75 #111535 #262a66 #dfe6f7 true Winter night
+2 0 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 0.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 0.5 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 0.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 1 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 1.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 1.5 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 1.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 2 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 2.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 2.5 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 2.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 3 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 3.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 3.5 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 3.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 4 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 4.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 4.5 #0c1d2f #143e52 #e0e5f6 true Spring night
+2 4.75 #0d1f37 #1a4057 #e2e4f4 true Spring night
+2 5 #0e203e #244362 #e4e2f2 true Spring night
+2 5.25 #16284d #445172 #f0dde2 true First light
+2 5.5 #1e3261 #6f6688 #fcd8d1 true First light
+2 5.75 #374c85 #b5889a #ffc6b6 true First light
+2 6 #6076b2 #eca9a2 #ffb196 false Sunrise
+2 6.25 #a0a6d9 #fbc3b2 #ffa978 false Sunrise
+2 6.5 #a6b4e1 #fad3bd #ffb97a false Sunrise
+2 6.75 #a9bfe6 #fadfc7 #ffc77b false Spring morning
+2 7 #a3c1e7 #f7e6d0 #ffcf81 false Spring morning
+2 7.25 #9dc3e8 #f5ecd8 #ffd687 false Spring morning
+2 7.5 #97c5e8 #f3f1df #ffde8c false Spring morning
+2 7.75 #92c5e8 #f0f3e2 #ffe192 false Spring morning
+2 8 #8dc3e8 #edf3e3 #ffe397 false Spring morning
+2 8.25 #89c2e7 #ebf3e3 #ffe59c false Spring morning
+2 8.5 #85c1e6 #e9f4e4 #ffe7a1 false Spring morning
+2 8.75 #83c0e5 #e7f4e4 #ffe9a6 false Spring morning
+2 9 #80bfe5 #e6f4e4 #ffebaa false Spring morning
+2 9.25 #7ebfe4 #e5f5e4 #ffecaf false Spring morning
+2 9.5 #7dbee4 #e4f5e3 #ffeeb3 false Spring morning
+2 9.75 #7cbee3 #e4f5e3 #ffefb6 false Spring morning
+2 10 #7cbee3 #e3f5e2 #fff0b9 false Spring morning
+2 10.25 #7dbfe2 #e4f5e1 #fff0ba false Spring morning
+2 10.5 #7dbfe2 #e4f5e0 #fff0bb false Spring morning
+2 10.75 #7ebfe2 #e4f5df #fff0bb false Spring morning
+2 11 #7fc0e1 #e4f5df #fff0bc false Spring morning
+2 11.25 #7fc0e1 #e4f6de #ffefbb false Spring morning
+2 11.5 #80c0e1 #e4f6de #ffefbb false Spring morning
+2 11.75 #80c0e1 #e5f6de #ffefba false Spring morning
+2 12 #80c1e1 #e5f6dd #ffefba false Spring afternoon
+2 12.25 #80c0e1 #e5f6dd #ffeeb8 false Spring afternoon
+2 12.5 #80c1e1 #e5f6dd #ffecb6 false Spring afternoon
+2 12.75 #80c0e1 #e5f5dd #ffecb4 false Spring afternoon
+2 13 #81c0e1 #e5f5dc #ffebb1 false Spring afternoon
+2 13.25 #80c0e1 #e6f5dc #ffe9ac false Spring afternoon
+2 13.5 #81c0e1 #e7f5db #ffe7a8 false Spring afternoon
+2 13.75 #81c0e2 #e8f5da #ffe6a3 false Spring afternoon
+2 14 #81c0e2 #e9f4d9 #ffe49d false Spring afternoon
+2 14.25 #83c0e2 #eaf4d7 #ffe297 false Spring afternoon
+2 14.5 #84c0e3 #ebf3d5 #ffdf91 false Spring afternoon
+2 14.75 #87c0e4 #ecf2d2 #ffdc8a false Spring afternoon
+2 15 #8ac0e4 #edf0ce #ffd883 false Spring afternoon
+2 15.25 #8ec0e4 #efefca #ffd57b false Spring afternoon
+2 15.5 #92c0e5 #f0edc5 #ffd172 false Spring afternoon
+2 15.75 #97c0e5 #f2ebbf #ffcd68 false Spring afternoon
+2 16 #9dc1e6 #f4e8b8 #ffc95e false Spring afternoon
+2 16.25 #a4c2e7 #f5e6b1 #ffc552 false Spring afternoon
+2 16.5 #aac1e6 #f7e1a7 #ffc048 false Spring afternoon
+2 16.75 #adbde3 #f9da9b #ffb942 false Spring afternoon
+2 17 #b0b7e0 #fad18e #ffb33c false Spring afternoon
+2 17.25 #b4b2dc #fbc87f #ffac35 false Golden hour
+2 17.5 #9c96cc #fbb473 #ff993e false Golden hour
+2 17.75 #7e72b7 #f99a66 #ff8145 true Sunset
+2 18 #51488d #e06f67 #ff9062 true Sunset
+2 18.25 #313270 #a45978 #ffba91 true Sunset
+2 18.5 #1b295c #634c7a #fbdab9 true Blue hour
+2 18.75 #142349 #3e436a #ecdfd8 true Blue hour
+2 19 #0e1e3a #203f5e #dde2f5 true Spring night
+2 19.25 #0d1e35 #193e56 #dee4f6 true Spring night
+2 19.5 #0c1d2f #143d52 #dfe5f7 true Spring night
+2 19.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 20 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 20.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 20.5 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 20.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 21 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 21.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 21.5 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 21.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 22 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 22.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 22.5 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 22.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 23 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 23.25 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 23.5 #0b1c2d #133d50 #dfe6f7 true Spring night
+2 23.75 #0b1c2d #133d50 #dfe6f7 true Spring night
+3 0 #1a1531 #3d285c #dfe6f7 true Spring night
+3 0.25 #1a1531 #3d285c #dfe6f7 true Spring night
+3 0.5 #1a1531 #3d285c #dfe6f7 true Spring night
+3 0.75 #1a1531 #3d285c #dfe6f7 true Spring night
+3 1 #1a1531 #3d285c #dfe6f7 true Spring night
+3 1.25 #1a1531 #3d285c #dfe6f7 true Spring night
+3 1.5 #1a1531 #3d285c #dfe6f7 true Spring night
+3 1.75 #1a1531 #3d285c #dfe6f7 true Spring night
+3 2 #1a1531 #3d285c #dfe6f7 true Spring night
+3 2.25 #1a1531 #3d285c #dfe6f7 true Spring night
+3 2.5 #1a1531 #3d285c #dfe6f7 true Spring night
+3 2.75 #1a1531 #3d285c #dfe6f7 true Spring night
+3 3 #1a1531 #3d285c #dfe6f7 true Spring night
+3 3.25 #1a1531 #3d285c #dfe6f7 true Spring night
+3 3.5 #1a1531 #3d285c #dfe6f7 true Spring night
+3 3.75 #1a1531 #3d285c #dfe6f7 true Spring night
+3 4 #1a1531 #3d285c #dfe6f7 true Spring night
+3 4.25 #1a1531 #3d285c #dfe6f7 true Spring night
+3 4.5 #1a1633 #3e295d #dfe6f7 true Spring night
+3 4.75 #1b1839 #402c61 #e1e4f5 true Spring night
+3 5 #1b193e #3f3266 #e3e3f3 true Spring night
+3 5.25 #1c1f47 #483d70 #eae0ea true First light
+3 5.5 #202956 #60517f #f5dbdb true First light
+3 5.75 #263569 #856b92 #ffd5cb true First light
+3 6 #405692 #c8919d #ffc0ad true First light
+3 6.25 #7180bc #f1aea6 #ffaf8f false Sunrise
+3 6.5 #a4a7dc #fcc3b4 #ffac78 false Sunrise
+3 6.75 #abb3e5 #fed1c0 #ffbc7a false Sunrise
+3 7 #adbcea #fddccb #ffc97c false Spring morning
+3 7.25 #a8beec #fde2d4 #ffd082 false Spring morning
+3 7.5 #a5c0ed #fbe7de #ffd888 false Spring morning
+3 7.75 #a0c2ef #faebe6 #ffe08e false Spring morning
+3 8 #9cbfef #f8ebe8 #ffe294 false Spring morning
+3 8.25 #98bdef #f6eaea #ffe499 false Spring morning
+3 8.5 #94bbef #f5eaeb #ffe69f false Spring morning
+3 8.75 #91b9ef #f4e9ed #ffe8a4 false Spring morning
+3 9 #8fb7ef #f3e8ee #ffeaaa false Spring morning
+3 9.25 #8db5ef #f2e8ef #ffecaf false Spring morning
+3 9.5 #8cb3ef #f2e7ef #ffeeb4 false Spring morning
+3 9.75 #8bb3ef #f1e7f0 #fff0b9 false Spring morning
+3 10 #8db2ef #f2e5f0 #fff1bc false Spring morning
+3 10.25 #8eb2ef #f2e4ef #fff2c0 false Spring morning
+3 10.5 #90b1f0 #f3e3ef #fff2c3 false Spring morning
+3 10.75 #91b1f0 #f4e3ef #fff3c6 false Spring morning
+3 11 #92b1f0 #f4e2ef #fff4c9 false Spring morning
+3 11.25 #94b1f0 #f5e2ee #fff4ca false Spring morning
+3 11.5 #96b1f0 #f6e1ee #fff4cd false Spring morning
+3 11.75 #97b1f0 #f7e1ed #fff4ce false Spring morning
+3 12 #98b1f0 #f8e1ed #fff5cf false Spring afternoon
+3 12.25 #99b1f0 #f9e1ed #fff5d1 false Spring afternoon
+3 12.5 #9ab1f0 #f9e1ed #fff5d1 false Spring afternoon
+3 12.75 #9ab2f0 #f9e0ed #fff5d2 false Spring afternoon
+3 13 #9ab2f0 #fae0ed #fff5d2 false Spring afternoon
+3 13.25 #9ab2f0 #f9e0ed #fff5d2 false Spring afternoon
+3 13.5 #9ab2f0 #f9e0ed #fff4d0 false Spring afternoon
+3 13.75 #99b1f0 #f9e0ed #fff4ce false Spring afternoon
+3 14 #99b2f0 #f8e1ec #fff3cb false Spring afternoon
+3 14.25 #98b2f0 #f8e1ec #fff2c8 false Spring afternoon
+3 14.5 #97b2f0 #f7e1eb #fff1c4 false Spring afternoon
+3 14.75 #96b2ef #f7e1eb #ffeebf false Spring afternoon
+3 15 #95b2ef #f7e2e9 #ffedb9 false Spring afternoon
+3 15.25 #95b2ef #f7e2e8 #ffebb4 false Spring afternoon
+3 15.5 #94b3ef #f7e3e7 #ffe9ae false Spring afternoon
+3 15.75 #93b3ef #f8e3e5 #ffe7a8 false Spring afternoon
+3 16 #93b4ef #f9e4e2 #ffe5a2 false Spring afternoon
+3 16.25 #93b5ee #fae5e0 #ffe39b false Spring afternoon
+3 16.5 #95b6ee #fbe5dc #ffe093 false Spring afternoon
+3 16.75 #98b7ee #fbe4d7 #ffdc8b false Spring afternoon
+3 17 #9bb7ee #fbe3d2 #ffd882 false Spring afternoon
+3 17.25 #9eb8ee #fce2cb #ffd378 false Spring afternoon
+3 17.5 #a2baee #fce0c4 #ffcf6e false Spring afternoon
+3 17.75 #a8bbee #fddfbc #ffcb63 false Spring afternoon
+3 18 #adbcee #feddb4 #ffc657 false Spring afternoon
+3 18.25 #b3bdee #ffdbaa #ffc24a false Spring afternoon
+3 18.5 #b5b9e9 #ffd49e #ffbb44 false Spring afternoon
+3 18.75 #b7b4e4 #ffcc90 #ffb43d false Spring afternoon
+3 19 #b9afdf #ffc381 #ffad37 false Golden hour
+3 19.25 #a699d1 #feb274 #ff9d3c false Golden hour
+3 19.5 #8677bc #fb9b68 #ff8643 false Golden hour
+3 19.75 #5b4f97 #e77666 #ff8c5b true Sunset
+3 20 #393576 #b75c73 #ffad83 true Sunset
+3 20.25 #222a63 #764b81 #ffd7ae true Blue hour
+3 20.5 #1d2251 #563e74 #f2ddcc true Blue hour
+3 20.75 #1a1b43 #433469 #e4e1e8 true Blue hour
+3 21 #1a183b #3c2e63 #dde3f5 true Spring night
+3 21.25 #1b1737 #3f2b5f #dee4f6 true Spring night
+3 21.5 #1a1532 #3e295c #dfe6f7 true Spring night
+3 21.75 #1a1531 #3d285c #dfe6f7 true Spring night
+3 22 #1a1531 #3d285c #dfe6f7 true Spring night
+3 22.25 #1a1531 #3d285c #dfe6f7 true Spring night
+3 22.5 #1a1531 #3d285c #dfe6f7 true Spring night
+3 22.75 #1a1531 #3d285c #dfe6f7 true Spring night
+3 23 #1a1531 #3d285c #dfe6f7 true Spring night
+3 23.25 #1a1531 #3d285c #dfe6f7 true Spring night
+3 23.5 #1a1531 #3d285c #dfe6f7 true Spring night
+3 23.75 #1a1531 #3d285c #dfe6f7 true Spring night
+4 0 #0b1f29 #134345 #dfe6f7 true Spring night
+4 0.25 #0b1f29 #134345 #dfe6f7 true Spring night
+4 0.5 #0b1f29 #134345 #dfe6f7 true Spring night
+4 0.75 #0b1f29 #134345 #dfe6f7 true Spring night
+4 1 #0b1f29 #134345 #dfe6f7 true Spring night
+4 1.25 #0b1f29 #134345 #dfe6f7 true Spring night
+4 1.5 #0b1f29 #134345 #dfe6f7 true Spring night
+4 1.75 #0b1f29 #134345 #dfe6f7 true Spring night
+4 2 #0b1f29 #134345 #dfe6f7 true Spring night
+4 2.25 #0b1f29 #134345 #dfe6f7 true Spring night
+4 2.5 #0b1f29 #134345 #dfe6f7 true Spring night
+4 2.75 #0b1f29 #134345 #dfe6f7 true Spring night
+4 3 #0b1f29 #134345 #dfe6f7 true Spring night
+4 3.25 #0b1f29 #134345 #dfe6f7 true Spring night
+4 3.5 #0c202c #144446 #e0e6f6 true Spring night
+4 3.75 #0c2230 #17454a #e1e4f5 true Spring night
+4 4 #0d2135 #1c4650 #e2e3f4 true Spring night
+4 4.25 #0e223c #25485b #e4e2f2 true Spring night
+4 4.5 #132747 #3c5067 #eddee6 true First light
+4 4.75 #1a2e56 #5a5e79 #f6dad9 true First light
+4 5 #233768 #82718e #ffd5ca true First light
+4 5.25 #3c528d #c18e9c #ffc2b0 true First light
+4 5.5 #6277b4 #eca9a0 #ffb195 false Sunrise
+4 5.75 #a1a5d9 #fbc0ad #ffa878 false Sunrise
+4 6 #a7b1e1 #fbceb6 #ffb679 false Sunrise
+4 6.25 #acbde8 #fbdbbf #ffc57a false Spring morning
+4 6.5 #a6c1eb #fae2c8 #ffcd7f false Spring morning
+4 6.75 #a1c3ec #f7e9cf #ffd485 false Spring morning
+4 7 #9bc6ed #f5efd7 #ffdb8a false Spring morning
+4 7.25 #94c7ee #f3f2dc #ffe190 false Spring morning
+4 7.5 #8fc5ee #eff3dc #ffe396 false Spring morning
+4 7.75 #89c3ee #ecf3dc #ffe59c false Spring morning
+4 8 #83c1ed #eaf3dc #ffe7a1 false Spring morning
+4 8.25 #7fc0ed #e7f3dc #ffe9a7 false Spring morning
+4 8.5 #7abfee #e5f4dc #ffebac false Spring morning
+4 8.75 #76beed #e3f4dc #ffedb2 false Spring morning
+4 9 #72bded #e1f4dc #fff0b7 false Spring morning
+4 9.25 #71bced #e0f4da #fff1bb false Spring morning
+4 9.5 #71bded #dff4d8 #fff2bf false Spring morning
+4 9.75 #71bded #def3d7 #fff2c3 false Spring morning
+4 10 #71bded #def3d5 #fff3c6 false Spring morning
+4 10.25 #72bded #ddf3d3 #fff4ca false Spring morning
+4 10.5 #72beed #ddf3d1 #fff5cd false Spring morning
+4 10.75 #73beed #ddf3d0 #fff5d1 false Spring morning
+4 11 #73bfed #def4ce #fff6d4 false Spring morning
+4 11.25 #74c0ed #def4cd #fff7d7 false Spring morning
+4 11.5 #75c1ed #dff4cb #fff7d9 false Spring morning
+4 11.75 #75c1ed #dff4ca #fff8dc false Spring morning
+4 12 #76c2ed #e0f5c9 #fff8dc false Spring afternoon
+4 12.25 #77c3ed #e1f5c8 #fff8dc false Spring afternoon
+4 12.5 #78c3ed #e1f6c7 #fff8dc false Spring afternoon
+4 12.75 #78c4ed #e2f6c6 #fff8dc false Spring afternoon
+4 13 #78c4ed #e2f6c6 #fff8dc false Spring afternoon
+4 13.25 #78c4ed #e2f6c6 #fff8dc false Spring afternoon
+4 13.5 #78c3ed #e1f6c7 #fff8dc false Spring afternoon
+4 13.75 #77c3ed #e1f5c8 #fff8dc false Spring afternoon
+4 14 #76c2ed #e0f5c9 #fff8dc false Spring afternoon
+4 14.25 #75c1ed #dff4ca #fff8dc false Spring afternoon
+4 14.5 #75c1ed #dff4cb #fff6d7 false Spring afternoon
+4 14.75 #75c0ed #dff4cb #fff5d2 false Spring afternoon
+4 15 #75c0ed #dff3cc #fff3cd false Spring afternoon
+4 15.25 #75bfed #e0f3cc #fff1c7 false Spring afternoon
+4 15.5 #75bfec #e0f3cc #ffefc1 false Spring afternoon
+4 15.75 #76bfec #e2f3cc #ffedbb false Spring afternoon
+4 16 #76bfec #e3f2cb #ffebb5 false Spring afternoon
+4 16.25 #78bfec #e5f2cb #ffe9ae false Spring afternoon
+4 16.5 #79bfec #e8f2c9 #ffe7a7 false Spring afternoon
+4 16.75 #7bc0ec #eaf2c7 #ffe5a0 false Spring afternoon
+4 17 #7dc0ec #edf2c5 #ffe298 false Spring afternoon
+4 17.25 #82c0ec #eff0c1 #ffde8f false Spring afternoon
+4 17.5 #88c1ec #f0eebd #ffda86 false Spring afternoon
+4 17.75 #8ec1ec #f2ecb8 #ffd57c false Spring afternoon
+4 18 #94c1ec #f3eab2 #ffd172 false Spring afternoon
+4 18.25 #9bc1ec #f5e7ab #ffcd67 false Spring afternoon
+4 18.5 #a2c2ed #f7e5a4 #ffc85c false Spring afternoon
+4 18.75 #a9c3ec #f9e19c #ffc44f false Spring afternoon
+4 19 #aec0ea #fadc93 #ffbe46 false Spring afternoon
+4 19.25 #b1bbe6 #fbd388 #ffb741 false Spring afternoon
+4 19.5 #b5b5e1 #fccb7c #ffb13a false Golden hour
+4 19.75 #b5aedb #fdc270 #ffaa35 false Golden hour
+4 20 #988ec9 #fbac67 #ff953f false Golden hour
+4 20.25 #7b6eb6 #f9955f #ff7f45 true Sunset
+4 20.5 #52488d #e06e64 #ff9061 true Sunset
+4 20.75 #363474 #b15b74 #ffb288 true Sunset
+4 21 #1f2d62 #73517d #ffd7ae true Blue hour
+4 21.25 #172751 #514a6e #f4dcc8 true Blue hour
+4 21.5 #122343 #364660 #e8e0e0 true Blue hour
+4 21.75 #0d2037 #204357 #dde2f5 true Spring night
+4 22 #0c2033 #1a434e #dee3f6 true Spring night
+4 22.25 #0c212f #164449 #dee4f6 true Spring night
+4 22.5 #0b1f2b #134346 #dfe6f7 true Spring night
+4 22.75 #0b1f29 #134345 #dfe6f7 true Spring night
+4 23 #0b1f29 #134345 #dfe6f7 true Spring night
+4 23.25 #0b1f29 #134345 #dfe6f7 true Spring night
+4 23.5 #0b1f29 #134345 #dfe6f7 true Spring night
+4 23.75 #0b1f29 #134345 #dfe6f7 true Spring night
+5 0 #0b202c #11464c #dfe6f7 true Summer night
+5 0.25 #0b202c #11464c #dfe6f7 true Summer night
+5 0.5 #0b202c #11464c #dfe6f7 true Summer night
+5 0.75 #0b202c #11464c #dfe6f7 true Summer night
+5 1 #0b202c #11464c #dfe6f7 true Summer night
+5 1.25 #0b202c #11464c #dfe6f7 true Summer night
+5 1.5 #0b202c #11464c #dfe6f7 true Summer night
+5 1.75 #0b202c #11464c #dfe6f7 true Summer night
+5 2 #0b202c #11464c #dfe6f7 true Summer night
+5 2.25 #0b202c #11464c #dfe6f7 true Summer night
+5 2.5 #0b202c #11464c #dfe6f7 true Summer night
+5 2.75 #0b202d #12464d #dfe6f7 true Summer night
+5 3 #0b2231 #14484f #e0e5f6 true Summer night
+5 3.25 #0c2235 #184852 #e1e4f5 true Summer night
+5 3.5 #0d2238 #1d4858 #e3e3f3 true Summer night
+5 3.75 #0e223d #244a60 #e4e2f2 true Summer night
+5 4 #132747 #385069 #ecdfe8 true First light
+5 4.25 #182c53 #525b77 #f4dbdc true First light
+5 4.5 #1f3362 #726a88 #fcd7d0 true First light
+5 4.75 #31457c #a48097 #ffcabc true First light
+5 5 #4a62a0 #db9c9c #ffb8a3 true First light
+5 5.25 #7a89c3 #f3b2a4 #ffad8a false Sunrise
+5 5.5 #a2a8dc #fcc4ae #ffad78 false Sunrise
+5 5.75 #a7b4e3 #fdd1b6 #ffbb7a false Sunrise
+5 6 #aabde9 #fdddbe #ffc77b false Summer morning
+5 6.25 #a4c0eb #fbe3c4 #ffce80 false Summer morning
+5 6.5 #9ec3ec #fae9cb #ffd586 false Summer morning
+5 6.75 #98c6ee #f9efd1 #ffdc8b false Summer morning
+5 7 #92c6ee #f6f1d4 #ffe191 false Summer morning
+5 7.25 #8cc4ef #f4f1d3 #ffe396 false Summer morning
+5 7.5 #85c1ef #f2f2d3 #ffe59c false Summer morning
+5 7.75 #80bfee #f0f2d2 #ffe7a1 false Summer morning
+5 8 #7abdee #eef2d2 #ffe9a7 false Summer morning
+5 8.25 #75bcee #ecf2d0 #ffebac false Summer morning
+5 8.5 #71bbee #ebf2cf #ffeeb2 false Summer morning
+5 8.75 #6cbaee #eaf3ce #fff0b7 false Summer morning
+5 9 #6bb9ee #e9f2cb #fff1bb false Summer morning
+5 9.25 #6ab9ee #e8f2c8 #fff2bf false Summer morning
+5 9.5 #6ab9ee #e8f1c6 #fff2c3 false Summer morning
+5 9.75 #69b9ed #e8f1c3 #fff3c7 false Summer morning
+5 10 #69b9ee #e8f0c0 #fff4ca false Summer morning
+5 10.25 #69b9ee #e8f0bd #fff5ce false Summer morning
+5 10.5 #69b9ee #e9f0bb #fff6d2 false Summer morning
+5 10.75 #6abaee #eaf0b8 #fff6d5 false Summer morning
+5 11 #6abaee #eaf0b5 #fff7d8 false Summer morning
+5 11.25 #6abaee #ebf0b2 #fff8db false Summer morning
+5 11.5 #6bbbee #edf1b0 #fff8dc false Summer morning
+5 11.75 #6cbcee #eef1ae #fff8dc false Summer morning
+5 12 #6dbdee #eff2ab #fff8dc false Long summer day
+5 12.25 #6ebeef #f0f2aa #fff8dc false Long summer day
+5 12.5 #6ebeef #f1f2a8 #fff8dc false Long summer day
+5 12.75 #6fbfef #f2f2a7 #fff8dc false Long summer day
+5 13 #6fbfef #f2f2a7 #fff8dc false Long summer day
+5 13.25 #6fbfef #f2f2a7 #fff8dc false Long summer day
+5 13.5 #6ebeef #f1f2a8 #fff8dc false Long summer day
+5 13.75 #6ebeef #f0f2aa #fff8dc false Long summer day
+5 14 #6dbdee #eff2ab #fff8dc false Long summer day
+5 14.25 #6cbcee #eef1ae #fff8dc false Long summer day
+5 14.5 #6bbbee #edf1b0 #fff8dc false Long summer day
+5 14.75 #6abaee #ebf0b2 #fff8db false Long summer day
+5 15 #6bbaee #ebf0b4 #fff6d5 false Long summer day
+5 15.25 #6bbaee #ebf0b5 #fff4cf false Long summer day
+5 15.5 #6cbaee #ebf0b7 #fff2c9 false Long summer day
+5 15.75 #6cbaed #ebf0b8 #fff0c3 false Long summer day
+5 16 #6dbaed #ecefb8 #ffeebc false Long summer day
+5 16.25 #6fbaed #edf0b8 #ffecb5 false Long summer day
+5 16.5 #71baed #eff0b8 #ffe9ae false Long summer day
+5 16.75 #73bbed #f1f0b8 #ffe7a7 false Long summer day
+5 17 #75bced #f3f0b7 #ffe5a0 false Long summer day
+5 17.25 #78bded #f6f0b6 #ffe298 false Long summer day
+5 17.5 #7ebdec #f7eeb2 #ffde8f false Long summer day
+5 17.75 #84beed #f7ecae #ffda86 false Long summer day
+5 18 #8abeed #f9eaaa #ffd57d false Long summer day
+5 18.25 #91bfed #f9e8a5 #ffd172 false Long summer day
+5 18.5 #98bfec #fbe6a0 #ffcd68 false Long summer day
+5 18.75 #a0c1ed #fce39a #ffc85c false Long summer day
+5 19 #a7c1ed #fde093 #ffc450 false Long summer day
+5 19.25 #acbfea #fedb8b #ffbf47 false Long summer day
+5 19.5 #b0bbe6 #fed481 #ffb841 false Long summer day
+5 19.75 #b2b5e2 #fecb77 #ffb23b false Golden hour
+5 20 #b6b0dd #ffc36c #ffac35 false Golden hour
+5 20.25 #a097ce #fdb164 #ff9b3d false Golden hour
+5 20.5 #8478bc #fb9b5f #ff8643 false Golden hour
+5 20.75 #61579d #ea7d61 #ff8957 true Sunset
+5 21 #413a7e #cb606a #ff9f73 true Sunset
+5 21.25 #2c306c #95567a #ffc39a true Sunset
+5 21.5 #1c2b5c #664f7a #fcdab8 true Blue hour
+5 21.75 #17264f #4a4a6d #f1ddce true Blue hour
+5 22 #112343 #344663 #e7e0e3 true Blue hour
+5 22.25 #0d2039 #20455c #dde2f5 true Summer night
+5 22.5 #0d2136 #1b4555 #dee3f6 true Summer night
+5 22.75 #0c2132 #164651 #dee4f6 true Summer night
+5 23 #0b2130 #13474f #dee5f6 true Summer night
+5 23.25 #0b202d #12464d #dfe6f7 true Summer night
+5 23.5 #0b202c #11464c #dfe6f7 true Summer night
+5 23.75 #0b202c #11464c #dfe6f7 true Summer night
+6 0 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 0.25 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 0.5 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 0.75 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 1 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 1.25 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 1.5 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 1.75 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 2 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 2.25 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 2.5 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 2.75 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 3 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 3.25 #0c1f3a #15416e #e0e5f6 true Summer night
+6 3.5 #0d1f3e #184270 #e1e4f5 true Summer night
+6 3.75 #0e2041 #1e4271 #e2e3f4 true Summer night
+6 4 #0f2044 #254575 #e4e2f2 true Summer night
+6 4.25 #14254d #394d7b #ecdfe7 true First light
+6 4.5 #192c59 #545a85 #f5dbdb true First light
+6 4.75 #213366 #786b92 #fed7ce true First light
+6 5 #364b84 #b2869b #ffc7b7 true First light
+6 5.25 #506aa9 #e7a29e #ffb39c false Sunrise
+6 5.5 #8a95cd #f6b9ac #ffab82 false Sunrise
+6 5.75 #a2abdf #fbc9b8 #ffb179 false Sunrise
+6 6 #a6b6e6 #fbd6c3 #ffbf7a false Sunrise
+6 6.25 #a4bdeb #fae0cd #ffca7d false Summer morning
+6 6.5 #9ebfed #f8e6d7 #ffd183 false Summer morning
+6 6.75 #97c1ee #f5ece0 #ffd888 false Summer morning
+6 7 #90c3f0 #f3f2e9 #ffe08e false Summer morning
+6 7.25 #88c0f0 #f0f2ec #ffe293 false Summer morning
+6 7.5 #82bef0 #edf2ee #ffe499 false Summer morning
+6 7.75 #7bbcf0 #eaf2f0 #ffe69e false Summer morning
+6 8 #74b9f0 #e7f2f2 #ffe8a4 false Summer morning
+6 8.25 #6fb7f0 #e4f2f4 #ffeaa9 false Summer morning
+6 8.5 #69b5f1 #e2f3f6 #ffecaf false Summer morning
+6 8.75 #63b3f0 #e0f3f7 #ffefb4 false Summer morning
+6 9 #5fb2f1 #dff3f8 #fff0b9 false Summer morning
+6 9.25 #5eb1f0 #ddf2f8 #fff1bd false Summer morning
+6 9.5 #5cb1f1 #dcf2f9 #fff2c1 false Summer morning
+6 9.75 #5bb0f1 #dbf1f9 #fff3c5 false Summer morning
+6 10 #5ab0f1 #dbf1f9 #fff4c8 false Summer morning
+6 10.25 #59b0f1 #daf1f9 #fff4cc false Summer morning
+6 10.5 #59aff1 #daf1f9 #fff5cf false Summer morning
+6 10.75 #58aff2 #daf1fa #fff6d3 false Summer morning
+6 11 #57aff2 #daf2fa #fff7d6 false Summer morning
+6 11.25 #57b0f2 #dbf2fa #fff7d9 false Summer morning
+6 11.5 #57b0f2 #dbf2fa #fff8dc false Summer morning
+6 11.75 #57b0f3 #dcf3fa #fff8dc false Summer morning
+6 12 #58b1f3 #ddf3fa #fff8dc false Long summer day
+6 12.25 #58b1f3 #ddf3fa #fff8dc false Long summer day
+6 12.5 #58b2f3 #def4fa #fff8dc false Long summer day
+6 12.75 #58b2f3 #def4fa #fff8dc false Long summer day
+6 13 #58b2f3 #def4fa #fff8dc false Long summer day
+6 13.25 #58b2f3 #def4fa #fff8dc false Long summer day
+6 13.5 #58b2f3 #def4fa #fff8dc false Long summer day
+6 13.75 #58b1f3 #ddf3fa #fff8dc false Long summer day
+6 14 #58b1f3 #ddf3fa #fff8dc false Long summer day
+6 14.25 #57b0f3 #dcf3fa #fff8dc false Long summer day
+6 14.5 #57b0f2 #dbf2fa #fff8dc false Long summer day
+6 14.75 #58b0f2 #dbf2f9 #fff6d7 false Long summer day
+6 15 #59b0f2 #dbf1f8 #fff5d1 false Long summer day
+6 15.25 #5ab0f2 #dcf1f7 #fff3cb false Long summer day
+6 15.5 #5bb0f1 #ddf1f5 #fff1c5 false Long summer day
+6 15.75 #5db1f1 #def1f3 #ffefbf false Long summer day
+6 16 #5fb1f0 #e0f1f1 #ffedb8 false Long summer day
+6 16.25 #61b2f0 #e2f1ee #ffeab2 false Long summer day
+6 16.5 #64b3f0 #e4f1ec #ffe8ab false Long summer day
+6 16.75 #67b4f0 #e7f1e8 #ffe6a4 false Long summer day
+6 17 #6bb5ef #eaf1e5 #ffe49c false Long summer day
+6 17.25 #70b6ef #ecf0e0 #ffe094 false Long summer day
+6 17.5 #77b7ef #eeeed9 #ffdc8b false Long summer day
+6 17.75 #7eb8ef #efecd3 #ffd781 false Long summer day
+6 18 #86baef #f2eacb #ffd377 false Long summer day
+6 18.25 #8dbbee #f3e8c3 #ffcf6d false Long summer day
+6 18.5 #95bcef #f5e5bb #ffca62 false Long summer day
+6 18.75 #9ebeef #f7e3b2 #ffc656 false Long summer day
+6 19 #a5bfee #f9dfa8 #ffc24a false Long summer day
+6 19.25 #aabaea #fad89c #ffbb44 false Long summer day
+6 19.5 #aeb5e5 #fbd08f #ffb53e false Long summer day
+6 19.75 #b1b1e0 #fcc781 #ffae37 false Golden hour
+6 20 #a7a0d5 #fcb975 #ffa23a false Golden hour
+6 20.25 #8b81c2 #faa36a #ff8d42 false Golden hour
+6 20.5 #6c60a9 #f08865 #ff854f true Sunset
+6 20.75 #463d83 #d86266 #ff9569 true Sunset
+6 21 #30316f #a15879 #ffbc92 true Sunset
+6 21.25 #1e2b61 #6b4e83 #fddab4 true Blue hour
+6 21.5 #172554 #4c487a #f2ddcc true Blue hour
+6 21.75 #122149 #344374 #e7e0e2 true Blue hour
+6 22 #0e1e41 #214071 #dde2f5 true Summer night
+6 22.25 #0d1f3e #1b406f #dee3f6 true Summer night
+6 22.5 #0d1f3d #17416f #dee4f6 true Summer night
+6 22.75 #0c1e3a #14406e #dfe5f7 true Summer night
+6 23 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 23.25 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 23.5 #0c1d37 #133f6c #dfe6f7 true Summer night
+6 23.75 #0c1d37 #133f6c #dfe6f7 true Summer night
+7 0 #0e183b #1f3076 #dfe6f7 true Summer night
+7 0.25 #0e183b #1f3076 #dfe6f7 true Summer night
+7 0.5 #0e183b #1f3076 #dfe6f7 true Summer night
+7 0.75 #0e183b #1f3076 #dfe6f7 true Summer night
+7 1 #0e183b #1f3076 #dfe6f7 true Summer night
+7 1.25 #0e183b #1f3076 #dfe6f7 true Summer night
+7 1.5 #0e183b #1f3076 #dfe6f7 true Summer night
+7 1.75 #0e183b #1f3076 #dfe6f7 true Summer night
+7 2 #0e183b #1f3076 #dfe6f7 true Summer night
+7 2.25 #0e183b #1f3076 #dfe6f7 true Summer night
+7 2.5 #0e183b #1f3076 #dfe6f7 true Summer night
+7 2.75 #0e183b #1f3076 #dfe6f7 true Summer night
+7 3 #0e183b #1f3076 #dfe6f7 true Summer night
+7 3.25 #0e183b #1f3076 #dfe6f7 true Summer night
+7 3.5 #0e183b #1f3076 #dfe6f7 true Summer night
+7 3.75 #0e183b #1f3076 #dfe6f7 true Summer night
+7 4 #0e183b #1f3076 #dfe6f7 true Summer night
+7 4.25 #0f193f #203179 #e0e5f6 true Summer night
+7 4.5 #101a43 #23347a #e2e4f4 true Summer night
+7 4.75 #101b46 #28397b #e4e2f2 true Summer night
+7 5 #15214f #3b4581 #ecdfe8 true First light
+7 5.25 #1c2a5c #5a588b #f6dad9 true First light
+7 5.5 #26386e #887198 #ffd3c8 true First light
+7 5.75 #425895 #cc939c #ffbeab true First light
+7 6 #7584be #f1ada2 #ffaf8e false Sunrise
+7 6.25 #a7abdb #fcc2ac #ffad78 false Sunrise
+7 6.5 #afb8e3 #fecfb3 #ffbc7a false Sunrise
+7 6.75 #b2c2e9 #fedaba #ffc97c false Summer morning
+7 7 #afc6e9 #fddfc1 #ffd082 false Summer morning
+7 7.25 #accaeb #fbe4c6 #ffd888 false Summer morning
+7 7.5 #a9cdec #fae9cb #ffdf8d false Summer morning
+7 7.75 #a5ccec #f8e8ca #ffe293 false Summer morning
+7 8 #a2cbeb #f6e8c8 #ffe499 false Summer morning
+7 8.25 #a0cbeb #f4e7c6 #ffe69f false Summer morning
+7 8.5 #9dcaea #f3e6c3 #ffe8a4 false Summer morning
+7 8.75 #9ccaea #f2e5c1 #ffeaaa false Summer morning
+7 9 #9bc9ea #f1e4be #ffecaf false Summer morning
+7 9.25 #9ac9e9 #f1e3bb #ffefb4 false Summer morning
+7 9.5 #9bcae9 #f1e2b8 #fff0b9 false Summer morning
+7 9.75 #9dcae9 #f1e0b4 #fff1bd false Summer morning
+7 10 #a0cce8 #f1dfb1 #fff2c0 false Summer morning
+7 10.25 #a2cde8 #f1dead #fff3c4 false Summer morning
+7 10.5 #a5cee8 #f2dca9 #fff3c7 false Summer morning
+7 10.75 #a7cfe8 #f3dca5 #fff4ca false Summer morning
+7 11 #aad0e7 #f3dba2 #fff5cd false Summer morning
+7 11.25 #acd1e7 #f5da9e #fff5cf false Summer morning
+7 11.5 #afd2e7 #f5d99c #fff6d1 false Summer morning
+7 11.75 #b1d3e7 #f6d999 #fff6d3 false Summer morning
+7 12 #b2d4e7 #f7d896 #fff7d5 false Long summer day
+7 12.25 #b4d5e6 #f8d894 #fff7d7 false Long summer day
+7 12.5 #b5d6e6 #f9d893 #fff7d8 false Long summer day
+7 12.75 #b5d6e6 #f9d892 #fff7d9 false Long summer day
+7 13 #b6d6e6 #f9d892 #fff8d9 false Long summer day
+7 13.25 #b6d6e6 #f9d892 #fff7d9 false Long summer day
+7 13.5 #b5d6e6 #f9d893 #fff6d7 false Long summer day
+7 13.75 #b4d5e6 #f8d894 #fff6d5 false Long summer day
+7 14 #b3d4e6 #f7d896 #fff6d3 false Long summer day
+7 14.25 #b1d4e7 #f7d998 #fff4cf false Long summer day
+7 14.5 #afd3e7 #f6d99a #fff3cb false Long summer day
+7 14.75 #aed2e7 #f6da9c #fff1c7 false Late summer afternoon
+7 15 #acd1e7 #f6da9d #ffefc1 false Late summer afternoon
+7 15.25 #aad0e7 #f5db9f #ffeebc false Late summer afternoon
+7 15.5 #a9cfe7 #f6dca1 #ffecb6 false Late summer afternoon
+7 15.75 #a7cee8 #f6dda2 #ffeab0 false Late summer afternoon
+7 16 #a6cde8 #f7dea4 #ffe8a9 false Late summer afternoon
+7 16.25 #a4cde8 #f8dfa4 #ffe6a3 false Late summer afternoon
+7 16.5 #a3cce8 #fae0a5 #ffe49c false Late summer afternoon
+7 16.75 #a4cce8 #fbe0a4 #ffe093 false Late summer afternoon
+7 17 #a6cbe9 #fbdfa2 #ffdc8b false Late summer afternoon
+7 17.25 #a8cae9 #fbdea0 #ffd881 false Late summer afternoon
+7 17.5 #accae9 #fcde9d #ffd378 false Late summer afternoon
+7 17.75 #afcae9 #fddc99 #ffcf6d false Late summer afternoon
+7 18 #b3c9ea #fddb95 #ffca62 false Late summer afternoon
+7 18.25 #b8c9ea #fed98f #ffc656 false Late summer afternoon
+7 18.5 #bcc8ea #ffd789 #ffc149 false Late summer afternoon
+7 18.75 #bdc3e6 #ffd080 #ffbb43 false Late summer afternoon
+7 19 #bebce2 #ffc976 #ffb43d false Late summer afternoon
+7 19.25 #bfb6dd #ffc16b #ffad36 false Golden hour
+7 19.5 #a99cd0 #fdb064 #ff9d3c false Golden hour
+7 19.75 #887abc #fb9a5d #ff8643 false Golden hour
+7 20 #5e5398 #e87761 #ff8c5a true Sunset
+7 20.25 #3a3778 #bb5c70 #ffab80 true Sunset
+7 20.5 #222b66 #784f85 #ffd3ab true Blue hour
+7 20.75 #192457 #51437f #f4ddc8 true Blue hour
+7 21 #141e4b #363a7a #e7e0e3 true Blue hour
+7 21.25 #101a43 #253577 #dde2f5 true Summer night
+7 21.5 #101941 #223278 #dee4f6 true Summer night
+7 21.75 #0f193e #203179 #dfe5f7 true Summer night
+7 22 #0e183b #1f3076 #dfe6f7 true Summer night
+7 22.25 #0e183b #1f3076 #dfe6f7 true Summer night
+7 22.5 #0e183b #1f3076 #dfe6f7 true Summer night
+7 22.75 #0e183b #1f3076 #dfe6f7 true Summer night
+7 23 #0e183b #1f3076 #dfe6f7 true Summer night
+7 23.25 #0e183b #1f3076 #dfe6f7 true Summer night
+7 23.5 #0e183b #1f3076 #dfe6f7 true Summer night
+7 23.75 #0e183b #1f3076 #dfe6f7 true Summer night
+8 0 #18162f #392c56 #dfe6f7 true Autumn night
+8 0.25 #18162f #392c56 #dfe6f7 true Autumn night
+8 0.5 #18162f #392c56 #dfe6f7 true Autumn night
+8 0.75 #18162f #392c56 #dfe6f7 true Autumn night
+8 1 #18162f #392c56 #dfe6f7 true Autumn night
+8 1.25 #18162f #392c56 #dfe6f7 true Autumn night
+8 1.5 #18162f #392c56 #dfe6f7 true Autumn night
+8 1.75 #18162f #392c56 #dfe6f7 true Autumn night
+8 2 #18162f #392c56 #dfe6f7 true Autumn night
+8 2.25 #18162f #392c56 #dfe6f7 true Autumn night
+8 2.5 #18162f #392c56 #dfe6f7 true Autumn night
+8 2.75 #18162f #392c56 #dfe6f7 true Autumn night
+8 3 #18162f #392c56 #dfe6f7 true Autumn night
+8 3.25 #18162f #392c56 #dfe6f7 true Autumn night
+8 3.5 #18162f #392c56 #dfe6f7 true Autumn night
+8 3.75 #18162f #392c56 #dfe6f7 true Autumn night
+8 4 #18162f #392c56 #dfe6f7 true Autumn night
+8 4.25 #18162f #392c56 #dfe6f7 true Autumn night
+8 4.5 #18162f #392c56 #dfe6f7 true Autumn night
+8 4.75 #18162f #392c56 #dfe6f7 true Autumn night
+8 5 #18162f #392c56 #dfe6f7 true Autumn night
+8 5.25 #191834 #3a2e59 #e0e5f6 true Autumn night
+8 5.5 #191a3a #3b325e #e2e3f4 true Autumn night
+8 5.75 #191d42 #3f3a68 #e6e1f0 true Autumn night
+8 6 #1d2651 #564c77 #f2dce0 true First light
+8 6.25 #233264 #7b658c #fdd7cf true First light
+8 6.5 #3a508a #bd8c9b #ffc3b2 true First light
+8 6.75 #6b7cb8 #eeaba0 #ffb092 false Sunrise
+8 7 #a8a8dc #fcc2ac #ffab78 false Sunrise
+8 7.25 #b1b7e4 #fdd0b4 #ffbb7a false Sunrise
+8 7.5 #b6c2ea #fedabc #ffc87c false Misty autumn morning
+8 7.75 #b4c5eb #fde0c3 #ffd082 false Misty autumn morning
+8 8 #b2c8ed #fbe5c8 #ffd788 false Misty autumn morning
+8 8.25 #b0cbef #fae9cd #ffdf8d false Misty autumn morning
+8 8.5 #aecaef #f9e9cb #ffe293 false Misty autumn morning
+8 8.75 #adc9ef #f7e8c9 #ffe498 false Misty autumn morning
+8 9 #acc8ef #f6e7c8 #ffe69e false Misty autumn morning
+8 9.25 #abc8ef #f6e6c5 #ffe8a3 false Misty autumn morning
+8 9.5 #acc8ef #f5e6c3 #ffeaa8 false Misty autumn morning
+8 9.75 #acc8ef #f4e5c1 #ffecad false Misty autumn morning
+8 10 #adc8ef #f4e4be #ffedb1 false Misty autumn morning
+8 10.25 #afc8ef #f5e3bb #ffefb6 false Misty autumn morning
+8 10.5 #b1c9ef #f5e2b9 #fff0b9 false Misty autumn morning
+8 10.75 #b4c9ef #f5e1b5 #fff1bc false Misty autumn morning
+8 11 #b7caef #f6e0b3 #fff2bf false Misty autumn morning
+8 11.25 #b9cbef #f7e0b0 #fff1c0 false Misty autumn morning
+8 11.5 #bcccef #f8dfad #fff2c1 false Misty autumn morning
+8 11.75 #becdef #f9dfab #fff2c2 false Misty autumn morning
+8 12 #c0cdef #f9dea9 #fff1c3 false Golden autumn day
+8 12.25 #c2ceef #fadea7 #fff2c3 false Golden autumn day
+8 12.5 #c3ceef #fadea6 #fff1c3 false Golden autumn day
+8 12.75 #c4ceef #fbdda5 #fff1c2 false Golden autumn day
+8 13 #c4ceef #fbdda5 #fff1c3 false Golden autumn day
+8 13.25 #c4ceef #fbdda5 #fff0c1 false Golden autumn day
+8 13.5 #c3ceef #fbdea5 #fff0bf false Golden autumn day
+8 13.75 #c3ceef #fbdea6 #ffefbd false Golden autumn day
+8 14 #c1ceef #fadea7 #ffeeba false Golden autumn day
+8 14.25 #c0cdef #fadea8 #ffedb6 false Golden autumn day
+8 14.5 #becdef #fadfa9 #ffebb2 false Golden autumn day
+8 14.75 #bcccef #fadfa9 #ffe9ac false Late summer afternoon
+8 15 #bbcbef #fadfaa #ffe7a7 false Late summer afternoon
+8 15.25 #b9cbee #fbe0ab #ffe5a2 false Late summer afternoon
+8 15.5 #b7cbee #fbe1ab #ffe49d false Late summer afternoon
+8 15.75 #b6caee #fce1ab #ffe196 false Late summer afternoon
+8 16 #b5c9ee #fce1aa #ffde8f false Late summer afternoon
+8 16.25 #b5c9ee #fce1a9 #ffda87 false Late summer afternoon
+8 16.5 #b6c8ee #fce0a7 #ffd67e false Late summer afternoon
+8 16.75 #b7c8ee #fddfa4 #ffd275 false Late summer afternoon
+8 17 #b9c8ed #fddea0 #ffce6c false Late summer afternoon
+8 17.25 #bbc7ee #fedd9c #ffca61 false Late summer afternoon
+8 17.5 #bec7ed #fedb97 #ffc655 false Late summer afternoon
+8 17.75 #c1c6ed #ffd990 #ffc149 false Late summer afternoon
+8 18 #c1c1e9 #ffd287 #ffba43 false Late summer afternoon
+8 18.25 #c1bce4 #ffcb7d #ffb43d false Late summer afternoon
+8 18.5 #c1b5df #ffc371 #ffad36 false Golden hour
+8 18.75 #a99bd0 #feb067 #ff9b3d false Golden hour
+8 19 #8777bb #fb9860 #ff8344 true Sunset
+8 19.25 #584c91 #e37163 #ff8e5f true Sunset
+8 19.5 #343372 #ad5a75 #ffb58b true Sunset
+8 19.75 #21295e #6c487e #fddab5 true Blue hour
+8 20 #1b214d #4e3d6e #eeded4 true Blue hour
+8 20.25 #181a3d #3a3463 #dfe2f1 true Autumn night
+8 20.5 #181937 #39305c #dee3f6 true Autumn night
+8 20.75 #191833 #3a2e58 #dfe5f7 true Autumn night
+8 21 #18162f #392c56 #dfe6f7 true Autumn night
+8 21.25 #18162f #392c56 #dfe6f7 true Autumn night
+8 21.5 #18162f #392c56 #dfe6f7 true Autumn night
+8 21.75 #18162f #392c56 #dfe6f7 true Autumn night
+8 22 #18162f #392c56 #dfe6f7 true Autumn night
+8 22.25 #18162f #392c56 #dfe6f7 true Autumn night
+8 22.5 #18162f #392c56 #dfe6f7 true Autumn night
+8 22.75 #18162f #392c56 #dfe6f7 true Autumn night
+8 23 #18162f #392c56 #dfe6f7 true Autumn night
+8 23.25 #18162f #392c56 #dfe6f7 true Autumn night
+8 23.5 #18162f #392c56 #dfe6f7 true Autumn night
+8 23.75 #18162f #392c56 #dfe6f7 true Autumn night
+9 0 #1e1527 #462740 #dfe6f7 true Autumn night
+9 0.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 0.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 0.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 1 #1e1527 #462740 #dfe6f7 true Autumn night
+9 1.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 1.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 1.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 2 #1e1527 #462740 #dfe6f7 true Autumn night
+9 2.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 2.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 2.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 3 #1e1527 #462740 #dfe6f7 true Autumn night
+9 3.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 3.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 3.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 4 #1e1527 #462740 #dfe6f7 true Autumn night
+9 4.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 4.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 4.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 5.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 5.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 5.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 6 #1e1629 #472841 #dfe6f7 true Autumn night
+9 6.25 #1f1831 #472c48 #e2e4f4 true Autumn night
+9 6.5 #1d1b39 #473556 #e4e2f2 true Autumn night
+9 6.75 #20244a #574669 #efdde3 true First light
+9 7 #242f5e #775e82 #fbd8d2 true First light
+9 7.25 #354981 #b08499 #ffc8b8 true First light
+9 7.5 #5d72ae #eba59b #ffb299 false Sunrise
+9 7.75 #a5a5d6 #fbbca5 #ffa97a false Sunrise
+9 8 #b3b5de #fdc8ab #ffb779 false Sunrise
+9 8.25 #bcc2e4 #fed3af #ffc57a false Misty autumn morning
+9 8.5 #bcc6e5 #fed7b2 #ffcd7f false Misty autumn morning
+9 8.75 #bbc9e4 #fddab3 #ffd485 false Misty autumn morning
+9 9 #bbcce4 #fcdcb4 #ffdb8a false Misty autumn morning
+9 9.25 #bccee4 #fbddb2 #ffe08f false Misty autumn morning
+9 9.5 #bdcde3 #fadbae #ffe294 false Misty autumn morning
+9 9.75 #becde2 #fad9a9 #ffe498 false Misty autumn morning
+9 10 #bfcde0 #f9d7a4 #ffe69d false Misty autumn morning
+9 10.25 #c1cddf #f9d5a0 #ffe7a1 false Misty autumn morning
+9 10.5 #c2cdde #f9d39b #ffe9a5 false Misty autumn morning
+9 10.75 #c5cedd #f9d196 #ffeaa8 false Misty autumn morning
+9 11 #c7cedc #fad092 #ffebab false Misty autumn morning
+9 11.25 #c9cfdc #face8d #ffebac false Misty autumn morning
+9 11.5 #cccfdb #fbcd89 #ffebad false Misty autumn morning
+9 11.75 #ced0da #fbcb85 #ffebad false Misty autumn morning
+9 12 #d0d1d9 #fcca82 #ffecad false Golden autumn day
+9 12.25 #d1d1d9 #fcca7f #ffebac false Golden autumn day
+9 12.5 #d3d1d8 #fdc97d #ffebac false Golden autumn day
+9 12.75 #d4d2d8 #fdc97c #ffeaab false Golden autumn day
+9 13 #d4d2d8 #fdc97b #ffeaa9 false Golden autumn day
+9 13.25 #d4d2d8 #fdc97b #ffe9a7 false Golden autumn day
+9 13.5 #d4d2d8 #fdc97c #ffe8a4 false Golden autumn day
+9 13.75 #d3d1d9 #fdc97d #ffe6a1 false Golden autumn day
+9 14 #d2d1d9 #fdca7e #ffe59d false Golden autumn day
+9 14.25 #d1d1d9 #fdca7f #ffe298 false Golden autumn day
+9 14.5 #cfd0da #fdcb80 #ffdf93 false Golden autumn day
+9 14.75 #ced0db #fdcc81 #ffdc8c false Golden autumn day
+9 15 #cdcfdb #fecd82 #ffd985 false Golden autumn day
+9 15.25 #cbcedc #fdcd83 #ffd67f false Golden autumn day
+9 15.5 #cacddd #fdce84 #ffd479 false Golden autumn day
+9 15.75 #cacdde #fecf84 #ffd172 false Golden autumn day
+9 16 #c9ccdf #fecf84 #ffcd6a false Golden autumn day
+9 16.25 #c9cbe0 #fecf84 #ffca61 false Golden autumn day
+9 16.5 #c9cbe1 #ffd082 #ffc657 false Golden autumn day
+9 16.75 #cbcae2 #ffcf7f #ffc34c false Golden autumn day
+9 17 #c9c6e1 #ffcd7b #ffbd46 false Golden autumn day
+9 17.25 #c8c1df #ffc875 #ffb740 false Golden autumn day
+9 17.5 #c7bbdc #ffc36e #ffb13a false Golden hour
+9 17.75 #c5b4d8 #ffbc65 #ffaa34 false Golden hour
+9 18 #a594c8 #fda960 #ff953f false Golden hour
+9 18.25 #8271b4 #f8925b #ff8047 true Sunset
+9 18.5 #504589 #dd6762 #ff9265 true Sunset
+9 18.75 #2f316e #9f5779 #ffbd94 true Sunset
+9 19 #212758 #694575 #fadbbc true Blue hour
+9 19.25 #1d2045 #4f3961 #ebdfda true Blue hour
+9 19.5 #1c1935 #433052 #dde2f5 true Autumn night
+9 19.75 #1e182f #462b46 #dee4f6 true Autumn night
+9 20 #1e1629 #472841 #dfe6f7 true Autumn night
+9 20.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 20.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 20.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 21 #1e1527 #462740 #dfe6f7 true Autumn night
+9 21.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 21.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 21.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 22 #1e1527 #462740 #dfe6f7 true Autumn night
+9 22.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 22.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 22.75 #1e1527 #462740 #dfe6f7 true Autumn night
+9 23 #1e1527 #462740 #dfe6f7 true Autumn night
+9 23.25 #1e1527 #462740 #dfe6f7 true Autumn night
+9 23.5 #1e1527 #462740 #dfe6f7 true Autumn night
+9 23.75 #1e1527 #462740 #dfe6f7 true Autumn night
+10 0 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 0.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 0.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 0.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 1 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 1.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 1.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 1.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 2 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 2.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 2.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 2.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 3 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 3.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 3.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 3.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 4 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 4.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 4.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 4.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 5.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 5.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 5.75 #161932 #312f50 #e1e5f5 true Autumn night
+10 6 #151b38 #323358 #e3e3f3 true Autumn night
+10 6.25 #171f44 #3e3f66 #e9e0eb true First light
+10 6.5 #1d2955 #5b5278 #f5dbdb true First light
+10 6.75 #25366a #856d8f #ffd5ca true First light
+10 7 #415792 #c8929d #ffbfad true First light
+10 7.25 #7180bb #efaea7 #ffaf90 false Sunrise
+10 7.5 #a6a8d9 #fac3b6 #ffaa78 false Sunrise
+10 7.75 #acb3de #facfc2 #ffb879 false Sunrise
+10 8 #b2bce4 #fad9ca #ffc57a false Misty autumn morning
+10 8.25 #b0bee4 #f8ddd2 #ffcc7f false Misty autumn morning
+10 8.5 #aec0e4 #f7e0d9 #ffd283 false Misty autumn morning
+10 8.75 #adc1e3 #f5e2de #ffd788 false Misty autumn morning
+10 9 #acc2e3 #f4e4e2 #ffdd8c false Misty autumn morning
+10 9.25 #abc2e2 #f3e4e4 #ffe190 false Misty autumn morning
+10 9.5 #abc1e2 #f2e3e5 #ffe293 false Misty autumn morning
+10 9.75 #aac0e1 #f1e2e5 #ffe396 false Misty autumn morning
+10 10 #abc0e0 #f0e1e5 #ffe499 false Misty autumn morning
+10 10.25 #acbfdf #f0e0e4 #ffe499 false Misty autumn morning
+10 10.5 #acbfde #f0e0e4 #ffe399 false Misty autumn morning
+10 10.75 #adbede #f0dfe3 #ffe398 false Misty autumn morning
+10 11 #aebedd #f0dee3 #ffe397 false Misty autumn morning
+10 11.25 #afbedd #f0dee3 #ffe196 false Misty autumn morning
+10 11.5 #afbedc #f0dee3 #ffe194 false Misty autumn morning
+10 11.75 #b0bedc #f0dee2 #ffe092 false Misty autumn morning
+10 12 #b0bedc #f0dde2 #ffdf90 false Late autumn day
+10 12.25 #b0bedc #f0dde2 #ffdd8d false Late autumn day
+10 12.5 #b0bedc #f0dde1 #ffdc89 false Late autumn day
+10 12.75 #b0bedd #f1dde0 #ffda86 false Late autumn day
+10 13 #b1bedd #f1dedf #ffd880 false Late autumn day
+10 13.25 #b1bedd #f1dddd #ffd47b false Late autumn day
+10 13.5 #b1bede #f2ddda #ffd274 false Late autumn day
+10 13.75 #b2bede #f2ddd7 #ffcf6c false Late autumn day
+10 14 #b2bedf #f3ddd2 #ffcb63 false Late autumn day
+10 14.25 #b3bfe0 #f4dcce #ffc95d false Late autumn day
+10 14.5 #b5bfe1 #f5dcc9 #ffc656 false Late autumn day
+10 14.75 #b7c0e1 #f6dbc3 #ffc34d false Late autumn day
+10 15 #b8bfe1 #f7d9bc #ffbf48 false Late autumn day
+10 15.25 #b8bce0 #f8d5b3 #ffba43 false Late autumn day
+10 15.5 #bab9de #f9d1a8 #ffb53f false Late autumn day
+10 15.75 #bab5dc #facc9c #ffb039 false Golden hour
+10 16 #bab0d9 #fbc48e #ffaa35 false Golden hour
+10 16.25 #a296cb #fbb380 #ff973f false Golden hour
+10 16.5 #8679ba #fa9d72 #ff8244 true Sunset
+10 16.75 #5d5297 #e5796c #ff8d5d true Sunset
+10 17 #3a3777 #b85d73 #ffad83 true Sunset
+10 17.25 #222b62 #754c7f #ffd6ad true Blue hour
+10 17.5 #1a234f #51406e #f2ddcc true Blue hour
+10 17.75 #161c3f #393660 #e4e1e8 true Blue hour
+10 18 #151936 #303155 #dde3f5 true Autumn night
+10 18.25 #151931 #302e4f #dee5f6 true Autumn night
+10 18.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 18.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 19 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 19.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 19.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 19.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 20 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 20.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 20.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 20.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 21 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 21.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 21.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 21.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 22 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 22.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 22.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 22.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 23 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 23.25 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 23.5 #14162b #2e2c4c #dfe6f7 true Autumn night
+10 23.75 #14162b #2e2c4c #dfe6f7 true Autumn night
+11 0 #0b1931 #14345a #dfe6f7 true Winter night
+11 0.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 0.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 0.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 1 #0b1931 #14345a #dfe6f7 true Winter night
+11 1.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 1.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 1.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 2 #0b1931 #14345a #dfe6f7 true Winter night
+11 2.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 2.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 2.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 3 #0b1931 #14345a #dfe6f7 true Winter night
+11 3.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 3.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 3.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 4 #0b1931 #14345a #dfe6f7 true Winter night
+11 4.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 4.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 4.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 5 #0b1931 #14345a #dfe6f7 true Winter night
+11 5.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 5.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 5.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 6 #0d1b37 #16365e #e0e5f6 true Winter night
+11 6.25 #0d1c3c #1d3963 #e3e3f3 true Winter night
+11 6.5 #102045 #2c416d #e8e1ed true Winter night
+11 6.75 #182853 #4c517b #f3dcde true First light
+11 7 #1f3365 #75678e #fdd7cf true First light
+11 7.25 #374c86 #b6899b #ffc5b5 true First light
+11 7.5 #5b72af #eba9a4 #ffb29a false Sunrise
+11 7.75 #959dd2 #f9c1b4 #ffaa7f false Sunrise
+11 8 #a6b0de #fcd1c1 #ffb279 false Sunrise
+11 8.25 #abbae4 #fcdccc #ffbe7a false Sunrise
+11 8.5 #acc0e7 #fbe5d5 #ffc87b false Frosty morning
+11 8.75 #a9c2e8 #faeadc #ffcd80 false Frosty morning
+11 9 #a7c3e8 #f9eee3 #ffd384 false Frosty morning
+11 9.25 #a4c5e8 #f8f1e8 #ffd788 false Frosty morning
+11 9.5 #a3c5e8 #f7f3ec #ffdc8b false Frosty morning
+11 9.75 #a2c6e8 #f7f5ef #ffe08e false Frosty morning
+11 10 #a1c5e8 #f6f6f0 #ffe191 false Frosty morning
+11 10.25 #a1c5e7 #f6f6ef #ffe091 false Frosty morning
+11 10.5 #a1c5e7 #f6f6ef #ffe08f false Frosty morning
+11 10.75 #a1c4e7 #f6f6ef #ffdf8e false Frosty morning
+11 11 #a2c4e6 #f6f6f0 #ffde8d false Frosty morning
+11 11.25 #a2c4e6 #f6f6f0 #ffdd8c false Frosty morning
+11 11.5 #a2c4e6 #f6f6f0 #ffdc8a false Frosty morning
+11 11.75 #a3c4e6 #f6f6f0 #ffdb87 false Frosty morning
+11 12 #a3c4e6 #f6f6f0 #ffd984 false Short winter day
+11 12.25 #a3c4e6 #f6f6ef #ffd881 false Short winter day
+11 12.5 #a3c4e6 #f6f6ee #ffd67d false Short winter day
+11 12.75 #a4c4e6 #f6f6ed #ffd478 false Short winter day
+11 13 #a5c4e6 #f7f5ea #ffd172 false Short winter day
+11 13.25 #a5c4e6 #f7f4e8 #ffcf6c false Short winter day
+11 13.5 #a7c4e6 #f7f3e4 #ffcb64 false Short winter day
+11 13.75 #a8c4e7 #f8f1df #ffc85b false Short winter day
+11 14 #aac3e7 #f9f0d9 #ffc451 false Short winter day
+11 14.25 #adc4e7 #f9eed3 #ffc24a false Short winter day
+11 14.5 #aec2e6 #faeacc #ffbe47 false Short winter day
+11 14.75 #afc0e5 #fbe6c3 #ffba43 false Short winter day
+11 15 #b1bde3 #fbe1b9 #ffb63f false Short winter day
+11 15.25 #b3bae1 #fcdbad #ffb23b false Golden hour
+11 15.5 #b6b5de #fdd39f #ffad36 false Golden hour
+11 15.75 #a9a5d5 #fdc590 #ffa03b false Golden hour
+11 16 #938cc7 #fcb181 #ff8e42 false Golden hour
+11 16.25 #776db0 #f69774 #ff834c true Sunset
+11 16.5 #4e468a #de6e6d #ff9366 true Sunset
+11 16.75 #323270 #a65978 #ffb990 true Sunset
+11 17 #1e295f #684b7f #fddab5 true Blue hour
+11 17.25 #16224e #454171 #f0ded1 true Blue hour
+11 17.5 #0f1d40 #283a67 #e1e1ed true Winter night
+11 17.75 #0d1b39 #1b3660 #dee3f6 true Winter night
+11 18 #0c1a35 #16355d #dee5f6 true Winter night
+11 18.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 18.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 18.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 19 #0b1931 #14345a #dfe6f7 true Winter night
+11 19.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 19.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 19.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 20 #0b1931 #14345a #dfe6f7 true Winter night
+11 20.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 20.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 20.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 21 #0b1931 #14345a #dfe6f7 true Winter night
+11 21.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 21.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 21.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 22 #0b1931 #14345a #dfe6f7 true Winter night
+11 22.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 22.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 22.75 #0b1931 #14345a #dfe6f7 true Winter night
+11 23 #0b1931 #14345a #dfe6f7 true Winter night
+11 23.25 #0b1931 #14345a #dfe6f7 true Winter night
+11 23.5 #0b1931 #14345a #dfe6f7 true Winter night
+11 23.75 #0b1931 #14345a #dfe6f7 true Winter night
+0 3020636479
+1 4215840930
+2 2441086265
+3 4010867391
+4 1138986912
+5 4056961875
+6 171388651
+7 1045855686
+8 2245600231
+9 3492560832
+10 1109027870
+11 2951943552
+12 3086391736
+13 1118726528
+14 2351059486
+15 118464649
+16 1190855432
+17 1445281785
+18 852292758
+19 2981505302
+20 1346541872
+21 4155451604
+22 3380222383
+23 641924688
+24 3086391736
+25 1118726528
+26 2351059486
+27 118464649
+28 1190855432
+29 1445281785
+30 852292758
+31 2981505302
+32 1346541872
+33 4155451604
+34 3380222383
+35 641924688
+36 3086391736
+37 1118726528
+38 2351059486
+39 118464649
+40 1190855432
+0 727 2368707278
+{"glint":"theme","version":1,"name":"Winter night","mode":"dark","headFont":"Sitka Heading","style":{"dark":{"window":"#04102a to #001a41","sheet":"#021535","panel":"#0b2143","text":"#eef4fd","quiet":"#99a6b9","accent":"#a8cafc","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#a8cafc to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"rooftops","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+1 724 232034111
+2 721 2303050452
+3 720 3837818126
+4 695 1474033963
+5 721 2303050452
+6 715 3366917840
+7 695 1474033963
+8 718 1523110099
+9 715 3366917840
+10 695 1474033963
+11 721 2303050452
+12 719 2802112463
+13 717 634800422
+14 722 4041286705
+15 745 2278364967
+16 715 2144598322
+17 721 3159220792
+18 753 2802623900
+19 741 2919610894
+20 744 3363842646
+21 739 3518359586
+22 748 2886395973
+23 744 1865660019
+24 741 3637795289
+25 744 3242789789
+26 722 3691428069
+27 720 937217858
+28 750 3869889368
+29 743 3050000708
+{"glint":"theme","version":1,"name":"Short winter day","mode":"light","headFont":"Georgia","style":{"light":{"window":"#bad2ff to #fbf0da","sheet":"#dae2ee","panel":"#f7f9fd","text":"#08224a","quiet":"#44597a","accent":"#215b9e","folder":"#86aeea","red":"#b55747","orange":"#ae5e18","yellow":"#906e00","green":"#3e813d","teal":"#2b8072","blue":"#4c74af","purple":"#8565a9","pink":"#ad5779","glow":"#fcd999 to #ffc34c","weatherColor":"#ffffff"},"sheet":"open","seeThrough":100,"scene":"forest","sceneStrength":90,"weather":"snow","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":9,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+30 747 3384708578
+31 750 1217024459
+32 751 2015820576
+33 693 2191132966
+34 714 3000097577
+35 723 1816240310
+36 727 1632505774
+37 718 583233909
+38 715 3366917840
+39 718 1523110099
+40 726 3490221040
+41 695 1474033963
+42 715 3366917840
+43 715 3366917840
+44 725 505073387
+45 718 583233909
+46 695 1474033963
+47 696 1535385116
+48 721 2749019395
+49 723 1371439262
+50 721 2749019395
+51 717 1975202672
+52 714 1968960807
+53 717 1975202672
+54 697 521208657
+55 727 2620022533
+56 693 3624944300
+57 723 1371439262
+58 714 1968960807
+{"glint":"theme","version":1,"name":"Winter night","mode":"dark","headFont":"Candara","style":{"dark":{"window":"#090c2d to #120d4c","sheet":"#0d0d3c","panel":"#171a4a","text":"#f0f3fd","quiet":"#9da3bc","accent":"#babafd","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#babafd to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"city","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+59 723 2097584024
+60 725 1023588579
+61 700 4056712965
+62 741 225585426
+63 681 1682183129
+64 747 846692529
+65 652 716404256
+66 746 3747743224
+67 744 1950366096
+68 687 3597443113
+69 740 1627013402
+70 750 3628272333
+71 716 1285830765
+72 746 3098935994
+73 689 1955578740
+74 679 3148525435
+75 676 2340606968
+76 685 2433307529
+77 655 4181845274
+78 746 2277139343
+79 751 432654939
+80 682 3908596735
+81 741 2498984481
+82 721 1235162612
+83 719 1765796108
+84 710 1591491638
+85 697 2552180937
+86 717 1975202672
+87 714 1968960807
+{"glint":"theme","version":1,"name":"Winter night","mode":"dark","headFont":"Candara","style":{"dark":{"window":"#090c2d to #120d4c","sheet":"#0d0d3c","panel":"#171a4a","text":"#f0f3fd","quiet":"#9da3bc","accent":"#babafd","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#babafd to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"city","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+88 723 1371439262
+89 718 4281617386
+90 717 1975202672
+91 718 4281617386
+92 717 1975202672
+93 723 1371439262
+94 727 2620022533
+95 697 521208657
+96 715 3019091271
+97 695 62011096
+98 715 3019091271
+99 725 1368958266
+100 715 3019091271
+101 691 1250105061
+102 695 569783953
+103 725 1368958266
+104 712 2895713422
+105 696 436587618
+106 716 352748698
+107 721 4015425750
+108 673 3163294455
+109 676 1531662845
+110 720 2502248359
+111 675 1194204984
+112 655 2336100866
+113 717 127383666
+114 690 2627988521
+115 714 3440287508
+116 676 2308188183
+{"glint":"theme","version":1,"name":"Spring morning","mode":"light","headFont":"Candara","style":{"light":{"window":"#96d9fe to #e6f8e5","sheet":"#bfe9f2","panel":"#effcfe","text":"#002b29","quiet":"#385e60","accent":"#006650","folder":"#7cc49a","red":"#b2584d","orange":"#ab5f24","yellow":"#8f6e00","green":"#368144","teal":"#1f7f76","blue":"#4773b2","purple":"#8165ac","pink":"#aa587c","glow":"#f1f3ce to #fff0b9"},"sheet":"open","seeThrough":100,"scene":"forest","sceneStrength":90,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+117 676 4255914546
+118 676 1020467092
+119 714 2102812302
+120 695 3073655821
+121 678 2088649573
+122 713 887261413
+123 681 692064965
+124 678 2519897769
+125 716 1004722955
+126 725 1193967190
+127 681 3237929098
+128 716 3358538109
+129 694 1739960801
+130 660 3013461613
+131 694 1516239808
+132 685 1840934535
+133 712 3298977243
+134 694 996021196
+135 715 3688923496
+136 695 569783953
+137 691 1250105061
+138 695 62011096
+139 717 2635188287
+140 725 1368958266
+141 695 569783953
+142 718 1534856163
+143 716 1549813883
+144 697 942279291
+145 718 3289573604
+{"glint":"theme","version":1,"name":"Spring night","mode":"dark","headFont":"Candara","style":{"dark":{"window":"#110b28 to #240b40","sheet":"#1a0c34","panel":"#251942","text":"#f3f2fd","quiet":"#a5a1b9","accent":"#e7b2e2","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#e7b2e2 to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"blossom","sceneStrength":90,"weather":"petals","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+146 695 1471305053
+147 717 2859690416
+148 720 1568597475
+149 720 1568597475
+150 726 2800768085
+151 716 2019881246
+152 716 2019881246
+153 696 998042054
+154 720 1604122421
+155 727 4233599061
+156 731 2765648968
+157 717 2037784395
+158 724 2870210082
+159 720 2122549827
+160 717 2521567461
+161 717 2014142971
+162 716 3266198020
+163 717 1367428693
+164 696 3378896319
+165 695 2443967055
+166 696 2290436094
+167 726 2579979530
+168 719 1958640264
+169 697 1734679747
+170 727 1579296144
+171 719 418584103
+172 698 2528542213
+173 697 309730259
+174 698 976246389
+{"glint":"theme","version":1,"name":"Spring afternoon","mode":"light","style":{"light":{"window":"#b5cdff to #fde8ef","sheet":"#d9dbf8","panel":"#f8f8ff","text":"#371338","quiet":"#674c6e","accent":"#ac005c","folder":"#f58fb0","red":"#af554b","orange":"#a85c21","yellow":"#8b6b00","green":"#337e41","teal":"#1d7d74","blue":"#4571af","purple":"#7f62a9","pink":"#a75579","glow":"#fbe8d2 to #ffedb9"},"sheet":"open","seeThrough":100,"scene":"blossom","sceneStrength":90,"weather":"petals","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+175 722 3933400654
+176 698 3319372819
+177 722 1993350515
+178 697 886804383
+179 718 4153136092
+180 722 442577309
+181 725 771412
+182 697 225760350
+183 726 1877048386
+184 696 3216511438
+185 697 2136669958
+186 697 702638187
+187 727 2244947796
+188 727 2295096415
+189 716 2019881246
+190 720 4231400989
+191 726 4226440067
+192 696 2408790482
+193 699 2939382088
+194 720 507776368
+195 726 3693747482
+196 725 2164423306
+197 720 507776368
+198 717 1511319079
+199 716 1670173811
+200 696 2298448979
+201 724 1067072944
+202 721 2976559555
+203 716 2114325948
+{"glint":"theme","version":1,"name":"Sunrise","mode":"light","headFont":"Georgia","style":{"light":{"window":"#acc2ff to #ffc2ba","sheet":"#d7c3de","panel":"#fdf7ff","text":"#35143a","quiet":"#624568","accent":"#853843","folder":"#d49368","red":"#ab4b44","orange":"#a45318","yellow":"#876300","green":"#34763a","teal":"#23756e","blue":"#4569a8","purple":"#7c59a3","pink":"#a34c74","glow":"#f5ad9b to #ffb195"},"sheet":"open","seeThrough":100,"scene":"meadow","sceneStrength":90,"weather":"petals","weatherStrength":50,"glowFrom":"own","glowShape":"horizon","glowStrength":100,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+204 673 590031437
+205 679 3747841469
+206 727 2524477732
+207 725 2938094276
+208 676 71149694
+209 719 104540065
+210 655 1764231896
+211 685 3421132950
+212 695 2666187331
+213 725 1912004759
+214 685 711978342
+215 695 3426346590
+216 657 853041106
+217 687 1106971547
+218 687 361961436
+219 697 2765018204
+220 697 2965661040
+221 727 2771448433
+222 718 3503695856
+223 657 3657337711
+224 678 3043107780
+225 687 3610107094
+226 687 2279109336
+227 681 255848476
+228 721 2250361558
+229 681 2458407131
+230 683 2967221318
+231 685 542734428
+232 696 560697986
+{"glint":"theme","version":1,"name":"Golden hour","mode":"light","style":{"light":{"window":"#c4bbf8 to #ffc99d","sheet":"#e1c3ce","panel":"#fff6f9","text":"#420e1d","quiet":"#70414d","accent":"#8d3400","folder":"#ee8a2b","red":"#ac4a3f","orange":"#a55206","yellow":"#866300","green":"#397533","teal":"#287469","blue":"#4868a4","purple":"#7d599f","pink":"#a44a6f","glow":"#fda154 to #ff953f"},"sheet":"open","seeThrough":100,"scene":"clouds","sceneStrength":90,"weather":"petals","weatherStrength":50,"glowFrom":"own","glowShape":"horizon","glowStrength":100,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+233 685 929718481
+234 719 3172406148
+235 713 3670599963
+236 729 4205070506
+237 729 2078759074
+238 699 2939382088
+239 726 3693747482
+240 720 1966514582
+241 699 2621453117
+242 723 2570906207
+243 729 2720568021
+244 729 2720568021
+245 699 737332653
+246 729 312094524
+247 729 3986984161
+248 721 772396426
+249 701 3735828778
+250 681 2488714960
+251 673 484057487
+252 680 1385880910
+253 682 788445334
+254 685 1432142872
+255 676 3605016582
+256 676 3377440025
+257 655 1288318675
+258 685 2109251036
+259 685 314600865
+260 655 1809721390
+261 685 1323619822
+{"glint":"theme","version":1,"name":"Summer morning","mode":"light","headFont":"Sitka Heading","style":{"light":{"window":"#96d4ff to #eef5c0","sheet":"#c3e6e2","panel":"#f1fcfa","text":"#182a00","quiet":"#445c40","accent":"#376200","folder":"#f6a21e","red":"#af554d","orange":"#a85c24","yellow":"#8b6c00","green":"#317e42","teal":"#1b7d76","blue":"#4471b0","purple":"#7f62ab","pink":"#a6567b","glow":"#f4f3c7 to #fff6d2"},"sheet":"open","seeThrough":100,"scene":"forest","sceneStrength":90,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+262 685 1459582080
+263 679 558924706
+264 677 1653926807
+265 677 2586318420
+266 677 1283767594
+267 656 869410793
+268 686 2972991846
+269 686 80547974
+270 680 4238431894
+271 656 3639360073
+272 686 2288598633
+273 680 3303598456
+274 656 849756145
+275 656 173764595
+276 686 1456597400
+277 656 1715073577
+278 680 2259515374
+279 659 4202515119
+280 686 2588827852
+281 686 479669195
+282 655 2495819412
+283 723 1203676007
+284 725 2132693703
+285 723 362889799
+286 723 3568178716
+287 723 380339015
+288 695 2741702578
+289 720 1760988707
+290 720 1760988707
+{"glint":"theme","version":1,"name":"Summer night","mode":"dark","headFont":"Georgia","style":{"dark":{"window":"#03112c to #001f40","sheet":"#021836","panel":"#0c2444","text":"#eef4fd","quiet":"#9aa7b9","accent":"#8ccef5","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#8ccef5 to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"planets","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+291 720 1760988707
+292 692 510433179
+293 716 2340798415
+294 713 3059994926
+295 695 658078235
+296 726 1319737307
+297 722 1485753357
+298 699 117478875
+299 649 1679272053
+300 721 948758478
+301 718 2586139715
+302 681 1058449832
+303 724 778238977
+304 715 3053171851
+305 676 3966152824
+306 685 1111175191
+307 724 3057153985
+308 682 717787237
+309 676 3516832762
+310 655 3473231879
+311 694 3324490973
+312 719 3580732836
+313 677 2604614347
+314 653 3942490863
+315 674 3288062020
+316 683 2698970636
+317 716 3721140168
+318 674 978972482
+319 719 2963541561
+{"glint":"theme","version":1,"name":"Long summer day","mode":"light","headFont":"Georgia","style":{"light":{"window":"#92ceff to #e1f5f9","sheet":"#bae2fd","panel":"#f3faff","text":"#002448","quiet":"#325577","accent":"#005597","folder":"#f2a112","red":"#ac5148","orange":"#a4591d","yellow":"#886800","green":"#2f7b3f","teal":"#157971","blue":"#416dac","purple":"#7b5fa6","pink":"#a35276","glow":"#eef1de to #fff1c5"},"sheet":"open","seeThrough":100,"scene":"reef","sceneStrength":90,"weather":"bubbles","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+320 680 1184003075
+321 677 1347108242
+322 680 4067883577
+323 677 2233367396
+324 653 33540695
+325 719 3117907220
+326 715 137306897
+327 719 2957465666
+328 677 1833071705
+329 682 94573306
+330 717 3275446298
+331 695 149178286
+332 726 3478490229
+333 696 1914063814
+334 719 2538025202
+335 725 4192716012
+336 715 4213800858
+337 724 3725252432
+338 718 1366651835
+339 718 2266879054
+340 715 4213800858
+341 715 4213800858
+342 694 526042728
+343 694 526042728
+344 724 3725252432
+345 716 3988306528
+346 714 4062211340
+347 726 2419632359
+348 681 249969072
+{"glint":"theme","version":1,"name":"Sunrise","mode":"light","headFont":"Sitka Heading","style":{"light":{"window":"#b0c1ff to #ffc6bd","sheet":"#d9c5e0","panel":"#fdf7ff","text":"#381337","quiet":"#654465","accent":"#8a3441","folder":"#da9369","red":"#ac4b44","orange":"#a45317","yellow":"#866400","green":"#36763a","teal":"#23756e","blue":"#4569a8","purple":"#7c5aa2","pink":"#a34c73","glow":"#f8ae98 to #ffaf8e"},"sheet":"open","seeThrough":100,"scene":"peaks","sceneStrength":90,"glowFrom":"own","glowShape":"horizon","glowStrength":100,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+349 672 818876704
+350 658 3475185892
+351 677 1459833609
+352 654 266699317
+353 655 4083716372
+354 684 3943912987
+355 679 2802701030
+356 678 3812149679
+357 678 2202314245
+358 654 1333499620
+359 684 569462408
+360 656 2662280401
+361 676 3830988732
+362 676 2084900615
+363 656 3175087491
+364 679 2431254323
+365 679 3509337335
+366 692 3604226992
+367 683 1031919332
+368 691 3723922453
+369 691 887937862
+370 685 4064177133
+371 691 2390033385
+372 685 1166599822
+373 685 2234020686
+374 695 1219486504
+375 686 582237961
+376 684 3737981984
+377 694 1688373008
+{"glint":"theme","version":1,"name":"Blue hour","mode":"dark","style":{"dark":{"window":"#0e0e4c to #40174c","sheet":"#28154c","panel":"#34225a","text":"#f0f3fd","quiet":"#a9a7c2","accent":"#e6a4e0","folder":"#f8b95c","red":"#ffa293","orange":"#fba974","yellow":"#ecc36a","green":"#97d191","teal":"#70d3c5","blue":"#a3c0f0","purple":"#cfaff0","pink":"#f7a1bf","glow":"#e6a4e0 to #fcc98e at 90"},"sheet":"open","seeThrough":100,"scene":"peaks","sceneStrength":90,"weather":"stars","weatherStrength":22,"glowFrom":"own","glowShape":"horizon","glowStrength":83,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+378 711 3009683029
+379 695 3924597981
+380 724 3725252432
+381 725 2695612292
+382 694 526042728
+383 719 1376599166
+384 727 3576134680
+385 696 2929541379
+386 718 3073401784
+387 719 2339678693
+388 720 1377129165
+389 697 1383298868
+390 717 2405047376
+391 718 748823209
+392 719 3085017438
+393 715 3293528047
+394 718 3073401784
+395 727 2159323904
+396 716 2997486073
+397 700 1650357774
+398 691 3351300928
+399 697 1766861251
+400 736 1081593203
+401 731 4266146613
+402 725 3520245766
+403 660 2862244361
+404 693 3951778709
+405 731 2335636547
+406 727 1984807664
+{"glint":"theme","version":1,"name":"Misty autumn morning","mode":"light","headFont":"Georgia","style":{"light":{"window":"#cadcff to #fee8bb","sheet":"#e4e3df","panel":"#f9f9f8","text":"#3e0f2a","quiet":"#724e5f","accent":"#9d3b4e","folder":"#eaa03a","red":"#bb5f56","orange":"#b3672c","yellow":"#977506","green":"#3e894b","teal":"#2a877e","blue":"#4f7bbb","purple":"#896cb5","pink":"#b26084","glow":"#fbe9b9 to #fff2bf"},"sheet":"open","seeThrough":100,"scene":"rooftops","sceneStrength":90,"weather":"leaves","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+407 724 698710800
+408 690 3394848424
+409 727 1735432732
+410 657 3116041437
+411 678 3035000696
+412 721 1636303556
+413 682 2901571004
+414 664 328915875
+415 734 2410926554
+416 704 1936380980
+417 694 3736861970
+418 734 2973860032
+419 694 192788564
+420 704 1070570382
+421 679 2995293410
+422 727 3722088031
+423 724 2460098106
+424 723 2719781877
+425 718 682800700
+426 715 3293528047
+427 727 2661128164
+428 715 3293528047
+429 716 2586244504
+430 718 1783529557
+431 724 458426402
+432 726 804946196
+433 719 2106932180
+434 719 1137529873
+435 725 4055494005
+{"glint":"theme","version":1,"name":"Autumn night","mode":"dark","headFont":"Sitka Heading","style":{"dark":{"window":"#150c1e to #2c0e27","sheet":"#200d22","panel":"#2c192e","text":"#f6f1fb","quiet":"#aba0af","accent":"#ffa29a","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#ffa29a to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"peaks","sceneStrength":90,"weather":"leaves","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+436 695 2730603269
+437 715 3634288189
+438 719 2106932180
+439 722 1408936145
+440 698 3250892195
+441 721 3886151812
+442 725 4055494005
+443 724 1087191656
+444 716 3552937816
+445 719 1992309579
+446 727 3960652584
+447 721 2617122677
+448 716 153662846
+449 724 3421356212
+450 727 1965359978
+451 722 246943028
+452 701 93678533
+453 701 3057250552
+454 730 748723959
+455 722 2752179479
+456 700 620922676
+457 719 2852409914
+458 722 2481761099
+459 727 2159792687
+460 700 2641999536
+461 718 1186645398
+462 730 1575990636
+463 718 454893696
+464 719 3018456383
+{"glint":"theme","version":1,"name":"Golden autumn day","mode":"light","headFont":"Candara","style":{"light":{"window":"#d9dcf0 to #ffdfad","sheet":"#ecded0","panel":"#fdf8f4","text":"#3e1700","quiet":"#73513d","accent":"#a94000","folder":"#ee8630","red":"#bc5e4f","orange":"#b66625","yellow":"#9a7600","green":"#458a47","teal":"#33887c","blue":"#537cb8","purple":"#8c6cb1","pink":"#b35e7f","glow":"#fece78 to #ffcd6a"},"sheet":"open","seeThrough":100,"scene":"forest","sceneStrength":90,"weather":"leaves","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":49,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+465 719 3254634100
+466 724 1461260989
+467 718 3433312687
+468 716 2518949214
+469 718 368077160
+470 720 1668012883
+471 695 1305612202
+472 695 454448828
+473 727 1207369894
+474 697 1606641050
+475 718 1301085475
+476 696 3279362566
+477 725 1932727747
+478 695 2730603269
+479 725 1932727747
+480 714 991395683
+481 715 4074133552
+482 692 2706807661
+483 716 2059427081
+484 722 19472449
+485 695 786378648
+486 720 596903010
+487 694 1670692095
+488 713 3444301658
+489 717 3253930933
+490 727 427137985
+491 715 4074133552
+492 718 965200619
+493 719 3592347587
+{"glint":"theme","version":1,"name":"First light","mode":"dark","headFont":"Georgia","style":{"dark":{"window":"#0a123f to #2c2246","sheet":"#1b1b43","panel":"#262851","text":"#f0f3fd","quiet":"#a4a8be","accent":"#c8b4ee","folder":"#edb684","red":"#fea49d","orange":"#f9ab7f","yellow":"#eac577","green":"#94d29a","teal":"#6bd4cd","blue":"#a0c1f9","purple":"#cdb0f8","pink":"#f6a3c8","glow":"#c8b4ee to #f2ccb9 at 90"},"sheet":"open","seeThrough":100,"scene":"city","sceneStrength":90,"weather":"stars","weatherStrength":32,"glowFrom":"own","glowShape":"horizon","glowStrength":17,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+494 698 4036637720
+495 692 723824263
+496 726 501856181
+497 736 2051815806
+498 731 170759925
+499 729 2986581321
+500 724 928059544
+501 727 622257627
+502 731 915303160
+503 724 1793778696
+504 718 1018878949
+505 715 2785085015
+506 718 625628013
+507 722 3281572242
+508 724 2163568277
+509 717 3816979059
+510 719 1060681047
+511 718 1643809130
+512 728 2596027062
+513 693 1831711377
+514 721 2067917781
+515 696 128722234
+516 719 2342069319
+517 726 2918424140
+518 717 89053388
+519 724 751789655
+520 718 2734787830
+521 716 2059427081
+522 696 4178089542
+{"glint":"theme","version":1,"name":"Autumn night","mode":"dark","style":{"dark":{"window":"#0c0e23 to #181534","sheet":"#12112b","panel":"#1d1d38","text":"#f1f3fd","quiet":"#a1a3b4","accent":"#c6b6ec","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#c6b6ec to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"rooftops","sceneStrength":90,"weather":"rain","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+523 696 4178089542
+524 718 2734787830
+525 722 19472449
+526 717 3253930933
+527 717 3253930933
+528 718 1141570215
+529 724 2214620675
+530 716 3630719800
+531 718 425269681
+532 721 3405378480
+533 724 2214620675
+534 725 1349980615
+535 695 2589283367
+536 696 3397496776
+537 720 3696956082
+538 694 341199629
+539 718 1141570215
+540 724 2393313333
+541 717 196372222
+542 726 3516015878
+543 736 2076697543
+544 741 3069115533
+545 748 1279486013
+546 742 1165948550
+547 750 2023606781
+548 742 4047920028
+549 750 1949773495
+550 718 1546791138
+551 748 4108514252
+{"glint":"theme","version":1,"name":"Frosty morning","mode":"light","headFont":"Sitka Heading","style":{"light":{"window":"#b7dafc to #f4f4ee","sheet":"#d6e7f6","panel":"#f5fafe","text":"#002b25","quiet":"#436160","accent":"#1a6957","folder":"#dc6a5e","red":"#b85b4f","orange":"#b16222","yellow":"#937200","green":"#3e8544","teal":"#2a8378","blue":"#4c78b4","purple":"#8669ae","pink":"#b05b7e","glow":"#fbeabf to #ffdc8a","weatherColor":"#ffffff"},"sheet":"open","seeThrough":100,"scene":"forest","sceneStrength":90,"weather":"snow","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":46,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+552 741 966294897
+553 722 4253314096
+554 722 10026602
+555 741 413453524
+556 720 1689054116
+557 746 4142534789
+558 753 212964452
+559 719 3454251711
+560 742 1830306679
+561 717 3244232585
+562 720 1568054368
+563 726 3116643657
+564 695 2875271545
+565 720 3696956082
+566 718 425269681
+567 715 3388477524
+568 718 1141570215
+569 696 3397496776
+570 695 2589283367
+571 727 3961299362
+572 718 1141570215
+573 725 1349980615
+574 721 3405378480
+575 694 341199629
+13 3 1786105563
+{"glint":"theme","version":1,"name":"Spring afternoon","mode":"light","headFont":"Candara","style":{"light":{"window":"#b9cdff to #ffe6f3","sheet":"#dcdafa","panel":"#f9f8ff","text":"#371338","quiet":"#684c70","accent":"#ad005d","folder":"#f58fb0","red":"#af564e","orange":"#a85d24","yellow":"#8c6c00","green":"#337f43","teal":"#1b7d76","blue":"#4571b1","purple":"#7f62ab","pink":"#a7567b","glow":"#fcebe0 to #fff5d2"},"sheet":"open","seeThrough":100,"scene":"meadow","sceneStrength":90,"weather":"petals","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+{"glint":"theme","version":1,"name":"Spring afternoon","mode":"light","headFont":"Candara","style":{"light":{"window":"#b9cdff to #ffe6f3","sheet":"#dcdafa","panel":"#f9f8ff","text":"#371338","quiet":"#684c70","accent":"#ad005d","folder":"#f58fb0","red":"#af564e","orange":"#a85d24","yellow":"#8c6c00","green":"#337f43","teal":"#1b7d76","blue":"#4571b1","purple":"#7f62ab","pink":"#a7567b","glow":"#fcebe0 to #fff5d2"},"sheet":"open","seeThrough":100,"scene":"blossom","sceneStrength":90,"weather":"petals","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+13 0 2233133458
+{"glint":"theme","version":1,"name":"Short winter day","mode":"light","headFont":"Sitka Heading","style":{"light":{"window":"#afd1ff to #f4f3f3","sheet":"#d2e2fa","panel":"#f6f9ff","text":"#08224a","quiet":"#40587c","accent":"#20599c","folder":"#86aeea","red":"#b25549","orange":"#ab5d1b","yellow":"#8c6d00","green":"#387f3d","teal":"#257e73","blue":"#4972af","purple":"#8263a8","pink":"#aa5678","glow":"#fae5bb to #ffd479","weatherColor":"#ffffff"},"sheet":"open","seeThrough":100,"scene":"rooftops","sceneStrength":90,"weather":"snow","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+{"glint":"theme","version":1,"name":"Short winter day","mode":"light","headFont":"Sitka Heading","style":{"light":{"window":"#afd1ff to #f4f3f3","sheet":"#d2e2fa","panel":"#f6f9ff","text":"#08224a","quiet":"#40587c","accent":"#20599c","folder":"#86aeea","red":"#b25549","orange":"#ab5d1b","yellow":"#8c6d00","green":"#387f3d","teal":"#257e73","blue":"#4972af","purple":"#8263a8","pink":"#aa5678","glow":"#fae5bb to #ffd479","weatherColor":"#ffffff"},"sheet":"open","seeThrough":100,"scene":"forest","sceneStrength":90,"weather":"snow","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+23.5 5 3200942729
+{"glint":"theme","version":1,"name":"Summer night","mode":"dark","headFont":"Candara","style":{"dark":{"window":"#011521 to #002529","sheet":"#011d25","panel":"#0c2931","text":"#ebf5fc","quiet":"#99a9b1","accent":"#99f1a6","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#99f1a6 to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"meadow","sceneStrength":90,"weather":"fireflies","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+{"glint":"theme","version":1,"name":"Summer night","mode":"dark","style":{"dark":{"window":"#011521 to #002529","sheet":"#011d25","panel":"#0c2931","text":"#ebf5fc","quiet":"#99a9b1","accent":"#99f1a6","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#99f1a6 to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"forest","sceneStrength":90,"weather":"fireflies","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+23.5 7 1151361786
+{"glint":"theme","version":1,"name":"Summer night","mode":"dark","style":{"dark":{"window":"#060d31 to #090d57","sheet":"#070e44","panel":"#101c52","text":"#eff3fd","quiet":"#9aa5c0","accent":"#ffbea5","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#ffbea5 to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"peaks","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+{"glint":"theme","version":1,"name":"Summer night","mode":"dark","style":{"dark":{"window":"#060d31 to #090d57","sheet":"#070e44","panel":"#101c52","text":"#eff3fd","quiet":"#9aa5c0","accent":"#ffbea5","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#ffbea5 to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"meadow","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+6.25 9 3248930847
+{"glint":"theme","version":1,"name":"Autumn night","mode":"dark","headFont":"Georgia","style":{"dark":{"window":"#150d26 to #2b102c","sheet":"#200f29","panel":"#2c1b36","text":"#f4f2fc","quiet":"#aaa1b3","accent":"#ffa0a5","folder":"#e7bd72","red":"#fba6a2","orange":"#f6ad84","yellow":"#e6c77d","green":"#8ed4a0","teal":"#63d5d2","blue":"#9cc2fd","purple":"#cab1fd","pink":"#f3a5cd","glow":"#ffa0a5 to #e4d5c3 at 90"},"sheet":"open","seeThrough":100,"scene":"rooftops","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":33,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+{"glint":"theme","version":1,"name":"Autumn night","mode":"dark","headFont":"Georgia","style":{"dark":{"window":"#150d26 to #2b102c","sheet":"#200f29","panel":"#2c1b36","text":"#f4f2fc","quiet":"#aaa1b3","accent":"#ffa0a5","folder":"#e7bd72","red":"#fba6a2","orange":"#f6ad84","yellow":"#e6c77d","green":"#8ed4a0","teal":"#63d5d2","blue":"#9cc2fd","purple":"#cab1fd","pink":"#f3a5cd","glow":"#ffa0a5 to #e4d5c3 at 90"},"sheet":"open","seeThrough":100,"scene":"peaks","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":33,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+18.75 6 2917526036
+{"glint":"theme","version":1,"name":"Long summer day","mode":"light","headFont":"Georgia","style":{"light":{"window":"#bad5ff to #feeab9","sheet":"#dce0de","panel":"#f8f9f9","text":"#2c1843","quiet":"#5f5373","accent":"#7d419d","folder":"#faa02a","red":"#b7584a","orange":"#b05f1c","yellow":"#926f00","green":"#3f833f","teal":"#2d8175","blue":"#4d75b0","purple":"#8666aa","pink":"#ae597a","glow":"#fbd588 to #ffc656"},"sheet":"open","seeThrough":100,"scene":"sea","sceneStrength":90,"glowFrom":"own","glowShape":"lamp","glowStrength":21,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+{"glint":"theme","version":1,"name":"Long summer day","mode":"light","headFont":"Candara","style":{"light":{"window":"#bad5ff to #feeab9","sheet":"#dce0de","panel":"#f8f9f9","text":"#2c1843","quiet":"#5f5373","accent":"#7d419d","folder":"#faa02a","red":"#b7584a","orange":"#b05f1c","yellow":"#926f00","green":"#3f833f","teal":"#2d8175","blue":"#4d75b0","purple":"#8666aa","pink":"#ae597a","glow":"#fbd588 to #ffc656"},"sheet":"open","seeThrough":100,"scene":"clouds","sceneStrength":90,"glowFrom":"own","glowShape":"lamp","glowStrength":21,"corners":"round","lines":"none","motion":"usual","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+3 11 3705499104
+{"glint":"theme","version":1,"name":"Winter night","mode":"dark","headFont":"Sitka Heading","style":{"dark":{"window":"#041028 to #001a3c","sheet":"#021532","panel":"#0b213f","text":"#eef4fd","quiet":"#99a6b8","accent":"#85e3dd","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#85e3dd to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"forest","sceneStrength":90,"weather":"snow","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+{"glint":"theme","version":1,"name":"Winter night","mode":"dark","style":{"dark":{"window":"#041028 to #001a3c","sheet":"#021532","panel":"#0b213f","text":"#eef4fd","quiet":"#99a6b8","accent":"#85e3dd","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#85e3dd to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"rooftops","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}
+20.9 2 1277088297
+{"glint":"theme","version":1,"name":"Spring night","mode":"dark","headFont":"Georgia","style":{"dark":{"window":"#031223 to #00202f","sheet":"#021929","panel":"#0d2536","text":"#edf4fd","quiet":"#9aa7b3","accent":"#99d5d9","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#99d5d9 to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"sea","sceneStrength":90,"weather":"rain","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"regular","headChips":false,"headBand":false,"address":"pill"}}
+{"glint":"theme","version":1,"name":"Spring night","mode":"dark","headFont":"Candara","style":{"dark":{"window":"#031223 to #00202f","sheet":"#021929","panel":"#0d2536","text":"#edf4fd","quiet":"#9aa7b3","accent":"#99d5d9","folder":"#e8c06a","red":"#fba6a2","orange":"#f6ae85","yellow":"#e6c87e","green":"#8dd4a0","teal":"#62d6d3","blue":"#9bc2fe","purple":"#c9b2fd","pink":"#f3a5cd","glow":"#99d5d9 to #e3d8c2 at 90"},"sheet":"open","seeThrough":100,"scene":"planets","sceneStrength":90,"weather":"stars","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill"}}

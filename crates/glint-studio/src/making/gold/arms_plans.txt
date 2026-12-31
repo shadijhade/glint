@@ -1,0 +1,2940 @@
+one acorn heater	s1 s3	267:1bo4aqv
+one acorn spanish	s1 s3	269:363rc9
+one acorn french	s1 s3	269:2vlfdh
+one acorn swiss	s1 s3	269:udhqnl
+one acorn english	s1 s3	269:14cc29d
+one acorn round	s1 s3	269:1jhvyk9
+one acorn kite	s1 s3	267:1chqwf5
+one clover heater	s1 s3	299:8d9ge9
+one clover spanish	s1 s3	277:1p6opyx
+one clover french	s1 s3	277:1xx5rtd
+one clover swiss	s1 s3	301:1ngii2l
+one clover english	s1 s3	301:q4q8rx
+one clover round	s1 s3	277:18h27vx
+one clover kite	s1 s3	275:1sapop
+one grapes heater	s1 s3	269:5xsbd5
+one grapes spanish	s1 s3	271:1ia31wn
+one grapes french	s1 s3	271:1m659wl
+one grapes swiss	s1 s3	271:7voe6n
+one grapes english	s1 s3	271:1111r4z
+one grapes round	s1 s3	271:m4ojb5
+one grapes kite	s1 s3	269:1l7dvyl
+one lily heater	s1 s3	265:1r2l1q9
+one lily spanish	s1 s3	267:1reb9j3
+one lily french	s1 s3	267:11sd541
+one lily swiss	s1 s3	267:aeq73z
+one lily english	s1 s3	267:1pp0esf
+one lily round	s1 s3	267:shnhk9
+one lily kite	s1 s3	265:itsefd
+one oakLeaf heater	s1 s3	277:d1v84d
+one oakLeaf spanish	s1 s3	303:1c9bepb
+one oakLeaf french	s1 s3	303:b4aern
+one oakLeaf swiss	s1 s3	279:eo8vnr
+one oakLeaf english	s1 s3	279:q45up5
+one oakLeaf round	s1 s3	279:1n4um5
+one oakLeaf kite	s1 s3	277:mdp4lx
+one rose heater	s1 s3	269:1h0i771
+one rose spanish	s1 s3	271:1du0b59
+one rose french	s1 s3	271:1fgv4qn
+one rose swiss	s1 s3	271:zvymjx
+one rose english	s1 s3	271:15o0nzn
+one rose round	s1 s3	271:1wfxu5v
+one rose kite	s1 s3	297:1wgnz75
+one thistle heater	s1 s3	301:bpeym1
+one thistle spanish	s1 s3	279:p3is1n
+one thistle french	s1 s3	279:14lvjtp
+one thistle swiss	s1 s3	303:1beog2h
+one thistle english	s1 s3	303:v5u77t
+one thistle round	s1 s3	279:fu9dkz
+one thistle kite	s1 s3	301:utco6x
+one tree heater	s1 s3	265:1duk9sp
+one tree spanish	s1 s3	267:drjdk3
+one tree french	s1 s3	267:1htucph
+one tree swiss	s1 s3	267:16tpr2b
+one tree english	s1 s3	267:10fikj3
+one tree round	s1 s3	267:wu2ert
+one tree kite	s1 s3	265:603q6p
+one tulip heater	s1 s3	273:h5972h
+one tulip spanish	s1 s3	275:10dqxcf
+one tulip french	s1 s3	275:bu4x17
+one tulip swiss	s1 s3	275:1f2s0k1
+one tulip english	s1 s3	275:cvce77
+one tulip round	s1 s3	275:1pixzop
+one tulip kite	s1 s3	273:ox614t
+one wheat heater	s1 s3	297:z2x3qh
+one wheat spanish	s1 s3	299:1cgsegb
+one wheat french	s1 s3	299:1vfaobf
+one wheat swiss	s1 s3	275:mfs7vp
+one wheat english	s1 s3	299:hu85cp
+one wheat round	s1 s3	299:14u69vz
+one wheat kite	s1 s3	273:tdyum5
+one bee heater	s1 s3	269:10up2n5
+one bee spanish	s1 s3	271:19a67kb
+one bee french	s1 s3	271:xzzxeb
+one bee swiss	s1 s3	271:1qwp47p
+one bee english	s1 s3	271:8vqemz
+one bee round	s1 s3	277:145y4o9
+one bee kite	s1 s3	269:pisi6x
+one eagle heater	s1 s3	267:13sq3ox
+one eagle spanish	s1 s3	269:qaex7t
+one eagle french	s1 s3	269:14a07o9
+one eagle swiss	s1 s3	269:18og6y9
+one eagle english	s1 s3	269:1i58pg9
+one eagle round	s1 s3	269:z4myl1
+one eagle kite	s1 s3	267:9ml8o3
+one fish heater	s1 s3	265:15dojvt
+one fish spanish	s1 s3	267:1h9sj9z
+one fish french	s1 s3	267:s4vfm1
+one fish swiss	s1 s3	267:n3qwlr
+one fish english	s1 s3	277:1rr5k89
+one fish round	s1 s3	267:1004iel
+one fish kite	s1 s3	265:2n9brl
+one lion heater	s1 s3	265:1xhuidt
+one lion spanish	s1 s3	267:1qsdfwr
+one lion french	s1 s3	267:69snbt
+one lion swiss	s1 s3	267:1s0ppjn
+one lion english	s1 s3	267:gu8h87
+one lion round	s1 s3	267:1ohb5n9
+one lion kite	s1 s3	265:1kpski5
+one owl heater	s1 s3	293:17q243d
+one owl spanish	s1 s3	271:sb7lwl
+one owl french	s1 s3	271:1hlflg5
+one owl swiss	s1 s3	281:16okt15
+one owl english	s1 s3	295:aje7ut
+one owl round	s1 s3	295:1xhv69l
+one owl kite	s1 s3	269:1ihtj91
+one stag heater	s1 s3	271:at3cvv
+one stag spanish	s1 s3	297:96rxr5
+one stag french	s1 s3	297:yerpnl
+one stag swiss	s1 s3	273:1mr7cl
+one stag english	s1 s3	273:mwtw2p
+one stag round	s1 s3	297:qn1wqx
+one stag kite	s1 s3	271:qctjr3
+one swan heater	s1 s3	273:7mx7fd
+one swan spanish	s1 s3	267:1t3lw6x
+one swan french	s1 s3	267:rn9fpj
+one swan swiss	s1 s3	285:x6h4v9
+one swan english	s1 s3	279:1f5bj6r
+one swan round	s1 s3	285:1xkgbzt
+one swan kite	s1 s3	283:1imi287
+one wolf heater	s1 s3	275:fgazy3
+one wolf spanish	s1 s3	267:megkqn
+one wolf french	s1 s3	267:nxxafx
+one wolf swiss	s1 s3	267:h6oz3r
+one wolf english	s1 s3	271:13q339t
+one wolf round	s1 s3	267:6nkstt
+one wolf kite	s1 s3	283:1m9mn6h
+one anchor heater	s1 s3	269:kw2p19
+one anchor spanish	s1 s3	271:1dj0q89
+one anchor french	s1 s3	271:975itn
+one anchor swiss	s1 s3	271:6dbolt
+one anchor english	s1 s3	271:18vf7j5
+one anchor round	s1 s3	271:sxfpo3
+one anchor kite	s1 s3	269:w9fz0p
+one bell heater	s1 s3	265:1afdrw1
+one bell spanish	s1 s3	267:t5p8wh
+one bell french	s1 s3	267:8rixlz
+one bell swiss	s1 s3	267:1h4rs7d
+one bell english	s1 s3	267:eq3cp9
+one bell round	s1 s3	267:czzn5n
+one bell kite	s1 s3	265:1uroy01
+one crescent heater	s1 s3	277:1wj0cid
+one crescent spanish	s1 s3	279:14aaku5
+one crescent french	s1 s3	279:1enmd3n
+one crescent swiss	s1 s3	279:1s09n99
+one crescent english	s1 s3	279:162lv5r
+one crescent round	s1 s3	279:92hes7
+one crescent kite	s1 s3	305:yfvyyx
+one crown heater	s1 s3	267:1u5v3aj
+one crown spanish	s1 s3	269:xhh5ft
+one crown french	s1 s3	269:yama4p
+one crown swiss	s1 s3	269:14ftfm1
+one crown english	s1 s3	269:1rnzseh
+one crown round	s1 s3	269:3vkd2d
+one crown kite	s1 s3	267:1fc2xq1
+one crystal heater	s1 s3	271:qgpwgp
+one crystal spanish	s1 s3	273:1cel62h
+one crystal french	s1 s3	273:2wlqpt
+one crystal swiss	s1 s3	273:k4hh81
+one crystal english	s1 s3	273:hc08bx
+one crystal round	s1 s3	273:122v0qh
+one crystal kite	s1 s3	271:1bxn5gj
+one harp heater	s1 s3	265:modach
+one harp spanish	s1 s3	267:17divyx
+one harp french	s1 s3	267:k1e25r
+one harp swiss	s1 s3	267:cz6r9l
+one harp english	s1 s3	277:1x4m0pp
+one harp round	s1 s3	267:2wtgxf
+one harp kite	s1 s3	265:1f1dkqx
+one heart heater	s1 s3	273:1i5vp11
+one heart spanish	s1 s3	299:1amnq15
+one heart french	s1 s3	301:7dsv2p
+one heart swiss	s1 s3	275:sqbbt7
+one heart english	s1 s3	275:l6wxzt
+one heart round	s1 s3	275:1tdng8n
+one heart kite	s1 s3	273:1p4w2lx
+one horn heater	s1 s3	265:7we4i9
+one horn spanish	s1 s3	267:ly5bw9
+one horn french	s1 s3	267:1nhen5r
+one horn swiss	s1 s3	267:yy0iyx
+one horn english	s1 s3	267:dhdxtp
+one horn round	s1 s3	267:cx29xf
+one horn kite	s1 s3	265:1uu83c9
+one horseshoe heater	s1 s3	305:1gq2ny5
+one horseshoe spanish	s1 s3	283:1ak9axl
+one horseshoe french	s1 s3	283:12idaix
+one horseshoe swiss	s1 s3	283:127qo57
+one horseshoe english	s1 s3	307:1uznv5r
+one horseshoe round	s1 s3	307:qsety7
+one horseshoe kite	s1 s3	281:189mn0x
+one key heater	s1 s3	293:8ddpsp
+one key spanish	s1 s3	295:1049fqz
+one key french	s1 s3	295:ofyecz
+one key swiss	s1 s3	271:1m16vp1
+one key english	s1 s3	295:m4kigh
+one key round	s1 s3	295:x8xelb
+one key kite	s1 s3	269:wituit
+one mountain heater	s1 s3	285:onvfrd
+one mountain spanish	s1 s3	291:c4hl9d
+one mountain french	s1 s3	275:3i1aa3
+one mountain swiss	s1 s3	293:pcz08p
+one mountain english	s1 s3	287:12z5y6r
+one mountain round	s1 s3	293:1wgc9vt
+one mountain kite	s1 s3	291:e1a9tn
+one shell heater	s1 s3	267:udst0p
+one shell spanish	s1 s3	269:1y19w8p
+one shell french	s1 s3	269:knbne1
+one shell swiss	s1 s3	269:1vyhct5
+one shell english	s1 s3	269:17ro5jx
+one shell round	s1 s3	269:1uitktd
+one shell kite	s1 s3	267:68xsd7
+one ship heater	s1 s3	265:65agrp
+one ship spanish	s1 s3	267:qkojoj
+one ship french	s1 s3	267:f3d9p5
+one ship swiss	s1 s3	267:19j6ltv
+one ship english	s1 s3	267:1nklk2b
+one ship round	s1 s3	267:u5i8zd
+one ship kite	s1 s3	265:16nad2x
+one star heater	s1 s3	271:6rwljh
+one star spanish	s1 s3	273:1f60rx9
+one star french	s1 s3	273:4kvyud
+one star swiss	s1 s3	273:10lz5xt
+one star english	s1 s3	273:h2lodh
+one star round	s1 s3	273:h7f649
+one star kite	s1 s3	271:1qrckqj
+one sun heater	s1 s3	293:1t22cgt
+one sun spanish	s1 s3	271:tohzop
+one sun french	s1 s3	271:12ebsab
+one sun swiss	s1 s3	295:1mxvzuj
+one sun english	s1 s3	295:104el8b
+one sun round	s1 s3	271:48c2x5
+one sun kite	s1 s3	293:14c37z9
+one tower heater	s1 s3	267:s07teb
+one tower spanish	s1 s3	269:1gfdiph
+one tower french	s1 s3	269:r34hup
+one tower swiss	s1 s3	269:epme5
+one tower english	s1 s3	277:z84i95
+one tower round	s1 s3	287:1m74iff
+one tower kite	s1 s3	267:1uc2999
+one wheel heater	s1 s3	271:150g30p
+one wheel spanish	s1 s3	273:1tks0up
+one wheel french	s1 s3	273:mn687x
+one wheel swiss	s1 s3	273:9fez1t
+one wheel english	s1 s3	273:1e0lx3h
+one wheel round	s1 s3	273:1io2d0p
+one wheel kite	s1 s3	299:1a8om9
+three acorn heater	s1 s3	371:1qv7z4x
+three acorn spanish	s1 s3	371:qes2bn
+three acorn french	s1 s3	371:1vtnsvd
+three acorn swiss	s1 s3	371:1heoqtr
+three acorn english	s1 s3	371:bfe6tr
+three acorn round	s1 s3	371:1qicyyh
+three acorn kite	s1 s3	371:7atlhx
+three clover heater	s1 s3	385:7ukoll
+three clover spanish	s1 s3	391:1h22jf
+three clover french	s1 s3	391:1psaop5
+three clover swiss	s1 s3	441:h7cos1
+three clover english	s1 s3	469:s1l7yd
+three clover round	s1 s3	391:1f1szt
+three clover kite	s1 s3	391:8x863p
+three grapes heater	s1 s3	373:1wohohd
+three grapes spanish	s1 s3	373:13ejctl
+three grapes french	s1 s3	373:1q2dk31
+three grapes swiss	s1 s3	373:1l18wqx
+three grapes english	s1 s3	373:1l8egqx
+three grapes round	s1 s3	373:55teoh
+three grapes kite	s1 s3	373:pngaqx
+three lily heater	s1 s3	369:1bny7wt
+three lily spanish	s1 s3	369:vqymv5
+three lily french	s1 s3	369:1c6fz31
+three lily swiss	s1 s3	369:hxsiyx
+three lily english	s1 s3	369:104gynt
+three lily round	s1 s3	369:1rjstkx
+three lily kite	s1 s3	369:nrj27p
+three oakLeaf heater	s1 s3	471:dcs6d9
+three oakLeaf spanish	s1 s3	393:1cbe0p5
+three oakLeaf french	s1 s3	393:jneb65
+three oakLeaf swiss	s1 s3	419:z60wq3
+three oakLeaf english	s1 s3	393:du3fbt
+three oakLeaf round	s1 s3	393:14bd23h
+three oakLeaf kite	s1 s3	393:y1dadl
+three rose heater	s1 s3	381:1lcjx21
+three rose spanish	s1 s3	465:18mftop
+three rose french	s1 s3	465:wi4fth
+three rose swiss	s1 s3	381:17e74f5
+three rose english	s1 s3	381:1ctzya9
+three rose round	s1 s3	381:qk3fyp
+three rose kite	s1 s3	381:dm7pnt
+three thistle heater	s1 s3	387:1tt7s9z
+three thistle spanish	s1 s3	393:c8oey9
+three thistle french	s1 s3	393:h59op
+three thistle swiss	s1 s3	391:1wsj315
+three thistle english	s1 s3	419:1blgu9t
+three thistle round	s1 s3	393:puwzyx
+three thistle kite	s1 s3	393:1k1ukb1
+three tree heater	s1 s3	369:1jp2zi5
+three tree spanish	s1 s3	369:mgjym1
+three tree french	s1 s3	369:1c34e8h
+three tree swiss	s1 s3	369:16aw2rt
+three tree english	s1 s3	369:bmg5gh
+three tree round	s1 s3	369:167g69x
+three tree kite	s1 s3	369:77fx99
+three tulip heater	s1 s3	383:n0cz61
+three tulip spanish	s1 s3	467:ag0no7
+three tulip french	s1 s3	467:ptchtt
+three tulip swiss	s1 s3	387:zczsfv
+three tulip english	s1 s3	389:x40uf9
+three tulip round	s1 s3	389:ulakq1
+three tulip kite	s1 s3	389:85ztwh
+three wheat heater	s1 s3	383:h29zft
+three wheat spanish	s1 s3	467:na276z
+three wheat french	s1 s3	467:1cx0ebd
+three wheat swiss	s1 s3	439:1k762tz
+three wheat english	s1 s3	465:4l1ush
+three wheat round	s1 s3	389:1mh25mt
+three wheat kite	s1 s3	389:rcs485
+three bee heater	s1 s3	379:1qr6b6p
+three bee spanish	s1 s3	463:mr9rqr
+three bee french	s1 s3	463:lkp6il
+three bee swiss	s1 s3	383:yazf3z
+three bee english	s1 s3	385:e1dasl
+three bee round	s1 s3	385:1i2g21l
+three bee kite	s1 s3	385:1n5g6tl
+three eagle heater	s1 s3	371:38nf93
+three eagle spanish	s1 s3	371:peks7l
+three eagle french	s1 s3	371:1w6wow7
+three eagle swiss	s1 s3	371:1ri9t4p
+three eagle english	s1 s3	371:1yor9o1
+three eagle round	s1 s3	371:yzfiyb
+three eagle kite	s1 s3	371:1jv9pfj
+three fish heater	s1 s3	369:1duupfp
+three fish spanish	s1 s3	369:hcgaqh
+three fish french	s1 s3	369:j7wsq5
+three fish swiss	s1 s3	369:d8lip5
+three fish english	s1 s3	369:7aszfl
+three fish round	s1 s3	369:1l9godh
+three fish kite	s1 s3	369:9xrejl
+three lion heater	s1 s3	369:4q02r5
+three lion spanish	s1 s3	369:1d9d3qp
+three lion french	s1 s3	369:1rg16zl
+three lion swiss	s1 s3	369:edhwyh
+three lion english	s1 s3	369:ylat81
+three lion round	s1 s3	369:s1ibyh
+three lion kite	s1 s3	369:9kj0bx
+three owl heater	s1 s3	379:p4e7yx
+three owl spanish	s1 s3	385:i6tsv1
+three owl french	s1 s3	385:1azgt05
+three owl swiss	s1 s3	383:1j8lzgr
+three owl english	s1 s3	411:1fjx0jz
+three owl round	s1 s3	385:1qptrx
+three owl kite	s1 s3	385:1iqrqih
+three stag heater	s1 s3	465:1tkw3r1
+three stag spanish	s1 s3	387:1dbja89
+three stag french	s1 s3	387:1ppdac7
+three stag swiss	s1 s3	413:q6vsah
+three stag english	s1 s3	387:1k3f3dv
+three stag round	s1 s3	393:7ynfqp
+three stag kite	s1 s3	387:4cljpb
+three swan heater	s1 s3	369:13wlz2h
+three swan spanish	s1 s3	369:eedjh
+three swan french	s1 s3	369:10iz575
+three swan swiss	s1 s3	369:rha6h
+three swan english	s1 s3	369:xokgnl
+three swan round	s1 s3	369:1pqtp2l
+three swan kite	s1 s3	369:hkwwch
+three wolf heater	s1 s3	369:1adgosx
+three wolf spanish	s1 s3	369:1etr6i1
+three wolf french	s1 s3	369:apwpsl
+three wolf swiss	s1 s3	369:18sat89
+three wolf english	s1 s3	369:k7jjpl
+three wolf round	s1 s3	369:u6v1a1
+three wolf kite	s1 s3	369:13i2hqx
+three anchor heater	s1 s3	373:78ao09
+three anchor spanish	s1 s3	373:rfuoe9
+three anchor french	s1 s3	373:13h7gid
+three anchor swiss	s1 s3	373:14nanid
+three anchor english	s1 s3	373:xwca0t
+three anchor round	s1 s3	373:1oh837l
+three anchor kite	s1 s3	373:1b93vap
+three bell heater	s1 s3	369:19hwgsx
+three bell spanish	s1 s3	369:8o1av1
+three bell french	s1 s3	369:jkjoup
+three bell swiss	s1 s3	369:i8aoup
+three bell english	s1 s3	369:10kxb8h
+three bell round	s1 s3	369:132p1cd
+three bell kite	s1 s3	369:139a8o9
+three crescent heater	s1 s3	389:1qhg30t
+three crescent spanish	s1 s3	473:13npzy1
+three crescent french	s1 s3	473:1fnvj3d
+three crescent swiss	s1 s3	389:1jcf5dl
+three crescent english	s1 s3	389:54hatp
+three crescent round	s1 s3	389:1r1blnx
+three crescent kite	s1 s3	389:jj9vsd
+three crown heater	s1 s3	371:x1vjah
+three crown spanish	s1 s3	371:1icoben
+three crown french	s1 s3	371:ow6g91
+three crown swiss	s1 s3	371:i5wh3v
+three crown english	s1 s3	371:ovj48j
+three crown round	s1 s3	371:bcfdqp
+three crown kite	s1 s3	371:bku2rt
+three crystal heater	s1 s3	375:1i0rf3j
+three crystal spanish	s1 s3	375:17gay2h
+three crystal french	s1 s3	375:1iv6ll3
+three crystal swiss	s1 s3	375:18vyspd
+three crystal english	s1 s3	375:1el6ivd
+three crystal round	s1 s3	375:1rxhob3
+three crystal kite	s1 s3	375:25w6uj
+three harp heater	s1 s3	369:18ug5w9
+three harp spanish	s1 s3	369:11p5olx
+three harp french	s1 s3	369:upnuzl
+three harp swiss	s1 s3	369:1f6bwsp
+three harp english	s1 s3	369:1ytgggh
+three harp round	s1 s3	393:ynznzt
+three harp kite	s1 s3	369:1frnb7t
+three heart heater	s1 s3	383:1d9syol
+three heart spanish	s1 s3	389:q20561
+three heart french	s1 s3	389:1fzxckt
+three heart swiss	s1 s3	387:17b7t3f
+three heart english	s1 s3	389:wdhfhh
+three heart round	s1 s3	389:13y4pg9
+three heart kite	s1 s3	389:169i0q5
+three horn heater	s1 s3	369:1d9dkex
+three horn spanish	s1 s3	369:1tw131h
+three horn french	s1 s3	369:1wn3mm9
+three horn swiss	s1 s3	369:1xr4bfd
+three horn english	s1 s3	369:ulagf5
+three horn round	s1 s3	369:tsjjod
+three horn kite	s1 s3	369:1y49j0p
+three horseshoe heater	s1 s3	391:12u553d
+three horseshoe spanish	s1 s3	397:n1rl8x
+three horseshoe french	s1 s3	397:ydt3qx
+three horseshoe swiss	s1 s3	395:zis7rb
+three horseshoe english	s1 s3	423:xepmk7
+three horseshoe round	s1 s3	397:gtt6f1
+three horseshoe kite	s1 s3	397:znmen9
+three key heater	s1 s3	379:lc0suh
+three key spanish	s1 s3	463:hrrrpv
+three key french	s1 s3	463:1bdt5sx
+three key swiss	s1 s3	435:1wjtz3b
+three key english	s1 s3	461:1dll07l
+three key round	s1 s3	385:plgjcl
+three key kite	s1 s3	385:1j3b4jh
+three mountain heater	s1 s3	377:5ps80x
+three mountain spanish	s1 s3	377:1diym55
+three mountain french	s1 s3	377:xyom4h
+three mountain swiss	s1 s3	377:29d4lx
+three mountain english	s1 s3	377:zimv1p
+three mountain round	s1 s3	377:184q0tl
+three mountain kite	s1 s3	377:14rui25
+three shell heater	s1 s3	371:kvv80v
+three shell spanish	s1 s3	371:12l71yh
+three shell french	s1 s3	371:1cf8ksv
+three shell swiss	s1 s3	371:1e342ft
+three shell english	s1 s3	371:x6j9rt
+three shell round	s1 s3	371:1idpih3
+three shell kite	s1 s3	371:1pk6isz
+three ship heater	s1 s3	369:1r26e05
+three ship spanish	s1 s3	369:izcx8l
+three ship french	s1 s3	369:m5hsk1
+three ship swiss	s1 s3	369:1fi1mfx
+three ship english	s1 s3	369:1qllmi5
+three ship round	s1 s3	369:zotowx
+three ship kite	s1 s3	369:ywmlbt
+three star heater	s1 s3	381:2dnm71
+three star spanish	s1 s3	465:jbasm5
+three star french	s1 s3	465:69sb55
+three star swiss	s1 s3	385:1765mqx
+three star english	s1 s3	387:nzflu7
+three star round	s1 s3	387:25v5m1
+three star kite	s1 s3	387:38j3dx
+three sun heater	s1 s3	379:le8y9t
+three sun spanish	s1 s3	385:ozula1
+three sun french	s1 s3	385:eqn1gx
+three sun swiss	s1 s3	383:d56xhb
+three sun english	s1 s3	411:2xu4fr
+three sun round	s1 s3	385:1wudxx5
+three sun kite	s1 s3	385:rf7mg5
+three tower heater	s1 s3	371:13sv2jx
+three tower spanish	s1 s3	371:tnevdr
+three tower french	s1 s3	371:1bf5jc9
+three tower swiss	s1 s3	371:1gomhkb
+three tower english	s1 s3	371:1wphz3v
+three tower round	s1 s3	389:14qz4mp
+three tower kite	s1 s3	371:1bb7vtt
+three wheel heater	s1 s3	383:1wgyih3
+three wheel spanish	s1 s3	467:186bzvt
+three wheel french	s1 s3	467:imlmwb
+three wheel swiss	s1 s3	383:1jhmckp
+three wheel english	s1 s3	383:1fwmy5f
+three wheel round	s1 s3	383:niikfv
+three wheel kite	s1 s3	383:3g7l5z
+countered acorn heater	s1 s2 s3 s6	763:1shkva1
+countered acorn spanish	s1 s2 s3 s6	767:xw3opz
+countered acorn french	s1 s2 s3 s6	767:qei7tl
+countered acorn swiss	s1 s2 s3 s6	767:s1y39j
+countered acorn english	s1 s2 s3 s6	767:1a7ublb
+countered acorn round	s1 s2 s3 s6	767:11bx7fh
+countered acorn kite	s1 s2 s3 s6	763:1832fx7
+countered clover heater	s1 s2 s3 s6	827:184opjf
+countered clover spanish	s1 s2 s3 s6	783:bgk3yv
+countered clover french	s1 s2 s3 s6	783:xr7izp
+countered clover swiss	s1 s2 s3 s6	831:1fjkz91
+countered clover english	s1 s2 s3 s6	831:1pc6eux
+countered clover round	s1 s2 s3 s6	783:6wwa5f
+countered clover kite	s1 s2 s3 s6	779:2116t3
+countered grapes heater	s1 s2 s3 s6	762:1h4n910
+countered grapes spanish	s1 s2 s3 s6	766:hbrvge
+countered grapes french	s1 s2 s3 s6	766:hvk7a4
+countered grapes swiss	s1 s2 s3 s6	766:15yapym
+countered grapes english	s1 s2 s3 s6	766:1ckd716
+countered grapes round	s1 s2 s3 s6	766:e173v0
+countered grapes kite	s1 s2 s3 s6	762:omhkdy
+countered lily heater	s1 s2 s3 s6	759:1jr2cdf
+countered lily spanish	s1 s2 s3 s6	763:1gx57ux
+countered lily french	s1 s2 s3 s6	763:9o3aff
+countered lily swiss	s1 s2 s3 s6	763:16aikx5
+countered lily english	s1 s2 s3 s6	763:1p2flzt
+countered lily round	s1 s2 s3 s6	763:1ql67zj
+countered lily kite	s1 s2 s3 s6	759:1cmivnx
+countered oakLeaf heater	s1 s2 s3 s6	783:1erwqid
+countered oakLeaf spanish	s1 s2 s3 s6	835:1xut7x5
+countered oakLeaf french	s1 s2 s3 s6	835:1yo2ttt
+countered oakLeaf swiss	s1 s2 s3 s6	787:jjl5bl
+countered oakLeaf english	s1 s2 s3 s6	787:1kdfh07
+countered oakLeaf round	s1 s2 s3 s6	787:y8xe8z
+countered oakLeaf kite	s1 s2 s3 s6	783:1f9rptx
+countered rose heater	s1 s2 s3 s6	767:joticr
+countered rose spanish	s1 s2 s3 s6	771:1fm8fgz
+countered rose french	s1 s2 s3 s6	771:2khgs9
+countered rose swiss	s1 s2 s3 s6	771:ky0er7
+countered rose english	s1 s2 s3 s6	771:ijwect
+countered rose round	s1 s2 s3 s6	771:2sp4r9
+countered rose kite	s1 s2 s3 s6	823:zqu9qf
+countered thistle heater	s1 s2 s3 s6	826:npkhza
+countered thistle spanish	s1 s2 s3 s6	782:1u4ynxq
+countered thistle french	s1 s2 s3 s6	782:9rngp8
+countered thistle swiss	s1 s2 s3 s6	830:h07sgs
+countered thistle english	s1 s2 s3 s6	830:5wtydo
+countered thistle round	s1 s2 s3 s6	782:1i0py56
+countered thistle kite	s1 s2 s3 s6	826:c7r9g
+countered tree heater	s1 s2 s3 s6	754:e6o5t0
+countered tree spanish	s1 s2 s3 s6	758:oxspva
+countered tree french	s1 s2 s3 s6	758:x3wfek
+countered tree swiss	s1 s2 s3 s6	758:tzz6iu
+countered tree english	s1 s2 s3 s6	758:1bdun3u
+countered tree round	s1 s2 s3 s6	758:umd4n0
+countered tree kite	s1 s2 s3 s6	754:bgkgli
+countered tulip heater	s1 s2 s3 s6	775:dph8v7
+countered tulip spanish	s1 s2 s3 s6	779:s1wgh
+countered tulip french	s1 s2 s3 s6	779:nc5e7t
+countered tulip swiss	s1 s2 s3 s6	779:7hxblv
+countered tulip english	s1 s2 s3 s6	779:tpf1at
+countered tulip round	s1 s2 s3 s6	779:no8sjr
+countered tulip kite	s1 s2 s3 s6	775:106ges5
+countered wheat heater	s1 s2 s3 s6	823:1ggcmm5
+countered wheat spanish	s1 s2 s3 s6	827:nl4fwd
+countered wheat french	s1 s2 s3 s6	827:op0qmt
+countered wheat swiss	s1 s2 s3 s6	779:ile3hn
+countered wheat english	s1 s2 s3 s6	827:11gt6g7
+countered wheat round	s1 s2 s3 s6	827:nko54p
+countered wheat kite	s1 s2 s3 s6	775:12n3omt
+countered bee heater	s1 s2 s3 s6	767:1b2muaf
+countered bee spanish	s1 s2 s3 s6	771:mfusfx
+countered bee french	s1 s2 s3 s6	771:13l39hh
+countered bee swiss	s1 s2 s3 s6	771:tnaxd7
+countered bee english	s1 s2 s3 s6	771:1xrxe3t
+countered bee round	s1 s2 s3 s6	783:124s2qb
+countered bee kite	s1 s2 s3 s6	767:1u1usqt
+countered eagle heater	s1 s2 s3 s6	758:hjbew8
+countered eagle spanish	s1 s2 s3 s6	762:u1hl52
+countered eagle french	s1 s2 s3 s6	762:xoqoww
+countered eagle swiss	s1 s2 s3 s6	762:6u1k3i
+countered eagle english	s1 s2 s3 s6	762:163ltmq
+countered eagle round	s1 s2 s3 s6	762:1m0jwko
+countered eagle kite	s1 s2 s3 s6	758:1ijfshy
+countered fish heater	s1 s2 s3 s6	759:ocpqan
+countered fish spanish	s1 s2 s3 s6	763:182452d
+countered fish french	s1 s2 s3 s6	763:y41atz
+countered fish swiss	s1 s2 s3 s6	763:sdgjql
+countered fish english	s1 s2 s3 s6	783:lqgn2b
+countered fish round	s1 s2 s3 s6	763:oo7wir
+countered fish kite	s1 s2 s3 s6	759:20nmm9
+countered lion heater	s1 s2 s3 s6	754:mgmi2k
+countered lion spanish	s1 s2 s3 s6	758:19isshu
+countered lion french	s1 s2 s3 s6	758:11eevc4
+countered lion swiss	s1 s2 s3 s6	758:10qvdfe
+countered lion english	s1 s2 s3 s6	758:r5rnny
+countered lion round	s1 s2 s3 s6	758:1g1es
+countered lion kite	s1 s2 s3 s6	754:4zuw9m
+countered owl heater	s1 s2 s3 s6	810:1fmblri
+countered owl spanish	s1 s2 s3 s6	766:gl1tzw
+countered owl french	s1 s2 s3 s6	766:ve0owk
+countered owl swiss	s1 s2 s3 s6	786:ggvosk
+countered owl english	s1 s2 s3 s6	814:101z0ms
+countered owl round	s1 s2 s3 s6	814:1j7eimo
+countered owl kite	s1 s2 s3 s6	762:dg4b6y
+countered stag heater	s1 s2 s3 s6	766:17d4v6y
+countered stag spanish	s1 s2 s3 s6	818:op1uki
+countered stag french	s1 s2 s3 s6	818:we9n9a
+countered stag swiss	s1 s2 s3 s6	770:1lpynie
+countered stag english	s1 s2 s3 s6	770:1cwr13c
+countered stag round	s1 s2 s3 s6	818:17q042o
+countered stag kite	s1 s2 s3 s6	766:7gl1de
+countered swan heater	s1 s2 s3 s6	770:1l8gwde
+countered swan spanish	s1 s2 s3 s6	758:1i9ftsk
+countered swan french	s1 s2 s3 s6	758:1x3sh56
+countered swan swiss	s1 s2 s3 s6	794:xrea0u
+countered swan english	s1 s2 s3 s6	782:ztowoa
+countered swan round	s1 s2 s3 s6	794:z5jqf4
+countered swan kite	s1 s2 s3 s6	790:1atznwe
+countered wolf heater	s1 s2 s3 s6	774:1dqtrvy
+countered wolf spanish	s1 s2 s3 s6	758:1pv9f9a
+countered wolf french	s1 s2 s3 s6	758:szai78
+countered wolf swiss	s1 s2 s3 s6	758:outn4u
+countered wolf english	s1 s2 s3 s6	766:1344kow
+countered wolf round	s1 s2 s3 s6	758:4h1u84
+countered wolf kite	s1 s2 s3 s6	790:10fwfho
+countered anchor heater	s1 s2 s3 s6	767:1lydro5
+countered anchor spanish	s1 s2 s3 s6	771:k6pw47
+countered anchor french	s1 s2 s3 s6	771:oqt0c1
+countered anchor swiss	s1 s2 s3 s6	771:11d055z
+countered anchor english	s1 s2 s3 s6	771:1aq93yj
+countered anchor round	s1 s2 s3 s6	771:2q3cfd
+countered anchor kite	s1 s2 s3 s6	767:rb1f67
+countered bell heater	s1 s2 s3 s6	759:11i8wvx
+countered bell spanish	s1 s2 s3 s6	763:z4127b
+countered bell french	s1 s2 s3 s6	763:1hobtwd
+countered bell swiss	s1 s2 s3 s6	763:nl473r
+countered bell english	s1 s2 s3 s6	763:w80g5n
+countered bell round	s1 s2 s3 s6	763:owr2k5
+countered bell kite	s1 s2 s3 s6	759:shykvv
+countered crescent heater	s1 s2 s3 s6	783:jo0f0z
+countered crescent spanish	s1 s2 s3 s6	787:ooanzf
+countered crescent french	s1 s2 s3 s6	787:nohdkx
+countered crescent swiss	s1 s2 s3 s6	787:d94j7f
+countered crescent english	s1 s2 s3 s6	787:r6hlnh
+countered crescent round	s1 s2 s3 s6	787:1g00hl9
+countered crescent kite	s1 s2 s3 s6	839:tj6sbr
+countered crown heater	s1 s2 s3 s6	763:pkia4h
+countered crown spanish	s1 s2 s3 s6	767:1pv3x1z
+countered crown french	s1 s2 s3 s6	767:3no03p
+countered crown swiss	s1 s2 s3 s6	767:utzqvj
+countered crown english	s1 s2 s3 s6	767:bpvv3z
+countered crown round	s1 s2 s3 s6	767:135looh
+countered crown kite	s1 s2 s3 s6	763:1nqxctz
+countered crystal heater	s1 s2 s3 s6	771:tirxnr
+countered crystal spanish	s1 s2 s3 s6	775:8db2tl
+countered crystal french	s1 s2 s3 s6	775:16oh607
+countered crystal swiss	s1 s2 s3 s6	775:19pk42h
+countered crystal english	s1 s2 s3 s6	775:xyk51
+countered crystal round	s1 s2 s3 s6	775:7il72f
+countered crystal kite	s1 s2 s3 s6	771:13yz9yl
+countered harp heater	s1 s2 s3 s6	754:10mo9fa
+countered harp spanish	s1 s2 s3 s6	758:45dwvw
+countered harp french	s1 s2 s3 s6	758:1a4laru
+countered harp swiss	s1 s2 s3 s6	758:ru8790
+countered harp english	s1 s2 s3 s6	778:1uqwbpa
+countered harp round	s1 s2 s3 s6	758:1mx81a6
+countered harp kite	s1 s2 s3 s6	754:k7xmao
+countered heart heater	s1 s2 s3 s6	775:4lbzdl
+countered heart spanish	s1 s2 s3 s6	827:v8x5hz
+countered heart french	s1 s2 s3 s6	831:1no0egr
+countered heart swiss	s1 s2 s3 s6	779:p10so1
+countered heart english	s1 s2 s3 s6	779:kp56ev
+countered heart round	s1 s2 s3 s6	779:1hnxkr5
+countered heart kite	s1 s2 s3 s6	775:4mmfmj
+countered horn heater	s1 s2 s3 s6	754:16gu52u
+countered horn spanish	s1 s2 s3 s6	758:1wckl8c
+countered horn french	s1 s2 s3 s6	758:1lstr4a
+countered horn swiss	s1 s2 s3 s6	758:1ywt6lw
+countered horn english	s1 s2 s3 s6	758:nwbw1w
+countered horn round	s1 s2 s3 s6	758:1isow5a
+countered horn kite	s1 s2 s3 s6	754:i4sazk
+countered horseshoe heater	s1 s2 s3 s6	839:1lqqcar
+countered horseshoe spanish	s1 s2 s3 s6	795:etvo83
+countered horseshoe french	s1 s2 s3 s6	795:129595f
+countered horseshoe swiss	s1 s2 s3 s6	795:1g8hr4p
+countered horseshoe english	s1 s2 s3 s6	843:1b42qkl
+countered horseshoe round	s1 s2 s3 s6	843:1qg2wbx
+countered horseshoe kite	s1 s2 s3 s6	791:1gm7iwx
+countered key heater	s1 s2 s3 s6	815:109nwzx
+countered key spanish	s1 s2 s3 s6	819:j8f985
+countered key french	s1 s2 s3 s6	819:kpr1ut
+countered key swiss	s1 s2 s3 s6	771:i7n2fn
+countered key english	s1 s2 s3 s6	819:1lw7nif
+countered key round	s1 s2 s3 s6	819:vdy6vl
+countered key kite	s1 s2 s3 s6	767:18gwzat
+countered mountain heater	s1 s2 s3 s6	794:1ihwj2o
+countered mountain spanish	s1 s2 s3 s6	806:1udhkrs
+countered mountain french	s1 s2 s3 s6	774:11mwx4m
+countered mountain swiss	s1 s2 s3 s6	810:18f5rhq
+countered mountain english	s1 s2 s3 s6	798:104b9fm
+countered mountain round	s1 s2 s3 s6	810:1oxownc
+countered mountain kite	s1 s2 s3 s6	806:wdr9oe
+countered shell heater	s1 s2 s3 s6	763:myd307
+countered shell spanish	s1 s2 s3 s6	767:zuqajt
+countered shell french	s1 s2 s3 s6	767:au8puv
+countered shell swiss	s1 s2 s3 s6	767:19gfn5l
+countered shell english	s1 s2 s3 s6	767:1mpgtn9
+countered shell round	s1 s2 s3 s6	767:1vnixhb
+countered shell kite	s1 s2 s3 s6	763:q0adad
+countered ship heater	s1 s2 s3 s6	754:rlea6o
+countered ship spanish	s1 s2 s3 s6	758:d6nyd6
+countered ship french	s1 s2 s3 s6	758:1jenq94
+countered ship swiss	s1 s2 s3 s6	758:15sidkq
+countered ship english	s1 s2 s3 s6	758:t49oi6
+countered ship round	s1 s2 s3 s6	758:g0055c
+countered ship kite	s1 s2 s3 s6	754:16xukk2
+countered star heater	s1 s2 s3 s6	771:10ao4dv
+countered star spanish	s1 s2 s3 s6	775:1jsmpcp
+countered star french	s1 s2 s3 s6	775:1ua0v6d
+countered star swiss	s1 s2 s3 s6	775:1c7x91j
+countered star english	s1 s2 s3 s6	775:mn0ss5
+countered star round	s1 s2 s3 s6	775:179ajsv
+countered star kite	s1 s2 s3 s6	771:1hnkyc9
+countered sun heater	s1 s2 s3 s6	810:1fkp1i0
+countered sun spanish	s1 s2 s3 s6	766:d1fn0w
+countered sun french	s1 s2 s3 s6	766:178uo4m
+countered sun swiss	s1 s2 s3 s6	814:18d1cs2
+countered sun english	s1 s2 s3 s6	814:ea5nh6
+countered sun round	s1 s2 s3 s6	766:1x6pvwc
+countered sun kite	s1 s2 s3 s6	810:1i1208a
+countered tower heater	s1 s2 s3 s6	758:1d9npji
+countered tower spanish	s1 s2 s3 s6	762:k1jdz4
+countered tower french	s1 s2 s3 s6	762:1nrx46q
+countered tower swiss	s1 s2 s3 s6	762:14hrko8
+countered tower english	s1 s2 s3 s6	778:p6y5ac
+countered tower round	s1 s2 s3 s6	798:832i72
+countered tower kite	s1 s2 s3 s6	758:1uzb3h0
+countered wheel heater	s1 s2 s3 s6	771:nk7uyf
+countered wheel spanish	s1 s2 s3 s6	775:16wdixf
+countered wheel french	s1 s2 s3 s6	775:mi2qg5
+countered wheel swiss	s1 s2 s3 s6	775:17fnzdf
+countered wheel english	s1 s2 s3 s6	775:15wrbk9
+countered wheel round	s1 s2 s3 s6	775:28tp7p
+countered wheel kite	s1 s2 s3 s6	827:dk8m4j
+pointed acorn heater	s1 s3	497:ig3cn1
+pointed acorn spanish	s1 s3	497:1c83qt9
+pointed acorn french	s1 s3	497:1c83qt9
+pointed acorn swiss	s1 s3	557:n1016d
+pointed acorn english	s1 s3	557:10imy4p
+pointed acorn round	s1 s3	589:18n2rbx
+pointed acorn kite	s1 s3	589:k6edpl
+pointed clover heater	s1 s3	517:16tb97h
+pointed clover spanish	s1 s3	517:w0othl
+pointed clover french	s1 s3	517:w0othl
+pointed clover swiss	s1 s3	577:j98g8d
+pointed clover english	s1 s3	577:1moa1bl
+pointed clover round	s1 s3	591:i12s03
+pointed clover kite	s1 s3	585:gf5xll
+pointed grapes heater	s1 s3	499:1arltul
+pointed grapes spanish	s1 s3	499:y6rubn
+pointed grapes french	s1 s3	499:y6rubn
+pointed grapes swiss	s1 s3	559:181bku3
+pointed grapes english	s1 s3	559:1jn16wd
+pointed grapes round	s1 s3	597:snxz5
+pointed grapes kite	s1 s3	585:1dbrxu9
+pointed lily heater	s1 s3	495:gd5y3h
+pointed lily spanish	s1 s3	495:1dumfpz
+pointed lily french	s1 s3	495:1dumfpz
+pointed lily swiss	s1 s3	555:q6oi3f
+pointed lily english	s1 s3	555:nnfgql
+pointed lily round	s1 s3	593:1qvsumt
+pointed lily kite	s1 s3	567:1wov5nn
+pointed oakLeaf heater	s1 s3	571:d5388t
+pointed oakLeaf spanish	s1 s3	571:1f6gwbb
+pointed oakLeaf french	s1 s3	571:1f6gwbb
+pointed oakLeaf swiss	s1 s3	631:1rvyj2f
+pointed oakLeaf english	s1 s3	631:1iunkj5
+pointed oakLeaf round	s1 s3	635:x5llwd
+pointed oakLeaf kite	s1 s3	593:15g2prl
+pointed rose heater	s1 s3	507:hjpzih
+pointed rose spanish	s1 s3	507:ldwzqb
+pointed rose french	s1 s3	507:ldwzqb
+pointed rose swiss	s1 s3	567:1cl6443
+pointed rose english	s1 s3	567:19n9o4d
+pointed rose round	s1 s3	653:grg9tx
+pointed rose kite	s1 s3	593:pko62x
+pointed thistle heater	s1 s3	519:1jp3lh3
+pointed thistle spanish	s1 s3	519:sxxdtl
+pointed thistle french	s1 s3	519:sxxdtl
+pointed thistle swiss	s1 s3	579:1bk7tzx
+pointed thistle english	s1 s3	579:huhvjr
+pointed thistle round	s1 s3	623:vx5val
+pointed thistle kite	s1 s3	617:o1945x
+pointed tree heater	s1 s3	495:xpqhn1
+pointed tree spanish	s1 s3	495:192y8tz
+pointed tree french	s1 s3	495:192y8tz
+pointed tree swiss	s1 s3	555:rsiphr
+pointed tree english	s1 s3	555:1iz3uil
+pointed tree round	s1 s3	593:d5xq0p
+pointed tree kite	s1 s3	587:799z7h
+pointed tulip heater	s1 s3	515:10rjojf
+pointed tulip spanish	s1 s3	515:1mmv7zx
+pointed tulip french	s1 s3	515:1mmv7zx
+pointed tulip swiss	s1 s3	575:1q8rayh
+pointed tulip english	s1 s3	575:1isjgdn
+pointed tulip round	s1 s3	589:7d64cd
+pointed tulip kite	s1 s3	565:vgf5a5
+pointed wheat heater	s1 s3	567:28qkgl
+pointed wheat spanish	s1 s3	567:bk9zcb
+pointed wheat french	s1 s3	567:bk9zcb
+pointed wheat swiss	s1 s3	627:6qfakz
+pointed wheat english	s1 s3	627:16v1wz1
+pointed wheat round	s1 s3	607:1q6r4mx
+pointed wheat kite	s1 s3	649:9m7ivp
+pointed bee heater	s1 s3	511:d0bdvj
+pointed bee spanish	s1 s3	511:zaza59
+pointed bee french	s1 s3	511:zaza59
+pointed bee swiss	s1 s3	571:12r2v79
+pointed bee english	s1 s3	571:6bf1lb
+pointed bee round	s1 s3	585:baqkyx
+pointed bee kite	s1 s3	571:vx5ywd
+pointed eagle heater	s1 s3	497:1ho5yy5
+pointed eagle spanish	s1 s3	497:gv2tv5
+pointed eagle french	s1 s3	497:gv2tv5
+pointed eagle swiss	s1 s3	557:15wc3dh
+pointed eagle english	s1 s3	557:zkoi35
+pointed eagle round	s1 s3	595:1ld65q1
+pointed eagle kite	s1 s3	589:xauo19
+pointed fish heater	s1 s3	495:p171zp
+pointed fish spanish	s1 s3	495:12pr7wz
+pointed fish french	s1 s3	495:12pr7wz
+pointed fish swiss	s1 s3	555:hvi2f7
+pointed fish english	s1 s3	555:8zqmo1
+pointed fish round	s1 s3	593:qi1xgl
+pointed fish kite	s1 s3	587:1nmwe01
+pointed lion heater	s1 s3	495:2f0jpp
+pointed lion spanish	s1 s3	495:bvjze7
+pointed lion french	s1 s3	495:bvjze7
+pointed lion swiss	s1 s3	555:1c8dvlj
+pointed lion english	s1 s3	555:za9xap
+pointed lion round	s1 s3	593:16lfp0t
+pointed lion kite	s1 s3	587:1doih07
+pointed owl heater	s1 s3	511:1pzyodx
+pointed owl spanish	s1 s3	511:ejxjkf
+pointed owl french	s1 s3	511:ejxjkf
+pointed owl swiss	s1 s3	571:1fook1n
+pointed owl english	s1 s3	571:1c9qojl
+pointed owl round	s1 s3	627:17jzozh
+pointed owl kite	s1 s3	593:1ctmlg9
+pointed stag heater	s1 s3	565:1w5mzel
+pointed stag spanish	s1 s3	565:1pdbd9
+pointed stag french	s1 s3	565:1pdbd9
+pointed stag swiss	s1 s3	607:10bp5fx
+pointed stag english	s1 s3	627:1svmzq5
+pointed stag round	s1 s3	653:ne46fp
+pointed stag kite	s1 s3	647:qsmybx
+pointed swan heater	s1 s3	495:192cvef
+pointed swan spanish	s1 s3	495:1jj3dbl
+pointed swan french	s1 s3	495:1jj3dbl
+pointed swan swiss	s1 s3	555:1468rh9
+pointed swan english	s1 s3	555:vubxrv
+pointed swan round	s1 s3	557:11befzh
+pointed swan kite	s1 s3	587:1joaldz
+pointed wolf heater	s1 s3	495:ckvx5p
+pointed wolf spanish	s1 s3	495:3lw80z
+pointed wolf french	s1 s3	495:3lw80z
+pointed wolf swiss	s1 s3	555:2h1hv
+pointed wolf english	s1 s3	555:1ucbqh9
+pointed wolf round	s1 s3	593:hfxtlx
+pointed wolf kite	s1 s3	587:tbymuh
+pointed anchor heater	s1 s3	499:qs1vz3
+pointed anchor spanish	s1 s3	499:qdaxcl
+pointed anchor french	s1 s3	499:qdaxcl
+pointed anchor swiss	s1 s3	559:9notth
+pointed anchor english	s1 s3	559:rfb97f
+pointed anchor round	s1 s3	591:bfzkn1
+pointed anchor kite	s1 s3	591:r6tl9h
+pointed bell heater	s1 s3	495:909mlj
+pointed bell spanish	s1 s3	495:68cla1
+pointed bell french	s1 s3	495:68cla1
+pointed bell swiss	s1 s3	555:1cqecm5
+pointed bell english	s1 s3	555:iufsa3
+pointed bell round	s1 s3	593:6116sp
+pointed bell kite	s1 s3	587:109srpv
+pointed crescent heater	s1 s3	515:1mjvzh5
+pointed crescent spanish	s1 s3	515:1186esv
+pointed crescent french	s1 s3	515:1186esv
+pointed crescent swiss	s1 s3	575:g438ov
+pointed crescent english	s1 s3	575:peszqt
+pointed crescent round	s1 s3	607:1evwc1f
+pointed crescent kite	s1 s3	583:yck3q5
+pointed crown heater	s1 s3	497:1vqeefp
+pointed crown spanish	s1 s3	497:15ypfx1
+pointed crown french	s1 s3	497:15ypfx1
+pointed crown swiss	s1 s3	557:i6eoxp
+pointed crown english	s1 s3	557:821kel
+pointed crown round	s1 s3	589:ltrksx
+pointed crown kite	s1 s3	583:8f7hmz
+pointed crystal heater	s1 s3	501:1s9yunx
+pointed crystal spanish	s1 s3	501:dkxerh
+pointed crystal french	s1 s3	501:dkxerh
+pointed crystal swiss	s1 s3	561:pnrjst
+pointed crystal english	s1 s3	561:1ogy4il
+pointed crystal round	s1 s3	599:9biypl
+pointed crystal kite	s1 s3	573:11zlq9l
+pointed harp heater	s1 s3	495:1ahdblz
+pointed harp spanish	s1 s3	495:1k2uki9
+pointed harp french	s1 s3	495:1k2uki9
+pointed harp swiss	s1 s3	555:nqs3x1
+pointed harp english	s1 s3	555:5sr03
+pointed harp round	s1 s3	593:sf5exx
+pointed harp kite	s1 s3	581:1vpr1xx
+pointed heart heater	s1 s3	567:c3nvqr
+pointed heart spanish	s1 s3	567:ean39l
+pointed heart french	s1 s3	567:ean39l
+pointed heart swiss	s1 s3	627:dhejlx
+pointed heart english	s1 s3	627:acn4d3
+pointed heart round	s1 s3	631:1w3ncgz
+pointed heart kite	s1 s3	649:zz431t
+pointed horn heater	s1 s3	495:1n3myaf
+pointed horn spanish	s1 s3	495:rketxt
+pointed horn french	s1 s3	495:rketxt
+pointed horn swiss	s1 s3	555:144uk5
+pointed horn english	s1 s3	555:li2mkj
+pointed horn round	s1 s3	593:1gtz039
+pointed horn kite	s1 s3	581:120zrjh
+pointed horseshoe heater	s1 s3	523:t3n7sh
+pointed horseshoe spanish	s1 s3	523:1rwxbx7
+pointed horseshoe french	s1 s3	523:1rwxbx7
+pointed horseshoe swiss	s1 s3	583:1qacjhf
+pointed horseshoe english	s1 s3	583:124d5c5
+pointed horseshoe round	s1 s3	637:114j2qp
+pointed horseshoe kite	s1 s3	617:1tfhebp
+pointed key heater	s1 s3	563:xyk7ul
+pointed key spanish	s1 s3	563:gnhnxv
+pointed key french	s1 s3	563:gnhnxv
+pointed key swiss	s1 s3	623:149z9w3
+pointed key english	s1 s3	623:1s1n7rx
+pointed key round	s1 s3	607:1pdwfe7
+pointed key kite	s1 s3	593:19qfgp5
+pointed mountain heater	s1 s3	503:16s896j
+pointed mountain spanish	s1 s3	503:11k73kd
+pointed mountain french	s1 s3	503:11k73kd
+pointed mountain swiss	s1 s3	563:vllget
+pointed mountain english	s1 s3	563:v495kj
+pointed mountain round	s1 s3	565:6prect
+pointed mountain kite	s1 s3	559:1ktxazx
+pointed shell heater	s1 s3	497:ndkqjp
+pointed shell spanish	s1 s3	497:1ffv8mt
+pointed shell french	s1 s3	497:1ffv8mt
+pointed shell swiss	s1 s3	557:kf9k11
+pointed shell english	s1 s3	557:1um7f31
+pointed shell round	s1 s3	595:qeoxil
+pointed shell kite	s1 s3	589:yjv1kd
+pointed ship heater	s1 s3	495:1rl68xt
+pointed ship spanish	s1 s3	495:2o2zfv
+pointed ship french	s1 s3	495:2o2zfv
+pointed ship swiss	s1 s3	555:1pb5y0v
+pointed ship english	s1 s3	555:y9y6qd
+pointed ship round	s1 s3	587:anrly7
+pointed ship kite	s1 s3	581:aqpy8t
+pointed star heater	s1 s3	513:9vxvk1
+pointed star spanish	s1 s3	513:11jgvft
+pointed star french	s1 s3	513:11jgvft
+pointed star swiss	s1 s3	625:17hg00p
+pointed star english	s1 s3	625:ouwn71
+pointed star round	s1 s3	587:178oof7
+pointed star kite	s1 s3	647:xdhfwz
+pointed sun heater	s1 s3	511:1vkyncl
+pointed sun spanish	s1 s3	511:10iavl7
+pointed sun french	s1 s3	511:10iavl7
+pointed sun swiss	s1 s3	583:1y7v671
+pointed sun english	s1 s3	583:kkg9vz
+pointed sun round	s1 s3	591:1hkabvn
+pointed sun kite	s1 s3	585:xep0rp
+pointed tower heater	s1 s3	497:vz35i5
+pointed tower spanish	s1 s3	497:cgk53h
+pointed tower french	s1 s3	497:cgk53h
+pointed tower swiss	s1 s3	557:xj630p
+pointed tower english	s1 s3	557:1hr4crt
+pointed tower round	s1 s3	575:1ffyuyr
+pointed tower kite	s1 s3	583:1eg6ecd
+pointed wheel heater	s1 s3	509:hobzl1
+pointed wheel spanish	s1 s3	509:btbep
+pointed wheel french	s1 s3	509:btbep
+pointed wheel swiss	s1 s3	569:161s5ep
+pointed wheel english	s1 s3	569:15tay3t
+pointed wheel round	s1 s3	601:1td2sj5
+pointed wheel kite	s1 s3	595:165t57x
+sided acorn heater	s1 s2 s3 s4 s6	877:12c80zb
+sided acorn spanish	s1 s2 s3 s4 s6	882:1czd3vw
+sided acorn french	s1 s2 s3 s4 s6	882:1hihr43
+sided acorn swiss	s1 s2 s3 s4 s6	882:78g71s
+sided acorn english	s1 s2 s3 s4 s6	882:193sgga
+sided acorn round	s1 s2 s3 s4 s6	882:2y1j7h
+sided acorn kite	s1 s2 s3 s4 s6	877:1shjrj4
+sided clover heater	s1 s2 s3 s4 s6	957:1e7np7s
+sided clover spanish	s1 s2 s3 s4 s6	902:161sac8
+sided clover french	s1 s2 s3 s4 s6	902:5r8mrd
+sided clover swiss	s1 s2 s3 s4 s6	962:11ll2y5
+sided clover english	s1 s2 s3 s4 s6	962:afup6f
+sided clover round	s1 s2 s3 s4 s6	902:1nlqhm8
+sided clover kite	s1 s2 s3 s4 s6	897:own26u
+sided grapes heater	s1 s2 s3 s4 s6	882:fcsagm
+sided grapes spanish	s1 s2 s3 s4 s6	887:12fdeq7
+sided grapes french	s1 s2 s3 s4 s6	887:4mbbrg
+sided grapes swiss	s1 s2 s3 s4 s6	887:1jg8y8j
+sided grapes english	s1 s2 s3 s4 s6	887:1b2simp
+sided grapes round	s1 s2 s3 s4 s6	887:sjufqq
+sided grapes kite	s1 s2 s3 s4 s6	882:1ezlmfd
+sided lily heater	s1 s2 s3 s4 s6	872:1aixwza
+sided lily spanish	s1 s2 s3 s4 s6	877:1nlzgyj
+sided lily french	s1 s2 s3 s4 s6	877:26xvwo
+sided lily swiss	s1 s2 s3 s4 s6	877:asczcn
+sided lily english	s1 s2 s3 s4 s6	877:oelut1
+sided lily round	s1 s2 s3 s4 s6	877:2mgvhy
+sided lily kite	s1 s2 s3 s4 s6	872:d4r5a1
+sided oakLeaf heater	s1 s2 s3 s4 s6	902:1qisbx9
+sided oakLeaf spanish	s1 s2 s3 s4 s6	967:krhyof
+sided oakLeaf french	s1 s2 s3 s4 s6	967:ay574l
+sided oakLeaf swiss	s1 s2 s3 s4 s6	907:6v9eqd
+sided oakLeaf english	s1 s2 s3 s4 s6	907:7qei72
+sided oakLeaf round	s1 s2 s3 s4 s6	907:1jy7xcg
+sided oakLeaf kite	s1 s2 s3 s4 s6	902:1oo0721
+sided rose heater	s1 s2 s3 s4 s6	882:8rnhig
+sided rose spanish	s1 s2 s3 s4 s6	887:1kqjf94
+sided rose french	s1 s2 s3 s4 s6	887:19vuqzv
+sided rose swiss	s1 s2 s3 s4 s6	887:ooxq60
+sided rose english	s1 s2 s3 s4 s6	887:seneut
+sided rose round	s1 s2 s3 s4 s6	887:137fdjn
+sided rose kite	s1 s2 s3 s4 s6	952:gh0na2
+sided thistle heater	s1 s2 s3 s4 s6	962:ve4z01
+sided thistle spanish	s1 s2 s3 s4 s6	907:f84amv
+sided thistle french	s1 s2 s3 s4 s6	907:1g3tivo
+sided thistle swiss	s1 s2 s3 s4 s6	967:1r187s6
+sided thistle english	s1 s2 s3 s4 s6	967:16fh62m
+sided thistle round	s1 s2 s3 s4 s6	907:1y4x1x5
+sided thistle kite	s1 s2 s3 s4 s6	962:o18ucy
+sided tree heater	s1 s2 s3 s4 s6	872:v9anmq
+sided tree spanish	s1 s2 s3 s4 s6	877:x2sp5f
+sided tree french	s1 s2 s3 s4 s6	877:1aatbqw
+sided tree swiss	s1 s2 s3 s4 s6	877:cbawhj
+sided tree english	s1 s2 s3 s4 s6	877:167dlml
+sided tree round	s1 s2 s3 s4 s6	877:1q3h6o6
+sided tree kite	s1 s2 s3 s4 s6	872:a5zh91
+sided tulip heater	s1 s2 s3 s4 s6	892:1w46vtm
+sided tulip spanish	s1 s2 s3 s4 s6	897:vwxqud
+sided tulip french	s1 s2 s3 s4 s6	897:l5dbsj
+sided tulip swiss	s1 s2 s3 s4 s6	897:rugf3w
+sided tulip english	s1 s2 s3 s4 s6	897:1o811u7
+sided tulip round	s1 s2 s3 s4 s6	897:tls6j2
+sided tulip kite	s1 s2 s3 s4 s6	892:pkgnc9
+sided wheat heater	s1 s2 s3 s4 s6	952:ka5f7l
+sided wheat spanish	s1 s2 s3 s4 s6	957:3oxnqp
+sided wheat french	s1 s2 s3 s4 s6	957:spkq8f
+sided wheat swiss	s1 s2 s3 s4 s6	897:ccfyco
+sided wheat english	s1 s2 s3 s4 s6	957:r4554u
+sided wheat round	s1 s2 s3 s4 s6	957:bugiwl
+sided wheat kite	s1 s2 s3 s4 s6	892:afqan1
+sided bee heater	s1 s2 s3 s4 s6	882:q8rv76
+sided bee spanish	s1 s2 s3 s4 s6	887:1qsrn49
+sided bee french	s1 s2 s3 s4 s6	887:12wretr
+sided bee swiss	s1 s2 s3 s4 s6	887:moxuxc
+sided bee english	s1 s2 s3 s4 s6	887:l46n77
+sided bee round	s1 s2 s3 s4 s6	902:rodh4e
+sided bee kite	s1 s2 s3 s4 s6	882:1lqa9qh
+sided eagle heater	s1 s2 s3 s4 s6	877:1vixzq8
+sided eagle spanish	s1 s2 s3 s4 s6	882:15p0tl1
+sided eagle french	s1 s2 s3 s4 s6	882:zw2bqa
+sided eagle swiss	s1 s2 s3 s4 s6	882:1tiri5l
+sided eagle english	s1 s2 s3 s4 s6	882:fkyvvr
+sided eagle round	s1 s2 s3 s4 s6	882:103m73s
+sided eagle kite	s1 s2 s3 s4 s6	877:1teic5f
+sided fish heater	s1 s2 s3 s4 s6	872:1amb98o
+sided fish spanish	s1 s2 s3 s4 s6	877:xigozl
+sided fish french	s1 s2 s3 s4 s6	877:nf0th6
+sided fish swiss	s1 s2 s3 s4 s6	877:1uwuvtp
+sided fish english	s1 s2 s3 s4 s6	902:5ck1e2
+sided fish round	s1 s2 s3 s4 s6	877:s5v7b8
+sided fish kite	s1 s2 s3 s4 s6	872:mih187
+sided lion heater	s1 s2 s3 s4 s6	872:169gqpo
+sided lion spanish	s1 s2 s3 s4 s6	877:1j4duc5
+sided lion french	s1 s2 s3 s4 s6	877:16bsava
+sided lion swiss	s1 s2 s3 s4 s6	877:159fdt
+sided lion english	s1 s2 s3 s4 s6	877:17z17zf
+sided lion round	s1 s2 s3 s4 s6	877:1yrb274
+sided lion kite	s1 s2 s3 s4 s6	872:1odch43
+sided owl heater	s1 s2 s3 s4 s6	942:13jl111
+sided owl spanish	s1 s2 s3 s4 s6	887:17rxxo0
+sided owl french	s1 s2 s3 s4 s6	887:1242jrc
+sided owl swiss	s1 s2 s3 s4 s6	912:gbnkkc
+sided owl english	s1 s2 s3 s4 s6	947:zblo0o
+sided owl round	s1 s2 s3 s4 s6	947:56hhl6
+sided owl kite	s1 s2 s3 s4 s6	882:sz4r1z
+sided stag heater	s1 s2 s3 s4 s6	887:vh96ph
+sided stag spanish	s1 s2 s3 s4 s6	952:su8der
+sided stag french	s1 s2 s3 s4 s6	952:b4rj79
+sided stag swiss	s1 s2 s3 s4 s6	892:20zobx
+sided stag english	s1 s2 s3 s4 s6	892:10yrntq
+sided stag round	s1 s2 s3 s4 s6	952:1vxean6
+sided stag kite	s1 s2 s3 s4 s6	887:o48vp1
+sided swan heater	s1 s2 s3 s4 s6	892:1d48wn7
+sided swan spanish	s1 s2 s3 s4 s6	877:womntq
+sided swan french	s1 s2 s3 s4 s6	877:18elsi5
+sided swan swiss	s1 s2 s3 s4 s6	922:1cgw2wt
+sided swan english	s1 s2 s3 s4 s6	907:1ywjvex
+sided swan round	s1 s2 s3 s4 s6	922:gq8xre
+sided swan kite	s1 s2 s3 s4 s6	917:1mznj4j
+sided wolf heater	s1 s2 s3 s4 s6	897:s7y85v
+sided wolf spanish	s1 s2 s3 s4 s6	877:1mym57j
+sided wolf french	s1 s2 s3 s4 s6	877:1kt86os
+sided wolf swiss	s1 s2 s3 s4 s6	877:m5llo3
+sided wolf english	s1 s2 s3 s4 s6	887:jwp3vk
+sided wolf round	s1 s2 s3 s4 s6	877:rdn7nm
+sided wolf kite	s1 s2 s3 s4 s6	917:172yj0y
+sided anchor heater	s1 s2 s3 s4 s6	882:d02h51
+sided anchor spanish	s1 s2 s3 s4 s6	887:2r3eim
+sided anchor french	s1 s2 s3 s4 s6	887:3bshnx
+sided anchor swiss	s1 s2 s3 s4 s6	887:cgyo16
+sided anchor english	s1 s2 s3 s4 s6	887:ola7bw
+sided anchor round	s1 s2 s3 s4 s6	887:e0m8xr
+sided anchor kite	s1 s2 s3 s4 s6	882:182zj2
+sided bell heater	s1 s2 s3 s4 s6	872:6n7ckt
+sided bell spanish	s1 s2 s3 s4 s6	877:1ml9z56
+sided bell french	s1 s2 s3 s4 s6	877:1clg4gx
+sided bell swiss	s1 s2 s3 s4 s6	877:1ccvlku
+sided bell english	s1 s2 s3 s4 s6	877:1kytt0w
+sided bell round	s1 s2 s3 s4 s6	877:12z7jv
+sided bell kite	s1 s2 s3 s4 s6	872:1o8uuja
+sided crescent heater	s1 s2 s3 s4 s6	902:1z0bvys
+sided crescent spanish	s1 s2 s3 s4 s6	907:1plfc0k
+sided crescent french	s1 s2 s3 s4 s6	907:lm1t4n
+sided crescent swiss	s1 s2 s3 s4 s6	907:v7kw5g
+sided crescent english	s1 s2 s3 s4 s6	907:rglazt
+sided crescent round	s1 s2 s3 s4 s6	907:kxy19b
+sided crescent kite	s1 s2 s3 s4 s6	972:1w7o4ym
+sided crown heater	s1 s2 s3 s4 s6	877:lefexx
+sided crown spanish	s1 s2 s3 s4 s6	882:94u5r6
+sided crown french	s1 s2 s3 s4 s6	882:1d8yy7x
+sided crown swiss	s1 s2 s3 s4 s6	882:aypr4u
+sided crown english	s1 s2 s3 s4 s6	882:elcloc
+sided crown round	s1 s2 s3 s4 s6	882:1scwt4b
+sided crown kite	s1 s2 s3 s4 s6	877:l57ep6
+sided crystal heater	s1 s2 s3 s4 s6	887:1tvfv32
+sided crystal spanish	s1 s2 s3 s4 s6	892:6b40b3
+sided crystal french	s1 s2 s3 s4 s6	892:r1n0gw
+sided crystal swiss	s1 s2 s3 s4 s6	892:4jf783
+sided crystal english	s1 s2 s3 s4 s6	892:17ja5gl
+sided crystal round	s1 s2 s3 s4 s6	892:1u3ens2
+sided crystal kite	s1 s2 s3 s4 s6	887:wiys4l
+sided harp heater	s1 s2 s3 s4 s6	872:ze4mxx
+sided harp spanish	s1 s2 s3 s4 s6	877:xkzd1u
+sided harp french	s1 s2 s3 s4 s6	877:uaxxt5
+sided harp swiss	s1 s2 s3 s4 s6	877:19ct5hi
+sided harp english	s1 s2 s3 s4 s6	902:s6gagt
+sided harp round	s1 s2 s3 s4 s6	877:ckh897
+sided harp kite	s1 s2 s3 s4 s6	872:gnxpzi
+sided heart heater	s1 s2 s3 s4 s6	892:qxuvbb
+sided heart spanish	s1 s2 s3 s4 s6	957:1v80ihe
+sided heart french	s1 s2 s3 s4 s6	962:7vt15q
+sided heart swiss	s1 s2 s3 s4 s6	897:14hv71h
+sided heart english	s1 s2 s3 s4 s6	897:6dhige
+sided heart round	s1 s2 s3 s4 s6	897:18dz7nd
+sided heart kite	s1 s2 s3 s4 s6	892:o5twzo
+sided horn heater	s1 s2 s3 s4 s6	872:axu7xh
+sided horn spanish	s1 s2 s3 s4 s6	877:jul5te
+sided horn french	s1 s2 s3 s4 s6	877:1ogi009
+sided horn swiss	s1 s2 s3 s4 s6	877:1f8izja
+sided horn english	s1 s2 s3 s4 s6	877:5keq0w
+sided horn round	s1 s2 s3 s4 s6	877:135tmy3
+sided horn kite	s1 s2 s3 s4 s6	872:y71t3i
+sided horseshoe heater	s1 s2 s3 s4 s6	972:1k61y4o
+sided horseshoe spanish	s1 s2 s3 s4 s6	917:1b5fd90
+sided horseshoe french	s1 s2 s3 s4 s6	917:1y20b7o
+sided horseshoe swiss	s1 s2 s3 s4 s6	917:1ek87n1
+sided horseshoe english	s1 s2 s3 s4 s6	977:inu9un
+sided horseshoe round	s1 s2 s3 s4 s6	977:1xslo3p
+sided horseshoe kite	s1 s2 s3 s4 s6	912:1lg1yvb
+sided key heater	s1 s2 s3 s4 s6	942:1gzbo6l
+sided key spanish	s1 s2 s3 s4 s6	947:u3upb1
+sided key french	s1 s2 s3 s4 s6	947:4c5kxf
+sided key swiss	s1 s2 s3 s4 s6	887:2bljgk
+sided key english	s1 s2 s3 s4 s6	947:ia9fu
+sided key round	s1 s2 s3 s4 s6	947:8k38pd
+sided key kite	s1 s2 s3 s4 s6	882:j8e4y9
+sided mountain heater	s1 s2 s3 s4 s6	922:11c6x3m
+sided mountain spanish	s1 s2 s3 s4 s6	937:7of06k
+sided mountain french	s1 s2 s3 s4 s6	897:1bd9mf
+sided mountain swiss	s1 s2 s3 s4 s6	942:1h016rl
+sided mountain english	s1 s2 s3 s4 s6	927:15bsbet
+sided mountain round	s1 s2 s3 s4 s6	942:fvpove
+sided mountain kite	s1 s2 s3 s4 s6	937:187oq0j
+sided shell heater	s1 s2 s3 s4 s6	877:psmk32
+sided shell spanish	s1 s2 s3 s4 s6	882:v0aejj
+sided shell french	s1 s2 s3 s4 s6	882:10370qg
+sided shell swiss	s1 s2 s3 s4 s6	882:12cn9k3
+sided shell english	s1 s2 s3 s4 s6	882:16key25
+sided shell round	s1 s2 s3 s4 s6	882:1ptef1e
+sided shell kite	s1 s2 s3 s4 s6	877:1kk0hmt
+sided ship heater	s1 s2 s3 s4 s6	872:ys21q0
+sided ship spanish	s1 s2 s3 s4 s6	877:15d4xxh
+sided ship french	s1 s2 s3 s4 s6	877:1tjedbi
+sided ship swiss	s1 s2 s3 s4 s6	877:1tt2a7t
+sided ship english	s1 s2 s3 s4 s6	877:1aomq2j
+sided ship round	s1 s2 s3 s4 s6	877:8sslbc
+sided ship kite	s1 s2 s3 s4 s6	872:171ny5j
+sided star heater	s1 s2 s3 s4 s6	887:do70ck
+sided star spanish	s1 s2 s3 s4 s6	892:1asz7z7
+sided star french	s1 s2 s3 s4 s6	892:19j5gox
+sided star swiss	s1 s2 s3 s4 s6	892:16g20ze
+sided star english	s1 s2 s3 s4 s6	892:1d60nb9
+sided star round	s1 s2 s3 s4 s6	892:1lkw7d0
+sided star kite	s1 s2 s3 s4 s6	887:x6i0uj
+sided sun heater	s1 s2 s3 s4 s6	942:1cvoj0o
+sided sun spanish	s1 s2 s3 s4 s6	887:1ovtyso
+sided sun french	s1 s2 s3 s4 s6	887:w4mm8f
+sided sun swiss	s1 s2 s3 s4 s6	947:cit9ad
+sided sun english	s1 s2 s3 s4 s6	947:11ap0nh
+sided sun round	s1 s2 s3 s4 s6	887:8kefuu
+sided sun kite	s1 s2 s3 s4 s6	942:co051v
+sided tower heater	s1 s2 s3 s4 s6	877:9h3ndf
+sided tower spanish	s1 s2 s3 s4 s6	882:1itnepw
+sided tower french	s1 s2 s3 s4 s6	882:1bsooaj
+sided tower swiss	s1 s2 s3 s4 s6	882:1hpw9s8
+sided tower english	s1 s2 s3 s4 s6	902:uveiva
+sided tower round	s1 s2 s3 s4 s6	927:1ld6iv7
+sided tower kite	s1 s2 s3 s4 s6	877:12z8glg
+sided wheel heater	s1 s2 s3 s4 s6	887:1ftbdqa
+sided wheel spanish	s1 s2 s3 s4 s6	892:n8ucam
+sided wheel french	s1 s2 s3 s4 s6	892:rquxu9
+sided wheel swiss	s1 s2 s3 s4 s6	892:hxasm6
+sided wheel english	s1 s2 s3 s4 s6	892:ne8ncj
+sided wheel round	s1 s2 s3 s4 s6	892:zwex95
+sided wheel kite	s1 s2 s3 s4 s6	957:s022p0
+quartered acorn heater	s1 s2 s3 s4 s6 s7 s8 s10 s11 s18 s19 s20 s24 s27 s38 s41 s59 s61	5773:hvlo4w
+quartered acorn spanish	s1 s2 s3 s4 s6 s7 s8 s10 s11 s18 s19 s20 s24 s27 s38 s41 s59 s61	5750:1swsv1m
+quartered acorn french	s1 s2 s3 s4 s6 s7 s8 s10 s11 s18 s19 s20 s24 s27 s38 s41 s59 s61	5845:17m9s4a
+quartered acorn swiss	s1 s2 s3 s4 s6 s7 s8 s10 s11 s18 s19 s20 s24 s27 s38 s41 s59 s61	5755:nlzvv6
+quartered acorn english	s1 s2 s3 s4 s6 s7 s8 s10 s11 s18 s19 s20 s24 s27 s38 s41 s59 s61	5825:1vljgo8
+quartered acorn round	s1 s2 s3 s4 s6 s7 s8 s10 s11 s18 s19 s20 s24 s27 s38 s41 s59 s61	5927:71rjri
+quartered acorn kite	s1 s2 s3 s4 s6 s7 s8 s10 s11 s18 s19 s20 s24 s27 s38 s41 s59 s61	5851:18ezi26
+quartered clover heater	s1 s3 s18 s38	1331:576lp6
+quartered clover spanish	s1 s3 s18 s38	1313:m09ha2
+quartered clover french	s1 s3 s18 s38	1319:1xfpekc
+quartered clover swiss	s1 s3 s18 s38	1285:pv7p86
+quartered clover english	s1 s3 s18 s38	1285:1sn9nxu
+quartered clover round	s1 s3 s18 s38	1381:l24cgq
+quartered clover kite	s1 s3 s18 s38	1325:usq2f0
+quartered grapes heater	s1 s3	647:7rfs1o
+quartered grapes spanish	s1 s3	634:5vrfz1
+quartered grapes french	s1 s3	661:1f89xzh
+quartered grapes swiss	s1 s3	653:x71onr
+quartered grapes english	s1 s3	653:15r43vx
+quartered grapes round	s1 s3	635:c2bxwn
+quartered grapes kite	s1 s3	675:18a6z2p
+quartered lily heater	s1 s3	643:cxtjb4
+quartered lily spanish	s1 s3	630:hs65wt
+quartered lily french	s1 s3	657:1tdao2p
+quartered lily swiss	s1 s3	649:gnp4sj
+quartered lily english	s1 s3	649:5k5wyl
+quartered lily round	s1 s3	631:9t3t8b
+quartered lily kite	s1 s3	671:1i6px2p
+quartered oakLeaf heater	s1 s3	661:cdfscu
+quartered oakLeaf spanish	s1 s3	674:w0y1cz
+quartered oakLeaf french	s1 s3	675:18uupoj
+quartered oakLeaf swiss	s1 s3	667:jw4p8t
+quartered oakLeaf english	s1 s3	667:1e43067
+quartered oakLeaf round	s1 s3	701:1xfnq8t
+quartered oakLeaf kite	s1 s3	741:16ox89r
+quartered rose heater	s1 s3	651:150hd10
+quartered rose spanish	s1 s3	638:1h1ju3x
+quartered rose french	s1 s3	721:vpavcv
+quartered rose swiss	s1 s3	657:n5pkpp
+quartered rose english	s1 s3	713:18p5ueb
+quartered rose round	s1 s3	695:4cew5
+quartered rose kite	s1 s3	671:1g2ddsb
+quartered thistle heater	s1 s3	697:1sm1jmi
+quartered thistle spanish	s1 s3	686:1o4mhab
+quartered thistle french	s1 s3	675:1lqkt57
+quartered thistle swiss	s1 s3	719:1nao179
+quartered thistle english	s1 s3	719:1evmcpj
+quartered thistle round	s1 s3	673:18907xx
+quartered thistle kite	s1 s3	709:byr9ur
+quartered tree heater	s1 s3	643:1hxifsw
+quartered tree spanish	s1 s3	630:97gmll
+quartered tree french	s1 s3	657:ee6urd
+quartered tree swiss	s1 s3	649:11dtprv
+quartered tree english	s1 s3	677:ci9w61
+quartered tree round	s1 s3	631:142o0jn
+quartered tree kite	s1 s3	703:1n91j35
+quartered tulip heater	s1 s3	669:g1lrfg
+quartered tulip spanish	s1 s3	648:dtj7e2
+quartered tulip french	s1 s3	722:1439gr3
+quartered tulip swiss	s1 s3	672:1kvjk3b
+quartered tulip english	s1 s3	672:7q8gn5
+quartered tulip round	s1 s3	654:1la7pvx
+quartered tulip kite	s1 s3	736:ocor4z
+quartered wheat heater	s1 s3	695:kv188w
+quartered wheat spanish	s1 s3	672:5ubey6
+quartered wheat french	s1 s3	722:5txnib
+quartered wheat swiss	s1 s3	672:boi643
+quartered wheat english	s1 s3	672:1tx94uh
+quartered wheat round	s1 s3	670:1qudoy5
+quartered wheat kite	s1 s3	680:1kl1k8z
+quartered bee heater	s1 s3	662:tq6cp0
+quartered bee spanish	s1 s3	658:abozvl
+quartered bee french	s1 s3	727:1ou3fsd
+quartered bee swiss	s1 s3	649:f0xazj
+quartered bee english	s1 s3	649:h2s3wf
+quartered bee round	s1 s3	695:1pspwbt
+quartered bee kite	s1 s3	725:1jammpn
+quartered eagle heater	s1 s3	645:16n5rfy
+quartered eagle spanish	s1 s3	632:1moiv17
+quartered eagle french	s1 s3	659:spgo3b
+quartered eagle swiss	s1 s3	651:1hq5qzd
+quartered eagle english	s1 s3	651:f0rhsr
+quartered eagle round	s1 s3	669:b61akt
+quartered eagle kite	s1 s3	673:r3q3u7
+quartered fish heater	s1 s3	667:pl1eu4
+quartered fish spanish	s1 s3	662:z2e5bv
+quartered fish french	s1 s3	657:49hwdx
+quartered fish swiss	s1 s3	681:7j7kgz
+quartered fish english	s1 s3	681:vf0ba1
+quartered fish round	s1 s3	667:pa5n2z
+quartered fish kite	s1 s3	703:1ov5x0p
+quartered lion heater	s1 s3	643:1frv3f8
+quartered lion spanish	s1 s3	630:8ds899
+quartered lion french	s1 s3	657:k7kus1
+quartered lion swiss	s1 s3	649:3wzubz
+quartered lion english	s1 s3	681:k5eeed
+quartered lion round	s1 s3	631:if4o8b
+quartered lion kite	s1 s3	671:8t13m5
+quartered owl heater	s1 s3	665:q2n4xa
+quartered owl spanish	s1 s3	692:o71ik3
+quartered owl french	s1 s3	667:1c70dnn
+quartered owl swiss	s1 s3	683:9hafml
+quartered owl english	s1 s3	711:dys18j
+quartered owl round	s1 s3	661:1xfmcq9
+quartered owl kite	s1 s3	701:6qj27f
+quartered stag heater	s1 s3	655:1uog69i
+quartered stag spanish	s1 s3	668:1x0bqv7
+quartered stag french	s1 s3	669:mgjdez
+quartered stag swiss	s1 s3	661:1i6pzn1
+quartered stag english	s1 s3	661:pv7bz3
+quartered stag round	s1 s3	695:r7k6t1
+quartered stag kite	s1 s3	735:1d9mi2v
+quartered swan heater	s1 s3	663:xs5rfs
+quartered swan spanish	s1 s3	658:2llgbt
+quartered swan french	s1 s3	657:18je9j
+quartered swan swiss	s1 s3	677:1bjg0gt
+quartered swan english	s1 s3	681:1n475kf
+quartered swan round	s1 s3	667:140mec1
+quartered swan kite	s1 s3	703:o1at2r
+quartered wolf heater	s1 s3	663:wt4y88
+quartered wolf spanish	s1 s3	662:1gzkrjf
+quartered wolf french	s1 s3	657:1kxic7x
+quartered wolf swiss	s1 s3	681:90avm3
+quartered wolf english	s1 s3	661:lawdqt
+quartered wolf round	s1 s3	663:bv0htv
+quartered wolf kite	s1 s3	703:yppcm1
+quartered anchor heater	s1 s3	680:1k6jt60
+quartered anchor spanish	s1 s3	686:tofmb
+quartered anchor french	s1 s3	669:1h55im1
+quartered anchor swiss	s1 s3	671:ye69xv
+quartered anchor english	s1 s3	679:1xu2w9n
+quartered anchor round	s1 s3	705:3k3dfl
+quartered anchor kite	s1 s3	691:1uccmnr
+quartered bell heater	s1 s3	668:bdxm7w
+quartered bell spanish	s1 s3	650:1m12cuj
+quartered bell french	s1 s3	665:emmrs9
+quartered bell swiss	s1 s3	639:q16v8z
+quartered bell english	s1 s3	663:zkxbtb
+quartered bell round	s1 s3	665:dl7ewl
+quartered bell kite	s1 s3	695:45c433
+quartered crescent heater	s1 s3	659:bcy4q8
+quartered crescent spanish	s1 s3	646:6094p5
+quartered crescent french	s1 s3	729:1snhnwn
+quartered crescent swiss	s1 s3	665:1f747pp
+quartered crescent english	s1 s3	665:12kpu5v
+quartered crescent round	s1 s3	703:13i8rxp
+quartered crescent kite	s1 s3	679:wpddpf
+quartered crown heater	s1 s3	665:1bp5u56
+quartered crown spanish	s1 s3	632:1tab2ir
+quartered crown french	s1 s3	659:10iw8p7
+quartered crown swiss	s1 s3	679:tr0tdd
+quartered crown english	s1 s3	683:fuvq0v
+quartered crown round	s1 s3	669:qfikqt
+quartered crown kite	s1 s3	705:wok86f
+quartered crystal heater	s1 s3	665:jx6rf2
+quartered crystal spanish	s1 s3	636:6bxcxj
+quartered crystal french	s1 s3	663:81texv
+quartered crystal swiss	s1 s3	655:i284y9
+quartered crystal english	s1 s3	691:38numj
+quartered crystal round	s1 s3	637:3cz7fx
+quartered crystal kite	s1 s3	677:u3z11z
+quartered harp heater	s1 s3	643:ty5uam
+quartered harp spanish	s1 s3	630:1flxvv
+quartered harp french	s1 s3	657:8u7bzr
+quartered harp swiss	s1 s3	649:i06lt9
+quartered harp english	s1 s3	649:1ppvydj
+quartered harp round	s1 s3	655:1nw3bil
+quartered harp kite	s1 s3	699:8siw63
+quartered heart heater	s1 s3	657:lw3d0a
+quartered heart spanish	s1 s3	642:1k0u2bt
+quartered heart french	s1 s3	671:1hwq227
+quartered heart swiss	s1 s3	663:1bg1spd
+quartered heart english	s1 s3	663:5me3kb
+quartered heart round	s1 s3	697:mckxh5
+quartered heart kite	s1 s3	737:1rd661z
+quartered horn heater	s1 s3	643:nl46wu
+quartered horn spanish	s1 s3	630:117zrm3
+quartered horn french	s1 s3	657:1a29cyf
+quartered horn swiss	s1 s3	649:ez6h59
+quartered horn english	s1 s3	649:1ujdrc7
+quartered horn round	s1 s3	631:12kyri1
+quartered horn kite	s1 s3	671:1jj9xxv
+quartered horseshoe heater	s1 s3	677:2rz1tq
+quartered horseshoe spanish	s1 s3	704:j8tmzz
+quartered horseshoe french	s1 s3	679:1yreqsf
+quartered horseshoe swiss	s1 s3	723:1goe2dp
+quartered horseshoe english	s1 s3	723:9ntk7b
+quartered horseshoe round	s1 s3	673:lzimih
+quartered horseshoe kite	s1 s3	713:15un9iv
+quartered key heater	s1 s3	679:130zdyq
+quartered key spanish	s1 s3	662:zbjyrx
+quartered key french	s1 s3	719:1hpp403
+quartered key swiss	s1 s3	659:1iz7und
+quartered key english	s1 s3	659:n9aobz
+quartered key round	s1 s3	693:1aadaqt
+quartered key kite	s1 s3	677:qc4lu7
+quartered mountain heater	s1 s3	675:1w9vdpq
+quartered mountain spanish	s1 s3	670:1ulmhjh
+quartered mountain french	s1 s3	665:q78cj7
+quartered mountain swiss	s1 s3	681:hd8wgd
+quartered mountain english	s1 s3	693:115ia5z
+quartered mountain round	s1 s3	659:6qa39p
+quartered mountain kite	s1 s3	711:1arurub
+quartered shell heater	s1 s3	669:byfa5a
+quartered shell spanish	s1 s3	632:5sleqf
+quartered shell french	s1 s3	659:1qboz7
+quartered shell swiss	s1 s3	675:my56zt
+quartered shell english	s1 s3	683:1dqs6nb
+quartered shell round	s1 s3	633:16rup59
+quartered shell kite	s1 s3	705:1c1f93n
+quartered ship heater	s1 s3	651:qw5lda
+quartered ship spanish	s1 s3	630:1kmdcyd
+quartered ship french	s1 s3	657:9nrewl
+quartered ship swiss	s1 s3	677:1inyxa7
+quartered ship english	s1 s3	685:gqzng5
+quartered ship round	s1 s3	651:1jmrgpn
+quartered ship kite	s1 s3	703:1o1k41t
+quartered star heater	s1 s3	681:7ypcei
+quartered star spanish	s1 s3	654:1odbh5f
+quartered star french	s1 s3	721:1l8zce1
+quartered star swiss	s1 s3	681:bvu5zf
+quartered star english	s1 s3	681:e5kgy9
+quartered star round	s1 s3	663:eti41j
+quartered star kite	s1 s3	735:1cx3co1
+quartered sun heater	s1 s3	669:181wyy2
+quartered sun spanish	s1 s3	664:1xn3m6v
+quartered sun french	s1 s3	667:gtkoyn
+quartered sun swiss	s1 s3	687:1nefxsx
+quartered sun english	s1 s3	667:1swjscv
+quartered sun round	s1 s3	693:7skd0p
+quartered sun kite	s1 s3	701:18cqg0v
+quartered tower heater	s1 s3	669:e7l2qe
+quartered tower spanish	s1 s3	664:p120cj
+quartered tower french	s1 s3	659:dbry7f
+quartered tower swiss	s1 s3	687:msyfs5
+quartered tower english	s1 s3	687:9s78xb
+quartered tower round	s1 s3	661:1mo44zx
+quartered tower kite	s1 s3	685:1k2h96b
+quartered wheel heater	s1 s3	665:1osa7rw
+quartered wheel spanish	s1 s3	646:18xdu64
+quartered wheel french	s1 s3	722:z5y7n
+quartered wheel swiss	s1 s3	668:1w0eczn
+quartered wheel english	s1 s3	668:xjz1b5
+quartered wheel round	s1 s3	706:1cnr6tx
+quartered wheel kite	s1 s3	672:1xajs3b
+banded acorn heater	s1 s2 s3	838:1ea92mg
+banded acorn spanish	s1 s2 s3	765:1cl15mq
+banded acorn french	s1 s2 s3	795:1nsrx78
+banded acorn swiss	s1 s2 s3	813:dx1dyj
+banded acorn english	s1 s2 s3	888:1qaay7x
+banded acorn round	s1 s2 s3	813:7ywak1
+banded acorn kite	s1 s2 s3	886:os65gy
+banded clover heater	s1 s2 s3	853:1xmcf81
+banded clover spanish	s1 s2 s3	786:18c86r
+banded clover french	s1 s2 s3	816:62ke19
+banded clover swiss	s1 s2 s3	828:uavadu
+banded clover english	s1 s2 s3	900:1o7qg1x
+banded clover round	s1 s2 s3	828:1eqovcq
+banded clover kite	s1 s2 s3	889:1x05buz
+banded grapes heater	s1 s2 s3	841:vz7pw9
+banded grapes spanish	s1 s2 s3	768:zeko1p
+banded grapes french	s1 s2 s3	798:1puugfn
+banded grapes swiss	s1 s2 s3	816:135m7dy
+banded grapes english	s1 s2 s3	891:1szbelo
+banded grapes round	s1 s2 s3	816:1egj1qq
+banded grapes kite	s1 s2 s3	889:zywpsn
+banded lily heater	s1 s2 s3	835:1ni1c75
+banded lily spanish	s1 s2 s3	762:102jt51
+banded lily french	s1 s2 s3	792:1b8nuuz
+banded lily swiss	s1 s2 s3	810:1iadvne
+banded lily english	s1 s2 s3	885:eozjfs
+banded lily round	s1 s2 s3	810:cjombi
+banded lily kite	s1 s2 s3	883:18ozslf
+banded oakLeaf heater	s1 s2 s3	841:j64nvx
+banded oakLeaf spanish	s1 s2 s3	771:vyvuho
+banded oakLeaf french	s1 s2 s3	801:1sz4vyq
+banded oakLeaf swiss	s1 s2 s3	819:1ba7v8x
+banded oakLeaf english	s1 s2 s3	897:1tpc5fs
+banded oakLeaf round	s1 s2 s3	846:km4lvg
+banded oakLeaf kite	s1 s2 s3	892:hd2ur6
+banded rose heater	s1 s2 s3	847:fvauf0
+banded rose spanish	s1 s2 s3	780:ef56ma
+banded rose french	s1 s2 s3	810:14smbng
+banded rose swiss	s1 s2 s3	819:xw63c9
+banded rose english	s1 s2 s3	894:zgozwn
+banded rose round	s1 s2 s3	819:1dtbs6z
+banded rose kite	s1 s2 s3	883:g5jp8m
+banded thistle heater	s1 s2 s3	856:1rv4qho
+banded thistle spanish	s1 s2 s3	789:36a5do
+banded thistle french	s1 s2 s3	819:1ue7rwu
+banded thistle swiss	s1 s2 s3	831:xqolrj
+banded thistle english	s1 s2 s3	900:md09ir
+banded thistle round	s1 s2 s3	831:1sdx875
+banded thistle kite	s1 s2 s3	898:hgddv5
+banded tree heater	s1 s2 s3	835:h1nds5
+banded tree spanish	s1 s2 s3	762:1oesjol
+banded tree french	s1 s2 s3	792:4us8kb
+banded tree swiss	s1 s2 s3	810:o0gp5m
+banded tree english	s1 s2 s3	885:bjr72s
+banded tree round	s1 s2 s3	810:v9pyui
+banded tree kite	s1 s2 s3	883:1uo3fdf
+banded tulip heater	s1 s2 s3	835:d9hxi
+banded tulip spanish	s1 s2 s3	765:17ksdya
+banded tulip french	s1 s2 s3	795:lhaano
+banded tulip swiss	s1 s2 s3	810:fezcbz
+banded tulip english	s1 s2 s3	891:1rr7hpa
+banded tulip round	s1 s2 s3	810:10n40mj
+banded tulip kite	s1 s2 s3	883:l2c478
+banded wheat heater	s1 s2 s3	934:1ued4f4
+banded wheat spanish	s1 s2 s3	909:8k73yz
+banded wheat french	s1 s2 s3	939:18mzon5
+banded wheat swiss	s1 s2 s3	903:1c9yea5
+banded wheat english	s1 s2 s3	939:17uco8j
+banded wheat round	s1 s2 s3	903:rw9nh7
+banded wheat kite	s1 s2 s3	934:1ncfciz
+banded bee heater	s1 s2 s3	829:iie9xy
+banded bee spanish	s1 s2 s3	759:117n6vu
+banded bee french	s1 s2 s3	789:bl3w5o
+banded bee swiss	s1 s2 s3	804:13v0r6z
+banded bee english	s1 s2 s3	885:nn4rw6
+banded bee round	s1 s2 s3	825:u8q132
+banded bee kite	s1 s2 s3	877:jabo0c
+banded eagle heater	s1 s2 s3	838:1uwup2f
+banded eagle spanish	s1 s2 s3	765:1bditnx
+banded eagle french	s1 s2 s3	795:u47ujn
+banded eagle swiss	s1 s2 s3	813:1npiqjc
+banded eagle english	s1 s2 s3	888:hrzw4
+banded eagle round	s1 s2 s3	813:m9lpzm
+banded eagle kite	s1 s2 s3	886:19indwt
+banded fish heater	s1 s2 s3	853:1fryer5
+banded fish spanish	s1 s2 s3	762:s219nj
+banded fish french	s1 s2 s3	792:1ac9vjx
+banded fish swiss	s1 s2 s3	810:11j5qpg
+banded fish english	s1 s2 s3	885:afqxjm
+banded fish round	s1 s2 s3	810:1t6x0y4
+banded fish kite	s1 s2 s3	883:1og8abl
+banded lion heater	s1 s2 s3	835:ft8ycj
+banded lion spanish	s1 s2 s3	762:jplx5j
+banded lion french	s1 s2 s3	792:fj6lh1
+banded lion swiss	s1 s2 s3	810:1jqa2ag
+banded lion english	s1 s2 s3	885:180t8ae
+banded lion round	s1 s2 s3	810:168dtvo
+banded lion kite	s1 s2 s3	883:1olbyh1
+banded owl heater	s1 s2 s3	853:txvlw
+banded owl spanish	s1 s2 s3	759:fu0e3x
+banded owl french	s1 s2 s3	789:1vgppvz
+banded owl swiss	s1 s2 s3	804:1cnctzg
+banded owl english	s1 s2 s3	879:1u0h7x0
+banded owl round	s1 s2 s3	804:8bx2o
+banded owl kite	s1 s2 s3	877:1g09w1r
+banded stag heater	s1 s2 s3	832:1ae7fmb
+banded stag spanish	s1 s2 s3	762:8n749c
+banded stag french	s1 s2 s3	792:1g46t1y
+banded stag swiss	s1 s2 s3	810:162sdbz
+banded stag english	s1 s2 s3	888:19fuxes
+banded stag round	s1 s2 s3	855:ugebho
+banded stag kite	s1 s2 s3	904:1wfnk17
+banded swan heater	s1 s2 s3	856:1nlc6qz
+banded swan spanish	s1 s2 s3	762:nqlung
+banded swan french	s1 s2 s3	792:gf0v66
+banded swan swiss	s1 s2 s3	810:1u9im6f
+banded swan english	s1 s2 s3	882:c133dd
+banded swan round	s1 s2 s3	837:1ehlbut
+banded swan kite	s1 s2 s3	883:250uea
+banded wolf heater	s1 s2 s3	859:e8tdnq
+banded wolf spanish	s1 s2 s3	762:1tjlmxp
+banded wolf french	s1 s2 s3	792:ws482b
+banded wolf swiss	s1 s2 s3	810:mwvezq
+banded wolf english	s1 s2 s3	882:fuj3f5
+banded wolf round	s1 s2 s3	810:1cpb5qi
+banded wolf kite	s1 s2 s3	883:eelyc7
+banded anchor heater	s1 s2 s3	868:194gbem
+banded anchor spanish	s1 s2 s3	768:t4050k
+banded anchor french	s1 s2 s3	798:1f4566e
+banded anchor swiss	s1 s2 s3	816:4l7yhn
+banded anchor english	s1 s2 s3	891:1c2z83f
+banded anchor round	s1 s2 s3	816:g2njgj
+banded anchor kite	s1 s2 s3	889:jhypb2
+banded bell heater	s1 s2 s3	835:1r34ijk
+banded bell spanish	s1 s2 s3	762:q5hi68
+banded bell french	s1 s2 s3	792:1cohdwi
+banded bell swiss	s1 s2 s3	810:1i9plyz
+banded bell english	s1 s2 s3	885:1d7mp8j
+banded bell round	s1 s2 s3	810:s5n5l7
+banded bell kite	s1 s2 s3	883:33fgo6
+banded crescent heater	s1 s2 s3	859:1kfcivg
+banded crescent spanish	s1 s2 s3	792:9n136u
+banded crescent french	s1 s2 s3	822:6tts0g
+banded crescent swiss	s1 s2 s3	831:11z6ukh
+banded crescent english	s1 s2 s3	906:1wpv7nv
+banded crescent round	s1 s2 s3	831:7rd6w7
+banded crescent kite	s1 s2 s3	895:cgxh5q
+banded crown heater	s1 s2 s3	838:1kuo43a
+banded crown spanish	s1 s2 s3	765:i6h4xw
+banded crown french	s1 s2 s3	795:9w0aqu
+banded crown swiss	s1 s2 s3	813:lh95h5
+banded crown english	s1 s2 s3	888:1bxf6nv
+banded crown round	s1 s2 s3	813:ruv3ov
+banded crown kite	s1 s2 s3	886:1n3v9o0
+banded crystal heater	s1 s2 s3	844:1c8pnht
+banded crystal spanish	s1 s2 s3	771:1xkwztf
+banded crystal french	s1 s2 s3	801:lpaach
+banded crystal swiss	s1 s2 s3	819:1rrflt2
+banded crystal english	s1 s2 s3	894:4ykqna
+banded crystal round	s1 s2 s3	819:esz6d0
+banded crystal kite	s1 s2 s3	892:1ihvcx3
+banded harp heater	s1 s2 s3	835:w8zn6g
+banded harp spanish	s1 s2 s3	762:30e74g
+banded harp french	s1 s2 s3	792:jzcv3m
+banded harp swiss	s1 s2 s3	810:b9mh8b
+banded harp english	s1 s2 s3	885:1hq4ryb
+banded harp round	s1 s2 s3	837:g5j8uz
+banded harp kite	s1 s2 s3	883:lq1owu
+banded heart heater	s1 s2 s3	847:1rg92lq
+banded heart spanish	s1 s2 s3	783:1ag6ptf
+banded heart french	s1 s2 s3	813:1bm2mwd
+banded heart swiss	s1 s2 s3	822:1lnjsj6
+banded heart english	s1 s2 s3	894:1331ulu
+banded heart round	s1 s2 s3	822:m43cj2
+banded heart kite	s1 s2 s3	892:16yue0z
+banded horn heater	s1 s2 s3	835:6ybtyg
+banded horn spanish	s1 s2 s3	762:vmttww
+banded horn french	s1 s2 s3	792:1ggy9hu
+banded horn swiss	s1 s2 s3	810:1e0o6x7
+banded horn english	s1 s2 s3	885:1fzmrsz
+banded horn round	s1 s2 s3	810:19h1ytn
+banded horn kite	s1 s2 s3	883:12511ke
+banded horseshoe heater	s1 s2 s3	844:101jnev
+banded horseshoe spanish	s1 s2 s3	777:sj07fp
+banded horseshoe french	s1 s2 s3	807:10gec4n
+banded horseshoe swiss	s1 s2 s3	822:vcjvpg
+banded horseshoe english	s1 s2 s3	897:b3lw33
+banded horseshoe round	s1 s2 s3	822:189xydk
+banded horseshoe kite	s1 s2 s3	895:t3r213
+banded key heater	s1 s2 s3	928:192q8w9
+banded key spanish	s1 s2 s3	903:s2ry53
+banded key french	s1 s2 s3	933:cxqy59
+banded key swiss	s1 s2 s3	897:1kbrom9
+banded key english	s1 s2 s3	933:5y9rqv
+banded key round	s1 s2 s3	897:1b7id53
+banded key kite	s1 s2 s3	928:yqqfvj
+banded mountain heater	s1 s2 s3	874:sn4c20
+banded mountain spanish	s1 s2 s3	774:s8zuom
+banded mountain french	s1 s2 s3	804:1btdil4
+banded mountain swiss	s1 s2 s3	843:121m06i
+banded mountain english	s1 s2 s3	897:av7fq6
+banded mountain round	s1 s2 s3	846:bhf0gu
+banded mountain kite	s1 s2 s3	895:w0u1w
+banded shell heater	s1 s2 s3	838:1wqcq8x
+banded shell spanish	s1 s2 s3	765:15rywdf
+banded shell french	s1 s2 s3	795:ahm04x
+banded shell swiss	s1 s2 s3	813:1rz4t0e
+banded shell english	s1 s2 s3	888:1ysv62e
+banded shell round	s1 s2 s3	813:1docfdg
+banded shell kite	s1 s2 s3	886:1pve63b
+banded ship heater	s1 s2 s3	835:1inoper
+banded ship spanish	s1 s2 s3	762:wh2fbf
+banded ship french	s1 s2 s3	792:1o9mtvd
+banded ship swiss	s1 s2 s3	810:1ki1ns4
+banded ship english	s1 s2 s3	885:1iwvw6m
+banded ship round	s1 s2 s3	810:1gd409o
+banded ship kite	s1 s2 s3	883:qn359l
+banded star heater	s1 s2 s3	832:mfijoa
+banded star spanish	s1 s2 s3	762:1x1xdvg
+banded star french	s1 s2 s3	792:1w6c0m6
+banded star swiss	s1 s2 s3	807:1c4lwq7
+banded star english	s1 s2 s3	888:1vq2e8g
+banded star round	s1 s2 s3	807:79ujul
+banded star kite	s1 s2 s3	880:zwa2fo
+banded sun heater	s1 s2 s3	868:1m38xdw
+banded sun spanish	s1 s2 s3	777:18ap7nf
+banded sun french	s1 s2 s3	807:1h24hnt
+banded sun swiss	s1 s2 s3	819:18neg9s
+banded sun english	s1 s2 s3	888:unelte
+banded sun round	s1 s2 s3	819:1r9v52a
+banded sun kite	s1 s2 s3	886:sp650a
+banded tower heater	s1 s2 s3	838:1kkb560
+banded tower spanish	s1 s2 s3	765:64w9zq
+banded tower french	s1 s2 s3	795:11zhl94
+banded tower swiss	s1 s2 s3	813:17x66fb
+banded tower english	s1 s2 s3	888:1jmbhjt
+banded tower round	s1 s2 s3	840:bq1qbq
+banded tower kite	s1 s2 s3	913:16xiuwk
+banded wheel heater	s1 s2 s3	850:1d47wx8
+banded wheel spanish	s1 s2 s3	783:b296v4
+banded wheel french	s1 s2 s3	813:hrzfr6
+banded wheel swiss	s1 s2 s3	822:17udin1
+banded wheel english	s1 s2 s3	897:1450trh
+banded wheel round	s1 s2 s3	822:gdazbh
+banded wheel kite	s1 s2 s3	886:cnebm
+between acorn heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5228:pxau5i
+between acorn spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5011:3lpk99
+between acorn french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5011:1im8mg5
+between acorn swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5135:ql9m1x
+between acorn english	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5266:ys0si0
+between acorn round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4295:1hr6mdp
+between acorn kite	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4389:4nbsxn
+between clover heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5823:7z84jj
+between clover spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5631:14nodtp
+between clover french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5631:1ojjaxp
+between clover swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5701:ojj6jf
+between clover english	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5778:t4jako
+between clover round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4521:1bwmn9d
+between clover kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3255:1yuzu1h
+between grapes heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5390:1m4p7vs
+between grapes spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5159:176e2t1
+between grapes french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5159:109y14l
+between grapes swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5337:1oni0z3
+between grapes english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4112:d4c168
+between grapes round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3301:1bj9s7p
+between grapes kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3071:1crkhph
+between lily heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5355:1teo994
+between lily spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4991:18rtxp9
+between lily french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4991:1tfg65h
+between lily swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5151:inx7el
+between lily english	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5362:1kj1nym
+between lily round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4333:qdvi6v
+between lily kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3071:1l690k1
+between oakLeaf heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5769:uxltha
+between oakLeaf spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5481:4wtgnp
+between oakLeaf french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5481:lv8ngl
+between oakLeaf swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5563:1bhskdx
+between oakLeaf english	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5885:13r6uru
+between oakLeaf round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3545:1stz5jv
+between oakLeaf kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3193:1srgl3z
+between rose heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5653:j1owf6
+between rose spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5343:1pas8lp
+between rose french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5343:11knihh
+between rose swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5551:1ur1b85
+between rose english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4395:1hfw5y5
+between rose round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3429:avnhl7
+between rose kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3187:1t4jck1
+between thistle heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3330:1hrdl7l
+between thistle spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5648:udqetm
+between thistle french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5648:111kxp6
+between thistle swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5857:y78ahc
+between thistle english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3321:biotam
+between thistle round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3071:114fe9x
+between thistle kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3235:i8g6r5
+between tree heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5385:1rbbr9s
+between tree spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5119:fvj3gd
+between tree french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5119:198feq5
+between tree swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5179:1frwl71
+between tree english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4330:53ro1v
+between tree round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4455:srte0h
+between tree kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3095:gnjzkf
+between tulip heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5851:qhh8xf
+between tulip spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5405:7l4tbq
+between tulip french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5405:7bs2by
+between tulip swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5541:1y74453
+between tulip english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4144:drke0m
+between tulip round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3557:qkbq81
+between tulip kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3089:ssmecp
+between wheat heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5987:1wwh7rj
+between wheat spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	6035:n578zv
+between wheat french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	6035:1u62lbv
+between wheat swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	6128:ogcqm5
+between wheat english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4656:rdvcdv
+between wheat round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3503:1i2lm2t
+between wheat kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3187:85d2xl
+between bee heater	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4343:1dwf7ch
+between bee spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4079:kliyys
+between bee french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4049:19vtuwa
+between bee swiss	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4155:cfxmuh
+between bee english	s1 s2 s3 s11 w1 w2 w3 e1 e2 e3 i1 i2 i3	3426:1w0kjci
+between bee round	s1 s3 w1 w3 e1 e3 i1 i3	1971:1lqtv3p
+between bee kite	s1 s2 s3 w1 w3 e1 e3 i1 i3	2345:og71zq
+between eagle heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5338:tuq7vz
+between eagle spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5179:xso693
+between eagle french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5179:127lmi7
+between eagle swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5317:1rq1ilb
+between eagle english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4048:msivmw
+between eagle round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3321:1i5txmd
+between eagle kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3101:1ih6r3t
+between fish heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2873:15s4gqn
+between fish spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5103:179dh59
+between fish french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5103:iewpp1
+between fish swiss	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4209:9627th
+between fish english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3003:14uhn51
+between fish round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3089:a53kf
+between fish kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3101:yn7117
+between lion heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5368:1cd3alq
+between lion spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4991:1ttjn0d
+between lion french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4991:19jcj5x
+between lion swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5115:105bryd
+between lion english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4202:1s5yceq
+between lion round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4297:12yykdj
+between lion kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3101:tn9i63
+between owl heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3083:1g01gm0
+between owl spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4067:1kvte4v
+between owl french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4031:1t86jh9
+between owl swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2981:1pcm6yj
+between owl english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3065:1fkfkke
+between owl round	s1 s3 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4775:1lz3z2a
+between owl kite	s1 s3 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4640:ewiffx
+between stag heater	s1 s2 s3 s11 w1 w2 w3 e1 e2 e3 i1 i2 i3	3637:1602ohm
+between stag spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4307:5irfhp
+between stag french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4265:kh56kb
+between stag swiss	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4223:cwha6h
+between stag english	s1 s2 s3 s11 w1 w2 w3 e1 e2 e3 i1 i2 i3	3516:13jjwdf
+between stag round	s1 s3 w1 w3 e1 e3 i1 i3	1891:id5juh
+between stag kite	s1 s3 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4804:1s4zomx
+between swan heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3086:1yjt4yx
+between swan spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3927:chlnwd
+between swan french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3927:1dnu3t9
+between swan swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2999:18fikqx
+between swan english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3071:aqyd14
+between swan round	s1 s3 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4717:c1qkwc
+between swan kite	s1 s2 s3 w1 w3 e1 e3 i1 i3	2371:1jn7blv
+between wolf heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3098:1it3hg8
+between wolf spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3927:1yj16zx
+between wolf french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3927:7jejzx
+between wolf swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2993:1g9lrq1
+between wolf english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3056:ouv9vi
+between wolf round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2931:jhii4t
+between wolf kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3071:1ve2p6x
+between anchor heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3032:10qja7w
+between anchor spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5095:fs4jm5
+between anchor french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5095:k9mgvx
+between anchor swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5403:1fr4ni1
+between anchor english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2981:h5gq0h
+between anchor round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4477:11ane7r
+between anchor kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3111:1xhuipp
+between bell heater	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4184:c2apmt
+between bell spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5103:gv0ayt
+between bell french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5103:1rysbbh
+between bell swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5243:n292qx
+between bell english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2903:1xqi21p
+between bell round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4455:1lwo4c9
+between bell kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3099:16a47ct
+between crescent heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5577:o7d6en
+between crescent spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5423:1y74o5p
+between crescent french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5423:1n5z139
+between crescent swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5631:hkqayp
+between crescent english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4395:10o0wl1
+between crescent round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4547:1ox40vx
+between crescent kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3225:1wuiyqb
+between crown heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2977:196fmff
+between crown spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5091:1v2ldql
+between crown french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5091:uax8nx
+between crown swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5477:1i849rx
+between crown english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2915:bqih03
+between crown round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2959:1kfqbr1
+between crown kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3091:slak3l
+between crystal heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5539:1dig8ov
+between crystal spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5051:1px3veh
+between crystal french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5051:3ppns1
+between crystal swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5217:bsyh27
+between crystal english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4245:2a89qb
+between crystal round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4447:wni84p
+between crystal kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3095:129qw53
+between harp heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3078:croz7y
+between harp spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3969:1yj5qlh
+between harp french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3927:1nog3h
+between harp swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3073:vty0w1
+between harp english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3062:1or78xe
+between harp round	s1 s3 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4705:11403g4
+between harp kite	s1 s2 s3 w1 w3 e1 e3 i1 i3	2396:173xuge
+between heart heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5681:bcfxan
+between heart spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5611:11qids9
+between heart french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5611:1nbvv5l
+between heart swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5735:1e4hccp
+between heart english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4441:puufk5
+between heart round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4539:ar7y7l
+between heart kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3307:186zf1x
+between horn heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5279:1ve248p
+between horn spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5119:1yg1r3x
+between horn french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5119:q7ha7p
+between horn swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5291:oy2ifl
+between horn english	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4111:ibrz9t
+between horn round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3311:rkiad1
+between horn kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3117:1b8u4bl
+between horseshoe heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3144:1pc0so7
+between horseshoe spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4127:1vzugyl
+between horseshoe french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4127:1be9acd
+between horseshoe swiss	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4395:ztve1d
+between horseshoe english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3150:1lznqc0
+between horseshoe round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3380:qqsj6h
+between horseshoe kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3282:141x3x1
+between key heater	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4679:mv98f2
+between key spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4676:1srytrl
+between key french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4676:ishtv5
+between key swiss	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4679:1dxc6hh
+between key english	s1 s2 s3 s11 w1 w2 w3 e1 e2 e3 i1 i2 i3	3922:ahmnhr
+between key round	s1 s3 w1 w3 e1 e3 i1 i3	2007:127unst
+between key kite	s1 s2 s3 w1 w3 e1 e3 i1 i3	2566:erqjdy
+between mountain heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2987:3dj4el
+between mountain spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4063:x1npal
+between mountain french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3991:1nvx2t9
+between mountain swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3051:1pesu3p
+between mountain english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3047:2nn7bh
+between mountain round	s1 s2 s3 w1 w3 e1 e3 i1 i3	2415:mjoxqs
+between mountain kite	s1 s2 s3 w1 w3 e1 e3 i1 i3	2390:8zsnfz
+between shell heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5435:3fb2bx
+between shell spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5123:1nbiw61
+between shell french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5123:1vyihmx
+between shell swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5263:1jakkjx
+between shell english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2875:m1kqnh
+between shell round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4389:enp8cp
+between shell kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3089:1rgljlp
+between ship heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2984:ff1zw2
+between ship spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5103:g2z1s5
+between ship french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5103:z38o05
+between ship swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5371:448h1p
+between ship english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2984:gz1g9g
+between ship round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3383:1jb750j
+between ship kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2967:gzsrxh
+between star heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	2996:8shfj4
+between star spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4047:12st3fp
+between star french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4047:e9a7id
+between star swiss	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4259:p7hmm5
+between star english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3086:18r7e2y
+between star round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3075:bvim8l
+between star kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3119:1cnjmyd
+between sun heater	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4535:1srv8h3
+between sun spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5536:17hzqwy
+between sun french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5536:sztfma
+between sun swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5780:1zeh8h
+between sun english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3245:9tayks
+between sun round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3495:100rysl
+between sun kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3183:1bukgt9
+between tower heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3116:1l2t5ey
+between tower spanish	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3991:1ndcc8h
+between tower french	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	3943:1lei7k5
+between tower swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3107:h9cmd
+between tower english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3165:f3f5ap
+between tower round	s1 s3 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	4712:1gzyfvd
+between tower kite	s1 s2 s3 w1 w3 e1 e3 i1 i3	2372:nhojwx
+between wheel heater	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5685:1ou43wy
+between wheel spanish	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5363:xhswml
+between wheel french	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5363:pudrd9
+between wheel swiss	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5571:1egns45
+between wheel english	s1 s2 s3 s4 s6 w1 w2 w3 w4 w6 e1 e2 e3 e4 e6 i1 i2 i3 i4 i6	5599:1hkkn8l
+between wheel round	s1 s2 s3 s11 w1 w2 w3 w11 e1 e2 e3 e11 i1 i2 i3 i11	4539:jo0bgt
+between wheel kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3219:d76upx
+chief acorn heater	s1 s2 s3 s4 s6 s7 s8 s9 s10 s18 s19 s20 s24 s27 s30 s47 s59 s61 w1 w2 w3 e1 e2 e3 i1 i2 i3	8778:1pjm67p
+chief acorn spanish	s1 s2 s3 s4 s6 s7 s8 s9 s10 s18 s19 s20 s24 s27 s30 s47 s59 s61 w1 w2 w3 e1 e2 e3 i1 i2 i3	8844:bu6jo8
+chief acorn french	s1 s2 s3 s4 s6 s7 s8 s9 s10 s18 s19 s20 s24 s27 s30 s47 s59 s61 w1 w2 w3 e1 e2 e3 i1 i2 i3	8934:1ubwtb5
+chief acorn swiss	s1 s2 s3 s4 s6 s7 s8 s9 s10 s18 s19 s20 s24 s27 s30 s47 s59 s61 w1 w2 w3 e1 e2 e3 i1 i2 i3	9285:1e6dch
+chief acorn english	s1 s2 s3 s4 s6 s7 s8 s9 s10 s18 s19 s20 s24 s27 s30 s47 s59 s61 w1 w2 w3 e1 e2 e3 i1 i2 i3	8778:inay7y
+chief acorn round	s1 s2 s3 s4 s6 s7 s8 s9 s10 s18 s19 s20 s24 s27 s30 s47 s59 s61 w1 w2 w3 e1 e2 e3 i1 i2 i3	8409:1cuo7dp
+chief acorn kite	s1 s2 s3 s4 s6 s7 s8 s9 s10 s18 s19 s20 s24 s27 s30 s47 s59 s61 w1 w2 w3 e1 e2 e3 i1 i2 i3	9270:9wjijy
+chief clover heater	s1 s2 s3 s18 s47 w1 w2 w3 e1 e2 e3 i1 i2 i3	4395:g6hgou
+chief clover spanish	s1 s2 s3 s18 s47 w1 w2 w3 e1 e2 e3 i1 i2 i3	4276:1gb735c
+chief clover french	s1 s2 s3 s18 s47 w1 w2 w3 e1 e2 e3 i1 i2 i3	4273:4vxqaq
+chief clover swiss	s1 s2 s3 s18 s47 w1 w2 w3 e1 e2 e3 i1 i2 i3	4450:pu1fwc
+chief clover english	s1 s2 s3 s18 s47 w1 w2 w3 e1 e2 e3 i1 i2 i3	4213:1b8fpay
+chief clover round	s1 s2 s3 s18 s47 w1 w2 w3 e1 e2 e3 i1 i2 i3	4138:1p7j25s
+chief clover kite	s1 s2 s3 s18 s47 w1 w2 w3 e1 e2 e3 i1 i2 i3	4650:1bzo2k7
+chief grapes heater	s1 s2 s3 s16 w1 w2 w3 e1 e2 e3 i1 i2 i3	3874:1js824t
+chief grapes spanish	s1 s2 s3 s16 w1 w2 w3 e1 e2 e3 i1 i2 i3	3922:1x5r6gx
+chief grapes french	s1 s2 s3 s16 w1 w2 w3 e1 e2 e3 i1 i2 i3	3928:zjx5hf
+chief grapes swiss	s1 s2 s3 s16 w1 w2 w3 e1 e2 e3 i1 i2 i3	4072:1fmbw0t
+chief grapes english	s1 s2 s3 s16 w1 w2 w3 e1 e2 e3 i1 i2 i3	3874:11qonh2
+chief grapes round	s1 s2 s3 s16 w1 w2 w3 e1 e2 e3 i1 i2 i3	3763:196bkxq
+chief grapes kite	s1 s2 s3 s16 w1 w2 w3 e1 e2 e3 i1 i2 i3	4081:122mm7g
+chief lily heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:1mabi8x
+chief lily spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:1kso3st
+chief lily french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:q41h5
+chief lily swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:51udbd
+chief lily english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:18aessd
+chief lily round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:awvi19
+chief lily kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:1x3q8jh
+chief oakLeaf heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3703:jkv4xx
+chief oakLeaf spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3751:2nqap9
+chief oakLeaf french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:1nwe6dp
+chief oakLeaf swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3883:8jyfd9
+chief oakLeaf english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3547:1ix2zgx
+chief oakLeaf round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:1doa8j1
+chief oakLeaf kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3895:16c5q71
+chief rose heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:193ejj5
+chief rose spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3547:15kbmah
+chief rose french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3715:1nz9i0p
+chief rose swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3691:fx0i1t
+chief rose english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3499:1n2s935
+chief rose round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3439:ru5331
+chief rose kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3703:x4g61h
+chief thistle heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3703:1v7yhyd
+chief thistle spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:haurhd
+chief thistle french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:1p2j6j1
+chief thistle swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3739:1awnvxl
+chief thistle english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:1edyird
+chief thistle round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:ft4cbx
+chief thistle kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3907:vv5nbh
+chief tree heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:jrj05d
+chief tree spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:1ycfvxp
+chief tree french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:f6lmp
+chief tree swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:9t3g1
+chief tree english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:6357v1
+chief tree round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:195554l
+chief tree kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:1hx7c8d
+chief tulip heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3519:18q2k1x
+chief tulip spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3519:1mtynwt
+chief tulip french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3567:ivpkfp
+chief tulip swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3855:1smwrrh
+chief tulip english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3675:8cthit
+chief tulip round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3459:1tvkjvx
+chief tulip kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3723:scx51t
+chief wheat heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3663:1ndr474
+chief wheat spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3675:161n97t
+chief wheat french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3603:4fpme
+chief wheat swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3855:1pnpmlx
+chief wheat english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3663:mokuvp
+chief wheat round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3615:1my7aml
+chief wheat kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3741:26rixc
+chief bee heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3543:1kcglwt
+chief bee spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3591:1t0chgd
+chief bee french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3591:k3bqn9
+chief bee swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3891:1hj7cdh
+chief bee english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3699:1yns6b1
+chief bee round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3447:1o68ikd
+chief bee kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3783:112yl39
+chief eagle heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:1587eat
+chief eagle spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:11prk25
+chief eagle french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:kgi5jp
+chief eagle swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:19r3vh1
+chief eagle english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:yiigtp
+chief eagle round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3427:1353hy5
+chief eagle kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3691:1yg6gvt
+chief fish heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3511:1x5w1r9
+chief fish spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:ouwzot
+chief fish french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:by8xvd
+chief fish swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:1r0pm2h
+chief fish english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3583:1mcidvx
+chief fish round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:lq3mod
+chief fish kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:rane3p
+chief lion heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:1bjudi9
+chief lion spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:4o1z5p
+chief lion french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:z35h2p
+chief lion swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:12du0xt
+chief lion english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:pncb4t
+chief lion round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:1hdmdcd
+chief lion kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:11rnohp
+chief owl heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3547:1viaikd
+chief owl spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3547:479glp
+chief owl french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3703:sbfmbh
+chief owl swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3751:1h2hpzh
+chief owl english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3643:snd7c9
+chief owl round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:16ks3vd
+chief owl kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3751:pci6bp
+chief stag heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:o8agdt
+chief stag spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3715:k9fi05
+chief stag french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3559:pwsu6l
+chief stag swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3847:1g7xxct
+chief stag english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3511:zx136d
+chief stag round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3451:fbfocp
+chief stag kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3859:stxrbx
+chief swan heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3559:187k0y5
+chief swan spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:17uwp2p
+chief swan french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:b8o8fx
+chief swan swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3727:bqtool
+chief swan english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:epgwp9
+chief swan round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:judikl
+chief swan kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3763:9buzx
+chief wolf heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3559:1a3591p
+chief wolf spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:1a62a9p
+chief wolf french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:1cb132x
+chief wolf swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3763:bh9fd
+chief wolf english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3547:4cs8y1
+chief wolf round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:p1pg45
+chief wolf kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:14pqxfp
+chief anchor heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3543:151s9n1
+chief anchor spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3591:s9hnot
+chief anchor french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3591:1qtyan1
+chief anchor swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3735:1kaio7h
+chief anchor english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3651:1ya6uf9
+chief anchor round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3447:vps42t
+chief anchor kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3783:1r9xuul
+chief bell heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3519:2vwt7h
+chief bell spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3567:1x2n8kd
+chief bell french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3567:z9bjbp
+chief bell swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3711:1vu1izp
+chief bell english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3519:1tmggdh
+chief bell round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3423:ez0oh1
+chief bell kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3759:ckxy2t
+chief crescent heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3715:1jswup
+chief crescent spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:e60csp
+chief crescent french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3763:wxv9k9
+chief crescent swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3739:1q51bpt
+chief crescent english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3547:1jd735d
+chief crescent round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:o4s59p
+chief crescent kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3751:qslyst
+chief crown heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:15636ul
+chief crown spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:r0n56t
+chief crown french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:p41ayt
+chief crown swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:s3pjn9
+chief crown english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:1p1n86l
+chief crown round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3427:venf09
+chief crown kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3691:dur0t
+chief crystal heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3511:55jytx
+chief crystal spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3559:9zme5p
+chief crystal french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3559:1ec596t
+chief crystal swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3703:l0palh
+chief crystal english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3511:16pzu8d
+chief crystal round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3451:jwpcel
+chief crystal kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3715:kuxr4x
+chief harp heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:16utncd
+chief harp spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:3od0yp
+chief harp french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:wurutp
+chief harp swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3763:16zc3ft
+chief harp english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3559:11xl1d9
+chief harp round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:eukwid
+chief harp kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:1gerl0t
+chief heart heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:1pcyuml
+chief heart spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3727:1yk8zod
+chief heart french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3727:1phwdzh
+chief heart swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3871:uj85l9
+chief heart english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:14p6649
+chief heart round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3463:h8z2lx
+chief heart kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3727:1gdefj1
+chief horn heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:1wlmjod
+chief horn spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:1j8tyox
+chief horn french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:1by3ozx
+chief horn swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:huwli5
+chief horn english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:18xmzsh
+chief horn round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:a96t85
+chief horn kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:17w63hp
+chief horseshoe heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3727:ppd42t
+chief horseshoe spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3619:1gnhnyl
+chief horseshoe french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3775:rw5cdh
+chief horseshoe swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3811:19st4vl
+chief horseshoe english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3643:lrzrrh
+chief horseshoe round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:19y9n55
+chief horseshoe kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3775:i8rji5
+chief key heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3643:j6adlc
+chief key spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3703:1fsccst
+chief key french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3583:zauft2
+chief key swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3847:1yrg56t
+chief key english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3643:15tu8h5
+chief key round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:109pvyh
+chief key kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3721:mb8f8k
+chief mountain heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:1kbumfx
+chief mountain spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3571:z40sll
+chief mountain french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3571:131sgkt
+chief mountain swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3799:17xzg7h
+chief mountain english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3631:mir965
+chief mountain round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3463:1h9jyvx
+chief mountain kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3823:15hgurx
+chief shell heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:13evt45
+chief shell spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:jh9dlp
+chief shell french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:3tjjj9
+chief shell swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:1hjxy2t
+chief shell english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3487:1m52l5p
+chief shell round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3427:164720t
+chief shell kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3691:kil0pd
+chief ship heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:1yfvgvl
+chief ship spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:1i43jdx
+chief ship french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:oyc63t
+chief ship swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3667:hio115
+chief ship english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3475:ahb1hx
+chief ship round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3415:li4myl
+chief ship kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3679:x4rvet
+chief star heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3523:172zb05
+chief star spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3559:g046l9
+chief star french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3559:1drfs0d
+chief star swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3859:u78g4l
+chief star english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3655:14jcq8t
+chief star round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3451:53tfb9
+chief star kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3715:jli7lp
+chief sun heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3655:1p2fdf9
+chief sun spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3547:yszdu5
+chief sun french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3547:1xthf69
+chief sun swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3691:15q9899
+chief sun english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3499:ppp37x
+chief sun round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3439:poyqit
+chief sun kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3859:xzb6p
+chief tower heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3571:mz23jl
+chief tower spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:mh1k7p
+chief tower french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3535:o0tyst
+chief tower swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3775:10tttz9
+chief tower english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3595:ebcr4d
+chief tower round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3427:4xt4w1
+chief tower kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3691:1sama8d
+chief wheel heater	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3675:z7etgh
+chief wheel spanish	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3507:3jax1l
+chief wheel french	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3723:rar8wp
+chief wheel swiss	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3687:ju61pp
+chief wheel english	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3507:gprq9d
+chief wheel round	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3447:1qjba31
+chief wheel kite	s1 s2 s3 w1 w2 w3 e1 e2 e3 i1 i2 i3	3711:32psvp
+bordered acorn heater	s1 s3	399:oywesb
+bordered acorn spanish	s1 s3	401:1sp5iyl
+bordered acorn french	s1 s3	429:uci9dj
+bordered acorn swiss	s1 s3	429:1twg3ct
+bordered acorn english	s1 s3	401:zcqncx
+bordered acorn round	s1 s3	429:bhqylz
+bordered acorn kite	s1 s3	399:191bo2n
+bordered clover heater	s1 s3	405:11t43x3
+bordered clover spanish	s1 s3	431:o8if3b
+bordered clover french	s1 s3	407:46mmtb
+bordered clover swiss	s1 s3	431:nhmy33
+bordered clover english	s1 s3	407:1r1az7f
+bordered clover round	s1 s3	431:c16cbb
+bordered clover kite	s1 s3	405:6d2ipp
+bordered grapes heater	s1 s3	401:1y2f0ll
+bordered grapes spanish	s1 s3	403:1pjlsgn
+bordered grapes french	s1 s3	431:zdzwuv
+bordered grapes swiss	s1 s3	431:1vu90ev
+bordered grapes english	s1 s3	403:12qumzb
+bordered grapes round	s1 s3	431:1645ttr
+bordered grapes kite	s1 s3	401:qf53yv
+bordered lily heater	s1 s3	397:i0ns7t
+bordered lily spanish	s1 s3	399:l8jw6v
+bordered lily french	s1 s3	427:166bwef
+bordered lily swiss	s1 s3	427:5viywn
+bordered lily english	s1 s3	399:1sx2tqv
+bordered lily round	s1 s3	427:3m5r6n
+bordered lily kite	s1 s3	397:1skjeg3
+bordered oakLeaf heater	s1 s3	431:1bmlh7b
+bordered oakLeaf spanish	s1 s3	409:ytvahl
+bordered oakLeaf french	s1 s3	431:mp9ggn
+bordered oakLeaf swiss	s1 s3	409:15gyphz
+bordered oakLeaf english	s1 s3	433:pt2zk9
+bordered oakLeaf round	s1 s3	431:hkdhbr
+bordered oakLeaf kite	s1 s3	431:1jhcuzb
+bordered rose heater	s1 s3	399:1cjz607
+bordered rose spanish	s1 s3	401:1nwagkr
+bordered rose french	s1 s3	427:19cug8f
+bordered rose swiss	s1 s3	401:gycvmr
+bordered rose english	s1 s3	401:ru5htp
+bordered rose round	s1 s3	427:xl2adf
+bordered rose kite	s1 s3	423:8iu6kf
+bordered thistle heater	s1 s3	429:1oy5rj9
+bordered thistle spanish	s1 s3	409:1xm7xkf
+bordered thistle french	s1 s3	409:765jrd
+bordered thistle swiss	s1 s3	431:1rxy9mr
+bordered thistle english	s1 s3	431:vxqfg7
+bordered thistle round	s1 s3	433:uy5v0l
+bordered thistle kite	s1 s3	429:1bzs13z
+bordered tree heater	s1 s3	397:pm3kl
+bordered tree spanish	s1 s3	399:169o8n
+bordered tree french	s1 s3	427:ds8kob
+bordered tree swiss	s1 s3	427:1nql8vb
+bordered tree english	s1 s3	399:6vjton
+bordered tree round	s1 s3	427:1srdj4z
+bordered tree kite	s1 s3	397:1245fwn
+bordered tulip heater	s1 s3	427:qjv5xz
+bordered tulip spanish	s1 s3	427:gg4fxf
+bordered tulip french	s1 s3	405:p4f29z
+bordered tulip swiss	s1 s3	429:g3xdjx
+bordered tulip english	s1 s3	429:8w3yup
+bordered tulip round	s1 s3	405:nnt0rh
+bordered tulip kite	s1 s3	425:12elnvb
+bordered wheat heater	s1 s3	425:192voa1
+bordered wheat spanish	s1 s3	405:1uxb6gj
+bordered wheat french	s1 s3	427:1cccypn
+bordered wheat swiss	s1 s3	405:slib81
+bordered wheat english	s1 s3	427:17olytz
+bordered wheat round	s1 s3	429:11du93r
+bordered wheat kite	s1 s3	425:1boa555
+bordered bee heater	s1 s3	423:nf8lnb
+bordered bee spanish	s1 s3	423:93xppr
+bordered bee french	s1 s3	401:63q9gf
+bordered bee swiss	s1 s3	425:yoj94p
+bordered bee english	s1 s3	425:18mwb4p
+bordered bee round	s1 s3	401:54bwh
+bordered bee kite	s1 s3	421:azcqab
+bordered eagle heater	s1 s3	399:hl8367
+bordered eagle spanish	s1 s3	401:r9qedn
+bordered eagle french	s1 s3	429:qdy7hx
+bordered eagle swiss	s1 s3	429:hxxulr
+bordered eagle english	s1 s3	401:tg3wcn
+bordered eagle round	s1 s3	429:1ll5byl
+bordered eagle kite	s1 s3	399:1hge1xz
+bordered fish heater	s1 s3	397:8nb7vh
+bordered fish spanish	s1 s3	399:1qrhszn
+bordered fish french	s1 s3	427:simdx7
+bordered fish swiss	s1 s3	427:pdfo73
+bordered fish english	s1 s3	401:1fwapr3
+bordered fish round	s1 s3	427:dx99a7
+bordered fish kite	s1 s3	397:o344uv
+bordered lion heater	s1 s3	397:iv86f5
+bordered lion spanish	s1 s3	399:190n8ln
+bordered lion french	s1 s3	427:19l24e7
+bordered lion swiss	s1 s3	427:181s2zz
+bordered lion english	s1 s3	399:17okw2v
+bordered lion round	s1 s3	427:1ierglf
+bordered lion kite	s1 s3	397:gnwolz
+bordered owl heater	s1 s3	421:6fh65z
+bordered owl spanish	s1 s3	425:1q15rat
+bordered owl french	s1 s3	423:1t03lnz
+bordered owl swiss	s1 s3	405:1tr7rlv
+bordered owl english	s1 s3	423:y7lp93
+bordered owl round	s1 s3	423:1hq337v
+bordered owl kite	s1 s3	423:iy1s7z
+bordered stag heater	s1 s3	425:1u8zj33
+bordered stag spanish	s1 s3	403:qjj4x7
+bordered stag french	s1 s3	425:15ajhtz
+bordered stag swiss	s1 s3	403:j9upkv
+bordered stag english	s1 s3	427:gvaw4j
+bordered stag round	s1 s3	427:cw7at7
+bordered stag kite	s1 s3	425:zb76zb
+bordered swan heater	s1 s3	425:1ko3pt3
+bordered swan spanish	s1 s3	399:1fjedq3
+bordered swan french	s1 s3	427:p52hsb
+bordered swan swiss	s1 s3	409:u9kzs7
+bordered swan english	s1 s3	403:1ve2eh7
+bordered swan round	s1 s3	427:1w2ysnv
+bordered swan kite	s1 s3	407:mngker
+bordered wolf heater	s1 s3	399:qn90cj
+bordered wolf spanish	s1 s3	399:1cawapj
+bordered wolf french	s1 s3	427:16nbu7
+bordered wolf swiss	s1 s3	427:omqlaf
+bordered wolf english	s1 s3	395:vibpdf
+bordered wolf round	s1 s3	427:uexytz
+bordered wolf kite	s1 s3	407:9lxwyb
+bordered anchor heater	s1 s3	401:1b3d3mv
+bordered anchor spanish	s1 s3	403:1kzoj3z
+bordered anchor french	s1 s3	431:7lhg1r
+bordered anchor swiss	s1 s3	431:1dyyp13
+bordered anchor english	s1 s3	403:1kmf437
+bordered anchor round	s1 s3	431:1jcii97
+bordered anchor kite	s1 s3	401:5zrvqh
+bordered bell heater	s1 s3	397:1st7gbz
+bordered bell spanish	s1 s3	399:bymtvv
+bordered bell french	s1 s3	427:psde4z
+bordered bell swiss	s1 s3	427:v09243
+bordered bell english	s1 s3	399:1nlr0qf
+bordered bell round	s1 s3	427:1jq6n7b
+bordered bell kite	s1 s3	397:rjjv0l
+bordered crescent heater	s1 s3	407:k5nv4n
+bordered crescent spanish	s1 s3	409:w5uy0b
+bordered crescent french	s1 s3	435:18divr
+bordered crescent swiss	s1 s3	409:1eq0wij
+bordered crescent english	s1 s3	409:uu5uux
+bordered crescent round	s1 s3	435:1ft3jev
+bordered crescent kite	s1 s3	431:1mgicu7
+bordered crown heater	s1 s3	399:g2d7tj
+bordered crown spanish	s1 s3	401:14cmq9p
+bordered crown french	s1 s3	429:frhydz
+bordered crown swiss	s1 s3	429:c8h9op
+bordered crown english	s1 s3	401:49ngvp
+bordered crown round	s1 s3	429:cf7v43
+bordered crown kite	s1 s3	399:1m9y2fb
+bordered crystal heater	s1 s3	403:1m7zb9v
+bordered crystal spanish	s1 s3	405:sogtrb
+bordered crystal french	s1 s3	433:10q04kh
+bordered crystal swiss	s1 s3	433:1rennh3
+bordered crystal english	s1 s3	405:8va36f
+bordered crystal round	s1 s3	433:13iqnnx
+bordered crystal kite	s1 s3	403:atgj1n
+bordered harp heater	s1 s3	397:ivsy7r
+bordered harp spanish	s1 s3	399:1i6wz2b
+bordered harp french	s1 s3	427:4a2nqb
+bordered harp swiss	s1 s3	427:1yv5qyb
+bordered harp english	s1 s3	401:1b84dmx
+bordered harp round	s1 s3	427:1f8f98v
+bordered harp kite	s1 s3	397:1mttsxp
+bordered heart heater	s1 s3	403:vqt5lz
+bordered heart spanish	s1 s3	405:107z0dj
+bordered heart french	s1 s3	405:66awj3
+bordered heart swiss	s1 s3	429:a8nvat
+bordered heart english	s1 s3	405:1bjya27
+bordered heart round	s1 s3	405:14d0g3z
+bordered heart kite	s1 s3	403:13bckub
+bordered horn heater	s1 s3	397:uupb07
+bordered horn spanish	s1 s3	399:4x0afn
+bordered horn french	s1 s3	427:3tsu77
+bordered horn swiss	s1 s3	427:o7gjtv
+bordered horn english	s1 s3	399:1q99kpz
+bordered horn round	s1 s3	427:17dkgdr
+bordered horn kite	s1 s3	397:1vmql7x
+bordered horseshoe heater	s1 s3	433:1bkpz85
+bordered horseshoe spanish	s1 s3	437:1bbu0vp
+bordered horseshoe french	s1 s3	435:9l2bzb
+bordered horseshoe swiss	s1 s3	413:1jwlvuf
+bordered horseshoe english	s1 s3	437:1b055q1
+bordered horseshoe round	s1 s3	435:bw6hh7
+bordered horseshoe kite	s1 s3	435:4l2ydv
+bordered key heater	s1 s3	421:hewlq9
+bordered key spanish	s1 s3	401:1tt5oc3
+bordered key french	s1 s3	423:1izsfxn
+bordered key swiss	s1 s3	401:9br98x
+bordered key english	s1 s3	423:5eembb
+bordered key round	s1 s3	425:2fcq4v
+bordered key kite	s1 s3	421:1bt3ctl
+bordered mountain heater	s1 s3	433:keij0p
+bordered mountain spanish	s1 s3	435:1q2uccn
+bordered mountain french	s1 s3	435:nmg0hj
+bordered mountain swiss	s1 s3	417:1xt47nj
+bordered mountain english	s1 s3	411:1xtnqd3
+bordered mountain round	s1 s3	417:fxoug5
+bordered mountain kite	s1 s3	433:drjzud
+bordered shell heater	s1 s3	399:1ae6u37
+bordered shell spanish	s1 s3	401:13b3ykv
+bordered shell french	s1 s3	429:18fvy4p
+bordered shell swiss	s1 s3	429:iltv93
+bordered shell english	s1 s3	401:10fj1y7
+bordered shell round	s1 s3	429:1al6cl
+bordered shell kite	s1 s3	399:nqoq0r
+bordered ship heater	s1 s3	397:1i2e7a9
+bordered ship spanish	s1 s3	399:jmfdkn
+bordered ship french	s1 s3	427:15483ev
+bordered ship swiss	s1 s3	427:18nifvf
+bordered ship english	s1 s3	399:1x1iw7v
+bordered ship round	s1 s3	427:4j6s43
+bordered ship kite	s1 s3	397:1s8slrr
+bordered star heater	s1 s3	425:1djjyyf
+bordered star spanish	s1 s3	425:amskxr
+bordered star french	s1 s3	403:10yz0ir
+bordered star swiss	s1 s3	427:110k4dj
+bordered star english	s1 s3	427:1jem20v
+bordered star round	s1 s3	403:1308uo7
+bordered star kite	s1 s3	423:iphv07
+bordered sun heater	s1 s3	421:gb7zvj
+bordered sun spanish	s1 s3	401:1kkw07t
+bordered sun french	s1 s3	401:1wbvgxz
+bordered sun swiss	s1 s3	423:cb8qr3
+bordered sun english	s1 s3	423:oleamz
+bordered sun round	s1 s3	425:106l6xz
+bordered sun kite	s1 s3	421:1udx0dl
+bordered tower heater	s1 s3	399:u3xj7b
+bordered tower spanish	s1 s3	401:1dcb3x5
+bordered tower french	s1 s3	429:11o57pz
+bordered tower swiss	s1 s3	429:15oe6ht
+bordered tower english	s1 s3	401:1osres5
+bordered tower round	s1 s3	429:10ktvi1
+bordered tower kite	s1 s3	399:1pqbfbf
+bordered wheel heater	s1 s3	401:sw0g7f
+bordered wheel spanish	s1 s3	403:1pvhv0v
+bordered wheel french	s1 s3	429:19tqwcz
+bordered wheel swiss	s1 s3	403:euvsrr
+bordered wheel english	s1 s3	403:nunr7r
+bordered wheel round	s1 s3	429:1pawlkh
+bordered wheel kite	s1 s3	425:132ktmv
+varied acorn heater	s1 s2 s3 s4 s6	1385:10xb841
+varied acorn spanish	s1 s2 s3 s4 s6	1475:1apzd91
+varied acorn french	s1 s2 s3 s4 s6	1415:a4daed
+varied acorn swiss	s1 s2 s3 s4 s6	1475:1ir2y9k
+varied acorn english	s1 s2 s3 s4 s6	1385:10xb841
+varied acorn round	s1 s2 s3 s4 s6	1370:1hlzn7t
+varied acorn kite	s1 s2 s3 s4 s6	1535:wz0s1b
+varied clover heater	s1 s2 s3 s4 s6	1435:1u1h0wt
+varied clover spanish	s1 s2 s3 s4 s6	1435:1qhn1lq
+varied clover french	s1 s2 s3 s4 s6	1465:e6j0q1
+varied clover swiss	s1 s2 s3 s4 s6	1540:1436th6
+varied clover english	s1 s2 s3 s4 s6	1435:1u1h0wt
+varied clover round	s1 s2 s3 s4 s6	1375:191i7g5
+varied clover kite	s1 s2 s3 s4 s6	1540:sfe3qm
+varied grapes heater	s1 s2 s3 s4 s6	1390:c7f4qu
+varied grapes spanish	s1 s2 s3 s4 s6	1390:4kkjb5
+varied grapes french	s1 s2 s3 s4 s6	1420:1kx2az2
+varied grapes swiss	s1 s2 s3 s4 s6	1525:1trzbzw
+varied grapes english	s1 s2 s3 s4 s6	1390:c7f4qu
+varied grapes round	s1 s2 s3 s4 s6	1375:113sbm0
+varied grapes kite	s1 s2 s3 s4 s6	1510:ohvov3
+varied lily heater	s1 s2 s3 s4 s6	1380:u2xhne
+varied lily spanish	s1 s2 s3 s4 s6	1470:1efimx6
+varied lily french	s1 s2 s3 s4 s6	1410:1as3sw2
+varied lily swiss	s1 s2 s3 s4 s6	1530:tw8cc2
+varied lily english	s1 s2 s3 s4 s6	1380:u2xhne
+varied lily round	s1 s2 s3 s4 s6	1365:2qilb8
+varied lily kite	s1 s2 s3 s4 s6	1485:1fsxe1e
+varied oakLeaf heater	s1 s2 s3 s4 s6	1515:clr1zc
+varied oakLeaf spanish	s1 s2 s3 s4 s6	1635:1dcmgph
+varied oakLeaf french	s1 s2 s3 s4 s6	1665:5zaedy
+varied oakLeaf swiss	s1 s2 s3 s4 s6	1665:1btwzyf
+varied oakLeaf english	s1 s2 s3 s4 s6	1515:clr1zc
+varied oakLeaf round	s1 s2 s3 s4 s6	1380:1vp1sgh
+varied oakLeaf kite	s1 s2 s3 s4 s6	1545:xa43w7
+varied rose heater	s1 s2 s3 s4 s6	1410:1wx4y4n
+varied rose spanish	s1 s2 s3 s4 s6	1410:1ujwomw
+varied rose french	s1 s2 s3 s4 s6	1440:175gpur
+varied rose swiss	s1 s2 s3 s4 s6	1650:6v6ct5
+varied rose english	s1 s2 s3 s4 s6	1410:1wx4y4n
+varied rose round	s1 s2 s3 s4 s6	1365:13no187
+varied rose kite	s1 s2 s3 s4 s6	1530:pi9omo
+varied thistle heater	s1 s2 s3 s4 s6	1485:1nwc7g9
+varied thistle spanish	s1 s2 s3 s4 s6	1530:14z9ryo
+varied thistle french	s1 s2 s3 s4 s6	1665:vk0o41
+varied thistle swiss	s1 s2 s3 s4 s6	1560:6hv57j
+varied thistle english	s1 s2 s3 s4 s6	1485:1nwc7g9
+varied thistle round	s1 s2 s3 s4 s6	1380:1qn5buj
+varied thistle kite	s1 s2 s3 s4 s6	1650:dvllc6
+varied tree heater	s1 s2 s3 s4 s6	1380:ukp2pi
+varied tree spanish	s1 s2 s3 s4 s6	1380:1trmyrl
+varied tree french	s1 s2 s3 s4 s6	1410:1ufalem
+varied tree swiss	s1 s2 s3 s4 s6	1440:15lyrqn
+varied tree english	s1 s2 s3 s4 s6	1380:ukp2pi
+varied tree round	s1 s2 s3 s4 s6	1365:o1t9w8
+varied tree kite	s1 s2 s3 s4 s6	1500:1s68zyz
+varied tulip heater	s1 s2 s3 s4 s6	1475:qf3k9j
+varied tulip spanish	s1 s2 s3 s4 s6	1625:1m1kf9e
+varied tulip french	s1 s2 s3 s4 s6	1655:1faug4n
+varied tulip swiss	s1 s2 s3 s4 s6	1655:dm5aoe
+varied tulip english	s1 s2 s3 s4 s6	1475:qf3k9j
+varied tulip round	s1 s2 s3 s4 s6	1370:1uskc1g
+varied tulip kite	s1 s2 s3 s4 s6	1640:17kiy1b
+varied wheat heater	s1 s2 s3 s4 s6	1445:1dm6zw2
+varied wheat spanish	s1 s2 s3 s4 s6	1475:1g0jivj
+varied wheat french	s1 s2 s3 s4 s6	1490:1qntf07
+varied wheat swiss	s1 s2 s3 s4 s6	1505:17gkavc
+varied wheat english	s1 s2 s3 s4 s6	1445:1dm6zw2
+varied wheat round	s1 s2 s3 s4 s6	1370:1vz7sq3
+varied wheat kite	s1 s2 s3 s4 s6	1490:5ar1po
+varied bee heater	s1 s2 s3 s4 s6	1465:135ms0j
+varied bee spanish	s1 s2 s3 s4 s6	1615:172y27g
+varied bee french	s1 s2 s3 s4 s6	1645:1nnej2p
+varied bee swiss	s1 s2 s3 s4 s6	1645:1gaef6a
+varied bee english	s1 s2 s3 s4 s6	1465:135ms0j
+varied bee round	s1 s2 s3 s4 s6	1360:gisqo8
+varied bee kite	s1 s2 s3 s4 s6	1630:t20md3
+varied eagle heater	s1 s2 s3 s4 s6	1385:93mdyu
+varied eagle spanish	s1 s2 s3 s4 s6	1385:gfmac5
+varied eagle french	s1 s2 s3 s4 s6	1415:2pj9ym
+varied eagle swiss	s1 s2 s3 s4 s6	1520:19hhwv2
+varied eagle english	s1 s2 s3 s4 s6	1385:93mdyu
+varied eagle round	s1 s2 s3 s4 s6	1370:47873k
+varied eagle kite	s1 s2 s3 s4 s6	1505:1ns0to7
+varied fish heater	s1 s2 s3 s4 s6	1380:vburzk
+varied fish spanish	s1 s2 s3 s4 s6	1380:1k07lr3
+varied fish french	s1 s2 s3 s4 s6	1410:vyk7wo
+varied fish swiss	s1 s2 s3 s4 s6	1515:dr1sd4
+varied fish english	s1 s2 s3 s4 s6	1380:vburzk
+varied fish round	s1 s2 s3 s4 s6	1365:zx9ble
+varied fish kite	s1 s2 s3 s4 s6	1500:63tvw5
+varied lion heater	s1 s2 s3 s4 s6	1380:19v8f68
+varied lion spanish	s1 s2 s3 s4 s6	1470:k9npns
+varied lion french	s1 s2 s3 s4 s6	1410:1ela754
+varied lion swiss	s1 s2 s3 s4 s6	1470:1gvmhqx
+varied lion english	s1 s2 s3 s4 s6	1380:19v8f68
+varied lion round	s1 s2 s3 s4 s6	1365:1g5ttoy
+varied lion kite	s1 s2 s3 s4 s6	1530:10htfqg
+varied owl heater	s1 s2 s3 s4 s6	1615:17fh0xg
+varied owl spanish	s1 s2 s3 s4 s6	1615:lftdfz
+varied owl french	s1 s2 s3 s4 s6	1645:1sg5j6k
+varied owl swiss	s1 s2 s3 s4 s6	1645:xjy5nn
+varied owl english	s1 s2 s3 s4 s6	1615:17fh0xg
+varied owl round	s1 s2 s3 s4 s6	1360:1efiqmi
+varied owl kite	s1 s2 s3 s4 s6	1645:i8938b
+varied stag heater	s1 s2 s3 s4 s6	1500:1dqa4z6
+varied stag spanish	s1 s2 s3 s4 s6	1500:1pc58tk
+varied stag french	s1 s2 s3 s4 s6	1650:15xoxi4
+varied stag swiss	s1 s2 s3 s4 s6	1650:1d844rj
+varied stag english	s1 s2 s3 s4 s6	1620:1pgbi3x
+varied stag round	s1 s2 s3 s4 s6	1365:4zlgg3
+varied stag kite	s1 s2 s3 s4 s6	1635:14qse4m
+varied swan heater	s1 s2 s3 s4 s6	1380:1ahq0oh
+varied swan spanish	s1 s2 s3 s4 s6	1380:1594tvi
+varied swan french	s1 s2 s3 s4 s6	1410:1220cp1
+varied swan swiss	s1 s2 s3 s4 s6	1530:vdj1ym
+varied swan english	s1 s2 s3 s4 s6	1380:1ahq0oh
+varied swan round	s1 s2 s3 s4 s6	1365:1d1xvnt
+varied swan kite	s1 s2 s3 s4 s6	1500:11kgnf8
+varied wolf heater	s1 s2 s3 s4 s6	1380:1jbr0hq
+varied wolf spanish	s1 s2 s3 s4 s6	1470:1o3wuty
+varied wolf french	s1 s2 s3 s4 s6	1410:tvvuxi
+varied wolf swiss	s1 s2 s3 s4 s6	1470:i8tenf
+varied wolf english	s1 s2 s3 s4 s6	1380:1jbr0hq
+varied wolf round	s1 s2 s3 s4 s6	1365:92kals
+varied wolf kite	s1 s2 s3 s4 s6	1485:17dvob5
+varied anchor heater	s1 s2 s3 s4 s6	1390:1jl95sx
+varied anchor spanish	s1 s2 s3 s4 s6	1480:10w56zx
+varied anchor french	s1 s2 s3 s4 s6	1420:1y979r9
+varied anchor swiss	s1 s2 s3 s4 s6	1480:1vyynh0
+varied anchor english	s1 s2 s3 s4 s6	1390:1jl95sx
+varied anchor round	s1 s2 s3 s4 s6	1375:1vvbirt
+varied anchor kite	s1 s2 s3 s4 s6	1540:1a7aeu2
+varied bell heater	s1 s2 s3 s4 s6	1380:tpzvf1
+varied bell spanish	s1 s2 s3 s4 s6	1380:hwnqga
+varied bell french	s1 s2 s3 s4 s6	1410:1a9utv5
+varied bell swiss	s1 s2 s3 s4 s6	1530:1ezwor7
+varied bell english	s1 s2 s3 s4 s6	1380:tpzvf1
+varied bell round	s1 s2 s3 s4 s6	1365:e8rc6t
+varied bell kite	s1 s2 s3 s4 s6	1530:lv9q31
+varied crescent heater	s1 s2 s3 s4 s6	1430:b9irvz
+varied crescent spanish	s1 s2 s3 s4 s6	1430:1usyu4w
+varied crescent french	s1 s2 s3 s4 s6	1460:1w9zywb
+varied crescent swiss	s1 s2 s3 s4 s6	1565:1egygv1
+varied crescent english	s1 s2 s3 s4 s6	1430:b9irvz
+varied crescent round	s1 s2 s3 s4 s6	1385:47vrbr
+varied crescent kite	s1 s2 s3 s4 s6	1535:x5wqfa
+varied crown heater	s1 s2 s3 s4 s6	1385:x1jper
+varied crown spanish	s1 s2 s3 s4 s6	1385:9zdz94
+varied crown french	s1 s2 s3 s4 s6	1415:ojwfxz
+varied crown swiss	s1 s2 s3 s4 s6	1475:1eejq86
+varied crown english	s1 s2 s3 s4 s6	1385:x1jper
+varied crown round	s1 s2 s3 s4 s6	1370:1vnnk5f
+varied crown kite	s1 s2 s3 s4 s6	1520:1y702a
+varied crystal heater	s1 s2 s3 s4 s6	1395:gkmr08
+varied crystal spanish	s1 s2 s3 s4 s6	1395:3trj2r
+varied crystal french	s1 s2 s3 s4 s6	1425:1fkn3sw
+varied crystal swiss	s1 s2 s3 s4 s6	1500:lu2vhp
+varied crystal english	s1 s2 s3 s4 s6	1395:gkmr08
+varied crystal round	s1 s2 s3 s4 s6	1380:a29inu
+varied crystal kite	s1 s2 s3 s4 s6	1515:ur7rzd
+varied harp heater	s1 s2 s3 s4 s6	1380:5uu69x
+varied harp spanish	s1 s2 s3 s4 s6	1380:9u38wi
+varied harp french	s1 s2 s3 s4 s6	1410:z51u2x
+varied harp swiss	s1 s2 s3 s4 s6	1530:i2byoc
+varied harp english	s1 s2 s3 s4 s6	1470:iqhozg
+varied harp round	s1 s2 s3 s4 s6	1365:1t165gd
+varied harp kite	s1 s2 s3 s4 s6	1515:uc5o4i
+varied heart heater	s1 s2 s3 s4 s6	1430:1ffrujt
+varied heart spanish	s1 s2 s3 s4 s6	1430:10vs4gu
+varied heart french	s1 s2 s3 s4 s6	1460:kyro5
+varied heart swiss	s1 s2 s3 s4 s6	1655:b5fbd0
+varied heart english	s1 s2 s3 s4 s6	1430:1ffrujt
+varied heart round	s1 s2 s3 s4 s6	1370:yz6ohc
+varied heart kite	s1 s2 s3 s4 s6	1505:1cjwl2p
+varied horn heater	s1 s2 s3 s4 s6	1380:kpn6d
+varied horn spanish	s1 s2 s3 s4 s6	1380:1umj2iq
+varied horn french	s1 s2 s3 s4 s6	1410:jmz4qh
+varied horn swiss	s1 s2 s3 s4 s6	1530:1rhg8k
+varied horn english	s1 s2 s3 s4 s6	1380:kpn6d
+varied horn round	s1 s2 s3 s4 s6	1365:1minjh
+varied horn kite	s1 s2 s3 s4 s6	1515:13l72ih
+varied horseshoe heater	s1 s2 s3 s4 s6	1645:j3syks
+varied horseshoe spanish	s1 s2 s3 s4 s6	1645:1saed7j
+varied horseshoe french	s1 s2 s3 s4 s6	1675:ic5vqc
+varied horseshoe swiss	s1 s2 s3 s4 s6	1675:1y9d6j7
+varied horseshoe english	s1 s2 s3 s4 s6	1645:j3syks
+varied horseshoe round	s1 s2 s3 s4 s6	1390:r1a9ga
+varied horseshoe kite	s1 s2 s3 s4 s6	1675:1sto2x1
+varied key heater	s1 s2 s3 s4 s6	1435:zikixy
+varied key spanish	s1 s2 s3 s4 s6	1465:bt2hv7
+varied key french	s1 s2 s3 s4 s6	1480:oof4r
+varied key swiss	s1 s2 s3 s4 s6	1495:rthpb0
+varied key english	s1 s2 s3 s4 s6	1435:zikixy
+varied key round	s1 s2 s3 s4 s6	1360:15eusn3
+varied key kite	s1 s2 s3 s4 s6	1435:17cw6fw
+varied mountain heater	s1 s2 s3 s4 s6	1400:1twum2b
+varied mountain spanish	s1 s2 s3 s4 s6	1400:6t47o4
+varied mountain french	s1 s2 s3 s4 s6	1430:165uvcn
+varied mountain swiss	s1 s2 s3 s4 s6	1535:l7lhxj
+varied mountain english	s1 s2 s3 s4 s6	1400:1twum2b
+varied mountain round	s1 s2 s3 s4 s6	1385:1cyvotn
+varied mountain kite	s1 s2 s3 s4 s6	1505:1e0qrj9
+varied shell heater	s1 s2 s3 s4 s6	1385:8vrtcw
+varied shell spanish	s1 s2 s3 s4 s6	1385:1jvwnxn
+varied shell french	s1 s2 s3 s4 s6	1415:1nufniw
+varied shell swiss	s1 s2 s3 s4 s6	1520:4cyk7q
+varied shell english	s1 s2 s3 s4 s6	1385:8vrtcw
+varied shell round	s1 s2 s3 s4 s6	1370:1ck3nxu
+varied shell kite	s1 s2 s3 s4 s6	1505:x18fzb
+varied ship heater	s1 s2 s3 s4 s6	1380:1fcq230
+varied ship spanish	s1 s2 s3 s4 s6	1500:iswpyx
+varied ship french	s1 s2 s3 s4 s6	1410:dr766c
+varied ship swiss	s1 s2 s3 s4 s6	1515:16flmyu
+varied ship english	s1 s2 s3 s4 s6	1500:7lnkkm
+varied ship round	s1 s2 s3 s4 s6	1365:kafj46
+varied ship kite	s1 s2 s3 s4 s6	1515:ry995g
+varied star heater	s1 s2 s3 s4 s6	1620:1vo3kqx
+varied star spanish	s1 s2 s3 s4 s6	1620:179h81s
+varied star french	s1 s2 s3 s4 s6	1650:6ueumd
+varied star swiss	s1 s2 s3 s4 s6	1650:9fl03p
+varied star english	s1 s2 s3 s4 s6	1620:1vo3kqx
+varied star round	s1 s2 s3 s4 s6	1365:fx9gnw
+varied star kite	s1 s2 s3 s4 s6	1650:as6jvt
+varied sun heater	s1 s2 s3 s4 s6	1465:1ebkesa
+varied sun spanish	s1 s2 s3 s4 s6	1510:169dn75
+varied sun french	s1 s2 s3 s4 s6	1540:1bctdk0
+varied sun swiss	s1 s2 s3 s4 s6	1540:pr7xe
+varied sun english	s1 s2 s3 s4 s6	1465:1ebkesa
+varied sun round	s1 s2 s3 s4 s6	1360:f759ii
+varied sun kite	s1 s2 s3 s4 s6	1525:g2h3b2
+varied tower heater	s1 s2 s3 s4 s6	1385:j4rch
+varied tower spanish	s1 s2 s3 s4 s6	1475:1yqfbhh
+varied tower french	s1 s2 s3 s4 s6	1415:1n26clx
+varied tower swiss	s1 s2 s3 s4 s6	1505:1jian6l
+varied tower english	s1 s2 s3 s4 s6	1445:wja7sm
+varied tower round	s1 s2 s3 s4 s6	1370:9v03cx
+varied tower kite	s1 s2 s3 s4 s6	1505:v3yvyy
+varied wheel heater	s1 s2 s3 s4 s6	1415:lo6ymv
+varied wheel spanish	s1 s2 s3 s4 s6	1415:nknd3o
+varied wheel french	s1 s2 s3 s4 s6	1445:1xkp0pf
+varied wheel swiss	s1 s2 s3 s4 s6	1550:e889uz
+varied wheel english	s1 s2 s3 s4 s6	1415:lo6ymv
+varied wheel round	s1 s2 s3 s4 s6	1370:18en3jz
+varied wheel kite	s1 s2 s3 s4 s6	1535:7a6ppv
+strewn acorn heater	s1 s3	2049:1dzsbj5
+strewn acorn spanish	s1 s3	2049:1dzsbj5
+strewn acorn french	s1 s3	2049:1dzsbj5
+strewn acorn swiss	s1 s3	2049:1dzsbj5
+strewn acorn english	s1 s3	2049:1dzsbj5
+strewn acorn round	s1 s3	1785:1xmkind
+strewn acorn kite	s1 s3	2049:1dzsbj5
+strewn clover heater	s1 s3	2051:6vlzk9
+strewn clover spanish	s1 s3	2051:6vlzk9
+strewn clover french	s1 s3	2051:6vlzk9
+strewn clover swiss	s1 s3	2051:6vlzk9
+strewn clover english	s1 s3	2051:6vlzk9
+strewn clover round	s1 s3	1787:lgbwv9
+strewn clover kite	s1 s3	2051:6vlzk9
+strewn grapes heater	s1 s3	2051:1nb4pzz
+strewn grapes spanish	s1 s3	2051:1nb4pzz
+strewn grapes french	s1 s3	2051:1nb4pzz
+strewn grapes swiss	s1 s3	2051:1nb4pzz
+strewn grapes english	s1 s3	2051:1nb4pzz
+strewn grapes round	s1 s3	1787:k4ldzb
+strewn grapes kite	s1 s3	2051:1nb4pzz
+strewn lily heater	s1 s3	2047:1s95djv
+strewn lily spanish	s1 s3	2047:1s95djv
+strewn lily french	s1 s3	2047:1s95djv
+strewn lily swiss	s1 s3	2047:1s95djv
+strewn lily english	s1 s3	2047:1s95djv
+strewn lily round	s1 s3	1783:1jhfhwz
+strewn lily kite	s1 s3	2047:1s95djv
+strewn oakLeaf heater	s1 s3	2053:q0n7ip
+strewn oakLeaf spanish	s1 s3	2053:q0n7ip
+strewn oakLeaf french	s1 s3	2053:q0n7ip
+strewn oakLeaf swiss	s1 s3	2053:q0n7ip
+strewn oakLeaf english	s1 s3	2053:q0n7ip
+strewn oakLeaf round	s1 s3	1789:7k64s9
+strewn oakLeaf kite	s1 s3	2053:q0n7ip
+strewn rose heater	s1 s3	2047:1fi1cyx
+strewn rose spanish	s1 s3	2047:1fi1cyx
+strewn rose french	s1 s3	2047:1fi1cyx
+strewn rose swiss	s1 s3	2047:1fi1cyx
+strewn rose english	s1 s3	2047:1fi1cyx
+strewn rose round	s1 s3	1783:c7oosp
+strewn rose kite	s1 s3	2047:1fi1cyx
+strewn thistle heater	s1 s3	2053:14xuq09
+strewn thistle spanish	s1 s3	2053:14xuq09
+strewn thistle french	s1 s3	2053:14xuq09
+strewn thistle swiss	s1 s3	2053:14xuq09
+strewn thistle english	s1 s3	2053:14xuq09
+strewn thistle round	s1 s3	1789:1rg6l19
+strewn thistle kite	s1 s3	2053:14xuq09
+strewn tree heater	s1 s3	2047:1intzar
+strewn tree spanish	s1 s3	2047:1intzar
+strewn tree french	s1 s3	2047:1intzar
+strewn tree swiss	s1 s3	2047:1intzar
+strewn tree english	s1 s3	2047:1intzar
+strewn tree round	s1 s3	1783:1rz4lxn
+strewn tree kite	s1 s3	2047:1intzar
+strewn tulip heater	s1 s3	2049:1pgiaml
+strewn tulip spanish	s1 s3	2049:1pgiaml
+strewn tulip french	s1 s3	2049:1pgiaml
+strewn tulip swiss	s1 s3	2049:1pgiaml
+strewn tulip english	s1 s3	2049:1pgiaml
+strewn tulip round	s1 s3	1785:98nhfh
+strewn tulip kite	s1 s3	2049:1pgiaml
+strewn wheat heater	s1 s3	2049:1xx856h
+strewn wheat spanish	s1 s3	2049:1xx856h
+strewn wheat french	s1 s3	2049:1xx856h
+strewn wheat swiss	s1 s3	2049:1xx856h
+strewn wheat english	s1 s3	2049:1xx856h
+strewn wheat round	s1 s3	1785:1ge05n9
+strewn wheat kite	s1 s3	2049:1xx856h
+strewn bee heater	s1 s3	2045:eej7yd
+strewn bee spanish	s1 s3	2045:eej7yd
+strewn bee french	s1 s3	2045:eej7yd
+strewn bee swiss	s1 s3	2045:eej7yd
+strewn bee english	s1 s3	2045:eej7yd
+strewn bee round	s1 s3	1781:5khvzp
+strewn bee kite	s1 s3	2045:eej7yd
+strewn eagle heater	s1 s3	2049:169qdnx
+strewn eagle spanish	s1 s3	2049:169qdnx
+strewn eagle french	s1 s3	2049:169qdnx
+strewn eagle swiss	s1 s3	2049:169qdnx
+strewn eagle english	s1 s3	2049:169qdnx
+strewn eagle round	s1 s3	1785:hfqz5p
+strewn eagle kite	s1 s3	2049:169qdnx
+strewn fish heater	s1 s3	2047:kwumfj
+strewn fish spanish	s1 s3	2047:kwumfj
+strewn fish french	s1 s3	2047:kwumfj
+strewn fish swiss	s1 s3	2047:kwumfj
+strewn fish english	s1 s3	2047:kwumfj
+strewn fish round	s1 s3	1783:vwo3o3
+strewn fish kite	s1 s3	2047:kwumfj
+strewn lion heater	s1 s3	2047:1v527sr
+strewn lion spanish	s1 s3	2047:1v527sr
+strewn lion french	s1 s3	2047:1v527sr
+strewn lion swiss	s1 s3	2047:1v527sr
+strewn lion english	s1 s3	2047:1v527sr
+strewn lion round	s1 s3	1783:1stx87j
+strewn lion kite	s1 s3	2047:1v527sr
+strewn owl heater	s1 s3	2045:17hl7p5
+strewn owl spanish	s1 s3	2045:17hl7p5
+strewn owl french	s1 s3	2045:17hl7p5
+strewn owl swiss	s1 s3	2045:17hl7p5
+strewn owl english	s1 s3	2045:17hl7p5
+strewn owl round	s1 s3	1781:1vy79x1
+strewn owl kite	s1 s3	2045:17hl7p5
+strewn stag heater	s1 s3	2047:1sor6l5
+strewn stag spanish	s1 s3	2047:1sor6l5
+strewn stag french	s1 s3	2047:1sor6l5
+strewn stag swiss	s1 s3	2047:1sor6l5
+strewn stag english	s1 s3	2047:1sor6l5
+strewn stag round	s1 s3	1783:1x91cdt
+strewn stag kite	s1 s3	2047:1sor6l5
+strewn swan heater	s1 s3	2047:uak7np
+strewn swan spanish	s1 s3	2047:uak7np
+strewn swan french	s1 s3	2047:uak7np
+strewn swan swiss	s1 s3	2047:uak7np
+strewn swan english	s1 s3	2047:uak7np
+strewn swan round	s1 s3	1783:abb4xt
+strewn swan kite	s1 s3	2047:uak7np
+strewn wolf heater	s1 s3	2047:aw5tkf
+strewn wolf spanish	s1 s3	2047:aw5tkf
+strewn wolf french	s1 s3	2047:aw5tkf
+strewn wolf swiss	s1 s3	2047:aw5tkf
+strewn wolf english	s1 s3	2047:aw5tkf
+strewn wolf round	s1 s3	1783:1a20hyv
+strewn wolf kite	s1 s3	2047:aw5tkf
+strewn anchor heater	s1 s3	2051:1qf7jch
+strewn anchor spanish	s1 s3	2051:1qf7jch
+strewn anchor french	s1 s3	2051:1qf7jch
+strewn anchor swiss	s1 s3	2051:1qf7jch
+strewn anchor english	s1 s3	2051:1qf7jch
+strewn anchor round	s1 s3	1787:cojt9x
+strewn anchor kite	s1 s3	2051:1qf7jch
+strewn bell heater	s1 s3	2047:1362iot
+strewn bell spanish	s1 s3	2047:1362iot
+strewn bell french	s1 s3	2047:1362iot
+strewn bell swiss	s1 s3	2047:1362iot
+strewn bell english	s1 s3	2047:1362iot
+strewn bell round	s1 s3	1783:tupz75
+strewn bell kite	s1 s3	2047:1362iot
+strewn crescent heater	s1 s3	2055:q9meax
+strewn crescent spanish	s1 s3	2055:q9meax
+strewn crescent french	s1 s3	2055:q9meax
+strewn crescent swiss	s1 s3	2055:q9meax
+strewn crescent english	s1 s3	2055:q9meax
+strewn crescent round	s1 s3	1791:1hozzq9
+strewn crescent kite	s1 s3	2055:q9meax
+strewn crown heater	s1 s3	2049:1ntsg21
+strewn crown spanish	s1 s3	2049:1ntsg21
+strewn crown french	s1 s3	2049:1ntsg21
+strewn crown swiss	s1 s3	2049:1ntsg21
+strewn crown english	s1 s3	2049:1ntsg21
+strewn crown round	s1 s3	1785:1bqwuhx
+strewn crown kite	s1 s3	2049:1ntsg21
+strewn crystal heater	s1 s3	2053:eet01d
+strewn crystal spanish	s1 s3	2053:eet01d
+strewn crystal french	s1 s3	2053:eet01d
+strewn crystal swiss	s1 s3	2053:eet01d
+strewn crystal english	s1 s3	2053:eet01d
+strewn crystal round	s1 s3	1789:eul151
+strewn crystal kite	s1 s3	2053:eet01d
+strewn harp heater	s1 s3	2047:f0qiel
+strewn harp spanish	s1 s3	2047:f0qiel
+strewn harp french	s1 s3	2047:f0qiel
+strewn harp swiss	s1 s3	2047:f0qiel
+strewn harp english	s1 s3	2047:f0qiel
+strewn harp round	s1 s3	1783:1ie12zl
+strewn harp kite	s1 s3	2047:f0qiel
+strewn heart heater	s1 s3	2049:1rsp1bl
+strewn heart spanish	s1 s3	2049:1rsp1bl
+strewn heart french	s1 s3	2049:1rsp1bl
+strewn heart swiss	s1 s3	2049:1rsp1bl
+strewn heart english	s1 s3	2049:1rsp1bl
+strewn heart round	s1 s3	1785:1pfujn5
+strewn heart kite	s1 s3	2049:1rsp1bl
+strewn horn heater	s1 s3	2047:1gvqotp
+strewn horn spanish	s1 s3	2047:1gvqotp
+strewn horn french	s1 s3	2047:1gvqotp
+strewn horn swiss	s1 s3	2047:1gvqotp
+strewn horn english	s1 s3	2047:1gvqotp
+strewn horn round	s1 s3	1783:8gfce9
+strewn horn kite	s1 s3	2047:1gvqotp
+strewn horseshoe heater	s1 s3	2057:mhfmh5
+strewn horseshoe spanish	s1 s3	2057:mhfmh5
+strewn horseshoe french	s1 s3	2057:mhfmh5
+strewn horseshoe swiss	s1 s3	2057:mhfmh5
+strewn horseshoe english	s1 s3	2057:mhfmh5
+strewn horseshoe round	s1 s3	1793:1mgsb6l
+strewn horseshoe kite	s1 s3	2057:mhfmh5
+strewn key heater	s1 s3	2045:pt1fuh
+strewn key spanish	s1 s3	2045:pt1fuh
+strewn key french	s1 s3	2045:pt1fuh
+strewn key swiss	s1 s3	2045:pt1fuh
+strewn key english	s1 s3	2045:pt1fuh
+strewn key round	s1 s3	1781:1gofu9p
+strewn key kite	s1 s3	2045:pt1fuh
+strewn mountain heater	s1 s3	2055:1mbd0qx
+strewn mountain spanish	s1 s3	2055:1mbd0qx
+strewn mountain french	s1 s3	2055:1mbd0qx
+strewn mountain swiss	s1 s3	2055:1mbd0qx
+strewn mountain english	s1 s3	2055:1mbd0qx
+strewn mountain round	s1 s3	1791:1xlabrl
+strewn mountain kite	s1 s3	2055:1mbd0qx
+strewn shell heater	s1 s3	2049:e5qhs9
+strewn shell spanish	s1 s3	2049:e5qhs9
+strewn shell french	s1 s3	2049:e5qhs9
+strewn shell swiss	s1 s3	2049:e5qhs9
+strewn shell english	s1 s3	2049:e5qhs9
+strewn shell round	s1 s3	1785:1lipp65
+strewn shell kite	s1 s3	2049:e5qhs9
+strewn ship heater	s1 s3	2047:qtcrov
+strewn ship spanish	s1 s3	2047:qtcrov
+strewn ship french	s1 s3	2047:qtcrov
+strewn ship swiss	s1 s3	2047:qtcrov
+strewn ship english	s1 s3	2047:qtcrov
+strewn ship round	s1 s3	1783:55mvsj
+strewn ship kite	s1 s3	2047:qtcrov
+strewn star heater	s1 s3	2047:ts163b
+strewn star spanish	s1 s3	2047:ts163b
+strewn star french	s1 s3	2047:ts163b
+strewn star swiss	s1 s3	2047:ts163b
+strewn star english	s1 s3	2047:ts163b
+strewn star round	s1 s3	1783:9r9ynz
+strewn star kite	s1 s3	2047:ts163b
+strewn sun heater	s1 s3	2045:1hkz4f9
+strewn sun spanish	s1 s3	2045:1hkz4f9
+strewn sun french	s1 s3	2045:1hkz4f9
+strewn sun swiss	s1 s3	2045:1hkz4f9
+strewn sun english	s1 s3	2045:1hkz4f9
+strewn sun round	s1 s3	1781:vew7oh
+strewn sun kite	s1 s3	2045:1hkz4f9
+strewn tower heater	s1 s3	2049:1fdasa1
+strewn tower spanish	s1 s3	2049:1fdasa1
+strewn tower french	s1 s3	2049:1fdasa1
+strewn tower swiss	s1 s3	2049:1fdasa1
+strewn tower english	s1 s3	2049:1fdasa1
+strewn tower round	s1 s3	1785:1qzy4pl
+strewn tower kite	s1 s3	2049:1fdasa1
+strewn wheel heater	s1 s3	2049:7llcep
+strewn wheel spanish	s1 s3	2049:7llcep
+strewn wheel french	s1 s3	2049:7llcep
+strewn wheel swiss	s1 s3	2049:7llcep
+strewn wheel english	s1 s3	2049:7llcep
+strewn wheel round	s1 s3	1785:gn3mt1
+strewn wheel kite	s1 s3	2049:7llcep

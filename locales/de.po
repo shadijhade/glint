@@ -2792,6 +2792,7 @@ msgstr "Nach oben"
 
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-studio/src/making/palette.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
@@ -3725,6 +3726,9 @@ msgstr "Breite"
 
 #. pictures and videos are sorted by how high they are.
 #: crates/glint-model/src/columns.rs
+#: crates/glint-studio/src/making/drawn/city.rs
+#: crates/glint-studio/src/making/drawn/mountains.rs
+#: crates/glint-studio/src/making/drawn/reeds.rs
 msgid "Height"
 msgstr "Höhe"
 
@@ -4381,6 +4385,7 @@ msgid "Plugins"
 msgstr "Plugins"
 
 #: crates/glint-model/src/style/craft/blend.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/harmony.rs
 #: crates/glint-views/src/components/style/rows.rs
 msgid "One color"
 msgstr "Eine Farbe"
@@ -4539,12 +4544,17 @@ msgid "Menus and dialogs"
 msgstr "Menüs und Dialoge"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+#: crates/glint-studio/src/making/drawn/lights.rs
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+#: crates/glint-studio/src/making/drawn/tiles.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Colors"
 msgstr "Farben"
 
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-studio/src/making/palette.rs
 msgid "Background"
 msgstr "Hintergrund"
 
@@ -4603,6 +4613,7 @@ msgid "Brushed metal"
 msgstr "Gebürstetes Metall"
 
 #: crates/glint-model/src/style/material.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/palette.rs
 msgid "Paper"
 msgstr "Papier"
 
@@ -4657,6 +4668,7 @@ msgid "Newspaper dots"
 msgstr "Zeitungsraster"
 
 #: crates/glint-model/src/style/postfx.rs
+#: crates/glint-studio/src/making/effects/print.rs
 msgid "Two inks"
 msgstr "Zwei Druckfarben"
 
@@ -4765,6 +4777,8 @@ msgid "None"
 msgstr "Keine"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/making/drawn/hills.rs
+#: crates/glint-studio/src/making/drawn/metro.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Lines"
@@ -4835,6 +4849,7 @@ msgid "In two colors"
 msgstr "Zweifarbig"
 
 #: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-studio/src/making/drawn/paper.rs
 msgid "Shadow"
 msgstr "Schatten"
 
@@ -4870,6 +4885,7 @@ msgid "Grid to the horizon"
 msgstr "Gitter bis zum Horizont"
 
 #: crates/glint-model/src/style/shader.rs
+#: crates/glint-studio/src/making/drawn/hills.rs
 msgid "Contour lines"
 msgstr "Höhenlinien"
 
@@ -4914,6 +4930,8 @@ msgid "Color"
 msgstr "Farbe"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/making/drawn/glass.rs
+#: crates/glint-studio/src/making/effects.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -5123,10 +5141,13 @@ msgstr "Töne der Akzentfarbe"
 
 #: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/effects/screen.rs
 msgid "Neon"
 msgstr "Neon"
 
 #: crates/glint-model/src/style/syntax.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/effects/mood.rs
+#: crates/glint-studio/src/making/palette.rs
 msgid "Pastel"
 msgstr "Pastell"
 
@@ -5134,7 +5155,7 @@ msgstr "Pastell"
 msgid "By heat"
 msgstr "Nach Wärme"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/making/harmony.rs
 msgid "Square"
 msgstr "Eckig"
 
@@ -5142,7 +5163,7 @@ msgstr "Eckig"
 msgid "Slight"
 msgstr "Leicht"
 
-#: crates/glint-model/src/style.rs
+#: crates/glint-model/src/style.rs crates/glint-studio/src/making/photo.rs
 msgid "Soft"
 msgstr "Weich"
 
@@ -5239,6 +5260,9 @@ msgid "Checks"
 msgstr "Karos"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/halftone.rs
+#: crates/glint-studio/src/making/drawn/paper.rs
+#: crates/glint-studio/src/making/drawn/sand.rs
 msgid "Waves"
 msgstr "Wellen"
 
@@ -5251,10 +5275,12 @@ msgid "Map of hills"
 msgstr "Höhenlinien"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/stars.rs
 msgid "Stars"
 msgstr "Sterne"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/leaves.rs
 msgid "Leaves"
 msgstr "Blätter"
 
@@ -5273,6 +5299,7 @@ msgid "Mountains"
 msgstr "Berge"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/dunes.rs
 msgid "Dunes"
 msgstr "Dünen"
 
@@ -5309,6 +5336,7 @@ msgid "Rooftops"
 msgstr "Dächer"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/orbits.rs
 msgid "Planets"
 msgstr "Planeten"
 
@@ -5341,6 +5369,7 @@ msgid "Falling leaves"
 msgstr "Fallende Blätter"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/reeds.rs
 msgid "Fireflies"
 msgstr "Glühwürmchen"
 
@@ -5658,6 +5687,7 @@ msgid "Cinema"
 msgstr "Kino"
 
 #: crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/effects/time.rs
 msgid "Noir"
 msgstr "Noir"
 
@@ -5720,6 +5750,1078 @@ msgid ""
 msgstr ""
 "„{term}“: Ein Datum wird so angegeben: taken:2024, taken:2024-06-15, "
 "taken:>2023-06 oder taken:7d"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Acorn"
+msgstr "Eichel"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Clover"
+msgstr "Kleeblatt"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Grapes"
+msgstr "Trauben"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Fleur-de-lis"
+msgstr "Lilie"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Oak leaf"
+msgstr "Eichenblatt"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Rose"
+msgstr "Rose"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Thistle"
+msgstr "Distel"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "Tree"
+msgstr "Baum"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Tulip"
+msgstr "Tulpe"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Wheat"
+msgstr "Weizenähre"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Bee"
+msgstr "Biene"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Eagle"
+msgstr "Adler"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Fish"
+msgstr "Fisch"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Lion"
+msgstr "Löwe"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Owl"
+msgstr "Eule"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Stag"
+msgstr "Hirsch"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Swan"
+msgstr "Schwan"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Wolf"
+msgstr "Wolf"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Anchor"
+msgstr "Anker"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Bell"
+msgstr "Glocke"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Crescent"
+msgstr "Mondsichel"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Crown"
+msgstr "Krone"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Snowflake"
+msgstr "Schneeflocke"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Harp"
+msgstr "Harfe"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Heart"
+msgstr "Herz"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Hunting horn"
+msgstr "Jagdhorn"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Horseshoe"
+msgstr "Hufeisen"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Key"
+msgstr "Schlüssel"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Mountain"
+msgstr "Berg"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Shell"
+msgstr "Muschel"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Ship"
+msgstr "Schiff"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Star"
+msgstr "Stern"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/drawn/dunes.rs
+msgid "Sun"
+msgstr "Sonne"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Tower"
+msgstr "Turm"
+
+#: crates/glint-studio/src/making/arms/charges.rs
+msgid "Wheel"
+msgstr "Rad"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "Bauhaus shapes"
+msgstr "Bauhaus-Formen"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "Circles, triangles and stripes in squares"
+msgstr "Kreise, Dreiecke und Streifen in Quadraten"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "Size of the squares"
+msgstr "Größe der Quadrate"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "How many shapes"
+msgstr "Anzahl der Formen"
+
+#: crates/glint-studio/src/making/drawn/bauhaus.rs
+msgid "Round shapes"
+msgstr "Runde Formen"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "City at night"
+msgstr "Stadt bei Nacht"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "Rows of houses with lit windows"
+msgstr "Häuserreihen mit erleuchteten Fenstern"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "Width of the houses"
+msgstr "Breite der Häuser"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "Rows of houses"
+msgstr "Häuserreihen"
+
+#: crates/glint-studio/src/making/drawn/city.rs
+msgid "Lit windows"
+msgstr "Beleuchtete Fenster"
+
+#: crates/glint-studio/src/making/drawn/dunes.rs
+msgid "Sand with lines drawn by the wind"
+msgstr "Sand, in den der Wind Linien zeichnet"
+
+#: crates/glint-studio/src/making/drawn/dunes.rs
+msgid "Height of the dunes"
+msgstr "Höhe der Dünen"
+
+#: crates/glint-studio/src/making/drawn/dunes.rs
+msgid "Ripples"
+msgstr "Windrippen"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Ribbons in the wind"
+msgstr "Bänder im Wind"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Colored bands that all follow one wind"
+msgstr "Farbige Bänder, alle vom selben Wind getragen"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Width of the ribbons"
+msgstr "Breite der Bänder"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Turns of the wind"
+msgstr "Wendungen des Windes"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "Length of the ribbons"
+msgstr "Länge der Bänder"
+
+#: crates/glint-studio/src/making/drawn/flow.rs
+msgid "How many ribbons"
+msgstr "Anzahl der Bänder"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+msgid "Colored glass"
+msgstr "Buntglas"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+msgid "Pieces of glass with a light behind them"
+msgstr "Glasstücke mit einem Licht dahinter"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+msgid "Size of the pieces"
+msgstr "Größe der Stücke"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+msgid "Unevenness"
+msgstr "Unregelmäßigkeit"
+
+#: crates/glint-studio/src/making/drawn/glass.rs
+#: crates/glint-studio/src/making/drawn/tiles.rs
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Gaps"
+msgstr "Lücken"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "Halftone dots"
+msgstr "Rasterpunkte"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "Dots of two inks, as in an old print"
+msgstr "Punkte aus zwei Druckfarben, wie in einem alten Druck"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "Distance between the dots"
+msgstr "Abstand der Punkte"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "How much ink"
+msgstr "Menge der Druckfarbe"
+
+#: crates/glint-studio/src/making/drawn/halftone.rs
+msgid "Second ink"
+msgstr "Zweite Druckfarbe"
+
+#: crates/glint-studio/src/making/drawn/hills.rs
+msgid "A landscape as a hiking map shows it"
+msgstr "Eine Landschaft wie auf einer Wanderkarte"
+
+#: crates/glint-studio/src/making/drawn/hills.rs
+msgid "Size of the hills"
+msgstr "Größe der Hügel"
+
+#: crates/glint-studio/src/making/drawn/hills.rs
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Roughness"
+msgstr "Rauheit"
+
+#: crates/glint-studio/src/making/drawn/hills.rs
+msgid "Color in the heights"
+msgstr "Farbe in den Höhen"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Branches that grow in from the edges"
+msgstr "Zweige, die von den Rändern hereinwachsen"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Branches"
+msgstr "Zweige"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Size of the leaves"
+msgstr "Größe der Blätter"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Slim leaves"
+msgstr "Schmale Blätter"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Bend"
+msgstr "Biegung"
+
+#: crates/glint-studio/src/making/drawn/leaves.rs
+msgid "Berries"
+msgstr "Beeren"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "Soft lights"
+msgstr "Sanfte Lichter"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "Colors that run into each other"
+msgstr "Farben, die ineinander übergehen"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "How many lights"
+msgstr "Zahl der Lichter"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "Size of the lights"
+msgstr "Größe der Lichter"
+
+#: crates/glint-studio/src/making/drawn/lights.rs
+msgid "How bright they are"
+msgstr "Wie hell sie sind"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Underground map"
+msgstr "U-Bahn-Plan"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Colored lines with their stations"
+msgstr "Farbige Linien mit ihren Stationen"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Thickness"
+msgstr "Dicke"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Stations"
+msgstr "Stationen"
+
+#: crates/glint-studio/src/making/drawn/metro.rs
+msgid "Soft bends"
+msgstr "Weiche Kurven"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Mountains in mist"
+msgstr "Berge im Nebel"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Ranges one behind the other, and a low sun"
+msgstr "Bergketten hintereinander und eine tief stehende Sonne"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Mountain ranges"
+msgstr "Bergketten"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Mist"
+msgstr "Nebel"
+
+#: crates/glint-studio/src/making/drawn/mountains.rs
+msgid "Trees"
+msgstr "Bäume"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Orbits"
+msgstr "Umlaufbahnen"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Planets on their way round a sun"
+msgstr "Planeten auf ihrem Weg um eine Sonne"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Size of the planets"
+msgstr "Größe der Planeten"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Tilt"
+msgstr "Neigung"
+
+#: crates/glint-studio/src/making/drawn/orbits.rs
+msgid "Belt of stones"
+msgstr "Asteroidengürtel"
+
+#: crates/glint-studio/src/making/drawn/paper.rs
+msgid "Cut paper"
+msgstr "Scherenschnitt"
+
+#: crates/glint-studio/src/making/drawn/paper.rs
+msgid "Sheets of paper with soft shadows"
+msgstr "Papierbögen mit weichen Schatten"
+
+#: crates/glint-studio/src/making/drawn/paper.rs
+#: crates/glint-views/src/components/preview/sheet.rs
+msgid "Sheets"
+msgstr "Tabellenblätter"
+
+#: crates/glint-studio/src/making/drawn/paper.rs
+msgid "How far the sheets reach"
+msgstr "Reichweite der Bögen"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Winding paths"
+msgstr "Verschlungene Pfade"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Ways that turn, cross and come back"
+msgstr "Wege, die abbiegen, sich kreuzen und zurückkehren"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Size of the bends"
+msgstr "Größe der Kurven"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Lines side by side"
+msgstr "Linien nebeneinander"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Crossings"
+msgstr "Kreuzungen"
+
+#: crates/glint-studio/src/making/drawn/paths.rs
+msgid "Colored paths"
+msgstr "Farbige Wege"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Rain on the window"
+msgstr "Regen am Fenster"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Drops on glass, and lights far behind them"
+msgstr "Tropfen auf Glas und Lichter weit dahinter"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Drops"
+msgstr "Tropfen"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Size of the drops"
+msgstr "Größe der Tropfen"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Running drops"
+msgstr "Laufende Tropfen"
+
+#: crates/glint-studio/src/making/drawn/rain.rs
+msgid "Lights behind"
+msgstr "Lichter dahinter"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Reeds"
+msgstr "Schilf"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Tall grass by a lake, with fireflies"
+msgstr "Hohes Gras an einem See, mit Glühwürmchen"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Blades"
+msgstr "Halme"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Wind"
+msgstr "Wind"
+
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Bulrushes"
+msgstr "Rohrkolben"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "Raked sand"
+msgstr "Geharkter Sand"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "A stone garden with lines in the sand"
+msgstr "Ein Steingarten mit Linien im Sand"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "Stones"
+msgstr "Steine"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "Distance between the lines"
+msgstr "Abstand der Linien"
+
+#: crates/glint-studio/src/making/drawn/sand.rs
+msgid "Rings round the stones"
+msgstr "Ringe um die Steine"
+
+#: crates/glint-studio/src/making/drawn/stars.rs
+msgid "Constellations"
+msgstr "Sternbilder"
+
+#: crates/glint-studio/src/making/drawn/stars.rs
+msgid "A chart of the night sky"
+msgstr "Eine Karte des Nachthimmels"
+
+#: crates/glint-studio/src/making/drawn/stars.rs
+msgid "Milky Way"
+msgstr "Milchstraße"
+
+#: crates/glint-studio/src/making/drawn/stars.rs
+msgid "Circles of the chart"
+msgstr "Kreise der Karte"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Sashiko stitches"
+msgstr "Sashiko-Stiche"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Rows of stitches that form shapes"
+msgstr "Stichreihen, die Formen bilden"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Length of the stitches"
+msgstr "Länge der Stiche"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Regularity"
+msgstr "Regelmäßigkeit"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Color in the shapes"
+msgstr "Farbe in den Formen"
+
+#: crates/glint-studio/src/making/drawn/stitches.rs
+msgid "Thickness of the thread"
+msgstr "Dicke des Fadens"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "Terrazzo"
+msgstr "Terrazzo"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "Chips of colored stone"
+msgstr "Splitter aus farbigem Stein"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "Size of the stones"
+msgstr "Größe der Steine"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "How close the stones are"
+msgstr "Dichte der Steine"
+
+#: crates/glint-studio/src/making/drawn/terrazzo.rs
+msgid "Crumbs"
+msgstr "Krümel"
+
+#: crates/glint-studio/src/making/drawn/tiles.rs
+msgid "Star tiles"
+msgstr "Sternfliesen"
+
+#: crates/glint-studio/src/making/drawn/tiles.rs
+msgid "Stars and crosses, as on a wall in Morocco"
+msgstr "Sterne und Kreuze wie an einer Wand in Marokko"
+
+#: crates/glint-studio/src/making/drawn/tiles.rs
+msgid "Size of the tiles"
+msgstr "Größe der Fliesen"
+
+#: crates/glint-studio/src/making/drawn/tiles.rs
+msgid "Sharpness of the stars"
+msgstr "Schärfe der Sterne"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Japanese waves"
+msgstr "Japanische Wellen"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Rows of round waves, one in front of the other"
+msgstr "Reihen runder Wellen, eine vor der anderen"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Size of the waves"
+msgstr "Größe der Wellen"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Lines in a wave"
+msgstr "Linien in einer Welle"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Swell"
+msgstr "Dünung"
+
+#: crates/glint-studio/src/making/drawn/waves.rs
+msgid "Different kinds of waves"
+msgstr "Verschiedene Arten von Wellen"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Woven cloth"
+msgstr "Gewebter Stoff"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Colored threads, over and under each other"
+msgstr "Farbige Fäden, abwechselnd oben und unten"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Width of the threads"
+msgstr "Breite der Fäden"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Threads that each one crosses"
+msgstr "Fäden, die jeder überspringt"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Stripes"
+msgstr "Streifen"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "At dusk"
+msgstr "In der Dämmerung"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "The sun is down, and the sky goes from violet to rose"
+msgstr ""
+"Die Sonne ist untergegangen, und der Himmel geht von Violett in Rosa über"
+
+#: crates/glint-studio/src/making/effects/light.rs
+#: crates/glint-studio/src/making/hour.rs
+msgid "Golden hour"
+msgstr "Goldene Stunde"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Low, warm sun and long shadows"
+msgstr "Tief stehende, warme Sonne und lange Schatten"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Midnight"
+msgstr "Mitternacht"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Deep blue with stars, and only the moon is up"
+msgstr "Tiefblau mit Sternen, und nur der Mond scheint"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "By candlelight"
+msgstr "Bei Kerzenschein"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "One flame in a dark room"
+msgstr "Eine Flamme in einem dunklen Raum"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "In fog"
+msgstr "Im Nebel"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Everything is paler the further away it is"
+msgstr "Je weiter weg, desto blasser ist alles"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Under water"
+msgstr "Unter Wasser"
+
+#: crates/glint-studio/src/making/effects/light.rs
+msgid "Light from above and bubbles, and red is the first color to go"
+msgstr "Licht von oben und Luftblasen, und Rot verschwindet als erste Farbe"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Warmer"
+msgstr "Wärmer"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "More yellow and red in all colors"
+msgstr "Mehr Gelb und Rot in allen Farben"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Cooler"
+msgstr "Kühler"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "More blue in all colors"
+msgstr "Mehr Blau in allen Farben"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Calmer"
+msgstr "Ruhiger"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Softer colors, and nothing that moves or shines"
+msgstr "Sanftere Farben, und nichts bewegt sich oder leuchtet"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Bolder"
+msgstr "Kräftiger"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Full colors, thick lines and heavy letters"
+msgstr "Satte Farben, dicke Linien und fette Schrift"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Light and milky, as sugared almonds are"
+msgstr "Hell und milchig wie Zuckermandeln"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Shifted hues"
+msgstr "Verschobene Farbtöne"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Each color goes round the wheel, up to the one opposite"
+msgstr "Jede Farbe wandert über den Farbkreis, bis hin zur gegenüberliegenden"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Only the accent"
+msgstr "Nur die Akzentfarbe"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "All is gray but what is selected or on"
+msgstr "Alles ist grau, außer was ausgewählt oder eingeschaltet ist"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Easier to read"
+msgstr "Leichter lesbar"
+
+#: crates/glint-studio/src/making/effects/mood.rs
+msgid "Strong letters on calm grounds, with more room between the lines"
+msgstr "Kräftige Schrift auf ruhigem Grund, mit mehr Platz zwischen den Zeilen"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Newsprint"
+msgstr "Zeitungsdruck"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Black ink on cheap gray paper, under a headline"
+msgstr ""
+"Schwarze Druckfarbe auf billigem grauem Papier, unter einer Schlagzeile"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Two flat colors on rough paper, and a third where they meet"
+msgstr ""
+"Zwei flächige Farben auf rauem Papier, und eine dritte, wo sie sich treffen"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Swiss poster"
+msgstr "Schweizer Plakat"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Much space, one strong color and a very large name"
+msgstr "Viel Raum, eine kräftige Farbe und ein sehr großer Name"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Blueprint"
+msgstr "Blaupause"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Thin lines on squared paper, in blue and white"
+msgstr "Dünne Linien auf kariertem Papier, in Blau und Weiß"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Chalkboard"
+msgstr "Kreidetafel"
+
+#: crates/glint-studio/src/making/effects/print.rs
+msgid "Colored chalk on a green board"
+msgstr "Bunte Kreide auf einer grünen Tafel"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Glowing tubes, and the light that they throw"
+msgstr "Leuchtende Röhren und das Licht, das sie werfen"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Old terminal"
+msgstr "Altes Terminal"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "One glowing color, line by line"
+msgstr "Eine leuchtende Farbe, Zeile für Zeile"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "1995"
+msgstr "1995"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Gray with a blue title bar, and every pixel is seen"
+msgstr "Grau mit blauer Titelleiste, und jedes Pixel ist zu sehen"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Windows 11"
+msgstr "Windows 11"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Quiet grays, fine signs, and the tabs in the title bar"
+msgstr "Ruhige Grautöne, feine Symbole und die Tabs in der Titelleiste"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Paper screen"
+msgstr "Elektronisches Papier"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Shades of gray that need no light, as on an e-reader"
+msgstr "Graustufen, die kein Licht brauchen, wie auf einem E-Reader"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Heat map"
+msgstr "Wärmebild"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "What is dark is cold and violet, and what is light is hot and yellow"
+msgstr "Dunkles ist kalt und violett, Helles heiß und gelb"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Vapor"
+msgstr "Vaporwave"
+
+#: crates/glint-studio/src/making/effects/screen.rs
+msgid "Pink, mint and a sun that sets over a grid"
+msgstr "Rosa, Mint und eine Sonne, die über einem Raster untergeht"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Autumn"
+msgstr "Herbst"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Moss, ocher and rust, and leaves that fall"
+msgstr "Moos, Ocker und Rost, und fallende Blätter"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "First snow"
+msgstr "Erster Schnee"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "White and pale blue, and flakes that fall"
+msgstr "Weiß und Blassblau, und fallende Flocken"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Sepia"
+msgstr "Sepia"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "An old photograph, all in brown"
+msgstr "Eine alte Fotografie, ganz in Braun"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Faded photo"
+msgstr "Verblasstes Foto"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "A print from the seventies that hung in the sun"
+msgstr "Ein Abzug aus den Siebzigern, der in der Sonne hing"
+
+#: crates/glint-studio/src/making/effects/time.rs
+msgid "Black and white with hard light, and rain"
+msgstr "Schwarzweiß mit hartem Licht, und Regen"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Mood"
+msgstr "Stimmung"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Printed and drawn"
+msgstr "Gedruckt und gezeichnet"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Screens"
+msgstr "Bildschirme"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Seasons and years"
+msgstr "Jahreszeiten und Epochen"
+
+#: crates/glint-studio/src/making/effects.rs
+msgid "Alive"
+msgstr "Lebendig"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Free"
+msgstr "Frei"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Each handle moves by itself"
+msgstr "Jeder Punkt bewegt sich für sich"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Together"
+msgstr "Gemeinsam"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "All of them turn as one"
+msgstr "Alle drehen sich gemeinsam"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Lighter and darker, stronger and paler"
+msgstr "Heller und dunkler, kräftiger und blasser"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Neighbors"
+msgstr "Nachbarn"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Colors side by side on the wheel"
+msgstr "Farben, die auf dem Farbkreis nebeneinanderliegen"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Opposite"
+msgstr "Gegenüber"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Two colors that face each other"
+msgstr "Zwei Farben, die sich gegenüberliegen"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Split"
+msgstr "Geteilt"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "One color and the two beside its opposite"
+msgstr "Eine Farbe und die beiden neben ihrem Gegenüber"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Triangle"
+msgstr "Dreieck"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Three colors, equally far apart"
+msgstr "Drei Farben in gleichem Abstand"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Four colors, equally far apart"
+msgstr "Vier Farben in gleichem Abstand"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Five corners"
+msgstr "Fünfeck"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Five colors, equally far apart"
+msgstr "Fünf Farben in gleichem Abstand"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Golden angle"
+msgstr "Goldener Winkel"
+
+#: crates/glint-studio/src/making/harmony.rs
+msgid "Spaced like the seeds of a sunflower"
+msgstr "Verteilt wie die Kerne einer Sonnenblume"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Winter night"
+msgstr "Winternacht"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Frosty morning"
+msgstr "Frostiger Morgen"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Short winter day"
+msgstr "Kurzer Wintertag"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Spring night"
+msgstr "Frühlingsnacht"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Spring morning"
+msgstr "Frühlingsmorgen"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Spring afternoon"
+msgstr "Frühlingsnachmittag"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Summer night"
+msgstr "Sommernacht"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Summer morning"
+msgstr "Sommermorgen"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Long summer day"
+msgstr "Langer Sommertag"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Autumn night"
+msgstr "Herbstnacht"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Misty autumn morning"
+msgstr "Nebliger Herbstmorgen"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Golden autumn day"
+msgstr "Goldener Herbsttag"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "First light"
+msgstr "Erstes Licht"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Sunrise"
+msgstr "Sonnenaufgang"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Late summer afternoon"
+msgstr "Spätsommernachmittag"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Late autumn day"
+msgstr "Spätherbsttag"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Sunset"
+msgstr "Sonnenuntergang"
+
+#: crates/glint-studio/src/making/hour.rs
+msgid "Blue hour"
+msgstr "Blaue Stunde"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Accent"
+msgstr "Akzentfarbe"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Second color"
+msgstr "Zweite Farbe"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Third color"
+msgstr "Dritte Farbe"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Soft gray"
+msgstr "Sanftes Grau"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Ink"
+msgstr "Tusche"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Night"
+msgstr "Nacht"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Dusk"
+msgstr "Dämmerung"
+
+#: crates/glint-studio/src/making/palette.rs
+msgid "Deep color"
+msgstr "Tiefe Farbe"
+
+#: crates/glint-studio/src/making/palette.rs
+#: crates/glint-studio/src/making/photo.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Bold"
+msgstr "Fett"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "Faithful"
+msgstr "Originalgetreu"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "Calm"
+msgstr "Ruhig"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "At night"
+msgstr "Bei Nacht"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "On paper"
+msgstr "Auf Papier"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "One color only"
+msgstr "Nur eine Farbe"
+
+#: crates/glint-studio/src/making/photo.rs
+msgid "Behind glass"
+msgstr "Hinter Glas"
 
 #: crates/glint-ui/src/about.rs
 msgid "Diagnostics copied"
@@ -10286,10 +11388,6 @@ msgstr "Globus"
 msgid "Archive"
 msgstr "Archiv"
 
-#: crates/glint-views/src/components/menus/custom.rs
-msgid "Star"
-msgstr "Stern"
-
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
 #: crates/glint-views/src/components/menus/mod.rs
@@ -11813,10 +12911,6 @@ msgid "The Markdown as written"
 msgstr "Das Markdown wie geschrieben"
 
 #: crates/glint-views/src/components/preview/choose.rs
-msgid "Tree"
-msgstr "Baum"
-
-#: crates/glint-views/src/components/preview/choose.rs
 msgid "Its values as a tree, with a jq filter"
 msgstr "Seine Werte als Baum, mit einem jq-Filter"
 
@@ -12960,10 +14054,6 @@ msgstr "Das Blatt konnte nicht gespeichert werden"
 msgid "This workbook is damaged, or isn't a workbook inside."
 msgstr ""
 "Diese Arbeitsmappe ist beschädigt, oder der Inhalt ist keine Arbeitsmappe."
-
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Sheets"
-msgstr "Tabellenblätter"
 
 #: crates/glint-views/src/components/preview/sheet.rs
 msgid "This sheet is empty."
@@ -16165,11 +17255,6 @@ msgstr "Zeilen der Liste"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "Stripes"
-msgstr "Streifen"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
 msgid "Tiles of the grid"
 msgstr "Kacheln des Rasters"
 
@@ -16485,11 +17570,6 @@ msgid "Heavier letters are easier to read on a large screen, or from afar"
 msgstr ""
 "Kräftigere Buchstaben lassen sich auf einem großen Bildschirm oder aus der "
 "Entfernung leichter lesen"
-
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Bold"
-msgstr "Fett"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Themes people made"

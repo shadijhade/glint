@@ -5,14 +5,24 @@
 //! It was written for a script first, whose numbers and texts behave as JavaScript's do. Where a theme, a name's
 //! shield or a drawing has to come out as it did there, [`js`] has what behaves the same.
 
+pub mod arms;
 pub mod chance;
 pub mod color;
 pub mod drawn;
+pub mod effects;
+pub mod harmony;
+pub mod history;
+pub mod hour;
 pub mod js;
 pub mod kept;
 pub mod letters;
 pub mod options;
+pub mod palette;
+pub mod pasted;
+pub mod photo;
 pub mod record;
+pub mod schemes;
 #[cfg(test)]
 pub(crate) mod seen;
 pub mod theme;
+pub mod wheel;

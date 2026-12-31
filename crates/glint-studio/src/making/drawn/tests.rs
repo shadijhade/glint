@@ -504,6 +504,7 @@ fn themes() -> Vec<Theme> {
 
 #[test]
 fn each_maker_has_words_of_its_own_and_sliders_that_begin_between_their_ends() {
+    assert!((16..=24).contains(&MAKERS.len()));
     for words in [
         MAKERS.iter().map(|maker| maker.id).collect::<HashSet<_>>(),
         MAKERS.iter().map(|maker| maker.label).collect(),
