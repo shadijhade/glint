@@ -319,6 +319,17 @@ fn windows_menu_on_a_right_click_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
+fn what_shift_adds_to_windows_menu_waits_for_shift_until_it_is_always_wanted() {
+    let mut state = AppState::default();
+    assert!(!state.settings.right_click.extended);
+    assert!(!persisted_json(&state).unwrap().contains("windowsMenuExtended"));
+    state.settings.right_click.extended = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""windowsMenuExtended":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.list.double_click_up);

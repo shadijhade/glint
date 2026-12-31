@@ -11163,6 +11163,16 @@ msgstr ""
 msgid "Getting ready to combine"
 msgstr ""
 
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr ""
+
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/notices.rs
 msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
@@ -15923,6 +15933,18 @@ msgid ""
 "inside an archive, Glint's still opens"
 msgstr ""
 
+#. a switch. Some entries come in Windows' own right-click menu only while the Shift key is held. This has them always there.
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Always show what Shift adds"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Some entries, such as Open PowerShell window here, are in Windows' menu only "
+"while Shift is held. This shows them each time, under Show more options too"
+msgstr ""
+
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
 msgstr ""
@@ -18253,14 +18275,6 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/mod.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
-msgstr ""
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move left"
-msgstr ""
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move right"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/interact.rs

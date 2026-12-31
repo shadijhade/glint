@@ -596,6 +596,8 @@ pub struct RightClickSettings {
     /// Whether it is Windows' own, where Windows has one, and Glint's with Shift held; off by default, which is the other
     /// way around.
     pub windows_first: bool,
+    /// Whether Windows' own menu always has what its apps add only while Shift is held, off by default, as in File Explorer.
+    pub extended: bool,
 }
 
 /// What previews show of videos.
@@ -1156,6 +1158,7 @@ impl Settings {
             !self.quick_look.plays,
             !self.properties.own_window,
             self.right_click.windows_first,
+            self.right_click.extended,
             self.videos.covers,
             self.panes.paths,
             self.tabs.new_in_front,
@@ -1342,6 +1345,7 @@ impl Serialize for Settings {
         out.serialize_field("previewLabelsOpen", &self.strip.labels_open)?;
         write_chosen(&mut out, "customCommands", &self.custom_commands)?;
         write_chosen(&mut out, "windowsMenuFirst", &self.right_click.windows_first)?;
+        write_chosen(&mut out, "windowsMenuExtended", &self.right_click.extended)?;
         out.end()
     }
 }
@@ -1529,4 +1533,5 @@ lenient_deserialize!(Settings {
     "previewLabelsOpen" => strip.labels_open,
     "customCommands" => custom_commands with read_commands,
     "windowsMenuFirst" => right_click.windows_first,
+    "windowsMenuExtended" => right_click.extended,
 });

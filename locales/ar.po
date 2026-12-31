@@ -11776,6 +11776,16 @@ msgstr "فتح في {app}"
 msgid "Getting ready to combine"
 msgstr "جارٍ التحضير للدمج"
 
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "نقل إلى اليسار"
+
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "نقل إلى اليمين"
+
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/notices.rs
 msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
@@ -16807,7 +16817,9 @@ msgstr "أيقونات النوع على الصور المصغرة"
 msgid ""
 "In the grid and Photos, a small icon in the corner of each thumbnail tells a "
 "picture from a video or a document."
-msgstr "في الشبكة وفي عرض «صور»، تظهر أيقونة صغيرة في زاوية كل صورة مصغرة لتمييز الصورة من مقطع الفيديو أو المستند."
+msgstr ""
+"في الشبكة وفي عرض «صور»، تظهر أيقونة صغيرة في زاوية كل صورة مصغرة لتمييز "
+"الصورة من مقطع الفيديو أو المستند."
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
@@ -17391,6 +17403,21 @@ msgstr ""
 "للملفات والمجلدات ومحركات الأقراص، ما عدا في الشريط الجانبي. ويُظهر صفها "
 "الأخير قائمة Glint، وكذلك النقر بالزر الأيمن مع Shift. وحيث لا توجد قائمة "
 "لدى Windows، كما في داخل أرشيف، تظل قائمة Glint هي التي تُفتح"
+
+#. a switch. Some entries come in Windows' own right-click menu only while the Shift key is held. This has them always there.
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Always show what Shift adds"
+msgstr "إظهار ما يضيفه Shift دائمًا"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Some entries, such as Open PowerShell window here, are in Windows' menu only "
+"while Shift is held. This shows them each time, under Show more options too"
+msgstr ""
+"بعض العناصر، مثل «فتح نافذة PowerShell هنا»، لا تظهر في قائمة Windows إلا مع "
+"الضغط على Shift. يُظهرها هذا الخيار في كل مرة، وضمن «إظهار مزيد من الخيارات» "
+"أيضًا"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -20042,14 +20069,6 @@ msgstr "تم إخفاء {name} من الشريط الجانبي"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "مساحات العمل"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move left"
-msgstr "نقل إلى اليسار"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move right"
-msgstr "نقل إلى اليمين"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

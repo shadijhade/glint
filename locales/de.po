@@ -11654,6 +11654,16 @@ msgstr "Mit {app} öffnen"
 msgid "Getting ready to combine"
 msgstr "Kombinieren wird vorbereitet"
 
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "Nach links"
+
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "Nach rechts"
+
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/notices.rs
 msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
@@ -16130,7 +16140,9 @@ msgstr "Typsymbole auf Miniaturansichten"
 msgid ""
 "In the grid and Photos, a small icon in the corner of each thumbnail tells a "
 "picture from a video or a document."
-msgstr "Im Raster und in Fotos unterscheidet ein kleines Symbol in der Ecke jeder Miniaturansicht ein Bild von einem Video oder einem Dokument."
+msgstr ""
+"Im Raster und in Fotos unterscheidet ein kleines Symbol in der Ecke jeder "
+"Miniaturansicht ein Bild von einem Video oder einem Dokument."
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
@@ -16708,6 +16720,21 @@ msgstr ""
 "Für Dateien, Ordner und Laufwerke, aber nicht in der Seitenleiste. Seine "
 "letzte Zeile zeigt das Menü von Glint, ebenso Shift+Rechtsklick. Wo Windows "
 "kein Menü hat, etwa in einem Archiv, öffnet sich weiterhin das von Glint"
+
+#. a switch. Some entries come in Windows' own right-click menu only while the Shift key is held. This has them always there.
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Always show what Shift adds"
+msgstr "Immer zeigen, was Umschalt hinzufügt"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Some entries, such as Open PowerShell window here, are in Windows' menu only "
+"while Shift is held. This shows them each time, under Show more options too"
+msgstr ""
+"Manche Einträge, etwa „PowerShell-Fenster hier öffnen“, stehen nur bei "
+"gedrückter Umschalttaste im Windows-Menü. Hiermit sind sie immer da, auch "
+"unter „Weitere Optionen anzeigen“"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -19200,14 +19227,6 @@ msgstr "{name} ist aus der Seitenleiste ausgeblendet"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "Arbeitsbereiche"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move left"
-msgstr "Nach links"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move right"
-msgstr "Nach rechts"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

@@ -397,18 +397,32 @@ impl SettingsView {
         row_start().w_full().justify_center().child(small)
     }
 
-    /// Which menu a right-click opens, Glint's or Windows'.
+    /// Which menu a right-click opens, Glint's or Windows', and what Windows' has.
     fn windows_menu(s: &Settings, t: &theme::Tokens) -> AnyElement {
-        let rows = vec![Self::flag(
-            "windows-menu-first",
-            t!("Open Windows' menu on a right-click"),
-            Some(t!(
-                "For files, folders and drives, but not in the sidebar. Its last row shows Glint's menu, and so does Shift+right-click. Where Windows has no menu, as inside an archive, Glint's still opens"
-            )),
-            s.right_click.windows_first,
-            |s, v| s.right_click.windows_first = v,
-            t,
-        )];
+        let rows = vec![
+            Self::flag(
+                "windows-menu-first",
+                t!("Open Windows' menu on a right-click"),
+                Some(t!(
+                    "For files, folders and drives, but not in the sidebar. Its last row shows Glint's menu, and so does Shift+right-click. Where Windows has no menu, as inside an archive, Glint's still opens"
+                )),
+                s.right_click.windows_first,
+                |s, v| s.right_click.windows_first = v,
+                t,
+            ),
+            Self::flag(
+                "windows-menu-extended",
+                // For translators: a switch. Some entries come in Windows' own right-click menu only while the Shift key is
+                // held. This has them always there.
+                t!("Always show what Shift adds"),
+                Some(t!(
+                    "Some entries, such as Open PowerShell window here, are in Windows' menu only while Shift is held. This shows them each time, under Show more options too"
+                )),
+                s.right_click.extended,
+                |s, v| s.right_click.extended = v,
+                t,
+            ),
+        ];
         widgets::section("windows-menu", t!("Windows' menu"), None, rows, t)
     }
 

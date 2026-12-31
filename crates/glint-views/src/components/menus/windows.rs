@@ -8,7 +8,7 @@ use super::view::MenuView;
 use super::{Command, MenuEvent, MenuHost, Run, Sources, Task};
 use crate::core_bridge;
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{state, t};
 use glint_core::host::ipc::Channel;
 use glint_core::shellmenu::{self, Choice, MenuKey, Place, Said, SideMenu, Subject};
 use gpui_kit::FutureExt as _;
@@ -50,21 +50,27 @@ impl WindowsMenu for SideMenu {
     }
 }
 
-/// Begins to read Windows' menu for what it is given, which says how it goes through the channel. None when there is no
-/// window of Windows' to show it for.
-pub type ReadMenu = Arc<dyn Fn(Subject, Channel<Said>, &App) -> Option<Box<dyn WindowsMenu>> + Send + Sync>;
+/// Begins to read Windows' menu for what it is given, which says how it goes through the channel. The `bool` says that it
+/// has what File Explorer adds while Shift is held, whether it is or not. None when there is no window of Windows' to show
+/// it for.
+pub type ReadMenu = Arc<dyn Fn(Subject, bool, Channel<Said>, &App) -> Option<Box<dyn WindowsMenu>> + Send + Sync>;
 
 impl Sources {
     /// Windows' menu from glint-core. Tests without a fake of it get none: it would show on the screen.
     pub(super) fn core_menu() -> ReadMenu {
-        Arc::new(|subject, heard, cx| {
+        Arc::new(|subject, extended, heard, cx| {
             if cfg!(any(test, feature = "test-support")) {
                 return None;
             }
-            let menu = SideMenu::read(core_bridge::main_window(cx)?, subject, heard);
+            let menu = SideMenu::read(core_bridge::main_window(cx)?, subject, extended, heard);
             Some(Box::new(menu))
         })
     }
+}
+
+/// Whether Windows' menus always have what File Explorer adds while Shift is held, as Settings say.
+pub(super) fn always_extended(cx: &App) -> bool {
+    state::settings(cx).right_click.extended
 }
 
 /// What a menu's view gets Windows' menus from: given what one is for, one that is being read.
@@ -77,7 +83,7 @@ impl MenuHost {
         let (view, window) = (view.downgrade(), window.window_handle());
         Rc::new(move |subject, cx| {
             let (heard, says) = core_bridge::stream::<Said>();
-            let Some(menu) = read(subject, heard, cx) else {
+            let Some(menu) = read(subject, always_extended(cx), heard, cx) else {
                 // Said once the window is done with what it is doing now.
                 cx.defer(move |cx| couldnt_show(t!("Windows didn't answer"), window, cx));
                 return None;

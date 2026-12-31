@@ -11508,6 +11508,16 @@ msgstr "{app}'de aç"
 msgid "Getting ready to combine"
 msgstr "Birleştirmeye hazırlanıyor"
 
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "Sola taşı"
+
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "Sağa taşı"
+
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/notices.rs
 msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
@@ -15957,7 +15967,9 @@ msgstr "Küçük resimlerde tür simgeleri"
 msgid ""
 "In the grid and Photos, a small icon in the corner of each thumbnail tells a "
 "picture from a video or a document."
-msgstr "Izgarada ve Fotoğraflar görünümünde her küçük resmin köşesindeki simge, bir resmi videodan veya belgeden ayırt etmenizi sağlar."
+msgstr ""
+"Izgarada ve Fotoğraflar görünümünde her küçük resmin köşesindeki simge, bir "
+"resmi videodan veya belgeden ayırt etmenizi sağlar."
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
@@ -16532,6 +16544,21 @@ msgstr ""
 "Dosyalar, klasörler ve sürücüler için; kenar çubuğunda değil. Son satırı "
 "Glint'in menüsünü gösterir, Shift+sağ tıklama da öyle. Bir arşivin içi gibi "
 "Windows'un menüsünün olmadığı yerlerde yine Glint'inki açılır"
+
+#. a switch. Some entries come in Windows' own right-click menu only while the Shift key is held. This has them always there.
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Always show what Shift adds"
+msgstr "Shift'in eklediklerini her zaman göster"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Some entries, such as Open PowerShell window here, are in Windows' menu only "
+"while Shift is held. This shows them each time, under Show more options too"
+msgstr ""
+"\"PowerShell penceresini buradan aç\" gibi bazı öğeler Windows menüsünde "
+"yalnızca Shift basılıyken bulunur. Bu seçenek onları her zaman gösterir, "
+"\"Daha fazla seçenek göster\" altında da"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -18996,14 +19023,6 @@ msgstr "{name} kenar çubuğundan gizlendi"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "Çalışma alanları"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move left"
-msgstr "Sola taşı"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move right"
-msgstr "Sağa taşı"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

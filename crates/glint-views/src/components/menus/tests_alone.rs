@@ -176,6 +176,20 @@ fn shift_brings_windows_menu_or_glints_where_windows_was_chosen_to_come_first(cx
 }
 
 #[gpui_kit::test]
+fn what_shift_adds_is_there_without_it_once_that_is_always_wanted(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, true);
+    for extended in [false, true] {
+        rig.ui
+            .visual
+            .update(|_, cx| crate::state::update(cx, |s| s.right_click.extended = extended));
+        rig.ask(false);
+        assert_eq!(rig.opened().extended, extended);
+        rig.closes(None);
+    }
+}
+
+#[gpui_kit::test]
 fn where_windows_has_no_menu_glints_opens(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = disk();

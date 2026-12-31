@@ -1261,6 +1261,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Menu,
+        glint_model::english!("Always show what Shift adds"),
+        "context menu extended hidden entries powershell window here copy as path show more options fastcopy",
+    ),
+    entry(
+        Page::Menu,
         glint_model::english!("Plugin marketplace"),
         "plugins extensions addons add-ons store install scripts custom commands plugin.json folder",
     ),

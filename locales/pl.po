@@ -11700,6 +11700,16 @@ msgstr "Otwórz w {app}"
 msgid "Getting ready to combine"
 msgstr "Przygotowywanie do połączenia"
 
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "Przenieś w lewo"
+
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "Przenieś w prawo"
+
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/notices.rs
 msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
@@ -16332,7 +16342,9 @@ msgstr "Ikony typu na miniaturach"
 msgid ""
 "In the grid and Photos, a small icon in the corner of each thumbnail tells a "
 "picture from a video or a document."
-msgstr "W siatce i w widoku Zdjęcia mała ikona w rogu każdej miniatury pozwala odróżnić obraz od wideo lub dokumentu."
+msgstr ""
+"W siatce i w widoku Zdjęcia mała ikona w rogu każdej miniatury pozwala "
+"odróżnić obraz od wideo lub dokumentu."
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
@@ -16910,6 +16922,21 @@ msgstr ""
 "pokazuje menu Glint, podobnie jak kliknięcie prawym przyciskiem z klawiszem "
 "Shift. Tam, gdzie Windows nie ma menu, na przykład w archiwum, nadal otwiera "
 "się menu Glint"
+
+#. a switch. Some entries come in Windows' own right-click menu only while the Shift key is held. This has them always there.
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Always show what Shift adds"
+msgstr "Zawsze pokazuj to, co dodaje Shift"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Some entries, such as Open PowerShell window here, are in Windows' menu only "
+"while Shift is held. This shows them each time, under Show more options too"
+msgstr ""
+"Niektóre pozycje, na przykład „Otwórz okno programu PowerShell tutaj”, są w "
+"menu systemu Windows tylko przy wciśniętym klawiszu Shift. Ta opcja pokazuje "
+"je zawsze, także w „Pokaż więcej opcji”"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -19437,14 +19464,6 @@ msgstr "Pozycja {name} jest ukryta na pasku bocznym"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "Obszary robocze"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move left"
-msgstr "Przenieś w lewo"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move right"
-msgstr "Przenieś w prawo"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

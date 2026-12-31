@@ -38,6 +38,8 @@ enum Asked {
 #[derive(Clone, Default)]
 struct Played {
     asked: Arc<Mutex<Vec<Asked>>>,
+    /// Whether it was last to have what Shift adds, without Shift.
+    extended: Arc<AtomicBool>,
     /// Where it was last to be shown.
     place: Arc<Mutex<Option<Place>>>,
     heard: Arc<Mutex<Option<Channel<Said>>>>,
@@ -126,8 +128,9 @@ fn rig_on(cx: &mut TestAppContext, disk: &FakeDisk) -> Rig {
     let menus = ui.menus.clone();
     ui.visual.update(|_, cx| {
         menus.update(cx, |host, _| {
-            host.sources.windows_menu = Arc::new(move |subject, heard, _| {
+            host.sources.windows_menu = Arc::new(move |subject, extended, heard, _| {
                 played.note(Asked::Read(subject));
+                played.extended.store(extended, Ordering::Relaxed);
                 *played.heard.lock().unwrap() = Some(heard);
                 Some(Box::new(Held(played.clone())))
             });
@@ -599,6 +602,21 @@ fn a_command_that_fails_is_said_after_the_menus_are_gone(cx: &mut TestAppContext
     assert!(!rig.ui.is_open());
     rig.says(Said::Failed(glint_core::shell::Error::ItemsNotFound));
     assert_eq!(rig.notices(), 1);
+}
+
+#[gpui_kit::test]
+fn it_has_what_shift_adds_once_that_is_always_wanted(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, &[ALPHA]);
+    for extended in [false, true] {
+        rig.ui
+            .visual
+            .update(|_, cx| crate::state::update(cx, |s| s.right_click.extended = extended));
+        rig.open_on(&[ALPHA]);
+        rig.up();
+        assert_eq!(rig.windows.extended.load(Ordering::Relaxed), extended);
+        rig.ui.press("escape");
+    }
 }
 
 #[gpui_kit::test]

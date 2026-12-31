@@ -11531,6 +11531,16 @@ msgstr "Abrir em {app}"
 msgid "Getting ready to combine"
 msgstr "Preparando para combinar"
 
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "Mover para a esquerda"
+
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "Mover para a direita"
+
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/notices.rs
 msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
@@ -15976,7 +15986,9 @@ msgstr "Ícones de tipo nas miniaturas"
 msgid ""
 "In the grid and Photos, a small icon in the corner of each thumbnail tells a "
 "picture from a video or a document."
-msgstr "Na grade e em Fotos, um pequeno ícone no canto de cada miniatura distingue uma imagem de um vídeo ou documento."
+msgstr ""
+"Na grade e em Fotos, um pequeno ícone no canto de cada miniatura distingue "
+"uma imagem de um vídeo ou documento."
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
@@ -16549,6 +16561,21 @@ msgstr ""
 "dele mostra o menu do Glint, assim como Shift+botão direito. Onde o Windows "
 "não tem menu, como dentro de um arquivo compactado, o do Glint continua "
 "abrindo"
+
+#. a switch. Some entries come in Windows' own right-click menu only while the Shift key is held. This has them always there.
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Always show what Shift adds"
+msgstr "Sempre mostrar o que o Shift adiciona"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Some entries, such as Open PowerShell window here, are in Windows' menu only "
+"while Shift is held. This shows them each time, under Show more options too"
+msgstr ""
+"Alguns itens, como “Abrir janela do PowerShell aqui”, só aparecem no menu do "
+"Windows com o Shift pressionado. Com isto eles aparecem sempre, também em "
+"“Mostrar mais opções”"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -19018,14 +19045,6 @@ msgstr "{name} foi ocultado da barra lateral"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "Espaços de trabalho"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move left"
-msgstr "Mover para a esquerda"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move right"
-msgstr "Mover para a direita"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

@@ -626,6 +626,19 @@ fn the_switch_for_windows_menu_on_a_right_click(cx: &mut TestAppContext) {
     assert!(settings(&mut visual).right_click.windows_first);
 }
 
+#[gpui_kit::test]
+fn the_switch_for_what_shift_adds_to_windows_menu(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "windows-menu");
+    let switch = testing::by_id(&mut visual, "settings-switch-windows-menu-extended");
+    let label = "Always show what Shift adds";
+    assert_eq!((switch.role(), switch.label()), (Some(Role::Switch), Some(label)));
+    assert!(!settings(&mut visual).right_click.extended);
+    click(&mut visual, "settings-switch-windows-menu-extended");
+    assert!(settings(&mut visual).right_click.extended);
+}
+
 /// Bug: the error of a picker that failed was dropped, so a Browse button seemed to do nothing.
 #[gpui_kit::test]
 fn a_browse_whose_picker_fails_says_why_and_changes_nothing(cx: &mut TestAppContext) {

@@ -73,10 +73,11 @@ pub struct SideMenu {
 
 impl SideMenu {
     /// Begins to read the menu of `subject` for `window`, with the items File Explorer adds while Shift is held when it is
-    /// held now. Never waits: `heard` gets what there is to say, on the menu's thread.
+    /// held now or they are always wanted (`extended`). Never waits: `heard` gets what there is to say, on the menu's
+    /// thread.
     #[must_use]
-    pub fn read(window: Window, subject: Subject, heard: Channel<Said>) -> Self {
-        let extended = input::shift_held();
+    pub fn read(window: Window, subject: Subject, extended: bool, heard: Channel<Said>) -> Self {
+        let extended = extended || input::shift_held();
         let owner = shell::owner(&window);
         let read = move || read(&subject.reached()?, Hwnd::from_raw(owner), extended);
         Self::begin(window, Box::new(read), heard)

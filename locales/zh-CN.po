@@ -11178,6 +11178,16 @@ msgstr "在 {app} 中打开"
 msgid "Getting ready to combine"
 msgstr "正在准备合并"
 
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "左移"
+
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "右移"
+
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/notices.rs
 msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
@@ -15964,6 +15974,20 @@ msgstr ""
 "适用于文件、文件夹和驱动器，侧边栏除外。该菜单的最后一项会打开 Glint 的菜单，按住 Shift 右键单击也是如此。在 Windows "
 "没有菜单的地方（例如压缩包内），仍会打开 Glint 的菜单"
 
+#. a switch. Some entries come in Windows' own right-click menu only while the Shift key is held. This has them always there.
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Always show what Shift adds"
+msgstr "始终显示按住 Shift 才有的项目"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Some entries, such as Open PowerShell window here, are in Windows' menu only "
+"while Shift is held. This shows them each time, under Show more options too"
+msgstr ""
+"有些项目（例如“在此处打开 PowerShell 窗口”）只有按住 Shift 时才会出现在 Windows "
+"菜单中。启用后每次都会显示，“显示更多选项”中也是如此"
+
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
 msgstr "Windows 菜单"
@@ -18310,14 +18334,6 @@ msgstr "{name} 已从侧边栏中隐藏"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "工作区"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move left"
-msgstr "左移"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move right"
-msgstr "右移"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

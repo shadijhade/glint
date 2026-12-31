@@ -11460,6 +11460,16 @@ msgstr "פתח ב-{app}"
 msgid "Getting ready to combine"
 msgstr "מתכונן לשילוב"
 
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move left"
+msgstr "הזז שמאלה"
+
+#: crates/glint-views/src/components/file_list/order.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move right"
+msgstr "הזז ימינה"
+
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/notices.rs
 msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
@@ -16026,7 +16036,9 @@ msgstr "סמלי סוג על תמונות ממוזערות"
 msgid ""
 "In the grid and Photos, a small icon in the corner of each thumbnail tells a "
 "picture from a video or a document."
-msgstr "ברשת ובתצוגת „תמונות”, סמל קטן בפינת כל תמונה ממוזערת מבדיל בין תמונה לסרטון או מסמך."
+msgstr ""
+"ברשת ובתצוגת „תמונות”, סמל קטן בפינת כל תמונה ממוזערת מבדיל בין תמונה לסרטון "
+"או מסמך."
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The grid"
@@ -16587,6 +16599,20 @@ msgstr ""
 "לקבצים, לתיקיות ולכוננים, אך לא בסרגל הצד. השורה האחרונה בו מציגה את התפריט "
 "של Glint, וכך גם Shift+לחיצה ימנית. במקום שבו ל-Windows אין תפריט, כמו בתוך "
 "ארכיון, עדיין נפתח התפריט של Glint"
+
+#. a switch. Some entries come in Windows' own right-click menu only while the Shift key is held. This has them always there.
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Always show what Shift adds"
+msgstr "הצג תמיד את מה ש-Shift מוסיף"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Some entries, such as Open PowerShell window here, are in Windows' menu only "
+"while Shift is held. This shows them each time, under Show more options too"
+msgstr ""
+"חלק מהפריטים, כמו \"פתח חלון PowerShell כאן\", מופיעים בתפריט Windows רק "
+"כש-Shift לחוץ. כך הם מופיעים בכל פעם, גם תחת \"הצג אפשרויות נוספות\""
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Windows' menu"
@@ -19062,14 +19088,6 @@ msgstr "{name} מוסתר מסרגל הצד"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 msgid "Workspaces"
 msgstr "סביבות עבודה"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move left"
-msgstr "הזז שמאלה"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Move right"
-msgstr "הזז ימינה"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs

@@ -8,7 +8,7 @@
 pub(crate) mod fake;
 
 use super::running::{Connecting, slowest};
-use super::windows::{no_menu, own_run};
+use super::windows::{always_extended, no_menu, own_run};
 use super::{Awaited, MenuHost};
 use crate::components::preview::Cover;
 use crate::core_bridge::{self, Call};
@@ -152,7 +152,7 @@ impl MenuHost {
             subject,
             instead,
             at,
-            extended: window.modifiers().shift,
+            extended: window.modifiers().shift || always_extended(cx),
             focus: window.focused(cx),
         };
         cx.spawn_in(window, async move |host, cx| {
