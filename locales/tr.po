@@ -14402,6 +14402,7 @@ msgid "Next item (Right)"
 msgstr "Sonraki öğe (Sağ)"
 
 #: crates/glint-views/src/components/preview/look.rs
+#: crates/glint-views/src/components/preview/quick_look/window.rs
 msgid "Quick Look: {name}"
 msgstr "Hızlı Bakış: {name}"
 
@@ -16604,6 +16605,19 @@ msgid "Quick Look starts them as it opens. The preview pane waits for Play."
 msgstr ""
 "Hızlı Bakış açılır açılmaz oynatmaya başlar. Önizleme bölmesi Oynat "
 "düğmesini bekler."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Quick Look in its own window"
+msgstr "Hızlı Bakış'ı kendi penceresinde aç"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"It can go past Glint's edges and onto another monitor, and opens where you "
+"left it"
+msgstr ""
+"Glint'in kenarlarını aşıp başka bir monitöre geçebilir ve bıraktığınız yerde "
+"açılır"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

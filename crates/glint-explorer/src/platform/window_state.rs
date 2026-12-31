@@ -261,6 +261,25 @@ pub fn save_hwnd(hwnd: Hwnd) {
     }
 }
 
+/// Puts `window`, which is hidden and not the main one, in a kept place of its own (moved onto a monitor that is there),
+/// and says how it is to be shown. None where nothing is kept.
+#[must_use]
+pub fn put(window: Hwnd, saved: Option<Placement>) -> Option<Show> {
+    let RestorePlan::Place { rect, maximized } = plan_restore(saved, &glint_win::window::monitors()) else {
+        return None;
+    };
+    window.set_normal_place(rect, Show::Hidden).ok()?;
+    Some(if maximized { Show::Maximized } else { Show::AsItWas })
+}
+
+/// The place of `window`, which isn't the main one, to be kept with [`store`]. None while it is hidden, and in a Glint that
+/// keeps no places.
+#[must_use]
+pub fn place_to_keep(window: Hwnd) -> Option<Placement> {
+    let keeps = !crate::platform::secondary::is_secondary() && !glint_core::data_folder::held_elsewhere();
+    keeps.then(|| placement(window)).flatten()
+}
+
 /// Puts a kept place on the window (moved onto a monitor that is there), or fits it to its screen the first time.
 fn restore(window: Hwnd, saved: Option<Placement>) {
     match plan_restore(saved, &glint_win::window::monitors()) {

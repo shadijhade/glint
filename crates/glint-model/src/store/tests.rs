@@ -548,6 +548,7 @@ fn what_the_list_the_tiles_quick_look_properties_the_panes_and_this_pc_show_is_k
         "tileNames",
         "listStripes",
         "quickLookPlays",
+        "quickLookWindow",
         "ownProperties",
         "videoCovers",
         "panePaths",
@@ -559,12 +560,13 @@ fn what_the_list_the_tiles_quick_look_properties_the_panes_and_this_pc_show_is_k
     let settings = &mut state.settings;
     (settings.grid.names, settings.list.stripes) = (false, true);
     (settings.quick_look.plays, settings.videos.covers) = (false, true);
+    settings.quick_look.own_window = true;
     settings.properties.own_window = false;
     (settings.panes.paths, settings.this_pc.folders) = (true, false);
     settings.recent.keeps = false;
     let json = persisted_json(&state).unwrap();
     let kept = concat!(
-        r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"ownProperties":false,"#,
+        r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"quickLookWindow":true,"ownProperties":false,"#,
         r#""videoCovers":true,"panePaths":true,"thisPcFolders":false,"keepRecent":false,"#
     );
     assert!(json.contains(kept), "{json}");

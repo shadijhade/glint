@@ -694,16 +694,28 @@ impl SettingsView {
 
     /// Quick Look, over the files.
     pub(super) fn quick_look(s: &Settings, t: &theme::Tokens) -> AnyElement {
-        let rows = vec![Self::flag(
-            "quick-look-plays",
-            t!("Play music and videos with Space"),
-            Some(t!(
-                "Quick Look starts them as it opens. The preview pane waits for Play."
-            )),
-            s.quick_look.plays,
-            |s, v| s.quick_look.plays = v,
-            t,
-        )];
+        let rows = vec![
+            Self::flag(
+                "quick-look-plays",
+                t!("Play music and videos with Space"),
+                Some(t!(
+                    "Quick Look starts them as it opens. The preview pane waits for Play."
+                )),
+                s.quick_look.plays,
+                |s, v| s.quick_look.plays = v,
+                t,
+            ),
+            Self::flag(
+                "quick-look-window",
+                t!("Open Quick Look in its own window"),
+                Some(t!(
+                    "It can go past Glint's edges and onto another monitor, and opens where you left it"
+                )),
+                s.quick_look.own_window,
+                |s, v| s.quick_look.own_window = v,
+                t,
+            ),
+        ];
         widgets::section("quick-look", t!("Quick Look"), None, rows, t)
     }
 

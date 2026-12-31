@@ -601,6 +601,19 @@ fn the_switch_for_other_programs_copies_and_deletes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_switch_for_quick_looks_own_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "quick-look");
+    let switch = testing::by_id(&mut visual, "settings-switch-quick-look-window");
+    let label = "Open Quick Look in its own window";
+    assert_eq!((switch.role(), switch.label()), (Some(Role::Switch), Some(label)));
+    assert!(!settings(&mut visual).quick_look.own_window);
+    click(&mut visual, "settings-switch-quick-look-window");
+    assert!(settings(&mut visual).quick_look.own_window);
+}
+
+#[gpui_kit::test]
 fn the_switch_for_glints_own_properties(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);

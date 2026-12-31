@@ -695,6 +695,7 @@ impl Workspace {
             preview.update(cx, |preview, cx| preview.pause(cx));
         }
         preview::look::pause(cx);
+        preview::quick_look::leave_with_main(cx);
         explorer::explorer(cx).update(cx, |explorer, cx| {
             explorer.stop_all_sizes();
             explorer.forget_passwords(cx);

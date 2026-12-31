@@ -14446,6 +14446,7 @@ msgid "Next item (Right)"
 msgstr "הפריט הבא (שמאלה)"
 
 #: crates/glint-views/src/components/preview/look.rs
+#: crates/glint-views/src/components/preview/quick_look/window.rs
 msgid "Quick Look: {name}"
 msgstr "הצצה מהירה: {name}"
 
@@ -16660,6 +16661,17 @@ msgstr "הפעל מוזיקה וסרטונים עם Space"
 msgid "Quick Look starts them as it opens. The preview pane waits for Play."
 msgstr ""
 "הצצה מהירה מפעילה אותם עם הפתיחה. חלונית התצוגה המקדימה מחכה ללחיצה על הפעלה."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Quick Look in its own window"
+msgstr "פתיחת ההצצה המהירה בחלון משלה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"It can go past Glint's edges and onto another monitor, and opens where you "
+"left it"
+msgstr "היא יכולה לחרוג מגבולות Glint ולעבור למסך אחר, ונפתחת במקום שבו הושארה"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

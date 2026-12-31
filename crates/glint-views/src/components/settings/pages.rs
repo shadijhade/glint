@@ -1076,6 +1076,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Preview,
+        glint_model::english!("Open Quick Look in its own window"),
+        "separate detached floating pop out popout second monitor screen display outside edge space",
+    ),
+    entry(
+        Page::Preview,
         glint_model::english!("Show Properties in Glint's own window"),
         "details info size on disk attributes read-only hidden permissions security alt enter windows sheet dialog",
     ),

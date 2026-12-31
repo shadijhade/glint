@@ -221,7 +221,10 @@ fn expected() -> AppState {
                 slow_click: true,
             },
             archives: ArchiveSettings::default(),
-            quick_look: QuickLookSettings { plays: true },
+            quick_look: QuickLookSettings {
+                plays: true,
+                own_window: false,
+            },
             // Newer than the file.
             properties: PropertiesSettings { own_window: true },
             right_click: RightClickSettings::default(),

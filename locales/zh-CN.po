@@ -13981,6 +13981,7 @@ msgid "Next item (Right)"
 msgstr "下一个项目（→）"
 
 #: crates/glint-views/src/components/preview/look.rs
+#: crates/glint-views/src/components/preview/quick_look/window.rs
 msgid "Quick Look: {name}"
 msgstr "快速预览：{name}"
 
@@ -16051,6 +16052,17 @@ msgstr "按空格键时播放音乐和视频"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Quick Look starts them as it opens. The preview pane waits for Play."
 msgstr "快速预览打开时立即开始播放。预览窗格则等待您点击“播放”。"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Quick Look in its own window"
+msgstr "在单独的窗口中打开快速预览"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"It can go past Glint's edges and onto another monitor, and opens where you "
+"left it"
+msgstr "它可以超出 Glint 的边缘、移到其他显示器上，并在上次的位置打开"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -14722,6 +14722,7 @@ msgid "Next item (Right)"
 msgstr "Następny element (Right)"
 
 #: crates/glint-views/src/components/preview/look.rs
+#: crates/glint-views/src/components/preview/quick_look/window.rs
 msgid "Quick Look: {name}"
 msgstr "Szybki podgląd: {name}"
 
@@ -16977,6 +16978,19 @@ msgid "Quick Look starts them as it opens. The preview pane waits for Play."
 msgstr ""
 "Szybki podgląd rozpoczyna odtwarzanie od razu po otwarciu. Okienko podglądu "
 "czeka na naciśnięcie Odtwórz."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Quick Look in its own window"
+msgstr "Otwieraj szybki podgląd w osobnym oknie"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"It can go past Glint's edges and onto another monitor, and opens where you "
+"left it"
+msgstr ""
+"Może wyjść poza krawędzie Glint i na inny monitor, a otwiera się tam, gdzie "
+"było ostatnio"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

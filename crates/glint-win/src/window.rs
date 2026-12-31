@@ -29,7 +29,9 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled, SetFocus};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    EnableWindow, GetKeyState, IsWindowEnabled, ReleaseCapture, SetFocus, VK_LBUTTON,
+};
 #[cfg(any(test, feature = "test-support"))]
 use windows::Win32::UI::WindowsAndMessaging::GetLayeredWindowAttributes;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -37,15 +39,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GA_PARENT, GW_HWNDNEXT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GWLP_HWNDPARENT, GetAncestor, GetClassNameW,
     GetClientRect, GetDlgCtrlID, GetDlgItem, GetForegroundWindow, GetLastActivePopup, GetPropW, GetShellWindow,
     GetWindow, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-    HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, LWA_ALPHA,
-    LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, RemovePropW, SET_WINDOW_POS_FLAGS,
-    SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNA,
-    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
-    SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow, SetLayeredWindowAttributes, SetPropW,
-    SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, ShowWindowAsync, WINDOW_EX_STYLE, WINDOWPLACEMENT,
-    WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC,
-    WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_VISIBLE,
+    HTCAPTION, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible,
+    LWA_ALPHA, LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, RemovePropW, SC_MOVE,
+    SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
+    SW_SHOWMINIMIZED, SW_SHOWNA, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow,
+    SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow,
+    ShowWindowAsync, WINDOW_EX_STYLE, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL,
+    WM_SETTEXT, WM_SYSCOMMAND, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW, WS_EX_LAYERED,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_VISIBLE,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -360,6 +362,23 @@ impl Hwnd {
             )
         }
         .named("SetWindowPos")
+    }
+
+    /// Has Windows move the window with the pointer, whose button is down on it, as if that were on its title bar: it goes to
+    /// another monitor and to the screen's edges as with that. Comes back once the button is up, and at once when it is.
+    /// Not from within a message of the window's.
+    pub fn move_with_pointer(self) {
+        // SAFETY: no pointers go in. The state is as of the last message this thread took.
+        let is_down = unsafe { GetKeyState(i32::from(VK_LBUTTON.0)) } < 0;
+        if !is_down {
+            return;
+        }
+        // It fails only when this thread doesn't have the pointer.
+        // SAFETY: nothing goes in.
+        let _ = unsafe { ReleaseCapture() };
+        let by_its_title = WPARAM((SC_MOVE | HTCAPTION) as usize);
+        // SAFETY: Windows checks the handle, and the message has numbers alone.
+        unsafe { SendMessageW(self.get(), WM_SYSCOMMAND, Some(by_its_title), None) };
     }
 
     /// Shows or hides the window.

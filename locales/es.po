@@ -14493,6 +14493,7 @@ msgid "Next item (Right)"
 msgstr "Elemento siguiente (Right)"
 
 #: crates/glint-views/src/components/preview/look.rs
+#: crates/glint-views/src/components/preview/quick_look/window.rs
 msgid "Quick Look: {name}"
 msgstr "Vista rápida: {name}"
 
@@ -16697,6 +16698,19 @@ msgid "Quick Look starts them as it opens. The preview pane waits for Play."
 msgstr ""
 "La vista rápida los inicia al abrirse. El panel de vista previa espera a que "
 "pulse Reproducir."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Quick Look in its own window"
+msgstr "Abrir la vista rápida en su propia ventana"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"It can go past Glint's edges and onto another monitor, and opens where you "
+"left it"
+msgstr ""
+"Puede salirse de los bordes de Glint y pasar a otro monitor, y se abre donde "
+"la dejaste"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

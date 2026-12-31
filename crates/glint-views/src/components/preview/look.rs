@@ -20,6 +20,9 @@
 //!
 //! The box is dragged by its header, and by a picture or a video in it that has no other use for the press
 //! ([`EntryEvent::Hold`]). It stays where it was put until it closes. `look/place.rs` says where it is.
+//!
+//! Quick Look's can have a window to itself instead of the dialog (`quick_look/window.rs`). It fills that
+//! then, and is moved and maximized as the window is.
 
 mod place;
 mod shape;
@@ -33,8 +36,9 @@ use super::player::{Kind, SEEK_SMALL};
 use super::toolbar::ZoomCommand;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
-use crate::{actions, i18n, shortcuts, t, theme};
+use crate::{actions, core_bridge, i18n, shortcuts, t, theme};
 use glint_model::entries::FileEntry;
+use glint_win::window::{Hwnd, Show};
 use gpui_kit::{Action, CursorStyle};
 pub(super) use place::ends_a_drag;
 use place::{Laid, Placement};
@@ -144,9 +148,19 @@ impl LookEvent {
     }
 }
 
+/// What the box is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Home {
+    /// The dialog layer of a window with other things in it.
+    Dialog,
+    /// A window of its own. Only a test's has no handle.
+    Own(Option<Hwnd>),
+}
+
 /// One item's preview, large.
 pub struct Look {
     id: &'static str,
+    home: Home,
     preview: Entity<Handover>,
     /// Where the item is in the list the box goes through, if it goes through one.
     position: Option<Position>,
@@ -179,7 +193,7 @@ impl Look {
             &preview,
             window,
             |this, _, event: &EntryEvent, window, cx| match event {
-                EntryEvent::Close => Self::close(window, cx),
+                EntryEvent::Close => this.close(window, cx),
                 EntryEvent::ToggleMaximize => this.toggle_maximize(cx),
                 EntryEvent::Hold(at) => this.hold(*at),
                 EntryEvent::InStrip => this.place.keep_strip(),
@@ -189,10 +203,16 @@ impl Look {
         let went_on = cx.observe_in(&preview, window, |this, _, window, cx| {
             this.leave_dead_button(window, cx);
         });
-        let resized = cx.observe_window_bounds(window, |this, _, _| this.place.forget());
+        let resized = cx.observe_window_bounds(window, |this, window, cx| {
+            this.place.forget();
+            if this.is_alone() {
+                this.set_maximized(window.is_maximized(), cx);
+            }
+        });
         cx.on_release(|_, _| ahead::let_go()).detach();
         Look {
             id,
+            home: Home::Dialog,
             preview,
             position: None,
             focus: cx.focus_handle(),
@@ -206,6 +226,21 @@ impl Look {
             }),
             _subscriptions: [focus_lost, header, went_on, resized],
         }
+    }
+
+    /// Has `window` to itself from now on.
+    pub(super) fn settle_in(&mut self, window: &Window) {
+        self.home = Home::Own(core_bridge::hwnd_of(window));
+    }
+
+    /// Whether it has a window to itself.
+    fn is_alone(&self) -> bool {
+        matches!(self.home, Home::Own(_))
+    }
+
+    /// Takes the keyboard.
+    pub(super) fn focus(&self, window: &mut Window, cx: &mut App) {
+        window.focus(&self.focus, cx);
     }
 
     /// The preview in it.
@@ -241,7 +276,7 @@ impl Look {
     /// Whether it is a card over the list, for what it shows now.
     fn is_card(&self, cx: &App) -> bool {
         let view = self.view(cx).read(cx);
-        !self.maximized && view.body() == Body::Player(Kind::Audio) && !view.has_overlay()
+        !self.is_alone() && !self.maximized && view.body() == Body::Player(Kind::Audio) && !view.has_overlay()
     }
 
     /// Shows `entry` in place of the item before it, once its preview is ready.
@@ -291,7 +326,24 @@ impl Look {
     }
 
     fn toggle_maximize(&mut self, cx: &mut Context<Self>) {
-        let maximized = !self.maximized;
+        match self.home {
+            Home::Dialog => self.set_maximized(!self.maximized, cx),
+            // It hears of it once the window is ([`Look::new`]).
+            Home::Own(window) => {
+                let to = if self.maximized {
+                    Show::Restored
+                } else {
+                    Show::Maximized
+                };
+                core_bridge::post_to_ui(move || window.into_iter().for_each(|window| window.show(to)));
+            }
+        }
+    }
+
+    fn set_maximized(&mut self, maximized: bool, cx: &mut Context<Self>) {
+        if self.maximized == maximized {
+            return;
+        }
         self.maximized = maximized;
         self.place.forget();
         self.preview
@@ -299,8 +351,11 @@ impl Look {
         cx.notify();
     }
 
-    fn close(window: &mut Window, cx: &mut Context<Self>) {
-        window.close_dialog(cx);
+    /// Closes the dialog. A window of its own is its owner's to close, who hears of it.
+    fn close(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.is_alone() {
+            window.close_dialog(cx);
+        }
         cx.emit(LookEvent::Closed);
     }
 
@@ -382,7 +437,7 @@ impl Look {
         }
         let view = self.view(cx).clone();
         if !view.update(cx, |view, cx| view.close_find(window, cx)) {
-            Self::close(window, cx);
+            self.close(window, cx);
         }
     }
 
@@ -483,7 +538,7 @@ impl Look {
     fn on_key_up(&mut self, event: &KeyUpEvent, window: &mut Window, cx: &mut Context<Self>) {
         let press = self.closes.take_if(|press| press.is_of(&event.keystroke.key));
         if press.is_some_and(|press| press.from <= cx.background_executor().now()) && self.has_keys(window, cx) {
-            Self::close(window, cx);
+            self.close(window, cx);
         }
     }
 }
@@ -535,7 +590,11 @@ impl Look {
 }
 
 impl Render for Look {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let alone = self.is_alone();
+        if alone {
+            self.fill(window, cx);
+        }
         let t = theme::tokens(cx);
         let dragged = self.place.is_dragged().then_some(CursorStyle::Arrow);
         let name = self.view(cx).read(cx).entry().name.clone();
@@ -555,7 +614,7 @@ impl Render for Look {
             .relative()
             .size_full()
             .overflow_hidden()
-            .rounded(theme::size::RADIUS_XL)
+            .when(!alone, |look| look.rounded(theme::size::RADIUS_XL))
             .bg(t.popover)
             .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookBack, window, cx| this.back(window, cx)))

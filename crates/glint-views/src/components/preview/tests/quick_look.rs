@@ -2,6 +2,7 @@
 //! in it.
 
 mod place;
+mod window;
 
 use super::frame::at;
 use super::*;

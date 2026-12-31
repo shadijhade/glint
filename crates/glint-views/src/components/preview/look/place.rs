@@ -1,11 +1,12 @@
 //! Where the box is in the window, and how large. It goes by the shape of what is in it, by where it was dragged to, and
 //! by what is to stay under the pointer.
 
-use super::Look;
 use super::shape::{Ground, Kept, Shape};
+use super::{Home, Look};
 use crate::components::preview::picture::ahead;
 use crate::kit::prelude::*;
-use crate::theme;
+use crate::{core_bridge, theme};
+use glint_win::window::Hwnd;
 use gpui_kit::{EntityId, MouseMoveEvent, Size, canvas, size};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -214,9 +215,25 @@ impl Look {
         }
     }
 
-    /// The pointer was pressed at `at` on what the box is dragged by. A maximized one has nowhere to go.
+    /// Fills `window`, which it has to itself.
+    pub(super) fn fill(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let whole = window.viewport_size();
+        let shown = self.view(cx).clone();
+        if let Some(around) = shown.read(cx).shape(window, cx).and_then(|shape| shape.around) {
+            self.place.around = around;
+        }
+        ahead::measured((whole - self.place.around).max(&Size::default()));
+        shown.update(cx, |view, _| view.set_across(whole.width));
+        if let Some(next) = self.preview.read(cx).unseen(cx).cloned() {
+            next.update(cx, |view, _| view.set_across(whole.width));
+            self.preview.update(cx, |preview, _| preview.size_unseen(whole));
+        }
+    }
+
+    /// The pointer was pressed at `at` on what the box is dragged by. A maximized one has nowhere to go, but in a window of
+    /// its own, which Windows takes off the edges then.
     pub(super) fn hold(&mut self, at: Point<Pixels>) {
-        self.place.held = (!self.maximized).then_some(Held {
+        self.place.held = (!self.maximized || self.is_alone()).then_some(Held {
             at,
             from: self.place.at,
             dragged: false,
@@ -231,7 +248,16 @@ impl Look {
         }
         let Some(held) = &mut self.place.held else { return };
         held.dragged |= drags(held.at, event.position);
-        if held.dragged {
+        let dragged = held.dragged;
+        if let Home::Own(window) = self.home {
+            if dragged {
+                // Windows has the pointer from here on, until the button comes up.
+                self.place.held = None;
+                core_bridge::post_to_ui(move || window.into_iter().for_each(Hwnd::move_with_pointer));
+            }
+            return;
+        }
+        if dragged {
             let at = held.from + (event.position - held.at);
             self.place.put_to(at);
             cx.notify();

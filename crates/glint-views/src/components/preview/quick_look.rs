@@ -1,6 +1,7 @@
-//! Quick Look: Space on the focused item shows it large over the window; the arrows, Home and End and the box's buttons
-//! go through the list underneath, or through what is selected in it when that is several items; Enter opens the item, and
-//! Space or Escape closes it. Held, Space shows the item only until it is let go of.
+//! Quick Look: Space on the focused item shows it large over the window, or in a window of its own
+//! (`quick_look/window.rs`); the arrows, Home and End and the box's buttons go through the list underneath, or through what
+//! is selected in it when that is several items; Enter opens the item, and Space or Escape closes it. Held, Space shows the
+//! item only until it is let go of.
 //!
 //! A folder can be cleared out from here too. Delete sends the item to the Recycle Bin and goes on to the next one, Alt
 //! and a digit label it, Ctrl+C copies it, and Ctrl+Z takes back the last thing done here and shows its item again. One
@@ -12,6 +13,8 @@
 //!
 //! [`Explorer::quick_look`] says whether it is asked for: opening here sets it, the view clears it when it goes, and the
 //! model clears it when another tab comes forward. The workspace calls [`sync`] whenever it changes.
+
+pub(super) mod window;
 
 use super::frame::{EntryView, Position};
 use super::look::{Look, LookEvent, Step};
@@ -37,6 +40,8 @@ const TRIES: usize = 40;
 
 /// Quick Look's dialog content.
 pub struct QuickLook {
+    /// It has a window to itself.
+    alone: bool,
     explorer: Entity<Explorer>,
     look: Entity<Look>,
     /// When the item shown last changed (the executor's clock), and the change waiting for `SETTLE` to pass.
@@ -126,12 +131,15 @@ fn is_near(explorer: &Explorer, path: &Path) -> bool {
 }
 
 impl QuickLook {
-    fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(entry: &FileEntry, alone: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
         let position = position(explorer.read(cx));
         let look = cx.new(|cx| {
             let mut look = Look::new("quick-look", entry, window, cx);
             look.set_position(position, window, cx);
+            if alone {
+                look.settle_in(window);
+            }
             look
         });
         let hub = tags::hub(cx);
@@ -154,9 +162,7 @@ impl QuickLook {
                 LookEvent::Label(nth) => this.label(*nth, window, cx),
                 LookEvent::Copy => this.copy(cx),
                 LookEvent::Undo => this.undo(window, cx),
-                LookEvent::Closed => this
-                    .explorer
-                    .update(cx, |explorer, cx| explorer.set_quick_look(false, cx)),
+                LookEvent::Closed => ended(cx),
             }),
         ];
         // The model's flag stays set only while this is open.
@@ -171,6 +177,7 @@ impl QuickLook {
         let mut this = QuickLook {
             picked: picked.map(|tab| tab.selection.clone()),
             before: explorer.read(cx).next_undo().map(|(step, _)| step),
+            alone,
             explorer,
             look,
             shown_at: None,
@@ -262,6 +269,9 @@ impl QuickLook {
     fn show(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
         self.shown_at = Some(cx.background_executor().now());
         self.look.update(cx, |look, cx| look.show(entry, window, cx));
+        if self.alone {
+            window.set_window_title(&window::title(entry));
+        }
         self.place(window, cx);
         self.look_ahead(window, cx);
     }
@@ -408,21 +418,37 @@ impl Render for QuickLook {
     }
 }
 
-/// Whether Quick Look is showing.
+/// Whether Quick Look is showing, over `window` or in its own.
 pub fn is_open(window: &mut Window, cx: &mut App) -> bool {
-    DialogView::<QuickLook>::is_showing(window, cx)
+    window::is_open(cx) || DialogView::<QuickLook>::is_showing(window, cx)
 }
 
-/// The open Quick Look, if one is.
+/// Whether `handle` is Quick Look's own window, so a "last window closed" check can leave it out.
+#[must_use]
+pub fn is_its_window(cx: &App, handle: AnyWindowHandle) -> bool {
+    window::is_one(cx, handle)
+}
+
+/// The main window is put away: Quick Look's own goes too.
+pub fn leave_with_main(cx: &mut App) {
+    if window::is_open(cx) {
+        ended(cx);
+    }
+}
+
+/// The open Quick Look, if one is, over the window or in its own.
 #[cfg(test)]
 pub fn current(cx: &App) -> Option<Entity<QuickLook>> {
-    DialogView::get(cx)
+    window::current(cx)
+        .map(|(look, _)| look)
+        .or_else(|| DialogView::get(cx))
 }
 
 /// Opens Quick Look on the item the keyboard is on in the active tab; nothing happens without one, or when
-/// it is open already.
+/// it is open already, but that its own window comes to the front.
 pub fn open(window: &mut Window, cx: &mut App) {
     if is_open(window, cx) {
+        window::show(cx);
         return;
     }
     let explorer = explorer::explorer(cx);
@@ -431,7 +457,10 @@ pub fn open(window: &mut Window, cx: &mut App) {
     let Some(entry) = entry else {
         return;
     };
-    let view = cx.new(|cx| QuickLook::new(&entry, window, cx));
+    if state::settings(cx).quick_look.own_window && window::open(&entry, cx) {
+        return;
+    }
+    let view = cx.new(|cx| QuickLook::new(&entry, false, window, cx));
     DialogView::set(&view, cx);
     let look = view.read(cx).look.clone();
     // It opens out of the row or tile of what it shows, and goes back into it (the one it shows now: the arrows move
@@ -446,9 +475,15 @@ pub fn open(window: &mut Window, cx: &mut App) {
 
 /// Closes Quick Look.
 pub fn close(window: &mut Window, cx: &mut App) {
-    if is_open(window, cx) {
+    if !window::is_open(cx) && is_open(window, cx) {
         window.close_dialog(cx);
     }
+    ended(cx);
+}
+
+/// Quick Look's window goes, if it has one, as it does with the main window, and nobody asks for Quick Look any longer.
+fn ended(cx: &mut App) {
+    window::close(cx);
     if let Some(explorer) = explorer::try_explorer(cx) {
         explorer.update(cx, |explorer, cx| explorer.set_quick_look(false, cx));
     }

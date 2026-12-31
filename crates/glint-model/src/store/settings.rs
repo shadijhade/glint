@@ -601,6 +601,8 @@ pub struct ArchiveSettings {
 pub struct QuickLookSettings {
     /// Whether a song or a video starts playing at once, on by default.
     pub plays: bool,
+    /// Whether it has a window to itself, off by default. Otherwise it is over Glint's.
+    pub own_window: bool,
 }
 
 /// What Properties open.
@@ -1034,7 +1036,10 @@ impl Default for Settings {
             list: ListSettings::default(),
             naming: NamingSettings::default(),
             archives: ArchiveSettings::default(),
-            quick_look: QuickLookSettings { plays: true },
+            quick_look: QuickLookSettings {
+                plays: true,
+                own_window: false,
+            },
             properties: PropertiesSettings { own_window: true },
             right_click: RightClickSettings::default(),
             videos: VideoSettings::default(),
@@ -1180,6 +1185,7 @@ impl Settings {
             self.thumbnails.type_icons,
             self.list.stripes,
             !self.quick_look.plays,
+            self.quick_look.own_window,
             !self.properties.own_window,
             self.right_click.windows_first,
             self.right_click.extended,
@@ -1315,6 +1321,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "thumbnailTypeIcons", &self.thumbnails.type_icons)?;
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
+        write_chosen(&mut out, "quickLookWindow", &self.quick_look.own_window)?;
         write_switched_off(&mut out, "ownProperties", self.properties.own_window)?;
         write_chosen(&mut out, "videoCovers", &self.videos.covers)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
@@ -1496,6 +1503,7 @@ lenient_deserialize!(Settings {
     "thumbnailTypeIcons" => thumbnails.type_icons,
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
+    "quickLookWindow" => quick_look.own_window,
     "ownProperties" => properties.own_window,
     "videoCovers" => videos.covers,
     "panePaths" => panes.paths,
