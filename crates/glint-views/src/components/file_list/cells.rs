@@ -986,6 +986,8 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                 // What photos, videos and songs say about themselves, empty until read.
                 ColumnId::Taken => taken_cell(i, width, media, numbers, t),
                 ColumnId::Dimensions => number_cell(width, media.dimensions.clone(), false, numbers, t),
+                ColumnId::Width => number_cell(width, media.width.clone(), true, numbers, t),
+                ColumnId::Height => number_cell(width, media.height.clone(), true, numbers, t),
                 ColumnId::Duration => number_cell(width, media.duration.clone(), true, numbers, t),
                 ColumnId::FrameRate => number_cell(width, media.frame_rate.clone(), true, numbers, t),
                 ColumnId::Artist => said_cell(("file-list-artist", i), width, media.artist.clone(), t),

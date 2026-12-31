@@ -3760,6 +3760,19 @@ msgstr "الحجم"
 msgid "Size on disk"
 msgstr "الحجم على القرص"
 
+#. how many pixels pictures and videos are wide, as the name of a column and of a sort.
+#: crates/glint-model/src/columns.rs
+msgid "Width"
+msgstr "العرض"
+
+#. how many pixels pictures and videos are high, as the name of a column and of a sort.
+#: crates/glint-model/src/columns.rs
+#: crates/glint-studio/src/making/drawn/city.rs
+#: crates/glint-studio/src/making/drawn/mountains.rs
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Height"
+msgstr "الارتفاع"
+
 #: crates/glint-model/src/columns.rs
 msgid "Duration"
 msgstr "المدة"
@@ -3790,19 +3803,6 @@ msgstr "الوسوم"
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Comment"
 msgstr "التعليق"
-
-#. pictures and videos are sorted by how wide they are.
-#: crates/glint-model/src/columns.rs
-msgid "Width"
-msgstr "العرض"
-
-#. pictures and videos are sorted by how high they are.
-#: crates/glint-model/src/columns.rs
-#: crates/glint-studio/src/making/drawn/city.rs
-#: crates/glint-studio/src/making/drawn/mountains.rs
-#: crates/glint-studio/src/making/drawn/reeds.rs
-msgid "Height"
-msgstr "الارتفاع"
 
 #: crates/glint-model/src/columns.rs
 msgid "Any folder"

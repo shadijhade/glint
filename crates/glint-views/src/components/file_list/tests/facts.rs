@@ -255,6 +255,38 @@ fn the_media_columns_read_the_files_only_while_they_are_shown_and_say_what_the_f
     assert_eq!(media.paths_read(), 4, "what was read is kept");
 }
 
+/// How wide and how high pictures and videos are, each in a column of its own (issue #189).
+#[gpui_kit::test]
+fn width_and_height_are_columns_that_read_the_files_and_sort(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (disk, media) = media_disk();
+    let tags = fake::Tags::with(&[]);
+    let mut ui = open_faked(cx, &disk, "C:\\m", &tags, &media);
+    ui.visual.simulate_resize(size(px(1400.), px(700.)));
+    ui.settle();
+    assert_eq!(media.paths_read(), 0);
+    set_columns(
+        &mut ui,
+        vec![ColumnId::Modified, ColumnId::Height, ColumnId::Width, ColumnId::Size],
+    );
+    until(&mut ui, "the media read", |_| media.paths_read() == 4);
+    ui.settle();
+    let heads = ui.visual.update(|window, _| {
+        ["Modified", "Height", "Width", "Size"].map(|key| window.find(format!("file-list-sort-{key}")).bounds().left())
+    });
+    assert!(heads.is_sorted(), "in the order they were put in: {heads:?}");
+    // The widest and the highest first, as the biggest is. (Who hands the explorer the facts to sort by isn't here.)
+    for key in [SortKey::Width, SortKey::Height] {
+        let id = SharedString::from(format!("file-list-sort-{key:?}"));
+        ui.visual.update(|window, cx| window.click(id, cx));
+        ui.settle();
+        let sort = ui
+            .explorer
+            .read_with(&ui.visual, |e, _| e.active_tab().map(|tab| tab.sort));
+        assert_eq!(sort.map(|sort| (sort.key, sort.desc)), Some((key, true)));
+    }
+}
+
 /// Numbers end where their column does, so the words of the next one stood right against them (issue #104).
 #[gpui_kit::test]
 fn numbers_stand_apart_from_the_words_after_them(cx: &mut TestAppContext) {

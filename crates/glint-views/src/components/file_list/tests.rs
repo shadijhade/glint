@@ -2037,8 +2037,8 @@ fn the_headers_menu_is_a_menu_view_that_closes_after_a_choice(cx: &mut TestAppCo
         })
         .collect();
     assert_eq!(shape, vec!["heading Columns", "submenu Sort by", "submenu Group by"]);
-    // (Eleven columns since the marks' three.)
-    assert!(nodes.len() <= 15, "{} rows", nodes.len());
+    // (Thirteen columns since the pictures' sides.)
+    assert!(nodes.len() <= 17, "{} rows", nodes.len());
     ui.visual.update(|window, cx| window.click(("menu-row", 1usize), cx));
     ui.frame();
     assert!(
@@ -2080,11 +2080,11 @@ fn the_headers_menu_chooses_columns_group_by_and_what_to_sort_by(cx: &mut TestAp
     ui.header_menu(&["Sort by", "Type"]);
     let sort = ui.explorer.read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.sort));
     assert_eq!(sort.map(|s| (s.key, s.desc)), Some((SortKey::Type, false)));
-    // One side of the pictures has no column of its own: the one of both shows (#152).
+    // One side of the pictures: its column shows, as any that is sorted by does.
     ui.header_menu(&["Sort by", "Width"]);
     let sort = ui.explorer.read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.sort));
     assert_eq!(sort.map(|s| (s.key, s.desc)), Some((SortKey::Width, true)));
-    let columns = vec![ColumnId::Modified, ColumnId::Type, ColumnId::Dimensions, ColumnId::Size];
+    let columns = vec![ColumnId::Modified, ColumnId::Type, ColumnId::Width, ColumnId::Size];
     assert_eq!(ui.events().last(), Some(&FileListEvent::SetColumns { columns }));
     // Under what to sort by: where the folders are.
     ui.header_menu(&["Sort by", "Files first"]);

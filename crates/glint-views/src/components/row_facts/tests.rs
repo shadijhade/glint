@@ -118,6 +118,7 @@ fn cells_are_empty_until_read_and_a_picture_falls_back_to_its_modified_date() {
         (cells.dimensions.as_str(), cells.artist.as_str(), cells.album.as_str()),
         ("10 × 20", "Nour", "Dawn")
     );
+    assert_eq!((cells.width.as_str(), cells.height.as_str()), ("10", "20"));
     // A song has no date to fall back to; a folder says nothing at all.
     let song = file("C:\\p", "a.mp3", 1, 1_700_000_000_000);
     assert_eq!(media_cells(&song, MediaState::Silent).taken, "");

@@ -183,6 +183,10 @@ pub enum Column {
     Taken,
     /// The pixel size of pictures and videos.
     Dimensions,
+    /// How many pixels pictures and videos are wide.
+    Width,
+    /// How many pixels they are high.
+    Height,
     /// The length of audio and video.
     Duration,
     /// How many pictures a second a video shows.
@@ -223,6 +227,12 @@ pub struct ColumnWidths {
     /// The dimensions column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dimensions: Option<f64>,
+    /// The width column's width.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+    /// The height column's width.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<f64>,
     /// The duration column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration: Option<f64>,
@@ -1376,6 +1386,8 @@ lenient_deserialize!(ColumnWidths {
     "ondisk" => on_disk,
     "taken" => taken,
     "dimensions" => dimensions,
+    "width" => width,
+    "height" => height,
     "duration" => duration,
     "framerate" => frame_rate,
     "artist" => artist,

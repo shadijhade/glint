@@ -17,7 +17,7 @@ pub(super) fn default_rems(width: Column) -> f32 {
     match width {
         Column::Date | Column::Taken => 9.5,
         Column::Type => 8.,
-        Column::Size => 5.5,
+        Column::Size | Column::Width | Column::Height => 5.5,
         // The marks' columns are a label's pill, a few tags' chips and a comment's first line. The size on the disk is as
         // short as the size, its name isn't.
         Column::Dimensions | Column::Label | Column::OnDisk => 7.,
@@ -52,6 +52,8 @@ pub(super) fn saved_width(widths: &ColumnWidths, width: Column) -> Option<f64> {
         Column::OnDisk => widths.on_disk,
         Column::Taken => widths.taken,
         Column::Dimensions => widths.dimensions,
+        Column::Width => widths.width,
+        Column::Height => widths.height,
         Column::Duration => widths.duration,
         Column::FrameRate => widths.frame_rate,
         Column::Artist => widths.artist,
@@ -72,6 +74,8 @@ pub(super) fn set_saved_width(widths: &mut ColumnWidths, width: Column, value: O
         Column::OnDisk => &mut widths.on_disk,
         Column::Taken => &mut widths.taken,
         Column::Dimensions => &mut widths.dimensions,
+        Column::Width => &mut widths.width,
+        Column::Height => &mut widths.height,
         Column::Duration => &mut widths.duration,
         Column::FrameRate => &mut widths.frame_rate,
         Column::Artist => &mut widths.artist,

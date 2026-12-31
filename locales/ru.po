@@ -3724,6 +3724,19 @@ msgstr "Размер"
 msgid "Size on disk"
 msgstr "Размер на диске"
 
+#. how many pixels pictures and videos are wide, as the name of a column and of a sort.
+#: crates/glint-model/src/columns.rs
+msgid "Width"
+msgstr "Ширина"
+
+#. how many pixels pictures and videos are high, as the name of a column and of a sort.
+#: crates/glint-model/src/columns.rs
+#: crates/glint-studio/src/making/drawn/city.rs
+#: crates/glint-studio/src/making/drawn/mountains.rs
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Height"
+msgstr "Высота"
+
 #: crates/glint-model/src/columns.rs
 msgid "Duration"
 msgstr "Длительность"
@@ -3754,19 +3767,6 @@ msgstr "Теги"
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Comment"
 msgstr "Комментарий"
-
-#. pictures and videos are sorted by how wide they are.
-#: crates/glint-model/src/columns.rs
-msgid "Width"
-msgstr "Ширина"
-
-#. pictures and videos are sorted by how high they are.
-#: crates/glint-model/src/columns.rs
-#: crates/glint-studio/src/making/drawn/city.rs
-#: crates/glint-studio/src/making/drawn/mountains.rs
-#: crates/glint-studio/src/making/drawn/reeds.rs
-msgid "Height"
-msgstr "Высота"
 
 #: crates/glint-model/src/columns.rs
 msgid "Any folder"

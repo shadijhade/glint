@@ -1274,6 +1274,9 @@ pub struct MediaCells {
     pub taken_title: Option<String>,
     /// "1920 × 1080".
     pub dimensions: String,
+    /// "1920", and "1080".
+    pub width: String,
+    pub height: String,
     /// "3:05" or "1:02:03".
     pub duration: String,
     /// "29.97 fps".
@@ -1289,6 +1292,13 @@ pub fn dimensions_text(facts: &MediaFacts) -> String {
         (Some(width), Some(height)) if width != 0 && height != 0 => format!("{width} × {height}"),
         _ => String::new(),
     }
+}
+
+/// How many pixels one side of a picture or video has, or nothing when it is missing or 0.
+fn side_text(side: Option<u32>) -> String {
+    side.filter(|&side| side != 0)
+        .map(|side| side.to_string())
+        .unwrap_or_default()
 }
 
 /// A video's or song's length as a clock time, or nothing when it is 0 or missing.
@@ -1339,6 +1349,8 @@ pub fn media_cells(entry: &FileEntry, read: MediaState<'_>) -> MediaCells {
         taken_says: says.is_some(),
         taken_title,
         dimensions: facts.map(dimensions_text).unwrap_or_default(),
+        width: side_text(facts.and_then(|facts| facts.width)),
+        height: side_text(facts.and_then(|facts| facts.height)),
         duration: facts.map(duration_text).unwrap_or_default(),
         frame_rate: facts.map(frame_rate_text).unwrap_or_default(),
         artist: facts.and_then(|facts| facts.artist.clone()).unwrap_or_default(),

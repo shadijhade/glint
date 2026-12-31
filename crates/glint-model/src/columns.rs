@@ -25,6 +25,10 @@ pub enum ColumnId {
     OnDisk,
     /// The pixel size of pictures and videos.
     Dimensions,
+    /// How many pixels pictures and videos are wide.
+    Width,
+    /// How many pixels they are high.
+    Height,
     /// The length of audio and video.
     Duration,
     /// How many pictures a second a video shows.
@@ -55,6 +59,8 @@ impl ColumnId {
             ColumnId::Size => "size",
             ColumnId::OnDisk => "ondisk",
             ColumnId::Dimensions => "dimensions",
+            ColumnId::Width => "width",
+            ColumnId::Height => "height",
             ColumnId::Duration => "duration",
             ColumnId::FrameRate => "framerate",
             ColumnId::Artist => "artist",
@@ -97,6 +103,14 @@ impl ColumnId {
             ColumnId::Dimensions => {
                 let label = crate::english!("Dimensions");
                 (label, Column::Dimensions, SortKey::Dimensions, Some(Md), true, false)
+            }
+            ColumnId::Width => {
+                let label = crate::english!("Width");
+                (label, Column::Width, SortKey::Width, Some(Md), true, true)
+            }
+            ColumnId::Height => {
+                let label = crate::english!("Height");
+                (label, Column::Height, SortKey::Height, Some(Md), true, true)
             }
             ColumnId::Duration => {
                 let label = crate::english!("Duration");
@@ -192,9 +206,9 @@ pub const fn media_sort_label(key: SortKey) -> Option<&'static str> {
     Some(match key {
         SortKey::Taken => crate::english!("Date taken"),
         SortKey::Dimensions => crate::english!("Dimensions"),
-        // For translators: pictures and videos are sorted by how wide they are.
+        // For translators: how many pixels pictures and videos are wide, as the name of a column and of a sort.
         SortKey::Width => crate::english!("Width"),
-        // For translators: pictures and videos are sorted by how high they are.
+        // For translators: how many pixels pictures and videos are high, as the name of a column and of a sort.
         SortKey::Height => crate::english!("Height"),
         SortKey::Duration => crate::english!("Duration"),
         // For translators: how many pictures a second a video shows, as the name of a column and of a sort.
@@ -245,11 +259,13 @@ pub const DESCENDING: [SortKey; 9] = [
 
 /// The usual order of Glint's own columns, which they show in until one is moved ([`moved_to`]). The marks' three stand
 /// before the size, and so do those of plugins.
-pub const COLUMN_ORDER: [ColumnId; 13] = [
+pub const COLUMN_ORDER: [ColumnId; 15] = [
     ColumnId::Modified,
     ColumnId::Taken,
     ColumnId::Type,
     ColumnId::Dimensions,
+    ColumnId::Width,
+    ColumnId::Height,
     ColumnId::Duration,
     ColumnId::FrameRate,
     ColumnId::Artist,
