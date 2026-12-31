@@ -136,8 +136,17 @@
             "ProcessPrng"
         ],
         "cfgmgr32.dll": [
+            "CM_Get_DevNode_Registry_PropertyW",
+            "CM_Get_Device_IDW",
             "CM_Get_Device_Interface_ListW",
-            "CM_Get_Device_Interface_List_SizeW"
+            "CM_Get_Device_Interface_List_SizeW",
+            "CM_Get_Device_Interface_PropertyW",
+            "CM_Get_Parent",
+            "CM_Locate_DevNodeW",
+            "CM_MapCrToWin32Err",
+            "CM_Register_Notification",
+            "CM_Request_Device_EjectW",
+            "CM_Unregister_Notification"
         ],
         "cldapi.dll": [
             "CfConnectSyncRoot",
@@ -377,6 +386,7 @@
             "GetModuleHandleExW",
             "GetModuleHandleW",
             "GetNamedPipeInfo",
+            "GetNamedPipeServerProcessId",
             "GetNumberFormatEx",
             "GetOEMCP",
             "GetOverlappedResult",
@@ -632,6 +642,7 @@
             "ILIsParent",
             "ILRemoveLastID",
             "IsUserAnAdmin",
+            "PickIconDlg",
             "SHAddToRecentDocs",
             "SHBindToObject",
             "SHChangeNotify",
@@ -650,6 +661,7 @@
             "SHGetKnownFolderPath",
             "SHGetNameFromIDList",
             "SHGetPropertyStoreFromParsingName",
+            "SHGetSetFolderCustomSettings",
             "SHMultiFileProperties",
             "SHObjectProperties",
             "SHOpenFolderAndSelectItems",
