@@ -58,6 +58,7 @@ mod proptests;
 pub mod quote;
 pub mod rank;
 pub mod shortcuts;
+pub mod shown_name;
 pub mod sidebar;
 pub mod since;
 pub mod store;

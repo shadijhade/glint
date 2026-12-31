@@ -3,8 +3,10 @@
 //! re…03 final.pdf".
 
 use crate::components::shortened::{Shortened, width_of};
+use crate::components::shown_name::shown_name;
 use crate::kit::prelude::*;
 use glint_model::cut::Cut as _;
+use glint_model::entries::FileEntry;
 use glint_model::text::own_part;
 
 /// The rows whose names a name is told apart from, counted from its own. The next two alone would hide too much: a photo
@@ -14,17 +16,22 @@ const NEAR: [isize; 6] = [-3, -2, -1, 1, 2, 3];
 /// The room that the beginning keeps, in rem, however little there is for the end.
 const LEAST_BEGINNING: f32 = 3.;
 
-/// A line with `name`, and the tooltip of what holds the line: the name, where the line has no room for all of it.
-/// `beside` gives the name that many rows further down, or further up for a negative number.
-pub(crate) fn name_line(
-    name: SharedString,
-    beside: impl for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static,
-) -> (Div, impl Fn(&mut Window, &mut App) -> AnyView + 'static) {
+/// A line with the name of `entry` ([`shown_name`]), and the tooltip of what holds the line: the whole name, where the line
+/// doesn't have all of it. `beside` gives the item that many rows further down, or further up for a negative number.
+pub(crate) fn name_line<F>(
+    entry: &FileEntry,
+    beside: F,
+    cx: &App,
+) -> (Div, impl Fn(&mut Window, &mut App) -> AnyView + use<F>)
+where
+    F: for<'a> Fn(&'a App, isize) -> Option<&'a FileEntry> + 'static,
+{
+    let name = SharedString::from(shown_name(entry, cx).to_owned());
     let line = Shortened::new(isolate(name.clone()), move |room, window, cx| {
         let beside = NEAR.into_iter().filter_map(|away| beside(cx, away));
-        cut(&name, beside, room, window).map(isolate)
+        cut(&name, beside.map(|entry| shown_name(entry, cx)), room, window).map(isolate)
     });
-    let tip = line.tooltip();
+    let tip = line.tooltip_with(isolate(entry.name.clone()));
     (div().min_w_0().truncate().child(line), tip)
 }
 

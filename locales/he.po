@@ -15833,6 +15833,19 @@ msgstr "קבצים ותיקיות ש-Windows מסמן כמוסתרים · {0}"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide file extensions"
+msgstr "הסתר סיומות קבצים"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Lists show report.pdf as report. Files of an unknown type and names that "
+"would mislead, such as invoice.pdf.exe, stay whole"
+msgstr ""
+"ברשימות report.pdf מוצג כ-report. קבצים מסוג לא מוכר ושמות שעלולים להטעות, "
+"כגון invoice.pdf.exe, נשארים שלמים"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders and files"
 msgstr "תיקיות וקבצים"
 

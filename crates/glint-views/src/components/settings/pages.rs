@@ -991,6 +991,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Hide file extensions"),
+        "suffix ending file name extension known file types show whole names",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Folders and files"),
         "folders first files first mixed together sort order on top bottom",
     ),

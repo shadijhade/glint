@@ -12,6 +12,7 @@ use crate::components::menus::kinds::in_shell;
 use crate::components::menus::{tooltip_if_cut, tooltip_under};
 use crate::components::preview::Found;
 use crate::components::row_facts::{Media, MediaCells, media_cells};
+use crate::components::shown_name::shown_name;
 use crate::dialogs::tags::{label_color, tag_dots};
 use crate::explorer::{Explorer, HitLine, Line};
 use crate::kit::label_and_value;
@@ -487,13 +488,13 @@ impl FileList {
                 fill.into_any_element()
             };
 
-        let line = Self::row_line(&row, &read, &text, fill);
+        let line = Self::row_line(&row, &read, &text, fill, cx);
         Self::row_handlers(line, &row, cx).test_support().into_any_element()
     }
 
     /// The line a row is: named for a screen reader, dimmed when hidden, cut or being dragged, and holding the row's
     /// fill.
-    fn row_line(row: &RowCtx, read: &RowRead, text: &RowText, fill: AnyElement) -> Stateful<Div> {
+    fn row_line(row: &RowCtx, read: &RowRead, text: &RowText, fill: AnyElement, cx: &App) -> Stateful<Div> {
         let RowCtx {
             frame,
             entry,
@@ -510,7 +511,7 @@ impl FileList {
         let mut line = div()
             .id(("file-row", i))
             .role(Role::ListBoxOption)
-            .aria_label(entry.name.clone())
+            .aria_label(shown_name(entry, cx).to_owned())
             .when(frame.a11y_active, |line| {
                 line.aria_description(described(row, read, text))
             })
@@ -643,10 +644,11 @@ impl FileList {
         name_cell = if let Some(rename) = self.rename.as_ref().filter(|_| renaming) {
             name_cell.child(mark).child(Self::rename_input(rename, cx))
         } else {
-            let (name, tip) = name_line(entry.name.clone().into(), move |cx, away| {
-                let rows = &list.read(cx).frame.rows;
-                Some(rows.get(i.checked_add_signed(away)?)?.name.as_str())
-            });
+            let (name, tip) = name_line(
+                entry,
+                move |cx, away| list.read(cx).frame.rows.get(i.checked_add_signed(away)?),
+                cx,
+            );
             let name = name
                 .when_some(theme::name_tone(kind_of(entry), cx), Styled::text_color)
                 .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name));

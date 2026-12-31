@@ -14,6 +14,7 @@ use crate::components::file_list::{Peek, diff, link_words};
 use crate::components::held_files::spring_bar;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
+use crate::components::shown_name::shown_name;
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::Comparison;
 use crate::kit::isolate_name;
@@ -587,13 +588,13 @@ fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> Any
         .flatten();
 
     let faded = dimmed(frame, entry, selected, status);
-    let name = entry.name.clone();
-    let aria = marked_name(&name, &frame.signs.on(&name), seen.as_ref(), comment);
+    let name = shown_name(entry, cx);
+    let aria = marked_name(name, &frame.signs.on(&entry.name), seen.as_ref(), comment);
     let wash = seen.as_ref().and_then(|seen| pill_wash(seen, cx));
     let clicks = clicks_on(frame, &paint, entry);
     let label = match plate {
-        Plate::None => name_label(i, &name, renaming, wash, clicks, t),
-        Plate::Shown | Plate::Pointed => name_plate(i, &name, renaming, wash, plate, clicks, t),
+        Plate::None => name_label(i, name, renaming, wash, clicks, t),
+        Plate::Shown | Plate::Pointed => name_plate(i, name, renaming, wash, plate, clicks, t),
     };
     let tone = theme::name_tone(kind_of(entry), cx).filter(|_| plate == Plate::None);
     let label = match tone {

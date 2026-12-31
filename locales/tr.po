@@ -15756,6 +15756,19 @@ msgstr "Windows'un gizli olarak işaretlediği dosya ve klasörler · {0}"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide file extensions"
+msgstr "Dosya uzantılarını gizle"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Lists show report.pdf as report. Files of an unknown type and names that "
+"would mislead, such as invoice.pdf.exe, stay whole"
+msgstr ""
+"Listelerde report.pdf, report olarak görünür. Bilinmeyen türdeki dosyalar ve "
+"invoice.pdf.exe gibi yanıltıcı olabilecek adlar tam görünür"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders and files"
 msgstr "Klasörler ve dosyalar"
 

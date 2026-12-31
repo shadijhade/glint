@@ -15277,6 +15277,17 @@ msgstr "Windows 标记为隐藏的文件和文件夹 · {0}"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide file extensions"
+msgstr "隐藏文件扩展名"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Lists show report.pdf as report. Files of an unknown type and names that "
+"would mislead, such as invoice.pdf.exe, stay whole"
+msgstr "列表中 report.pdf 显示为 report。未知类型的文件，以及会造成误导的名称（如 invoice.pdf.exe）仍完整显示"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders and files"
 msgstr "文件夹和文件"
 

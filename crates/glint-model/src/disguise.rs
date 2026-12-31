@@ -16,7 +16,7 @@ const HARMLESS: [&str; 28] = [
 ];
 
 /// The character after which every letter is drawn from right to left, whatever its language.
-const TURNS: char = '\u{202E}';
+pub(crate) const TURNS: char = '\u{202E}';
 
 /// What a program looks like, and what it is ([`disguise`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

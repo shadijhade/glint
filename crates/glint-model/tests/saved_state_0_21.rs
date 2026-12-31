@@ -211,6 +211,7 @@ fn expected() -> AppState {
             },
             list: ListSettings::default(),
             naming: NamingSettings {
+                hides_extensions: false,
                 new_archives: true,
                 slow_click: true,
             },

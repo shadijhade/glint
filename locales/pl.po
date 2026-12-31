@@ -16134,6 +16134,19 @@ msgstr "Pliki i foldery oznaczone przez Windows jako ukryte · {0}"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide file extensions"
+msgstr "Ukryj rozszerzenia plików"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Lists show report.pdf as report. Files of an unknown type and names that "
+"would mislead, such as invoice.pdf.exe, stay whole"
+msgstr ""
+"Listy pokazują report.pdf jako report. Pliki nieznanego typu i nazwy, które "
+"wprowadzałyby w błąd, takie jak invoice.pdf.exe, są pokazywane w całości"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders and files"
 msgstr "Foldery i pliki"
 

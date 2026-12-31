@@ -24,7 +24,12 @@ impl<F: Fn(Pixels, &mut Window, &mut App) -> Option<SharedString> + 'static> Sho
 
     /// The tooltip of what holds the line: the text, where there is no room for it.
     pub(crate) fn tooltip(&self) -> impl Fn(&mut Window, &mut App) -> AnyView + use<F> {
-        tooltip_if_cut(self.text.clone(), &self.line)
+        self.tooltip_with(self.text.clone())
+    }
+
+    /// The tooltip of what holds the line, where the text is only some of the `whole`: that, unless all of it is there.
+    pub(crate) fn tooltip_with(&self, whole: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView + use<F> {
+        tooltip_if_cut(whole, &self.line)
     }
 }
 

@@ -16614,6 +16614,19 @@ msgstr "الملفات والمجلدات التي يعدّها Windows مخفي
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide file extensions"
+msgstr "إخفاء امتدادات الملفات"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Lists show report.pdf as report. Files of an unknown type and names that "
+"would mislead, such as invoice.pdf.exe, stay whole"
+msgstr ""
+"تعرض القوائم report.pdf باسم report. أما الملفات مجهولة النوع والأسماء التي "
+"قد تضلّل، مثل invoice.pdf.exe، فتبقى كاملة"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders and files"
 msgstr "المجلدات والملفات"
 

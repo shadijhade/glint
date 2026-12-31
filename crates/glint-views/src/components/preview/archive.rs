@@ -212,10 +212,7 @@ impl ArchiveCard {
                 row,
                 on == Some(row),
                 dated,
-                move |cx, away| {
-                    let rows = through.read(cx).rows()?;
-                    Some(rows.get(row.checked_add_signed(away)?)?.name.as_str())
-                },
+                move |cx, away| through.read(cx).rows()?.get(row.checked_add_signed(away)?),
                 window,
                 cx,
             );

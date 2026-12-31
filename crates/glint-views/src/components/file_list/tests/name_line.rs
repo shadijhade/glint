@@ -106,9 +106,16 @@ fn the_names_near_a_name_are_looked_at_only_where_it_has_no_room(cx: &mut TestAp
     let looked = Rc::new(Cell::new(false));
     for (width, is_cut) in [(1000., false), (200., true)] {
         let seen = looked.clone();
-        let (line, _) = name_line(REPORTS[0].into(), move |_, _| {
-            seen.set(true);
-            None
+        let report = file("C:\\r", REPORTS[0], 1, 0);
+        let (line, _) = visual.update(|_, cx| {
+            name_line(
+                &report,
+                move |_, _| {
+                    seen.set(true);
+                    None
+                },
+                cx,
+            )
         });
         visual.draw(Point::default(), size(px(width), px(20.)), |_, _| line);
         assert_eq!(looked.get(), is_cut, "{width}");

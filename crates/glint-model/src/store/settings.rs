@@ -530,9 +530,12 @@ pub struct ListSettings {
     pub on_disk: bool,
 }
 
-/// When the box for an item's name opens without a command for it.
+/// How the lists show an item's name, and when the box for it opens without a command for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NamingSettings {
+    /// Whether a file's name is there without its extension, off by default
+    /// ([`without_extension`](crate::shown_name::without_extension)).
+    pub hides_extensions: bool,
     /// Whether it does on an archive that was just made, on by default. Off, the archive is only selected.
     pub new_archives: bool,
     /// Whether it does on a slow second click on the name of the one item selected, on by default.
@@ -542,6 +545,7 @@ pub struct NamingSettings {
 impl Default for NamingSettings {
     fn default() -> Self {
         Self {
+            hides_extensions: false,
             new_archives: true,
             slow_click: true,
         }
@@ -1146,6 +1150,7 @@ impl Settings {
             !self.for_good.confirm,
             self.list.double_click_up,
             self.list.on_disk,
+            self.naming.hides_extensions,
             !self.naming.new_archives,
             !self.naming.slow_click,
             self.archives.deletes_originals,
@@ -1204,6 +1209,7 @@ impl Settings {
     {
         write_chosen(out, "doubleClickUp", &self.list.double_click_up)?;
         write_chosen(out, "sizeOnDisk", &self.list.on_disk)?;
+        write_chosen(out, "hideExtensions", &self.naming.hides_extensions)?;
         write_switched_off(out, "nameNewArchives", self.naming.new_archives)?;
         write_switched_off(out, "slowClickRenames", self.naming.slow_click)?;
         write_chosen(out, "archivesDeleteOriginals", &self.archives.deletes_originals)?;
@@ -1466,6 +1472,7 @@ lenient_deserialize!(Settings {
     "readmeOpen" => folder.readme_open,
     "doubleClickUp" => list.double_click_up,
     "sizeOnDisk" => list.on_disk,
+    "hideExtensions" => naming.hides_extensions,
     "nameNewArchives" => naming.new_archives,
     "slowClickRenames" => naming.slow_click,
     "archivesDeleteOriginals" => archives.deletes_originals,

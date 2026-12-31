@@ -9,6 +9,7 @@ use super::{
 };
 use crate::components::dragged_mark;
 use crate::components::row_facts::MediaState;
+use crate::components::shown_name::shown_name;
 use crate::kit::prelude::*;
 use crate::{i18n, theme};
 use glint_model::columns::clock_time;
@@ -56,12 +57,12 @@ pub(super) fn photo(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) 
     let square = square.children(length(frame, i, entry, cx));
     let square = scrub_and_lego(frame, i, entry, square, cx);
 
-    let name = entry.name.clone();
-    let aria = marked_name(&name, &frame.signs.on(&name), seen.as_ref(), comment);
+    let name = shown_name(entry, cx);
+    let aria = marked_name(name, &frame.signs.on(&entry.name), seen.as_ref(), comment);
     let wash = seen.as_ref().and_then(|seen| pill_wash(seen, cx));
     let label = match renaming {
         Some(rename) => rename_box(frame, spot, rename, t),
-        None => name_plate(i, &name, None, wash, plate, clicks_on(frame, &paint, entry), t),
+        None => name_plate(i, name, None, wash, plate, clicks_on(frame, &paint, entry), t),
     };
     // While the shapes of the photos are read they may all move, so for that moment none shows.
     let faded = if frame.waits {

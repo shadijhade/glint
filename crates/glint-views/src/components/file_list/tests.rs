@@ -3154,6 +3154,7 @@ mod on_disk;
 mod open_in;
 mod rename_ideas;
 mod rest;
+mod shown_name;
 mod sweep;
 mod titles;
 mod whereabouts;

@@ -4,6 +4,7 @@
 use super::quick_look;
 use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::file_list::name_line::name_line;
+use crate::components::shown_name::shown_name;
 use crate::explorer::{self, NavOptions};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
@@ -154,10 +155,7 @@ impl Inside {
             row,
             on,
             dated,
-            move |cx, away| {
-                let items = &view.read(cx).items;
-                Some(items.get(row.checked_add_signed(away)?)?.name.as_str())
-            },
+            move |cx, away| view.read(cx).items.get(row.checked_add_signed(away)?),
             window,
             cx,
         );
@@ -186,14 +184,14 @@ fn line(row: usize) -> Stateful<Div> {
 }
 
 /// The row `row`, with `item`: its picture, its name and its size, and where there is room for it its date, as it is
-/// said at `dated`. The keys are `on` it, or not, which shows once one was pressed. `beside` gives the name that many
-/// rows further down, which a name that is cut is told apart from.
+/// said at `dated`. The keys are `on` it, or not, which shows once one was pressed. `beside` gives the item that many
+/// rows further down, whose name one that is cut is told apart from.
 pub(super) fn item_row(
     item: &FileEntry,
     row: usize,
     on: bool,
     dated: Option<i64>,
-    beside: impl for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static,
+    beside: impl for<'a> Fn(&'a App, isize) -> Option<&'a FileEntry> + 'static,
     window: &Window,
     cx: &App,
 ) -> Stateful<Div> {
@@ -213,10 +211,10 @@ pub(super) fn item_row(
     };
     let date = dated.map(|now| format_date_shared(item.modified, now, i18n::language()));
     let size = (!item.dir).then(|| format_size(item.size));
-    let (name, tip) = name_line(item.name.clone().into(), beside);
+    let (name, tip) = name_line(item, beside, cx);
     line(row)
         .role(Role::ListBoxOption)
-        .aria_label(item.name.clone())
+        .aria_label(shown_name(item, cx).to_owned())
         .when(on, StatefulInteractiveElement::aria_active_descendant)
         .tooltip(tip)
         .rounded(theme::size::RADIUS_SM)

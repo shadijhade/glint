@@ -15927,6 +15927,19 @@ msgstr "Dateien und Ordner, die Windows als ausgeblendet kennzeichnet · {0}"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide file extensions"
+msgstr "Dateierweiterungen ausblenden"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Lists show report.pdf as report. Files of an unknown type and names that "
+"would mislead, such as invoice.pdf.exe, stay whole"
+msgstr ""
+"Listen zeigen report.pdf als report. Dateien unbekannten Typs und Namen, die "
+"in die Irre führen würden, etwa invoice.pdf.exe, bleiben vollständig"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders and files"
 msgstr "Ordner und Dateien"
 

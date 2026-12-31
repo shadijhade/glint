@@ -305,6 +305,20 @@ fn tiles_are_options_of_a_named_list_with_the_files_names(cx: &mut TestAppContex
     });
 }
 
+/// Issue #190.
+#[gpui_kit::test]
+fn tiles_and_photos_can_be_without_the_extensions(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.visual
+        .update(|_, cx| state::update(cx, |s| s.naming.hides_extensions = true));
+    for view in [ViewMode::Grid, ViewMode::Photos] {
+        env.explorer.update(&mut env.visual, |e, cx| e.set_view(view, None, cx));
+        env.visual.run_until_parked();
+        assert_eq!(env.tile_names(), ["docs", "a", "b", "تقرير الربع"], "{view:?}");
+    }
+}
+
 #[gpui_kit::test]
 fn the_header_sorts_by_the_size_on_disk_where_settings_has_it_said(cx: &mut TestAppContext) {
     let _guard = testing::lock();

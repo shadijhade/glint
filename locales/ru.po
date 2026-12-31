@@ -16282,6 +16282,19 @@ msgstr "Файлы и папки, которые Windows помечает как
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide file extensions"
+msgstr "Скрывать расширения файлов"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Lists show report.pdf as report. Files of an unknown type and names that "
+"would mislead, such as invoice.pdf.exe, stay whole"
+msgstr ""
+"В списках report.pdf показан как report. Файлы неизвестного типа и имена, "
+"которые ввели бы в заблуждение, например invoice.pdf.exe, показаны целиком"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders and files"
 msgstr "Папки и файлы"
 

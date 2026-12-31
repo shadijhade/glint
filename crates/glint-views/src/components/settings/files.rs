@@ -66,6 +66,16 @@ impl SettingsView {
                 |s, v| s.show_hidden = v,
                 t,
             ),
+            Self::flag(
+                "hide-extensions",
+                t!("Hide file extensions"),
+                Some(t!(
+                    "Lists show report.pdf as report. Files of an unknown type and names that would mislead, such as invoice.pdf.exe, stay whole"
+                )),
+                s.naming.hides_extensions,
+                |s, v| s.naming.hides_extensions = v,
+                t,
+            ),
             Self::choice(
                 named(
                     "folders-at",

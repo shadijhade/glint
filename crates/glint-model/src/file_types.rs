@@ -671,6 +671,11 @@ pub fn is_known_name(name: &str) -> bool {
     !std::ptr::eq(kind_of_name(name), &raw const GENERIC)
 }
 
+/// Whether Glint knows the type of files with this `extension`, in lower case and without its dot.
+pub(crate) fn is_known_extension(extension: &str) -> bool {
+    BY_EXT.contains_key(extension)
+}
+
 /// A file's color group on the disk-usage map.
 #[must_use]
 pub fn type_group(entry: &FileEntry) -> &'static TypeGroup {

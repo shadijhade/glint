@@ -359,6 +359,17 @@ fn sizes_on_disk_are_off_and_kept_with_their_column_once_they_were_chosen() {
 }
 
 #[test]
+fn extensions_are_shown_until_they_are_hidden_and_that_is_kept() {
+    let mut state = AppState::default();
+    assert!(!state.settings.naming.hides_extensions);
+    assert!(!persisted_json(&state).unwrap().contains("hideExtensions"));
+    state.settings.naming.hides_extensions = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""hideExtensions":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn a_name_that_opens_by_itself_is_on_and_kept_once_it_was_switched_off() {
     let mut state = AppState::default();
     let naming = state.settings.naming;

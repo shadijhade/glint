@@ -48,6 +48,7 @@ pub mod segments;
 pub mod settings;
 pub(crate) mod shortened;
 pub mod shown;
+pub mod shown_name;
 pub mod sidebar;
 mod sliding_bar;
 pub mod slim;
