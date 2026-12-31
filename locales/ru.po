@@ -9060,6 +9060,14 @@ msgid "Copied"
 msgstr "Скопировано"
 
 #: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address"
+msgstr "Перейти по этому адресу"
+
+#: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address (Enter)"
+msgstr "Перейти по этому адресу (Enter)"
+
+#: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Address"
 msgstr "Адрес"

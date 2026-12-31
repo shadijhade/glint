@@ -8669,6 +8669,14 @@ msgid "Copied"
 msgstr "已复制"
 
 #: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address"
+msgstr "转到此地址"
+
+#: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address (Enter)"
+msgstr "转到此地址（Enter）"
+
+#: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Address"
 msgstr "地址"

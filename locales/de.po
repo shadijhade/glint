@@ -9049,6 +9049,14 @@ msgid "Copied"
 msgstr "Kopiert"
 
 #: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address"
+msgstr "Zu dieser Adresse wechseln"
+
+#: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address (Enter)"
+msgstr "Zu dieser Adresse wechseln (Enter)"
+
+#: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Address"
 msgstr "Adresse"

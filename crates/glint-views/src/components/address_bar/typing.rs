@@ -89,8 +89,7 @@ impl AddressBar {
                 if let Some(item) = self.active.and_then(|i| self.suggestions.get(i)).cloned() {
                     self.choose(&item, window, cx);
                 } else {
-                    let text = self.edit.read(cx).value().to_string();
-                    self.go(&text, window, cx);
+                    self.go_to_typed(window, cx);
                 }
             }
             InputEvent::Blur => {
@@ -100,6 +99,13 @@ impl AddressBar {
             }
             InputEvent::Focus => {}
         }
+    }
+
+    /// Opens what the box says, also while a suggestion is highlighted: the pointer lights those that it passes on its way
+    /// to the arrow beside the box.
+    pub(super) fn go_to_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.edit.read(cx).value().to_string();
+        self.go(&text, window, cx);
     }
 
     /// Opens what was typed; the box closes when a folder opened.

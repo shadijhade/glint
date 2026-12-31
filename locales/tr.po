@@ -8920,6 +8920,14 @@ msgid "Copied"
 msgstr "Kopyalandı"
 
 #: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address"
+msgstr "Bu adrese git"
+
+#: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address (Enter)"
+msgstr "Bu adrese git (Enter)"
+
+#: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Address"
 msgstr "Adres"

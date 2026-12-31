@@ -9086,6 +9086,14 @@ msgid "Copied"
 msgstr "تم النسخ"
 
 #: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address"
+msgstr "الانتقال إلى هذا العنوان"
+
+#: crates/glint-views/src/components/address_bar/field.rs
+msgid "Go to this address (Enter)"
+msgstr "الانتقال إلى هذا العنوان (Enter)"
+
+#: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Address"
 msgstr "العنوان"

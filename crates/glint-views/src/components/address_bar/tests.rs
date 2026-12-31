@@ -1026,6 +1026,43 @@ fn a_click_on_a_suggestion_opens_it_without_the_box_giving_up_first(cx: &mut Tes
     assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
 }
 
+/// Issue #184.
+#[gpui_kit::test]
+fn the_arrow_beside_the_box_opens_what_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    rig.disk.on_resolve("C:\\Users\\", "C:\\Users", true);
+    assert!(!rig.has("Go to this address"), "there is nothing typed to go to");
+    // What isn't there leaves the box open, with the keyboard in it.
+    rig.focus_address();
+    rig.type_text("Acme");
+    rig.click("address-go");
+    assert!(rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
+    // Nor does a click on the arrow with another button close it.
+    let arrow = testing::by_id(&mut rig.visual, "address-go").bounds().center();
+    for button in [MouseButton::Right, MouseButton::Middle] {
+        rig.visual.update(|window, cx| {
+            window.pointer_down(arrow, button, cx);
+            window.pointer_up(arrow, button, cx);
+        });
+        rig.settle();
+        assert!(rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()), "{button:?}");
+    }
+    rig.type_text("!");
+    assert_eq!(rig.address_text(), "Acme!");
+    // It is the text that opens, not the suggestion that the pointer lit on its way.
+    rig.press("escape");
+    rig.focus_address();
+    rig.type_text("C:\\Users\\");
+    rig.press("down");
+    let lit = testing::by_id(&mut rig.visual, ("address-suggestion", 0usize)).selected();
+    assert_eq!(lit, Some(true));
+    rig.click("address-go");
+    assert_eq!(rig.path(), "C:\\Users");
+    assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
+    assert!(rig.events().contains(&AddressBarEvent::FocusFiles { first: false }));
+}
+
 /// `C:\Users` with a folder whose name ends in an unpaired surrogate, beside `me` and `other`: the folder's path.
 fn with_odd_folder(rig: &Rig) -> PathBuf {
     let odd = path_with_unit("C:\\Users\\a", 0xD800, "");
