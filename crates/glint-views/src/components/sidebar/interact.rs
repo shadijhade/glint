@@ -391,8 +391,8 @@ impl Sidebar {
         self.show_own_menu(nodes, t!("Workspaces"), at, window, cx);
     }
 
-    /// Opens the menu of the sidebar's empty part at `at`.
-    pub(super) fn open_empty_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens the sidebar's own menu at `at`: that of its empty part, and of the head of the tabs over the places.
+    pub fn open_empty_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         // What it does is for Glint's own window to keep, not for one that answers a program's dialog.
         if self.editing || self.offer.is_some() {
             return;

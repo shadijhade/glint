@@ -977,11 +977,11 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
     let (rows, left) = seen(&mut visual);
     assert_eq!(rows, 20., "all of them");
     assert!(left > 1., "{left}");
-    // Down to the places in a lower window, with a row's room to press on under them.
+    // Down to the places in a lower window, where less than one more has room (#189).
     visual.simulate_resize(size(px(1000.), px(900.)));
     let (rows, left) = seen(&mut visual);
     assert!(rows > 8. && rows < 20., "{rows}");
-    assert!(left > 0.9 && left < 2.1, "{left} with {rows}");
+    assert!((0. ..1.1).contains(&left), "{left} with {rows}");
     // The tab shown, the last one, is in sight still.
     let (tabs, last) = (bounds_of(&mut visual, "tablist-0"), bounds_of(&mut visual, "tab-20"));
     assert_eq!(last.bottom(), tabs.bottom());
@@ -1004,7 +1004,15 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
     });
     let (rows, left) = seen(&mut visual);
     assert!(rows > 8. && rows < 20., "{rows}");
-    assert!(left > 0.9 && left < 2.1, "{left} with {rows}");
+    assert!((0. ..1.1).contains(&left), "{left} with {rows}");
+    // Nothing is empty there now. The sidebar's menu, which shows the places again, is at the head of the tabs.
+    let head = bounds_of(&mut visual, "tablist-0").origin + point(px(20.), px(-10.));
+    visual.simulate_mouse_down(head, MouseButton::Right, Modifiers::none());
+    visual.simulate_mouse_up(head, MouseButton::Right, Modifiers::none());
+    testing::frame_after(&mut visual, std::time::Duration::from_secs(1));
+    assert!(testing::has(&mut visual, "Edit sidebar"));
+    testing::press(&mut visual, "escape");
+    assert!(!testing::has(&mut visual, "Edit sidebar"));
     visual.update(|_, cx| state::update(cx, |settings| settings.sidebar_hidden.clear()));
     visual.simulate_resize(size(px(1000.), px(2000.)));
     assert_eq!(seen(&mut visual).0, 20.);

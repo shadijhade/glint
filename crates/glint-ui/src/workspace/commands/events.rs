@@ -9,6 +9,7 @@ use crate::components::file_list::FileListEvent;
 use crate::components::menus;
 use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
+use crate::components::tab_strip::{AsksForSidebarMenu, TabStrip};
 use crate::components::this_pc::ThisPcEvent;
 use crate::components::time_machine::TimeMachineEvent;
 use crate::explorer::{Explorer, Tab, TabId, UndoAction, UndoWhat};
@@ -177,6 +178,19 @@ impl Workspace {
             }
             SidebarEvent::AddConnection => dialogs::remote::open_add(window, cx),
         }
+    }
+
+    /// The head of the tabs opens the sidebar's own menu: nothing of the sidebar may be empty under many tabs.
+    pub(in crate::workspace) fn on_sidebar_menu(
+        &mut self,
+        _: &Entity<TabStrip>,
+        asks: &AsksForSidebarMenu,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let at = asks.0;
+        self.sidebar
+            .update(cx, |sidebar, cx| sidebar.open_empty_menu(at, window, cx));
     }
 
     /// The sidebar's places and folders open the shared folder menu.

@@ -299,6 +299,15 @@ impl Workspace {
         self.preview.as_ref()
     }
 
+    /// The tabs, which stand over the panes that `mosaic` draws.
+    fn tabs_over(mosaic: &MosaicHand, window: &mut Window, cx: &mut Context<Self>) -> Entity<TabStrip> {
+        cx.new(|cx| {
+            let mut tabs = TabStrip::new(window, cx);
+            tabs.stand_over(mosaic);
+            tabs
+        })
+    }
+
     /// Builds the window's views, their wiring, and the window's place in core's window list.
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut subscriptions = Vec::new();
@@ -324,11 +333,7 @@ impl Workspace {
         }
 
         let mosaic = MosaicHand::default();
-        let tabs = cx.new(|cx| {
-            let mut tabs = TabStrip::new(window, cx);
-            tabs.stand_over(&mosaic);
-            tabs
-        });
+        let tabs = Self::tabs_over(&mosaic, window, cx);
         let address = cx.new(|cx| AddressBar::new(window, cx));
         let sidebar = cx.new(|cx| Sidebar::new(window, cx));
         let status = cx.new(|cx| StatusBar::new(window, cx));
@@ -351,6 +356,7 @@ impl Workspace {
             Self::on_sidebar_event(event, window, cx);
         }));
         subscriptions.push(cx.subscribe_in(&sidebar, window, Self::on_sidebar_request));
+        subscriptions.push(cx.subscribe_in(&tabs, window, Self::on_sidebar_menu));
         subscriptions.push(cx.subscribe_in(&menus, window, |_, _, event, window, cx| {
             Self::menu_command(event, window, cx);
         }));

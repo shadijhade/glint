@@ -52,6 +52,13 @@ const TAB_WIDTH_LEAST: Rems = rems(6.5);
 /// The room between one pane's part and the next one's.
 const BETWEEN: Rems = rems(0.25);
 
+/// A right-click on the head of a list of tabs, at a point of the window: it opens the sidebar's own menu, as one on the
+/// empty part under the places does. That part is gone once the tabs have taken all of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AsksForSidebarMenu(pub Point<Pixels>);
+
+impl EventEmitter<AsksForSidebarMenu> for TabStrip {}
+
 /// How far from where a tab's drag began a release counts as pulling it out of the strip.
 const PULL_AWAY: Pixels = px(90.);
 

@@ -1,8 +1,8 @@
 //! Drawing the strip: a tab with its icon and close button, the list of tabs, and the buttons at its end.
 
 use super::{
-    DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, Seat, Slot, TAB_HEIGHT, TAB_WIDTH, TAB_WIDTH_LEAST, TabData,
-    TabDrag, TabStrip, gap_at, is_joined, menu, pane_at,
+    AsksForSidebarMenu, DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, Seat, Slot, TAB_HEIGHT, TAB_WIDTH,
+    TAB_WIDTH_LEAST, TabData, TabDrag, TabStrip, gap_at, is_joined, menu, pane_at,
 };
 use crate::components::cursor::menu_under;
 use crate::components::held_files::spring_bar;
@@ -930,6 +930,10 @@ impl TabStrip {
                     }
                 });
             }))
+            .on_mouse_up(
+                MouseButton::Right,
+                cx.listener(|_, event: &MouseUpEvent, _, cx| cx.emit(AsksForSidebarMenu(event.position))),
+            )
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
                 if slim::is_at(this.slim.get(), event.bounds, event.event.position, cx) {
                     let end = Slot {

@@ -113,14 +113,14 @@ impl Room {
         let heads = self.heads(rem);
         let rows = |room: Pixels| (room + grown - heads) / TAB_HEIGHT.to_pixels(rem);
         let shown = |off: Pixels| {
-            // The height of one more stays free: a right-click there opens the sidebar's menu, and a folder is pinned there.
-            let whole = rows(then.whole + off).floor() - 1.;
+            let whole = rows(then.whole + off).floor();
             let shared = rows(then.shared + off);
             let kept = (shared - PLACES_KEPT.min(shared / 2.)).floor();
             most_shown(&self.tabs, saturating_usize(whole), saturating_usize(kept))
         };
-        // One that is there already isn't taken back for a part of a pixel, to come again in the next frame.
-        self.shown.clamp(shown(-ROUNDED_OFF), shown(ROUNDED_OFF))
+        // One more comes only with that much to spare, so that it isn't taken back for a part of a pixel, to come again in
+        // the next frame. None stays that has no room: the places would scroll for it.
+        self.shown.clamp(shown(-ROUNDED_OFF), shown(px(0.)))
     }
 
     /// How tall the lists' heads are, with what is between two lists.
