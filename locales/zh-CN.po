@@ -4152,26 +4152,31 @@ msgstr "多数人所见"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see red (protanopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without red"
 msgstr "无红色"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see green (deuteranopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without green"
 msgstr "无绿色"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see blue (tritanopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without blue"
 msgstr "无蓝色"
 
 #. a way to look at colors: as somebody sees them who sees light and dark only.
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without color"
 msgstr "无色彩"
 
 #. a way to look at colors: on a screen that the sun shines on.
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "In bright sun"
 msgstr "强烈阳光下"
 
@@ -5618,6 +5623,110 @@ msgstr "塔楼"
 msgid "Wheel"
 msgstr "车轮"
 
+#: crates/glint-studio/src/making/check.rs
+msgid "Text on the files"
+msgstr "文件区域的文字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "The folder's name over the files"
+msgstr "文件上方的文件夹名称"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in the title bar"
+msgstr "标题栏中的文字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Names in the sidebar"
+msgstr "侧边栏中的名称"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Words on the toolbar"
+msgstr "工具栏上的文字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in menus"
+msgstr "菜单中的文字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in the preview"
+msgstr "预览中的文字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text around the files"
+msgstr "文件周围的文字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Dates and sizes"
+msgstr "日期和大小"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "The accent on the files"
+msgstr "文件区域的强调色"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Colored icons on the files"
+msgstr "文件区域的彩色图标"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Folders on the files"
+msgstr "文件区域的文件夹"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Headings in the sidebar"
+msgstr "侧边栏中的标题"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A name of its own"
+msgstr "自己的名称"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A look that isn't Glint's own"
+msgstr "不是 Glint 自带的外观"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Who made it"
+msgstr "作者的名字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A line about it"
+msgstr "一句简介"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Tags to find it by"
+msgstr "方便查找的标签"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Short texts without links"
+msgstr "不含链接的简短文字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Colors for both light and dark, unless it is made for one"
+msgstr "浅色和深色两套颜色，除非只适用于其中一种"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text that can be read everywhere"
+msgstr "处处清晰易读的文字"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Folders that stand out from the background"
+msgstr "与背景区分明显的文件夹"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Only colors and options that Glint knows"
+msgstr "只含 Glint 认识的颜色和选项"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Drawings made of nothing but shapes"
+msgstr "只由形状组成的图稿"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Drawings of 64 KB at the most"
+msgstr "图稿不超过 64 KB"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A file of 512 KB at the most"
+msgstr "文件不超过 512 KB"
+
 #: crates/glint-studio/src/making/drawn/bauhaus.rs
 msgid "Bauhaus shapes"
 msgstr "包豪斯几何"
@@ -6337,6 +6446,93 @@ msgstr "季节和年代"
 msgid "Alive"
 msgstr "灵动"
 
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Red is dark, and hard to tell from green. About 1 in 100 men see it this way."
+msgstr "红色显得很暗，难以与绿色区分。每 100 名男性中约有 1 名是这样看到的。"
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Green and red look much the same. About 1 in 100 men see it this way."
+msgstr "绿色和红色看起来几乎一样。每 100 名男性中约有 1 名是这样看到的。"
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Blue looks like green, and yellow like pink. Very few people see it this way."
+msgstr "蓝色像绿色，黄色像粉色。极少有人看到的是这样。"
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Only light and dark are left, as in a black and white photo."
+msgstr "只剩明暗，如同黑白照片。"
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "All colors are pale, and the dark ones look much the same."
+msgstr "所有颜色都变淡，深色看起来差不多。"
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Blurred"
+msgstr "模糊"
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Nothing small is left. What stands out now is what everybody sees first."
+msgstr "细节全都消失。现在突出的，就是大家最先看到的。"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "light"
+msgstr "浅色"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "dark"
+msgstr "深色"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "calm"
+msgstr "平静"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "colorful"
+msgstr "多彩"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "cute"
+msgstr "可爱"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "minimal"
+msgstr "极简"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "retro"
+msgstr "复古"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "nature"
+msgstr "自然"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "night"
+msgstr "夜晚"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "neon"
+msgstr "霓虹"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "paper"
+msgstr "纸张"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "space"
+msgstr "太空"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "warm"
+msgstr "暖色"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "cold"
+msgstr "冷色"
+
 #: crates/glint-studio/src/making/harmony.rs
 msgid "Free"
 msgstr "自由"
@@ -6543,6 +6739,38 @@ msgstr "仅一种颜色"
 #: crates/glint-studio/src/making/photo.rs
 msgid "Behind glass"
 msgstr "隔着玻璃"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Windows Terminal"
+msgstr "Windows Terminal"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "VS Code"
+msgstr "VS Code"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "CSS for a web page"
+msgstr "网页 CSS"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Base16"
+msgstr "Base16"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Alacritty"
+msgstr "Alacritty"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "GIMP and Inkscape"
+msgstr "GIMP 和 Inkscape"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Obsidian"
+msgstr "Obsidian"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Figma and other design tools"
+msgstr "Figma 及其他设计工具"
 
 #: crates/glint-ui/src/about.rs
 msgid "Diagnostics copied"

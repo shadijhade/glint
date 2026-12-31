@@ -4334,26 +4334,31 @@ msgstr "Como a maioria vê"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see red (protanopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without red"
 msgstr "Sem vermelho"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see green (deuteranopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without green"
 msgstr "Sem verde"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see blue (tritanopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without blue"
 msgstr "Sem azul"
 
 #. a way to look at colors: as somebody sees them who sees light and dark only.
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without color"
 msgstr "Sem cor"
 
 #. a way to look at colors: on a screen that the sun shines on.
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "In bright sun"
 msgstr "Sob sol forte"
 
@@ -5810,6 +5815,110 @@ msgstr "Torre"
 msgid "Wheel"
 msgstr "Roda"
 
+#: crates/glint-studio/src/making/check.rs
+msgid "Text on the files"
+msgstr "Texto na lista de arquivos"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "The folder's name over the files"
+msgstr "Nome da pasta acima dos arquivos"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in the title bar"
+msgstr "Texto na barra de título"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Names in the sidebar"
+msgstr "Nomes na barra lateral"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Words on the toolbar"
+msgstr "Texto na barra de ferramentas"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in menus"
+msgstr "Texto nos menus"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in the preview"
+msgstr "Texto na visualização"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text around the files"
+msgstr "Texto ao redor dos arquivos"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Dates and sizes"
+msgstr "Datas e tamanhos"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "The accent on the files"
+msgstr "Cor de destaque na lista de arquivos"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Colored icons on the files"
+msgstr "Ícones coloridos na lista de arquivos"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Folders on the files"
+msgstr "Pastas na lista de arquivos"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Headings in the sidebar"
+msgstr "Títulos na barra lateral"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A name of its own"
+msgstr "Um nome próprio"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A look that isn't Glint's own"
+msgstr "Um visual diferente do padrão do Glint"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Who made it"
+msgstr "Quem o fez"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A line about it"
+msgstr "Uma breve descrição"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Tags to find it by"
+msgstr "Tags para encontrá-lo"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Short texts without links"
+msgstr "Textos curtos sem links"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Colors for both light and dark, unless it is made for one"
+msgstr "Cores para claro e escuro, a menos que seja feito só para um deles"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text that can be read everywhere"
+msgstr "Texto legível em toda parte"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Folders that stand out from the background"
+msgstr "Pastas que se destaquem do fundo"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Only colors and options that Glint knows"
+msgstr "Só cores e opções que o Glint conhece"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Drawings made of nothing but shapes"
+msgstr "Desenhos feitos só de formas"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Drawings of 64 KB at the most"
+msgstr "Desenhos de no máximo 64 KB"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A file of 512 KB at the most"
+msgstr "Um arquivo de no máximo 512 KB"
+
 #: crates/glint-studio/src/making/drawn/bauhaus.rs
 msgid "Bauhaus shapes"
 msgstr "Formas Bauhaus"
@@ -6529,6 +6638,98 @@ msgstr "Estações e épocas"
 msgid "Alive"
 msgstr "Com vida"
 
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Red is dark, and hard to tell from green. About 1 in 100 men see it this way."
+msgstr ""
+"O vermelho fica escuro e difícil de distinguir do verde. Cerca de 1 em cada "
+"100 homens vê assim."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Green and red look much the same. About 1 in 100 men see it this way."
+msgstr ""
+"Verde e vermelho ficam quase iguais. Cerca de 1 em cada 100 homens vê assim."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Blue looks like green, and yellow like pink. Very few people see it this way."
+msgstr ""
+"O azul parece verde, e o amarelo, rosa. Pouquíssimas pessoas veem assim."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Only light and dark are left, as in a black and white photo."
+msgstr "Só restam o claro e o escuro, como em uma foto em preto e branco."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "All colors are pale, and the dark ones look much the same."
+msgstr "Todas as cores ficam pálidas, e as escuras, quase iguais."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Blurred"
+msgstr "Desfocado"
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Nothing small is left. What stands out now is what everybody sees first."
+msgstr ""
+"Nada pequeno sobra. O que se destaca agora é o que todos veem primeiro."
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "light"
+msgstr "claro"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "dark"
+msgstr "escuro"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "calm"
+msgstr "calmo"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "colorful"
+msgstr "colorido"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "cute"
+msgstr "fofo"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "minimal"
+msgstr "minimalista"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "retro"
+msgstr "retrô"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "nature"
+msgstr "natureza"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "night"
+msgstr "noite"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "neon"
+msgstr "neon"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "paper"
+msgstr "papel"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "space"
+msgstr "espaço"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "warm"
+msgstr "quente"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "cold"
+msgstr "frio"
+
 #: crates/glint-studio/src/making/harmony.rs
 msgid "Free"
 msgstr "Livre"
@@ -6735,6 +6936,38 @@ msgstr "Uma só cor"
 #: crates/glint-studio/src/making/photo.rs
 msgid "Behind glass"
 msgstr "Atrás do vidro"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Windows Terminal"
+msgstr "Windows Terminal"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "VS Code"
+msgstr "VS Code"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "CSS for a web page"
+msgstr "CSS para uma página da web"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Base16"
+msgstr "Base16"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Alacritty"
+msgstr "Alacritty"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "GIMP and Inkscape"
+msgstr "GIMP e Inkscape"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Obsidian"
+msgstr "Obsidian"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Figma and other design tools"
+msgstr "Figma e outras ferramentas de design"
 
 #: crates/glint-ui/src/about.rs
 msgid "Diagnostics copied"

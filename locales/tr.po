@@ -4319,26 +4319,31 @@ msgstr "Çoğu kişinin gördüğü gibi"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see red (protanopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without red"
 msgstr "Kırmızısız"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see green (deuteranopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without green"
 msgstr "Yeşilsiz"
 
 #. a way to look at colors: as somebody sees them whose eyes don't see blue (tritanopia).
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without blue"
 msgstr "Mavisiz"
 
 #. a way to look at colors: as somebody sees them who sees light and dark only.
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "Without color"
 msgstr "Renksiz"
 
 #. a way to look at colors: on a screen that the sun shines on.
 #: crates/glint-model/src/style/craft/sight.rs
+#: crates/glint-studio/src/making/eyes.rs
 msgid "In bright sun"
 msgstr "Parlak güneşte"
 
@@ -5798,6 +5803,110 @@ msgstr "Kule"
 msgid "Wheel"
 msgstr "Tekerlek"
 
+#: crates/glint-studio/src/making/check.rs
+msgid "Text on the files"
+msgstr "Dosya listesindeki metin"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "The folder's name over the files"
+msgstr "Dosyaların üstündeki klasör adı"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in the title bar"
+msgstr "Başlık çubuğundaki metin"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Names in the sidebar"
+msgstr "Kenar çubuğundaki adlar"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Words on the toolbar"
+msgstr "Araç çubuğundaki yazılar"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in menus"
+msgstr "Menülerdeki metin"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text in the preview"
+msgstr "Önizlemedeki metin"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text around the files"
+msgstr "Dosyaların çevresindeki metin"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Dates and sizes"
+msgstr "Tarihler ve boyutlar"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "The accent on the files"
+msgstr "Dosya listesindeki vurgu rengi"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Colored icons on the files"
+msgstr "Dosya listesindeki renkli simgeler"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Folders on the files"
+msgstr "Dosya listesindeki klasörler"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Headings in the sidebar"
+msgstr "Kenar çubuğundaki başlıklar"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A name of its own"
+msgstr "Kendine ait bir ad"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A look that isn't Glint's own"
+msgstr "Glint'in varsayılanından farklı bir görünüm"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Who made it"
+msgstr "Hazırlayanın adı"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A line about it"
+msgstr "Kısa bir açıklama"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Tags to find it by"
+msgstr "Bulunmasını sağlayan etiketler"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Short texts without links"
+msgstr "Bağlantı içermeyen kısa metinler"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Colors for both light and dark, unless it is made for one"
+msgstr "Hem açık hem koyu mod için renkler (yalnızca biri için yapılmadıysa)"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Text that can be read everywhere"
+msgstr "Her yerde okunabilen metin"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Folders that stand out from the background"
+msgstr "Arka plandan ayrılan klasörler"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Only colors and options that Glint knows"
+msgstr "Yalnızca Glint'in tanıdığı renkler ve seçenekler"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Drawings made of nothing but shapes"
+msgstr "Yalnızca şekillerden oluşan çizimler"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "Drawings of 64 KB at the most"
+msgstr "En fazla 64 KB'lık çizimler"
+
+#: crates/glint-studio/src/making/check.rs
+msgid "A file of 512 KB at the most"
+msgstr "En fazla 512 KB'lık bir dosya"
+
 #: crates/glint-studio/src/making/drawn/bauhaus.rs
 msgid "Bauhaus shapes"
 msgstr "Bauhaus şekilleri"
@@ -6517,6 +6626,97 @@ msgstr "Mevsimler ve yıllar"
 msgid "Alive"
 msgstr "Canlı"
 
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Red is dark, and hard to tell from green. About 1 in 100 men see it this way."
+msgstr ""
+"Kırmızı koyu görünür ve yeşilden zor ayırt edilir. Yaklaşık her 100 erkekten "
+"1'i böyle görür."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Green and red look much the same. About 1 in 100 men see it this way."
+msgstr ""
+"Yeşil ve kırmızı neredeyse aynı görünür. Yaklaşık her 100 erkekten 1'i böyle "
+"görür."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Blue looks like green, and yellow like pink. Very few people see it this way."
+msgstr "Mavi yeşile, sarı pembeye benzer. Çok az kişi böyle görür."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Only light and dark are left, as in a black and white photo."
+msgstr "Siyah beyaz bir fotoğraftaki gibi yalnızca açık ve koyu kalır."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "All colors are pale, and the dark ones look much the same."
+msgstr "Tüm renkler soluklaşır, koyu olanlar neredeyse aynı görünür."
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid "Blurred"
+msgstr "Bulanık"
+
+#: crates/glint-studio/src/making/eyes.rs
+msgid ""
+"Nothing small is left. What stands out now is what everybody sees first."
+msgstr "Küçük hiçbir şey kalmaz. Şimdi öne çıkan, herkesin ilk gördüğü şeydir."
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "light"
+msgstr "açık"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "dark"
+msgstr "koyu"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "calm"
+msgstr "sakin"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "colorful"
+msgstr "renkli"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "cute"
+msgstr "sevimli"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "minimal"
+msgstr "minimal"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "retro"
+msgstr "retro"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "nature"
+msgstr "doğa"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "night"
+msgstr "gece"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "neon"
+msgstr "neon"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "paper"
+msgstr "kağıt"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "space"
+msgstr "uzay"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "warm"
+msgstr "sıcak"
+
+#: crates/glint-studio/src/making/fits.rs
+msgid "cold"
+msgstr "soğuk"
+
 #: crates/glint-studio/src/making/harmony.rs
 msgid "Free"
 msgstr "Serbest"
@@ -6723,6 +6923,38 @@ msgstr "Yalnızca tek renk"
 #: crates/glint-studio/src/making/photo.rs
 msgid "Behind glass"
 msgstr "Cam arkasında"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Windows Terminal"
+msgstr "Windows Terminal"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "VS Code"
+msgstr "VS Code"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "CSS for a web page"
+msgstr "Web sayfası için CSS"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Base16"
+msgstr "Base16"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Alacritty"
+msgstr "Alacritty"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "GIMP and Inkscape"
+msgstr "GIMP ve Inkscape"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Obsidian"
+msgstr "Obsidian"
+
+#: crates/glint-studio/src/making/take.rs
+msgid "Figma and other design tools"
+msgstr "Figma ve diğer tasarım araçları"
 
 #: crates/glint-ui/src/about.rs
 msgid "Diagnostics copied"

@@ -7,15 +7,20 @@
 
 pub mod arms;
 pub mod chance;
+pub mod check;
 pub mod color;
 pub mod drawn;
 pub mod effects;
+pub mod eyes;
+pub mod famous;
+pub mod fits;
 pub mod harmony;
 pub mod history;
 pub mod hour;
 pub mod js;
 pub mod kept;
 pub mod letters;
+pub mod modes;
 pub mod options;
 pub mod palette;
 pub mod pasted;
@@ -24,5 +29,7 @@ pub mod record;
 pub mod schemes;
 #[cfg(test)]
 pub(crate) mod seen;
+pub mod take;
+pub mod taste;
 pub mod theme;
 pub mod wheel;

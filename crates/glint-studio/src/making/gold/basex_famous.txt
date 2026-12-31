@@ -1,0 +1,223 @@
+famous 0	{"name":"Nord","light":{"window":"#e5e9f0","sheet":"#eceff4","panel":"#eceff4","line":"#d8dee9","text":"#2e3440","quiet":"#4c566a","accent":"#5e81ac","folder":"#81a1c1","red":"#bf616a","orange":"#d08770","yellow":"#ebcb8b","green":"#a3be8c","teal":"#8fbcbb","blue":"#5e81ac","purple":"#b48ead","pink":"#b48ead"},"dark":{"window":"#3b4252","sheet":"#2e3440","panel":"#3b4252","line":"#4c566a","text":"#eceff4","quiet":"#d8dee9","accent":"#88c0d0","folder":"#81a1c1","red":"#bf616a","orange":"#d08770","yellow":"#ebcb8b","green":"#a3be8c","teal":"#8fbcbb","blue":"#81a1c1","purple":"#b48ead","pink":"#b48ead"}}
+famous 1	{"name":"Dracula","light":{"window":"#ece9df","sheet":"#fffbeb","panel":"#fffbeb","line":"#dedccf","text":"#1f1f1f","quiet":"#6c664b","accent":"#a3144d","folder":"#644ac9","red":"#cb3a2a","orange":"#a34d14","yellow":"#846e15","green":"#14710a","teal":"#036a96","blue":"#036a96","purple":"#644ac9","pink":"#a3144d"},"dark":{"window":"#21222c","sheet":"#282a36","panel":"#343746","line":"#44475a","text":"#f8f8f2","quiet":"#6272a4","accent":"#ff79c6","folder":"#bd93f9","red":"#ff5555","orange":"#ffb86c","yellow":"#f1fa8c","green":"#50fa7b","teal":"#8be9fd","blue":"#6272a4","purple":"#bd93f9","pink":"#ff79c6"}}
+famous 2	{"name":"Catppuccin","light":{"window":"#e6e9ef","sheet":"#eff1f5","panel":"#eff1f5","line":"#ccd0da","text":"#4c4f69","quiet":"#5c5f77","accent":"#8839ef","folder":"#1e66f5","red":"#d20f39","orange":"#fe640b","yellow":"#df8e1d","green":"#40a02b","teal":"#179299","blue":"#1e66f5","purple":"#8839ef","pink":"#ea76cb"},"dark":{"window":"#181825","sheet":"#1e1e2e","panel":"#313244","line":"#45475a","text":"#cdd6f4","quiet":"#a6adc8","accent":"#cba6f7","folder":"#89b4fa","red":"#f38ba8","orange":"#fab387","yellow":"#f9e2af","green":"#a6e3a1","teal":"#94e2d5","blue":"#89b4fa","purple":"#cba6f7","pink":"#f5c2e7"}}
+famous 3	{"name":"Gruvbox","light":{"window":"#f2e5bc","sheet":"#fbf1c7","panel":"#f9f5d7","line":"#d5c4a1","text":"#3c3836","quiet":"#665c54","accent":"#af3a03","folder":"#d79921","red":"#9d0006","orange":"#af3a03","yellow":"#b57614","green":"#79740e","teal":"#427b58","blue":"#076678","purple":"#8f3f71","pink":"#8f3f71"},"dark":{"window":"#1d2021","sheet":"#282828","panel":"#3c3836","line":"#504945","text":"#ebdbb2","quiet":"#a89984","accent":"#fe8019","folder":"#fabd2f","red":"#fb4934","orange":"#fe8019","yellow":"#fabd2f","green":"#b8bb26","teal":"#8ec07c","blue":"#83a598","purple":"#d3869b","pink":"#d3869b"}}
+famous 4	{"name":"Tokyo Night","light":{"window":"#d6d8df","sheet":"#e6e7ed","panel":"#e6e7ed","line":"#c1c2c7","text":"#343b58","quiet":"#6c6e75","accent":"#7b43ba","folder":"#2959aa","red":"#8c4351","orange":"#965027","yellow":"#8f5e15","green":"#385f0d","teal":"#33635c","blue":"#2959aa","purple":"#7b43ba","pink":"#8c4351"},"dark":{"window":"#16161e","sheet":"#1a1b26","panel":"#24283b","line":"#24283b","text":"#c0caf5","quiet":"#787c99","accent":"#bb9af7","folder":"#7aa2f7","red":"#f7768e","orange":"#ff9e64","yellow":"#e0af68","green":"#9ece6a","teal":"#73daca","blue":"#7aa2f7","purple":"#bb9af7","pink":"#f7768e"}}
+famous 5	{"name":"Solarized","light":{"window":"#eee8d5","sheet":"#fdf6e3","panel":"#fdf6e3","line":"#eee8d5","text":"#073642","quiet":"#586e75","accent":"#268bd2","folder":"#b58900","red":"#dc322f","orange":"#cb4b16","yellow":"#b58900","green":"#859900","teal":"#2aa198","blue":"#268bd2","purple":"#6c71c4","pink":"#d33682"},"dark":{"window":"#073642","sheet":"#002b36","panel":"#073642","line":"#073642","text":"#eee8d5","quiet":"#93a1a1","accent":"#268bd2","folder":"#b58900","red":"#dc322f","orange":"#cb4b16","yellow":"#b58900","green":"#859900","teal":"#2aa198","blue":"#268bd2","purple":"#6c71c4","pink":"#d33682"}}
+famous 6	{"name":"Ros\u00e9 Pine","light":{"window":"#faf4ed","sheet":"#fffaf3","panel":"#f2e9e1","line":"#dfdad9","text":"#464261","quiet":"#797593","accent":"#d7827e","folder":"#907aa9","red":"#b4637a","orange":"#ea9d34","yellow":"#ea9d34","green":"#286983","teal":"#56949f","blue":"#56949f","purple":"#907aa9","pink":"#d7827e"},"dark":{"window":"#191724","sheet":"#1f1d2e","panel":"#26233a","line":"#403d52","text":"#e0def4","quiet":"#908caa","accent":"#ebbcba","folder":"#c4a7e7","red":"#eb6f92","orange":"#f6c177","yellow":"#f6c177","green":"#31748f","teal":"#9ccfd8","blue":"#9ccfd8","purple":"#c4a7e7","pink":"#ebbcba"}}
+famous 7	{"name":"Everforest","light":{"window":"#efebd4","sheet":"#fdf6e3","panel":"#f4f0d9","line":"#e0dcc7","text":"#5c6a72","quiet":"#829181","accent":"#8da101","folder":"#35a77c","red":"#f85552","orange":"#f57d26","yellow":"#dfa000","green":"#8da101","teal":"#35a77c","blue":"#3a94c5","purple":"#df69ba","pink":"#df69ba"},"dark":{"window":"#232a2e","sheet":"#2d353b","panel":"#343f44","line":"#475258","text":"#d3c6aa","quiet":"#9da9a0","accent":"#a7c080","folder":"#83c092","red":"#e67e80","orange":"#e69875","yellow":"#dbbc7f","green":"#a7c080","teal":"#83c092","blue":"#7fbbb3","purple":"#d699b6","pink":"#d699b6"}}
+famous 8	{"name":"One Dark","light":{"window":"#eaeaeb","sheet":"#fafafa","panel":"#fafafa","line":"#dbdbdc","text":"#383a42","quiet":"#696c77","accent":"#4078f2","folder":"#c18401","red":"#e45649","orange":"#986801","yellow":"#c18401","green":"#50a14f","teal":"#0184bc","blue":"#4078f2","purple":"#a626a4","pink":"#ca1243"},"dark":{"window":"#21252b","sheet":"#282c34","panel":"#2c313a","line":"#3e4451","text":"#d7dae0","quiet":"#abb2bf","accent":"#61afef","folder":"#e5c07b","red":"#e06c75","orange":"#d19a66","yellow":"#e5c07b","green":"#98c379","teal":"#56b6c2","blue":"#61afef","purple":"#c678dd","pink":"#e06c75"}}
+famous 9	{"name":"Kanagawa","light":{"window":"#e5ddb0","sheet":"#f2ecbc","panel":"#f2ecbc","line":"#d5cea3","text":"#545464","quiet":"#716e61","accent":"#4d699b","folder":"#de9800","red":"#c84053","orange":"#cc6d00","yellow":"#de9800","green":"#6f894e","teal":"#4e8ca2","blue":"#4d699b","purple":"#624c83","pink":"#b35b79"},"dark":{"window":"#16161d","sheet":"#1f1f28","panel":"#2a2a37","line":"#363646","text":"#dcd7ba","quiet":"#c8c093","accent":"#7e9cd8","folder":"#e6c384","red":"#e46876","orange":"#ffa066","yellow":"#e6c384","green":"#98bb6c","teal":"#7aa89f","blue":"#7e9cd8","purple":"#957fb8","pink":"#d27e99"}}
+famous 10	{"name":"Night Owl","light":{"window":"#f0f0f0","sheet":"#fbfbfb","panel":"#fbfbfb","line":"#d9d9d9","text":"#403f53","quiet":"#5f7e97","accent":"#2aa298","folder":"#4876d6","red":"#de3d3b","orange":"#c96765","yellow":"#e0af02","green":"#08916a","teal":"#0c969b","blue":"#4876d6","purple":"#994cc3","pink":"#d6438a"},"dark":{"window":"#01111d","sheet":"#011627","panel":"#0b2942","line":"#122d42","text":"#d6deeb","quiet":"#89a4bb","accent":"#7fdbca","folder":"#82aaff","red":"#ef5350","orange":"#f78c6c","yellow":"#ecc48d","green":"#c5e478","teal":"#7fdbca","blue":"#82aaff","purple":"#c792ea","pink":"#ff5874"}}
+famous 11	{"name":"Ayu","light":{"window":"#f8f9fa","sheet":"#fcfcfc","panel":"#fcfcfc","line":"#e7eaed","text":"#5c6166","quiet":"#828e9f","accent":"#f29718","folder":"#55b4d4","red":"#f07171","orange":"#fa8532","yellow":"#eba400","green":"#86b300","teal":"#4cbf99","blue":"#22a4e6","purple":"#a37acc","pink":"#f2a191"},"dark":{"window":"#0d1017","sheet":"#10141c","panel":"#161a24","line":"#1b1f29","text":"#bfbdb6","quiet":"#5a6673","accent":"#e6b450","folder":"#59c2ff","red":"#f07178","orange":"#ff8f40","yellow":"#ffb454","green":"#aad94c","teal":"#95e6cb","blue":"#59c2ff","purple":"#d2a6ff","pink":"#f29668"}}
+theme	{"glint":"theme","version":1,"name":""}
+in 0	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#e5e9f0","sheet":"#eceff4","panel":"#eceff4","line":"#d8dee9","text":"#2e3440","quiet":"#4c566a","accent":"#5e81ac","folder":"#81a1c1","red":"#bf616a","orange":"#d08770","yellow":"#cbab6c","green":"#9db786","teal":"#8bb7b7","blue":"#5e81ac","purple":"#b48ead","pink":"#b48ead"},"dark":{"window":"#3b4252","sheet":"#2e3440","panel":"#3b4252","line":"#4c566a","text":"#eceff4","quiet":"#d8dee9","accent":"#88c0d0","folder":"#81a1c1","red":"#bf616a","orange":"#d08770","yellow":"#ebcb8b","green":"#a3be8c","teal":"#8fbcbb","blue":"#81a1c1","purple":"#b48ead","pink":"#b48ead"}}}
+in 1	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#ece9df","sheet":"#fffbeb","panel":"#fffbeb","line":"#dedccf","text":"#1f1f1f","quiet":"#6c664b","accent":"#a3144d","folder":"#644ac9","red":"#cb3a2a","orange":"#a34d14","yellow":"#846e15","green":"#14710a","teal":"#036a96","blue":"#036a96","purple":"#644ac9","pink":"#a3144d"},"dark":{"window":"#21222c","sheet":"#282a36","panel":"#343746","line":"#44475a","text":"#f8f8f2","quiet":"#7e90c3","accent":"#ff79c6","folder":"#bd93f9","red":"#ff5555","orange":"#ffb86c","yellow":"#f1fa8c","green":"#50fa7b","teal":"#8be9fd","blue":"#6272a4","purple":"#bd93f9","pink":"#ff79c6"}}}
+in 2	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#e6e9ef","sheet":"#eff1f5","panel":"#eff1f5","line":"#ccd0da","text":"#4c4f69","quiet":"#5c5f77","accent":"#8839ef","folder":"#1e66f5","red":"#d20f39","orange":"#fe640b","yellow":"#df8e1d","green":"#40a02b","teal":"#179299","blue":"#1e66f5","purple":"#8839ef","pink":"#ea76cb"},"dark":{"window":"#181825","sheet":"#1e1e2e","panel":"#313244","line":"#45475a","text":"#cdd6f4","quiet":"#a6adc8","accent":"#cba6f7","folder":"#89b4fa","red":"#f38ba8","orange":"#fab387","yellow":"#f9e2af","green":"#a6e3a1","teal":"#94e2d5","blue":"#89b4fa","purple":"#cba6f7","pink":"#f5c2e7"}}}
+in 3	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#f2e5bc","sheet":"#fbf1c7","panel":"#f9f5d7","line":"#d5c4a1","text":"#3c3836","quiet":"#665c54","accent":"#af3a03","folder":"#d79921","red":"#9d0006","orange":"#af3a03","yellow":"#b57614","green":"#79740e","teal":"#427b58","blue":"#076678","purple":"#8f3f71","pink":"#8f3f71"},"dark":{"window":"#1d2021","sheet":"#282828","panel":"#3c3836","line":"#504945","text":"#ebdbb2","quiet":"#a89984","accent":"#fe8019","folder":"#fabd2f","red":"#fb4934","orange":"#fe8019","yellow":"#fabd2f","green":"#b8bb26","teal":"#8ec07c","blue":"#83a598","purple":"#d3869b","pink":"#d3869b"}}}
+in 4	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#d6d8df","sheet":"#e6e7ed","panel":"#e6e7ed","line":"#c1c2c7","text":"#343b58","quiet":"#5d5e65","accent":"#7b43ba","folder":"#2959aa","red":"#8c4351","orange":"#965027","yellow":"#8f5e15","green":"#385f0d","teal":"#33635c","blue":"#2959aa","purple":"#7b43ba","pink":"#8c4351"},"dark":{"window":"#16161e","sheet":"#1a1b26","panel":"#24283b","line":"#24283b","text":"#c0caf5","quiet":"#7d829f","accent":"#bb9af7","folder":"#7aa2f7","red":"#f7768e","orange":"#ff9e64","yellow":"#e0af68","green":"#9ece6a","teal":"#73daca","blue":"#7aa2f7","purple":"#bb9af7","pink":"#f7768e"}}}
+in 5	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#eee8d5","sheet":"#fdf6e3","panel":"#fdf6e3","line":"#eee8d5","text":"#073642","quiet":"#576c73","accent":"#268bd2","folder":"#b58900","red":"#dc322f","orange":"#cb4b16","yellow":"#b58900","green":"#859900","teal":"#2aa198","blue":"#268bd2","purple":"#6c71c4","pink":"#d33682"},"dark":{"window":"#073642","sheet":"#002b36","panel":"#073642","line":"#073642","text":"#eee8d5","quiet":"#93a1a1","accent":"#268bd2","folder":"#b58900","red":"#dc322f","orange":"#cb4b16","yellow":"#b58900","green":"#859900","teal":"#2aa198","blue":"#268bd2","purple":"#6c71c4","pink":"#d33682"}}}
+in 6	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#faf4ed","sheet":"#fffaf3","panel":"#f2e9e1","line":"#dfdad9","text":"#464261","quiet":"#716d8b","accent":"#cf7a77","folder":"#907aa9","red":"#b4637a","orange":"#ea9d34","yellow":"#ea9d34","green":"#286983","teal":"#56949f","blue":"#56949f","purple":"#907aa9","pink":"#d7827e"},"dark":{"window":"#191724","sheet":"#1f1d2e","panel":"#26233a","line":"#403d52","text":"#e0def4","quiet":"#908caa","accent":"#ebbcba","folder":"#c4a7e7","red":"#eb6f92","orange":"#f6c177","yellow":"#f6c177","green":"#31748f","teal":"#9ccfd8","blue":"#9ccfd8","purple":"#c4a7e7","pink":"#ebbcba"}}}
+in 7	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#efebd4","sheet":"#fdf6e3","panel":"#f4f0d9","line":"#e0dcc7","text":"#5c6a72","quiet":"#5f6e5f","accent":"#859800","folder":"#35a77c","red":"#f85552","orange":"#f57d26","yellow":"#dfa000","green":"#8da101","teal":"#35a77c","blue":"#3a94c5","purple":"#df69ba","pink":"#df69ba"},"dark":{"window":"#232a2e","sheet":"#2d353b","panel":"#343f44","line":"#475258","text":"#d3c6aa","quiet":"#9da9a0","accent":"#a7c080","folder":"#83c092","red":"#e67e80","orange":"#e69875","yellow":"#dbbc7f","green":"#a7c080","teal":"#83c092","blue":"#7fbbb3","purple":"#d699b6","pink":"#d699b6"}}}
+in 8	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#eaeaeb","sheet":"#fafafa","panel":"#fafafa","line":"#dbdbdc","text":"#383a42","quiet":"#676974","accent":"#4078f2","folder":"#c18401","red":"#e45649","orange":"#986801","yellow":"#c18401","green":"#50a14f","teal":"#0184bc","blue":"#4078f2","purple":"#a626a4","pink":"#ca1243"},"dark":{"window":"#21252b","sheet":"#282c34","panel":"#2c313a","line":"#3e4451","text":"#d7dae0","quiet":"#abb2bf","accent":"#61afef","folder":"#e5c07b","red":"#e06c75","orange":"#d19a66","yellow":"#e5c07b","green":"#98c379","teal":"#56b6c2","blue":"#61afef","purple":"#c678dd","pink":"#e06c75"}}}
+in 9	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#e5ddb0","sheet":"#f2ecbc","panel":"#f2ecbc","line":"#d5cea3","text":"#545464","quiet":"#646155","accent":"#4d699b","folder":"#de9800","red":"#c84053","orange":"#cc6d00","yellow":"#de9800","green":"#6f894e","teal":"#4e8ca2","blue":"#4d699b","purple":"#624c83","pink":"#b35b79"},"dark":{"window":"#16161d","sheet":"#1f1f28","panel":"#2a2a37","line":"#363646","text":"#dcd7ba","quiet":"#c8c093","accent":"#7e9cd8","folder":"#e6c384","red":"#e46876","orange":"#ffa066","yellow":"#e6c384","green":"#98bb6c","teal":"#7aa89f","blue":"#7e9cd8","purple":"#957fb8","pink":"#d27e99"}}}
+in 10	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#f0f0f0","sheet":"#fbfbfb","panel":"#fbfbfb","line":"#d9d9d9","text":"#403f53","quiet":"#52718a","accent":"#2aa298","folder":"#4876d6","red":"#de3d3b","orange":"#c96765","yellow":"#e0af02","green":"#08916a","teal":"#0c969b","blue":"#4876d6","purple":"#994cc3","pink":"#d6438a"},"dark":{"window":"#01111d","sheet":"#011627","panel":"#0b2942","line":"#122d42","text":"#d6deeb","quiet":"#89a4bb","accent":"#7fdbca","folder":"#82aaff","red":"#ef5350","orange":"#f78c6c","yellow":"#ecc48d","green":"#c5e478","teal":"#7fdbca","blue":"#82aaff","purple":"#c792ea","pink":"#ff5874"}}}
+in 11	{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#f8f9fa","sheet":"#fcfcfc","panel":"#fcfcfc","line":"#e7eaed","text":"#5c6166","quiet":"#687484","accent":"#d18000","folder":"#55b4d4","red":"#f07171","orange":"#fa8532","yellow":"#eba400","green":"#86b300","teal":"#4cbf99","blue":"#22a4e6","purple":"#a37acc","pink":"#f2a191"},"dark":{"window":"#0d1017","sheet":"#10141c","panel":"#161a24","line":"#1b1f29","text":"#bfbdb6","quiet":"#727f8c","accent":"#e6b450","folder":"#59c2ff","red":"#f07178","orange":"#ff8f40","yellow":"#ffb454","green":"#aad94c","teal":"#95e6cb","blue":"#59c2ff","purple":"#d2a6ff","pink":"#f29668"}}}
+theme	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+in 0	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"window":"#e5e9f0","sheet":"#eceff4","text":"#2e3440","quiet":"#4c566a","accent":"#5e81ac","folder":"#81a1c1","red":"#bf616a","weather":"petals","panel":"#eceff4","line":"#d8dee9","orange":"#d08770","yellow":"#cbab6c","green":"#9db786","teal":"#8bb7b7","blue":"#5e81ac","purple":"#b48ead","pink":"#b48ead"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#00090f' d='M0 9h40v9z'/><path fill='#363d4d' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"},"dark":{"window":"#3b4252","sheet":"#2e3440","panel":"#3b4252","line":"#4c566a","text":"#eceff4","quiet":"#d8dee9","accent":"#88c0d0","folder":"#81a1c1","red":"#bf616a","orange":"#d08770","yellow":"#ebcb8b","green":"#a3be8c","teal":"#8fbcbb","blue":"#81a1c1","purple":"#b48ead","pink":"#b48ead"}}}
+print 1	952587933 1255
+print 2	1532796192 1255
+in 3	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"window":"#f2e5bc","sheet":"#fbf1c7","text":"#3c3836","quiet":"#665c54","accent":"#af3a03","folder":"#d79921","red":"#9d0006","weather":"petals","panel":"#f9f5d7","line":"#d5c4a1","orange":"#af3a03","yellow":"#b57614","green":"#79740e","teal":"#427b58","blue":"#076678","purple":"#8f3f71","pink":"#8f3f71"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#00090f' d='M0 9h40v9z'/><path fill='#3a3e3f' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"},"dark":{"window":"#1d2021","sheet":"#282828","panel":"#3c3836","line":"#504945","text":"#ebdbb2","quiet":"#a89984","accent":"#fe8019","folder":"#fabd2f","red":"#fb4934","orange":"#fe8019","yellow":"#fabd2f","green":"#b8bb26","teal":"#8ec07c","blue":"#83a598","purple":"#d3869b","pink":"#d3869b"}}}
+print 4	2257688216 1255
+print 5	1378860595 1255
+in 6	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"window":"#faf4ed","sheet":"#fffaf3","text":"#464261","quiet":"#716d8b","accent":"#cf7a77","folder":"#907aa9","red":"#b4637a","weather":"petals","panel":"#f2e9e1","line":"#dfdad9","orange":"#ea9d34","yellow":"#ea9d34","green":"#286983","teal":"#56949f","blue":"#56949f","purple":"#907aa9","pink":"#d7827e"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#00090f' d='M0 9h40v9z'/><path fill='#3d3b4a' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"},"dark":{"window":"#191724","sheet":"#1f1d2e","panel":"#26233a","line":"#403d52","text":"#e0def4","quiet":"#908caa","accent":"#ebbcba","folder":"#c4a7e7","red":"#eb6f92","orange":"#f6c177","yellow":"#f6c177","green":"#31748f","teal":"#9ccfd8","blue":"#9ccfd8","purple":"#c4a7e7","pink":"#ebbcba"}}}
+print 7	3626760553 1255
+print 8	347018174 1255
+print 9	3052479820 1255
+print 10	3426279647 1255
+print 11	1481347855 1255
+theme	{"glint":"theme","version":1,"name":"Ember","mode":"dark","style":{"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+print 0	3763948083 647
+in 1	{"glint":"theme","version":1,"name":"Ember","style":{"dark":{"window":"#21222c","sheet":"#282a36","text":"#f8f8f2","accent":"#ff79c6","panel":"#343746","line":"#44475a","quiet":"#7e90c3","folder":"#bd93f9","red":"#ff5555","orange":"#ffb86c","yellow":"#f1fa8c","green":"#50fa7b","teal":"#8be9fd","blue":"#6272a4","purple":"#bd93f9","pink":"#ff79c6"},"light":{"window":"#ece9df","sheet":"#fffbeb","panel":"#fffbeb","line":"#dedccf","text":"#1f1f1f","quiet":"#6c664b","accent":"#a3144d","folder":"#644ac9","red":"#cb3a2a","orange":"#a34d14","yellow":"#846e15","green":"#14710a","teal":"#036a96","blue":"#036a96","purple":"#644ac9","pink":"#a3144d"}}}
+print 2	2631299082 647
+print 3	3705353023 647
+print 4	1492705209 647
+print 5	2982302838 647
+print 6	778128389 647
+print 7	602066818 647
+print 8	1934187537 647
+print 9	5709886 647
+print 10	2524087147 647
+print 11	1121663575 647
+theme	{"glint":"theme","version":1,"name":"Den","mode":"light","style":{"light":{"window":"#241a12","sheet":"#f6eddc","text":"#2a1f16","accent":"#2f6b4a","card":"#5a3d28"}}}
+print 0	490158019 645
+print 1	1805454455 645
+print 2	4103482442 645
+print 3	3246365401 645
+print 4	3237220553 645
+in 5	{"glint":"theme","version":1,"name":"Den","style":{"light":{"window":"#eee8d5","sheet":"#fdf6e3","text":"#073642","accent":"#268bd2","panel":"#fdf6e3","line":"#eee8d5","quiet":"#576c73","folder":"#b58900","red":"#dc322f","orange":"#cb4b16","yellow":"#b58900","green":"#859900","teal":"#2aa198","blue":"#268bd2","purple":"#6c71c4","pink":"#d33682"},"dark":{"window":"#073642","sheet":"#002b36","panel":"#073642","line":"#073642","text":"#eee8d5","quiet":"#93a1a1","accent":"#268bd2","folder":"#b58900","red":"#dc322f","orange":"#cb4b16","yellow":"#b58900","green":"#859900","teal":"#2aa198","blue":"#268bd2","purple":"#6c71c4","pink":"#d33682"}}}
+print 6	3979971785 645
+print 7	1209683526 645
+print 8	4033468639 645
+print 9	853235178 645
+print 10	572377737 645
+print 11	3978157635 645
+theme	{"glint":"theme","version":1,"name":"Harbor","author":"Ada","about":"A harbor in the morning, and at night.","tags":["calm","sea"],"style":{"light":{"window":"#dbe7f1 to #f7e6d6 at 120","sidebar":"#12283a to #1d1a33","text":"#14202c","accent":"#0b6aa8 to #8a3f9c at 90","selection":"#0b6aa8","scene":"sea"},"dark":{"window":"#0d1822 to #2a1c2e at 120","sheet":"#121e2a","text":"#9aa3ad","toolbar":"#1f6f9f","glow":"#ff8a5c","scene":"city","weatherColor":"#aaccee"},"weather":"rain","head":"large","stickers":[{"draw":"anchor","color":"#0b6aa8"}]}}
+print 0	2376782892 844
+print 1	1010004752 844
+print 2	1425368229 844
+print 3	3048608802 844
+in 4	{"glint":"theme","version":1,"name":"Harbor","author":"Ada","about":"A harbor in the morning, and at night.","tags":["calm","sea"],"style":{"light":{"window":"#d6d8df","text":"#343b58","accent":"#7b43ba","scene":"sea","sheet":"#e6e7ed","panel":"#e6e7ed","line":"#c1c2c7","quiet":"#5d5e65","folder":"#2959aa","red":"#8c4351","orange":"#965027","yellow":"#8f5e15","green":"#385f0d","teal":"#33635c","blue":"#2959aa","purple":"#7b43ba","pink":"#8c4351"},"dark":{"window":"#16161e","sheet":"#1a1b26","text":"#c0caf5","scene":"city","panel":"#24283b","line":"#24283b","quiet":"#7d829f","accent":"#bb9af7","folder":"#7aa2f7","red":"#f7768e","orange":"#ff9e64","yellow":"#e0af68","green":"#9ece6a","teal":"#73daca","blue":"#7aa2f7","purple":"#bb9af7","pink":"#f7768e"},"weather":"rain","head":"large","stickers":[{"draw":"anchor","color":"#0b6aa8"}]}}
+print 5	2836274869 844
+print 6	2036918052 844
+print 7	604749099 844
+print 8	3284271912 844
+print 9	1333649019 844
+in 10	{"glint":"theme","version":1,"name":"Harbor","author":"Ada","about":"A harbor in the morning, and at night.","tags":["calm","sea"],"style":{"light":{"window":"#f0f0f0","text":"#403f53","accent":"#2aa298","scene":"sea","sheet":"#fbfbfb","panel":"#fbfbfb","line":"#d9d9d9","quiet":"#52718a","folder":"#4876d6","red":"#de3d3b","orange":"#c96765","yellow":"#e0af02","green":"#08916a","teal":"#0c969b","blue":"#4876d6","purple":"#994cc3","pink":"#d6438a"},"dark":{"window":"#01111d","sheet":"#011627","text":"#d6deeb","scene":"city","panel":"#0b2942","line":"#122d42","quiet":"#89a4bb","accent":"#7fdbca","folder":"#82aaff","red":"#ef5350","orange":"#f78c6c","yellow":"#ecc48d","green":"#c5e478","teal":"#7fdbca","blue":"#82aaff","purple":"#c792ea","pink":"#ff5874"},"weather":"rain","head":"large","stickers":[{"draw":"anchor","color":"#0b6aa8"}]}}
+print 11	2533711386 844
+theme	{"glint":"theme","version":1,"name":"Night","mode":"dark","font":"Georgia","style":{"dark":{"window":"#0b1020 to #1a1033 at 160","sheet":"#101528","text":"#e8ecff","accent":"#7aa2ff","pattern":"dots"},"scene":"own","weather":"stars","emblem":"moon","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#0b1020' d='M0 0h40v20z'/><path fill='#fdf6c8' d='M5 5h1v1z'/><path stroke='@text' d='M9 2h2'/></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#0b1020' d='M0 0h40v20z'/><path fill='#fdf6c8' d='M5 5h1v1z'/><path stroke='@text' d='M9 2h2'/></svg>"}}}
+print 0	4221474073 1115
+in 1	{"glint":"theme","version":1,"name":"Night","font":"Georgia","style":{"dark":{"window":"#21222c","sheet":"#282a36","text":"#f8f8f2","accent":"#ff79c6","pattern":"dots","panel":"#343746","line":"#44475a","quiet":"#7e90c3","folder":"#bd93f9","red":"#ff5555","orange":"#ffb86c","yellow":"#f1fa8c","green":"#50fa7b","teal":"#8be9fd","blue":"#6272a4","purple":"#bd93f9","pink":"#ff79c6"},"scene":"own","weather":"stars","emblem":"moon","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#0b1020' d='M0 0h40v20z'/><path fill='#fdf6c8' d='M5 5h1v1z'/><path stroke='@text' d='M9 2h2'/></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#0b1020' d='M0 0h40v20z'/><path fill='#fdf6c8' d='M5 5h1v1z'/><path stroke='@text' d='M9 2h2'/></svg>"},"light":{"window":"#ece9df","sheet":"#fffbeb","panel":"#fffbeb","line":"#dedccf","text":"#1f1f1f","quiet":"#6c664b","accent":"#a3144d","folder":"#644ac9","red":"#cb3a2a","orange":"#a34d14","yellow":"#846e15","green":"#14710a","teal":"#036a96","blue":"#036a96","purple":"#644ac9","pink":"#a3144d"}}}
+print 2	1673993152 1115
+print 3	1449768449 1115
+print 4	3099329347 1115
+print 5	4279785254 1115
+print 6	179719683 1115
+print 7	3867085938 1115
+print 8	3879828431 1115
+in 9	{"glint":"theme","version":1,"name":"Night","font":"Georgia","style":{"dark":{"window":"#16161d","sheet":"#1f1f28","text":"#dcd7ba","accent":"#7e9cd8","pattern":"dots","panel":"#2a2a37","line":"#363646","quiet":"#c8c093","folder":"#e6c384","red":"#e46876","orange":"#ffa066","yellow":"#e6c384","green":"#98bb6c","teal":"#7aa89f","blue":"#7e9cd8","purple":"#957fb8","pink":"#d27e99"},"scene":"own","weather":"stars","emblem":"moon","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#0b1020' d='M0 0h40v20z'/><path fill='#fdf6c8' d='M5 5h1v1z'/><path stroke='@text' d='M9 2h2'/></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#0b1020' d='M0 0h40v20z'/><path fill='#fdf6c8' d='M5 5h1v1z'/><path stroke='@text' d='M9 2h2'/></svg>"},"light":{"window":"#e5ddb0","sheet":"#f2ecbc","panel":"#f2ecbc","line":"#d5cea3","text":"#545464","quiet":"#646155","accent":"#4d699b","folder":"#de9800","red":"#c84053","orange":"#cc6d00","yellow":"#de9800","green":"#6f894e","teal":"#4e8ca2","blue":"#4d699b","purple":"#624c83","pink":"#b35b79"}}}
+print 10	277448965 1115
+print 11	4286310391 1115
+theme	{"glint":"theme","version":1,"name":"Both","style":{"scene":"peaks","light":{"accent":"#aa3300"},"dark":{"sheet":"#202020"}}}
+print 0	1104887327 662
+print 1	3968626551 662
+print 2	1303053928 662
+print 3	2298208505 662
+print 4	1889411959 662
+print 5	2293518464 662
+print 6	4068722693 662
+print 7	2111635460 662
+print 8	790478381 662
+print 9	4292909170 662
+print 10	740372595 662
+in 11	{"glint":"theme","version":1,"name":"Both","style":{"scene":"peaks","light":{"accent":"#d18000","window":"#f8f9fa","sheet":"#fcfcfc","panel":"#fcfcfc","line":"#e7eaed","text":"#5c6166","quiet":"#687484","folder":"#55b4d4","red":"#f07171","orange":"#fa8532","yellow":"#eba400","green":"#86b300","teal":"#4cbf99","blue":"#22a4e6","purple":"#a37acc","pink":"#f2a191"},"dark":{"sheet":"#10141c","window":"#0d1017","panel":"#161a24","line":"#1b1f29","text":"#bfbdb6","quiet":"#727f8c","accent":"#e6b450","folder":"#59c2ff","red":"#f07178","orange":"#ff8f40","yellow":"#ffb454","green":"#aad94c","teal":"#95e6cb","blue":"#59c2ff","purple":"#d2a6ff","pink":"#f29668"}}}
+theme	{"glint":"theme","version":1,"name":"System","mode":"system","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+print 0	2414222151 981
+print 1	301578981 981
+print 2	802472518 981
+print 3	1808057883 981
+print 4	638135461 981
+print 5	378447320 981
+print 6	4125103779 981
+print 7	3862157560 981
+print 8	1230469519 981
+print 9	1747960304 981
+print 10	18442061 981
+print 11	3542041153 981
+theme	{"name":"Ember","glint":"theme","version":1,"mode":"dark","style":{"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+print 0	1555809983 647
+print 1	2824691869 647
+in 2	{"name":"Ember","glint":"theme","version":1,"style":{"dark":{"window":"#181825","sheet":"#1e1e2e","text":"#cdd6f4","accent":"#cba6f7","panel":"#313244","line":"#45475a","quiet":"#a6adc8","folder":"#89b4fa","red":"#f38ba8","orange":"#fab387","yellow":"#f9e2af","green":"#a6e3a1","teal":"#94e2d5","blue":"#89b4fa","purple":"#cba6f7","pink":"#f5c2e7"},"light":{"window":"#e6e9ef","sheet":"#eff1f5","panel":"#eff1f5","line":"#ccd0da","text":"#4c4f69","quiet":"#5c5f77","accent":"#8839ef","folder":"#1e66f5","red":"#d20f39","orange":"#fe640b","yellow":"#df8e1d","green":"#40a02b","teal":"#179299","blue":"#1e66f5","purple":"#8839ef","pink":"#ea76cb"}}}
+print 3	568454267 647
+print 4	1034970781 647
+print 5	4111866682 647
+print 6	4160988593 647
+print 7	539302758 647
+print 8	3982845733 647
+print 9	489029434 647
+print 10	1605721799 647
+print 11	1650264819 647
+words	["a harbor in nord"]	["Nord"]
+words	["Rose-Pine, with rain"]	["Ros\u00e9 Pine"]
+words	["Nordsee"]	[null]
+words	[""]	[null]
+words	["NORD"]	["Nord"]
+words	[" nord "]	["Nord"]
+words	["nord"]	["Nord"]
+words	["Nord."]	["Nord"]
+words	["(nord)"]	["Nord"]
+words	["nord's"]	["Nord"]
+words	["nord_"]	["Nord"]
+words	["nord\u00b2"]	[null]
+words	["\u00b2dracula"]	[null]
+words	["Dracula2"]	[null]
+words	["dracula 2"]	["Dracula"]
+words	["tokyo  night"]	["Tokyo Night"]
+words	["Tokyo-Night"]	["Tokyo Night"]
+words	["tokyonight"]	[null]
+words	["T\u014dky\u014d Night"]	["Tokyo Night"]
+words	["tokyo\tnight"]	["Tokyo Night"]
+words	["tokyo\u00a0night"]	["Tokyo Night"]
+words	["tokyo\u2014night"]	["Tokyo Night"]
+words	["tokyo night owl"]	["Tokyo Night"]
+words	["night owl in tokyo"]	["Night Owl"]
+words	["the night owl of tokyo night"]	["Tokyo Night"]
+words	["ayu nord"]	["Nord"]
+words	["nord ayu"]	["Nord"]
+words	["Ayurveda"]	[null]
+words	["ayu"]	["Ayu"]
+words	["AYU!"]	["Ayu"]
+words	["Rose\u0301 Pine"]	["Ros\u00e9 Pine"]
+words	["ros\u00e9 pine"]	["Ros\u00e9 Pine"]
+words	["ROS\u00c9 PINE"]	["Ros\u00e9 Pine"]
+words	["ROSE\u0301 PINE"]	["Ros\u00e9 Pine"]
+words	["rose\u0300 pine"]	["Ros\u00e9 Pine"]
+words	["rose pine"]	["Ros\u00e9 Pine"]
+words	["rosepine"]	[null]
+words	["ros\u00e9-pine"]	["Ros\u00e9 Pine"]
+words	["Gruvbox_light"]	["Gruvbox"]
+words	["gruvbox\u0301"]	["Gruvbox"]
+words	["gruvbox\u0663"]	[null]
+words	["gruvbox dark"]	["Gruvbox"]
+words	["\uff4b\uff41\uff4e\uff41\uff47\uff41\uff57\uff41"]	[null]
+words	["kanagawa\u3005"]	[null]
+words	["Kanagawa wave"]	["Kanagawa"]
+words	["\u00f1ord"]	["Nord"]
+words	["n\u0303ord"]	["Nord"]
+words	["\u0144ord"]	["Nord"]
+words	["one dark"]	["One Dark"]
+words	["onedark"]	[null]
+words	["ONE\tDARK"]	["One Dark"]
+words	["one\u00a0dark"]	["One Dark"]
+words	["one\u2014dark"]	["One Dark"]
+words	["one_dark"]	["One Dark"]
+words	["1dark"]	[null]
+words	["one dark pro"]	["One Dark"]
+words	["someone dark"]	[null]
+words	["one darker"]	[null]
+words	["solarized!"]	["Solarized"]
+words	["Solarized Light"]	["Solarized"]
+words	["ever forest"]	[null]
+words	["everforest2"]	[null]
+words	["everforest"]	["Everforest"]
+words	["catppuccin's"]	["Catppuccin"]
+words	["Catppuccin Mocha"]	["Catppuccin"]
+words	["\u0130stanbul nord"]	["Nord"]
+words	["NORD\u0307"]	["Nord"]
+words	["\u01c5racula"]	[null]
+words	["\u039d\u039f\u03a1\u0394"]	[null]
+words	["dracula\u200d"]	["Dracula"]
+words	["dra\u00adcula"]	[null]
+words	["\uff2e\uff2f\uff32\uff24"]	[null]
+words	["\u24ddord"]	[null]
+words	["dracula\ud83e\udddb"]	["Dracula"]
+words	["\ud83e\udddbdracula\ud83e\udddb"]	["Dracula"]
+words	["night\nowl"]	["Night Owl"]
+words	["Night  Owl"]	["Night Owl"]
+words	["night-owl"]	["Night Owl"]
+words	["nightowl"]	[null]
+words	["a y u"]	[null]
+words	["ay\u00fc"]	["Ayu"]
+words	["ayu\u0308"]	["Ayu"]
+words	["\u00c5yu"]	["Ayu"]
+words	["k\u0430nagawa"]	[null]
+words	["tokyo night, nord and dracula"]	["Nord"]
+words	["dracula, then nord"]	["Nord"]
+words	["  "]	[null]
+words	[", "]	[null]
+words	["\u0301"]	[null]
+words	["\u00df nord"]	["Nord"]
+words	["NORD\u017f"]	[null]
+words	["\u017folarized"]	[null]
+words	["\u212aanagawa"]	["Kanagawa"]
+words	["kanagawa\u00aa"]	[null]

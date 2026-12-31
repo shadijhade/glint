@@ -1,0 +1,517 @@
+theme	{"glint":"theme","version":1,"name":"Plain"}
+sides	[false,true]
+under	["sheet"]
+whole false	{"window":"#f3f3f4","sheet":"#ffffff","text":"#17171c","accent":"#db2979","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#f3f3f4","sidebar":"#f3f3f4","preview":"#ffffff","head":"#ffffff","toolbar":"#ffffff","card":"#ffffff","quiet":"#616165","line":"#e2e2e3","selection":"#db2979","glow":"#db2979","patternColor":"#17171c","weatherColor":"#db2979","panel":"#ffffff"}
+legible false	{"glint":"theme","version":1,"name":"Plain","style":{}}
+other false	{"glint":"theme","version":1,"name":"Plain","style":{}}
+repainted false	{"glint":"theme","version":1,"name":"Plain","style":{"light":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene false false #101014	3855310780 44
+scene false false #f4f1ea	3855310780 44
+scene false false #203040 to #f0f0f0 at 20	3855310780 44
+scene false true #101014	3855310780 44
+scene false true #f4f1ea	3855310780 44
+scene false true #203040 to #f0f0f0 at 20	3855310780 44
+whole true	{"window":"#121214","sheet":"#1a1a1e","text":"#f2f2f5","accent":"#ec4699","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#121214","sidebar":"#121214","preview":"#1a1a1e","head":"#1a1a1e","toolbar":"#232327","card":"#1f1f23","quiet":"#9c9ca0","line":"#2e2e32","selection":"#ec4699","glow":"#ec4699","patternColor":"#f2f2f5","weatherColor":"#ec4699","panel":"#232327"}
+legible true	{"glint":"theme","version":1,"name":"Plain","style":{}}
+other true	{"glint":"theme","version":1,"name":"Plain","style":{}}
+repainted true	{"glint":"theme","version":1,"name":"Plain","style":{"dark":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene true false #101014	3855310780 44
+scene true false #f4f1ea	3855310780 44
+scene true false #203040 to #f0f0f0 at 20	3855310780 44
+scene true true #101014	3855310780 44
+scene true true #f4f1ea	3855310780 44
+scene true true #203040 to #f0f0f0 at 20	3855310780 44
+swapped	{"glint":"theme","version":1,"name":"Plain","style":{}}
+theme	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+sides	[false]
+under	["sheet"]
+whole false	{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#d7e8ef to #f6efe2 at 120","sidebar":"#d7e8ef to #f6efe2 at 120","preview":"#fbfdff","head":"#fbfdff","toolbar":"#fdfeff","card":"#fbfdff","quiet":"#4f6273","line":"#dfe3e7","selection":"#1f6fa8","glow":"#1f6fa8","patternColor":"#17293b","weatherColor":"#1f6fa8","panel":"#fdfeff"}
+legible false	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+other false	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#00090f' d='M0 9h40v9z'/><path fill='#2f3f50' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"},"dark":{"sheet":"#0f1f2e","window":"#061423 to #0a1928 at 120","text":"#deeff6","accent":"#67b3f0","folder":"#e69b3b","quiet":"#96abbe","red":"#ee5f50","weather":"petals"}}}
+repainted false	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#fefefe to #eeeeee at 30","text":"#101010","weather":"petals","glow":"#ff00ff","scene":"none"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+scene false false #101014	1280040307 832
+scene false false #f4f1ea	3895153810 554
+scene false false #203040 to #f0f0f0 at 20	3895153810 554
+scene false true #101014	1280040307 832
+scene false true #f4f1ea	3895153810 554
+scene false true #203040 to #f0f0f0 at 20	3895153810 554
+whole true	{"window":"#121214","sheet":"#1a1a1e","text":"#f2f2f5","accent":"#ec4699","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#121214","sidebar":"#121214","preview":"#1a1a1e","head":"#1a1a1e","toolbar":"#232327","card":"#1f1f23","quiet":"#9c9ca0","line":"#2e2e32","selection":"#ec4699","glow":"#ec4699","patternColor":"#f2f2f5","weatherColor":"#ec4699","panel":"#232327"}
+legible true	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+other true	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b8d8e5' d='M0 9h40v9z'/><path fill='#fbfafa' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+repainted true	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"},"dark":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene true false #101014	3895153810 554
+scene true false #f4f1ea	3419475280 831
+scene true false #203040 to #f0f0f0 at 20	3419475280 831
+scene true true #101014	3895153810 554
+scene true true #f4f1ea	3419475280 831
+scene true true #203040 to #f0f0f0 at 20	3419475280 831
+swapped	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#00090f' d='M0 9h40v9z'/><path fill='#2f3f50' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"},"dark":{"sheet":"#0f1f2e","window":"#061423 to #0a1928 at 120","text":"#deeff6","accent":"#67b3f0","folder":"#e69b3b","quiet":"#96abbe","red":"#ee5f50","weather":"petals"}},"mode":"dark"}
+theme	{"glint":"theme","version":1,"name":"Ember","mode":"dark","style":{"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+sides	[true]
+under	["sheet"]
+whole false	{"window":"#f3f3f4","sheet":"#ffffff","text":"#17171c","accent":"#db2979","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#f3f3f4","sidebar":"#f3f3f4","preview":"#ffffff","head":"#ffffff","toolbar":"#ffffff","card":"#ffffff","quiet":"#616165","line":"#e2e2e3","selection":"#db2979","glow":"#db2979","patternColor":"#17171c","weatherColor":"#db2979","panel":"#ffffff"}
+legible false	{"glint":"theme","version":1,"name":"Ember","mode":"dark","style":{"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+other false	{"glint":"theme","version":1,"name":"Ember","style":{}}
+repainted false	{"glint":"theme","version":1,"name":"Ember","mode":"dark","style":{"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"},"light":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene false false #101014	173912061 167
+scene false false #f4f1ea	173912061 167
+scene false false #203040 to #f0f0f0 at 20	173912061 167
+scene false true #101014	173912061 167
+scene false true #f4f1ea	173912061 167
+scene false true #203040 to #f0f0f0 at 20	173912061 167
+whole true	{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#1d1116","sidebar":"#1d1116","preview":"#26171c","head":"#26171c","toolbar":"#2f2025","card":"#2b1c21","quiet":"#a59695","line":"#3a2a2e","selection":"#ff5c7a to #ffb347 at 90","glow":"#ff5c7a to #ffb347 at 90","patternColor":"#f7e9e4","weatherColor":"#ff5c7a to #ffb347 at 90","panel":"#2f2025"}
+legible true	{"glint":"theme","version":1,"name":"Ember","mode":"dark","style":{"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+other true	{"glint":"theme","version":1,"name":"Ember","style":{"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"},"light":{"sheet":"#fdf3ef","window":"#edded8","text":"#342027","accent":"#d32854 to #d57522 at 90"}}}
+repainted true	{"glint":"theme","version":1,"name":"Ember","mode":"dark","style":{"dark":{"window":"#fefefe to #eeeeee at 30","text":"#101010","glow":"#ff00ff","scene":"none"}}}
+scene true false #101014	173912061 167
+scene true false #f4f1ea	173912061 167
+scene true false #203040 to #f0f0f0 at 20	173912061 167
+scene true true #101014	173912061 167
+scene true true #f4f1ea	173912061 167
+scene true true #203040 to #f0f0f0 at 20	173912061 167
+swapped	{"glint":"theme","version":1,"name":"Ember","style":{"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"},"light":{"sheet":"#fdf3ef","window":"#edded8","text":"#342027","accent":"#d32854 to #d57522 at 90"}},"mode":"light"}
+theme	{"glint":"theme","version":1,"name":"Den","mode":"light","style":{"light":{"window":"#241a12","sheet":"#f6eddc","text":"#2a1f16","accent":"#2f6b4a","card":"#5a3d28"}}}
+sides	[false]
+under	["sheet"]
+whole false	{"window":"#241a12","sheet":"#f6eddc","text":"#2a1f16","accent":"#2f6b4a","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#241a12","sidebar":"#241a12","preview":"#f6eddc","head":"#f6eddc","toolbar":"#fbf6ed","card":"#5a3d28","quiet":"#6d6155","line":"#ddd4c3","selection":"#2f6b4a","glow":"#2f6b4a","patternColor":"#2a1f16","weatherColor":"#2f6b4a","panel":"#fbf6ed"}
+legible false	{"glint":"theme","version":1,"name":"Den","mode":"light","style":{"light":{"window":"#241a12","sheet":"#f6eddc","text":"#2a1f16","accent":"#2f6b4a","card":"#5a3d28"}}}
+other false	{"glint":"theme","version":1,"name":"Den","style":{"light":{"window":"#241a12","sheet":"#f6eddc","text":"#2a1f16","accent":"#2f6b4a","card":"#5a3d28"},"dark":{"sheet":"#221810","window":"#1d140c","card":"#452a15","text":"#f5ecdb","accent":"#8acda4"}}}
+repainted false	{"glint":"theme","version":1,"name":"Den","mode":"light","style":{"light":{"window":"#fefefe to #eeeeee at 30","text":"#101010","glow":"#ff00ff","scene":"none"}}}
+scene false false #101014	1816865122 167
+scene false false #f4f1ea	1816865122 167
+scene false false #203040 to #f0f0f0 at 20	1816865122 167
+scene false true #101014	1816865122 167
+scene false true #f4f1ea	1816865122 167
+scene false true #203040 to #f0f0f0 at 20	1816865122 167
+whole true	{"window":"#121214","sheet":"#1a1a1e","text":"#f2f2f5","accent":"#ec4699","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#121214","sidebar":"#121214","preview":"#1a1a1e","head":"#1a1a1e","toolbar":"#232327","card":"#1f1f23","quiet":"#9c9ca0","line":"#2e2e32","selection":"#ec4699","glow":"#ec4699","patternColor":"#f2f2f5","weatherColor":"#ec4699","panel":"#232327"}
+legible true	{"glint":"theme","version":1,"name":"Den","mode":"light","style":{"light":{"window":"#241a12","sheet":"#f6eddc","text":"#2a1f16","accent":"#2f6b4a","card":"#5a3d28"}}}
+other true	{"glint":"theme","version":1,"name":"Den","style":{}}
+repainted true	{"glint":"theme","version":1,"name":"Den","mode":"light","style":{"light":{"window":"#241a12","sheet":"#f6eddc","text":"#2a1f16","accent":"#2f6b4a","card":"#5a3d28"},"dark":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene true false #101014	1816865122 167
+scene true false #f4f1ea	1816865122 167
+scene true false #203040 to #f0f0f0 at 20	1816865122 167
+scene true true #101014	1816865122 167
+scene true true #f4f1ea	1816865122 167
+scene true true #203040 to #f0f0f0 at 20	1816865122 167
+swapped	{"glint":"theme","version":1,"name":"Den","style":{"light":{"window":"#241a12","sheet":"#f6eddc","text":"#2a1f16","accent":"#2f6b4a","card":"#5a3d28"},"dark":{"sheet":"#221810","window":"#1d140c","card":"#452a15","text":"#f5ecdb","accent":"#8acda4"}},"mode":"dark"}
+theme	{"glint":"theme","version":1,"name":"Harbor","style":{"light":{"window":"#dbe7f1 to #f7e6d6 at 120","sidebar":"#12283a to #1d1a33","text":"#14202c","accent":"#0b6aa8 to #8a3f9c at 90","selection":"#cfe3f3"},"dark":{"window":"#0d1822 to #2a1c2e at 120","sheet":"#121e2a","text":"#9aa3ad","toolbar":"#1f6f9f"}}}
+sides	[false,true]
+under	["sheet"]
+whole false	{"window":"#dbe7f1 to #f7e6d6 at 120","sheet":"#f6f5f4","text":"#14202c","accent":"#0b6aa8 to #8a3f9c at 90","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#dbe7f1 to #f7e6d6 at 120","sidebar":"#12283a to #1d1a33","preview":"#f6f5f4","head":"#f6f5f4","toolbar":"#fafaf9","card":"#f6f5f4","quiet":"#5c656e","line":"#dadbdc","selection":"#cfe3f3","glow":"#0b6aa8 to #8a3f9c at 90","patternColor":"#14202c","weatherColor":"#0b6aa8 to #8a3f9c at 90","panel":"#fafaf9"}
+legible false	{"glint":"theme","version":1,"name":"Harbor","style":{"light":{"window":"#dbe7f1 to #f7e6d6 at 120","sidebar":"#12283a to #1d1a33","text":"#14202c","accent":"#0b6aa8 to #8a3f9c at 90","selection":"#cfe3f3"},"dark":{"window":"#0d1822 to #2a1c2e at 120","sheet":"#121e2a","text":"#9aa3ad","toolbar":"#1f6f9f"}}}
+other false	{"glint":"theme","version":1,"name":"Harbor","style":{"light":{"window":"#dbe7f1 to #f7e6d6 at 120","sidebar":"#12283a to #1d1a33","text":"#14202c","accent":"#0b6aa8 to #8a3f9c at 90","selection":"#cfe3f3"},"dark":{"window":"#0e1923 to #101b25 at 120","sheet":"#101a25","text":"#fbeada","sidebar":"#051a2b to #100d24","accent":"#62b2f5 to #c275d5 at 90","selection":"#4d5e6c"}}}
+repainted false	{"glint":"theme","version":1,"name":"Harbor","style":{"light":{"window":"#fefefe to #eeeeee at 30","text":"#101010","glow":"#ff00ff","scene":"none"},"dark":{"window":"#0d1822 to #2a1c2e at 120","sheet":"#121e2a","text":"#9aa3ad","toolbar":"#1f6f9f"}}}
+scene false false #101014	59938993 309
+scene false false #f4f1ea	59938993 309
+scene false false #203040 to #f0f0f0 at 20	59938993 309
+scene false true #101014	59938993 309
+scene false true #f4f1ea	59938993 309
+scene false true #203040 to #f0f0f0 at 20	59938993 309
+whole true	{"window":"#0d1822 to #2a1c2e at 120","sheet":"#121e2a","text":"#9aa3ad","accent":"#ec4699","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#0d1822 to #2a1c2e at 120","sidebar":"#0d1822 to #2a1c2e at 120","preview":"#121e2a","head":"#121e2a","toolbar":"#1f6f9f","card":"#15212d","quiet":"#656f7b","line":"#1f2b37","selection":"#ec4699","glow":"#ec4699","patternColor":"#9aa3ad","weatherColor":"#ec4699","panel":"#1c2733"}
+legible true	{"glint":"theme","version":1,"name":"Harbor","style":{"light":{"window":"#dbe7f1 to #f7e6d6 at 120","sidebar":"#12283a to #1d1a33","text":"#14202c","accent":"#0b6aa8 to #8a3f9c at 90","selection":"#cfe3f3"},"dark":{"window":"#0d1822 to #2a1c2e at 120","sheet":"#121e2a","text":"#a8b2bc","toolbar":"#1f6f9f"}}}
+other true	{"glint":"theme","version":1,"name":"Harbor","style":{"light":{"window":"#dae5f0 to #f3f9ff at 120","text":"#311f37","sheet":"#eff6fd","toolbar":"#1f6f9f"},"dark":{"window":"#0d1822 to #2a1c2e at 120","sheet":"#121e2a","text":"#9aa3ad","toolbar":"#1f6f9f"}}}
+repainted true	{"glint":"theme","version":1,"name":"Harbor","style":{"light":{"window":"#dbe7f1 to #f7e6d6 at 120","sidebar":"#12283a to #1d1a33","text":"#14202c","accent":"#0b6aa8 to #8a3f9c at 90","selection":"#cfe3f3"},"dark":{"window":"#fefefe to #eeeeee at 30","text":"#101010","glow":"#ff00ff","scene":"none"}}}
+scene true false #101014	59938993 309
+scene true false #f4f1ea	59938993 309
+scene true false #203040 to #f0f0f0 at 20	59938993 309
+scene true true #101014	59938993 309
+scene true true #f4f1ea	59938993 309
+scene true true #203040 to #f0f0f0 at 20	59938993 309
+swapped	{"glint":"theme","version":1,"name":"Harbor","style":{"light":{"window":"#dae5f0 to #f3f9ff at 120","text":"#311f37","sheet":"#eff6fd","toolbar":"#1f6f9f"},"dark":{"window":"#09141e to #0b151f at 120","sheet":"#101a25","text":"#fbeada","sidebar":"#051a2b to #100d24","accent":"#62b2f5 to #c275d5 at 90","selection":"#4d5e6c"}}}
+theme	{"glint":"theme","version":1,"name":"Night","mode":"dark","font":"Georgia","style":{"dark":{"window":"#0b1026 to #1c1436 at 45","sheet":"#141a33","panel":"#1b2342","title":"#0b1026","sidebar":"#10162e to #1c1436","preview":"#141a33","head":"#27306a to #5a2d82 at 90","toolbar":"#1b2342","card":"#1d2547","text":"#e7ecff","quiet":"#9aa6cf","line":"#2a3566","accent":"#ffb454 to #ff6f91 at 90","folder":"#ffd27a","red":"#ff6b6b","orange":"#ff9f5a","yellow":"#ffe27a","green":"#7ee0a1","teal":"#5fd6d0","blue":"#7aa8ff","purple":"#b79aff","pink":"#ff8ad1","selection":"#33407a","glow":"#7aa8ff","patternColor":"#3a4a8f","weatherColor":"#c9d4ff","scene":"own","pattern":"stars","weather":"snow"},"rows":"cards","corners":"soft","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff8ad1' d='M1 1h2'/></svg>"}}}
+sides	[true]
+under	["card"]
+whole false	{"window":"#f3f3f4","sheet":"#ffffff","text":"#17171c","accent":"#db2979","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#f3f3f4","sidebar":"#f3f3f4","preview":"#ffffff","head":"#ffffff","toolbar":"#ffffff","card":"#ffffff","quiet":"#616165","line":"#e2e2e3","selection":"#db2979","glow":"#db2979","patternColor":"#17171c","weatherColor":"#db2979","panel":"#ffffff"}
+legible false	{"glint":"theme","version":1,"name":"Night","mode":"dark","font":"Georgia","style":{"dark":{"window":"#0b1026 to #1c1436 at 45","sheet":"#141a33","panel":"#1b2342","title":"#0b1026","sidebar":"#10162e to #1c1436","preview":"#141a33","head":"#27306a to #5a2d82 at 90","toolbar":"#1b2342","card":"#1d2547","text":"#e7ecff","quiet":"#9aa6cf","line":"#2a3566","accent":"#ffb454 to #ff6f91 at 90","folder":"#ffd27a","red":"#ff6b6b","orange":"#ff9f5a","yellow":"#ffe27a","green":"#7ee0a1","teal":"#5fd6d0","blue":"#7aa8ff","purple":"#b79aff","pink":"#ff8ad1","selection":"#33407a","glow":"#7aa8ff","patternColor":"#3a4a8f","weatherColor":"#c9d4ff","scene":"own","pattern":"stars","weather":"snow"},"rows":"cards","corners":"soft","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff8ad1' d='M1 1h2'/></svg>"}}}
+other false	{"glint":"theme","version":1,"name":"Night","font":"Georgia","style":{"dark":{"scene":"own","pattern":"stars","weather":"snow"},"rows":"cards","corners":"soft","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff8ad1' d='M1 1h2'/></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#503900'/><stop offset='1' stop-color='#431500'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#030519\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#030d29\" d=\"M0 12h40v8z\"/><path stroke=\"#1c2c49\" fill=\"#273542\" d=\"M2 2h3\"/></g></svg>"}}}
+repainted false	{"glint":"theme","version":1,"name":"Night","mode":"dark","font":"Georgia","style":{"dark":{"window":"#0b1026 to #1c1436 at 45","sheet":"#141a33","panel":"#1b2342","title":"#0b1026","sidebar":"#10162e to #1c1436","preview":"#141a33","head":"#27306a to #5a2d82 at 90","toolbar":"#1b2342","card":"#1d2547","text":"#e7ecff","quiet":"#9aa6cf","line":"#2a3566","accent":"#ffb454 to #ff6f91 at 90","folder":"#ffd27a","red":"#ff6b6b","orange":"#ff9f5a","yellow":"#ffe27a","green":"#7ee0a1","teal":"#5fd6d0","blue":"#7aa8ff","purple":"#b79aff","pink":"#ff8ad1","selection":"#33407a","glow":"#7aa8ff","patternColor":"#3a4a8f","weatherColor":"#c9d4ff","scene":"own","pattern":"stars","weather":"snow"},"rows":"cards","corners":"soft","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff8ad1' d='M1 1h2'/></svg>"},"light":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene false false #101014	2115446632 1554
+scene false false #f4f1ea	2115446632 1554
+scene false false #203040 to #f0f0f0 at 20	2115446632 1554
+scene false true #101014	2115446632 1554
+scene false true #f4f1ea	2115446632 1554
+scene false true #203040 to #f0f0f0 at 20	2115446632 1554
+whole true	{"window":"#0b1026 to #1c1436 at 45","sheet":"#141a33","text":"#e7ecff","accent":"#ffb454 to #ff6f91 at 90","folder":"#ffd27a","red":"#ff6b6b","orange":"#ff9f5a","yellow":"#ffe27a","green":"#7ee0a1","teal":"#5fd6d0","blue":"#7aa8ff","purple":"#b79aff","pink":"#ff8ad1","title":"#0b1026","sidebar":"#10162e to #1c1436","preview":"#141a33","head":"#27306a to #5a2d82 at 90","toolbar":"#1b2342","card":"#1d2547","quiet":"#9aa6cf","line":"#2a3566","selection":"#33407a","glow":"#7aa8ff","patternColor":"#3a4a8f","weatherColor":"#c9d4ff","panel":"#1b2342"}
+legible true	{"glint":"theme","version":1,"name":"Night","mode":"dark","font":"Georgia","style":{"dark":{"window":"#0b1026 to #1c1436 at 45","sheet":"#141a33","panel":"#1b2342","title":"#0b1026","sidebar":"#10162e to #1c1436","preview":"#141a33","head":"#27306a to #5a2d82 at 90","toolbar":"#1b2342","card":"#1d2547","text":"#e7ecff","quiet":"#9aa6cf","line":"#2a3566","accent":"#ffb454 to #ff6f91 at 90","folder":"#ffd27a","red":"#ff6b6b","orange":"#ff9f5a","yellow":"#ffe27a","green":"#7ee0a1","teal":"#5fd6d0","blue":"#7aa8ff","purple":"#b79aff","pink":"#ff8ad1","selection":"#33407a","glow":"#7aa8ff","patternColor":"#3a4a8f","weatherColor":"#c9d4ff","scene":"own","pattern":"stars","weather":"snow"},"rows":"cards","corners":"soft","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff8ad1' d='M1 1h2'/></svg>"}}}
+other true	{"glint":"theme","version":1,"name":"Night","font":"Georgia","style":{"dark":{"window":"#0b1026 to #1c1436 at 45","sheet":"#141a33","panel":"#1b2342","title":"#0b1026","sidebar":"#10162e to #1c1436","preview":"#141a33","head":"#27306a to #5a2d82 at 90","toolbar":"#1b2342","card":"#1d2547","text":"#e7ecff","quiet":"#9aa6cf","line":"#2a3566","accent":"#ffb454 to #ff6f91 at 90","folder":"#ffd27a","red":"#ff6b6b","orange":"#ff9f5a","yellow":"#ffe27a","green":"#7ee0a1","teal":"#5fd6d0","blue":"#7aa8ff","purple":"#b79aff","pink":"#ff8ad1","selection":"#33407a","glow":"#7aa8ff","patternColor":"#3a4a8f","weatherColor":"#c9d4ff","scene":"own","pattern":"stars","weather":"snow"},"rows":"cards","corners":"soft","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff8ad1' d='M1 1h2'/></svg>","scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#fff9ef'/><stop offset='1' stop-color='#ffd9ca'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#b7c1e0\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#b7ccf4\" d=\"M0 12h40v8z\"/><path stroke=\"#deebff\" fill=\"#e5f2ff\" d=\"M2 2h3\"/></g></svg>"},"light":{"sheet":"#f0f3ff","window":"#d4d9ee to #e5eaff at 45","panel":"#f8f9ff","title":"#d4d9ee","sidebar":"#dfe5fa to #e5eaff","preview":"#f0f3ff","head":"#27306a to #5a2d82 at 90","toolbar":"#f8f9ff","card":"#f8f9ff","text":"#281c4b","accent":"#a25200 to #f12f6f at 90","folder":"#d5aa51","quiet":"#515b80","line":"#bcccff","red":"#d72939","orange":"#c16718","yellow":"#aa8f1a","green":"#3a9f64","teal":"#009a95","blue":"#3272f2","purple":"#8d50f2","pink":"#d62ba1","patternColor":"#98affd","weatherColor":"#2e3557","glow":"#9bbeff","selection":"#d2ddff","scene":"own","pattern":"stars","weather":"snow"}}}
+repainted true	{"glint":"theme","version":1,"name":"Night","mode":"dark","font":"Georgia","style":{"dark":{"window":"#fefefe to #eeeeee at 30","text":"#101010","glow":"#ff00ff","scene":"none","pattern":"stars","weather":"snow"},"rows":"cards","corners":"soft","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff8ad1' d='M1 1h2'/></svg>"}}}
+scene true false #101014	2115446632 1554
+scene true false #f4f1ea	36479615 2261
+scene true false #203040 to #f0f0f0 at 20	36479615 2261
+scene true true #101014	2115446632 1554
+scene true true #f4f1ea	36479615 2261
+scene true true #203040 to #f0f0f0 at 20	36479615 2261
+swapped	{"glint":"theme","version":1,"name":"Night","font":"Georgia","style":{"dark":{"window":"#0b1026 to #1c1436 at 45","sheet":"#141a33","panel":"#1b2342","title":"#0b1026","sidebar":"#10162e to #1c1436","preview":"#141a33","head":"#27306a to #5a2d82 at 90","toolbar":"#1b2342","card":"#1d2547","text":"#e7ecff","quiet":"#9aa6cf","line":"#2a3566","accent":"#ffb454 to #ff6f91 at 90","folder":"#ffd27a","red":"#ff6b6b","orange":"#ff9f5a","yellow":"#ffe27a","green":"#7ee0a1","teal":"#5fd6d0","blue":"#7aa8ff","purple":"#b79aff","pink":"#ff8ad1","selection":"#33407a","glow":"#7aa8ff","patternColor":"#3a4a8f","weatherColor":"#c9d4ff","scene":"own","pattern":"stars","weather":"snow"},"rows":"cards","corners":"soft","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff8ad1' d='M1 1h2'/></svg>","scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#fff9ef'/><stop offset='1' stop-color='#ffd9ca'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#b7c1e0\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#b7ccf4\" d=\"M0 12h40v8z\"/><path stroke=\"#deebff\" fill=\"#e5f2ff\" d=\"M2 2h3\"/></g></svg>"},"light":{"sheet":"#f0f3ff","window":"#d4d9ee to #e5eaff at 45","panel":"#f8f9ff","title":"#d4d9ee","sidebar":"#dfe5fa to #e5eaff","preview":"#f0f3ff","head":"#27306a to #5a2d82 at 90","toolbar":"#f8f9ff","card":"#f8f9ff","text":"#281c4b","accent":"#a25200 to #f12f6f at 90","folder":"#d5aa51","quiet":"#515b80","line":"#bcccff","red":"#d72939","orange":"#c16718","yellow":"#aa8f1a","green":"#3a9f64","teal":"#009a95","blue":"#3272f2","purple":"#8d50f2","pink":"#d62ba1","patternColor":"#98affd","weatherColor":"#2e3557","glow":"#9bbeff","selection":"#d2ddff","scene":"own","pattern":"stars","weather":"snow"}},"mode":"light"}
+theme	{"glint":"theme","version":1,"name":"Terminal","mode":"dark","style":{"dark":{"window":"#001100","sheet":"#001a00","text":"#33ff66","accent":"#66ff88","folder":"#55ee77","red":"#44dd66","orange":"#55ee66","yellow":"#66ff66","green":"#33ff66","teal":"#44ee77","blue":"#22dd55","purple":"#55ff77","pink":"#66ee88"},"sheet":"open"}}
+sides	[true]
+under	["sheet","window"]
+whole false	{"window":"#f3f3f4","sheet":"#ffffff","text":"#17171c","accent":"#db2979","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#f3f3f4","sidebar":"#f3f3f4","preview":"#ffffff","head":"#ffffff","toolbar":"#ffffff","card":"#ffffff","quiet":"#616165","line":"#e2e2e3","selection":"#db2979","glow":"#db2979","patternColor":"#17171c","weatherColor":"#db2979","panel":"#ffffff"}
+legible false	{"glint":"theme","version":1,"name":"Terminal","mode":"dark","style":{"dark":{"window":"#001100","sheet":"#001a00","text":"#33ff66","accent":"#66ff88","folder":"#55ee77","red":"#44dd66","orange":"#55ee66","yellow":"#66ff66","green":"#33ff66","teal":"#44ee77","blue":"#22dd55","purple":"#55ff77","pink":"#66ee88"},"sheet":"open"}}
+other false	{"glint":"theme","version":1,"name":"Terminal","style":{"sheet":"open"}}
+repainted false	{"glint":"theme","version":1,"name":"Terminal","mode":"dark","style":{"dark":{"window":"#001100","sheet":"#001a00","text":"#33ff66","accent":"#66ff88","folder":"#55ee77","red":"#44dd66","orange":"#55ee66","yellow":"#66ff66","green":"#33ff66","teal":"#44ee77","blue":"#22dd55","purple":"#55ff77","pink":"#66ee88"},"sheet":"open","light":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene false false #101014	3183955472 329
+scene false false #f4f1ea	3183955472 329
+scene false false #203040 to #f0f0f0 at 20	3183955472 329
+scene false true #101014	3183955472 329
+scene false true #f4f1ea	3183955472 329
+scene false true #203040 to #f0f0f0 at 20	3183955472 329
+whole true	{"window":"#001100","sheet":"#001a00","text":"#33ff66","accent":"#66ff88","folder":"#55ee77","red":"#44dd66","orange":"#55ee66","yellow":"#66ff66","green":"#33ff66","teal":"#44ee77","blue":"#22dd55","purple":"#55ff77","pink":"#66ee88","title":"#001100","sidebar":"#001100","preview":"#001a00","head":"#001a00","toolbar":"#082407","card":"#001f01","quiet":"#1ba43b","line":"#012f04","selection":"#66ff88","glow":"#66ff88","patternColor":"#33ff66","weatherColor":"#66ff88","panel":"#082407"}
+legible true	{"glint":"theme","version":1,"name":"Terminal","mode":"dark","style":{"dark":{"window":"#001100","sheet":"#001a00","text":"#33ff66","accent":"#66ff88","folder":"#55ee77","red":"#44dd66","orange":"#55ee66","yellow":"#66ff66","green":"#33ff66","teal":"#44ee77","blue":"#22dd55","purple":"#55ff77","pink":"#66ee88"},"sheet":"open"}}
+other true	{"glint":"theme","version":1,"name":"Terminal","style":{"dark":{"window":"#001100","sheet":"#001a00","text":"#33ff66","accent":"#66ff88","folder":"#55ee77","red":"#44dd66","orange":"#55ee66","yellow":"#66ff66","green":"#33ff66","teal":"#44ee77","blue":"#22dd55","purple":"#55ff77","pink":"#66ee88"},"sheet":"open","light":{"sheet":"#ebf9eb","window":"#cfe6d0","text":"#022c02","accent":"#008232","folder":"#009237","red":"#009435","orange":"#009427","yellow":"#008a10","green":"#022c02","teal":"#009237","blue":"#009432","purple":"#00872e","pink":"#008e3c"}}}
+repainted true	{"glint":"theme","version":1,"name":"Terminal","mode":"dark","style":{"dark":{"window":"#fefefe to #eeeeee at 30","text":"#101010","glow":"#ff00ff","scene":"none"},"sheet":"open"}}
+scene true false #101014	3183955472 329
+scene true false #f4f1ea	3183955472 329
+scene true false #203040 to #f0f0f0 at 20	3183955472 329
+scene true true #101014	3183955472 329
+scene true true #f4f1ea	3183955472 329
+scene true true #203040 to #f0f0f0 at 20	3183955472 329
+swapped	{"glint":"theme","version":1,"name":"Terminal","style":{"dark":{"window":"#001100","sheet":"#001a00","text":"#33ff66","accent":"#66ff88","folder":"#55ee77","red":"#44dd66","orange":"#55ee66","yellow":"#66ff66","green":"#33ff66","teal":"#44ee77","blue":"#22dd55","purple":"#55ff77","pink":"#66ee88"},"sheet":"open","light":{"sheet":"#ebf9eb","window":"#cfe6d0","text":"#022c02","accent":"#008232","folder":"#009237","red":"#009435","orange":"#009427","yellow":"#008a10","green":"#022c02","teal":"#009237","blue":"#009432","purple":"#00872e","pink":"#008e3c"}},"mode":"light"}
+theme	{"glint":"theme","version":1,"name":"Paper","mode":"light","style":{"light":{"sheet":"#fffdf5","text":"#000000","accent":"#e8b400","folder":"#c98a00","yellow":"#e8d000","orange":"#e87a00","green":"#7ab800","head":"#ffffff","toolbar":"#f0e9d2","card":"#fff3c4","glow":"#ffe08a","selection":"#ffe9a8","quiet":"#6b6453","line":"#d9d2bd","pattern":"dots","scene":"own"},"dark":{"pattern":"lines"},"weather":"rain","sheet":"open","drawings":{"scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff3c4' d='M0 0h9'/><path fill='#8a7a3c' d='M0 9h9'/></svg>"}}}
+sides	[false]
+under	["sheet","window"]
+whole false	{"window":"#fffdf5","sheet":"#fffdf5","text":"#000000","accent":"#e8b400","folder":"#c98a00","red":"#ef4444","orange":"#e87a00","yellow":"#e8d000","green":"#7ab800","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#fffdf5","sidebar":"#fffdf5","preview":"#fffdf5","head":"#ffffff","toolbar":"#f0e9d2","card":"#fff3c4","quiet":"#6b6453","line":"#d9d2bd","selection":"#ffe9a8","glow":"#ffe08a","patternColor":"#000000","weatherColor":"#e8b400","panel":"#fffefa"}
+legible false	{"glint":"theme","version":1,"name":"Paper","mode":"light","style":{"light":{"sheet":"#fffdf5","text":"#000000","accent":"#927000","folder":"#c98a00","yellow":"#a69400","orange":"#e27700","green":"#6ba300","head":"#ffffff","toolbar":"#f0e9d2","card":"#fff3c4","glow":"#ffe08a","selection":"#ffe9a8","quiet":"#6b6453","line":"#d9d2bd","pattern":"dots","scene":"own"},"dark":{"pattern":"lines"},"weather":"rain","sheet":"open","drawings":{"scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff3c4' d='M0 0h9'/><path fill='#8a7a3c' d='M0 9h9'/></svg>"}}}
+other false	{"glint":"theme","version":1,"name":"Paper","style":{"light":{"sheet":"#fffdf5","text":"#000000","accent":"#e8b400","folder":"#c98a00","yellow":"#e8d000","orange":"#e87a00","green":"#7ab800","head":"#ffffff","toolbar":"#f0e9d2","card":"#fff3c4","glow":"#ffe08a","selection":"#ffe9a8","quiet":"#6b6453","line":"#d9d2bd","pattern":"dots","scene":"own"},"dark":{"pattern":"lines","sheet":"#0b0b0b","window":"#070707","head":"#242424","toolbar":"#3a3422","card":"#94895e","text":"#f9f7ef","accent":"#f5c126","folder":"#d69620","quiet":"#857d6b","line":"#292313","orange":"#ff9f56","yellow":"#ffe952","green":"#a3ea3e","glow":"#997900","selection":"#65510b","scene":"own"},"weather":"rain","sheet":"open","drawings":{"scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff3c4' d='M0 0h9'/><path fill='#8a7a3c' d='M0 9h9'/></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#473d11' d='M0 0h9'/><path fill='#0a0700' d='M0 9h9'/></svg>"}}}
+repainted false	{"glint":"theme","version":1,"name":"Paper","mode":"light","style":{"light":{"text":"#101010","glow":"#ff00ff","pattern":"dots","scene":"none","window":"#fefefe to #eeeeee at 30"},"dark":{"pattern":"lines"},"weather":"rain","sheet":"open","drawings":{"scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff3c4' d='M0 0h9'/><path fill='#8a7a3c' d='M0 9h9'/></svg>"}}}
+scene false false #101014	2859421744 588
+scene false false #f4f1ea	3585291486 588
+scene false false #203040 to #f0f0f0 at 20	3585291486 588
+scene false true #101014	3585291486 588
+scene false true #f4f1ea	3585291486 588
+scene false true #203040 to #f0f0f0 at 20	3585291486 588
+whole true	{"window":"#121214","sheet":"#1a1a1e","text":"#f2f2f5","accent":"#ec4699","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#121214","sidebar":"#121214","preview":"#1a1a1e","head":"#1a1a1e","toolbar":"#232327","card":"#1f1f23","quiet":"#9c9ca0","line":"#2e2e32","selection":"#ec4699","glow":"#ec4699","patternColor":"#f2f2f5","weatherColor":"#ec4699","panel":"#232327"}
+legible true	{"glint":"theme","version":1,"name":"Paper","mode":"light","style":{"light":{"sheet":"#fffdf5","text":"#000000","accent":"#e8b400","folder":"#c98a00","yellow":"#e8d000","orange":"#e87a00","green":"#7ab800","head":"#ffffff","toolbar":"#f0e9d2","card":"#fff3c4","glow":"#ffe08a","selection":"#ffe9a8","quiet":"#6b6453","line":"#d9d2bd","pattern":"dots","scene":"own"},"dark":{"pattern":"lines"},"weather":"rain","sheet":"open","drawings":{"scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff3c4' d='M0 0h9'/><path fill='#8a7a3c' d='M0 9h9'/></svg>"}}}
+other true	{"glint":"theme","version":1,"name":"Paper","style":{"light":{"pattern":"dots","scene":"own"},"dark":{"pattern":"lines"},"weather":"rain","sheet":"open","drawings":{"scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff3c4' d='M0 0h9'/><path fill='#8a7a3c' d='M0 9h9'/></svg>"}}}
+repainted true	{"glint":"theme","version":1,"name":"Paper","mode":"light","style":{"light":{"sheet":"#fffdf5","text":"#000000","accent":"#e8b400","folder":"#c98a00","yellow":"#e8d000","orange":"#e87a00","green":"#7ab800","head":"#ffffff","toolbar":"#f0e9d2","card":"#fff3c4","glow":"#ffe08a","selection":"#ffe9a8","quiet":"#6b6453","line":"#d9d2bd","pattern":"dots","scene":"own"},"dark":{"pattern":"lines","text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"},"weather":"rain","sheet":"open","drawings":{"scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff3c4' d='M0 0h9'/><path fill='#8a7a3c' d='M0 9h9'/></svg>"}}}
+scene true false #101014	3585291486 588
+scene true false #f4f1ea	3585291486 588
+scene true false #203040 to #f0f0f0 at 20	3585291486 588
+scene true true #101014	3585291486 588
+scene true true #f4f1ea	3585291486 588
+scene true true #203040 to #f0f0f0 at 20	3585291486 588
+swapped	{"glint":"theme","version":1,"name":"Paper","style":{"light":{"sheet":"#fffdf5","text":"#000000","accent":"#e8b400","folder":"#c98a00","yellow":"#e8d000","orange":"#e87a00","green":"#7ab800","head":"#ffffff","toolbar":"#f0e9d2","card":"#fff3c4","glow":"#ffe08a","selection":"#ffe9a8","quiet":"#6b6453","line":"#d9d2bd","pattern":"dots","scene":"own"},"dark":{"pattern":"lines","sheet":"#0b0b0b","window":"#0b0b0b","head":"#242424","toolbar":"#3a3422","card":"#94895e","text":"#f9f7ef","accent":"#f5c126","folder":"#d69620","quiet":"#857d6b","line":"#292313","orange":"#ff9f56","yellow":"#ffe952","green":"#a3ea3e","glow":"#997900","selection":"#65510b","scene":"own"},"weather":"rain","sheet":"open","drawings":{"scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff3c4' d='M0 0h9'/><path fill='#8a7a3c' d='M0 9h9'/></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#473d11' d='M0 0h9'/><path fill='#0a0700' d='M0 9h9'/></svg>"}},"mode":"dark"}
+theme	{"glint":"theme","version":1,"name":"Flat","mode":"light","style":{"light":{"window":"#808080","sheet":"#808080","text":"#808080","quiet":"#808080","line":"#7f8081","patternColor":"#808080","weatherColor":"#818080","accent":"#808080"}}}
+sides	[false]
+under	["sheet"]
+whole false	{"window":"#808080","sheet":"#808080","text":"#808080","accent":"#808080","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#808080","sidebar":"#808080","preview":"#808080","head":"#808080","toolbar":"#bdbdbd","card":"#808080","quiet":"#808080","line":"#7f8081","selection":"#808080","glow":"#808080","patternColor":"#808080","weatherColor":"#818080","panel":"#bdbdbd"}
+legible false	{"glint":"theme","version":1,"name":"Flat","mode":"light","style":{"light":{"window":"#acacac","sheet":"#acacac","text":"#222222","quiet":"#404040","line":"#7f8081","patternColor":"#808080","weatherColor":"#818080","accent":"#404040","folder":"#ffd9ad","red":"#b9001b","orange":"#974100","yellow":"#735600","green":"#006847","teal":"#00665e","blue":"#124ed5","purple":"#6c36d0","pink":"#b1006a"}}}
+other false	{"glint":"theme","version":1,"name":"Flat","style":{"light":{"window":"#808080","sheet":"#808080","text":"#808080","quiet":"#808080","line":"#7f8081","patternColor":"#808080","weatherColor":"#818080","accent":"#808080"},"dark":{"sheet":"#151515","window":"#151515","text":"#eeeeee","accent":"#eeeeee","quiet":"#eeeeee","line":"#eeeeee","patternColor":"#eeeeee","weatherColor":"#eeeeee"}}}
+repainted false	{"glint":"theme","version":1,"name":"Flat","mode":"light","style":{"light":{"window":"#fefefe to #eeeeee at 30","text":"#101010","glow":"#ff00ff","scene":"none"}}}
+scene false false #101014	2064202780 236
+scene false false #f4f1ea	2064202780 236
+scene false false #203040 to #f0f0f0 at 20	2064202780 236
+scene false true #101014	2064202780 236
+scene false true #f4f1ea	2064202780 236
+scene false true #203040 to #f0f0f0 at 20	2064202780 236
+whole true	{"window":"#121214","sheet":"#1a1a1e","text":"#f2f2f5","accent":"#ec4699","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#121214","sidebar":"#121214","preview":"#1a1a1e","head":"#1a1a1e","toolbar":"#232327","card":"#1f1f23","quiet":"#9c9ca0","line":"#2e2e32","selection":"#ec4699","glow":"#ec4699","patternColor":"#f2f2f5","weatherColor":"#ec4699","panel":"#232327"}
+legible true	{"glint":"theme","version":1,"name":"Flat","mode":"light","style":{"light":{"window":"#808080","sheet":"#808080","text":"#808080","quiet":"#808080","line":"#7f8081","patternColor":"#808080","weatherColor":"#818080","accent":"#808080"}}}
+other true	{"glint":"theme","version":1,"name":"Flat","style":{}}
+repainted true	{"glint":"theme","version":1,"name":"Flat","mode":"light","style":{"light":{"window":"#808080","sheet":"#808080","text":"#808080","quiet":"#808080","line":"#7f8081","patternColor":"#808080","weatherColor":"#818080","accent":"#808080"},"dark":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene true false #101014	2064202780 236
+scene true false #f4f1ea	2064202780 236
+scene true false #203040 to #f0f0f0 at 20	2064202780 236
+scene true true #101014	2064202780 236
+scene true true #f4f1ea	2064202780 236
+scene true true #203040 to #f0f0f0 at 20	2064202780 236
+swapped	{"glint":"theme","version":1,"name":"Flat","style":{"light":{"window":"#808080","sheet":"#808080","text":"#808080","quiet":"#808080","line":"#7f8081","patternColor":"#808080","weatherColor":"#818080","accent":"#808080"},"dark":{"sheet":"#2e2e2e","window":"#2e2e2e","text":"#dfdfdf","accent":"#dfdfdf","quiet":"#dfdfdf","line":"#dfdfdf","patternColor":"#dfdfdf","weatherColor":"#dfdfdf"}},"mode":"dark"}
+theme	{"glint":"theme","version":1,"name":"Odd","style":{"light":{"window":"","sheet":"#fafafa","text":"","panel":"#fafafa","title":"#fafafa","scene":"own","weather":0},"dark":{"window":"#202020 to #303030","accent":"#808080 to #909090 at 30","scene":null,"pattern":""},"scene":null,"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#123456'/></svg>","scene-dark":""}}}
+sides	[false,true]
+under	["sheet"]
+whole false	{"window":"","sheet":"#fafafa","text":"","accent":"#db2979","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#fafafa","sidebar":"","preview":"#fafafa","head":"#fafafa","toolbar":"#fafafa","card":"#fafafa","quiet":"#3c3c3c","line":"#d6d6d6","selection":"#db2979","glow":"#db2979","patternColor":"","weatherColor":"#db2979","panel":"#fafafa"}
+legible false	{"glint":"theme","version":1,"name":"Odd","style":{"light":{"window":"","sheet":"#fafafa","text":"","panel":"#fafafa","title":"#fafafa","scene":"own","weather":0},"dark":{"window":"#202020 to #303030","accent":"#808080 to #909090 at 30","scene":null,"pattern":""},"scene":null,"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#123456'/></svg>","scene-dark":""}}}
+other false	{"glint":"theme","version":1,"name":"Odd","style":{"light":{"window":"","sheet":"#fafafa","text":"","panel":"#fafafa","title":"#fafafa","scene":"own","weather":0},"dark":{"scene":"own","pattern":"","sheet":"#0b0b0b","panel":"#131313","title":"#0b0b0b"},"scene":null,"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#123456'/></svg>","scene-dark":""}}}
+repainted false	{"glint":"theme","version":1,"name":"Odd","style":{"light":{"window":"#fefefe to #eeeeee at 30","text":"#101010","scene":"none","weather":0,"glow":"#ff00ff"},"dark":{"window":"#202020 to #303030","accent":"#808080 to #909090 at 30","scene":null,"pattern":""},"scene":null,"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#123456'/></svg>","scene-dark":""}}}
+scene false false #101014	2886119092 406
+scene false false #f4f1ea	1447653552 511
+scene false false #203040 to #f0f0f0 at 20	1447653552 511
+scene false true #101014	1447653552 511
+scene false true #f4f1ea	1447653552 511
+scene false true #203040 to #f0f0f0 at 20	1447653552 511
+whole true	{"window":"#202020 to #303030","sheet":"#2f2f2f","text":"#f2f2f5","accent":"#808080 to #909090 at 30","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#202020 to #303030","sidebar":"#202020 to #303030","preview":"#2f2f2f","head":"#2f2f2f","toolbar":"#383838","card":"#343434","quiet":"#a6a6a8","line":"#424242","selection":"#808080 to #909090 at 30","glow":"#808080 to #909090 at 30","patternColor":"#f2f2f5","weatherColor":"#808080 to #909090 at 30","panel":"#383838"}
+legible true	{"glint":"theme","version":1,"name":"Odd","style":{"light":{"window":"","sheet":"#fafafa","text":"","panel":"#fafafa","title":"#fafafa","scene":"own","weather":0},"dark":{"window":"#202020 to #303030","accent":"#a1a1a1 to #909090 at 30","scene":null,"pattern":""},"scene":null,"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#123456'/></svg>","scene-dark":""}}}
+other true	{"glint":"theme","version":1,"name":"Odd","style":{"light":{"window":"#dbdbdb to #eaeaea","sheet":"#f5f5f5","text":"#302f31","scene":"own","weather":0,"accent":"#6c6c6c to #5d5d5d at 30"},"dark":{"window":"#202020 to #303030","accent":"#808080 to #909090 at 30","scene":null,"pattern":""},"scene":null,"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#123456'/></svg>","scene-dark":""}}}
+repainted true	{"glint":"theme","version":1,"name":"Odd","style":{"light":{"window":"","sheet":"#fafafa","text":"","panel":"#fafafa","title":"#fafafa","scene":"own","weather":0},"dark":{"window":"#fefefe to #eeeeee at 30","scene":"none","pattern":"","text":"#101010","glow":"#ff00ff"},"scene":null,"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#123456'/></svg>","scene-dark":""}}}
+scene true false #101014	2886119092 406
+scene true false #f4f1ea	2886119092 406
+scene true false #203040 to #f0f0f0 at 20	2886119092 406
+scene true true #101014	2886119092 406
+scene true true #f4f1ea	2886119092 406
+scene true true #203040 to #f0f0f0 at 20	2886119092 406
+swapped	{"glint":"theme","version":1,"name":"Odd","style":{"light":{"window":"#dbdbdb to #f1f1f1","sheet":"#f6f6f6","text":"#2e2e2f","scene":"own","weather":0,"accent":"#6c6c6c to #5d5d5d at 30"},"dark":{"scene":null,"pattern":"","sheet":"#0b0b0b","panel":"#131313","title":"#0b0b0b"},"scene":null,"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#123456'/></svg>","scene-dark":""}}}
+theme	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff' d='M3 3h4v4z'/></svg>"}}}
+sides	[false]
+under	["sheet"]
+whole false	{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#d7e8ef to #f6efe2 at 120","sidebar":"#d7e8ef to #f6efe2 at 120","preview":"#fbfdff","head":"#fbfdff","toolbar":"#fdfeff","card":"#fbfdff","quiet":"#4f6273","line":"#dfe3e7","selection":"#1f6fa8","glow":"#1f6fa8","patternColor":"#17293b","weatherColor":"#1f6fa8","panel":"#fdfeff"}
+legible false	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff' d='M3 3h4v4z'/></svg>"}}}
+other false	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff' d='M3 3h4v4z'/></svg>"},"dark":{"sheet":"#0f1f2e","window":"#061423 to #0a1928 at 120","text":"#deeff6","accent":"#67b3f0","folder":"#e69b3b","quiet":"#96abbe","red":"#ee5f50","weather":"petals"}}}
+repainted false	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#fefefe to #eeeeee at 30","text":"#101010","weather":"petals","glow":"#ff00ff","scene":"none"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff' d='M3 3h4v4z'/></svg>"}}}
+scene false false #101014	3691169859 947
+scene false false #f4f1ea	2760670658 669
+scene false false #203040 to #f0f0f0 at 20	2760670658 669
+scene false true #101014	2760670658 669
+scene false true #f4f1ea	2760670658 669
+scene false true #203040 to #f0f0f0 at 20	2760670658 669
+whole true	{"window":"#121214","sheet":"#1a1a1e","text":"#f2f2f5","accent":"#ec4699","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#121214","sidebar":"#121214","preview":"#1a1a1e","head":"#1a1a1e","toolbar":"#232327","card":"#1f1f23","quiet":"#9c9ca0","line":"#2e2e32","selection":"#ec4699","glow":"#ec4699","patternColor":"#f2f2f5","weatherColor":"#ec4699","panel":"#232327"}
+legible true	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff' d='M3 3h4v4z'/></svg>"}}}
+other true	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff' d='M3 3h4v4z'/></svg>"}}}
+repainted true	{"glint":"theme","version":1,"name":"Bay","mode":"light","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff' d='M3 3h4v4z'/></svg>"},"dark":{"text":"#101010","window":"#fefefe to #eeeeee at 30","glow":"#ff00ff","scene":"none"}}}
+scene true false #101014	2760670658 669
+scene true false #f4f1ea	2760670658 669
+scene true false #203040 to #f0f0f0 at 20	2760670658 669
+scene true true #101014	2760670658 669
+scene true true #f4f1ea	1099559905 672
+scene true true #203040 to #f0f0f0 at 20	1099559905 672
+swapped	{"glint":"theme","version":1,"name":"Bay","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"scene":"own","corners":"round","drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#fff' d='M3 3h4v4z'/></svg>"},"dark":{"sheet":"#0f1f2e","window":"#061423 to #0a1928 at 120","text":"#deeff6","accent":"#67b3f0","folder":"#e69b3b","quiet":"#96abbe","red":"#ee5f50","weather":"petals"}},"mode":"dark"}
+theme	{"glint":"theme","version":1,"name":"Tide","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+sides	[false,true]
+under	["sheet"]
+whole false	{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#0d9488","blue":"#2563eb","purple":"#8b5cf6","pink":"#ec4899","title":"#d7e8ef to #f6efe2 at 120","sidebar":"#d7e8ef to #f6efe2 at 120","preview":"#fbfdff","head":"#fbfdff","toolbar":"#fdfeff","card":"#fbfdff","quiet":"#4f6273","line":"#dfe3e7","selection":"#1f6fa8","glow":"#1f6fa8","patternColor":"#17293b","weatherColor":"#1f6fa8","panel":"#fdfeff"}
+legible false	{"glint":"theme","version":1,"name":"Tide","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+other false	{"glint":"theme","version":1,"name":"Tide","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"dark":{"window":"#061423 to #0a1928 at 120","sheet":"#0f1f2e","text":"#deeff6","accent":"#67b3f0","folder":"#e69b3b","quiet":"#96abbe","red":"#ee5f50","weather":"petals"}}}
+repainted false	{"glint":"theme","version":1,"name":"Tide","style":{"light":{"window":"#fefefe to #eeeeee at 30","text":"#101010","weather":"petals","glow":"#ff00ff","scene":"none"},"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+scene false false #101014	4058425504 325
+scene false false #f4f1ea	4058425504 325
+scene false false #203040 to #f0f0f0 at 20	4058425504 325
+scene false true #101014	4058425504 325
+scene false true #f4f1ea	4058425504 325
+scene false true #203040 to #f0f0f0 at 20	4058425504 325
+whole true	{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90","folder":"#f59e0b","red":"#ef4444","orange":"#f97316","yellow":"#eab308","green":"#10b981","teal":"#2dd4bf","blue":"#60a5fa","purple":"#8b5cf6","pink":"#ec4899","title":"#1d1116","sidebar":"#1d1116","preview":"#26171c","head":"#26171c","toolbar":"#2f2025","card":"#2b1c21","quiet":"#a59695","line":"#3a2a2e","selection":"#ff5c7a to #ffb347 at 90","glow":"#ff5c7a to #ffb347 at 90","patternColor":"#f7e9e4","weatherColor":"#ff5c7a to #ffb347 at 90","panel":"#2f2025"}
+legible true	{"glint":"theme","version":1,"name":"Tide","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+other true	{"glint":"theme","version":1,"name":"Tide","style":{"light":{"window":"#edded8","sheet":"#fdf3ef","text":"#342027","accent":"#d32854 to #d57522 at 90","weather":"petals"},"dark":{"window":"#1d1116","sheet":"#26171c","text":"#f7e9e4","accent":"#ff5c7a to #ffb347 at 90"}}}
+repainted true	{"glint":"theme","version":1,"name":"Tide","style":{"light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","quiet":"#4f6273","accent":"#1f6fa8","folder":"#d98e2b","red":"#c2352b","weather":"petals"},"dark":{"window":"#fefefe to #eeeeee at 30","text":"#101010","glow":"#ff00ff","scene":"none"}}}
+scene true false #101014	4058425504 325
+scene true false #f4f1ea	4058425504 325
+scene true false #203040 to #f0f0f0 at 20	4058425504 325
+scene true true #101014	4058425504 325
+scene true true #f4f1ea	4058425504 325
+scene true true #203040 to #f0f0f0 at 20	4058425504 325
+swapped	{"glint":"theme","version":1,"name":"Tide","style":{"light":{"window":"#edded8","sheet":"#fdf3ef","text":"#342027","accent":"#d32854 to #d57522 at 90","weather":"petals"},"dark":{"window":"#061423 to #0a1928 at 120","sheet":"#0f1f2e","text":"#deeff6","accent":"#67b3f0","folder":"#e69b3b","quiet":"#96abbe","red":"#ee5f50"}}}
+wheel -400	0 0 2.0000000000000004 0.68 0.5596
+wheel -30	0 0 1.75 0.68 0.5596
+wheel 0	0 0 1 0.69 0.5643
+wheel 14.5	0 0 1.1208333333333333 0.6803333333333333 0.5597566666666667
+wheel 29.999	0.11996000000000095 0 1.2499916666666668 0.6700006666666667 0.5549003133333333
+wheel 52	1 0.3090909090909091 1.4333333333333333 0.736 0.58592
+wheel 60	0.6799999999999999 0.4545454545454546 1.5 0.76 0.5972
+wheel 77	0 0.7636363636363637 1.6416666666666666 0.8053333333333333 0.6185066666666666
+wheel 90	0 1 1.75 0.84 0.6348
+wheel 118	0 0.49090909090909096 1.9833333333333334 0.84 0.6348
+wheel 180	0 0 3 0.8 0.616
+wheel 251.25	0 0 3.71875 0.73125 0.5836874999999999
+wheel 359.9	0 0 1.0025000000000017 0.6899666666666666 0.5642843333333333
+wheel 360	0 0 1 0.69 0.5643
+wheel 725.5	0 0 1.0458333333333334 0.6863333333333334 0.5625766666666667
+drawing	["<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#FFD27A'/><stop offset='1' stop-color='#ff7a3c'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#0b1026\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#1c2b4a\" d=\"M0 12h40v8z\"/><path stroke=\"#9fb4d8\" fill=\"#ABC\" d=\"M2 2h3\"/></g></svg>"]
+redrawn	{"made":{"one":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#ff8c55'/><stop offset='1' stop-color='#ff5428'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#7d262d\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#8c3941\" d=\"M0 12h40v8z\"/><path stroke=\"#db7f83\" fill=\"#e0827c\" d=\"M2 2h3\"/></g></svg>","two":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id=\"fall\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#000\"/></linearGradient><radialGradient id='sun'><stop stop-color='#ff8c55'/><stop offset='1' stop-color='#ff5428'/></radialGradient><linearGradient id=\"bare\"/></defs><MASK id=\"veil\"><rect fill=\"url(#fall)\" width=\"40\" height=\"20\"/></MASK><rect fill=\"#7d262d\" width=\"40\" height=\"20\"/><circle fill=\"url(#sun)\" cx=\"30\" cy=\"6\" r=\"4\"/><g mask=\"url(#veil)\"><path fill=\"#8c3941\" d=\"M0 12h40v8z\"/><path stroke=\"#db7f83\" fill=\"#e0827c\" d=\"M2 2h3\"/></g></svg>#e0827c"},"heard":["#FFD27A","#ff7a3c","#0b1026","#1c2b4a","#9fb4d8","#AABBCC","#aabbcc"]}
+drawing	["<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"]
+redrawn	{"made":{"one":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#eb9187' d='M0 9h40v9z'/><path fill='#ffa89b' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","two":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#eb9187' d='M0 9h40v9z'/><path fill='#ffa89b' d='M3 3h4v4z'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>#e0827c"},"heard":["#b9d9e6","#ffffff","#aabbcc"]}
+drawing	["<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path id='abc' fill='#abc' stroke='#AABBCC'/><use href='#abc' fill='url(#abc)'/></svg>"]
+redrawn	{"made":{"one":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path id='abc' fill='#e0827c' stroke='#e0827c'/><use href='#abc' fill='url(#abc)'/></svg>","two":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path id='abc' fill='#e0827c' stroke='#e0827c'/><use href='#abc' fill='url(#abc)'/></svg>#e0827c"},"heard":["#aabbcc","#AABBCC"]}
+drawing	["#abc #abcd #abcde #abcdef #abcdefa #12g #123_ #1234567 x#fff. (#fff) HREF=\"#fff\" href= #fff href=\n#eee href=\u2028#ddd href=\ud83d\ude00#ccc hrefs='#bbb' \u00e9#aaa (\n#999 #FfF #fFf <0> <1> <01> <22> <x> <3"]
+redrawn	{"made":{"one":"#e0827c #abcd #abcde #e48c8d #abcdefa #12g #123_ #1234567 x#ffa89b. (#fff) HREF=\"#fff\" href= #fff href=\n#ff9b8c href=\u2028#f99182 href=\ud83d\ude00#f0897a hrefs='#e78072' \u00e9#dd786a (\n#d47062 #ffa89b #ffa89b undefined undefined undefined undefined <x> <3","two":"#e0827c #abcd #abcde #e48c8d #abcdefa #12g #123_ #1234567 x#ffa89b. (#fff) HREF=\"#fff\" href= #fff href=\n#ff9b8c href=\u2028#f99182 href=\ud83d\ude00#f0897a hrefs='#e78072' \u00e9#dd786a (\n#d47062 #ffa89b #ffa89b undefined undefined undefined undefined <x> <3#e0827c"},"heard":["#aabbcc","#abcdef","#ffffff","#eeeeee","#dddddd","#cccccc","#bbbbbb","#aaaaaa","#999999","#FFffFF","#ffFFff"]}
+drawing	["<mask>one #111</mask><masks>#222</mask><MASK a>#333</Mask> <mask b>#444 <linearGradient id='x'>#555</linearGradient></mask><mask c fill='url(#y)'/> </mask><linearGradient id=\"y\">#666</lineargradient><radialGradient xid='y' id='z'>#777</radialGradient><linearGradient>>#888</linearGradient><radialGradient id='y'/>#999</radialGradient><linearGradient data-id='y' id='q'>#aaa</linearGradient><mask d fill='url(#undefined)'>#bbb</mask><linearGradient nothing>#ccc</linearGradient><linearGradients id='y'>#ddd</linearGradients><0> <5> <9>"]
+redrawn	{"made":{"one":"<mask>one #111</mask><masks>#8c2e25</mask><MASK a>#333</Mask> <mask b>#444 <linearGradient id='x'>#555</linearGradient></mask><mask c fill='url(#y)'/> </mask><linearGradient id=\"y\">#666</lineargradient><radialGradient xid='y' id='z'>#c15e51</radialGradient><linearGradient>>#888</linearGradient><radialGradient id='y'/>#d47062</radialGradient><linearGradient data-id='y' id='q'>#aaa</linearGradient><mask d fill='url(#undefined)'>#bbb</mask><linearGradient nothing>#ccc</linearGradient><linearGradients id='y'>#f99182</linearGradients><mask>one #111</mask> <linearGradient id=\"y\">#666</lineargradient> undefined","two":"<mask>one #111</mask><masks>#8c2e25</mask><MASK a>#333</Mask> <mask b>#444 <linearGradient id='x'>#555</linearGradient></mask><mask c fill='url(#y)'/> </mask><linearGradient id=\"y\">#666</lineargradient><radialGradient xid='y' id='z'>#c15e51</radialGradient><linearGradient>>#888</linearGradient><radialGradient id='y'/>#d47062</radialGradient><linearGradient data-id='y' id='q'>#aaa</linearGradient><mask d fill='url(#undefined)'>#bbb</mask><linearGradient nothing>#ccc</linearGradient><linearGradients id='y'>#f99182</linearGradients><mask>one #111</mask> <linearGradient id=\"y\">#666</lineargradient> undefined#e0827c"},"heard":["#222222","#777777","#999999","#dddddd","#aabbcc"]}
+drawing	["<mask>#111</mask><mask>#111</mask>#111<mask>#111"]
+redrawn	{"made":{"one":"<mask>#111</mask><mask>#111</mask>#80231a<mask>#80231a","two":"<mask>#111</mask><mask>#111</mask>#80231a<mask>#80231a#e0827c"},"heard":["#111111","#aabbcc"]}
+drawing	[""]
+redrawn	{"made":{"one":"","two":"#e0827c"},"heard":["#aabbcc"]}
+seed 1	3658822119 497 1042023733 480 1466934556
+seed 2	4010271216 393 1341514097 430 2581452079
+seed 3	2839930354 467 1226082095 470 201758649
+seed 4	3262999630 465 3584995677 449 1004247021
+seed 5	4000855702 387 1386204541 425 2519248477
+seed 6	1736417274 431 1704876233 450 3754614689
+seed 7	683478231 467 2716405325 466 2208856076
+seed 8	1836375361 503 1279046959 538 4205801596
+seed 9	1168822868 361 2092754605 378 4160732115
+seed 10	2207459168 465 1527814791 447 3683771007
+seed 11	3123489786 501 3210247529 428 2520141137
+seed 12	2667278114 463 1425903052 483 1664664745
+seed 13	1873707552 397 15042276 447 560094415
+seed 14	2917405297 465 2183391529 431 2306090572
+seed 15	3801324976 535 455870255 466 809767327
+seed 16	3752911418 452 483802337 451 1732985313
+seed 17	54629978 399 116110258 431 26977713
+seed 18	3691362226 497 3157702695 499 736065753
+seed 19	3733869686 391 2751979505 448 2342056765
+seed 20	2125609939 395 2162531091 450 3550463182
+seed 21	3367241136 399 862439548 417 1201551775
+seed 22	2927859918 463 568018292 394 944367981
+seed 23	137225593 431 3281011470 394 4107759302
+seed 24	187707941 323 4083143391 357 2097365416
+seed 25	1993284377 467 2740062897 429 2151874534
+seed 26	2819917607 467 816438427 466 2949528586
+seed 27	1605608739 429 1192235446 446 7115336
+seed 28	533610557 431 3957620773 414 1597993504
+seed 29	4011024716 463 1260569677 409 2326238939
+seed 30	1348378087 463 1012495474 501 1260798922
+seed 31	1868442016 535 1296758391 519 3616192591
+seed 32	3267012909 501 972253868 482 169496560
+seed 33	977040581 397 699329525 322 398332418
+seed 34	1192801059 501 1416860349 465 1643463294
+seed 35	627818436 541 164222641 538 3950356035
+seed 36	750452093 518 2401573441 518 453515104
+seed 37	3292023704 435 921831108 397 3987572567
+seed 38	675513237 444 3210835996 445 1633445368
+seed 39	1752743949 501 3543392693 482 1830686266
+seed 40	4198393932 401 111448009 451 2182332851
+seed 41	1051287352 357 1915101000 338 2564445047
+seed 42	3624919819 431 151479079 410 560627014
+seed 43	1950221009 429 794482296 449 1415078062
+seed 44	3419420020 501 2601500773 434 1034593723
+seed 45	2893053143 501 4165655682 467 2471389196
+seed 46	3411456237 355 4291896632 358 3532734896
+seed 47	2864402796 501 2379468306 445 2912236923
+seed 48	2311842551 431 311175151 465 168737914
+seed 49	3248439449 433 2143030063 503 349940070
+seed 50	3265509933 429 1243365835 448 2049202928
+seed 51	893063301 321 2577216991 447 1255436226
+seed 52	2606208768 429 1383006849 412 2482067743
+seed 53	2061342463 431 2064365245 431 3387630372
+seed 54	248320761 518 3633703464 519 3664571284
+seed 55	660274533 435 2287672049 416 92925986
+seed 56	3868274693 327 1527629759 400 260663432
+seed 57	4164488555 395 1181785757 412 2757407968
+seed 58	2709250312 448 4207960692 429 2693394311
+seed 59	3830799253 359 2804052914 432 4116261650
+seed 60	1404169079 361 743929796 356 3277941242
+seed 61	298294660 433 2683186476 465 3722981635
+seed 62	619551729 393 2926268434 432 1745979084
+seed 63	354675909 461 3855075888 445 1583925762
+seed 64	789647908 505 1490196524 432 3264312715
+seed 65	1578061304 507 4193668846 523 2191209015
+seed 66	2135283344 395 700712805 413 3595566031
+seed 67	947120173 465 1115240184 502 4056738138
+seed 68	1694655955 482 53466992 413 3381179086
+seed 69	1729903441 395 2796009864 429 105571630
+seed 70	2238965645 391 257908151 413 1672270928
+seed 71	3411607265 507 3962568083 485 1581182462
+seed 72	2793308270 397 3432278258 395 3467631117
+seed 73	1977174053 467 1831094154 465 3012615394
+seed 74	466398906 469 68452673 436 3305730913
+seed 75	2462865162 391 749008087 412 3626585697
+seed 76	50060691 359 1477826478 416 3166000014
+seed 77	965455290 361 3977589536 358 4167288849
+seed 78	3238496273 429 401913313 432 853397356
+seed 79	2845591661 433 3047075803 465 954824602
+seed 80	3799681121 427 423763395 445 125684252
+seed 81	2411994193 465 352470374 466 3058556462
+seed 82	1596991737 431 1345058356 430 2977676692
+seed 83	170597904 395 414985899 410 2607575551
+seed 84	820188012 467 2101336024 449 1240778835
+seed 85	375450752 505 1058292593 504 70708271
+seed 86	2958251186 429 1642017464 428 3987949529
+seed 87	694608021 433 4162847344 484 3789891602
+seed 88	2000308570 467 881231433 447 1278818177
+seed 89	3551906567 431 605286047 483 25771452
+seed 90	3367720435 497 1351112616 501 4191119214
+seed 91	951579288 469 1263151014 451 846648919
+seed 92	3392191965 469 2886194117 485 562395072
+seed 93	747930135 359 3792712805 392 2712036940
+seed 94	1087041896 467 3428463149 470 343632743
+seed 95	3819534623 537 1615593633 519 2338840516
+seed 96	806425264 518 1797591700 463 1380695023
+seed 97	1322101618 535 2006092185 465 3377324345
+seed 98	1867594089 361 3053567628 376 3547111588
+seed 99	791546108 471 818225368 436 626485323
+seed 100	3652954854 469 2449403126 466 4074226533
+seed 101	2801527884 425 453434104 425 1416047067
+seed 102	3089956487 469 50474324 471 2523055978
+seed 103	1193098691 357 3099983637 375 1195928168
+seed 104	2216661217 435 947708152 413 4190130076
+seed 105	8728126 473 3726740092 472 95330709
+seed 106	2684147354 507 3199864661 490 1587738817
+seed 107	92254220 501 3691798682 397 651404955
+seed 108	2529856021 469 2817029661 429 263337336
+seed 109	2723698448 365 261744702 382 2915369727
+seed 110	2383772547 473 2570595039 434 21610078
+seed 111	871582793 437 53422372 379 246694934
+seed 112	2071200554 245 600434418 375 2037365809
+seed 113	1067196654 363 1556641080 431 1462521029
+seed 114	1143355293 471 3740410540 471 3495164800
+seed 115	1384812804 431 778915925 429 685439107
+seed 116	311479445 448 1258029200 484 1715362040
+seed 117	1858181493 397 881335763 430 2301084658
+seed 118	2685939411 365 3676756400 469 3727697358
+seed 119	2026206269 501 1436025282 445 1523656170
+seed 120	2471673533 435 2005501689 451 405203360
+seed 121	261292312 486 765002011 411 548290775
+seed 122	1601176654 473 3443050490 489 2209325037
+seed 123	587820873 503 1213866619 447 1102556950
+seed 124	3498744797 423 3581833776 409 521494976
+seed 125	3387510900 399 3227050426 451 3358184435
+seed 126	1152770591 459 2422058397 480 763822338
+seed 127	4149920838 471 4266519555 434 335560909
+seed 128	1764261798 387 990786135 444 4167249957
+seed 129	3126043897 433 4288508560 469 1029186118
+seed 130	3859574268 539 2856379090 449 2848697603
+seed 131	3813737043 465 2981778078 483 1526368632
+seed 132	421894112 467 2748535254 415 3852492799
+seed 133	4214358635 389 2383938029 412 1738580448
+seed 134	2389754161 395 3051130874 376 3282562316
+seed 135	1509505649 429 2311851958 449 1584090830
+seed 136	3319228435 461 3241780519 426 1041895182
+seed 137	3628431718 393 2103990824 395 303539821
+seed 138	3860785341 501 1608008646 469 2586040224
+seed 139	255459911 467 3395525473 484 84442620
+seed 140	3329409419 401 3320610022 383 297669830
+seed 141	1317209257 535 456826637 481 360152694
+seed 142	2604994180 391 337051625 429 3083999467
+seed 143	3594022847 448 2739924740 411 1741395940
+seed 144	1289983293 467 2164535897 394 1187621152
+seed 145	1662713405 501 2042949369 447 2748817386
+seed 146	1327074786 518 3307001747 481 1301437289
+seed 147	4270186992 467 1854558571 448 2281799391
+seed 148	4210105607 393 2036978541 432 1317543658
+seed 149	2777354315 535 3452253463 520 3792995264
+seed 150	1785468696 505 766829552 413 1596188471
+seed 151	154082563 471 1828980085 411 3188588968
+seed 152	3664764785 425 2176256874 425 496174412
+seed 153	2310149772 435 3729206876 469 2632100123
+seed 154	1851830136 429 4255477980 450 3950789143
+seed 155	2800981703 535 3777240242 465 2955869820
+seed 156	4283382264 501 2331800549 502 547487127
+seed 157	1535415917 463 2407307772 463 4013757850
+seed 158	1102147176 410 4170471607 410 3313949287
+seed 159	3844368459 395 4261313823 431 3999144896
+seed 160	2604926892 357 1159027935 413 2340313491
+seed 161	2235665628 469 4135595679 485 337705515
+seed 162	3495513148 355 3677386668 378 1772293187
+seed 163	2316491564 465 1332472729 432 1986673979
+seed 164	2777778282 556 2459965303 485 2423266161
+seed 165	1232146287 497 1509830293 500 3946049428
+seed 166	38496472 393 3159210170 449 2884874487
+seed 167	2377755427 435 3416285889 485 1731668040
+seed 168	2162121944 395 4119134288 431 1627352311
+seed 169	1932006317 573 3749961326 554 1608394970
+seed 170	3704209297 501 2916004641 446 596576748
+seed 171	785589670 467 1356575020 380 2305364909
+seed 172	116860933 461 1915649712 431 3502280840
+seed 173	470816752 361 2830690625 416 1817494751
+seed 174	1357109535 505 3758871234 520 3920940546
+seed 175	3016729495 435 2159487275 450 2570693580
+seed 176	1921852848 469 3674953384 454 2581167343
+seed 177	3228828388 393 3261977606 466 3810345955
+seed 178	3077402565 374 1529657319 430 1703348040
+seed 179	402970207 393 2359957472 447 2340850180
+seed 180	4288836064 518 2268363116 483 2652626431
+seed 181	307755607 393 427406149 413 3883837836
+seed 182	2520237135 467 3344136255 433 1541013074
+seed 183	350109093 459 3672400362 464 1437718114
+seed 184	2067224553 535 3801150326 501 1822947364
+seed 185	108836341 488 1457719949 431 3697577074
+seed 186	3063772954 473 94864974 471 2364311105
+seed 187	2822782534 433 805415289 467 1798646477
+seed 188	2991801720 501 3430773789 520 1443730455
+seed 189	82296587 429 3833051959 429 739559808
+seed 190	2533622490 488 1676103442 487 1566025729
+seed 191	286903483 397 3552902989 416 643432752
+seed 192	2712446631 463 455313991 466 1450241674
+seed 193	1563625437 471 388598001 470 375098890
+seed 194	1992874406 501 2960639361 482 2919050789
+seed 195	806342343 425 893741940 463 2558555772
+seed 196	1332698121 535 2480469232 481 3613287236
+seed 197	2006692366 365 2886684795 398 2649762917
+seed 198	3658176034 444 2470201803 447 430367145
+seed 199	368968946 505 3877187724 487 845389497
+seed 200	3837547279 435 1811423667 451 607816722
