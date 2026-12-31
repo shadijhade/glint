@@ -1,5 +1,6 @@
 //! Pictures: how sharp they are held, zooming and moving them, their tools, and the ones nobody can draw.
 
+mod corner;
 mod words;
 
 use super::*;

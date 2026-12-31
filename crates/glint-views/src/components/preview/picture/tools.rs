@@ -2,7 +2,7 @@
 //! rest of them.
 
 use super::viewport::Zoom;
-use super::{Load, PictureView, Ready};
+use super::{Load, PictureView, Ready, say_copied};
 use crate::components::menus::{Entry, Node, Opens};
 use crate::components::preview::more;
 use crate::components::preview::previewer::Previewer as _;
@@ -124,7 +124,7 @@ impl PictureView {
 
     /// The tools there are for this picture, most used first. The colors lens is the first while it is on: that is
     /// where it is turned off.
-    fn tools_for(&self, ready: &Ready) -> Vec<Tool> {
+    pub(super) fn tools_for(&self, ready: &Ready) -> Vec<Tool> {
         let mut tools = Vec::new();
         if self.rotatable() {
             tools.push(Tool::Rotate);
@@ -208,7 +208,7 @@ impl PictureView {
     }
 
     /// The icon of `tool`, which turns while it is at work, and its name.
-    fn look(&self, tool: Tool) -> (IconName, SharedString) {
+    pub(super) fn look(&self, tool: Tool) -> (IconName, SharedString) {
         let (glyph, name) = match tool {
             Tool::Rotate => (IconName::RotateCwSquare, t!("Rotate")),
             Tool::Colors if self.colors && self.playback.is_some() && self.sharpening.is_some() => {
@@ -225,28 +225,13 @@ impl PictureView {
 
     /// `tool` as a button of the row.
     fn chip(&self, tool: Tool, cx: &Context<Self>) -> Button {
-        let (id, hint) = match tool {
-            Tool::Rotate => (
-                "preview-rotate",
-                t!("Turn it a quarter clockwise, in place (a photo keeps its quality: only its orientation changes)"),
-            ),
-            Tool::Colors => (
-                "preview-colors",
-                t!("A magnifier that shows each pixel's color: click the picture to copy it (#RRGGBB)"),
-            ),
-            Tool::Copy => (
-                "preview-copy-picture",
-                t!("Copy the picture itself, to paste it in a chat or a document"),
-            ),
-            Tool::CopyText => (
-                "preview-copy-text",
-                t!("Copy the text in this picture, read by Windows' OCR"),
-            ),
-            Tool::Wallpaper => ("preview-wallpaper", t!("Set as desktop background")),
-            Tool::Backdrop => (
-                "preview-backdrop",
-                t!("What shows through a transparent picture: checks, dark or light"),
-            ),
+        let id = match tool {
+            Tool::Rotate => "preview-rotate",
+            Tool::Colors => "preview-colors",
+            Tool::Copy => "preview-copy-picture",
+            Tool::CopyText => "preview-copy-text",
+            Tool::Wallpaper => "preview-wallpaper",
+            Tool::Backdrop => "preview-backdrop",
         };
         let (glyph, name) = self.look(tool);
         // The backdrop's icon says what it is, so its label is only which it is.
@@ -255,7 +240,7 @@ impl PictureView {
         } else {
             name.clone()
         };
-        let chip = tool_button(id, glyph, name, hint)
+        let chip = tool_button(id, glyph, name, hint(tool))
             .label(label)
             .disabled(self.busy(tool))
             .on_click(cx.listener(move |this, _, window, cx| this.run(tool, window, cx)));
@@ -274,7 +259,7 @@ impl PictureView {
                 self.pointer = None;
                 cx.notify();
             }
-            Tool::Copy => self.copy(window, cx),
+            Tool::Copy => self.copy(say_copied, window, cx),
             Tool::CopyText => self.copy_text(window, cx),
             Tool::Wallpaper => self.set_wallpaper(window, cx),
             Tool::Backdrop => {
@@ -348,6 +333,20 @@ impl PictureView {
             },
         );
         cx.notify();
+    }
+}
+
+/// What the tooltip of `tool` says.
+pub(super) fn hint(tool: Tool) -> SharedString {
+    match tool {
+        Tool::Rotate => {
+            t!("Turn it a quarter clockwise, in place (a photo keeps its quality: only its orientation changes)")
+        }
+        Tool::Colors => t!("A magnifier that shows each pixel's color: click the picture to copy it (#RRGGBB)"),
+        Tool::Copy => t!("Copy the picture itself, to paste it in a chat or a document"),
+        Tool::CopyText => t!("Copy the text in this picture, read by Windows' OCR"),
+        Tool::Wallpaper => t!("Set as desktop background"),
+        Tool::Backdrop => t!("What shows through a transparent picture: checks, dark or light"),
     }
 }
 

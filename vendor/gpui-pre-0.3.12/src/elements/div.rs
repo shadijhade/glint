@@ -808,6 +808,13 @@ pub trait InteractiveElement: Sized {
         self
     }
 
+    /// Glint: assigns this element to a group as [`group`](Self::group) does. The pointer is on this one also while it is
+    /// on something in it that takes the mouse ([`occlude`](Self::occlude)), as it is in CSS.
+    fn group_around(mut self, group: impl Into<SharedString>) -> Self {
+        self.interactivity().group_is_around = true;
+        self.group(group)
+    }
+
     /// Assign this element an ID, so that it can be used with interactivity
     fn id(mut self, id: impl Into<ElementId>) -> Stateful<Self> {
         self.interactivity().element_id = Some(id.into());
@@ -2250,6 +2257,10 @@ pub struct Interactivity {
     /// Glint: how high the rows are that a notch of the wheel goes by, in a list of short ones (see `wheel_glide`).
     pub(crate) wheel_row: Option<Pixels>,
     pub(crate) group: Option<SharedString>,
+    /// Glint: whether the pointer is on the group also where something in it takes the mouse (see `group_around`).
+    pub(crate) group_is_around: bool,
+    /// Glint: the hitbox that tells so, over all that is in the group.
+    pub(crate) group_hitbox: Option<HitboxId>,
     /// The base style of the element, before any modifications are applied
     /// by focus, active, etc.
     pub base_style: Box<StyleRefinement>,
@@ -2527,6 +2538,11 @@ impl Interactivity {
                                     f(&style, scroll_offset, hitbox, window, cx)
                                 })
                             });
+                            // Glint: it lies over what takes the mouse in the group, and lets the mouse through to it.
+                            if self.group_is_around {
+                                let over = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+                                self.group_hitbox = Some(over.id);
+                            }
                             (result, element_state)
                         },
                     )
@@ -2711,7 +2727,8 @@ impl Interactivity {
                                             }
 
                                             if let Some(group) = self.group.clone() {
-                                                GroupHitboxes::push(group, hitbox.id, cx);
+                                                let hitbox = self.group_hitbox.unwrap_or(hitbox.id);
+                                                GroupHitboxes::push(group, hitbox, cx);
                                             }
 
                                             if let Some(area) = self.window_control {

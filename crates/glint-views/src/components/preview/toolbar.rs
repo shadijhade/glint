@@ -63,13 +63,18 @@ pub(super) fn tool_button(id: impl Into<ElementId>, glyph: IconName, name: Share
 
 /// The buttons over a text, to be placed [`in_corner`].
 pub(super) fn corner_tools(id: &'static str, cx: &App) -> impl IntoElement + ParentElement + use<> {
-    let t = theme::tokens(cx);
-    row_start()
+    corner_plate(cx)
         .id(id)
         .role(Role::Toolbar)
         .aria_label(t!("Text tools"))
         .test_support()
         .occlude()
+}
+
+/// What buttons stand on that lie over the corner of a preview, which doesn't show through it.
+pub(super) fn corner_plate(cx: &App) -> Div {
+    let t = theme::tokens(cx);
+    row_start()
         .gap(space(0.5))
         .p(space(0.5))
         .rounded(theme::size::RADIUS)

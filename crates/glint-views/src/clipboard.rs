@@ -113,12 +113,7 @@ impl RenderOnce for CopyButton {
             size,
         } = self;
         let check = window.use_keyed_state((id.clone(), "check"), cx, |_, _| Check::default());
-        let (icon, tooltip) = if check.read(cx).shown {
-            // For translators: a copy button's tooltip for a moment after it was pressed.
-            (IconName::Check, t!("Copied"))
-        } else {
-            (IconName::Copy, name.clone())
-        };
+        let (icon, tooltip) = check.read(cx).or(IconName::Copy, name.clone());
         Button::new(id)
             .ghost()
             .compact()
@@ -136,17 +131,27 @@ impl RenderOnce for CopyButton {
     }
 }
 
-/// The check of a [`CopyButton`].
+/// The check of a button that copies, such as a [`CopyButton`]: for a moment it is in the place of the button's icon.
 #[derive(Default)]
-struct Check {
+pub(crate) struct Check {
     shown: bool,
     /// Takes it away.
     over: Keep<Task<()>>,
 }
 
 impl Check {
+    /// The icon and the tooltip the button has now: the check while it is shown, or else `icon` and `tooltip`.
+    pub(crate) fn or(&self, icon: IconName, tooltip: SharedString) -> (IconName, SharedString) {
+        if self.shown {
+            // For translators: a copy button's tooltip for a moment after it was pressed.
+            (IconName::Check, t!("Copied"))
+        } else {
+            (icon, tooltip)
+        }
+    }
+
     /// Shows the check for a moment after a copy. After one that didn't happen none stays from an earlier one.
-    fn show(&mut self, copied: bool, cx: &mut Context<Self>) {
+    pub(crate) fn show(&mut self, copied: bool, cx: &mut Context<Self>) {
         self.shown = copied;
         self.over.hold(copied.then(|| {
             cx.spawn(async move |this, cx| {

@@ -2,6 +2,8 @@
 //! tools lie over it while the pointer is on the preview, or the keyboard on one of them.
 
 use super::Place;
+use super::toolbar::{corner_plate, in_corner};
+use crate::i18n;
 use crate::kit::prelude::*;
 use crate::theme::glass::{OnPane as _, Pane};
 use crate::theme::{self, Ground};
@@ -15,6 +17,8 @@ pub(super) struct Room {
     place: Option<Place>,
     /// Around the tools, which stay while one of them has the keyboard.
     tools: FocusHandle,
+    /// Around what lies over the corner, which stays in the same way.
+    corner: FocusHandle,
 }
 
 impl Room {
@@ -22,6 +26,7 @@ impl Room {
         Room {
             place: None,
             tools: cx.focus_handle(),
+            corner: cx.focus_handle(),
         }
     }
 
@@ -42,24 +47,33 @@ impl Room {
 
     /// `preview`, whose tools come as the pointer does ([`Room::with_the_pointer`]).
     pub(super) fn around<E: InteractiveElement + Styled>(preview: E) -> E {
-        preview.relative().group(AROUND)
+        preview.relative().group_around(AROUND)
     }
 
     /// `tools`, there while the pointer is on the preview around them or the keyboard on one of them.
     pub(super) fn with_the_pointer(&self, tools: Div, window: &Window, cx: &App) -> Stateful<Div> {
-        let stay = self.tools.contains_focused(window, cx);
-        tools
-            .id("preview-tools-with-the-pointer")
-            .track_focus(&self.tools)
-            .when(!stay, |tools| {
-                tools.opacity(0.).group_hover(AROUND, |style| style.opacity(1.))
-            })
+        with_the_pointer(tools.id("preview-tools-with-the-pointer"), &self.tools, window, cx)
+    }
+
+    /// `tool` over the upper right corner of the preview, the left one in an Arabic window, there with the pointer
+    /// however much room there is.
+    pub(super) fn over_the_corner(&self, tool: impl IntoElement, window: &Window, cx: &App) -> Stateful<Div> {
+        let plate = corner_plate(cx)
+            .id("preview-corner")
+            .test_support()
+            // The wheel goes on to the preview: there is nothing to scroll here.
+            .block_mouse_except_scroll()
+            .child(tool);
+        let corner = in_corner(plate, i18n::is_rtl()).id("preview-corner-with-the-pointer");
+        with_the_pointer(corner, &self.corner, window, cx)
     }
 
     /// `tools` on a small plate over the foot of the preview, there with the pointer.
     pub(super) fn over_the_foot(&self, tools: impl IntoElement, window: &Window, cx: &App) -> Stateful<Div> {
         let t = theme::tokens(cx);
         let plate = div()
+            .id("preview-foot")
+            .test_support()
             .occlude()
             .max_w_full()
             .px(space(1.5))
@@ -79,4 +93,13 @@ impl Room {
             .justify_center();
         self.with_the_pointer(foot.child(plate), window, cx)
     }
+}
+
+/// `tools`, there while the pointer is on the preview around them, or the keyboard on one of them, which `focus` is
+/// around.
+fn with_the_pointer(tools: Stateful<Div>, focus: &FocusHandle, window: &Window, cx: &App) -> Stateful<Div> {
+    let stay = focus.contains_focused(window, cx);
+    tools.track_focus(focus).when(!stay, |tools| {
+        tools.opacity(0.).group_hover(AROUND, |style| style.opacity(1.))
+    })
 }

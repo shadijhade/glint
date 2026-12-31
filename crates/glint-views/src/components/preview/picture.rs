@@ -12,6 +12,7 @@
 //! (`ahead`).
 
 pub(super) mod ahead;
+mod corner;
 mod decode;
 mod draw;
 mod loupe;
@@ -824,14 +825,14 @@ impl PictureView {
         .detach();
     }
 
-    /// Copy picture: the picture itself, to the clipboard.
-    fn copy(&mut self, window: &Window, cx: &mut Context<Self>) {
+    /// Copy picture: the picture itself, to the clipboard. Once it is there, `say` says so.
+    fn copy(&mut self, say: impl FnOnce(&mut Window, &mut App) + 'static, window: &Window, cx: &mut Context<Self>) {
         if self.copying.is_some() {
             return;
         }
         self.copying = Some(Tool::Copy);
         cx.notify();
-        let copying = copy_picture(&self.entry.path, window, cx);
+        let copying = copy_and_say(&self.entry.path, say, window, cx);
         cx.spawn(async move |this, cx| {
             copying.await;
             this.update(cx, |this, cx| {
@@ -902,14 +903,33 @@ impl PictureView {
 /// "Copy picture": puts the picture in the file at `path` on the clipboard, to be pasted into a chat or a document as a
 /// picture, and says that it is there or why it isn't. It gets there even if the window closes meanwhile.
 pub fn copy_picture(path: &Path, window: &Window, cx: &mut App) -> Task<()> {
+    copy_and_say(path, say_copied, window, cx)
+}
+
+/// Copies the picture as [`copy_picture`] does, with `say` to say that it is on the clipboard.
+fn copy_and_say(
+    path: &Path,
+    say: impl FnOnce(&mut Window, &mut App) + 'static,
+    window: &Window,
+    cx: &mut App,
+) -> Task<()> {
     let copying = (sources(cx).copy)(path);
     window.spawn(cx, async move |cx| {
-        let notice = match copying.await {
-            Ok(()) => Notification::success(t!("Copied the picture")),
-            Err(error) => Notification::error(error.to_string()).title(t!("Couldn't copy the picture")),
-        };
-        cx.update(|window, cx| window.push_notification(notice, cx)).ok();
+        let copied = copying.await;
+        cx.update(|window, cx| match copied {
+            Ok(()) => say(window, cx),
+            Err(error) => {
+                let notice = Notification::error(error.to_string()).title(t!("Couldn't copy the picture"));
+                window.push_notification(notice, cx);
+            }
+        })
+        .ok();
     })
+}
+
+/// Says in a notice that a picture is on the clipboard.
+fn say_copied(window: &mut Window, cx: &mut App) {
+    window.push_notification(Notification::success(t!("Copied the picture")), cx);
 }
 
 impl Focusable for PictureView {

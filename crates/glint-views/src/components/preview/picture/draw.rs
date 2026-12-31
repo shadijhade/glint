@@ -190,19 +190,21 @@ impl Render for PictureView {
         self.measure(window);
         self.keep_sharp(window, cx);
         self.sync_playback(window, cx);
-        let tools = match &self.load {
+        let (tools, copy) = match &self.load {
             Load::Failed(trouble) => {
                 let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.again(window, cx)));
                 let offer = trouble.lacks().and_then(|_| self.stet_offer(cx));
                 return cant_show(&self.entry, told, cx).children(offer).into_any_element();
             }
-            Load::Loading => None,
+            Load::Loading => (None, None),
             Load::Ready(ready) => {
+                let copy = self.copy_button(ready, window, cx);
                 let (tools, in_row) = self.tools(ready, window, cx);
                 self.in_row = in_row;
-                Some(tools)
+                (Some(tools), copy)
             }
         };
+        let copy = copy.map(|copy| self.room.over_the_corner(copy, window, cx));
         let loupe = self.pointer.and_then(|at| self.loupe(at));
         let little = self.room.is_little(cx);
         // Quick Look's box has the picture's shape: the picture goes to its edges, and the tools are alone in their row.
@@ -227,7 +229,15 @@ impl Render for PictureView {
             .gap(space(gap))
             .p(space(padding))
             .on_key_down(cx.listener(Self::on_key_down))
-            .child(div().relative().flex_1().min_h_0().w_full().child(Self::in_space(cx)))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(Self::in_space(cx))
+                    .children(copy),
+            )
             .children(tools)
             .children(loupe.map(|loupe| loupe.draw(cx)))
             .children(self.menu.as_ref().map(OpenMenu::layer))

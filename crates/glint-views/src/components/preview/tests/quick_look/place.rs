@@ -114,6 +114,9 @@ fn the_box_is_dragged_by_its_header_and_by_a_picture_in_it(cx: &mut TestAppConte
     let moved = env.bounds("quick-look");
     assert_eq!(moved, start + point(px(-100.), px(60.)));
     let on_picture = env.drawn().center();
+    let on_button = env.in_look("preview-corner").expect("it is there").center();
+    env.drag(on_button, point(px(-50.), px(40.)));
+    assert_eq!(env.bounds("quick-look"), moved, "a button over the picture is pressed");
     env.drag(on_picture, point(px(150.), px(-40.)));
     let moved = env.bounds("quick-look");
     assert_eq!(moved, start + point(px(50.), px(20.)));
