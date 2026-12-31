@@ -34,6 +34,7 @@ pub mod letters;
 pub mod math;
 pub mod mix;
 pub mod modes;
+pub mod moments;
 pub mod options;
 pub mod palette;
 pub mod pasted;

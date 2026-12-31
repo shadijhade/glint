@@ -15,6 +15,7 @@ use crate::making::poster::drawings::{Use, box_of, drawing_for, placed};
 use crate::making::poster::look::{
     ANY, DOWN, Look, Room, clipped, cornered, disc, filled, laid, painted, rect, round_of, shaded,
 };
+use crate::making::poster::still::specks_on;
 use crate::making::poster::words::{At, wide_of};
 use glint_model::num::nearest_f64;
 
@@ -390,7 +391,8 @@ fn said_in(frame: &Frame, plan: &Plan, tone: &Tone, is_small: bool) -> String {
 
 /// What is stuck on the head, which gives way to the `lines` that are written there. What goes by stays as it is.
 fn stuck_under(frame: &Frame, room: Room, tone: &Tone, lines: &[Line]) -> String {
-    let stays = some_stuck_in(frame, "head", room, tone, |one| !passes(one));
+    let specks = specks_on(&frame.look, "head", room, 1.0);
+    let stays = [specks, some_stuck_in(frame, "head", room, tone, |one| !passes(one))].concat();
     let by = some_stuck_in(frame, "head", room, tone, passes);
     if stays.is_empty() {
         by

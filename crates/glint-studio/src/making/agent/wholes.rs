@@ -6,6 +6,7 @@ use super::stickers::ink;
 use super::told::said_of;
 use super::values::{Read, Reading, flag, motif, nearest, one_of, quoted, read_fill, whole};
 use crate::making::js;
+use crate::making::times::minute_at;
 use crate::making::wholes::{Object, Takes, is_known};
 use glint_model::style::{Motif, ShaderProgram, Speck};
 use serde_json::{Map, Value as Json};
@@ -76,6 +77,16 @@ fn hour(said: &Json) -> Reading {
             quoted(said)
         ))
     }
+}
+
+/// The minute of the day that is `said` so.
+///
+/// # Errors
+///
+/// What is wrong with it.
+pub fn minute_said(said: &Json) -> Result<u16, String> {
+    let read = hour(said)?;
+    Ok(minute_at(read.value.as_f64().unwrap_or_default()))
 }
 
 /// What a speck is.

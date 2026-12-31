@@ -3,10 +3,11 @@
 
 use crate::making::check::faults;
 use crate::making::seen::seen_of;
-use crate::making::theme::{Theme, plain, with_colors};
+use crate::making::theme::{Theme, plain, with_colors, with_style};
 use crate::pages::begun::begun;
 use crate::pages::studio::Tab;
 use crate::sdk::test::{Look, Page};
+use serde_json::json;
 
 const GOOD: &str = "Everything is easy to read";
 
@@ -46,6 +47,44 @@ fn what_is_hard_to_read_is_mended_with_one_press_and_as_it_was_with_another() {
     assert_eq!(count(&page, "compare"), 1);
     page.press("Undo");
     assert_eq!(window.at("/style/light/text"), "#a0a0a0");
+    assert!(page.has("Make it readable"));
+}
+
+#[test]
+fn what_is_hard_to_read_at_one_time_of_the_day_or_in_one_place_is_said_and_mended_there() {
+    let theme = with_style(
+        &light(
+            "Day",
+            &[("sheet", "#ffffff"), ("text", "#101820"), ("accent", "#0066cc")],
+        ),
+        [
+            (
+                "cycle",
+                Some(json!({ "stops": [{ "hour": 6 }, { "hour": 18, "light": { "accent": "#ffee88" } }] })),
+            ),
+            ("moods", Some(json!({ "music": { "accent": "#ffff66" } }))),
+        ],
+    );
+    let (window, page) = begun(Look::of(theme), Some(Tab::Finish));
+    page.fill("Made for", "light");
+    assert_eq!(warning(&page).as_deref(), Some("2 things are hard to read"));
+    page.press(&warning(&page).expect("a door"));
+    let said = page.texts().join("\n").replace('\\', "");
+    assert!(
+        said.contains("6:00 PM, in the light: The accent on the files"),
+        "{said}"
+    );
+    assert!(said.contains("Music, in the light: The accent on the files"), "{said}");
+    page.press("Make it readable");
+    assert!(page.says(GOOD), "{:?}", page.texts());
+    assert_ne!(window.at("/style/cycle/stops/1/light/accent"), json!("#ffee88"));
+    assert_ne!(window.at("/style/moods/music/accent"), json!("#ffff66"));
+    assert_eq!(
+        window.at("/style/light/accent"),
+        json!("#0066cc"),
+        "it can mostly be read"
+    );
+    page.press("Undo");
     assert!(page.has("Make it readable"));
 }
 

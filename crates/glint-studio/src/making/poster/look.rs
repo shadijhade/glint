@@ -158,6 +158,11 @@ pub fn look_of(theme: &Theme, seen: &Seen) -> Look {
             style.insert(key.clone(), own.clone());
         }
     }
+    // What is stuck on the window in the other mode alone isn't there in this one.
+    if let Some(Json::Array(all)) = style.get_mut("stickers") {
+        let other = if is_dark_side { "light" } else { "dark" };
+        all.retain(|sticker| sticker.get("mode").and_then(Json::as_str) != Some(other));
+    }
     Look {
         theme: Rc::new(theme.clone()),
         seen: Rc::new(seen.clone()),

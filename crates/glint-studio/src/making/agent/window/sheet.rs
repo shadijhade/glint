@@ -16,8 +16,9 @@ use crate::making::poster::carved::{has_numbers, line_at_tab, tab_shape};
 use crate::making::poster::cut::{Line, Tab, along_way, boxed, is_plain, ruled, sheet_way, way_round};
 use crate::making::poster::drawings::drawing_for;
 use crate::making::poster::look::{
-    ANY, Corners, Look, Room, clipped, filled, has_rows, is_on_cards, laid, look_of_tabs, n, path, round_of,
+    ANY, Corners, Look, Room, clipped, filled, has_rows, is_on_cards, laid, look_of_tabs, n, path, rect, round_of,
 };
+use crate::making::poster::still::{backdrop_paint, specks_on};
 
 /// How wide a tab is.
 pub const TAB: f64 = 200.0;
@@ -37,11 +38,16 @@ pub fn back_in(frame: &Frame) -> String {
     };
     let mut drawn = ground_in(frame);
     drawn += &light_in(frame);
+    if let Some(paint) = backdrop_paint(look, frame.wide, frame.high) {
+        frame.hint("the picture behind the window, which moves (here it stands still)");
+        drawn += &rect(0.0, 0.0, frame.wide, frame.high, 0.0, &paint);
+    }
     if !is_in_head {
         drawn += &scene_in(frame, window, all, 1.0, None);
     }
     drawn += &pattern_in(frame, window, 1.0);
     drawn += &weather_in(frame, window, 1.0);
+    drawn += &specks_on(look, "window", all, 1.0);
     drawn
 }
 

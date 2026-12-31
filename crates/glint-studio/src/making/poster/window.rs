@@ -16,6 +16,7 @@ use super::parts::{NAME, RAIL, TITLE, bar, mark_ink, marked_tab, named, tab_besi
 use super::sidebar::sidebar_of;
 use super::signs::{Sign, THICK, sign};
 use super::stickers::stickers_on;
+use super::still::{backdrop_paint, specks_on};
 use super::words::wide_of;
 use crate::making::color::{fill_of, mixed};
 use crate::making::js;
@@ -79,6 +80,8 @@ pub fn window_of(look: &Look, view: View) -> String {
     let much = if is_clear { 0.72 } else { 1.0 };
     let drawn = [
         path(&outline(0.0), &painted(look, window, much)),
+        backdrop_paint(look, wide, high).map_or_else(String::new, |paint| path(&outline(0.0), &paint)),
+        specks_on(look, "window", all, 1.0),
         stickers_on(look, "window", all, window, 1.0),
         sidebar_of(look, rail, free.min(high - gap_of(look))),
         title_of(look, wide, is_after_rail),

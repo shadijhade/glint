@@ -6,7 +6,7 @@ use crate::does;
 use crate::making::agent::bench::Bench;
 use crate::making::agent::names::{Use, named_by};
 use crate::making::agent::reading::lost;
-use crate::making::agent::said::{hard, listed, moved, together};
+use crate::making::agent::said::{hard, hard_then, listed, moved, together};
 use crate::making::check::{mended, ready};
 use crate::making::drawn::dressed::SIDES;
 use crate::making::eyes::{EYES, alike};
@@ -96,19 +96,20 @@ pub fn judging(bench: &Rc<Bench>) -> Tool {
     let mend = "Whether what is hard to read is to be mended. Without it, you only hear of it and mend it yourself.";
     let does = does!([bench] |given: Json, _caller: Caller| {
         let work = bench.work();
-        let before = hard(&work.theme(), &work.sides()).len();
+        let before = hard(&work.theme(), &work.sides()).len() + bench.unread_elsewhere().await?.len();
         let mends = says_yes(&given, "mend") && before > 0;
         if mends {
             let sides = work.sides();
-            let make = move |theme: &Theme| {
-                SIDES.into_iter().fold(theme.clone(), |theme, side| {
-                    mended(&theme, side.is_dark(), sides.of(side.is_dark()))
-                })
-            };
+            let theme = SIDES.into_iter().fold((*work.theme()).clone(), |theme, side| {
+                mended(&theme, side.is_dark(), sides.of(side.is_dark()))
+            });
+            let theme = bench.readable_everywhere(&theme).await?;
+            let make = move |_: &Theme| theme.clone();
             bench.change(&bench.desk.say("Readable"), Box::new(make), None).await?;
         }
         let (theme, sides) = (work.theme(), work.sides());
-        let weak = hard(&theme, &sides);
+        let mut weak = hard(&theme, &sides);
+        weak.extend(hard_then(&bench.unread_elsewhere().await?));
         let covered = lost(&*bench.desk).await;
         let is_mended = if mends && before > weak.len() {
             format!("Mended: {} of {before}. Look at it again with `see_theme`.", before - weak.len())

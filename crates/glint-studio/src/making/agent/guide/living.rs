@@ -71,7 +71,7 @@ What is other in one kind of place, wherever that is: {places}.
 Each can have {mood}. A color can be a blend, `headDrawing` is one of your drawings, and what you don't name stays:
 { "moods": { "music": { "accent": "#d9467a", "glow": "#d9467a to #6a3cc8" }, "recycle": { "weather": "leaves" } } }
 Take it where it tells something: the music room is lit otherwise, the bin lies out in the rain. Two or three places are
-a story, and all of them are a mess.
+a story, and all of them are a mess. `see_theme` with `place` "music" shows you the window there.
 
 ## cycle: a window that knows the hour
 Two to six times of day, each with only what is other then. In between, one goes over into the next, for `light` and for
@@ -83,7 +83,7 @@ Two to six times of day, each with only what is other then. In between, one goes
 ] } }
 6.5 is half past six. A time can have {stop}. The light is seen as you say it with
 `glowFrom` "own". Words have to be read at each hour: move the grounds only a little, and the light and the accent as
-far as you like.
+far as you like. `see_theme` with `at` "20:00" shows you an hour, and `check_theme` reads the words at all of them.
 
 ## postFx: what is done to the whole picture
 It lies over everything, words too, and people read there all day. true is each as it comes, and in brackets is what it
@@ -92,7 +92,10 @@ can have:
 - An old screen that one can still work at: { "postFx": { "crt": { "scanlines": 30, "mask": 15, "curvature": 10,
   "bloom": 30 } } }
 - Film: { "postFx": { "grain": { "strength": 18 }, "vignette": { "strength": 25 } } }
-print and dither are for posters: they cost the most, and small words the most of all."##;
+print and dither are for posters: they cost the most, and small words the most of all.
+
+What moves stands still in the pictures that you get, and what is done to the whole picture isn't in them: what a picture
+leaves out is said beside it."##;
 
 /// What each picture behind the window is, by its name.
 const BACKDROPS: [(BackdropPreset, &str); 7] = [

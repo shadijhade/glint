@@ -17,6 +17,7 @@ pub mod parts;
 pub mod sidebar;
 pub mod signs;
 pub mod stickers;
+pub mod still;
 pub mod strip;
 #[cfg(test)]
 pub(crate) mod tests;

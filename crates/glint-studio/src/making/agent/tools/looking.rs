@@ -4,13 +4,19 @@ use super::schema::{VIEWS, one_of, takes, text};
 use crate::does;
 use crate::making::agent::bench::{Bench, Sight, head_on};
 use crate::making::agent::drawing::{shapes_in, size_of};
-use crate::making::agent::said::troubles;
+use crate::making::agent::said::{said_when, troubles};
+use crate::making::agent::wholes::minute_said;
 use crate::making::agent::window::View;
 use crate::making::drawn::dressed::{SIDES, Side};
 use crate::making::js;
+use crate::making::letters::trimmed;
+use crate::making::moments::When;
+use crate::making::options::is_before;
 use crate::making::theme::{Theme, drawings_of, style_of};
 use crate::sdk::agents::{Caller, Told, Tool};
+use crate::sdk::fault::{Done, Fault};
 use glint_model::num::nearest_f64;
+use glint_model::style::PlaceKind;
 use serde_json::{Map, Value as Json};
 use std::rc::Rc;
 
@@ -46,6 +52,23 @@ pub(super) fn view_by(name: &str) -> View {
     }
 }
 
+/// The moment that an agent wants to look at, if it says one.
+fn when_in(given: &Json) -> Done<Option<When>> {
+    let place = given.get("place").and_then(Json::as_str);
+    if let Some(kind) = place.and_then(|place| PlaceKind::ALL.iter().find(|kind| kind.slot() == place)) {
+        return Ok(Some(When::In(*kind)));
+    }
+    let Some(at) = given
+        .get("at")
+        .and_then(Json::as_str)
+        .filter(|at| !trimmed(at).is_empty())
+    else {
+        return Ok(None);
+    };
+    let minute = minute_said(&Json::from(at)).map_err(Fault::Said)?;
+    Ok(Some(When::At(minute)))
+}
+
 const SEE_THEME: &str = "Gives pictures of Glint's window in the theme as it is now, true to what the person sees, with \
      made-up files. Look after each larger step, at the light and at the dark, before you go on: a theme that nobody \
      looked at is never good. Be strict: what is muddy, too loud, empty, cut off or hard to read? The text beside the \
@@ -65,7 +88,14 @@ pub fn seeing(bench: &Rc<Bench>) -> Tool {
          the small sizes that they mostly have.",
         &VIEWS,
     );
-    let takes = takes([("side", sides), ("what", what)], &[]);
+    let mut all = vec![("side", sides), ("what", what)];
+    if !is_before() {
+        let at = "A time of the day such as \"18:30\", for a theme with a `cycle`: the window as it is then.";
+        let places: Vec<&str> = PlaceKind::ALL.iter().map(|kind| kind.slot()).collect();
+        let place = "A kind of place, for a theme with `moods`: the window as it is there.";
+        all.extend([("at", text(at)), ("place", one_of(place, &places))]);
+    }
+    let takes = takes(all, &[]);
     let does = does!([bench] |given: Json, _caller: Caller| {
         let text_in = |key: &str| given.get(key).and_then(Json::as_str);
         let seen = bench.side();
@@ -83,6 +113,10 @@ pub fn seeing(bench: &Rc<Bench>) -> Tool {
                 view => vec![Sight::Window(side, view)],
             })
             .collect();
+        if let Some(when) = when_in(&given)? {
+            let text = format!("{which} This is the theme at {}.", said_when(when));
+            return bench.shows_then(&text, when, &sights).await;
+        }
         let work = bench.work();
         let troubles = troubles(&work.theme(), &work.sides());
         let text = format!("{which} The person sees the {} side now.\n\n{troubles}", seen.name());

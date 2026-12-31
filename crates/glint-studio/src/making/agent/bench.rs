@@ -4,16 +4,18 @@
 use super::changes::{Taken, drawings_in, taken};
 use super::desk::{Desk, Hands, Make};
 use super::names::named_by;
-use super::said::{quoted_all, together};
+use super::said::{hard_then, listed, quoted_all, together};
 use super::window::{OnSide, Shown, View, drawing_in, sheet_of, shown_in};
 use crate::making::drawn::dressed::Side;
 use crate::making::history::{History, Moment, here_in};
 use crate::making::js;
+use crate::making::moments::{Unread, When, all_unread, mended_everywhere, sides_then, unread};
 use crate::making::record::Record;
 use crate::making::theme::{Sides, Theme, drawings_of, is_same, plain};
 use crate::sdk::agents::Told;
 use crate::sdk::fault::Done;
 use crate::sdk::run;
+use crate::sdk::talk::Going;
 use serde_json::{Map, Value as Json, json};
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -235,6 +237,41 @@ impl Bench {
             )
         };
         self.seen(together(&[text, &is_less]), &all).await
+    }
+
+    /// The colors that a look has in Glint.
+    fn asks_sides(&self) -> impl Fn(Theme) -> Going<Done<Sides>> + use<> {
+        let desk = Rc::clone(&self.desk);
+        move |theme| desk.sides_of(&theme)
+    }
+
+    /// An answer with pictures of what there is to see at `when`, and what is hard to read then.
+    pub async fn shows_then(&self, text: &str, when: When, sights: &[Sight]) -> Done<Told> {
+        let theme = self.work().theme();
+        let sides = sides_then(&theme, when, &self.asks_sides()).await?;
+        let looks = [false, true].map(|is_dark| when.on(&theme, is_dark));
+        let all: Vec<Shown> = sights
+            .iter()
+            .map(|sight| match sight {
+                Sight::Window(side, _) => picture_of(&looks[usize::from(side.is_dark())], &sides, sight),
+                Sight::Drawing(_) => picture_of(&theme, &sides, sight),
+            })
+            .collect();
+        let hard = unread(&theme, &self.work().sides(), when, &sides);
+        let hard = listed("Hard to read then, though it mostly isn't:", &hard_then(&hard));
+        Ok(self.seen(together(&[text, &hard]), &all).await)
+    }
+
+    /// What can't be read at some times of the day or in some kinds of places alone.
+    pub async fn unread_elsewhere(&self) -> Done<Vec<Unread>> {
+        let work = self.work();
+        all_unread(&work.theme(), &work.sides(), self.asks_sides()).await
+    }
+
+    /// `theme` with colors that can be read at all times and in all places.
+    pub async fn readable_everywhere(&self, theme: &Theme) -> Done<Theme> {
+        let mostly = self.desk.sides_of(theme).await?;
+        mended_everywhere(theme, &mostly, self.asks_sides()).await
     }
 
     /// An answer with a few looks on one picture, each on one of its sides, with its number and its name.

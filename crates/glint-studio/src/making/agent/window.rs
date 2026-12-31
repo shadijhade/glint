@@ -117,11 +117,26 @@ const CLOSER: f64 = 1.6;
 const PATTERN: f64 = 0.55;
 const WEATHER: f64 = 0.6;
 
+/// What a theme has that no still picture of one window can show, and what is said of it.
+const UNSEEN: [(&str, &str); 5] = [
+    ("emitters", "what drifts through the air (here it stands still)"),
+    ("postFx", "what the effects do to the picture of the whole window"),
+    ("treeGuides", "the lines of the sidebar's tree"),
+    ("cycle", "what it is like at other times of the day"),
+    ("moods", "what it is like in some kinds of places"),
+];
+
 /// `theme` as it is on one of its sides, whose colors Glint has `seen`.
 #[must_use]
 pub fn shown_in(theme: &Theme, is_dark: bool, seen: &Seen, view: View) -> Shown {
     let wide = if view == View::Narrow { NARROW } else { WIDE };
     let frame = frame_of(theme, is_dark, seen, wide, HIGH);
+    for (key, what) in UNSEEN {
+        let says = frame.look.style.get(key).filter(|said| !said.is_null());
+        if says.is_some() && frame.look.chosen(key) != "none" {
+            frame.hint(what);
+        }
+    }
     if view == View::Icons {
         let drawn = icons_in(&frame);
         return pictured(&frame, &drawn, SHEET, TIMES);

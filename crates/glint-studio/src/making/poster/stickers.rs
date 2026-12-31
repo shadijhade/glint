@@ -2,6 +2,7 @@
 
 use super::drawings::{Use, box_of, drawing_for, placed};
 use super::look::{Look, Room, clipped, cornered, ink_of, n, number_of};
+use super::still::specks_on;
 use super::words::{REGULAR, Words, say, wide_of};
 use crate::making::color::{is_color, middle};
 use crate::making::js;
@@ -46,11 +47,17 @@ fn motif_of(sticker: &Json) -> Option<Motif<'_>> {
 pub fn stickers_on(look: &Look, layer: &str, room: Room, ground: &str, scale: f64) -> String {
     let under = Under { ground, scale };
     // What goes out of a header is on that as well.
-    if layer == "head" {
-        stuck_on(look, &["head", "breakout"], room, None, under)
+    let layers: &[&str] = if layer == "head" {
+        &["head", "breakout"]
     } else {
-        stuck_on(look, &[layer], room, None, under)
+        &[layer]
+    };
+    let stuck = stuck_on(look, layers, room, None, under);
+    // Those of the window are with all else that is behind it.
+    if layer == "window" {
+        return stuck;
     }
+    [specks_on(look, layer, room, scale), stuck].concat()
 }
 
 /// How much of the top and of the foot of the sidebar nothing is on but a sticker.

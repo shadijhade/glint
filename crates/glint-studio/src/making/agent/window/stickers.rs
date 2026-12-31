@@ -11,6 +11,7 @@ use crate::making::math;
 use crate::making::modes::says;
 use crate::making::poster::drawings::{Use, box_of, drawing_for, placed};
 use crate::making::poster::look::{Room, clipped, cornered, lined, moved, n, number_of, path};
+use crate::making::poster::still::specks_on;
 use crate::making::poster::words::{At, REGULAR, Words, say, wide_of};
 use serde_json::Value as Json;
 use std::f64::consts::PI;
@@ -204,7 +205,12 @@ pub fn passes(sticker: &Json) -> bool {
 /// All that is stuck on one layer of the window, which is in this room and has the colors of `tone`.
 #[must_use]
 pub fn stuck_in(frame: &Frame, layer: &str, room: Room, tone: &Tone) -> String {
-    some_stuck_in(frame, layer, room, tone, |_| true)
+    let stuck = some_stuck_in(frame, layer, room, tone, |_| true);
+    // Those of the window are with all else that is behind it.
+    if layer == "window" {
+        return stuck;
+    }
+    [specks_on(&frame.look, layer, room, 1.0), stuck].concat()
 }
 
 /// Those of them that are `asked` for.

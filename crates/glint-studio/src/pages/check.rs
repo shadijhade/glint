@@ -7,6 +7,7 @@ use super::work::{How, Work, sides_of};
 use crate::does;
 use crate::making::check::{Pair, faults, mended};
 use crate::making::modes::under_files;
+use crate::making::moments::{Unread, When, all_unread, is_steady, mended_everywhere};
 use crate::making::samples::{self, sample_of};
 use crate::making::theme::{Sides, Theme};
 use crate::sdk::fault::Done;
@@ -17,6 +18,8 @@ use crate::sdk::picture::Picture;
 use crate::sdk::talk::Going;
 use crate::sdk::words::{plural_sentence, say};
 use crate::t;
+use glint_model::format::{format_minute_of_day, in_order};
+use glint_model::i18n;
 use serde_json::Value as Json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -52,6 +55,21 @@ pub fn faults_of(work: &Work, made_for: MadeFor) -> Vec<Faults> {
     sides.into_iter().map(of_side).collect()
 }
 
+/// What can't be read well at one time of the day or in one kind of place alone, in the look that there is.
+pub async fn unread_elsewhere(work: &Work) -> Done<Vec<Unread>> {
+    let theme = work.theme();
+    if is_steady(&theme) {
+        return Ok(Vec::new());
+    }
+    all_unread(&theme, &work.sides(), |theme| async move { sides_of(&theme).await }).await
+}
+
+/// Whether this is on a side that the look is made for.
+#[must_use]
+pub fn is_made_for(one: &Unread, made_for: MadeFor) -> bool {
+    made_for == MadeFor::Both || (made_for == MadeFor::Dark) == one.is_dark
+}
+
 /// How many things that are.
 #[must_use]
 pub fn count_of(faults: &[Faults]) -> usize {
@@ -74,6 +92,8 @@ struct Check {
     was_dark: Cell<bool>,
     /// The colors that the look would have.
     better: RefCell<Rc<Sides>>,
+    /// What can't be read at one time of the day or in one kind of place alone.
+    elsewhere: RefCell<Vec<Unread>>,
 }
 
 /// The page of what is hard to read in the look that `said` speaks of.
@@ -86,6 +106,7 @@ pub fn check(studio: &Studio, said: &Rc<Said>) -> Rc<dyn Side> {
         before: RefCell::default(),
         was_dark: Cell::new(work.is_dark()),
         better: RefCell::new(work.sides()),
+        elsewhere: RefCell::default(),
     })
 }
 
@@ -108,9 +129,50 @@ impl Check {
         let hard = self.faults().into_iter().find(|side| !side.all.is_empty());
         self.was_dark
             .set(hard.map_or_else(|| work.is_dark(), |side| side.is_dark));
+        let theme = if is_steady(&theme) {
+            theme
+        } else {
+            let mostly = sides_of(&theme).await?;
+            mended_everywhere(&theme, &mostly, |theme| async move { sides_of(&theme).await }).await?
+        };
         work.change(t!("Readable"), |_| theme, How::default()).await?;
+        self.looks_elsewhere().await?;
         *self.before.borrow_mut() = Some(was);
         Ok(())
+    }
+
+    /// Finds what can't be read at one time of the day or in one kind of place alone.
+    async fn looks_elsewhere(&self) -> Done {
+        let mut found = unread_elsewhere(self.studio.work()).await?;
+        found.retain(|one| is_made_for(one, self.said.words().side));
+        *self.elsewhere.borrow_mut() = found;
+        Ok(())
+    }
+
+    /// What can't be read at one time of the day or in one kind of place, in words.
+    fn shown_elsewhere(&self) -> Block {
+        let elsewhere = self.elsewhere.borrow();
+        if elsewhere.is_empty() {
+            return Block::Nothing;
+        }
+        let line = |one: &Unread| {
+            let when = match one.when {
+                When::At(minute) => in_order(format_minute_of_day(minute), i18n::current()),
+                When::In(kind) => say(kind.name()),
+            };
+            let what = say(one.pair.label);
+            if one.is_dark {
+                // For translators: {when} is a time of the day or a kind of place, such as "6:30 AM" or "Music", and
+                // {what} is what is hard to read then, such as "Text on the files".
+                t!("{when}, in the dark: {what}", when = when, what = what)
+            } else {
+                t!("{when}, in the light: {what}", when = when, what = what)
+            }
+        };
+        let lines = elsewhere.iter().map(|one| format!("- {}", ui::as_is(&line(one))));
+        // For translators: a heading over a list of what is hard to read at some times of the day or in some places.
+        let title = format!("### {}", t!("At some times or in some places"));
+        vec![ui::text(title), ui::text(lines.collect::<Vec<_>>().join("\n"))].into()
     }
 
     fn shown(&self, Faults { is_dark, all }: &Faults) -> Vec<Block> {
@@ -149,14 +211,14 @@ impl Side for Check {
             *self.before.borrow_mut() = None;
             let better = sides_of(&self.readable()).await?;
             *self.better.borrow_mut() = Rc::new(better);
-            Ok(())
+            self.looks_elsewhere().await
         })
     }
 
     fn blocks(self: Rc<Self>) -> Vec<Block> {
         let me = &self;
         let faults = self.faults();
-        let count = count_of(&faults);
+        let count = count_of(&faults) + self.elsewhere.borrow().len();
         if count > 0 {
             let is_helped = |pair: &Pair| HELPED.contains(&pair.text);
             let helps = || {
@@ -177,6 +239,7 @@ impl Side for Check {
                     .then(helps)
                     .into(),
                 hard.flat_map(|side| self.shown(side)).collect::<Vec<Block>>().into(),
+                self.shown_elsewhere(),
                 added(|| vec![looks::readings()]),
             ];
         }

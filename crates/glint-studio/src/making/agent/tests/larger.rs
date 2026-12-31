@@ -67,6 +67,33 @@ fn a_frame_is_seen_where_its_name_says_and_the_agent_hears_what_it_lacks() {
 }
 
 #[test]
+fn an_agent_looks_at_an_hour_or_a_place_and_hears_what_is_hard_to_read_then() {
+    let agent = begins();
+    agent.tries(&json!({
+        "light": { "sheet": "#ffffff", "text": "#101820", "accent": "#0066cc" },
+        "cycle": [{ "hour": "6:30" }, { "hour": 18, "light": { "accent": "#ffee88" } }],
+        "moods": { "music": { "accent": "#ffff66" } },
+    }));
+    let said = agent.says("see_theme", json!({ "side": "light", "at": "18:00" }));
+    assert!(
+        said.contains("the theme at 18:00") && said.contains("The accent on the files"),
+        "{said}"
+    );
+    let said = agent.says("see_theme", json!({ "side": "light", "at": "6:30" }));
+    assert!(!said.contains("Hard to read then"), "{said}");
+    let said = agent.says("see_theme", json!({ "side": "both", "place": "music" }));
+    assert!(said.contains("music, light: The accent on the files"), "{said}");
+    let said = agent.says("check_theme", json!({}));
+    assert!(said.contains("18:00, light") && said.contains("music, light"), "{said}");
+    let said = agent.says("check_theme", json!({ "mend": true }));
+    assert!(said.contains("Mended"), "{said}");
+    assert_eq!(agent.option("light")["accent"], json!("#0066cc"));
+    assert_ne!(agent.option("moods")["music"]["accent"], json!("#ffff66"));
+    let wrong = agent.table.work.style("cycle");
+    assert_ne!(wrong["stops"][1]["light"]["accent"], json!("#ffee88"));
+}
+
+#[test]
 fn buttons_endings_and_halves_of_a_folder_are_in_the_theme_with_what_shows_them() {
     let agent = begins();
     agent.draws(

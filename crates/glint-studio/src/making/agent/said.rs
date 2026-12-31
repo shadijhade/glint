@@ -6,7 +6,8 @@ use crate::making::check::{Pair, faults};
 use crate::making::drawn::dressed::{SIDES, Side};
 use crate::making::js;
 use crate::making::modes::{of, under_files};
-use crate::making::theme::{Sides, Theme};
+use crate::making::moments::{Unread, When};
+use crate::making::theme::{Seen, Sides, Theme};
 
 /// The most lines about one thing. Who has more to do begins with these.
 const MOST: usize = 8;
@@ -48,31 +49,60 @@ pub fn moved(theme: &Theme, sides: &Sides) -> Vec<String> {
     SIDES.into_iter().flat_map(on_side).collect()
 }
 
+/// Something that can't be read well where the colors are `seen`, after where that is.
+fn line_of(place: &str, pair: &Pair, seen: &Seen) -> String {
+    let Pair {
+        label,
+        text,
+        on,
+        ratio,
+        least,
+        ..
+    } = pair;
+    format!(
+        "{place}: {label}: {text} {} on {on} {} has a contrast of {}, and needs {}",
+        of(seen, text),
+        of(seen, on),
+        js::fixed(*ratio, 1),
+        js::text(*least)
+    )
+}
+
+/// What can't be read well at some times of the day or in some kinds of places alone.
+#[must_use]
+pub fn hard_then(all: &[Unread]) -> Vec<String> {
+    let line = |one: &Unread| {
+        let side = Side::of_dark(one.is_dark).name();
+        format!(
+            "{}, {side}: {}: {} on {} has a contrast of {}, and needs {}",
+            said_when(one.when),
+            one.pair.label,
+            one.pair.text,
+            one.pair.on,
+            js::fixed(one.pair.ratio, 1),
+            js::text(one.pair.least)
+        )
+    };
+    all.iter().map(line).collect()
+}
+
+/// When or where something is, as an agent writes it: "18:30", or "music".
+#[must_use]
+pub fn said_when(when: When) -> String {
+    match when {
+        When::At(minute) => format!("{}:{:02}", minute / 60, minute % 60),
+        When::In(kind) => kind.slot().to_owned(),
+    }
+}
+
 /// What can't be read well in a theme, on each of its sides.
 #[must_use]
 pub fn hard(theme: &Theme, sides: &Sides) -> Vec<String> {
     let under = under_files(theme).first().copied().unwrap_or_default();
     let on_side = |side: Side| {
         let seen = sides.of(side.is_dark());
-        let line = move |pair: Pair| {
-            let Pair {
-                label,
-                text,
-                on,
-                ratio,
-                least,
-                ..
-            } = pair;
-            format!(
-                "{}: {label}: {text} {} on {on} {} has a contrast of {}, and needs {}",
-                side.name(),
-                of(seen, text),
-                of(seen, on),
-                js::fixed(ratio, 1),
-                js::text(least)
-            )
-        };
-        faults(seen, under).into_iter().map(line)
+        let all = faults(seen, under).into_iter();
+        all.map(move |pair| line_of(side.name(), &pair, seen))
     };
     SIDES.into_iter().flat_map(on_side).collect()
 }

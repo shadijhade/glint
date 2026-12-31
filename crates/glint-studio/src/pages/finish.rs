@@ -1,7 +1,7 @@
 //! The tab "Save and share": the look gets a name and becomes a theme of its own, which others can have too.
 
 use super::as_text::as_text;
-use super::check::{check, count_of, faults_of, hard_to_read};
+use super::check::{check, count_of, faults_of, hard_to_read, is_made_for, unread_elsewhere};
 use super::elsewhere::elsewhere;
 use super::eyes::eyes;
 use super::placard::placard;
@@ -12,6 +12,7 @@ use crate::does;
 use crate::making::check::{Point, ready};
 use crate::making::fits::{MOST_TAGS, tags_for};
 use crate::making::letters::trimmed;
+use crate::making::moments::Unread;
 use crate::making::theme::palette_of;
 use crate::sdk::fault::Done;
 use crate::sdk::looks::{self, Shows};
@@ -19,7 +20,7 @@ use crate::sdk::page::{Block, ui};
 use crate::sdk::talk::Going;
 use crate::sdk::words::say;
 use crate::t;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// How many tags there are to press at most before the person asks for more.
@@ -30,6 +31,8 @@ struct Finish {
     studio: Studio,
     said: Rc<Said>,
     has_all_tags: Cell<bool>,
+    /// What can't be read at one time of the day or in one kind of place alone.
+    elsewhere: RefCell<Vec<Unread>>,
 }
 
 /// The tab "Save and share".
@@ -39,6 +42,7 @@ pub fn finish(studio: &Studio) -> Rc<dyn Side> {
         studio: studio.clone(),
         said: Rc::new(Said::new(studio.work().clone())),
         has_all_tags: Cell::new(false),
+        elsewhere: RefCell::default(),
     })
 }
 
@@ -212,7 +216,10 @@ impl Finish {
 
     /// Whether all of it can be read, and the way to what can't be.
     fn reading(&self) -> Block {
-        let count = count_of(&faults_of(self.studio.work(), self.said.words().side));
+        let side = self.said.words().side;
+        let elsewhere = self.elsewhere.borrow();
+        let elsewhere = elsewhere.iter().filter(|one| is_made_for(one, side)).count();
+        let count = count_of(&faults_of(self.studio.work(), side)) + elsewhere;
         if count == 0 {
             return ui::note_in(t!("Everything is easy to read"), "good");
         }
@@ -269,7 +276,12 @@ impl Finish {
 
 impl Side for Finish {
     fn opens(self: Rc<Self>) -> Going<Done> {
-        Box::pin(async move { self.said.opens().await })
+        Box::pin(async move {
+            self.said.opens().await?;
+            let elsewhere = unread_elsewhere(self.studio.work()).await?;
+            *self.elsewhere.borrow_mut() = elsewhere;
+            Ok(())
+        })
     }
 
     fn blocks(self: Rc<Self>) -> Vec<Block> {

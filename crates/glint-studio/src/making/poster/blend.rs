@@ -5,7 +5,7 @@
 use super::look::{Look, clear};
 use crate::making::chance::hash_of;
 use crate::making::{js, math};
-use glint_model::style::{Fill, RadialShape, Sampler, Spread};
+use glint_model::style::{Fill, RadialShape, Spread};
 use glint_model::wallpaper::Percent;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
@@ -34,7 +34,10 @@ pub fn blended(look: &Look, blend: Fill, much: f64) -> String {
                 let center = <[Percent; 2]>::from(center).map(|share| f64::from(share.get()) / 100.0);
                 out_of(&id, blend, center, shape == RadialShape::Circle)
             }
-            Some(Spread::Conic { .. } | Spread::Mesh(_)) => woven(look, &id, &blend.sampler(WIDE)),
+            Some(Spread::Conic { .. } | Spread::Mesh(_)) => {
+                let colors = blend.sampler(WIDE);
+                woven(look, &id, (ROWS, STEPS), |x, y| colors.at(x, y).hex())
+            }
             _ => along(&id, blend),
         };
         look.defs.set(id.as_str(), drawn);
@@ -44,11 +47,16 @@ pub fn blended(look: &Look, blend: Fill, much: f64) -> String {
 
 /// The colors on a way, by what is there from 0 to 1.
 fn stops(color: impl Fn(f64) -> String) -> String {
+    stops_in(STEPS, color)
+}
+
+/// The same in so many `steps`.
+fn stops_in(steps: u32, color: impl Fn(f64) -> String) -> String {
     let stop = |step: u32| {
-        let at = f64::from(step) / f64::from(STEPS);
+        let at = f64::from(step) / f64::from(steps);
         format!(r#"<stop offset="{}" stop-color="{}"/>"#, part(at), color(at))
     };
-    (0..=STEPS).map(stop).collect()
+    (0..=steps).map(stop).collect()
 }
 
 /// Along a line from one corner to another, as a window has it.
@@ -102,9 +110,9 @@ fn out_of(id: &str, blend: Fill, [x, y]: [f64; 2], is_circle: bool) -> String {
 /// How much of each row there is again under the next one, so that no line is seen between them.
 const UNDER: f64 = 0.5;
 
-/// Rows from the top to the foot. Each has the colors that are there from the start to the end, and goes over into those
-/// of the next one.
-fn woven(look: &Look, id: &str, colors: &Sampler) -> String {
+/// So many rows from the top to the foot. Each has the colors that are there from the start to the end, in so many steps,
+/// and goes over into those of the next one. `color` says the one that is at a place, each from 0 to 1.
+pub(super) fn woven(look: &Look, id: &str, (all, steps): (u32, u32), color: impl Fn(f64, f64) -> String) -> String {
     let fade = [
         r#"<linearGradient id="fades" x2="0" y2="1"><stop stop-color="black"/><stop offset=""#,
         &part(1.0 / (1.0 + UNDER)),
@@ -112,15 +120,15 @@ fn woven(look: &Look, id: &str, colors: &Sampler) -> String {
         r#"<path d="M0 0h1v1H0z" fill="url(#fades)"/></mask>"#,
     ];
     look.defs.set("fading", fade.concat());
-    let step = 1.0 / f64::from(ROWS);
-    let high = part(step * (1.0 + UNDER));
+    let each = 1.0 / f64::from(all);
+    let high = part(each * (1.0 + UNDER));
     let (mut ways, mut rows) = (String::new(), String::new());
-    for row in 0..=ROWS {
-        let stops = stops(|at| colors.at(at, f64::from(row) * step).hex());
-        let _ = write!(ways, r#"<linearGradient id="{id}-{row}">{stops}</linearGradient>"#);
+    for row in 0..=all {
+        let way = stops_in(steps, |at| color(at, f64::from(row) * each));
+        let _ = write!(ways, r#"<linearGradient id="{id}-{row}">{way}</linearGradient>"#);
     }
-    for row in 0..ROWS {
-        let y = part(f64::from(row) * step);
+    for row in 0..all {
+        let y = part(f64::from(row) * each);
         for (way, seen) in [(row, ""), (row + 1, r#" mask="url(#fading)""#)] {
             let _ = write!(
                 rows,
