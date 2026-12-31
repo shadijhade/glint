@@ -18,6 +18,23 @@ pub type Palette = Record<String>;
 /// All colors as they are seen, with those that Glint works out where the theme names none.
 pub type Seen = Record<String>;
 
+/// All colors of both sides of a theme, as they are seen.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Sides {
+    /// Those of its light side.
+    pub light: Seen,
+    /// Those of its dark side.
+    pub dark: Seen,
+}
+
+impl Sides {
+    /// Those of the side that is dark or light.
+    #[must_use]
+    pub const fn of(&self, is_dark: bool) -> &Seen {
+        if is_dark { &self.dark } else { &self.light }
+    }
+}
+
 /// What a theme can be taken apart into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Part {

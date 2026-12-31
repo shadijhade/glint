@@ -43,7 +43,8 @@ impl Side {
     }
 }
 
-const SIDES: [Side; 2] = [Side::Light, Side::Dark];
+/// Both of them.
+pub const SIDES: [Side; 2] = [Side::Light, Side::Dark];
 
 /// Nothing that can be seen, for the head of a side without a drawing there: or else it would have the scene.
 const NOTHING: &str = "<svg viewBox='0 0 20 1'><path d='M0 0h20v1z' fill='@sheet' fill-opacity='.01'/></svg>";

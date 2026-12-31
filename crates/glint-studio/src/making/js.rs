@@ -217,6 +217,17 @@ pub fn length(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
+/// `text.slice(0, most)`: as much of a text as is so long at the most. It never ends within a character.
+#[must_use]
+pub fn first(text: &str, most: usize) -> &str {
+    let mut long = 0;
+    let end = text.char_indices().find(|(_, letter)| {
+        long += letter.len_utf16();
+        long > most
+    });
+    end.map_or(text, |(at, _)| text.split_at(at).0)
+}
+
 /// Which of two texts comes first for `<`: by their UTF-16 units, as `sort()` has them too.
 #[must_use]
 pub fn order(one: &str, other: &str) -> Ordering {

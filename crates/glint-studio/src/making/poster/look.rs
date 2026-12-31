@@ -123,7 +123,7 @@ impl Look {
 }
 
 /// What a theme says as a number. It can be written as a text.
-pub(super) fn number_of(said: &Json) -> f64 {
+pub(in crate::making) fn number_of(said: &Json) -> f64 {
     match said {
         Json::Null => 0.0,
         Json::Bool(flag) => f64::from(u8::from(*flag)),

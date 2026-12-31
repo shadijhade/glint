@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
+#![recursion_limit = "256"]
 #![cfg_attr(test, allow(clippy::missing_panics_doc, reason = "a test panics when it fails"))]
 #![expect(
     clippy::missing_errors_doc,

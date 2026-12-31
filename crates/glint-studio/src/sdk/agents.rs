@@ -91,6 +91,25 @@ impl Tool {
         self.reads = true;
         self
     }
+
+    /// Has it do what it does.
+    pub fn call(&self, input: Json, caller: Caller) -> Going<Done<Told>> {
+        (self.does)(input, caller)
+    }
+
+    /// One that is called the same and takes the same, and does what `other` makes of what this one does.
+    #[must_use]
+    pub fn instead<F, G>(self, other: impl FnOnce(Self) -> G) -> Self
+    where
+        F: Future<Output = Done<Told>> + 'static,
+        G: Fn(Json, Caller) -> F + 'static,
+    {
+        let does = other(self.clone());
+        Self {
+            does: Rc::new(move |input, caller| Box::pin(does(input, caller))),
+            ..self
+        }
+    }
 }
 
 /// What a page offers to agents.

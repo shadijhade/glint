@@ -5,7 +5,7 @@ use super::brought::{HALF, brought};
 use super::legible::legible;
 use crate::making::color::{Fill, Lch, changed, each_of, fill_of, is_dark, lch_of, middle, mixed, text_of, way_round};
 use crate::making::js;
-use crate::making::theme::{Palette, SIGNS, Seen, Theme, palette_of, side_of, style_of, with_colors};
+use crate::making::theme::{Palette, SIGNS, Seen, Sides, Theme, palette_of, side_of, style_of, with_colors};
 use serde_json::Value as Json;
 use std::rc::Rc;
 use std::sync::LazyLock;
@@ -116,15 +116,6 @@ impl Recipe {
             .find(|(name, _)| *name == key)
             .map(|(_, value)| *value)
     }
-}
-
-/// All colors of both sides of a theme, as they are seen.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Sides {
-    /// Those of the light side.
-    pub light: Seen,
-    /// Those of the dark side.
-    pub dark: Seen,
 }
 
 /// The colors that every effect writes. All others follow from these, unless the theme names them.

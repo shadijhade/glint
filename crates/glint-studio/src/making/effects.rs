@@ -17,10 +17,10 @@ mod tests;
 pub mod time;
 
 use crate::english;
+pub use crate::making::theme::Sides;
 use crate::making::theme::Theme;
 use crate::sdk::fault::Done;
 use alive::ALIVE;
-pub use filter::Sides;
 use filter::{Recipe, filtered};
 use light::LIGHT;
 use living::{Alive, enlivened};

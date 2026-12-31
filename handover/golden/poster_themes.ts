@@ -295,4 +295,22 @@ export const THEMES: readonly Theme[] = [
     ...Array.from({ length: COUNTS.thrown }, (_, seed) => thrown(seed + 1)),
 ];
 
+/** What of a sticker is a number, which some of the themes write as words. */
+const NUMBERS = ["x", "y", "size", "turn", "strength", "room"];
+
+/** A sticker with numbers for numbers, and without what is null: that is nothing to Glint. */
+const stuck = (one: Record<string, unknown>) => {
+    const said = Object.entries(one).filter(([, value]) => value !== null);
+    return Object.fromEntries(said.map(([key, value]) => [key, NUMBERS.includes(key) ? Number(value) : value]));
+};
+
+/** A theme that says all as Glint reads it, with the usual weight in place of one that nobody knows. */
+export const asRead = (theme: Theme): Theme => {
+    const style = Object.entries(theme.style ?? {}).filter(([key, said]) => key !== "headWeight" || said !== "odd");
+    const read = style.map(([key, said]) => [
+        key,
+        key === "stickers" && Array.isArray(said) ? said.map(stuck) : said,
+    ]);
+    return { ...theme, style: Object.fromEntries(read) };
+};
 if (import.meta.main) for (const theme of THEMES) console.log(plainly(theme));

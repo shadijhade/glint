@@ -341,7 +341,7 @@ pub fn fitted(text: &str, frame: Frame) -> Fitted {
 
 /// The parts of `text` that something is between which `is_between` knows, one or more of it. There is an empty part
 /// before what stands at the beginning, and after what stands at the end.
-pub(super) fn parted(text: &str, is_between: impl Fn(char) -> bool) -> Vec<&str> {
+pub(in crate::making) fn parted(text: &str, is_between: impl Fn(char) -> bool) -> Vec<&str> {
     let all: Vec<&str> = text.split(is_between).collect();
     let last = all.len().saturating_sub(1);
     let parts = all.into_iter().enumerate();
