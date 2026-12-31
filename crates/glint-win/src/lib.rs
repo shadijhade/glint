@@ -45,6 +45,7 @@ pub mod process;
 pub mod registry;
 pub mod restart_manager;
 pub mod security;
+pub mod session_end;
 pub mod shell;
 pub mod shell_windows;
 pub mod subclass;

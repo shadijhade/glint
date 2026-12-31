@@ -10,9 +10,10 @@ use crate::components::preview::{pane, quick_look};
 use crate::dialogs::{self, Choice, Question};
 use crate::explorer;
 use crate::kit::prelude::*;
-use crate::{i18n, t};
+use crate::{core_bridge, i18n, t};
 use glint_core::text_edit::{self, Edited, NotSaved, Saving};
 use glint_model::entries::FileEntry;
+use glint_win::session_end;
 use gpui_kit::{EntityId, Task};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -49,6 +50,40 @@ impl Global for Texts {}
 /// Glint's main window is `window`.
 pub fn ask_in(window: AnyWindowHandle, cx: &mut App) {
     cx.default_global::<Texts>().main = Some(window);
+    cx.observe_global::<Texts>(hold_shutdown).detach();
+}
+
+/// Why Windows waits with a shutdown, as it was last told.
+#[derive(Default)]
+pub(super) struct Held(pub(super) Option<SharedString>);
+
+impl Global for Held {}
+
+/// Has Windows ask before it shuts down or signs out while something is unsaved, and say what: a session that ends asks
+/// nobody in Glint.
+pub(super) fn hold_shutdown(cx: &mut App) {
+    let names = Vec::from_iter(unsaved(cx).into_iter().map(|(_, name)| name));
+    let reason = (!names.is_empty()).then(|| {
+        t!(
+            "Changed in the preview and not saved: {names}",
+            names = i18n::list(&names)
+        )
+    });
+    if cx.default_global::<Held>().0 == reason {
+        return;
+    }
+    let Some(main) = cx.try_global::<Texts>().and_then(|texts| texts.main) else {
+        return;
+    };
+    let held = main.update(cx, |_, window, _| {
+        core_bridge::hwnd_of(window).map_or(Ok(()), |window| session_end::hold(window, reason.as_deref()))
+    });
+    // A window that is gone holds nothing up.
+    let Ok(held) = held else { return };
+    if let Err(error) = held {
+        glint_core::crash::note(format_args!("Windows doesn't wait for what isn't saved: {error}"));
+    }
+    cx.set_global(Held(reason));
 }
 
 /// `preview` is there from now on. Answers what was typed in one of the same file before it, for it to go on with.

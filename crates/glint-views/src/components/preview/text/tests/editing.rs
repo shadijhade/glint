@@ -280,6 +280,24 @@ fn glint_asks_before_it_closes(cx: &mut TestAppContext) {
     assert_eq!(closed.get(), 2, "there is nothing to ask");
 }
 
+/// A session that ends asks nobody in Glint, so Windows has to know.
+#[gpui_kit::test]
+fn windows_waits_with_a_shutdown_while_a_text_is_unsaved(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = typed_in_the_pane(cx);
+    let held = |env: &mut Env| {
+        let why = |cx: &App| cx.try_global::<unsaved::Held>()?.0.clone();
+        env.visual.update(|_, cx| why(cx))
+    };
+    let because = Some("Changed in the preview and not saved: a.txt".into());
+    assert_eq!(held(&mut env), because);
+    // Its preview is gone, and nobody said yet what to do with it.
+    env.select("b.txt");
+    assert_eq!(held(&mut env), because);
+    click(&mut env.visual, "unsaved-save");
+    assert_eq!(held(&mut env), None);
+}
+
 /// Over it they would hide the end of the first line, where somebody types.
 #[gpui_kit::test]
 fn the_buttons_are_above_a_text_that_is_changed(cx: &mut TestAppContext) {

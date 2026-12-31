@@ -123,6 +123,8 @@ impl TextPreview {
         });
         let id = cx.entity_id();
         let left = unsaved::begin(entry, cx.weak_entity(), cx);
+        // What was typed is told of once the preview can be read again.
+        cx.observe_self(|_, cx| cx.defer(unsaved::hold_shutdown)).detach();
         let mut preview = Self {
             entry: entry.clone(),
             start,

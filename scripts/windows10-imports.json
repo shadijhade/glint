@@ -821,6 +821,8 @@
             "SetWindowsHookExW",
             "ShowWindow",
             "ShowWindowAsync",
+            "ShutdownBlockReasonCreate",
+            "ShutdownBlockReasonDestroy",
             "SystemParametersInfoW",
             "ToUnicode",
             "ToUnicodeEx",
