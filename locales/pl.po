@@ -16123,6 +16123,24 @@ msgstr "Otwórz przy uruchomieniu"
 msgid "Last folder"
 msgstr "Ostatni folder"
 
+#. Glint opens a folder that you pick when it starts.
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr "Inny folder"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder on start"
+msgstr "Folder przy uruchomieniu"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so Home opens"
+msgstr "Jeszcze żaden, więc otwiera się folder domowy"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder to open on start"
+msgstr "Folder otwierany przy uruchomieniu"
+
 #: crates/glint-views/src/components/settings/files.rs
 msgid "When Glint starts"
 msgstr "Po uruchomieniu Glinta"
@@ -16489,10 +16507,17 @@ msgstr "Skrótem {0} lub przyciskiem + obok kart"
 msgid "Same folder"
 msgstr "Ten sam folder"
 
-#. a new tab opens a folder that you pick.
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Another folder"
-msgstr "Inny folder"
+msgid "Folder for new tabs"
+msgstr "Folder nowych kart"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr "Jeszcze żaden, więc otwierają ten sam folder"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
+msgstr "Folder dla nowych kart"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16513,18 +16538,6 @@ msgstr ""
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "Karty"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "None yet, so they open the same folder"
-msgstr "Jeszcze żaden, więc otwierają ten sam folder"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "A folder for new tabs"
-msgstr "Folder dla nowych kart"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Folder for new tabs"
-msgstr "Folder nowych kart"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

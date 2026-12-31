@@ -10,7 +10,7 @@ use crate::testing;
 use async_channel::RecvError;
 use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
-use glint_model::store::NewTabAt;
+use glint_model::store::{NewTabAt, StartFolder};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Arc;
@@ -385,6 +385,35 @@ fn what_a_new_tab_opens_can_be_chosen_and_its_folder_picked(cx: &mut TestAppCont
         Some(r"pick_folder A folder for new tabs from D:\العمل")
     );
     assert_eq!(chosen(&mut visual), (NewTabAt::Picked, folder.to_path_buf()));
+}
+
+/// Issue #188.
+#[gpui_kit::test]
+fn glint_can_start_in_a_folder_of_ones_own(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    let pick = "settings-button-start-folder";
+    // What the row says of the folder.
+    let said = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let row = window.find_by_label("Folder on start");
+            row.description().map(str::to_string)
+        })
+    };
+    go_to(&mut visual, "files");
+    assert_eq!(label_of(&mut visual, pick), None);
+    click(&mut visual, "settings-choice-start-folder-4");
+    assert_eq!(said(&mut visual).as_deref(), Some("None yet, so Home opens"));
+    lock(&fake.picks).push_back(Some(r"D:\العمل".to_string()));
+    click(&mut visual, pick);
+    settle(&mut visual, |_| lock(&fake.picks).is_empty());
+    visual.run_until_parked();
+    let now = settings(&mut visual);
+    assert_eq!(now.start_folder, StartFolder::Picked);
+    assert_eq!(now.picked_start_folder, Path::new(r"D:\العمل"));
+    assert_eq!(said(&mut visual).as_deref(), Some(r"D:\العمل"));
 }
 
 /// Issue #117.

@@ -15822,6 +15822,24 @@ msgstr "פתח בהפעלה"
 msgid "Last folder"
 msgstr "התיקייה האחרונה"
 
+#. Glint opens a folder that you pick when it starts.
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr "תיקייה אחרת"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder on start"
+msgstr "התיקייה בהפעלה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so Home opens"
+msgstr "עוד אין, ולכן נפתחת תיקיית הבית"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder to open on start"
+msgstr "תיקייה לפתיחה בהפעלה"
+
 #: crates/glint-views/src/components/settings/files.rs
 msgid "When Glint starts"
 msgstr "כאשר Glint מופעל"
@@ -16177,10 +16195,17 @@ msgstr "עם {0}, או עם ה־+ ליד הכרטיסיות"
 msgid "Same folder"
 msgstr "אותה תיקייה"
 
-#. a new tab opens a folder that you pick.
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Another folder"
-msgstr "תיקייה אחרת"
+msgid "Folder for new tabs"
+msgstr "התיקייה לכרטיסיות חדשות"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr "עוד אין, ולכן הן פותחות את אותה תיקייה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
+msgstr "תיקייה לכרטיסיות חדשות"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16201,18 +16226,6 @@ msgstr ""
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "כרטיסיות"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "None yet, so they open the same folder"
-msgstr "עוד אין, ולכן הן פותחות את אותה תיקייה"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "A folder for new tabs"
-msgstr "תיקייה לכרטיסיות חדשות"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Folder for new tabs"
-msgstr "התיקייה לכרטיסיות חדשות"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

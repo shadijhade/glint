@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 impl SettingsView {
     /// What Glint opens on.
     pub(super) fn starting(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let rows = vec![
+        let mut rows = vec![
             Self::flag(
                 "restore-tabs",
                 t!("Reopen my tabs"),
@@ -43,12 +43,24 @@ impl SettingsView {
                     (StartFolder::Recent, t!("Recent")),
                     (StartFolder::ThisPc, t!("This PC")),
                     (StartFolder::Last, t!("Last folder")),
+                    // For translators: Glint opens a folder that you pick when it starts.
+                    (StartFolder::Picked, t!("Another folder")),
                 ],
                 |s, v| s.start_folder = v,
                 t,
                 cx,
             ),
         ];
+        if s.start_folder == StartFolder::Picked {
+            let row = PickedFolder {
+                id: "start-folder",
+                name: t!("Folder on start"),
+                none: t!("None yet, so Home opens"),
+                title: t!("A folder to open on start"),
+                pick: |s, picked| s.picked_start_folder = picked.into(),
+            };
+            rows.push(row.over(&s.picked_start_folder, t, cx));
+        }
         widgets::section("files", t!("When Glint starts"), None, rows, t)
     }
 
@@ -441,7 +453,14 @@ impl SettingsView {
             cx,
         )];
         if s.tabs.opens_at == NewTabAt::Picked {
-            rows.push(Self::new_tab_folder(&s.tabs.folder, t, cx));
+            let row = PickedFolder {
+                id: "new-tab-folder",
+                name: t!("Folder for new tabs"),
+                none: t!("None yet, so they open the same folder"),
+                title: t!("A folder for new tabs"),
+                pick: |s, picked| s.tabs.folder = picked.into(),
+            };
+            rows.push(row.over(&s.tabs.folder, t, cx));
         }
         rows.push(Self::flag(
             "new-tabs-in-front",
@@ -454,28 +473,6 @@ impl SettingsView {
             t,
         ));
         widgets::section("tabs", t!("Tabs"), None, rows, t)
-    }
-
-    /// The folder that new tabs open, and the way to pick it.
-    fn new_tab_folder(folder: &Path, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        #[expect(clippy::disallowed_methods, reason = "the row names the folder on screen")]
-        let shown = folder.to_string_lossy().into_owned();
-        let start = shown.clone();
-        let hint = if shown.is_empty() {
-            t!("None yet, so they open the same folder")
-        } else {
-            shown.into()
-        };
-        let pick = widgets::button("new-tab-folder", t!("Choose a folder…"), Some(IconName::FolderOpen)).on_click(
-            cx.listener(move |this, _, window, cx| {
-                let title = t!("A folder for new tabs");
-                this.browse(&title, start.clone(), window, cx, |s, picked| {
-                    // The picker names the folder as text.
-                    s.tabs.folder = PathBuf::from(picked);
-                });
-            }),
-        );
-        setting_row(t!("Folder for new tabs"), Some(hint), vec![pick.into_any_element()], t)
     }
 
     /// Folders side by side.
@@ -811,6 +808,33 @@ impl SettingsView {
     pub(super) fn file_explorer(&self, t: &theme::Tokens) -> AnyElement {
         let rows = vec![self.integration.clone().into_any_element()];
         widgets::section("file-explorer", t!("File Explorer"), None, rows, t)
+    }
+}
+
+/// The row under a choice that has "Another folder" among its answers: which folder that is, and the way to pick it.
+struct PickedFolder {
+    /// The id of its button.
+    id: &'static str,
+    name: SharedString,
+    /// What it says until a folder is picked.
+    none: SharedString,
+    /// The title of the window that picks one.
+    title: SharedString,
+    /// Keeps the one that was picked. The window names it as text.
+    pick: fn(&mut Settings, String),
+}
+
+impl PickedFolder {
+    /// The row while `folder` is the one.
+    fn over(self, folder: &Path, t: &theme::Tokens, cx: &mut Context<SettingsView>) -> AnyElement {
+        #[expect(clippy::disallowed_methods, reason = "the row names the folder on screen")]
+        let shown = folder.to_string_lossy().into_owned();
+        let start = shown.clone();
+        let hint = if shown.is_empty() { self.none } else { shown.into() };
+        let (title, pick) = (self.title, self.pick);
+        let button = widgets::button(self.id, t!("Choose a folder…"), Some(IconName::FolderOpen))
+            .on_click(cx.listener(move |this, _, window, cx| this.browse(&title, start.clone(), window, cx, pick)));
+        setting_row(self.name, Some(hint), vec![button.into_any_element()], t)
     }
 }
 

@@ -16271,6 +16271,24 @@ msgstr "Открывать при запуске"
 msgid "Last folder"
 msgstr "Последняя папка"
 
+#. Glint opens a folder that you pick when it starts.
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr "Другую папку"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder on start"
+msgstr "Папка при запуске"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so Home opens"
+msgstr "Пока не выбрана, поэтому открывается домашняя папка"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder to open on start"
+msgstr "Папка, которая открывается при запуске"
+
 #: crates/glint-views/src/components/settings/files.rs
 msgid "When Glint starts"
 msgstr "При запуске Glint"
@@ -16636,10 +16654,17 @@ msgstr "По {0} или кнопкой + рядом с вкладками"
 msgid "Same folder"
 msgstr "Ту же папку"
 
-#. a new tab opens a folder that you pick.
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Another folder"
-msgstr "Другую папку"
+msgid "Folder for new tabs"
+msgstr "Папка новых вкладок"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr "Пока не выбрана, поэтому открывается та же папка"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
+msgstr "Папка для новых вкладок"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16660,18 +16685,6 @@ msgstr ""
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "Вкладки"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "None yet, so they open the same folder"
-msgstr "Пока не выбрана, поэтому открывается та же папка"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "A folder for new tabs"
-msgstr "Папка для новых вкладок"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Folder for new tabs"
-msgstr "Папка новых вкладок"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

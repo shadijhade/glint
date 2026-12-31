@@ -15745,6 +15745,24 @@ msgstr "Başlangıçta aç"
 msgid "Last folder"
 msgstr "Son klasör"
 
+#. Glint opens a folder that you pick when it starts.
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr "Başka bir klasör"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder on start"
+msgstr "Başlangıç klasörü"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so Home opens"
+msgstr "Henüz yok, bu yüzden Ana sayfa açılır"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder to open on start"
+msgstr "Başlangıçta açılacak bir klasör"
+
 #: crates/glint-views/src/components/settings/files.rs
 msgid "When Glint starts"
 msgstr "Glint başladığında"
@@ -16116,10 +16134,17 @@ msgstr "{0} ile veya sekmelerin yanındaki + ile"
 msgid "Same folder"
 msgstr "Aynı klasör"
 
-#. a new tab opens a folder that you pick.
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Another folder"
-msgstr "Başka bir klasör"
+msgid "Folder for new tabs"
+msgstr "Yeni sekmelerin klasörü"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr "Henüz yok, bu yüzden aynı klasörü açarlar"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
+msgstr "Yeni sekmeler için bir klasör"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16140,18 +16165,6 @@ msgstr ""
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "Sekmeler"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "None yet, so they open the same folder"
-msgstr "Henüz yok, bu yüzden aynı klasörü açarlar"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "A folder for new tabs"
-msgstr "Yeni sekmeler için bir klasör"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Folder for new tabs"
-msgstr "Yeni sekmelerin klasörü"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

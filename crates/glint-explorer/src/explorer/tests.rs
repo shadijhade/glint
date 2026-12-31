@@ -2302,6 +2302,34 @@ fn the_recent_start_folder_opens_recent(cx: &mut TestAppContext) {
     assert_eq!(h.path(cx), "shell:Recent");
 }
 
+/// Issue #188.
+#[gpui_kit::test]
+fn a_start_folder_of_ones_own_opens_and_one_that_is_gone_is_told_about(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for (picked, opens, tells) in [
+        ("", "C:\\a", false),
+        ("C:\\b", "C:\\b", false),
+        ("Z:\\gone", "C:\\a", true),
+    ] {
+        let h = harness(cx);
+        standard_disk(&h.disk);
+        h.disk.set_known(vec![KnownFolder {
+            id: KnownId::Home,
+            name: "Home",
+            path: "C:\\a".into(),
+        }]);
+        cx.update(|cx| {
+            crate::state::update(cx, |s| {
+                (s.start_folder, s.picked_start_folder) = (StartFolder::Picked, picked.into());
+            });
+        });
+        let task = h.explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx));
+        cx.foreground_executor().block_test(task);
+        assert_eq!(h.path(cx), opens, "{picked:?}");
+        assert_eq!(!h.notices().is_empty(), tells, "{picked:?}");
+    }
+}
+
 #[gpui_kit::test]
 fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut TestAppContext) {
     let _guard = testing::lock();

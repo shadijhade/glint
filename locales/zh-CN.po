@@ -15266,6 +15266,24 @@ msgstr "启动时打开"
 msgid "Last folder"
 msgstr "上次文件夹"
 
+#. Glint opens a folder that you pick when it starts.
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr "其他文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder on start"
+msgstr "启动时的文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so Home opens"
+msgstr "尚未选择，因此会打开主页"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder to open on start"
+msgstr "选择启动时打开的文件夹"
+
 #: crates/glint-views/src/components/settings/files.rs
 msgid "When Glint starts"
 msgstr "Glint 启动时"
@@ -15586,10 +15604,17 @@ msgstr "按 {0} 或单击标签页旁的 + 时"
 msgid "Same folder"
 msgstr "相同文件夹"
 
-#. a new tab opens a folder that you pick.
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Another folder"
-msgstr "其他文件夹"
+msgid "Folder for new tabs"
+msgstr "新标签页的文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr "尚未选择，因此会打开相同文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
+msgstr "选择新标签页打开的文件夹"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15608,18 +15633,6 @@ msgstr "在新标签页中打开的文件夹会立即显示。关闭后，新标
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "标签页"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "None yet, so they open the same folder"
-msgstr "尚未选择，因此会打开相同文件夹"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "A folder for new tabs"
-msgstr "选择新标签页打开的文件夹"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Folder for new tabs"
-msgstr "新标签页的文件夹"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

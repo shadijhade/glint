@@ -145,6 +145,8 @@ pub enum StartFolder {
     Recent,
     /// The folder that was open when Glint last closed, or the home folder when none is remembered.
     Last,
+    /// The folder picked for it ([`Settings::picked_start_folder`]), or the home folder while there is none.
+    Picked,
 }
 
 /// What a new tab shows that is opened for no folder: with `Ctrl+T`, or with the + beside the tabs.
@@ -291,6 +293,8 @@ pub struct Settings {
     // Files
     /// Where Glint opens when it has neither launch arguments nor tabs to restore, `Home` by default.
     pub start_folder: StartFolder,
+    /// The folder last picked for [`StartFolder::Picked`], which stays while another answer is chosen. Empty until one is.
+    pub picked_start_folder: PathBuf,
     /// Whether the list shows items that Windows marks as hidden, off by default.
     pub show_hidden: bool,
     /// Where folders are among files whatever the sort key, in a folder that has no place for them of its own. First by
@@ -949,6 +953,7 @@ impl Default for Settings {
             exclusions: default_exclusions(),
             max_history_items: 1000,
             start_folder: StartFolder::Home,
+            picked_start_folder: PathBuf::new(),
             show_hidden: false,
             folders_at: FoldersAt::First,
             group_by: GroupBy::None,
@@ -1145,6 +1150,7 @@ impl Settings {
             self.tabs.new_in_front,
             is_chosen(&self.tabs.opens_at),
             is_chosen(&self.tabs.folder),
+            is_chosen(&self.picked_start_folder),
             !self.this_pc.folders,
             !self.recent.keeps,
             !self.for_good.confirm,
@@ -1244,6 +1250,9 @@ impl Serialize for Settings {
         out.serialize_field("saveSearchHistory", &self.text_search.save_search_history)?;
         out.serialize_field("maxHistoryItems", &self.max_history_items)?;
         out.serialize_field("startFolder", &self.start_folder)?;
+        if is_chosen(&self.picked_start_folder) {
+            out.serialize_field("pickedStartFolder", &PathOut(&self.picked_start_folder))?;
+        }
         out.serialize_field("restoreTabs", &self.startup.restore_tabs)?;
         out.serialize_field("showHidden", &self.show_hidden)?;
         out.serialize_field("foldersFirst", &self.folders_at)?;
@@ -1414,6 +1423,7 @@ lenient_deserialize!(Settings {
     "saveSearchHistory" => text_search.save_search_history,
     "maxHistoryItems" => max_history_items,
     "startFolder" => start_folder,
+    "pickedStartFolder" => picked_start_folder with path_json::deserialize,
     "restoreTabs" => startup.restore_tabs,
     "showHidden" => show_hidden,
     "foldersFirst" => folders_at,

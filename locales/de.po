@@ -15916,6 +15916,24 @@ msgstr "Beim Start öffnen"
 msgid "Last folder"
 msgstr "Letzter Ordner"
 
+#. Glint opens a folder that you pick when it starts.
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr "Anderen Ordner"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder on start"
+msgstr "Ordner beim Start"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so Home opens"
+msgstr "Noch keiner, daher öffnet sich der Benutzerordner"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder to open on start"
+msgstr "Ein Ordner, der beim Start geöffnet wird"
+
 #: crates/glint-views/src/components/settings/files.rs
 msgid "When Glint starts"
 msgstr "Beim Start von Glint"
@@ -16288,10 +16306,17 @@ msgstr "Mit {0} oder dem + neben den Registerkarten"
 msgid "Same folder"
 msgstr "Denselben Ordner"
 
-#. a new tab opens a folder that you pick.
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Another folder"
-msgstr "Anderen Ordner"
+msgid "Folder for new tabs"
+msgstr "Ordner für neue Registerkarten"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr "Noch keiner, daher öffnen sie denselben Ordner"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
+msgstr "Ein Ordner für neue Registerkarten"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16312,18 +16337,6 @@ msgstr ""
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "Registerkarten"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "None yet, so they open the same folder"
-msgstr "Noch keiner, daher öffnen sie denselben Ordner"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "A folder for new tabs"
-msgstr "Ein Ordner für neue Registerkarten"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Folder for new tabs"
-msgstr "Ordner für neue Registerkarten"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

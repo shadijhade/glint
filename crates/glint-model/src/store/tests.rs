@@ -450,6 +450,21 @@ fn what_a_new_tab_opens_is_saved_once_it_was_chosen() {
     assert_eq!(load_persisted(&later).settings.tabs.opens_at, NewTabAt::Here);
 }
 
+/// Issue #188.
+#[test]
+fn a_start_folder_of_ones_own_is_saved_once_it_was_picked() {
+    let mut state = AppState::default();
+    state.settings.start_folder = StartFolder::Picked;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""startFolder":"picked""#), "{json}");
+    assert!(!json.contains("pickedStartFolder"), "{json}");
+    assert_eq!(load_persisted(&json), state);
+    state.settings.picked_start_folder = PathBuf::from("D:\\العمل");
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""pickedStartFolder":"D:\\العمل""#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
 #[test]
 fn deleting_for_good_asks_and_is_saved_once_it_doesnt() {
     let mut state = AppState::default();

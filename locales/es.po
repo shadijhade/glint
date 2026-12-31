@@ -15836,6 +15836,24 @@ msgstr "Abrir al iniciar"
 msgid "Last folder"
 msgstr "Última carpeta"
 
+#. Glint opens a folder that you pick when it starts.
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr "Otra carpeta"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder on start"
+msgstr "Carpeta al iniciar"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so Home opens"
+msgstr "Ninguna todavía, así que se abre Inicio"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder to open on start"
+msgstr "Una carpeta para abrir al iniciar"
+
 #: crates/glint-views/src/components/settings/files.rs
 msgid "When Glint starts"
 msgstr "Al iniciar Glint"
@@ -16206,10 +16224,17 @@ msgstr "Con {0} o el + junto a las pestañas"
 msgid "Same folder"
 msgstr "La misma carpeta"
 
-#. a new tab opens a folder that you pick.
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Another folder"
-msgstr "Otra carpeta"
+msgid "Folder for new tabs"
+msgstr "Carpeta para las pestañas nuevas"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr "Ninguna todavía, así que abren la misma carpeta"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
+msgstr "Una carpeta para las pestañas nuevas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16230,18 +16255,6 @@ msgstr ""
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "Pestañas"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "None yet, so they open the same folder"
-msgstr "Ninguna todavía, así que abren la misma carpeta"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "A folder for new tabs"
-msgstr "Una carpeta para las pestañas nuevas"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Folder for new tabs"
-msgstr "Carpeta para las pestañas nuevas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

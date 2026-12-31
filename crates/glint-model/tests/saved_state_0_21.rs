@@ -139,6 +139,7 @@ fn expected() -> AppState {
             exclusions: strings(&["node_modules", "target"]),
             max_history_items: 200,
             start_folder: StartFolder::Last,
+            picked_start_folder: PathBuf::new(),
             show_hidden: true,
             folders_at: FoldersAt::Among,
             group_by: GroupBy::Kind,

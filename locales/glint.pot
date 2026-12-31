@@ -15238,6 +15238,24 @@ msgstr ""
 msgid "Last folder"
 msgstr ""
 
+#. Glint opens a folder that you pick when it starts.
+#. a new tab opens a folder that you pick.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Another folder"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Folder on start"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so Home opens"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder to open on start"
+msgstr ""
+
 #: crates/glint-views/src/components/settings/files.rs
 msgid "When Glint starts"
 msgstr ""
@@ -15556,9 +15574,16 @@ msgstr ""
 msgid "Same folder"
 msgstr ""
 
-#. a new tab opens a folder that you pick.
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Another folder"
+msgid "Folder for new tabs"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "None yet, so they open the same folder"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "A folder for new tabs"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
@@ -15577,18 +15602,6 @@ msgstr ""
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "None yet, so they open the same folder"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "A folder for new tabs"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Folder for new tabs"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs

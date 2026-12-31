@@ -126,7 +126,8 @@ impl Explorer {
             self.startup.start_tab = Some(self.active_tab_id());
             let start = self.start_folder(&prefs);
             Start::Folder {
-                silent: start != home,
+                // One that the person picked and that is gone is told about.
+                silent: start != home && prefs.start_folder != StartFolder::Picked,
                 start,
                 home,
             }
@@ -143,6 +144,9 @@ impl Explorer {
             (StartFolder::ThisPc, _) => Location::Place(Place::ThisPc),
             (StartFolder::Recent, _) => Location::Place(Place::Recent),
             (StartFolder::Last, Some(last)) => last,
+            (StartFolder::Picked, _) if !prefs.picked_start_folder.as_os_str().is_empty() => {
+                Location::from_path(&prefs.picked_start_folder)
+            }
             _ => self.home_folder(),
         }
     }

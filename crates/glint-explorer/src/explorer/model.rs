@@ -125,6 +125,7 @@ pub(super) struct Prefs {
     pub list_columns: Vec<ColumnId>,
     pub restore_tabs: bool,
     pub start_folder: StartFolder,
+    pub picked_start_folder: PathBuf,
     /// Copies and moves go to Glint's copy queue rather than Windows' dialog.
     pub copy_queue: bool,
     /// Who moves items that don't go to the queue.
@@ -192,6 +193,7 @@ impl Prefs {
             list_columns: settings.list_columns.clone(),
             restore_tabs: settings.startup.restore_tabs,
             start_folder: settings.start_folder,
+            picked_start_folder: settings.picked_start_folder.clone(),
             copy_queue: settings.file_ops.copy_queue,
             mover: mover(settings),
             find: FindPrefs {
